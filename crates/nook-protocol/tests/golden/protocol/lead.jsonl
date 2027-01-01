@@ -1,0 +1,21 @@
+{
+  "type": "start_lead",
+  "project": "app"
+}
+{
+  "type": "attach_lead",
+  "project": "app",
+  "rows": 40,
+  "cols": 120
+}
+{
+  "type": "clear_lead",
+  "project": "app"
+}
+{
+  "type": "lead_started"
+}
+{
+  "type": "lead_cleared",
+  "was_there": true
+}

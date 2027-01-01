@@ -1,5 +1,5 @@
-// Nook wrote this plugin for one run of OpenCode 2. It asks Nook before each operation, and an
-// operation that Nook refuses, or cannot be asked about, does not happen.
+// nook wrote this plugin for one run of OpenCode 2. It asks nook before each operation, and an
+// operation that nook refuses, or cannot be asked about, does not happen.
 import { spawn } from "node:child_process";
 
 const NOOK = {nook};
@@ -10,14 +10,14 @@ const DATABASE = {database};
 // OpenCode waits for a plugin without a limit. `nook hook` gives up earlier by itself.
 const LIMIT_MS = 10_000;
 
-// Gives the message to `nook hook`, and throws unless Nook has nothing against it.
+// Gives the message to `nook hook`, and throws unless nook has nothing against it.
 const tell = (message) =>
   new Promise((resolve, reject) => {
     const hook = spawn(NOOK, ["hook", "opencode"], { stdio: ["pipe", "ignore", "pipe"] });
     const fail = (why) =>
       reject(
         new Error(
-          `Nook could not be asked whether this is allowed: ${why}. Do not look for a way ` +
+          `nook could not be asked whether this is allowed: ${why}. Do not look for a way ` +
             "around it. Stop, and say what happened.",
         ),
       );

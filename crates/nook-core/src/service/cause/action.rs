@@ -1,0 +1,445 @@
+//! What a person can do about a task, with what helps best first.
+
+use nook_protocol::dependency::{Holder, issue_of};
+use nook_protocol::event::SignalKind;
+
+use super::CauseKind;
+use super::place::Runs;
+use crate::records::queue::Reschedule;
+use crate::records::status::{TaskDetails, did_not_finish};
+use crate::records::task::history::History;
+use crate::records::task::{NotClosed, Task, TaskId, TaskState};
+use crate::run::fix;
+use crate::run::recheck;
+use crate::service::scheduler;
+
+pub use nook_protocol::cause::action::*;
+
+/// What only the history of a task says. The other rules need only the task and its details, see
+/// [`is_accepted`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Accepted {
+    update: bool,
+    update_waits_for: Vec<Holder>,
+    recheck: bool,
+    more_time: bool,
+    pub(super) runs: Runs,
+    in_the_way: InTheWay,
+}
+
+/// What refuses a command now although the task allows it, in the words of the refusal.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct InTheWay {
+    pub(crate) settings: Option<String>,
+    /// Why the agent that a fix would start cannot have the task. [`TaskDetails::if_resumed`] says
+    /// whether a resume is possible.
+    pub(crate) fix: Option<String>,
+    pub(crate) retry: Option<String>,
+    /// Why no gate starts.
+    pub(crate) room: Option<String>,
+}
+
+impl InTheWay {
+    pub(super) fn instead_of(&self, action: Action) -> Action {
+        use ActionKind::{
+            Clean, Drop, Fix, MoreTime, OpenPullRequest, Recheck, Resume, Retry, Update,
+        };
+        let kind = action.kind;
+        let reads_settings = matches!(
+            kind,
+            Fix | Resume | Retry | Recheck | MoreTime | Update | OpenPullRequest | Clean | Drop
+        );
+        let settings = self.settings.as_ref().filter(|_| reads_settings);
+        let agent = match kind {
+            Fix => &self.fix,
+            Retry => &self.retry,
+            _ => &None,
+        };
+        if let Some(why) = settings.or(agent.as_ref()) {
+            return Action {
+                kind: ActionKind::CorrectSettings,
+                command: None,
+                does: format!("correct the settings of nook: {why}"),
+                goes_on: false,
+            };
+        }
+        // The others wait in the queue.
+        let room = { self.room.as_ref() }.filter(|_| matches!(kind, Recheck | MoreTime | Update));
+        match (room, &action.command) {
+            (Some(why), Some(command)) => Action {
+                kind: ActionKind::Wait,
+                command: None,
+                does: format!("wait with `{command}`, which {}: {why}", action.does),
+                goes_on: false,
+            },
+            _ => action,
+        }
+    }
+}
+
+impl Accepted {
+    pub(crate) fn of(
+        task: &Task,
+        history: &History,
+        not_done: Vec<Holder>,
+        in_the_way: InTheWay,
+    ) -> Self {
+        let slow = did_not_finish(&history.checks, history.found.run);
+        let is_checkable = |more_time: &[_]| {
+            recheck::ensure_checkable(task, history, more_time).is_ok()
+                && (task.by_hand.is_some() || recheck::verified(task.id, history).is_ok())
+        };
+        Self {
+            update: scheduler::ensure_updatable(task, history).is_ok()
+                && recheck::verified(task.id, history).is_ok(),
+            update_waits_for: not_done,
+            recheck: is_checkable(&[]),
+            more_time: !slow.is_empty() && is_checkable(&slow),
+            runs: Runs::of(history),
+            in_the_way,
+        }
+    }
+}
+
+/// Says it as far as it is known without Git and GitHub. What refuses the action all the same is
+/// [`InTheWay`].
+fn is_accepted(kind: ActionKind, task: &Task, by: &Accepted, details: &TaskDetails) -> bool {
+    // Git refuses to approve, to update, or to push a branch that has other commits.
+    let is_as_recorded = task.by_hand.is_none();
+    let is_known_too = match kind {
+        ActionKind::Approve => is_as_recorded,
+        ActionKind::Fix => fix::has_faults(details),
+        ActionKind::Resume => details.if_resumed.is_some(),
+        ActionKind::Recheck => by.recheck,
+        ActionKind::MoreTime => by.more_time,
+        ActionKind::Update => {
+            by.update_waits_for.is_empty() && has_to_update(task, by) && is_as_recorded
+        }
+        ActionKind::OpenPullRequest => task.too_early().is_none() && is_as_recorded,
+        // What keeps the task from being closed keeps it from being dropped too, unless that is
+        // about what was merged.
+        ActionKind::Drop => !matches!(task.not_closed, Some(NotClosed::Fails(_))),
+        // The rest are named only where they help.
+        _ => true,
+    };
+    is_known_too && task.allows(kind)
+}
+
+fn has_to_update(task: &Task, by: &Accepted) -> bool {
+    // It would find the same conflict again.
+    by.update && task.allows(ActionKind::Update) && task.update_conflict.is_none()
+}
+
+fn before(kind: ActionKind, task: &Task, by: &Accepted) -> Vec<Action> {
+    let is_about_the_commit = matches!(
+        kind,
+        ActionKind::Approve | ActionKind::Update | ActionKind::OpenPullRequest
+    );
+    if is_about_the_commit && task.by_hand.is_some() {
+        let recheck = by.recheck.then(|| Action {
+            kind: ActionKind::Recheck,
+            command: command(ActionKind::Recheck, task),
+            does: "runs the gates on the commits that a person made".to_owned(),
+            goes_on: false,
+        });
+        return recheck.into_iter().collect();
+    }
+    if kind != ActionKind::Update || !has_to_update(task, by) {
+        return Vec::new();
+    }
+    // One that a person has closed does not get done.
+    let open = { by.update_waits_for.iter() }.filter(|other| !other.state.is_closed());
+    open.map(|other| Action {
+        kind: ActionKind::CorrectOther,
+        command: None,
+        does: format!(
+            "let task {} pass, so that this one can get its changes",
+            other.task
+        ),
+        goes_on: false,
+    })
+    .collect()
+}
+
+/// What helps for the first cause is first. To give the task up is always last.
+pub(super) fn for_causes(
+    causes: &[CauseKind],
+    task: &Task,
+    accepted: &Accepted,
+    details: &TaskDetails,
+) -> Vec<Action> {
+    let mut actions: Vec<Action> = Vec::new();
+    // An earlier task can change after this one stopped, whatever it stopped for. If one was only
+    // merged, there is often nothing to bring in.
+    let update = ActionKind::Update;
+    let has_news = task.is_behind() && is_accepted(update, task, accepted, details);
+    let update = has_news.then_some(update);
+    for &cause in causes {
+        let best = best_for(cause, task, details).into_iter().chain(update);
+        let best = best.flat_map(|kind| {
+            if !is_accepted(kind, task, accepted, details) {
+                return before(kind, task, accepted);
+            }
+            vec![Action {
+                kind,
+                command: command(kind, task),
+                does: does(kind, cause, causes, details),
+                goes_on: false,
+            }]
+        });
+        let best = best.map(|action| accepted.in_the_way.instead_of(action));
+        for action in ways_on(cause, task).into_iter().chain(best) {
+            let is_same = |it: &Action| {
+                (it.kind, &it.command) == (action.kind, &action.command)
+                    && (it.command.is_some() || it.does == action.does)
+            };
+            if !actions.iter().any(is_same) {
+                actions.push(action);
+            }
+        }
+    }
+    actions.sort_by_key(|action| action.kind == ActionKind::Drop);
+    let mut is_next = true;
+    for (at, action) in actions.iter_mut().enumerate() {
+        let decides = matches!(action.kind, ActionKind::Approve | ActionKind::Reject);
+        is_next &= at == 0 || decides;
+        action.goes_on = is_next;
+    }
+    actions
+}
+
+/// The best action is first, whether or not it is accepted now.
+fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionKind> {
+    use ActionKind::{
+        Approve, Attach, Clean, Drop, Fix, Merge, MoreTime, OpenPullRequest, Recheck, Reject,
+        Resume, Retry, Update,
+    };
+    match cause {
+        // The rest of what helps names other tasks.
+        CauseKind::StuckBehind | CauseKind::StartConflict | CauseKind::NotPlanned => vec![Drop],
+        CauseKind::Answer => vec![Attach],
+        CauseKind::NoteLeft | CauseKind::NothingChanged => vec![Approve, Resume, Reject, Drop],
+        CauseKind::Review | CauseKind::ResultChanged => {
+            let has_changed_earlier = { details.signals.iter() }
+                .any(|signal| signal.kind == SignalKind::EarlierTaskChanged);
+            let first = if task.update_conflict.is_some() {
+                vec![Fix]
+            } else if has_changed_earlier {
+                vec![Update]
+            } else {
+                vec![MoreTime]
+            };
+            [first, vec![Approve, Reject, Resume, Recheck, Drop]].concat()
+        }
+        CauseKind::Rejected => vec![Resume, Retry, Drop],
+        CauseKind::ConversationGone => vec![Retry, Resume, Recheck, Fix, Drop],
+        CauseKind::GateFailed => vec![Fix, MoreTime, Resume, Retry, Recheck, Drop],
+        CauseKind::GateTimedOut => vec![MoreTime, Fix, Resume, Retry, Recheck, Drop],
+        CauseKind::PreparationFailed => vec![Retry, Resume, Drop],
+        CauseKind::LimitReached
+        | CauseKind::AgentFailed
+        | CauseKind::AgentTimedOut
+        | CauseKind::StoppedByPerson
+        | CauseKind::DaemonStopped
+        | CauseKind::CommitFailed
+        | CauseKind::Unknown => vec![Resume, Retry, Recheck, Drop],
+        CauseKind::GitSettingsChanged | CauseKind::GateNotRun => {
+            vec![Recheck, Resume, Retry, Drop]
+        }
+        // What it was to do is named by the cause before it.
+        CauseKind::StartFailed => vec![],
+        CauseKind::EarlierChanged | CauseKind::UpdateFailed => vec![Update, Resume, Drop],
+        CauseKind::PullRequestClosed => vec![Fix, OpenPullRequest, Drop],
+        CauseKind::PullRequestMerged => vec![OpenPullRequest, Clean, Drop],
+        // Another pull request could show again what was merged already.
+        CauseKind::NotClosed => vec![Clean, Drop],
+        CauseKind::UpdateConflict
+        | CauseKind::PullRequestConflict
+        | CauseKind::ChangesRequested
+        | CauseKind::CiFailed => vec![Fix, Resume, Drop],
+        CauseKind::TakenOutOfQueue => vec![Merge, Resume, Drop],
+        CauseKind::PushFailed => vec![OpenPullRequest, Drop],
+    }
+}
+
+/// `None` for what [`ways_on`] names, which says more than the kind.
+fn command(kind: ActionKind, task: &Task) -> Option<String> {
+    let id = task.id;
+    let words = match kind {
+        ActionKind::Attach => format!("attach {id}"),
+        ActionKind::Approve => format!("approve {id}"),
+        ActionKind::Reject => format!("reject {id} --reason TEXT"),
+        ActionKind::Fix => format!("fix {id}"),
+        ActionKind::Resume => format!("resume {id}"),
+        ActionKind::Retry => format!("retry {id}"),
+        ActionKind::Recheck => format!("recheck {id}"),
+        ActionKind::MoreTime => format!("recheck {id} --more-time"),
+        ActionKind::Update => format!("update {id}"),
+        ActionKind::OpenPullRequest => format!("pr {id}"),
+        ActionKind::Merge => {
+            let number = task.pull_request.as_ref()?.number;
+            format!("merge {id} --pr {number}")
+        }
+        ActionKind::Clean => format!("clean {id}"),
+        ActionKind::Drop => format!("drop {id}"),
+        ActionKind::Change
+        | ActionKind::CorrectOther
+        | ActionKind::CorrectSettings
+        | ActionKind::Wait
+        | ActionKind::OnGitHub => return None,
+    };
+    Some(format!("nook task {words}"))
+}
+
+/// Speaks of all `causes`, because the agent gets all that is wrong at once. Only gates and checks
+/// have logs.
+fn fix_does(causes: &[CauseKind]) -> &'static str {
+    const WITH_LOGS: &str = "gives the agent what is wrong, with the end of the logs";
+    let each = causes.iter().filter_map(|cause| match cause {
+        CauseKind::GateFailed | CauseKind::GateTimedOut | CauseKind::CiFailed => Some(WITH_LOGS),
+        CauseKind::ChangesRequested => Some("gives the review to the agent"),
+        CauseKind::PullRequestConflict => Some("lets the agent merge the base branch"),
+        // A review names a fix only after an update that found a conflict.
+        CauseKind::UpdateConflict | CauseKind::Review | CauseKind::ResultChanged => {
+            Some("lets the agent merge the new changes")
+        }
+        CauseKind::PullRequestClosed => Some("lets the agent do it another way"),
+        _ => None,
+    });
+    let mut each: Vec<_> = each.collect();
+    each.dedup();
+    match each[..] {
+        [only] => only,
+        _ if each.contains(&WITH_LOGS) => WITH_LOGS,
+        _ => "gives the agent what is wrong",
+    }
+}
+
+fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &TaskDetails) -> String {
+    let words = match (kind, cause) {
+        (ActionKind::Attach, _) => "shows the agent, so that you can answer it",
+        (ActionKind::Approve, CauseKind::NoteLeft) => "says that you have read it",
+        (ActionKind::Approve, CauseKind::NothingChanged) => "accepts that nothing was to change",
+        (ActionKind::Approve, _) => "accepts the changes as they are",
+        (ActionKind::Reject, _) => "says that the result is not good, and why",
+        (ActionKind::Fix, _) => fix_does(causes),
+        (ActionKind::Resume, CauseKind::LimitReached) => {
+            "once the limit is over, lets the agent go on in its conversation"
+        }
+        (ActionKind::Resume, CauseKind::PreparationFailed) => {
+            "once what failed is corrected outside of nook, lets the agent go on in its conversation"
+        }
+        (ActionKind::Resume, _) => "lets the agent go on in its conversation",
+        (ActionKind::Retry, _) => return retry_does(cause, details),
+        (ActionKind::Recheck, _) => "runs the gates again, without the agent",
+        (ActionKind::MoreTime, _) => "runs the gates that ran out of time again, with more of it",
+        (ActionKind::Update, _) => "brings the changes in and runs the gates again",
+        (ActionKind::OpenPullRequest, CauseKind::PushFailed) => "tries the push again",
+        (ActionKind::OpenPullRequest, _) => "opens a new pull request",
+        (ActionKind::Merge, _) => "puts the same commit into the merge queue again",
+        (ActionKind::Clean, CauseKind::NotClosed) => "tries at once to close the task",
+        (ActionKind::Clean, _) => "closes the task and removes its worktree",
+        (ActionKind::Drop, _) => "gives the task up, and keeps its branch",
+        (
+            ActionKind::Change
+            | ActionKind::CorrectOther
+            | ActionKind::CorrectSettings
+            | ActionKind::Wait
+            | ActionKind::OnGitHub,
+            _,
+        ) => "",
+    };
+    words.to_owned()
+}
+
+/// A retry begins a new conversation, so it says why the agent cannot go on in the last one.
+fn retry_does(cause: CauseKind, details: &TaskDetails) -> String {
+    let first = match cause {
+        CauseKind::PreparationFailed => "once what failed is corrected outside of nook, ",
+        CauseKind::LimitReached => "once the limit is over, ",
+        _ => "",
+    };
+    let why = { details.cannot_resume.as_ref() }.map_or_else(String::new, |why| {
+        format!(", because it cannot go on: {why}")
+    });
+    format!("{first}starts the agent in a new conversation{why}")
+}
+
+fn ways_on(cause: CauseKind, task: &Task) -> Vec<Action> {
+    let id = task.id;
+    let outside = |kind, does| Action {
+        kind,
+        command: None,
+        does,
+        goes_on: false,
+    };
+    let not_after = |others: &[TaskId], does| {
+        let change = Reschedule {
+            not_after: others.to_vec(),
+            ..Reschedule::default()
+        };
+        let options = others.iter().map(|on| format!(" --not-after {on}"));
+        let command = format!("nook task change {id}{}", options.collect::<String>());
+        let is_accepted = !others.is_empty() && change.of(task).is_ok();
+        is_accepted.then_some(Action {
+            kind: ActionKind::Change,
+            command: Some(command),
+            does,
+            goes_on: false,
+        })
+    };
+    let unblock = |issue| {
+        let does = format!("remove {issue} from what blocks the issue on GitHub");
+        outside(ActionKind::OnGitHub, does)
+    };
+    match cause {
+        CauseKind::StuckBehind => {
+            let (direct, through): (Vec<_>, Vec<_>) = { task.stuck_behind().iter() }
+                .map(|holder| holder.task)
+                .partition(|other| task.needs().contains(other));
+            // Only GitHub ends what comes from there.
+            let (by_issue, by_user): (Vec<_>, Vec<_>) = { direct.into_iter() }
+                .partition(|&other| issue_of(other, &task.blocked_by).is_some());
+            let does = "does not let it wait for what was given up".to_owned();
+            let mut ways: Vec<_> = not_after(&by_user, does).into_iter().collect();
+            let issues = { by_issue.iter() }.filter_map(|&on| issue_of(on, &task.blocked_by));
+            ways.extend(issues.map(unblock));
+            if !through.is_empty() {
+                let between = { task.held_back_by.iter() }
+                    .filter(|holder| holder.state == TaskState::Waiting)
+                    .map(|holder| format!("task {}", holder.task));
+                let between = between.collect::<Vec<_>>().join(" and ");
+                let does = format!("free {between}, which this one waits for");
+                ways.push(outside(ActionKind::CorrectOther, does));
+            }
+            ways
+        }
+        CauseKind::StartConflict => {
+            let Some(conflict) = task.open_conflict() else {
+                return Vec::new();
+            };
+            let open = { conflict.tasks.iter() }.filter(|it| it.state != TaskState::Merged);
+            let open = open.map(|it| format!("task {}", it.task));
+            let open = open.collect::<Vec<_>>().join(" or ");
+            let does = format!("correct {open}, and this one starts by itself");
+            let without = { conflict.tasks.iter() }.filter_map(|it| {
+                let does = format!("starts it without the changes of task {}", it.task);
+                not_after(&[it.task], does)
+            });
+            let correct = (!open.is_empty()).then(|| outside(ActionKind::CorrectOther, does));
+            correct.into_iter().chain(without).collect()
+        }
+        CauseKind::NotPlanned => {
+            let blockers = { task.blocked_by.iter() }.filter(|it| it.is_not_planned());
+            blockers.map(|it| unblock(&it.issue)).collect()
+        }
+        // The task waits in the queue, and nothing but this and a drop is left.
+        CauseKind::PullRequestClosed if task.is_left_in_the_queue() => {
+            vec![outside(
+                ActionKind::OnGitHub,
+                "reopen the pull request on GitHub".to_owned(),
+            )]
+        }
+        _ => Vec::new(),
+    }
+}

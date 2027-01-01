@@ -72,8 +72,15 @@ status() {
     printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' "$part" "$merge_state"
     part base main
     printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$part" "$base"
-    part auto-merge null
-    printf '"isInMergeQueue":false,"autoMergeRequest":%s,' "$part"
+    enabled=false entry=null removed=''
+    [ ! -e "$dir/merge-queue" ] || enabled=true
+    # The files have the commit that was queued, and why it was taken out.
+    part queued ''
+    [ -z "$part" ] || entry="{\"id\":\"queued-$part\"}"
+    part taken-out ''
+    [ -z "$part" ] || removed="{\"id\":\"taken-out-$part\",\"reason\":\"$part\"}"
+    printf '"isMergeQueueEnabled":%s,"mergeQueueEntry":%s,"timelineItems":{"nodes":[%s]},' \
+        "$enabled" "$entry" "$removed"
     part opinions "$none"
     printf '"latestOpinionatedReviews":%s,' "$part"
     part reviews "$none"
@@ -92,6 +99,7 @@ hole() {
         errors="$errors${errors:+,}{\"type\":\"INTERNAL\",\"message\":\"A part is missing\",\"path\":$3}"
     fi
 }
+# Those that the part $2 of the request asks for, under the name $1.
 pulls() {
     none='{"pageInfo":{"hasNextPage":false,"hasPreviousPage":false},"nodes":[]}'
     separator=''
@@ -100,11 +108,11 @@ pulls() {
     for pull in "$dir"/pulls/*.json; do
         pull=${pull%.json}
         number=${pull##*/}
-        case "$request" in
+        case "$2" in
         *"p$number: pullRequest(number: $number)"*)
             printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
             separator=','
-            hole pull "$number" "[\"repository\",\"p$number\",\"reviews\"]"
+            hole pull "$number" "[\"$1\",\"p$number\",\"reviews\"]"
             ;;
         esac
     done
@@ -143,63 +151,6 @@ named() {
             errors="$errors${errors:+,}$missing"
         fi
     done
-}
-# The open issues that a lead reads, or those with the numbers that it asks for.
-counts() {
-    case "$request" in
-    *'issues(first: 50, after: null'*) page=1 ;;
-    *'issues(first: 50'*) page=$(printf '%s' "$request" | sed 's/.*after: \\"\([0-9]*\)\\".*/\1/') ;;
-    *) page='' ;;
-    esac
-    if [ -e "$dir/counted/page-$page.json" ]; then
-        printf ',"issues":%s' "$(cat "$dir/counted/page-$page.json")"
-    elif [ -n "$page" ]; then
-        printf ',"issues":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}'
-    fi
-    for number in $(printf '%s' "$request" | grep -o 'i[0-9]*: issue(' | tr -dc '0-9\n'); do
-        if [ -e "$dir/counted/issue-$number.json" ]; then
-            printf ',"i%s":%s' "$number" "$(cat "$dir/counted/issue-$number.json")"
-            hole counted "$number" "[\"counts\",\"i$number\",\"blockedBy\",\"nodes\",0]"
-        else
-            printf ',"i%s":null' "$number"
-            missing=$(printf '{"type":"NOT_FOUND","path":["counts","i%s"]}' "$number")
-            errors="$errors${errors:+,}$missing"
-        fi
-    done
-}
-# The labels of closed pull requests, what was said on them, and the issues that their tasks are
-# from.
-closed() {
-    for number in $(printf '%s' "$request" | grep -o 'pull[0-9]*: pullRequest(' | tr -dc '0-9\n'); do
-        pull="$dir/pulls/$number"
-        part state OPEN
-        printf ',"pull%s":{"state":"%s",' "$number" "$part"
-        part labels '{"nodes":[]}'
-        printf '"labels":%s,' "$part"
-        part labeled '{"nodes":[]}'
-        printf '"timelineItems":%s}' "$part"
-        hole pull "$number" "[\"closed\",\"pull$number\",\"labels\"]"
-        part said null
-        printf ',"said%s":%s' "$number" "$part"
-        hole said "$number" "[\"closed\",\"said$number\",\"timelineItems\",\"nodes\",1]"
-    done
-    for number in $(printf '%s' "$request" | grep -o 'task[0-9]*: issue(' | tr -dc '0-9\n' | sort -u); do
-        issue="$dir/labeled/$number.json"
-        why=NOT_FOUND
-        if [ -e "$dir/forbidden-issues" ]; then why=FORBIDDEN; fi
-        if [ -e "$issue" ] && [ $why = NOT_FOUND ]; then
-            printf ',"task%s":%s' "$number" "$(cat "$issue")"
-            hole task "$number" "[\"closed\",\"task$number\",\"timelineItems\",\"nodes\",0]"
-        else
-            printf ',"task%s":null' "$number"
-            missing=$(printf '{"type":"%s","path":["closed","task%s"]}' "$why" "$number")
-            errors="$errors${errors:+,}$missing"
-        fi
-    done
-    if [ -e "$dir/broken-closed" ]; then
-        broken='{"type":"FORBIDDEN","path":["closed"]}'
-        errors="$errors${errors:+,}$broken"
-    fi
 }
 # The comments of an issue that has a page of its own, two at once. A cursor is the ID that
 # they come after.
@@ -316,7 +267,34 @@ graphql)
         exit
         ;;
     esac
-    for name in issue fields counted; do
+    case "$request" in
+    *'{ id isInMergeQueue }'*)
+        pull=${request##*pullRequest(number: }
+        pull=${pull%%)*}
+        queued=false
+        [ ! -e "$dir/pulls/$pull.queued" ] || queued=true
+        printf '{"data":{"repository":{"pullRequest":{"id":"PR_%s","isInMergeQueue":%s}}}}' \
+            "$pull" "$queued"
+        exit
+        ;;
+    *enqueuePullRequest*)
+        pull=${request##*'"pullRequestId":"PR_'}
+        pull="$dir/pulls/${pull%%\"*}"
+        head=$(in_app rev-parse "refs/heads/$(cat "$pull.head")")
+        case "$request" in
+        *"\"expectedHeadOid\":\"$head\""*) ;;
+        *)
+            echo 'gh: Head branch was modified' >&2
+            exit 1
+            ;;
+        esac
+        rm -f -- "$pull.taken-out"
+        write_whole "$pull.queued" "$head"
+        printf '{"data":{"enqueuePullRequest":{"clientMutationId":null}}}'
+        exit
+        ;;
+    esac
+    for name in issue fields; do
         case "$request" in
         *"fragment $name on "*"fragment $name on "*) refuse "Fragment $name is there twice" ;;
         *"...$name "*"fragment $name on "*) ;;
@@ -362,7 +340,7 @@ graphql)
     case "$request" in
     *'repository: repository('*)
         printf '%s"repository":{' "$before"
-        pulls
+        pulls repository "${request%%closed: repository(*}"
         printf '}'
         before=','
         ;;
@@ -370,15 +348,13 @@ graphql)
     esac
     case "$request" in
     *'closed: repository('*)
-        printf '%s"closed":{"nameWithOwner":"%s"' "$before" "$repository"
-        closed
+        printf '%s"closed":{' "$before"
+        pulls closed "${request#*closed: repository(}"
         printf '}'
+        before=','
         ;;
-    *'counts: repository('*)
-        printf '%s"counts":{"nameWithOwner":"%s"' "$before" "$repository"
-        counts
-        printf '}'
-        ;;
+    esac
+    case "$request" in
     esac
     if [ -z "$errors" ]; then
         printf '}}'
@@ -409,25 +385,6 @@ graphql)
     cat "$log"
     hold_answer
     ;;
-'repos/yournook/app/actions/runs/'*'/rerun-failed-jobs')
-    [ "$5 $6" = '--method POST' ]
-    run=${4%/rerun-failed-jobs}
-    run=${run##*/}
-    unless_refused "refuses-rerun-$run"
-    echo "$run" >> "$dir/reruns"
-    lose_answer
-    echo '{}'
-    ;;
-'repos/yournook/app/actions/'*)
-    [ "$#" = 4 ]
-    if [ -e "$dir/hangs-jobs" ]; then
-        touch "$dir/hanging-jobs"
-        {wait_while_jobs_hang}
-    fi
-    file="$dir/actions/$(printf '%s' "${4#repos/yournook/app/actions/}" | tr '/?&' '...')"
-    [ -e "$file" ] || missing
-    cat "$file"
-    ;;
 'repos/yournook/app/pulls?state=all&head=yournook%3A'*)
     branch="${4##*%3A}"
     listed=''
@@ -453,19 +410,6 @@ graphql)
         listed="${answer%\}},$rest}${listed:+,}$listed"
     done
     printf '[%s]' "$listed"
-    ;;
-'repos/yournook/app/collaborators/'*'/permission')
-    login=${4%/permission}
-    if [ -e "$dir/hides-permissions" ]; then
-        echo 'gh: Must have push access to view collaborator permission. (HTTP 403)' >&2
-        exit 1
-    fi
-    permission=$(cat "$dir/permission-${login##*/}" 2> /dev/null || printf read)
-    if [ "$permission" = unknown ]; then
-        echo 'gh: Not Found (HTTP 404)' >&2
-        exit 1
-    fi
-    printf '{"permission":"%s"}' "$permission"
     ;;
 'repos/yournook/app/issues?state=open&per_page=100&page='*)
     page="${4##*=}"
@@ -564,7 +508,6 @@ graphql)
 'repos/yournook/app/issues/'*)
     needs_issue "${4##*/}"
     cat "$dir/issues/issue-${4##*/}.json"
-    hold_answer
     ;;
 'repos/yournook/app/issues')
     [ "$5 $6 $7 $8" = '--method POST --input -' ]
@@ -605,6 +548,10 @@ graphql)
     request=$(cat)
     pull=${4%/merge}
     pull="$dir/pulls/${pull##*/}"
+    if [ -e "$dir/merge-queue" ]; then
+        echo 'gh: Changes must be made through the merge queue (HTTP 405)' >&2
+        exit 1
+    fi
     if [ -e "$dir/refuses-merges" ]; then
         echo "gh: $(cat "$dir/refuses-merges") (HTTP 405)" >&2
         exit 1

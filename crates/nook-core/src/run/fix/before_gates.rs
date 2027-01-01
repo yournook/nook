@@ -1,0 +1,29 @@
+//! The agent goes on in the same conversation, so it is told only what is new, with the same rules
+//! as an agent that a person lets fix that conflict.
+
+use super::{RULES, merge, part, room, solve, with_added, with_base};
+use crate::Error;
+use crate::records::task::TaskId;
+use crate::run::earlier::event::UpdateConflict;
+
+/// The `undelivered` prompts are those that no agent got yet.
+pub(crate) fn to_solve(
+    id: TaskId,
+    branch: &str,
+    conflict: &UpdateConflict,
+    undelivered: &[String],
+) -> Result<String, Error> {
+    let base = conflict.whose();
+    let text = format!(
+        "You go on with task {id}, in this worktree and on the branch {branch}. What you changed is \
+         committed there. nook wanted to merge the last changes of {base} before the gates run, and \
+         there is a conflict. You are asked once to solve it. Then the gates run.\n\n{RULES}"
+    );
+    let limit = room::of_files(text.len());
+    let body = merge(conflict, &with_base(&base), &base, limit);
+    let text = text + &part(&solve(&base), &body);
+    with_added(&text, undelivered.iter().map(String::as_str))
+}
+
+#[cfg(test)]
+mod tests;

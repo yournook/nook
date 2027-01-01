@@ -1,16 +1,16 @@
-//! The UI with the daemon of another machine.
+use std::str::FromStr;
 
 use nook_client::Address;
 use nook_client::ssh::Host;
-use nook_core::init::NookToml;
-use nook_core::issue::agreement::Agreement;
-use nook_core::paths::NookDir;
-use nook_core::protocol::ErrorCode;
+use nook_protocol::init::NookToml;
+use nook_protocol::issue::agreement::Agreement;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::ErrorCode;
 
 use super::*;
 use crate::app::{App, Bottom, Update};
-use crate::golden::{TWO, golden_of};
-use crate::machine::Machine;
+use crate::golden::golden_screens_at;
+use crate::machine::{Machine, MachineGroup, MachineId, MachineSpace, Machines, ProjectKey};
 use crate::theme::Scheme;
 
 /// The narrowest screen of the golden files, the usual one, the narrowest with the list of
@@ -23,14 +23,47 @@ const LONG_NAME: &str = "deploy@build-server-17.europe.example.com";
 const NO_NETWORK: &str = "could not reach nook on build: ssh: connect to host build port 22: \
                           Operation timed out";
 
-/// The machine that the user calls `name`.
+impl App {
+    pub(crate) fn here(&mut self) -> &mut MachineSpace {
+        &mut self.machines[self.spaces.shown().project.machine]
+    }
+}
+
+pub(crate) fn machines() -> Machines {
+    let mut machines = Machines::default();
+    assert_eq!(machines.add(Machine::default(), None), MachineId::FIRST);
+    machines
+}
+
+impl FromStr for ProjectKey {
+    type Err = String;
+
+    fn from_str(name: &str) -> Result<Self, String> {
+        Ok(Self {
+            machine: MachineId::FIRST,
+            name: name.parse().map_err(|_| name.to_owned())?,
+        })
+    }
+}
+
+impl FromStr for MachineGroup {
+    type Err = String;
+
+    fn from_str(id: &str) -> Result<Self, String> {
+        Ok(Self {
+            machine: MachineId::FIRST,
+            id: id.parse().map_err(|_| id.to_owned())?,
+        })
+    }
+}
+
 pub(crate) fn machine(name: &str) -> Machine {
     let host = Host::new(name, &NookDir::new("/home/me/.nook")).unwrap();
     Machine::from(&Address::Ssh(host))
 }
 
 fn on(name: &str, mut app: App) -> App {
-    app.machine = machine(name);
+    app.here().machine = machine(name);
     app
 }
 
@@ -70,14 +103,10 @@ pub(crate) fn machine_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     ]
 }
 
-/// The dialogs that say on which machine something is or runs.
 fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut add = on(name, managing(scheme));
     render(&mut add, size.0, size.1);
     press_keys(&mut add, "\u{10}n");
-    let mut failed = on(name, trying(scheme));
-    tells(&mut failed, ended(gate("test"), Some("1 failed\n")));
-    tells(&mut failed, over(false));
     let mut agree = on(name, synced(scheme, size));
     type_keys(&mut agree, "A\n");
     give_plan(&mut agree, plan_of("Fix it.", Agreement::Missing));
@@ -85,8 +114,7 @@ fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
     help.help = Some(crate::help::Topic::Gates);
     vec![
         ("machine-add-project", add),
-        ("machine-trial-offer", on(name, created(scheme, &["rust"]))),
-        ("machine-trial-over", failed),
+        ("machine-new-project", on(name, created(scheme, &["rust"]))),
         ("machine-agree", agree),
         ("machine-help", help),
     ]
@@ -94,23 +122,14 @@ fn machine_dialogs(name: &str, scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
 
 #[test]
 fn the_machine_and_a_broken_connection_are_on_every_screen() {
-    for size in SIZES {
-        for (at, (name, _)) in machine_screens(Scheme::Dark, size).iter().enumerate() {
-            golden_of(name, &TWO, size, || {
-                machine_screens(Scheme::Dark, size).swap_remove(at).1
-            });
-        }
-    }
+    golden_screens_at(&SIZES, machine_screens);
 }
 
 #[test]
 fn a_dialog_says_on_which_machine_something_is() {
-    for size in [(60, 24), (80, 24)] {
-        let dialogs = || machine_dialogs("build", Scheme::Dark, size);
-        for (at, (name, _)) in dialogs().iter().enumerate() {
-            golden_of(name, &["dark"], size, || dialogs().swap_remove(at).1);
-        }
-    }
+    golden_screens_at(&[(60, 24), (80, 24)], |scheme, size| {
+        machine_dialogs("build", scheme, size)
+    });
 }
 
 #[test]
@@ -127,7 +146,7 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
                 _ => "deploy@build-server-17.…",
             };
             let mark = if name.contains("lost") { " !" } else { "" };
-            let expected = format!(" nook on {named}{mark} · ");
+            let expected = format!(" on {named}{mark} · ");
             assert!(first.starts_with(&expected), "{name} {size:?}: {first:?}");
         }
     }
@@ -138,14 +157,13 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
             press_keys(&mut app, keys);
             app
         };
-        let (menu, number) = (opened(" "), opened("P"));
-        assert!(menu.menu.is_some() && number.number.is_some());
+        let menu = opened(" ");
+        assert!(menu.menu.is_some());
         let (mut closed, mut usage) = (opened(""), opened(""));
         closed.closed = Some(crate::closed::Closed::default());
-        usage.shows_usage = true;
+        usage.shows_usage = Some(MachineId::FIRST);
         let others = vec![
             ("menu", menu),
-            ("number", number),
             ("closed", closed),
             ("usage", usage),
             ("talk", talking_like_the_design(Scheme::Plain, size)),
@@ -153,9 +171,8 @@ fn the_first_row_names_the_machine_at_every_size_and_behind_every_dialog() {
         let all = dialogs().into_iter().map(|(name, make)| (name, make(size)));
         for (name, app) in all.chain(others) {
             let screen = text(&render(&mut on("build", app), size.0, size.1));
-            let shows = screen.starts_with(" nook on build · ");
+            let shows = screen.starts_with(" on build · ");
             assert!(shows, "{name} {size:?}: {screen}");
-            // Its last row is still there.
             assert!(screen.contains(['╰', '┗']), "{name} {size:?}: {screen}");
         }
     }
@@ -169,20 +186,18 @@ fn the_numbers_of_the_first_row_leave_twelve_columns_to_the_project() {
         let screen = text(&render(&mut app, width, 24));
         screen.lines().next().unwrap().to_owned()
     };
-    // " nook on build · " and the last cell take 18 columns, "  6 need you" takes 12, and the
-    // help takes 9. Two more are for the name if nothing is before the number.
-    let row = first_row("price-importer-app", 44);
-    assert_eq!(row, " nook on build · price-importe…  6 need you");
-    let row = first_row("price-importer-app", 43);
-    assert_eq!(row, " nook on build · price-importer-…  ? help");
-    // Without room for it beside twelve columns of the name, there is no help.
-    let row = first_row("price-importer-app", 42);
-    assert_eq!(row, " nook on build · price-importer-app");
-    // A short name needs no more than its own columns.
-    let row = first_row("app", 35);
-    assert_eq!(row, " nook on build · app    6 need you");
-    let row = first_row("app", 34);
-    assert_eq!(row, " nook on build · app  ? help");
+    // " on build · " and the last cell take 13 columns, "  6 need you" takes 12, and the help takes
+    // 9.
+    let row = first_row("price-importer-app", 39);
+    assert_eq!(row, " on build · price-importe…  6 need you");
+    let row = first_row("price-importer-app", 38);
+    assert_eq!(row, " on build · price-importer-…  ? Help");
+    let row = first_row("price-importer-app", 37);
+    assert_eq!(row, " on build · price-importer-app");
+    let row = first_row("app", 30);
+    assert_eq!(row, " on build · app    6 need you");
+    let row = first_row("app", 29);
+    assert_eq!(row, " on build · app  ? Help");
 }
 
 #[test]
@@ -192,13 +207,13 @@ fn a_mark_in_the_first_row_says_that_the_connection_is_lost_also_above_a_dialog(
     let first = |app: &mut App| {
         let buffer = render(app, 60, 24);
         let first = text(&buffer).lines().next().unwrap().to_owned();
-        (first, buffer[(9, 0)].fg)
+        (first, buffer[(4, 0)].fg)
     };
     let (row, live) = first(&mut app);
-    assert!(row.starts_with(" nook on build · app"), "{row}");
+    assert!(row.starts_with(" on build · app"), "{row}");
     lose(&mut app);
     let (row, lost) = first(&mut app);
-    assert!(row.starts_with(" nook on build ! · app"), "{row}");
+    assert!(row.starts_with(" on build ! · app"), "{row}");
     assert_ne!(live, lost);
 }
 
@@ -207,7 +222,7 @@ fn a_name_is_shown_as_text() {
     let mut app = on("a\u{202e}b", managing(Scheme::Plain));
     for size in SIZES {
         let screen = text(&render(&mut app, size.0, size.1));
-        assert!(screen.contains("nook on a\\u{202e}b · app"), "{screen}");
+        assert!(screen.contains("on a\\u{202e}b · app"), "{screen}");
         assert!(!screen.contains('\u{202e}'), "{screen}");
     }
 }
@@ -265,24 +280,23 @@ fn a_project_that_the_daemon_refuses_is_no_broken_connection() {
     let there = refuse(on("build", blank_app(Scheme::Plain)));
     let says = "The daemon on build says: no project named \"app\" is registered. Tasks may be";
     assert!(there.contains(says), "{there}");
-    assert!(there.contains("not followed"), "{there}");
-    assert!(there.starts_with(" nook on build · "), "{there}");
+    assert!(there.contains("Not followed"), "{there}");
+    assert!(there.starts_with(" on build · "), "{there}");
     assert!(!there.to_lowercase().contains("connection"), "{there}");
     assert!(!there.contains("No open tasks."), "{there}");
 
     let here = refuse(blank_app(Scheme::Plain));
     let says = "Connection lost: no project named \"app\" is registered. Tasks may be";
     assert!(here.contains(says), "{here}");
-    assert!(here.contains("connection lost"), "{here}");
+    assert!(here.contains("Connection lost"), "{here}");
 
-    // The tasks that were there can be old, which the list of projects marks.
     let mut app = on("build", managing(Scheme::Plain));
     let refusal = Response::error(ErrorCode::RequestFailed, "the disk is full");
     from_daemon(&mut app, Update::Message(refusal));
     press_keys(&mut app, "\u{10}");
     let screen = text(&render(&mut app, 118, 34));
     assert!(screen.contains("1 app !"), "{screen}");
-    assert!(!screen.contains("not followed"), "{screen}");
+    assert!(!screen.contains("Not followed"), "{screen}");
 }
 
 #[test]
@@ -310,7 +324,7 @@ fn a_path_in_the_home_folder_is_one_of_the_other_machine() {
         let dialogs = dialogs().into_iter();
         let (_, issue) = { dialogs }.find(|(name, _)| *name == "issue").unwrap();
         let mut app = make(issue((100, 40)));
-        app.home = Some("/home/me".into());
+        app.here().home = Some("/home/me".into());
         app.form.as_mut().unwrap().text.insert(" /home/me/x ");
         text(&render(&mut app, 100, 40))
     };
@@ -351,7 +365,6 @@ fn a_connection_that_is_back_is_told_and_the_notice_goes() {
     let screen = text(&render(&mut app, 80, 24));
     assert!(!screen.contains("No connection"), "{screen}");
 
-    // It is not said beside the notice that the connection is lost again.
     lose(&mut app);
     assert!(!is_said(&mut app));
 }
@@ -386,14 +399,13 @@ fn what_was_typed_and_what_is_said_stay_while_the_connection_breaks_and_comes_ba
     lose(&mut app);
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains("quote commas"), "{screen}");
-    assert!(screen.contains("nook on build !"), "{screen}");
+    assert!(screen.contains(" on build !"), "{screen}");
     come_back(&mut app);
     let screen = text(&render(&mut app, 80, 24));
     assert!(screen.contains("quote commas"), "{screen}");
-    assert!(!screen.contains("nook on build !"), "{screen}");
+    assert!(!screen.contains(" on build !"), "{screen}");
     assert!(!screen.contains("Connected to build"), "{screen}");
     assert!(app.later.is_some(), "it is said after the dialog");
-    // What waits is taken back too.
     lose(&mut app);
     assert_eq!(app.later, None);
 
@@ -417,7 +429,6 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
         let mut dialogs = machine_dialogs(LONG_NAME, Scheme::Plain, size).into_iter();
         let (_, mut app) = dialogs.find(|(dialog, _)| *dialog == name).unwrap();
         let screen = text(&render(&mut app, size.0, size.1));
-        // A sentence can go on in the next row.
         let words = screen.split_whitespace().filter(|word| *word != "│");
         words.collect::<Vec<_>>().join(" ")
     };
@@ -427,16 +438,7 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
             "machine-add-project",
             format!("On {cut}: find a repository, or write its path."),
         ),
-        (
-            "machine-trial-offer",
-            format!("commands of the project on {cut}, in a worktree"),
-        ),
-        // The command has the whole name.
-        (
-            "machine-trial-over",
-            format!("try again with `nook init --try` on {LONG_NAME}."),
-        ),
-        ("machine-trial-over", format!("On {cut}, in ~/shop/api:")),
+        ("machine-new-project", format!("On {cut}, in ~/shop/api:")),
         (
             "machine-agree",
             format!("do what this text says, on {cut}."),
@@ -464,19 +466,6 @@ fn what_only_works_on_the_other_machine_is_said_to_be_there() {
     app.answered(answer);
     let said = "Added shop. It has no nook.toml. `nook init` on build creates one.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
-
-    let mut later = on("build", created(Scheme::Plain, &["rust"]));
-    press_keys(&mut later, "n");
-    let screen = text(&render(&mut later, 80, 24));
-    let says = "`nook init --try` on build tries its gates later.";
-    assert!(screen.contains(says), "{screen}");
-
-    let mut lost = on("build", trying(Scheme::Plain));
-    let number = lost.new_project.as_ref().unwrap().number;
-    lost.trial(number, Err("the connection ended".to_owned()));
-    let screen = text(&render(&mut lost, 80, 24));
-    let says = "`nook init --try` on build tries the gates again.";
-    assert!(screen.contains(says), "{screen}");
 }
 
 #[test]

@@ -1,7 +1,5 @@
-//! JavaScript and TypeScript projects, which have a `package.json`.
-//!
-//! The command of a gate is fixed text, so each package manager has gates of its own. A project
-//! has only one manager, so at most one gate of each name applies.
+//! The command of a gate is fixed text, so each package manager has gates of its own. A project has
+//! only one manager, so at most one gate of each name applies.
 
 use std::path::Path;
 
@@ -12,8 +10,8 @@ use crate::{Gate, Parallel, Preset, Rule, Setup};
 
 use Manager::{Bun, Npm, Pnpm, Yarn};
 
-/// A gate in place of the script `$name` if that never ends. It fails at once and says why,
-/// because without it, a task would pass although nothing ran the script.
+/// A gate in place of the script `$name` if that never ends. Without it, a task would pass although
+/// nothing ran the script.
 macro_rules! endless {
     ($name:literal) => {
         Gate {
@@ -54,7 +52,7 @@ name = "typecheck"
 command = "npx --no-install tsc --noEmit"
 timeout = "5m"
 # Vitest without isolation. Tests that share state can then fail at random. If a gate has
-# another result on the same commit, Nook marks it as flaky, and a person has to look:
+# another result on the same commit, nook marks it as flaky, and a person has to look:
 [[gate]]
 name = "test"
 command = "CI=true npx --no-install vitest run --no-isolate"
@@ -246,7 +244,6 @@ pub(crate) static JAVASCRIPT: Preset = Preset {
     parallel: |_| Parallel::Safe,
 };
 
-/// What installs the packages of a project and runs its scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Manager {
     Npm,
@@ -266,7 +263,6 @@ const LOCK_FILES: [(&str, Manager); 6] = [
     ("npm-shrinkwrap.json", Npm),
 ];
 
-/// What a script in the `package.json` can do for a gate.
 #[derive(Debug, PartialEq, Eq)]
 enum Script {
     Missing,
@@ -306,7 +302,6 @@ fn is_run_by(dir: &Path, manager: Manager) -> bool {
     locked_by(dir).unwrap_or(Npm) == manager
 }
 
-/// The `package.json`, or null if it is missing or no JSON.
 fn package(dir: &Path) -> Value {
     let text = std::fs::read_to_string(dir.join("package.json")).unwrap_or_default();
     serde_json::from_str(&text).unwrap_or_default()

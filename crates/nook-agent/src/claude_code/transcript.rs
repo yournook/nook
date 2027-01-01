@@ -9,7 +9,7 @@ use crate::{Kind, LimitKind, ReachedLimit};
 
 use super::ClaudeCode;
 
-/// A line of the conversation. The others have another `type`, such as `system`.
+/// The other lines have another `type`, such as `system`.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 enum Line {
@@ -44,8 +44,7 @@ struct Info {
     rate_limit_type: String,
 }
 
-/// The limit in the last line of the conversation, if one was reached there. The agent did not
-/// end because of a limit further up, because the conversation went on after it.
+/// Only a limit in the last line counts. After one further up, the conversation went on.
 pub(super) fn reached_limit(transcript: &[u8]) -> Option<ReachedLimit> {
     let mut lines = transcript.rsplit(|&byte| byte == b'\n');
     let Line::Assistant(reply) = lines.find_map(|line| serde_json::from_slice(line).ok())? else {

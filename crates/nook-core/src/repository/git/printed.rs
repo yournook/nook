@@ -1,0 +1,118 @@
+use std::io::{self, Read, Take, Write};
+use std::process::{Child, ChildStdout, Stdio};
+use std::thread::{self, JoinHandle};
+
+use super::Git;
+use crate::Error;
+use crate::system::supervisor::git_group;
+
+/// The last bytes of the errors are kept, because the reason of a failure comes after all warnings.
+const SAID: usize = 4096;
+
+impl Git {
+    pub(crate) fn stream(mut self, limit: u64, cut: &'static str) -> Result<Printed, Error> {
+        self.command
+            .stdin(self.input.take().map_or_else(Stdio::null, Stdio::from))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = git_group::start(&mut self.command).map_err(|error| self.failed(error))?;
+        let stdout = child.stdout.take().expect("the output is a pipe");
+        let mut stderr = child.stderr.take().expect("the errors are a pipe");
+        // Git waits when a pipe is full, as with `GIT_TRACE`, so the errors are read while the
+        // output is.
+        let said = thread::spawn(move || {
+            let mut end = End(Vec::new());
+            let _ = io::copy(&mut stderr, &mut end);
+            end.0
+        });
+        Ok(Printed {
+            git: self,
+            child,
+            said: Some(said),
+            stdout: stdout.take(limit),
+            cut,
+            end: None,
+        })
+    }
+}
+
+/// Git waits while nobody reads, and is stopped when this is dropped. The last read fails if git
+/// does.
+#[derive(Debug)]
+pub(crate) struct Printed {
+    git: Git,
+    child: Child,
+    said: Option<JoinHandle<Vec<u8>>>,
+    stdout: Take<ChildStdout>,
+    cut: &'static str,
+    end: Option<&'static [u8]>,
+}
+
+struct End(Vec<u8>);
+
+impl Write for End {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.extend_from_slice(bytes);
+        self.0.drain(..self.0.len().saturating_sub(SAID));
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Printed {
+    pub(super) fn into_bytes(mut self) -> Result<Vec<u8>, Error> {
+        let mut bytes = Vec::new();
+        match self.read_to_end(&mut bytes) {
+            Ok(_) => Ok(bytes),
+            Err(error) => {
+                let failed = error.downcast();
+                Err(failed.unwrap_or_else(|error| self.git.failed(error)))
+            }
+        }
+    }
+
+    fn finish(&mut self) -> io::Result<&'static [u8]> {
+        // One more byte tells whether git had more than fits.
+        self.stdout.set_limit(1);
+        if self.stdout.read(&mut [0])? == 1 {
+            return Ok(self.cut.as_bytes());
+        }
+        let said = self.said.take().and_then(|said| said.join().ok());
+        if self.child.wait()?.success() {
+            Ok(b"")
+        } else {
+            let said = said.unwrap_or_default();
+            let said = String::from_utf8_lossy(&said);
+            Err(io::Error::other(self.git.failed(said.trim())))
+        }
+    }
+}
+
+impl Read for Printed {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let mut end = match self.end {
+            Some(end) => end,
+            None => match self.stdout.read(buffer)? {
+                0 if buffer.is_empty() => return Ok(0),
+                0 => self.finish()?,
+                read => return Ok(read),
+            },
+        };
+        let read = end.read(buffer);
+        self.end = Some(end);
+        read
+    }
+}
+
+impl Drop for Printed {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests;

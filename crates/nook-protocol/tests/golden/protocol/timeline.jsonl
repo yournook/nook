@@ -1,0 +1,44 @@
+{
+  "type": "show_history",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "task_history",
+  "stops": 3,
+  "left_out": 2,
+  "entries": [
+    {
+      "at_ms": 1700000000000,
+      "run": 1,
+      "what": "stopped",
+      "by": null,
+      "reason": "test: exit code 101",
+      "told": null
+    },
+    {
+      "at_ms": 1700000060000,
+      "run": 2,
+      "what": "retried",
+      "by": "nook",
+      "reason": "by itself, 1 of 2",
+      "told": "the log of the gate"
+    },
+    {
+      "at_ms": 1700000120000,
+      "run": 2,
+      "what": "gates_passed",
+      "by": null,
+      "reason": null,
+      "told": null
+    },
+    {
+      "at_ms": 1700000180000,
+      "run": 3,
+      "what": "updated",
+      "by": "user",
+      "reason": "by you: task 6 changed",
+      "told": null
+    }
+  ]
+}

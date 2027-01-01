@@ -1,6 +1,6 @@
 # When and why a task stopped
 
-A task can stop and start again many times, by itself and because of you. `nook task history <task-id>` lists all of that in order of time, so that you need not read the logs:
+A task can stop and start again many times, on its own or because of you. `nook task history <task-id>` lists all of this in order, so you don't have to read the logs:
 
 ```console
 $ nook task history 24
@@ -15,39 +15,38 @@ $ nook task history 24
 
 ## What the command shows
 
-- **Each stop and each start has a line.** The first start has none, and neither have the steps of a run. `nook status <task-id>` shows what the task is now, and `nook task log <task-id>` what its steps printed.
-- **The times are those of the machine where you run the command.** If the first entry is not of today, a line with its day comes before it. Another one follows each time that the day changes. A time is when Nook recorded the entry. A start is recorded when it is decided, and its agent can still wait for a free slot then. If the daemon or the machine stopped while a task ran, the next daemon records that when it starts.
+- **Each stop and each start has a line.** The first start has none, and neither do the steps of a run. `nook status <task-id>` shows the task's current state, and `nook task log <task-id>` shows what its steps printed.
+- **Times are in the time zone of the machine where you run the command.** If the first entry isn't from today, a line with its date comes before it, and there is another one each time the day changes. The time shows when nook recorded the entry. nook records a start when it is decided, so the agent may still have to wait for a free slot. If the daemon or the machine stopped while a task was running, the next daemon records that when it starts.
 - **Nothing is cut in a narrow terminal.** With up to 60 columns, the reason is on the next line.
-- **The last 200 entries are shown.** If there are more, the first line says how many older ones are not shown.
-- A task to which nothing of this has happened prints `task 24 has never stopped`.
+- **You see the last 200 entries.** If there are more, the first line says how many older ones are left out.
+- For a task that has none of these entries, the command prints `task 24 has never stopped`.
 
-With `--json`, the command prints [the same entries as JSON](status-json/history.md). The details of a task in the terminal UI [show them too](terminal-ui/history.md). When and why [a project was stopped](project-history.md) has a command of its own.
+With `--json`, the command prints [the same entries as JSON](status-json/history.md). You can also see them in [a task's details in the terminal UI](terminal-ui/history.md).
 
 ## What the entries say
 
 | Entry | What happened |
 | --- | --- |
-| `+ added` | [The lead](lead.md#what-it-may-do-without-being-asked) made the task and nobody had asked for it, with the issue and its reason: `by the lead, from #52: Nothing blocks it.` A task that a person wanted has no such entry. |
-| `✗ stopped` | Something went wrong. For gates, it names each one that failed the task: its exit code, `did not finish in 45m`, or `ended by a signal`. Otherwise it is the reason that Nook recorded, such as a failed setup or a daemon that stopped unexpectedly. `and you stopped it` means that you stopped the task when this had already happened, for example while the next gate ran, so Nook does not go on by itself. |
-| `‖ stopped` | Nothing went wrong: the agent reached the limit of its plan, or you stopped the task or its project. After a limit, it also says if Nook does [not resume the task by itself](terminal-ui/usage.md#a-task-that-waits-for-its-limit). |
-| `? unreadable` | Nook recorded something there that cannot be read. `the reason is not known` stands for a stop, a start, or a decision. Otherwise it names what was recorded, such as `check_result`. The entries around it can lack what it would have said. |
-| `↻ retried` | An agent began again: `by itself, 1 of 2` for [an automatic retry](resume.md#automatic-retries), `by you`, or because of [a comment on its closed pull request](terminal-ui/closed-pull-requests.md). `by the lead, 1 of 2`, with its reason, stands here and for `fixing` and `updated` if [the lead](lead.md#small-things) did it by itself. |
-| `↻ went on` | The agent went on in its conversation, `by you` or because the limit is over. Or a task goes on whose earlier tasks conflicted. |
-| `↻ fixing` | You let the agent fix what is named there. Or Nook asked it to solve [a conflict with the base branch](task-model.md#a-conflict-with-the-base-branch), or with [a task whose pull request merges by itself](task-model.md#a-task-whose-pull-request-merges-by-itself), before the gates. |
-| `✓ solved`, `! not solved` | What came of that question. If it is not solved, the entry says how the agent ended and which files are in conflict. The gates run after both. |
+| `✗ stopped` | Something went wrong. If gates failed the task, the entry names each of them with its exit code, `did not finish in 45m`, or `ended by a signal`. Otherwise it gives the reason that nook recorded, such as a failed setup or a daemon that stopped unexpectedly. `and you stopped it` means that you stopped the task after this had already happened, for example while the next gate was running. nook then doesn't continue on its own. |
+| `‖ stopped` | Nothing went wrong: the agent reached the limit of its plan, or you stopped the task or its project. After a limit, the entry also tells you if nook does [not resume the task by itself](terminal-ui/usage.md#a-task-that-waits-for-its-limit). |
+| `? unreadable` | nook recorded something here that can't be read. `the reason is not known` stands for a stop, a start, or a decision. Otherwise the entry names what was recorded, such as `check_result`. Information from this record may be missing in the entries around it. |
+| `↻ retried` | An agent started again: `by itself, 1 of 2` for [an automatic retry](resume.md#automatic-retries) or `by you`. |
+| `↻ went on` | The agent continued its conversation, `by you` or because the limit is over. Or a task continued after the tasks it needs had been in conflict. |
+| `↻ fixing` | You had the agent fix what the entry names. Or nook asked it to solve [a conflict with the base branch](task-model.md#a-conflict-with-the-base-branch) before the gates. |
+| `✓ solved`, `! not solved` | The outcome of that request. If the conflict is not solved, the entry says how the agent ended and which files are in conflict. The gates run in both cases. |
 | `↻ talked` | You started a conversation about the task. |
-| `↻ rechecked` | Only the gates ran again: `by you`, with [the commits that they took over](terminal-ui/by-hand.md) if there were some, or because the daemon had stopped while they ran. |
-| `↻ updated` | The task got newer changes of the tasks that it needs, and its gates ran again. |
-| `↻ began anew` | The agent could not go on in its conversation, so it began a new one in the same run. |
-| `= as before` | The run changed nothing, or its agent did not start, for example because somebody had committed before an automatic retry. The task is what it was before that run. |
-| `✓ gates passed` | There is at least one gate, and all of them passed. The task can still need a review, for example because it deleted a test. `nook status` says why. |
-| `! to review` | You have to look at the task, and not every gate passed, or it has none. |
+| `↻ rechecked` | Only the gates ran again: `by you`, with [the commits they took over](terminal-ui/by-hand.md) if there were any, or because the daemon had stopped while they were running. |
+| `↻ updated` | The task got newer changes from the tasks it needs, and its gates ran again. |
+| `↻ began anew` | The agent could not continue its conversation, so it started a new one in the same run. |
+| `= as before` | The run changed nothing, or its agent did not start, for example because someone had committed before an automatic retry. The task is in the same state as before that run. |
+| `✓ gates passed` | There is at least one gate, and all of them passed. The task may still need a review, for example because it deleted a test. `nook status` tells you why. |
+| `! to review` | You have to look at the task. Either not every gate passed, or there are no gates. |
 | `✓ approved`, `✗ rejected` | You decided, with your reason. |
-| `✗ no start` | Nook wanted to start the task by itself and could not. It [tries again](status-json/next-start.md). Or the agent did not start for a conversation, and only the gates run. |
-| `‖ no resume` | You told Nook not to resume the task after the limit. |
-| `‖ waits` | The changes of the tasks that it needs conflict, so it cannot start yet. |
+| `✗ no start` | nook tried to start the task on its own and could not. It [tries again](status-json/next-start.md). Or the agent did not start for a conversation, and only the gates run. |
+| `‖ no resume` | You told nook not to resume the task after the limit. |
+| `‖ waits` | The changes of the tasks it needs conflict with each other, so it can't start yet. |
 | `✓ merged`, `✗ dropped`, `✓ cleaned` | The task was closed. |
 
-Below a start, `told:` is what the agent got then that was new: the log of the gates that failed, why you rejected the task, or what you wrote, on one line. After 200 characters it is cut, and a `…` follows. Nook also describes the task to it, which is not named here. If you wrote nothing for a retry, it is `the first prompt`. There is no such line if there was nothing new, if Nook wrote the text of a fix, or if the agent does not count as one that got the text, for example because the setup failed or because Nook never heard of the agent. Nook gives what you wrote to a later agent then, and the start of that one shows it.
+Below a start, `told:` shows what new information the agent got: the log of the failed gates, why you rejected the task, or what you wrote. It is one line, cut after 200 characters with a `…`. nook also describes the task to the agent, but that isn't shown here. If you wrote nothing for a retry, the line says `the first prompt`.
 
-A retry that waited in the queue and that you [made your own](terminal-ui/stopped-retries.md#retrying-one-task) is shown as yours, with the time when you did.
+The line is missing if there was nothing new or if nook wrote the text of a fix. It is also missing if nook doesn't count the agent as having received the text, for example because the setup failed or because nook never heard from the agent. In that case, a later agent gets what you wrote, and the line appears below that start.

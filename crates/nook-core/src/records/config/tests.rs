@@ -1,0 +1,1593 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use nook_presets::Preset;
+use nook_shell::Decision;
+use nook_test_support::{OTHER_AGENT, TempHome, TestRepo, git};
+
+use super::{
+    Config, ConfigFile, IssueLabels, Kind, LoadedConfig, OnFail, RiskLevel, Sandbox, Settings,
+};
+use crate::Error;
+use crate::records::config;
+use crate::system::paths::NookDir;
+
+const MINIMAL: &str = r#"
+        [[agent]]
+        name = "claude"
+        command = "claude"
+
+        [[gate]]
+        name = "test"
+        command = "cargo test"
+    "#;
+
+const FULL: &str = r#"
+        max_parallel = 5
+
+        [[agent]]
+        name = "claude"
+        command = "claude"
+        args = ["-p", "{prompt}"]
+        interactive_args = ["{prompt}"]
+        timeout = "90m"
+
+        [[gate]]
+        name = "test"
+        command = "cargo test"
+        timeout = "15m"
+
+        [[gate]]
+        name = "lint"
+        command = "cargo clippy"
+
+        [worktree]
+        base = "develop"
+        setup = "cargo fetch"
+        setup_timeout = "20m"
+        teardown = "rm -rf /tmp/$NOOK_TASK_ID"
+        teardown_timeout = "30s"
+        copy = [".env", "config/local.toml"]
+        shared = ["target"]
+        reclaim = ["dist", "tmp/cache/"]
+
+        [env]
+        RUSTC_WRAPPER = "sccache"
+    "#;
+
+fn project(text: &str) -> Result<Settings, Error> {
+    Settings::parse(ConfigFile::Project, text)
+}
+
+fn parse(text: &str) -> Result<Config, Error> {
+    project(text).map(|settings| config::merge(Settings::default(), settings))
+}
+
+fn load(repo: &Path, branch: &str) -> Result<LoadedConfig, Error> {
+    let home = TempHome::new();
+    super::load(&NookDir::new(home.nook_dir()), repo, branch)
+}
+
+#[derive(Debug)]
+struct Issue {
+    path: String,
+    message: String,
+}
+
+fn issues(text: &str) -> Vec<Issue> {
+    issues_in(&parse(text).unwrap_err())
+}
+
+fn issues_in(error: &Error) -> Vec<Issue> {
+    let message = error.to_string();
+    let lines = message
+        .strip_prefix("the nook.toml of the repository is not valid:\n")
+        .unwrap_or_else(|| panic!("expected invalid config, got {error:?}"));
+    lines
+        .lines()
+        .map(|line| {
+            let (path, message) = line.split_once(": ").expect(line);
+            Issue {
+                path: path.to_owned(),
+                message: message.to_owned(),
+            }
+        })
+        .collect()
+}
+
+fn issue_paths(text: &str) -> Vec<String> {
+    issues(text).into_iter().map(|issue| issue.path).collect()
+}
+
+fn forbidden(config: &Config) -> String {
+    let lines = [
+        "git push",
+        "gh pr merge",
+        "nook run",
+        "of-home x",
+        "of-project x",
+        "ls",
+    ];
+    let forbidden = lines.into_iter().filter(|line| {
+        let decision = config.forbid.check(line, &BTreeMap::new());
+        matches!(decision, Decision::Forbidden(_))
+    });
+    forbidden.collect::<Vec<_>>().join("; ")
+}
+
+#[test]
+fn minimal_config_gets_all_defaults() {
+    let config = parse(MINIMAL).expect("minimal config should be valid");
+    assert_eq!(config.max_parallel.get(), 3);
+    assert_eq!(config.agents[0].command, "claude");
+    assert_eq!(config.agents[0].args, Vec::<String>::new());
+    assert_eq!(config.agents[0].prompt, "{task}");
+    assert_eq!(config.agents[0].timeout, Duration::from_hours(1));
+    assert_eq!(config.gates.len(), 1);
+    assert_eq!(config.gates[0].name, "test");
+    assert_eq!(config.gates[0].command, "cargo test");
+    assert_eq!(config.gates[0].timeout, Duration::from_mins(10));
+    assert_eq!(config.worktree.base, None);
+    assert_eq!(config.worktree.setup, None);
+    assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
+    assert_eq!(config.worktree.copy, Vec::<PathBuf>::new());
+    assert_eq!(config.worktree.shared, Vec::<PathBuf>::new());
+    assert_eq!(config.env, BTreeMap::new());
+}
+
+#[test]
+fn full_config_is_read_as_written() {
+    let config = parse(FULL).expect("full config should be valid");
+    assert_eq!(config.max_parallel.get(), 5);
+    assert_eq!(config.agents[0].args, ["-p", "{prompt}"]);
+    assert_eq!(config.agents[0].interactive_args().unwrap(), ["{prompt}"]);
+    assert_eq!(config.agents[0].timeout, Duration::from_mins(90));
+    let checks: Vec<_> = config
+        .gates
+        .iter()
+        .map(|check| (check.name.as_str(), check.timeout.as_secs()))
+        .collect();
+    assert_eq!(checks, [("test", 15 * 60), ("lint", 10 * 60)]);
+    assert_eq!(config.worktree.base.as_deref(), Some("develop"));
+    assert_eq!(config.worktree.setup.as_deref(), Some("cargo fetch"));
+    assert_eq!(config.worktree.setup_timeout, Duration::from_mins(20));
+    let teardown = config.teardown.unwrap();
+    assert_eq!(teardown.command, "rm -rf /tmp/$NOOK_TASK_ID");
+    assert_eq!(teardown.timeout, Duration::from_secs(30));
+    assert_eq!(
+        config.worktree.copy,
+        [Path::new(".env"), Path::new("config/local.toml")]
+    );
+    assert_eq!(config.worktree.shared, [Path::new("target")]);
+    assert_eq!(config.reclaim, [Path::new("dist"), Path::new("tmp/cache")]);
+    assert_eq!(config.env["RUSTC_WRAPPER"], "sccache");
+}
+
+#[test]
+fn every_invalid_value_is_reported_with_its_key_path() {
+    let text = r#"
+            max_parallel = 0
+
+            [[agent]]
+            name = "claude"
+            command = "claude"
+            args = ["-p", 1]
+            timeout = "soon"
+
+            [[gate]]
+            name = "test"
+            command = "cargo test"
+            timeout = "0m"
+
+            [[gate]]
+            name = "test"
+            command = ""
+
+            [worktree]
+            copy = ["/etc/passwd"]
+            shared = ["../outside"]
+
+            [env]
+            GOOD = "yes"
+            PORT = 8080
+            "BAD=NAME" = "x"
+        "#;
+    let found = issues(text);
+    let mut paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
+    paths.sort_unstable();
+    let mut expected = [
+        "max_parallel",
+        "agent[0].args[1]",
+        "agent[0].timeout",
+        "gate[0].timeout",
+        "gate[1].name",
+        "gate[1].command",
+        "worktree.copy[0]",
+        "worktree.shared[0]",
+        "env.BAD=NAME",
+        "env.PORT",
+    ];
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+    let zero_timeout = found
+        .iter()
+        .find(|issue| issue.path == "gate[0].timeout")
+        .unwrap();
+    assert!(
+        zero_timeout.message.contains("greater than zero"),
+        "{zero_timeout:?}"
+    );
+}
+
+#[test]
+fn display_lists_every_issue_on_its_own_line() {
+    let text = "max_parallel = 0\n[[agent]]\nname = \"a\"\n[[gate]]\nname = \"t\"\n";
+    let error = parse(text).unwrap_err();
+    let message = error.to_string();
+    assert!(
+        message.contains("\nmax_parallel: must be at least 1\n"),
+        "{message}"
+    );
+    assert!(
+        message.contains("\nagent[0].command: is required\n"),
+        "{message}"
+    );
+    assert!(
+        message.ends_with("\ngate[0].command: is required"),
+        "{message}"
+    );
+}
+
+#[test]
+fn unknown_keys_are_rejected_at_every_level() {
+    let text = r#"
+            parallel = 2
+
+            [[agent]]
+            name = "claude"
+            command = "claude"
+            model = "x"
+
+            [[gate]]
+            name = "test"
+            command = "cargo test"
+            retries = 1
+
+            [worktree]
+            brach = "x"
+        "#;
+    let mut paths = issue_paths(text);
+    paths.sort_unstable();
+    let mut expected = [
+        "parallel",
+        "agent[0].model",
+        "gate[0].retries",
+        "worktree.brach",
+    ];
+    expected.sort_unstable();
+    assert_eq!(paths, expected);
+}
+
+#[test]
+fn a_variable_that_the_environment_cannot_hold_is_refused() {
+    let text = "[env]\nVALUE = \"a\\u0000b\"\n\"NA\\u0000ME\" = \"x\"\n\"\" = \"x\"\nOK = \"x\"\n";
+    let mut found: Vec<_> = issues(text)
+        .into_iter()
+        .map(|issue| (issue.path, issue.message))
+        .collect();
+    found.sort_unstable();
+    let name = "variable names must not be empty or contain '=' or NUL";
+    let expected = [
+        ("env.\"\"", name),
+        ("env.NA\0ME", name),
+        ("env.VALUE", "must not contain NUL"),
+    ];
+    assert_eq!(
+        found,
+        expected.map(|(path, message)| (path.to_owned(), message.to_owned()))
+    );
+}
+
+#[test]
+fn a_file_needs_neither_an_agent_nor_a_gate() {
+    for text in ["", "agent = []\ngate = []\n"] {
+        let config = parse(text).expect("the file should be valid");
+        assert_eq!(config.agents, [], "{text:?}");
+        assert_eq!(config.gates, [], "{text:?}");
+        for name in [None, Some("claude")] {
+            let error = config.agent(name).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "no agent is configured; add an [[agent]] to ~/.nook/nook.toml for every \
+                 project, or to the nook.toml of this repository and commit that to the \
+                 default branch (nook reads it from there and never from a worktree)"
+            );
+        }
+    }
+}
+
+/// A setting in the home, the same in the project, how to print it, and what applies if it is in
+/// neither file, only in the first, only in the second, and in both.
+type Row<'a> = (&'a str, &'a str, fn(&Config) -> String, [&'a str; 4]);
+
+fn assert_merged(rows: &[Row<'_>]) {
+    for &(home, project, print, expected) in rows {
+        let files = [("", ""), (home, ""), ("", project), (home, project)];
+        let found = files.map(|(home, project)| {
+            let home = Settings::parse(ConfigFile::Home, home).unwrap();
+            let project = Settings::parse(ConfigFile::Project, project).unwrap();
+            print(&config::merge(home, project))
+        });
+        assert_eq!(found, expected, "{home}\n{project}");
+    }
+}
+
+#[test]
+fn of_single_values_and_keys_the_one_of_the_project_is_used() {
+    assert_merged(&[
+        (
+            "max_parallel = 7",
+            "max_parallel = 8",
+            |config| config.max_parallel.to_string(),
+            ["3", "7", "8", "8"],
+        ),
+        (
+            "[worktree]\nbase = \"h\"",
+            "[worktree]\nbase = \"p\"",
+            |config| config.worktree.base.clone().unwrap_or_default(),
+            ["", "h", "p", "p"],
+        ),
+        (
+            "[worktree]\nsetup = \"h\"",
+            "[worktree]\nsetup = \"p\"",
+            |config| config.worktree.setup.clone().unwrap_or_default(),
+            ["", "h", "p", "p"],
+        ),
+        (
+            "[worktree]\nsetup_timeout = \"7s\"",
+            "[worktree]\nsetup_timeout = \"8s\"",
+            |config| format!("{:?}", config.worktree.setup_timeout),
+            ["600s", "7s", "8s", "8s"],
+        ),
+        (
+            "[worktree]\nteardown = \"h\"\nteardown_timeout = \"7s\"",
+            "[worktree]\nteardown = \"p\"",
+            |config| format!("{:?}", config.teardown),
+            [
+                "None",
+                r#"Some(Teardown { command: "h", timeout: 7s })"#,
+                r#"Some(Teardown { command: "p", timeout: 120s })"#,
+                r#"Some(Teardown { command: "p", timeout: 7s })"#,
+            ],
+        ),
+        (
+            "[worktree]\nteardown = \"h\"\nteardown_timeout = \"7s\"",
+            "[worktree]\nteardown_timeout = \"8s\"",
+            |config| format!("{:?}", config.teardown),
+            [
+                "None",
+                r#"Some(Teardown { command: "h", timeout: 7s })"#,
+                "None",
+                r#"Some(Teardown { command: "h", timeout: 8s })"#,
+            ],
+        ),
+        (
+            "[worktree]\ncopy = [\"h\"]",
+            "[worktree]\ncopy = [\"p\"]",
+            |config| format!("{:?}", config.worktree.copy),
+            ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
+        ),
+        (
+            "[worktree]\nshared = [\"h\"]",
+            "[worktree]\nshared = []",
+            |config| format!("{:?}", config.worktree.shared),
+            ["[]", r#"["h"]"#, "[]", "[]"],
+        ),
+        (
+            "[worktree]\nreclaim = [\"h\"]",
+            "[worktree]\nreclaim = [\"p\"]",
+            |config| format!("{:?}", config.reclaim),
+            ["[]", r#"["h"]"#, r#"["p"]"#, r#"["p"]"#],
+        ),
+        (
+            "[worktree]\ntake_in_base = false",
+            "[worktree]\ntake_in_base = true",
+            |config| config.take_in_base.to_string(),
+            ["true", "false", "true", "true"],
+        ),
+        (
+            "[worktree]\ntake_in_base = true",
+            "[worktree]\ntake_in_base = false",
+            |config| config.take_in_base.to_string(),
+            ["true", "true", "false", "false"],
+        ),
+        (
+            "[worktree]\nbase = \"h\"",
+            "[worktree]\nsetup = \"p\"",
+            |config| format!("{:?} {:?}", config.worktree.base, config.worktree.setup),
+            [
+                "None None",
+                r#"Some("h") None"#,
+                r#"None Some("p")"#,
+                r#"Some("h") Some("p")"#,
+            ],
+        ),
+        (
+            "[env]\nA = \"h\"\nB = \"h\"",
+            "[env]\nB = \"p\"\nC = \"p\"",
+            |config| format!("{:?}", config.env),
+            [
+                "{}",
+                r#"{"A": "h", "B": "h"}"#,
+                r#"{"B": "p", "C": "p"}"#,
+                r#"{"A": "h", "B": "p", "C": "p"}"#,
+            ],
+        ),
+    ]);
+}
+
+#[test]
+fn each_file_can_turn_off_the_pull_requests_of_nook_and_neither_can_turn_them_on() {
+    let (off, on) = (
+        "[pull_request]\nauto = false",
+        "[pull_request]\nauto = true",
+    );
+    let print = |config: &Config| config.auto_pull_request.to_string();
+    assert_merged(&[
+        (off, on, print, ["true", "false", "true", "false"]),
+        (on, off, print, ["true", "true", "false", "false"]),
+    ]);
+    assert_eq!(
+        issue_paths("[pull_request]\nauto = \"no\"\ndraft = true"),
+        ["pull_request.draft", "pull_request.auto"]
+    );
+}
+
+#[test]
+fn the_lower_limit_of_the_tasks_in_review_counts_and_only_home_limits_all_projects() {
+    let print = |config: &Config| format!("{:?}", config.max_in_review);
+    let (low, high) = ("max_in_review = 2", "max_in_review = 5");
+    assert_merged(&[
+        (low, high, print, ["None", "Some(2)", "Some(5)", "Some(2)"]),
+        (high, low, print, ["None", "Some(5)", "Some(2)", "Some(2)"]),
+        (
+            "max_parallel_total = 4",
+            "",
+            |config| format!("{:?}", config.max_parallel_total),
+            ["None", "Some(4)", "None", "Some(4)"],
+        ),
+    ]);
+    let found = issues("max_parallel_total = 4\nmax_in_review = 0");
+    let found: Vec<_> = { found.iter() }
+        .map(|issue| (issue.path.as_str(), issue.message.as_str()))
+        .collect();
+    let of_home = "counts the tasks of every project, so it can only be set in ~/.nook/nook.toml";
+    assert_eq!(
+        found,
+        [
+            ("max_parallel_total", of_home),
+            ("max_in_review", "must be at least 1"),
+        ]
+    );
+    let zero = Settings::parse(ConfigFile::Home, "max_parallel_total = 0").unwrap_err();
+    let zero = zero.to_string();
+    assert!(
+        zero.ends_with("\nmax_parallel_total: must be at least 1"),
+        "{zero}"
+    );
+}
+
+#[test]
+fn only_home_says_how_much_room_the_machine_has_to_have() {
+    let print = |config: &Config| format!("{} {}", config.min_free_disk, config.wait_for_memory);
+    let default = "5000000000 true";
+    assert_merged(&[
+        (
+            "min_free_disk = \"20GB\"\nwait_for_memory = false",
+            "",
+            print,
+            [default, "20000000000 false", default, "20000000000 false"],
+        ),
+        (
+            "min_free_disk = 0",
+            "",
+            print,
+            [default, "0 true", default, "0 true"],
+        ),
+    ]);
+    let found = issues("min_free_disk = 0\nwait_for_memory = true");
+    let found: Vec<_> = { found.iter() }
+        .map(|issue| (issue.path.as_str(), issue.message.as_str()))
+        .collect();
+    let of_home = "is about the whole machine, so it can only be set in ~/.nook/nook.toml";
+    assert_eq!(
+        found,
+        [("min_free_disk", of_home), ("wait_for_memory", of_home)]
+    );
+    for (text, says) in [
+        (
+            "min_free_disk = 5",
+            "\nmin_free_disk: expected a string such as \"5GB\", or 0, found integer",
+        ),
+        (
+            "min_free_disk = \"5 GB\"",
+            "\nmin_free_disk: invalid size \"5 GB\": expected a whole number",
+        ),
+        (
+            "wait_for_memory = 1",
+            "\nwait_for_memory: expected a boolean, found integer",
+        ),
+    ] {
+        let error = Settings::parse(ConfigFile::Home, text).unwrap_err();
+        let error = error.to_string();
+        assert!(error.contains(says), "{error}");
+    }
+}
+
+#[test]
+fn issues_are_read_only_if_a_file_turns_it_on_and_the_project_has_the_last_word() {
+    let print = |config: &Config| {
+        let label = config.reads_issues.then_some(&config.issue_labels.task);
+        format!("{label:?}")
+    };
+    let priorities = |config: &Config| {
+        let IssueLabels { urgent, low, .. } = &config.issue_labels;
+        format!("{urgent}, {low}")
+    };
+    let default = "priority: high, priority: low";
+    assert_merged(&[
+        (
+            "[github.issues]\nsync = true",
+            "[github.issues]\nsync = false",
+            print,
+            ["None", r#"Some("nook")"#, "None", "None"],
+        ),
+        (
+            "[github.issues]\nlabel = \"h\"",
+            "[github.issues]\nsync = true",
+            print,
+            ["None", "None", r#"Some("nook")"#, r#"Some("h")"#],
+        ),
+        (
+            "[github.issues]\nsync = true\nlabel = \"h\"",
+            "[github.issues]\nlabel = \"p\"",
+            print,
+            ["None", r#"Some("h")"#, "None", r#"Some("p")"#],
+        ),
+        (
+            "[github.issues]\nurgent_label = \"now\"\nlow_label = \"later\"",
+            "[github.issues]\nurgent_label = \"P0\"",
+            priorities,
+            [default, "now, later", "P0, priority: low", "P0, later"],
+        ),
+        (
+            "[github.issues]\nurgent_label = \"now\"\nlow_label = \"later\"",
+            "[github.issues]\nlow_label = \"P3\"",
+            priorities,
+            [default, "now, later", "priority: high, P3", "now, P3"],
+        ),
+        (
+            "[github.issues]\nagent = \"h\"",
+            "[github.issues]\nagent = \"p\"",
+            |config| format!("{:?}", config.issue_agent),
+            ["None", r#"Some("h")"#, r#"Some("p")"#, r#"Some("p")"#],
+        ),
+    ]);
+    let text = "[github]\nsync = true\n[github.issues]\nsync = 1\nlabel = \"\"\nlabels = []\n\
+                urgent_label = \"\"\nlow_label = \"\"\nagent = \"\"\nwrite = 1\n\
+                write_labels = \"yes\"";
+    assert_eq!(
+        issue_paths(text),
+        [
+            "github.sync",
+            "github.issues.labels",
+            "github.issues.write",
+            "github.issues.write_labels",
+            "github.issues.sync",
+            "github.issues.label",
+            "github.issues.urgent_label",
+            "github.issues.low_label",
+            "github.issues.agent"
+        ]
+    );
+}
+
+#[test]
+fn issues_are_written_to_only_if_a_file_turns_it_on_and_none_turns_it_off() {
+    let print = |config: &Config| format!("{:?}", config.issue_writing);
+    let (on, off) = (
+        "[github.issues]\nwrite = true",
+        "[github.issues]\nwrite = false",
+    );
+    let labels = "[github.issues]\nwrite_labels = true";
+    let no_labels = "[github.issues]\nwrite_labels = false";
+    let both = "[github.issues]\nwrite = true\nwrite_labels = true";
+    let all = "CommentAndLabels";
+    assert_merged(&[
+        (on, off, print, ["Off", "Comment", "Off", "Off"]),
+        (off, both, print, ["Off", "Off", all, "Off"]),
+        (on, labels, print, ["Off", "Comment", "Off", all]),
+        (no_labels, both, print, ["Off", "Off", all, "Comment"]),
+    ]);
+}
+
+fn entries(key: &str, names: &[&str], command: &str) -> String {
+    let entry = |name| format!("[[{key}]]\nname = \"{name}\"\ncommand = \"{command}\"\n");
+    names.iter().map(entry).collect()
+}
+
+#[test]
+fn agents_are_replaced_by_name_and_gates_all_together() {
+    assert_merged(&[
+        (
+            &entries("agent", &["a", "b"], "h"),
+            &entries("agent", &["c", "b"], "p"),
+            |config| {
+                let agents = config.agents.iter();
+                let lines = agents.map(|it| format!("{} {} {:?}", it.name, it.command, it.file));
+                lines.collect::<Vec<_>>().join("; ")
+            },
+            [
+                "",
+                "a h Home; b h Home",
+                "c p Project; b p Project",
+                "c p Project; b p Project; a h Home",
+            ],
+        ),
+        (
+            &entries("agent", &["a"], "h"),
+            &entries("agent", &["b"], "p"),
+            |config| {
+                let default = config.agent(None);
+                default.map_or_else(|_| "no agent".to_owned(), |agent| agent.name.clone())
+            },
+            ["no agent", "a", "b", "b"],
+        ),
+        (
+            &entries("gate", &["a", "b"], "h"),
+            &entries("gate", &["b"], "p"),
+            |config| {
+                let gates = config.gates.iter();
+                let lines = gates.map(|it| format!("{} {} {:?}", it.name, it.command, it.file));
+                lines.collect::<Vec<_>>().join("; ")
+            },
+            ["", "a h Home; b h Home", "b p Project", "b p Project"],
+        ),
+    ]);
+}
+
+#[test]
+fn the_rules_for_protected_files_of_both_files_apply() {
+    assert_merged(&[(
+        "[[protect]]\npaths = [\"a\", \"b/**\"]\nreason = \"h\"",
+        "[[protect]]\npaths = [\"a\"]\nreason = \"p\"",
+        |config| {
+            let rules = config.protect.iter();
+            let lines = rules.map(|it| {
+                let paths: Vec<_> = it.paths.iter().map(ToString::to_string).collect();
+                format!("{} {} {:?}", paths.join(","), it.reason, it.file)
+            });
+            lines.collect::<Vec<_>>().join("; ")
+        },
+        [
+            "",
+            "a,b/** h Home",
+            "a p Project",
+            "a,b/** h Home; a p Project",
+        ],
+    )]);
+}
+
+#[test]
+fn an_unknown_kind_is_an_error_that_lists_the_known_ones() {
+    let kind = Kind::of_template();
+    let with = |line: &str| {
+        let command = "command = \"claude\"";
+        MINIMAL.replace(command, &format!("{command}\n{line}"))
+    };
+    let known = parse(&with(&format!("kind = {:?}", kind.name()))).unwrap();
+    assert_eq!(known.agents[0].kind, Some(kind));
+    assert_eq!(parse(MINIMAL).unwrap().agents[0].kind, None);
+
+    let found = issues(&with("kind = \"claude\""));
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, "agent[0].kind");
+    let expected = format!(
+        "unknown kind \"claude\", expected one of: {:?}",
+        kind.name()
+    );
+    assert!(found[0].message.starts_with(&expected), "{found:?}");
+    assert_eq!(issue_paths(&with("kind = 1")), ["agent[0].kind"]);
+}
+
+#[test]
+fn a_sandbox_is_on_only_where_it_is_turned_on() {
+    let sandbox = |lines: &str| {
+        let agent = format!(
+            "[[agent]]\nname = \"a\"\ncommand = \"claude\"\nkind = {:?}\n{lines}",
+            Kind::of_template().name()
+        );
+        parse(&agent).unwrap().agents.remove(0).sandbox
+    };
+    let reaches = |hosts: &[&str]| {
+        let hosts = hosts.iter().map(|&host| host.to_owned()).collect();
+        Some(Sandbox {
+            hosts,
+            ..Sandbox::default()
+        })
+    };
+    let hosts = "sandbox_hosts = [\"crates.io\", \"*.example.com\"]";
+
+    assert_eq!(sandbox(""), None);
+    assert_eq!(sandbox(&format!("sandbox = false\n{hosts}")), None);
+    assert_eq!(sandbox("sandbox = true"), reaches(&[]));
+    assert_eq!(
+        sandbox(&format!("sandbox = true\n{hosts}")),
+        reaches(&["crates.io", "*.example.com"])
+    );
+    let opens = "sandbox_write = [\"~/.cache/uv\", \"/cache\"]\nsandbox_localhost = true";
+    let opened = Sandbox {
+        write: vec!["~/.cache/uv".to_owned(), "/cache".to_owned()],
+        localhost: true,
+        ..Sandbox::default()
+    };
+    assert_eq!(sandbox(&format!("sandbox = true\n{opens}")), Some(opened));
+    assert_eq!(
+        sandbox("sandbox = true\nsandbox_localhost = false"),
+        reaches(&[])
+    );
+    assert_eq!(parse(MINIMAL).unwrap().agents[0].sandbox, None);
+}
+
+#[test]
+fn a_sandbox_that_nook_cannot_turn_on_as_written_is_an_error() {
+    let found = |lines: &str| {
+        let agent = format!("[[agent]]\nname = \"a\"\ncommand = \"x\"\n{lines}");
+        let found = issues(&agent).into_iter();
+        found
+            .map(|issue| format!("{}: {}", issue.path, issue.message))
+            .collect::<Vec<_>>()
+    };
+    let kind = "kind = \"claude-code\"";
+
+    assert_eq!(
+        found("sandbox = true"),
+        [
+            "agent[0].sandbox: nook can turn on a sandbox only for an agent whose `kind` has \
+             one, and this one has no `kind`"
+        ]
+    );
+    assert_eq!(
+        found(&format!("{kind}\nsandbox_hosts = [\"crates.io\"]")),
+        ["agent[0].sandbox_hosts: has no effect without sandbox = true"]
+    );
+    assert_eq!(
+        found(&format!(
+            "{kind}\nsandbox_write = [\"/cache\"]\nsandbox_localhost = false"
+        )),
+        [
+            "agent[0].sandbox_write: has no effect without sandbox = true",
+            "agent[0].sandbox_localhost: has no effect without sandbox = true"
+        ]
+    );
+    let directory = "must be the path of a directory below / or ~/, such as \"~/.cache/uv\", \
+                     without \"..\", \"*\", \"?\", \"[\", or \"]\"";
+    assert_eq!(
+        found(&format!(
+            "{kind}\nsandbox = true\nsandbox_write = [\"/cache\", \"~\"]"
+        )),
+        [format!("agent[0].sandbox_write[1]: {directory}")]
+    );
+    assert_eq!(
+        found(&format!("{kind}\nsandbox = true\nsandbox_localhost = 1")),
+        ["agent[0].sandbox_localhost: expected a boolean, found integer"]
+    );
+    let host = "must be the name of a host, such as \"crates.io\" or \"*.example.com\", \
+                without a scheme, a port, or a path";
+    assert_eq!(
+        found(&format!(
+            "{kind}\nsandbox = true\nsandbox_hosts = [\"crates.io\", \"https://crates.io\"]"
+        )),
+        [format!("agent[0].sandbox_hosts[1]: {host}")]
+    );
+    assert_eq!(
+        found(&format!("{kind}\nsandbox = \"yes\"")),
+        ["agent[0].sandbox: expected a boolean, found string"]
+    );
+    let unknown = found("kind = \"other\"\nsandbox = true");
+    assert_eq!(unknown.len(), 1, "{unknown:?}");
+    assert!(unknown[0].starts_with("agent[0].kind: "), "{unknown:?}");
+}
+
+#[test]
+fn an_agent_is_stored_with_the_name_of_its_kind() {
+    let mut agent = parse(MINIMAL).unwrap().agents.remove(0);
+    let stored = serde_json::to_value(&agent).unwrap();
+    assert_eq!(stored.get("kind"), None);
+
+    agent.kind = Some(Kind::new(&OTHER_AGENT));
+    let stored = serde_json::to_value(&agent).unwrap();
+    assert_eq!(stored["kind"], "other-agent");
+}
+
+#[test]
+fn an_agent_that_probably_has_a_kind_gets_a_hint_that_names_its_file() {
+    let kind = Kind::of_template();
+    let agent = |name: &str, command: &str| {
+        format!("[[agent]]\nname = \"{name}\"\ncommand = \"{command}\"\n")
+    };
+    let home = agent("h", "/opt/bin/claude") + &agent("w", "./claude");
+    let project = agent("p", "claude")
+        + &agent("k", "claude")
+        + &format!("kind = {:?}\n", kind.name())
+        + &agent("o", "other");
+    let home = Settings::parse(ConfigFile::Home, &home).unwrap();
+    let config = config::merge(
+        home,
+        super::Settings::parse(ConfigFile::Project, &project).unwrap(),
+    );
+
+    let hint = |name: &str, command: &str, place: &str| {
+        format!(
+            "the agent {name:?} runs {command:?} and has no `kind`: if that is {}, add kind = \
+             {:?} to its [[agent]] in {place}",
+            kind.title(),
+            kind.name()
+        )
+    };
+    let of_project = "the nook.toml of the repository, and commit it to the default branch";
+    assert_eq!(
+        config.kind_hints(),
+        [
+            hint("p", "claude", of_project),
+            hint("h", "/opt/bin/claude", "~/.nook/nook.toml"),
+        ]
+    );
+}
+
+/// The example starts with `first`, and has only the lines that set something, up to the next line
+/// that is no comment.
+fn example(first: &str) -> String {
+    let presets = [Preset::named("none").unwrap()];
+    let none = Path::new("/none");
+    let text = nook_presets::draft(none, &presets, |_| false, |_| String::new()).text;
+    let lines = text.lines().skip_while(|line| *line != first);
+    let lines = lines.map_while(|line| line.strip_prefix("# "));
+    let sets = lines.filter(|line| line.contains(" = ") || line.starts_with('['));
+    let sets: Vec<_> = sets.collect();
+    assert!(!sets.is_empty(), "no {first} in {text}");
+    sets.join("\n")
+}
+
+#[test]
+fn the_worktree_and_the_variables_in_the_template_are_valid() {
+    let worktree = format!("[worktree]\n{}", example("# base = \"develop\""));
+    let examples = [example("# max_parallel = 3"), worktree, example("# [env]")];
+    let config = parse(&examples.join("\n")).unwrap();
+    assert_eq!(config.max_parallel.get(), 3);
+    assert_eq!(config.worktree.base.as_deref(), Some("develop"));
+    assert_eq!(config.worktree.setup.as_deref(), Some("npm ci"));
+    assert_eq!(config.worktree.setup_timeout, Duration::from_mins(10));
+    assert_eq!(config.worktree.copy, [Path::new(".env")]);
+    assert_eq!(config.worktree.shared, [Path::new("data")]);
+    assert_eq!(config.env["RUST_BACKTRACE"], "1");
+}
+
+#[test]
+fn the_gates_in_the_template_are_valid() {
+    let gates = parse(&example("# [[gate]]")).unwrap().gates;
+    assert_eq!(gates.len(), 1);
+    assert_eq!(gates[0].on_fail, OnFail::Fail);
+}
+
+#[test]
+fn the_rule_for_protected_files_in_the_template_is_valid() {
+    let config = parse(&example("# [[protect]]")).unwrap();
+    assert_eq!(config.protect.len(), 1);
+    assert_eq!(config.protect[0].reason, "Specs are approved by humans");
+}
+
+#[test]
+fn a_rule_for_protected_files_can_ignore_new_ones() {
+    let rule = |line: &str| {
+        let text = format!("[[protect]]\npaths = [\"a\"]\nreason = \"r\"\n{line}");
+        parse(&text).unwrap().protect[0].added
+    };
+    assert!(rule(""));
+    assert!(rule("added = true"));
+    assert!(!rule("added = false"));
+    let wrong = "[[protect]]\npaths = [\"a\"]\nreason = \"r\"\nadded = \"no\"";
+    assert_eq!(issue_paths(wrong), ["protect[0].added"]);
+}
+
+#[test]
+fn every_problem_of_a_rule_for_protected_files_is_reported_with_its_key_path() {
+    let text = r#"
+            [[protect]]
+
+            [[protect]]
+            paths = []
+            reason = " "
+
+            [[protect]]
+            paths = ["docs/**", "docs/[a", "/docs", 1]
+            reason = "specs"
+            level = "high"
+
+            [[protect]]
+            paths = "docs"
+            reason = 1
+        "#;
+    let mut paths = issue_paths(text);
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "protect[0].paths",
+            "protect[0].reason",
+            "protect[1].paths",
+            "protect[1].reason",
+            "protect[2].level",
+            "protect[2].paths[1]",
+            "protect[2].paths[2]",
+            "protect[2].paths[3]",
+            "protect[3].paths",
+            "protect[3].reason",
+        ]
+    );
+    assert_eq!(issue_paths("protect = 1"), ["protect"]);
+    assert_eq!(issue_paths("protect = [1]"), ["protect[0]"]);
+}
+
+#[test]
+fn the_rules_for_forbidden_commands_of_both_files_apply_and_so_do_the_defaults() {
+    let rule = |command| format!("[[forbid]]\ncommands = [\"{command}\"]\nreason = \"r\"\n");
+    let home = rule("of-home *");
+    let off = format!("{home}[forbid_default]\ngit_push = false\ngh = true\nnook = false");
+    assert_merged(&[
+        (
+            &home,
+            &rule("of-project"),
+            forbidden,
+            [
+                "git push; gh pr merge; nook run",
+                "git push; gh pr merge; nook run; of-home x",
+                "git push; gh pr merge; nook run; of-project x",
+                "git push; gh pr merge; nook run; of-home x; of-project x",
+            ],
+        ),
+        (
+            &off,
+            "forbid = []",
+            forbidden,
+            [
+                "git push; gh pr merge; nook run",
+                "gh pr merge; of-home x",
+                "git push; gh pr merge; nook run",
+                "gh pr merge; of-home x",
+            ],
+        ),
+    ]);
+}
+
+#[test]
+fn a_project_cannot_turn_a_default_off() {
+    let text = "[forbid_default]\ngit_push = false\ngh = false\nnook = false";
+    let found = issues(text);
+    let mut paths: Vec<_> = found.iter().map(|issue| issue.path.as_str()).collect();
+    paths.sort_unstable();
+    let expected = ["gh", "git_push", "nook"].map(|key| format!("forbid_default.{key}"));
+    assert_eq!(paths, expected);
+    for issue in &found {
+        assert!(issue.message.contains("~/.nook/nook.toml"), "{issue:?}");
+        // The daemon reads it, and not the program in front of the user.
+        assert!(!issue.message.contains(super::IS_PERSONAL), "{issue:?}");
+    }
+    assert_eq!(issue_paths("[forbid_default]"), ["forbid_default"]);
+}
+
+#[test]
+fn a_wrong_rule_for_forbidden_commands_is_an_error_that_names_the_file() {
+    let text = r#"
+            [[forbid]]
+
+            [[forbid]]
+            commands = []
+            reason = " "
+
+            [[forbid]]
+            commands = ["a b", "a && b", 1]
+            reason = "r"
+            paths = ["a"]
+        "#;
+    let mut paths = issue_paths(text);
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "forbid[0].commands",
+            "forbid[0].reason",
+            "forbid[1].commands",
+            "forbid[1].reason",
+            "forbid[2].commands[1]",
+            "forbid[2].commands[2]",
+            "forbid[2].paths",
+        ]
+    );
+
+    let text = "[[forbid]]\ncommands = [\"* push\"]\nreason = \"r\"\n\
+                [forbid_default]\ngh = 1\npush = false";
+    let error = Settings::parse(ConfigFile::Home, text).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "~/.nook/nook.toml is not valid:\n\
+         forbid[0].commands[0]: invalid command \"* push\": can have a `*` only as its last \
+         word, where it stands for any further words\n\
+         forbid_default.push: unknown key, expected one of: git_push, gh, nook\n\
+         forbid_default.gh: expected a boolean, found integer"
+    );
+}
+
+#[test]
+fn the_rule_for_forbidden_commands_in_the_template_is_valid() {
+    let config = parse(&example("# [[forbid]]")).unwrap();
+    let decision = config
+        .forbid
+        .check("terraform apply -auto-approve", &BTreeMap::new());
+    let Decision::Forbidden(refusal) = decision else {
+        panic!("{decision:?}");
+    };
+    assert_eq!(refusal.rule, "terraform apply *");
+    assert_eq!(refusal.reason, "Changes something outside the worktree");
+}
+
+#[test]
+fn the_risk_rules_of_both_files_apply() {
+    assert_merged(&[(
+        "[[risk.rule]]\npaths = [\"a\", \"b/**\"]\nlevel = \"low\"\nreason = \"h\"",
+        "[[risk.rule]]\npaths = [\"a\"]\nlevel = \"high\"\nreason = \"p\"",
+        |config| {
+            let lines = config.risk.iter().map(|it| {
+                let paths: Vec<_> = it.paths.iter().map(ToString::to_string).collect();
+                format!(
+                    "{} {} {} {:?}",
+                    paths.join(","),
+                    it.level,
+                    it.reason,
+                    it.file
+                )
+            });
+            lines.collect::<Vec<_>>().join("; ")
+        },
+        [
+            "",
+            "a,b/** low h Home",
+            "a high p Project",
+            "a,b/** low h Home; a high p Project",
+        ],
+    )]);
+}
+
+#[test]
+fn the_risk_rule_in_the_template_is_valid() {
+    let config = parse(&example("# [[risk.rule]]")).unwrap();
+    assert_eq!(config.risk.len(), 1);
+    assert_eq!(config.risk[0].level, RiskLevel::High);
+}
+
+#[test]
+fn every_problem_of_a_risk_rule_is_reported_with_its_key_path() {
+    let text = r#"
+            [[risk.rule]]
+
+            [[risk.rule]]
+            paths = []
+            level = "High"
+            reason = " "
+
+            [[risk.rule]]
+            paths = ["docs/**", "docs/[a"]
+            level = 3
+            reason = "docs"
+            score = 1
+        "#;
+    let mut paths = issue_paths(text);
+    paths.sort_unstable();
+    assert_eq!(
+        paths,
+        [
+            "risk.rule[0].level",
+            "risk.rule[0].paths",
+            "risk.rule[0].reason",
+            "risk.rule[1].level",
+            "risk.rule[1].paths",
+            "risk.rule[1].reason",
+            "risk.rule[2].level",
+            "risk.rule[2].paths[1]",
+            "risk.rule[2].score",
+        ]
+    );
+    assert_eq!(issue_paths("[[risk]]"), ["risk"]);
+    assert_eq!(issue_paths("[risk]\nlevel = \"high\""), ["risk.level"]);
+    assert_eq!(issue_paths("[risk]\nrule = 1"), ["risk.rule"]);
+    assert_eq!(issue_paths("[risk]\nrule = [1]"), ["risk.rule[0]"]);
+}
+
+#[test]
+fn an_error_names_the_file_and_the_key_path() {
+    let dir = TempHome::new();
+    let nook = NookDir::new(dir.nook_dir());
+    let repo = dir.path().join("repo");
+    init_repo(&repo, Some("max_parallel = 0\n"));
+    let load = || super::load(&nook, &repo, "main").unwrap_err();
+    let error = load();
+    assert_eq!(
+        error.to_string(),
+        "the nook.toml of the repository is not valid:\nmax_parallel: must be at least 1"
+    );
+
+    git(&repo, &["rm", "-q", "nook.toml"]);
+    git(&repo, &["commit", "-q", "-m", "remove nook.toml"]);
+    std::fs::create_dir(nook.root()).unwrap();
+    std::fs::write(nook.config_file(), "[worktree]\nsetup = 1\n").unwrap();
+    assert_eq!(
+        load().to_string(),
+        "~/.nook/nook.toml is not valid:\nworktree.setup: expected a string, found integer"
+    );
+
+    // A link to nothing is a mistake.
+    std::fs::remove_file(nook.config_file()).unwrap();
+    std::os::unix::fs::symlink("nowhere", nook.config_file()).unwrap();
+    let error = load();
+    assert_eq!(
+        error.to_string(),
+        format!("could not read {}", nook.config_file().display())
+    );
+}
+
+#[test]
+fn toml_syntax_errors_are_reported() {
+    let message = parse("max_parallel = ").unwrap_err().to_string();
+    assert!(
+        message.starts_with(
+            "the nook.toml of the repository is not valid:\n\
+             nook.toml: TOML parse error at line 1"
+        ),
+        "{message}"
+    );
+}
+
+fn init_repo(dir: &Path, nook_toml: Option<&str>) {
+    let repo = TestRepo::init(dir);
+    match nook_toml {
+        Some(text) => repo.write_nook_toml(text),
+        None => repo.write("README", "hi"),
+    };
+    repo.commit("initial");
+}
+
+#[test]
+fn a_file_that_is_not_committed_is_not_read() {
+    let dir = TempHome::new();
+    init_repo(dir.path(), None);
+    std::fs::write(dir.path().join("nook.toml"), MINIMAL).unwrap();
+
+    let loaded = load(dir.path(), "main").unwrap();
+    assert_eq!(loaded.config, parse("").unwrap());
+    assert_eq!(
+        loaded.config_commit,
+        git(dir.path(), &["rev-parse", "main"])
+    );
+}
+
+#[test]
+fn a_commit_is_read_once_and_a_new_one_is_read_again() {
+    let dir = TempHome::new();
+    init_repo(dir.path(), Some(MINIMAL));
+    let first = load(dir.path(), "main").unwrap();
+    assert_eq!(first.config, parse(MINIMAL).unwrap());
+    // Git cannot read this file anymore.
+    let blob = git(dir.path(), &["rev-parse", "main:nook.toml"]);
+    let (directory, file) = blob.split_at(2);
+    let object = dir.path().join(".git/objects").join(directory).join(file);
+    std::fs::remove_file(object).unwrap();
+
+    assert_eq!(load(dir.path(), "main").unwrap().config, first.config);
+
+    std::fs::write(dir.path().join("nook.toml"), FULL).unwrap();
+    git(dir.path(), &["commit", "-q", "-a", "-m", "more settings"]);
+    let second = load(dir.path(), "main").unwrap();
+    assert_eq!(second.config, parse(FULL).unwrap());
+}
+
+#[test]
+fn unknown_branch_is_reported() {
+    let dir = TempHome::new();
+    init_repo(dir.path(), Some(MINIMAL));
+    git(dir.path(), &["tag", "only-a-tag"]);
+    for branch in ["nope", "", "--all", "only-a-tag", "HEAD", "refs/heads/main"] {
+        let error = load(dir.path(), branch).unwrap_err();
+        assert!(
+            matches!(error, Error::BranchNotFound { .. }),
+            "{branch:?}: {error}"
+        );
+    }
+}
+
+#[test]
+fn worktree_edits_have_no_effect() {
+    let dir = TempHome::new();
+    let repo = dir.path().join("repo");
+    let task = dir.path().join("task");
+    init_repo(&repo, Some(FULL));
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    git(
+        &repo,
+        &["worktree", "add", "-b", "task", task.to_str().unwrap()],
+    );
+
+    let weakened = FULL
+        .replace("cargo test", "true")
+        .replace("max_parallel = 5", "max_parallel = 99");
+    std::fs::write(task.join("nook.toml"), &weakened).unwrap();
+    std::fs::write(repo.join("nook.toml"), &weakened).unwrap();
+
+    let loaded = load(&task, "main").unwrap();
+    assert_eq!(loaded.config, parse(FULL).unwrap());
+    assert_eq!(loaded.config_commit, head);
+    assert_eq!(load(&repo, "main").unwrap(), loaded);
+
+    git(&task, &["commit", "-am", "weaken checks"]);
+    assert_eq!(load(&task, "main").unwrap(), loaded);
+    let on_task = load(&task, "task").unwrap();
+    assert_eq!(on_task.config.max_parallel.get(), 99);
+    assert_ne!(on_task.config_commit, head);
+}
+
+#[test]
+fn a_tag_named_like_the_branch_is_ignored() {
+    let dir = TempHome::new();
+    init_repo(dir.path(), Some(MINIMAL));
+    git(dir.path(), &["tag", "main"]);
+    std::fs::write(dir.path().join("nook.toml"), FULL).unwrap();
+    git(dir.path(), &["commit", "-am", "full config"]);
+
+    let loaded = load(dir.path(), "main").unwrap();
+    assert_eq!(loaded.config, parse(FULL).unwrap());
+    assert_eq!(
+        loaded.config_commit,
+        git(dir.path(), &["rev-parse", "refs/heads/main"])
+    );
+}
+
+#[test]
+fn durations_longer_than_a_week_are_rejected() {
+    assert_eq!(
+        nook_protocol::limit::parse("168h"),
+        Ok(Duration::from_hours(168))
+    );
+    assert_eq!(
+        nook_protocol::limit::parse("10080m"),
+        Ok(Duration::from_hours(168))
+    );
+    for bad in [
+        "169h",
+        "10081m",
+        "604801s",
+        "18446744073709551615s",
+        "99999999999999999999h",
+    ] {
+        let message = nook_protocol::limit::parse(bad).unwrap_err();
+        assert!(
+            message.contains("must not exceed 168h"),
+            "{bad:?}: {message}"
+        );
+    }
+    let text = MINIMAL.replace(
+        "command = \"claude\"",
+        "command = \"claude\"\ntimeout = \"169h\"",
+    );
+    let found = issues(&text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, "agent[0].timeout");
+    assert!(
+        found[0].message.contains("must not exceed 168h"),
+        "{:?}",
+        found[0]
+    );
+}
+
+fn assert_not_a_regular_file(dir: &Path, found: &str) {
+    let issues = issues_in(&load(dir, "main").unwrap_err());
+    assert_eq!(issues.len(), 1, "{issues:?}");
+    assert_eq!(issues[0].path, "nook.toml");
+    assert!(
+        issues[0].message.contains("must be a regular file") && issues[0].message.contains(found),
+        "{issues:?}"
+    );
+}
+
+#[test]
+fn nook_toml_that_is_not_a_regular_file_is_rejected() {
+    let dir = TempHome::new();
+    let repo = dir.path();
+    init_repo(repo, None);
+    let blob = git(repo, &["hash-object", "-w", "README"]);
+    let head = git(repo, &["rev-parse", "HEAD"]);
+    for (mode, object, found) in [
+        ("120000", &blob, "a symbolic link"),
+        ("160000", &head, "a submodule"),
+    ] {
+        let entry = format!("{mode},{object},nook.toml");
+        git(repo, &["update-index", "--add", "--cacheinfo", &entry]);
+        git(repo, &["commit", "-m", found]);
+        assert_not_a_regular_file(repo, found);
+        git(repo, &["rm", "--cached", "-q", "nook.toml"]);
+    }
+    std::fs::create_dir(repo.join("nook.toml")).unwrap();
+    std::fs::write(repo.join("nook.toml/inner.toml"), MINIMAL).unwrap();
+    git(repo, &["add", "nook.toml"]);
+    git(repo, &["commit", "-m", "directory"]);
+    assert_not_a_regular_file(repo, "a directory");
+}
+
+#[test]
+fn every_duplicate_gate_name_points_at_the_first_use() {
+    let text = r#"
+            [[agent]]
+            name = "claude"
+            command = "claude"
+
+            [[gate]]
+            name = "a"
+            command = "c"
+
+            [[gate]]
+            name = "a"
+            command = "c"
+
+            [[gate]]
+            name = "a"
+            command = "c"
+        "#;
+    let found = issues(text);
+    let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
+    assert_eq!(paths, ["gate[1].name", "gate[2].name"]);
+    for issue in &found {
+        assert!(
+            issue.message.contains("already used by gate[0]"),
+            "{issue:?}"
+        );
+    }
+}
+
+#[test]
+fn a_section_of_the_wrong_type_reports_only_the_type() {
+    let checks = "[[gate]]\nname = \"t\"\ncommand = \"c\"\n";
+    assert_eq!(issue_paths(&format!("agent = 1\n{checks}")), ["agent"]);
+}
+
+#[test]
+fn paths_must_name_something_inside_the_repository() {
+    let text = format!("{MINIMAL}\n[worktree]\ncopy = [\".\", \"./.env\"]\nshared = [\"./\"]\n");
+    let found = issues(&text);
+    let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
+    assert_eq!(paths, ["worktree.copy[0]", "worktree.shared[0]"]);
+    for issue in &found {
+        assert!(
+            issue
+                .message
+                .contains("must name a file or directory inside the repository"),
+            "{issue:?}"
+        );
+    }
+    let text = format!("{MINIMAL}\n[worktree]\ncopy = [\"./.env\"]\n");
+    let config = parse(&text).unwrap();
+    assert_eq!(config.worktree.copy, [Path::new("./.env")]);
+}
+
+#[test]
+fn text_values_are_trimmed() {
+    let text = r#"
+            [[agent]]
+            name = "claude"
+            command = " claude "
+            args = [" -p "]
+
+            [[gate]]
+            name = " t"
+            command = " cargo test "
+
+            [[gate]]
+            name = "t"
+            command = "c"
+        "#;
+    let found = issues(text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, "gate[1].name");
+    assert!(
+        found[0].message.contains("already used by gate[0]"),
+        "{:?}",
+        found[0]
+    );
+
+    let text = r#"
+            [[agent]]
+            name = "claude"
+            command = " claude "
+            args = [" -p "]
+
+            [[gate]]
+            name = " t "
+            command = " cargo test "
+
+            [worktree]
+            base = " develop "
+            setup = " cargo fetch "
+
+            [env]
+            PAD = " x "
+        "#;
+    let config = parse(text).unwrap();
+    assert_eq!(config.agents[0].command, "claude");
+    assert_eq!(config.agents[0].args, [" -p "]);
+    assert_eq!(config.gates[0].name, "t");
+    assert_eq!(config.gates[0].command, "cargo test");
+    assert_eq!(config.worktree.base.as_deref(), Some("develop"));
+    assert_eq!(config.worktree.setup.as_deref(), Some("cargo fetch"));
+    assert_eq!(config.env["PAD"], " x ");
+}
+
+const TWO_AGENTS: &str = r#"
+        [[agent]]
+        name = "pstack"
+        command = "claude"
+        args = ["--", "{prompt}"]
+        prompt = "/pstack:poteto-mode {task}"
+
+        [[agent]]
+        name = "plain"
+        command = "claude"
+
+        [[gate]]
+        name = "test"
+        command = "cargo test"
+        on_fail = "fail"
+    "#;
+
+#[test]
+fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
+    let config = parse(TWO_AGENTS).unwrap();
+    assert_eq!(config.agent(None).unwrap().name, "pstack");
+    assert_eq!(config.agent(Some("plain")).unwrap().name, "plain");
+    let error = config.agent(Some("other")).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "no agent named \"other\", only \"pstack\", \"plain\", in nook.toml and \
+         ~/.nook/nook.toml"
+    );
+}
+
+#[test]
+fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
+    let check = |text: &str| {
+        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
+        settings.update.check
+    };
+    assert!(check(""));
+    assert!(check("[update]\ncheck = true"));
+    assert!(!check("[update]\ncheck = false"));
+
+    // No file says where an update comes from.
+    let text = "[update]\ncheck = 1\nurl = \"https://example.com\"";
+    let message = Settings::parse(ConfigFile::Home, text)
+        .unwrap_err()
+        .to_string();
+    for part in [
+        "update.check: expected a boolean",
+        "update.url: unknown key",
+    ] {
+        assert!(message.contains(part), "{message}");
+    }
+    assert_eq!(issue_paths(text), ["update.check", "update.url"]);
+    let message = &issues(text)[0].message;
+    assert!(message.contains("~/.nook/nook.toml"), "{message}");
+}
+
+#[test]
+fn the_task_is_put_into_the_prompt_once_and_unchanged() {
+    let text = MINIMAL.replace(
+        "command = \"claude\"",
+        "command = \"claude\"\nargs = [\"{prompt}\"]\nprompt = \"/skill {task} (be brief)\"",
+    );
+    let config = parse(&text).unwrap();
+    let task = " a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n";
+    assert_eq!(
+        config.agents[0].prompt_for(task),
+        "/skill  a {task} and a {prompt}, \"two\" 'quotes'\n\n\tmore lines \n (be brief)"
+    );
+    let plain = parse(MINIMAL).unwrap();
+    assert_eq!(plain.agents[0].prompt_for(task), task);
+}
+
+#[test]
+fn a_gate_fails_the_task_unless_it_says_otherwise() {
+    let on_fail = |text: &str| parse(text).unwrap().gates[0].on_fail;
+    assert_eq!(on_fail(MINIMAL), OnFail::Fail);
+    assert_eq!(on_fail(TWO_AGENTS), OnFail::Fail);
+    let review = TWO_AGENTS.replace("\"fail\"", "\"review\"");
+    assert_eq!(on_fail(&review), OnFail::Review);
+}
+
+#[test]
+fn a_gate_is_exclusive_only_if_it_says_so() {
+    let gate = |line: &str| {
+        let text = TWO_AGENTS.replace("on_fail = \"fail\"", line);
+        parse(&text).unwrap().gates.remove(0)
+    };
+    assert!(!gate("").exclusive);
+    assert!(!gate("exclusive = false").exclusive);
+    assert!(gate("exclusive = true").exclusive);
+}
+
+#[test]
+fn invalid_entries_of_the_lists_are_reported_with_their_key_path() {
+    let cases = [
+        ("name = \"plain\"", "name = \"pstack\"", "agent[1].name"),
+        ("{task}", "the task", "agent[0].prompt"),
+        ("/pstack:poteto-mode {task}", " ", "agent[0].prompt"),
+        ("{prompt}", "prompt", "agent[0].args"),
+        ("\"fail\"", "\"explode\"", "gate[0].on_fail"),
+        ("\"fail\"", "1", "gate[0].on_fail"),
+        (
+            "on_fail = \"fail\"",
+            "exclusive = \"yes\"",
+            "gate[0].exclusive",
+        ),
+    ];
+    for (valid, invalid, path) in cases {
+        let text = TWO_AGENTS.replace(valid, invalid);
+        assert_eq!(issue_paths(&text), [path], "{invalid}");
+    }
+    let interactive = "args = [\"{prompt}\"]\ninteractive_args = [\"chat\"]\nprompt = \"{task}\"";
+    let text = format!("[[agent]]\nname = \"a\"\ncommand = \"a\"\n{interactive}\n");
+    assert_eq!(issue_paths(&text), ["agent[0].interactive_args"]);
+}
+
+#[test]
+fn the_format_of_phase_1_is_rejected_with_the_new_one() {
+    let text = r#"
+            [agent]
+            command = "claude"
+            args = ["-p", "{prompt}"]
+
+            [[gate.check]]
+            name = "test"
+            command = "cargo test"
+        "#;
+    let found = issues(text);
+    let paths: Vec<&str> = found.iter().map(|issue| issue.path.as_str()).collect();
+    assert_eq!(paths, ["agent", "gate"]);
+    assert!(
+        found[0].message.contains("write [[agent]]"),
+        "{:?}",
+        found[0]
+    );
+    assert!(found[0].message.contains("`name`"), "{:?}", found[0]);
+    assert!(
+        found[1].message.contains("write [[gate]]"),
+        "{:?}",
+        found[1]
+    );
+
+    let text = format!("{MINIMAL}\n[[gate.check]]\nname = \"lint\"\ncommand = \"c\"\n");
+    let found = issues(&text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].path, "gate[0].check");
+    assert!(
+        found[0].message.contains("write [[gate]]"),
+        "{:?}",
+        found[0]
+    );
+}

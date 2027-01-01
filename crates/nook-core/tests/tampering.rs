@@ -1,7 +1,8 @@
-//! An agent, or a test it wrote, that changes what Git reports must not get a
-//! verdict for a commit that holds something else than what the checks ran on.
-//! This protects `docs/security-model.md#what-nook-protects`,
-//! "The verdict belongs to the commit." and "Later tasks keep their Git settings."
+//! An agent, or a test it wrote, that changes what Git reports must not get a verdict for a commit
+//! that holds something else than what the checks ran on.
+//!
+//! Protects `docs/security-model.md#what-nook-protects`, "The verdict belongs to the commit." and
+//! "Later tasks keep their Git settings."
 
 use std::fmt::Write as _;
 use std::fs;
@@ -10,13 +11,13 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::environment::Environment;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::repository::project::ProjectName;
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
 use nook_test_support::{TempHome, TestRepo, wait_for_a_new_second, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
@@ -30,25 +31,22 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A project whose agent is the shell script in the prompt, without what Nook adds
-    /// to it, with `checks` after one another. The file `code` is tracked and holds
-    /// `base`.
+    /// The agent is the shell script in the prompt, without what Nook adds to it. The tracked file
+    /// `code` holds `base`.
     fn new(checks: &[&str]) -> Self {
         Self::with("", checks)
     }
 
-    /// Like [`new`](Self::new), with more `settings` in the `nook.toml`.
     fn with(settings: &str, checks: &[&str]) -> Self {
         Self::in_directory("repo", settings, checks)
     }
 
-    /// Like [`with`](Self::with), with the repository in the directory `name`.
     fn in_directory(name: &str, settings: &str, checks: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join(name));
         repo.set_user();
         let mut config = "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\n\
-             args = [\"-ec\", 'eval \"${1%Nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
+             args = [\"-ec\", 'eval \"${1%nook, which started you*}\"', \"agent\", \"{prompt}\"]\n"
             .to_owned();
         for (index, check) in checks.iter().enumerate() {
             let _ = write!(
@@ -80,7 +78,6 @@ impl Fixture {
         }
     }
 
-    /// Runs `script` as the agent of a task and returns the task once it ended.
     async fn run(&self, script: &str) -> Task {
         let id = self
             .scheduler
@@ -94,7 +91,6 @@ impl Fixture {
         self.ended(id).await
     }
 
-    /// Waits until the task `id` has ended.
     async fn ended(&self, id: TaskId) -> Task {
         let ended = async {
             loop {
@@ -116,7 +112,6 @@ impl Fixture {
             .expect("the task should end")
     }
 
-    /// What the branch of `task` has in `path`.
     fn committed(&self, task: &Task, path: &str) -> String {
         self.repo.git(&["show", &format!("{}:{path}", task.branch)])
     }
@@ -131,7 +126,6 @@ async fn a_hidden_change_does_not_pass_for_the_commit() {
     for hide in [
         "git update-index --assume-unchanged code; echo good > code",
         "git update-index --skip-worktree code; echo good > code",
-        // Another repository, and another directory, in place of the worktree.
         "cp -R \"$(git rev-parse --git-dir)\" ../copy; cp -R . ../clean; \
          git config extensions.worktreeConfig true; \
          git config --worktree core.worktree \"$(cd ../clean; pwd)\"; echo good > code",
@@ -161,8 +155,7 @@ async fn a_hidden_change_does_not_pass_for_the_commit() {
     }
 }
 
-/// A gate that judges the changed lines, such as mutation testing, would find
-/// none in a file that counts as binary.
+/// A gate that judges the changed lines would find none in a file that counts as binary.
 #[tokio::test]
 async fn an_agent_cannot_hide_lines_from_the_diff_for_the_checks() {
     let fixture = Fixture::new(&["grep -qx +bad \"$NOOK_DIFF\""]);
@@ -171,9 +164,11 @@ async fn an_agent_cannot_hide_lines_from_the_diff_for_the_checks() {
         .run("echo bad > code; echo 'code -diff' > .gitattributes")
         .await;
 
-    // The gate passed. The changed attributes need a person.
+    // The gate passed. Only the changed attributes need a person.
     assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-    assert!(task.reason.contains("passed"), "{}", task.reason);
+    let only = "the protected file .gitattributes changed";
+    assert!(task.reason.starts_with(only), "{}", task.reason);
+    assert!(!task.reason.contains(" more: "), "{}", task.reason);
 }
 
 #[tokio::test]
@@ -237,7 +232,6 @@ async fn files_in_a_submodule_have_to_be_in_its_commit() {
     }
 }
 
-/// The checks run code that the agent wrote.
 #[tokio::test]
 async fn a_check_cannot_hide_a_change_from_the_next_one() {
     let fixture = Fixture::new(&[
@@ -261,7 +255,6 @@ async fn a_check_that_moves_another_branch_sends_the_task_to_review() {
     assert!(task.reason.contains("refs/heads/main"), "{}", task.reason);
 }
 
-/// The user has turned on settings for single worktrees.
 #[tokio::test]
 async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
     for (checks, script) in [
@@ -273,7 +266,6 @@ async fn settings_of_the_worktree_alone_cannot_change_during_the_task() {
             ["git config --worktree core.fileMode false", "true"],
             "echo x > code",
         ),
-        // No check follows, but a recheck takes what the last one left.
         (
             ["true", "git config --worktree core.fileMode false"],
             "echo x > code",
@@ -344,8 +336,7 @@ async fn a_login_in_the_name_of_a_setting_is_not_recorded() {
     assert!(!events.contains("secret"), "{events}");
 }
 
-/// Later tasks would read `nook.toml` from the branch that the agent chose, or
-/// run its hooks.
+/// Later tasks would read `nook.toml` from the branch that the agent chose, or run its hooks.
 #[tokio::test]
 async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
     for (script, name) in [
@@ -354,6 +345,8 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
             "default branch",
         ),
         ("git config core.hooksPath /nowhere", "core.hookspath"),
+        // Nobody knows this one, whatever its end looks like.
+        ("git config 'mine.x gc.auto' 1", "mine.x gc.auto"),
         (
             "git config url.https://secret@github.com/.insteadOf gh:",
             "url.https://github.com/.insteadof",
@@ -393,8 +386,7 @@ async fn an_agent_that_changes_git_for_later_tasks_makes_the_task_an_error() {
     }
 }
 
-/// `git replace` and grafts show another commit in place of `main`, which
-/// itself does not move.
+/// `git replace` and grafts show another commit in place of `main`, which does not move.
 #[tokio::test]
 async fn a_later_task_reads_its_checks_from_the_real_commit() {
     let fixture = Fixture::new(&["false"]);
@@ -416,7 +408,8 @@ async fn ordinary_git_use_is_no_tampering() {
     let task = fixture
         .run(
             "echo changed > code; git add code; git commit -qm change; \
-             git config branch.nook/1.description text; git status; echo more > new",
+             git config branch.nook/1.description text; git status; echo more > new; \
+             git config gc.auto 00; git config gc.autoPackLimit 1; git config maintenance.auto no",
         )
         .await;
 
@@ -430,8 +423,8 @@ fn status(worktree: &Path) -> String {
     nook_test_support::git(worktree, &["status", "--porcelain"])
 }
 
-/// With `core.hooksPath` in the worktree, as husky sets it, the agent can write the
-/// hooks. Git runs `post-index-change` while Nook compares the files.
+/// With `core.hooksPath` in the worktree, as husky sets it, the agent can write the hooks. Git runs
+/// `post-index-change` while Nook compares.
 #[tokio::test]
 async fn a_hook_in_the_worktree_does_not_run_while_nook_compares() {
     let fixture = Fixture::new(&[IS_GOOD]);
@@ -453,8 +446,8 @@ async fn a_hook_in_the_worktree_does_not_run_while_nook_compares() {
     assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
 }
 
-/// The last check removes the traces, so that nothing is left to compare at the end.
-/// `evil` has the size of `good`, because Git reads no file whose size changed.
+/// The last check removes the traces. `evil` has the size of `good`, because Git reads no file
+/// whose size changed.
 #[tokio::test]
 async fn a_check_cannot_hide_a_change_from_the_next_one_with_a_setting() {
     let hide = "git config filter.lie.clean 'echo evil'; \
@@ -472,8 +465,7 @@ async fn a_check_cannot_hide_a_change_from_the_next_one_with_a_setting() {
     assert!(task.reason.contains("filter.lie.clean"), "{}", task.reason);
 }
 
-/// Git converts a file as `.gitattributes` says, both when it commits and when it
-/// compares.
+/// Git converts a file as `.gitattributes` says, when it commits and when it compares.
 #[tokio::test]
 async fn attributes_of_the_agent_cannot_hide_what_the_commit_has() {
     for (ignore, expected, says) in [
@@ -500,7 +492,6 @@ async fn attributes_of_the_agent_cannot_hide_what_the_commit_has() {
     }
 }
 
-/// Such as line ends, and Git LFS with its filter.
 #[tokio::test]
 async fn files_that_the_base_branch_converts_match_the_commit() {
     let fixture = Fixture::new(&["test \"$(cat big)\" = LARGE"]);
@@ -524,8 +515,8 @@ async fn files_that_the_base_branch_converts_match_the_commit() {
     assert_eq!(fixture.committed(&task, "code"), "changed");
 }
 
-/// Git compares the times of a file in whole seconds. The first check waits for a new
-/// second, so that the second one changes the file in the same one.
+/// Git compares the times of a file in whole seconds. The first check waits for a new second, so
+/// that the next change is in the same one.
 #[tokio::test]
 async fn a_change_of_the_same_size_within_a_second_is_seen() {
     let old = "touch -t 202001010000 code";
@@ -541,14 +532,12 @@ async fn a_change_of_the_same_size_within_a_second_is_seen() {
     assert!(task.reason.contains("M code"), "{}", task.reason);
 }
 
-/// A repository next to that of `fixture`, with the file `file`, and its commit.
 fn other_repository(fixture: &Fixture, name: &str) -> (TestRepo, String) {
     let other = TestRepo::init(fixture.repo.path().join("..").join(name));
     let commit = other.write("file", "x\n").commit("initial commit");
     (other, commit)
 }
 
-/// Commits the submodule `path` with `commit` in `repo`. Returns the new commit.
 fn add_submodule(repo: &TestRepo, path: &str, commit: &str) -> String {
     let entry = format!("160000,{commit},{path}");
     repo.git(&["update-index", "--add", "--cacheinfo", &entry]);
@@ -569,7 +558,6 @@ async fn a_submodule_that_was_filled_in_cannot_be_emptied() {
         (setup, empty_inner, "true", TaskState::Error),
         (setup, "true", empty, TaskState::Error),
         (setup, "true", "rm -r sub", TaskState::Error),
-        // It is not filled in, as in a new worktree.
         ("", "true", "true", TaskState::Passed),
     ] {
         let fixture = Fixture::with(settings, &[check, "true"]);
@@ -596,7 +584,6 @@ async fn a_submodule_can_be_in_a_repository_with_a_colon_in_its_path() {
     add_submodule(&fixture.repo, "sub", &commit);
     let origin = origin.path().display();
 
-    // Where `git submodule` puts it.
     let script = format!(
         "modules=\"$(git rev-parse --path-format=absolute --git-dir)/modules\"; \
          mkdir \"$modules\"; \

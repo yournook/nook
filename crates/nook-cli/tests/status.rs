@@ -1,5 +1,3 @@
-//! Tests of `nook status`, through the binary and the daemon that it starts.
-
 mod common;
 
 use std::collections::BTreeSet;
@@ -11,33 +9,31 @@ use std::process::{Command, Output};
 use std::time::{Duration, UNIX_EPOCH};
 
 use common::StopDaemon;
-use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{
-    AgentPrompted, ChangedRepository, CheckOutcome, CheckResult, CheckStarted, CheckWaiting,
-    ChecksPlanned, CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
+use nook_core::records::config::{OnFail, RiskLevel};
+use nook_core::records::issue::Issue;
+use nook_core::records::pull_request::{
+    Comment, Conflict, MergeQueue, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+};
+use nook_core::records::queue::Priority;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::project::ProjectName;
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::{
+    AgentPrompted, CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned,
+    CommitRecorded, Decider, Decision, DiffSummary, Event, FileChange, LeftProcess,
     MatchedRiskRule, MovedTest, OtherTask, Place, PlannedCheck, ProcessesLeft, PullRequest,
     RefChange, Risk, Signal, SignalKind, SignalsFound, StateChanged, Subject, TaskCreated, Verdict,
     WaitsFor, WorktreeCreated,
 };
-use nook_core::issue::Issue;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::pull_request::{
-    Comment, Conflict, JobEnd, JobEnded, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-};
-use nook_core::queue::Priority;
-use nook_core::reach::{Reach, Reached, RepoGiven, RepoMissing, ReposGiven};
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::transition::Trigger;
 use nook_test_support::{
     FakeAgent, TempHome, TestRepo, assert_golden, run_until_stopped, stderr_of, stdout_of,
     write_executable,
 };
 use serde_json::Value;
 
-/// The registered project `app`.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -53,7 +49,6 @@ impl Fixture {
         Self { home, repo }
     }
 
-    /// The agents of the tasks that the tests record.
     fn configure_agents(&self) {
         let agents = "[[agent]]\nname = \"plain\"\ncommand = \"plain\"\nargs = [\"{prompt}\"]\n\
                       [[agent]]\nname = \"pstack\"\nkind = \"claude-code\"\ncommand = \"claude\"\n\
@@ -76,8 +71,7 @@ impl Fixture {
         self.command(args).output().expect("nook should run")
     }
 
-    /// The standard output of a command that succeeds, with a fixed home
-    /// directory in place of the temporary one, and with fixed times.
+    /// The home directory and the times are fixed ones in this output.
     fn stdout(&self, args: &[&str]) -> String {
         let output = self.nook(args);
         assert!(output.status.success(), "{}", stderr_of(&output));
@@ -95,16 +89,16 @@ impl Fixture {
         text
     }
 
-    /// Makes the directory of the worktrees a link to a disk that is not there. So the daemon cannot
-    /// tell whether there are any, and says the same before and after it has looked for them.
+    /// The directory of the worktrees becomes a link to a disk that is not there. So the daemon
+    /// says the same before and after it has looked for them.
     fn take_the_worktrees_away(&self) {
         let worktrees = NookDir::new(self.home.nook_dir()).worktrees(&project());
         fs::create_dir_all(worktrees.parent().unwrap()).unwrap();
         symlink(self.home.path().join("none"), worktrees).unwrap();
     }
 
-    /// Records a task as the daemon would have. Call it while the daemon runs:
-    /// one that starts ends the active tasks and starts the queued ones.
+    /// Call this while the daemon runs: one that starts ends the active tasks and starts the queued
+    /// ones.
     fn record(&self, task: Recorded) -> TaskId {
         let nook = NookDir::new(self.home.nook_dir());
         let mut store = EventStore::create(&nook, &project()).expect("the store should open");
@@ -128,15 +122,11 @@ impl Fixture {
                     after,
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
-                    from_file: None,
-                    reach: task.reads.as_ref().map(|(reach, _)| reach.clone()),
-                    by_lead: None,
                 }
             })
             .expect("the task should be created")
             .id;
         go_on(&mut store, id, task.state, task.then);
-        record_reads(&mut store, id, task.reads);
         if let Some((agent, _)) = task.request
             && let Some(whole) = task.agent_prompt
         {
@@ -208,7 +198,6 @@ impl Fixture {
         id
     }
 
-    /// Starts the daemon and records one task in each state.
     fn record_every_state(&self) -> Vec<TaskId> {
         self.stdout(&["daemon", "start"]);
         let tasks = vec![
@@ -268,7 +257,7 @@ impl Fixture {
                 steps: &["agent", "check-1"],
                 ..Recorded::new(
                     TaskState::NeedsReview,
-                    "every check passed, but nothing changed compared to the base commit ba5e",
+                    "nothing changed compared to the base commit ba5e",
                 )
             },
             decided(Verdict::Approved {
@@ -298,13 +287,11 @@ impl Fixture {
                 after: &[5, 8, 11],
                 ..Recorded::new(TaskState::Waiting, "a task that it needs is not done")
             },
-            reads_others(),
         ];
         tasks.into_iter().map(|task| self.record(task)).collect()
     }
 }
 
-/// Moves a task from `state` through each of `changes`.
 fn go_on(
     store: &mut EventStore,
     id: TaskId,
@@ -318,7 +305,6 @@ fn go_on(
     }
 }
 
-/// Writes an empty log of each of `steps` into `logs`.
 fn write_logs(logs: &Path, steps: &[&str]) {
     fs::create_dir_all(logs).expect("the log directory should be created");
     for step in steps {
@@ -328,7 +314,6 @@ fn write_logs(logs: &Path, steps: &[&str]) {
     }
 }
 
-/// Records `checks`, and what they left running by the number of the check.
 fn record_checks(
     store: &mut EventStore,
     id: TaskId,
@@ -353,14 +338,6 @@ fn record_checks(
     }
 }
 
-/// Records which other projects the agent could read, if any.
-fn record_reads(store: &mut EventStore, id: TaskId, reads: Option<(Reach, ReposGiven)>) {
-    if let Some((_, repos)) = reads {
-        store.record_repos(id, repos).expect("recorded");
-    }
-}
-
-/// What is recorded about a task.
 struct Recorded {
     branch: Option<&'static str>,
     /// The agent and what the user wrote.
@@ -372,28 +349,23 @@ struct Recorded {
     /// How it goes on from `state`, before anything else is recorded.
     then: &'static [(Trigger, &'static str)],
     files: Option<Vec<FileChange>>,
-    /// Every check of the run, or none if its checks did not begin.
+    /// This is empty if the checks did not begin.
     planned: &'static [(&'static str, OnFail)],
     checks: Vec<CheckResult>,
-    /// What those left running, by the number of the check.
+    /// What is left, by the number of the check.
     left: Vec<(u32, Vec<LeftProcess>)>,
-    /// The number and the name of the check that was started after those.
+    /// The number and the name of the check.
     started: Option<(u32, &'static str)>,
-    /// The check that waits after those.
     waiting: Option<CheckWaiting>,
     risk: Option<Risk>,
     signals: Vec<Signal>,
-    /// What a person decided. The task is recorded in `state` and then
-    /// decided about, so `state` must be Needs review.
+    /// The task is recorded in `state` and then decided about, so `state` must be Needs review.
     decision: Option<Decision>,
     /// What GitHub says about its pull request, and why it says nothing newer.
     on_github: Option<(PullRequestStatus, Option<PullRequestUnreachable>)>,
     /// The steps that have a log.
     steps: &'static [&'static str],
-    /// The tasks that it needs.
     after: &'static [u64],
-    /// The projects that its agent can read, and what was there.
-    reads: Option<(Reach, ReposGiven)>,
 }
 
 impl Recorded {
@@ -418,37 +390,7 @@ impl Recorded {
             on_github: None,
             steps: &[],
             after: &[],
-            reads: None,
         }
-    }
-}
-
-/// A task from the lead of a group, whose agent could read one other project and not a second.
-fn reads_others() -> Recorded {
-    let reached = |label: &str| Reached {
-        name: label.parse().expect("the name is valid"),
-        label: label.to_owned(),
-    };
-    let reach = Reach {
-        group: Some("shop".parse().expect("the name is valid")),
-        projects: ["app", "api", "web"].map(reached).to_vec(),
-    };
-    let repos = ReposGiven {
-        given: vec![RepoGiven {
-            project: reached("api"),
-            dir: "/home/dev/api".into(),
-            commit: Some("c0ffee".to_owned()),
-            branch: Some("main".to_owned()),
-            is_changed: true,
-        }],
-        missing: vec![RepoMissing {
-            project: reached("web"),
-            reason: "it was removed from Nook".to_owned(),
-        }],
-    };
-    Recorded {
-        reads: Some((reach, repos)),
-        ..Recorded::new(TaskState::Running, "the worktree is ready")
     }
 }
 
@@ -459,7 +401,7 @@ fn decided(verdict: Verdict) -> Recorded {
         signals: signals(),
         decision: Some(decision(verdict)),
         steps: &["agent", "check-1"],
-        ..Recorded::new(TaskState::NeedsReview, "every check passed, but")
+        ..Recorded::new(TaskState::NeedsReview, "nothing changed")
     }
 }
 
@@ -487,7 +429,7 @@ fn planned(checks: &[(&str, OnFail)]) -> ChecksPlanned {
     }
 }
 
-/// The request of a task that can be retried. Nook refuses a retry that would tell the agent nothing.
+/// Nook refuses a retry that would tell the agent nothing.
 const ASKED: Option<(&str, &str)> = Some(("plain", "fix the login"));
 
 /// Four checks, the last of which tries to control the terminal.
@@ -498,7 +440,6 @@ const FOUR: &[(&str, OnFail)] = &[
     ("\u{1b}[31mmutants", OnFail::Review),
 ];
 
-/// A task in `state` whose third check was started and has no result.
 fn third_check(state: TaskState, reason: &'static str) -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -513,7 +454,6 @@ fn third_check(state: TaskState, reason: &'static str) -> Recorded {
     }
 }
 
-/// A task whose checks failed in each way in which one can.
 fn three_checks_failed() -> Recorded {
     Recorded {
         request: ASKED,
@@ -533,7 +473,6 @@ fn three_checks_failed() -> Recorded {
     }
 }
 
-/// A task whose second check failed, so that the one for a review did not run.
 fn second_check_failed() -> Recorded {
     Recorded {
         request: ASKED,
@@ -552,7 +491,7 @@ fn second_check_failed() -> Recorded {
     }
 }
 
-/// A task whose second check waits for that of task 19 of `project`, or of its own one.
+/// If `project` is `None`, the other task is in the same one.
 fn waits_for(project: Option<&str>) -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -568,7 +507,7 @@ fn waits_for(project: Option<&str>) -> Recorded {
             total: 3,
             waits_for: WaitsFor::Task(OtherTask {
                 project: project.map(|name| name.parse().expect("the name is valid")),
-                task: TaskId::new(19),
+                task: TaskId::new(19).expect("it is an ID"),
             }),
         }),
         steps: &["agent", "check-1"],
@@ -584,8 +523,8 @@ fn left(pid: u32, command: &str) -> LeftProcess {
     }
 }
 
-/// A task whose first check left something that Nook could not find, and whose second one
-/// left two processes, one of which tries to control the terminal, and maybe a third one.
+/// The first check left something that Nook could not find, and the second one two processes and
+/// maybe a third one. One tries to control the terminal.
 fn left_processes() -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -621,27 +560,16 @@ fn merged() -> Recorded {
     }
 }
 
-/// A pull request with one of everything that can be said about it.
 fn on_github(state: PullRequestState) -> PullRequestStatus {
     let check = |name: &str, outcome, job: Option<u64>| PullRequestCheck {
         name: name.to_owned(),
-        alike: None,
-        source: None,
         outcome,
-        kept: false,
         url: Some("https://github.com/yournook/app/actions/runs/1".to_owned()),
         job,
         log: job.map(|job| {
             PathBuf::from(format!(
                 "/home/dev/.nook/projects/app/logs/1/pull-request/{job}.log"
             ))
-        }),
-        job_end: job.map(|_| JobEnd {
-            run: 1,
-            how: JobEnded::CutOff,
-            step: Some("Run the tests".to_owned()),
-            seconds: Some(754),
-            cut_off_before: vec![Some(731)],
         }),
     };
     PullRequestStatus {
@@ -655,7 +583,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         }),
         checks: vec![
             check("build", PullRequestCheckOutcome::Passed, None),
-            check("test", PullRequestCheckOutcome::CutOff, Some(2)),
+            check("test", PullRequestCheckOutcome::Failed, Some(2)),
         ],
         reviews: vec![Review {
             id: "PRR_1".to_owned(),
@@ -672,9 +600,9 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         }],
         has_more: false,
         is_draft: false,
-        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NotQueued,
     }
 }
 
@@ -699,10 +627,10 @@ fn check(name: &str, outcome: CheckOutcome, exit_code: Option<i32>, millis: u64)
         timeout: Duration::from_secs(600),
         taken_from: None,
         went_on: false,
+        ran_no_test: false,
     }
 }
 
-/// A task in which only a gate with `on_fail = "review"` did not pass.
 fn gate_not_passed() -> Recorded {
     Recorded {
         files: Some(changed_files()),
@@ -735,8 +663,7 @@ fn low_risk() -> Risk {
     }
 }
 
-/// A task that two risk rules match, one of them with high risk. The reason of the
-/// other one tries to control the terminal.
+/// The reason of the rule without high risk tries to control the terminal.
 fn high_risk() -> Recorded {
     let rule = |level, reason: &str, files: &[&str]| MatchedRiskRule {
         level,
@@ -768,13 +695,12 @@ fn high_risk() -> Recorded {
         steps: &["agent", "check-1"],
         ..Recorded::new(
             TaskState::NeedsReview,
-            "every check passed, but the risk is high because src/lib.rs changed (public API)",
+            "the risk is high because src/lib.rs changed (public API)",
         )
     }
 }
 
-/// One signal without a subject and one with each subject. The last one has a
-/// name that tries to control the terminal.
+/// The last signal has a name that tries to control the terminal.
 fn signals() -> Vec<Signal> {
     let signal = |subject, detail: &str| Signal {
         kind: SignalKind::NothingChanged,
@@ -836,21 +762,9 @@ fn signals() -> Vec<Signal> {
             }),
             "about two refs",
         ),
-        signal(
-            Some(Subject::Repository(ChangedRepository {
-                run: 1,
-                project: "api".parse().expect("the name is valid"),
-                label: "api".to_owned(),
-                changed: vec!["branch main".to_owned()],
-                more: 2,
-                is_complete: true,
-            })),
-            "about another repository",
-        ),
     ]
 }
 
-/// A decision about the commit that `Recorded` gives its task.
 fn decision(verdict: Verdict) -> Decision {
     Decision {
         by: Decider::User,
@@ -961,8 +875,6 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/asked.md"),
     include_str!("../../../docs/status-json/by-hand.md"),
     include_str!("../../../docs/status-json/checks.md"),
-    include_str!("../../../docs/status-json/conflicts.md"),
-    include_str!("../../../docs/status-json/disk.md"),
     include_str!("../../../docs/status-json/issues.md"),
     include_str!("../../../docs/status-json/judgment.md"),
     include_str!("../../../docs/status-json/left-running.md"),
@@ -970,7 +882,6 @@ const JSON_DOCUMENT: &str = concat!(
     include_str!("../../../docs/status-json/needs-you.md"),
     include_str!("../../../docs/status-json/next-start.md"),
     include_str!("../../../docs/status-json/pull-request.md"),
-    include_str!("../../../docs/status-json/reach.md"),
     include_str!("../../../docs/status-json/turn.md"),
 );
 
@@ -1137,17 +1048,6 @@ fn a_task_that_does_not_exist_is_an_error() {
 }
 
 #[test]
-fn a_project_without_tasks_says_so() {
-    let fixture = Fixture::new();
-    let _stop = StopDaemon(&fixture.home);
-
-    assert_eq!(
-        fixture.stdout(&["status"]),
-        "the project \"app\" has no tasks\n"
-    );
-}
-
-#[test]
 fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
     let fixture = Fixture::new();
     let _stop = StopDaemon(&fixture.home);
@@ -1198,8 +1098,8 @@ fn the_list_starts_no_git_also_when_it_says_what_to_add() {
     assert!(!noted.exists(), "{:?}", fs::read_to_string(&noted));
 }
 
-/// The database that a nook from before #101 wrote, with a passed task, one that
-/// ended in an error, and a queued one.
+/// A nook from before #101 wrote this database, with a passed task, one that ended in an error, and
+/// a queued one.
 const PHASE_1: &str = include_str!("fixtures/phase-1.sql");
 
 #[test]
@@ -1232,7 +1132,6 @@ fn a_phase_1_database_is_refused_as_it_is_until_its_directory_is_moved_away() {
         let error = stderr_of(&refused);
         assert!(error.contains(&advice), "{error}");
     }
-    // The queued task did not start either.
     let after = fs::read(&database).expect("it is there");
     assert!(after == before, "the database has changed");
 
@@ -1281,7 +1180,6 @@ fn a_display_name_that_another_project_has_is_followed_by_the_folder() {
         fixture.stdout(&["status"]),
         "the project \"app (/home/dev/repo)\" has no tasks\n"
     );
-    // The JSON has the names, not the label.
     let json: Value =
         serde_json::from_str(&fixture.stdout(&["status", "--json"])).expect("the output is JSON");
     assert_eq!(json["project"], "app");

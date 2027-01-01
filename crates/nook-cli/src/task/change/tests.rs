@@ -1,8 +1,9 @@
 use std::time::UNIX_EPOCH;
 
-use nook_core::dependency::Holder;
-use nook_core::event::{Conflicting, StartConflict};
-use nook_core::queue::Turn;
+use nook_core::records::queue::Turn;
+use nook_core::service::cause::{Cause, CauseKind, NeedsYou};
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{Conflicting, StartConflict};
 
 use super::*;
 
@@ -10,7 +11,6 @@ fn id(id: u64) -> TaskId {
     TaskId::new(id).expect("the ID is valid")
 }
 
-/// Task 3, which has not started.
 fn report(state: TaskState, reason: String) -> TaskReport {
     TaskReport {
         id: id(3),
@@ -25,7 +25,6 @@ fn report(state: TaskState, reason: String) -> TaskReport {
         turn: None,
         activity: None,
         starts: Box::default(),
-        from_file: None,
         by_hand: None,
         needs_you: None,
     }
@@ -60,41 +59,36 @@ fn the_name_of_a_file_in_a_conflict_cannot_change_what_the_terminal_shows() {
 }
 
 #[test]
-fn a_changed_task_says_that_a_rule_may_drop_it_or_that_this_was_refused() {
-    let closed = "its pull request was closed, and";
-    let held = format!("{closed} a rule may drop the task");
-    let refused = format!("{closed} Nook could not drop the task, so you decide");
-    let says = |state, why: &str| {
+fn a_changed_task_whose_pull_request_was_closed_says_that_a_person_decides() {
+    let says = |state, is_closed: bool| {
+        let causes = vec![Cause {
+            kind: CauseKind::PullRequestClosed,
+            text: String::new(),
+            detail: None,
+            over_at: None,
+            look_at: Vec::new(),
+        }];
         now(&TaskReport {
             held_back_by: vec![Holder {
                 task: id(2),
                 state: TaskState::Running,
             }],
-            ..report(state, format!("waiting because {why}"))
+            needs_you: is_closed.then(|| {
+                Box::new(NeedsYou {
+                    causes,
+                    actions: Vec::new(),
+                })
+            }),
+            ..report(state, "waiting".to_owned())
         })
     };
 
-    assert_eq!(says(TaskState::Queued, "x"), "is queued");
-    assert_eq!(
-        says(TaskState::Queued, &held),
-        format!("waits because {held}")
-    );
-    let both = format!("the only slot is in use; {held}");
-    assert_eq!(
-        says(TaskState::Queued, &both),
-        format!("waits because {both}")
-    );
-    // The path of a disk.
-    let path = format!("a\u{1b}[2J is almost full; {held}");
-    assert_eq!(
-        says(TaskState::Queued, &path),
-        format!(r"waits because a\u{{1b}}[2J is almost full; {held}")
-    );
+    assert_eq!(says(TaskState::Queued, false), "is queued");
     let waits = "waits for task 2 (running)";
-    assert_eq!(says(TaskState::Waiting, "x"), waits);
-    assert_eq!(says(TaskState::Waiting, &held), format!("{waits}; {held}"));
+    assert_eq!(says(TaskState::Waiting, false), waits);
     for state in [TaskState::Queued, TaskState::Waiting] {
-        assert_eq!(says(state, &refused), format!("waits because {refused}"));
+        let decide = "waits because its pull request was closed, so you decide";
+        assert_eq!(says(state, true), decide);
     }
-    assert_eq!(says(TaskState::Preparing, "x"), "started");
+    assert_eq!(says(TaskState::Preparing, false), "started");
 }

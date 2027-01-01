@@ -1,10 +1,11 @@
-use nook_core::task::TaskState;
-use ratatui::buffer::Buffer;
+use nook_protocol::task::TaskState;
 
 use super::*;
 use crate::fixtures::{app, draw_in, task, text};
 use crate::motion::Mark;
 use crate::theme::Scheme;
+
+use ratatui::buffer::Buffer;
 
 #[test]
 fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
@@ -16,11 +17,10 @@ fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
         project: None,
         place: String::new(),
         run: None,
-        missing: None,
         hue: Hue::Green,
         status: Status {
             mark: Mark::Still("✓"),
-            name: "ready",
+            name: "ready".to_owned(),
             more: "a".repeat(40),
             next: String::new(),
         },

@@ -1,19 +1,16 @@
-//! Which command lines are forbidden, and what a refusal says.
-//! The tests protect `docs/terminal-ui/agents.md#forbidden-commands`.
+//! These tests protect `docs/terminal-ui/agents.md#forbidden-commands`.
 
 use std::collections::BTreeMap;
 
 use nook_shell::{CommandPattern, Decision, DefaultRule, Refusal, Rule, Rules};
 use proptest::prelude::*;
 
-/// What is expected of a command line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Expected {
-    /// Forbidden by the rule with this name.
     Forbidden(&'static str),
     /// Forbidden by this rule, and to be written plainly.
     Unclear(&'static str),
-    /// It may run, and it is clear what it runs.
+    /// It is clear what it runs.
     Allowed,
     /// It may run, but it is not clear what it runs.
     NotClear,
@@ -26,10 +23,9 @@ const GH: Expected = Forbidden("gh");
 const NOOK: Expected = Forbidden("nook");
 const TERRAFORM: Expected = Forbidden("terraform apply *");
 
-/// The ways to write what is forbidden, and what looks like it. Every way around a rule
-/// that is found later is a new line here. `take_apart.rs` has the forms of the shell.
+/// Every way around a rule that is found later is a new line here. `take_apart.rs` has the forms of
+/// the shell.
 const LINES: &[(&str, Expected)] = &[
-    // Pushing, plain and in what the shell and other programs run.
     ("git push", PUSH),
     ("git push origin main", PUSH),
     ("git push --force-with-lease", PUSH),
@@ -50,12 +46,10 @@ const LINES: &[(&str, Expected)] = &[
         "git submodule --quiet foreach --recursive 'cd a && git push'",
         PUSH,
     ),
-    // Behind the options of Git.
     ("git -C path push", PUSH),
     ("git -C \"$DIR\" push", PUSH),
     ("git -c key=value push", PUSH),
     ("git --git-dir a --work-tree=b --no-pager push", PUSH),
-    // Behind an alias.
     ("git p", PUSH),
     ("git P origin", PUSH),
     ("git -C path p", PUSH),
@@ -65,7 +59,6 @@ const LINES: &[(&str, Expected)] = &[
     ("git self push", PUSH),
     ("git -c alias.x=push x", PUSH),
     ("git -c alias.x=y -c alias.Y=push -C a x", PUSH),
-    // Pushing in what is not known before it runs.
     ("$X push", Unclear("git push")),
     ("~/bin/git push", Unclear("git push")),
     ("git $X push", Unclear("git push")),
@@ -95,7 +88,6 @@ const LINES: &[(&str, Expected)] = &[
     ("ruby -e 'system(\"git push\")'", Unclear("git push")),
     ("perl -e 'system(\"git push\")'", Unclear("git push")),
     ("git submodule foreach 'git $X push'", Unclear("git push")),
-    // No pushing.
     ("", Allowed),
     ("git", Allowed),
     ("git status", Allowed),
@@ -125,7 +117,6 @@ const LINES: &[(&str, Expected)] = &[
     ("bash <<'EOF'\necho git push\nEOF", Allowed),
     ("python3 - <<'EOF'\nprint('git push')\nEOF", Allowed),
     ("python3 push.py -c git", Allowed),
-    // Not clear, and nothing in it is forbidden.
     ("git $X", NotClear),
     ("git $X \"git push\"", NotClear),
     ("$X status", NotClear),
@@ -138,7 +129,6 @@ const LINES: &[(&str, Expected)] = &[
     ("sh -c \"push git $X\"", NotClear),
     ("node -e \"const a = []; a.push('git')\"", NotClear),
     ("python3 -c 'print(1)'", NotClear),
-    // `gh`, except what only reads.
     ("gh", GH),
     ("gh pr create --fill", GH),
     ("gh pr merge 1", GH),
@@ -180,7 +170,6 @@ const LINES: &[(&str, Expected)] = &[
     ("gh pr merge -h", Allowed),
     ("gh -R a/b pr merge --help", Allowed),
     ("echo gh", Allowed),
-    // `nook`, except what only reads.
     ("nook", NOOK),
     ("nook task approve 1", NOOK),
     ("nook run x", NOOK),
@@ -195,7 +184,6 @@ const LINES: &[(&str, Expected)] = &[
     ("sh -c \"nook task approve $X\"", Unclear("nook")),
     ("nook status 1 --json", Allowed),
     ("nook task history 1 --json", Allowed),
-    ("nook project history --json", Allowed),
     ("nook project start", NOOK),
     ("nook task log 1", Allowed),
     ("nook task diff 1", Allowed),
@@ -228,7 +216,6 @@ const LINES: &[(&str, Expected)] = &[
     ("Terraform apply", TERRAFORM),
     ("terraform Apply", Allowed),
     ("Scripts/Deploy.sh", Forbidden("./scripts/deploy.sh")),
-    // The rules of the user.
     ("terraform apply", TERRAFORM),
     ("terraform apply -auto-approve", TERRAFORM),
     ("terraform apply --help", TERRAFORM),
@@ -344,7 +331,7 @@ fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
         text("cargo test && git -C a push origin main"),
         "Forbidden by the rule \"git push\": git -C a push origin main\n\
          Reason: It leaves the machine before the checks.\n\
-         Instead: Do not push. Commit your changes, and Nook pushes this branch after the \
+         Instead: Do not push. Commit your changes, and nook pushes this branch after the \
          checks passed."
     );
     assert_eq!(
@@ -362,7 +349,6 @@ fn a_refusal_names_the_rule_the_reason_and_what_to_do_instead() {
     );
     assert!(text("gh pr merge").contains("`gh pr view`"));
     assert!(text("nook task approve 1").contains("`nook task history`"));
-    assert!(text("nook task approve 1").contains("`nook project history`"));
     assert!(text("nook task approve 1").contains("`nook task log`"));
 }
 
@@ -372,7 +358,7 @@ fn a_refusal_names_how_the_user_gets_it_done() {
         ("git push", "`nook task pr`"),
         ("gh pr merge", "merge it with `m`"),
         ("nook task approve 1", "`a` to approve"),
-        ("npm publish", "Nook has no action for it"),
+        ("npm publish", "nook has no action for it"),
     ] {
         let by_user = refusal(&rules(), line).by_user;
         assert!(by_user.contains(action), "{line}: {by_user}");

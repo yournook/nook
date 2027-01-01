@@ -1,30 +1,25 @@
-//! Notes of an agent, and the issue that is drafted from one.
-
-use nook_core::config::OnFail;
-use nook_core::event::{AgentNote, SignalKind, Subject};
-use nook_core::note::{LastMessage, NOTE_LEFT};
-use nook_core::note_issue::IssueDraft;
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{AgentNote, SignalKind, Subject};
+use nook_protocol::note::{LastMessage, NOTE_LEFT};
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::App;
 use crate::fixtures::answers::Asked;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// A note of an agent, complete and not cut.
 pub(crate) fn note(text: &str) -> AgentNote {
     AgentNote {
         text: text.to_owned(),
         is_cut: false,
         is_complete: true,
-        before_sent_back: false,
     }
 }
 
-/// Task 11 of [`like_the_design`], whose agent left a note while every gate passed, and
-/// its results.
+/// Its agent left a note while every gate passed.
 pub(crate) fn with_a_note() -> (Task, Results) {
     const NOTE: &str = "A retry can hang in the mailer\n\n\
                         If the server closes the connection while send() waits, the loop in \
@@ -34,7 +29,7 @@ pub(crate) fn with_a_note() -> (Task, Results) {
     let mut overview = by_id(&mut tasks, 11).clone();
     let detail = format!("{NOTE_LEFT}A retry can hang in the mailer");
     overview.state = TaskState::NeedsReview;
-    overview.reason = format!("every check passed, but {detail}");
+    overview.reason.clone_from(&detail);
     overview.note = Some("A retry can hang in the mailer".to_owned());
     let files = [("src/mailer.rs", Some((12, 5)))];
     let results = changed(results(&overview), &["Use the new logger"], &files);
@@ -53,7 +48,6 @@ pub(crate) fn with_a_note() -> (Task, Results) {
     (overview, results)
 }
 
-/// What Nook drafts from the note of the first run of `results`, as the daemon does.
 pub(crate) fn note_draft(results: &Results) -> IssueDraft {
     let details = &results.details;
     let note = details.agent_runs[0].note.as_ref().expect("a note");
@@ -63,14 +57,13 @@ pub(crate) fn note_draft(results: &Results) -> IssueDraft {
         repository: "yournook/app".to_owned(),
         title: note.first_line(),
         body: format!(
-            "{}\n\n---\nFrom a note that the agent of Nook task {id} left in run 1, on the \
+            "{}\n\n---\nFrom a note that the agent of nook task {id} left in run 1, on the \
              branch `{branch}`.\n",
             note.text
         ),
     }
 }
 
-/// Gives the open dialog for an issue what Nook drafted, or why it drafted nothing.
 #[track_caller]
 pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
     let at = app
@@ -84,18 +77,10 @@ pub(crate) fn give_draft(app: &mut App, draft: Result<IssueDraft, &str>) {
     app.answered(answers::issue_draft(form, draft));
 }
 
-/// The screens of [`with_a_note`], by the name of the picture: the board with its card,
-/// its details, the last message of the agent in them, the question before it is
-/// approved, and the dialog for an issue from the note.
 pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = || {
         let (overview, results) = with_a_note();
-        let (tasks, _) = like_the_design();
-        let mut app = app(scheme, tasks);
-        put(&mut app, overview);
-        app.spaces.shown_mut().select(results.details.task.id);
-        app.settle_details();
-        render(&mut app, size.0, size.1);
+        let app = beside_the_design(scheme, size, overview);
         (app, results)
     };
     let details = |keys| {
@@ -104,18 +89,14 @@ pub(crate) fn note_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         press_keys(&mut app, keys);
         app
     };
-    let (mut issue, results) = board();
-    open(&mut issue, results.clone(), &text_like_the_design);
-    issue.event(Event::Key(KeyCode::Char('I').into()));
-    give_draft(&mut issue, Ok(note_draft(&results)));
+    let mut said = details("");
+    go_down_to(&mut said, "Last message");
     let (mut card, results) = board();
     give_results(&mut card, results);
     vec![
         ("board-note", card),
         ("details-note", details("")),
-        // Below the note is the gate.
-        ("details-last-message", details("jj")),
+        ("details-last-message", said),
         ("approve-note", details("a")),
-        ("issue-note", issue),
     ]
 }

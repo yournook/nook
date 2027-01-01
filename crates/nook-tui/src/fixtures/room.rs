@@ -1,15 +1,13 @@
-//! Tasks and a gate that wait for space on the disk or for memory.
-
-use nook_core::event::WaitsFor;
-use nook_core::protocol::{NoRoom, Response};
-use nook_core::task::{Task, TaskState};
+use nook_protocol::event::WaitsFor;
+use nook_protocol::protocol::{NoRoom, Response};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::App;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// The disk with the worktrees is too full.
+/// It is the disk with the worktrees.
 pub(crate) fn full_disk() -> NoRoom {
     NoRoom {
         reason: "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB".to_owned(),
@@ -17,7 +15,6 @@ pub(crate) fn full_disk() -> NoRoom {
     }
 }
 
-/// Task 21 while its last gate waits for memory.
 pub(crate) fn last_gate_waits_for_memory() -> (Task, Results) {
     let (mut overview, mut results) = last_gate_waits(None);
     for waiting in [
@@ -29,8 +26,6 @@ pub(crate) fn last_gate_waits_for_memory() -> (Task, Results) {
     (overview, results)
 }
 
-/// Two queued tasks on a full disk, of which the second also waits for the files of a task that
-/// runs. After that, a gate and a queued task while memory is short.
 pub(crate) fn room_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let queued = |id, reason| task(id, TaskState::Queued, reason, 40);
     let tasks = vec![
@@ -54,14 +49,13 @@ pub(crate) fn room_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
     vec![("no-room-disk", disk), ("no-room-memory", memory)]
 }
 
-/// Tells the app what the machine lacks for the queued tasks.
 fn tell_room(app: &mut App, no_room: Option<NoRoom>) {
     from_daemon(app, Update::Message(Response::NoRoom { no_room }));
 }
 
 #[test]
 fn a_task_and_a_gate_say_that_they_wait_for_space_or_memory() {
-    crate::golden::golden_screens(&crate::golden::TWO, room_screens);
+    crate::golden::golden_screens(room_screens);
 }
 
 #[test]
@@ -75,7 +69,7 @@ fn a_narrow_board_still_says_what_is_short_until_there_is_room() {
         assert_eq!(screen.matches(says).count(), 1, "{screen}");
         let screen = text(&render(&mut memory, width, 24));
         assert!(screen.contains(" waits for memory"), "{screen}");
-        assert!(screen.contains("memory is short"), "{screen}");
+        assert!(screen.contains("Memory is short"), "{screen}");
 
         tell_room(&mut disk, None);
         let screen = text(&render(&mut disk, width, 24));

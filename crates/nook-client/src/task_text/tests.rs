@@ -1,20 +1,13 @@
 use std::io::{BufReader, Read as _, Write as _};
 use std::os::unix::net::UnixStream;
 
-use nook_core::protocol::{ErrorCode, Request, Response};
-use nook_core::task::TaskId;
-use nook_core::task_text::{TaskText, TextPiece};
+use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{TaskText, TextPiece};
 
-use super::GoesOn;
 use crate::{Connection, NotWanted, Refusal};
 
-#[test]
-fn a_reader_can_be_printed_although_it_has_a_function() {
-    let goes_on = GoesOn(Box::new(|| true));
-    assert_eq!(format!("{goes_on:?}"), "GoesOn");
-}
-
-/// A connection to a daemon that has sent `answers` and stopped then.
+/// The daemon has sent `answers` and stopped then.
 fn connection(answers: &[Response]) -> Connection {
     let (client, mut daemon) = UnixStream::pair().unwrap();
     for answer in answers {
@@ -131,7 +124,6 @@ fn a_text_that_is_not_wanted_anymore_ends_after_the_piece_that_came() {
 fn an_answer_in_a_text_that_cannot_be_understood_is_not_taken_for_a_lost_connection() {
     let (client, mut daemon) = UnixStream::pair().unwrap();
     let first = serde_json::to_string(&piece("a", false)).unwrap();
-    // What a daemon of another version may say.
     let answers = first + "\n{\"type\":\"from_the_future\"}\n";
     daemon.write_all(answers.as_bytes()).unwrap();
     let mut connection = Connection {

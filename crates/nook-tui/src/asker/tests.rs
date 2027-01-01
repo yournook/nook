@@ -2,22 +2,20 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use nook_core::init::{Draft, NookToml, Preset};
-use nook_core::paths::NookDir;
-use nook_core::project::lead_may::{FromIssues, LeadMay};
-use nook_core::protocol::{
-    AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, LeadKey, ListedProject,
-    Place, ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
+use nook_protocol::init::{Draft, NookToml, Preset};
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{
+    AddedProject, ArrangedProject, ChangedGroup, ErrorCode, HowAdded, ListedProject, Place,
+    ProjectGroup, ProjectList, ProposedFile, Request, Response, ToGroup,
 };
-use nook_core::stop::{Stop, StoppedBy};
-use nook_core::task_text::TextPiece;
+use nook_protocol::stop::{Stop, StoppedBy};
 use nook_test_support::TempHome;
 
 use super::{Ask, File, Got, Then, Want, Work, open, serve};
 use crate::Message;
-use crate::daemon::Access;
-use crate::fixtures::{FakeDaemon, name, now, project, retry_stop};
-use crate::may_form::MayChange;
+use crate::daemon::{Access, Accesses};
+use crate::fixtures::{FakeDaemon, name, now, project};
+use crate::machine::MachineId;
 
 fn draft() -> Draft {
     Draft {
@@ -27,16 +25,14 @@ fn draft() -> Draft {
     }
 }
 
-/// The group that the project `shop` is in.
 fn all() -> ProjectGroup {
     ProjectGroup {
         id: "group-1".parse().unwrap(),
         name: "All".parse().unwrap(),
-        projects: vec![name("shop")],
+        projects: vec![name("shop").name],
     }
 }
 
-/// What a daemon says that has the project `shop` and does everything that it is asked.
 fn agree(request: &Request) -> Response {
     let listed = || ListedProject {
         project: project("shop"),
@@ -57,7 +53,7 @@ fn agree(request: &Request) -> Response {
             }),
         },
         Request::AddProject { .. } => Response::ProjectAdded(AddedProject {
-            project: name("shop"),
+            project: name("shop").name,
             how: HowAdded::New,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -85,11 +81,9 @@ fn agree(request: &Request) -> Response {
             }),
         },
         Request::StartProject { .. } => Response::ProjectStop { stop: None },
-        Request::AllowRetries { .. } => Response::RetryStop { stop: None },
         Request::ListProjects { dir: None } => Response::Projects(ProjectList {
             projects: vec![listed()],
             groups: vec![all()],
-            leads: Vec::new(),
             place: Place::Elsewhere,
             home: None,
         }),
@@ -97,8 +91,6 @@ fn agree(request: &Request) -> Response {
     }
 }
 
-/// What comes of `want` with a daemon that says what `answer` gives, and what it was
-/// asked.
 fn get(
     want: Want,
     answer: impl Fn(&Request) -> Response + Send + 'static,
@@ -110,13 +102,13 @@ fn get(
         requests.lock().unwrap().push(request);
         Some(response)
     });
-    let got = want.get(&daemon.access);
+    let got = want.get(&daemon.accesses());
     let asked = asked.lock().unwrap().clone();
     (got, asked)
 }
 
 fn adding(file: File) -> Want {
-    Want::Projects(Work::Add("/code/shop".into(), file))
+    Want::Projects(Work::Add(MachineId::FIRST, "/code/shop".into(), file))
 }
 
 #[test]
@@ -128,12 +120,13 @@ fn a_request_counts_as_waiting_until_its_answer_is_there() {
         goes.recv().unwrap();
         Some(Response::Pong)
     });
-    let access = daemon.access.clone();
-    let waits = access.waits.clone();
+    let accesses = daemon.accesses();
+    let waits = daemon.access.waits.clone();
     let (ask, asks) = mpsc::channel();
     let (sender, told) = mpsc::channel();
-    thread::spawn(move || serve(&access, &asks, &sender));
-    ask.send(Ask::daemon(Request::Ping, Then::Tried)).unwrap();
+    thread::spawn(move || serve(&accesses, &asks, &sender));
+    ask.send(Ask::daemon(MachineId::FIRST, Request::Ping, Then::Tried))
+        .unwrap();
     comes.recv().unwrap();
     let later = || Instant::now() + Duration::from_secs(60);
     assert!(waits.notable(later()).is_some());
@@ -149,7 +142,13 @@ fn what_a_dialog_offers_comes_from_the_daemon() {
     assert!(matches!(agents, Ok(Got::Agents(agents)) if agents == ["claude"]));
 
     let first = Some("/code/blog".into());
-    let (found, _) = get(Want::Repositories { first }, agree);
+    let (found, _) = get(
+        Want::Repositories {
+            machine: MachineId::FIRST,
+            first,
+        },
+        agree,
+    );
     let Ok(Got::Repositories(found)) = found else {
         panic!("{found:?}");
     };
@@ -160,22 +159,21 @@ fn what_a_dialog_offers_comes_from_the_daemon() {
 fn the_list_is_read_again_after_each_change() {
     let shop = || name("shop");
     for work in [
-        Work::Add("/code/shop".into(), File::LeaveOut),
-        Work::Add("/code/shop".into(), File::Write(draft())),
+        Work::Add(MachineId::FIRST, "/code/shop".into(), File::LeaveOut),
+        Work::Add(MachineId::FIRST, "/code/shop".into(), File::Write(draft())),
         Work::Arrange(shop(), Some("Shop".parse().unwrap()), None),
         Work::Arrange(shop(), None, Some(ToGroup::None)),
-        Work::RenameGroup(all().id, "All".parse().unwrap()),
-        Work::RemoveGroup(all().id),
+        Work::RenameGroup("all".parse().unwrap(), "All".parse().unwrap()),
+        Work::RemoveGroup("all".parse().unwrap()),
         Work::Remove(shop()),
         Work::Stop(shop(), "why".to_owned()),
         Work::Start(shop()),
-        Work::AllowRetries(shop()),
     ] {
         let adds = matches!(work, Work::Add(..));
-        let renames = matches!(work, Work::Arrange(_, Some(_), _) | Work::RenameGroup(..));
+        let renames = matches!(work, Work::Arrange(_, Some(_), _));
         let regroups = matches!(work, Work::Arrange(_, _, Some(_)));
-        let leaves = matches!(work, Work::Arrange(..) | Work::Remove(_));
-        let writes = matches!(work, Work::Add(_, File::Write(_)));
+        let leaves = renames || regroups || matches!(work, Work::Remove(_));
+        let writes = matches!(work, Work::Add(_, _, File::Write(_)));
         let (got, asked) = get(Want::Projects(work.clone()), agree);
         let Ok(Got::Projects(changed)) = got else {
             panic!("{work:?}: {got:?}");
@@ -191,7 +189,6 @@ fn the_list_is_read_again_after_each_change() {
             assert_eq!(nook_toml.is_some(), writes, "{work:?}");
         }
 
-        // A daemon that says anything else has not done it.
         let (got, _) = get(Want::Projects(work.clone()), |_| Response::Pong);
         assert!(got.is_err(), "{work:?}");
     }
@@ -201,70 +198,6 @@ fn the_list_is_read_again_after_each_change() {
         stop: None,
     });
     assert!(got.is_err());
-    // Retries that are stopped are not allowed.
-    let (got, _) = get(Want::Projects(Work::AllowRetries(shop())), |_| {
-        Response::RetryStop {
-            stop: Some(retry_stop(7)),
-        }
-    });
-    assert!(got.is_err());
-}
-
-#[test]
-fn what_a_lead_may_do_is_saved_before_the_rest_and_a_refusal_says_what_is_saved() {
-    let may = MayChange {
-        issues: Some(FromIssues::Add),
-        small_things: None,
-    };
-    let work = |then: Option<Work>| {
-        Want::Projects(Work::LetLead {
-            lead: LeadKey::Project(name("shop")),
-            may,
-            then: then.map(Box::new),
-        })
-    };
-    let now = LeadMay {
-        issues: FromIssues::Add,
-        small_things: true,
-    };
-    let agree = move |request: &Request| match request {
-        Request::LetLead { .. } => Response::LeadMay(now),
-        request => agree(request),
-    };
-    let renames = || Work::Arrange(name("shop"), Some("Shop".parse().unwrap()), None);
-    for (then, is_renamed) in [(None, false), (Some(renames()), true)] {
-        let (got, asked) = get(work(then), agree);
-        let Ok(Got::Projects(changed)) = got else {
-            panic!("{got:?}");
-        };
-        assert_eq!(changed.lead_may, Some(now));
-        assert_eq!(changed.is_renamed, is_renamed);
-        assert_eq!(changed.projects.len(), 1);
-        let first = Request::LetLead {
-            lead: LeadKey::Project(name("shop")),
-            issues: Some(FromIssues::Add),
-            small_things: None,
-        };
-        assert_eq!(asked[0], first);
-        assert_eq!(asked.len(), if is_renamed { 3 } else { 2 });
-    }
-
-    let (got, _) = get(work(Some(renames())), move |request| match request {
-        Request::ArrangeProject { .. } => Response::error(ErrorCode::RequestFailed, "it is taken"),
-        request => agree(request),
-    });
-    let error = got.unwrap_err();
-    let says = "What the lead may do is saved. After that: it is taken";
-    assert_eq!(error, says);
-    // Nothing else is done if the first is refused, or answered with something else.
-    for refusal in [
-        Response::error(ErrorCode::RequestFailed, "it is taken"),
-        Response::Pong,
-    ] {
-        let (got, asked) = get(work(Some(renames())), move |_| refusal.clone());
-        assert!(!got.unwrap_err().contains("is saved"));
-        assert_eq!(asked.len(), 1);
-    }
 }
 
 #[test]
@@ -280,7 +213,6 @@ fn a_file_is_shown_before_the_project_is_added() {
         assert_eq!(asked.len(), 1, "nothing is added: {asked:?}");
     }
 
-    // A repository that needs no file is added at once.
     let (got, _) = get(adding(File::Show(None)), |request| match request {
         Request::ProposeProject { .. } => Response::ProjectProposed { file: None },
         request => agree(request),
@@ -300,8 +232,10 @@ fn what_goes_wrong_is_said() {
         assert_eq!(got.unwrap_err(), "it is busy");
 
         let home = TempHome::new();
-        let access = Access::new(NookDir::new(home.nook_dir()));
-        let error = want.get(&access).unwrap_err();
+        let access = Access::new(MachineId::FIRST, NookDir::new(home.nook_dir()));
+        let error = want
+            .get(&Accesses::from([(MachineId::FIRST, access)]))
+            .unwrap_err();
         assert_eq!(error, "the daemon does not run");
     }
     let (got, _) = get(adding(File::LeaveOut), |request| match request {
@@ -319,15 +253,21 @@ fn nothing_that_the_user_asks_for_connects_to_a_daemon_of_another_version_again(
     let daemon = FakeDaemon::of_another_version();
     let shop = || name("shop");
     for want in [
-        Want::Repositories { first: None },
+        Want::Repositories {
+            machine: MachineId::FIRST,
+            first: None,
+        },
         Want::Agents(shop()),
         adding(File::Show(None)),
         adding(File::LeaveOut),
-        Want::Projects(Work::RemoveGroup(all().id)),
+        Want::Projects(Work::RemoveGroup("all".parse().unwrap())),
         Want::Projects(Work::Remove(shop())),
-        Want::Daemon(Box::new(Request::ListProjects { dir: None })),
+        Want::Daemon(
+            MachineId::FIRST,
+            Box::new(Request::ListProjects { dir: None }),
+        ),
     ] {
-        let error = want.clone().get(&daemon.access.clone()).unwrap_err();
+        let error = want.clone().get(&daemon.accesses()).unwrap_err();
         let said = "nook was updated and the daemon runs another version; leave and open \
                     nook again";
         assert_eq!(error, said, "{want:?}");
@@ -341,51 +281,4 @@ fn only_the_address_of_a_page_is_opened() {
         let error = open(url).unwrap_err();
         assert_eq!(error, format!("This is not the address of a page: {url}"));
     }
-}
-
-#[test]
-fn a_conversation_is_read_to_its_end() {
-    let lead = || LeadKey::Project(name("shop"));
-    let piece = TextPiece {
-        restarts: false,
-        bytes: b"What was said".to_vec(),
-        is_last: true,
-    };
-    let want = || Want::LeadLog(lead(), 3);
-    let first = piece.clone();
-    let (got, asked) = get(want(), move |_| Response::TaskText(first.clone()));
-    assert!(
-        matches!(&got, Ok(Got::Recorded(log)) if log == b"What was said"),
-        "{got:?}"
-    );
-    let [
-        Request::ReadLeadLog {
-            lead: of,
-            conversation,
-        },
-    ] = &asked[..]
-    else {
-        panic!("{asked:?}");
-    };
-    assert_eq!((of, conversation), (&lead(), &Some(3)));
-
-    // The thread that asks makes the text of it.
-    let answers = piece.clone();
-    let daemon = FakeDaemon::start(move |_| Some(Response::TaskText(answers.clone())));
-    let (ask, asks) = mpsc::channel();
-    let (sender, told) = mpsc::channel();
-    let access = daemon.access.clone();
-    thread::spawn(move || serve(&access, &asks, &sender));
-    let then = Then::Kept { number: 1 };
-    ask.send(Ask { want: want(), then }).unwrap();
-    let Message::Answer(answer) = told.recv().unwrap() else {
-        panic!("another message");
-    };
-    assert!(matches!(answer.got, Ok(Got::LeadLog(Ok(_)))));
-
-    let why = "there is no log of the conversation 3";
-    let (got, _) = get(want(), move |_| {
-        Response::error(ErrorCode::RequestFailed, why)
-    });
-    assert!(got.unwrap_err().contains(why));
 }

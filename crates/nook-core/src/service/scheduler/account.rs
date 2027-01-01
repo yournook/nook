@@ -1,0 +1,91 @@
+use nook_agent::Kind;
+use tokio::sync::oneshot;
+
+use super::Scheduler;
+use crate::Error;
+use crate::run::account::sign_in::SigningIn;
+use crate::run::account::{AccountKey, AccountList, AccountName, Accounts};
+use crate::run::terminal::TerminalSize;
+
+impl Scheduler {
+    pub(crate) fn accounts(&self) -> &Accounts {
+        &self.0.accounts
+    }
+
+    pub(crate) async fn list_accounts(&self) -> Result<AccountList, Error> {
+        self.0.accounts.look_again_in_time().await
+    }
+
+    /// Clients that watch the accounts see what comes of it, also if it takes longer than this
+    /// waits: one project on a disk that does not answer must not keep the usage from them.
+    pub(crate) async fn look_again_at_accounts(&self) {
+        self.0.accounts.after_change().await;
+    }
+
+    /// Never returns. The accounts depend on the projects, because another project can have other
+    /// agents.
+    pub(crate) async fn look_again_when_projects_change(self) {
+        let mut changed = self.0.projects_changed.subscribe();
+        // It fails only if the sender is gone, which `self` has.
+        while changed.changed().await.is_ok() {
+            self.look_again_at_accounts().await;
+        }
+    }
+
+    /// The daemon waits for the end of the sign-in like for that of a task.
+    pub(crate) async fn add_account(
+        &self,
+        kind: Kind,
+        name: AccountName,
+        size: TerminalSize,
+    ) -> Result<SigningIn, Error> {
+        self.blocking(move |this| {
+            let mut running = this.running();
+            let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
+            let (signing_in, sign_in) = this.0.accounts.sign_in(kind, name, size)?;
+            let supervisor = this.0.supervisor.clone();
+            let tasks = &mut running.tasks;
+            tasks.spawn(async move { sign_in.run(&supervisor).await });
+            Ok(signing_in)
+        })
+        .await
+    }
+
+    pub(crate) async fn use_account(&self, key: AccountKey) -> Result<AccountList, Error> {
+        self.blocking(move |this| this.0.accounts.choose(key))
+            .await?;
+        Ok(self.0.accounts.after_change().await)
+    }
+
+    pub(crate) async fn rename_account(
+        &self,
+        key: AccountKey,
+        name: AccountName,
+    ) -> Result<AccountList, Error> {
+        self.blocking(move |this| this.0.accounts.rename(key, name))
+            .await?;
+        Ok(self.0.accounts.after_change().await)
+    }
+
+    /// The removal goes on if the client leaves, and the daemon waits for its end like for that of
+    /// a task.
+    pub(crate) async fn remove_account(
+        &self,
+        key: AccountKey,
+        without_sign_out: bool,
+    ) -> Result<AccountList, Error> {
+        let (sender, removed) = oneshot::channel();
+        let accounts = self.0.accounts.clone();
+        let remove = async move {
+            // It fails if the client is gone.
+            let _ = sender.send(accounts.remove(key, without_sign_out).await);
+        };
+        {
+            let mut running = self.running();
+            let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
+            running.tasks.spawn(remove);
+        }
+        removed.await.map_err(|_| Error::daemon_stopping())??;
+        Ok(self.0.accounts.after_change().await)
+    }
+}

@@ -1,16 +1,14 @@
-//! Tasks that depend on each other.
-
-use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-use nook_core::issue::known::IssueRef;
-use nook_core::queue::{Priority, Turn};
-use nook_core::status::StartedAt;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::queue::{Priority, Turn};
+use nook_protocol::status::StartedAt;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::App;
 use crate::theme::Scheme;
 
-/// The task `id` in Waiting at `place`, which needs the tasks `on`. They are not done.
+/// The tasks `on` are not done.
 pub(crate) fn waits_for(id: u64, on: &[(u64, TaskState)], place: Option<u32>) -> Task {
     let holders = on.iter().map(|&(id, state)| Holder {
         task: TaskId::new(id).unwrap(),
@@ -33,7 +31,7 @@ pub(crate) fn waits_for(id: u64, on: &[(u64, TaskState)], place: Option<u32>) ->
     }
 }
 
-/// The issue `number` of the same repository as a blocker with this `status`.
+/// Of the same repository.
 pub(crate) fn blocker(number: u64, status: BlockerStatus) -> Blocker {
     Blocker {
         issue: IssueRef {
@@ -44,8 +42,8 @@ pub(crate) fn blocker(number: u64, status: BlockerStatus) -> Blocker {
     }
 }
 
-/// Task 1 is merged, and 2 runs, which needed it. 3 and 4 wait for 2, and 5 waits for 3, so
-/// that 2, 3, and 5 are a chain. 7 is held back by 6, which failed, and 8 by an open issue.
+/// Task 1 is merged, and 2 runs, which needed it. 3 and 4 wait for 2, and 5 waits for 3. 7 is held
+/// back by 6, which failed, and 8 by an open issue.
 pub(crate) fn related_tasks() -> Vec<Task> {
     use TaskState::{Failed, Merged, Running, Waiting};
     let titled = |title: &str, task: Task| Task {
@@ -92,7 +90,7 @@ pub(crate) fn related_tasks() -> Vec<Task> {
     ]
 }
 
-/// The results of the task `id` of `app`. Task 2 started with the changes of task 1.
+/// Task 2 started with the changes of task 1.
 pub(crate) fn results_of(app: &App, id: TaskId) -> Results {
     let mut found = results(app.spaces.shown().live.task(id).unwrap());
     if id.get() == 2 {
@@ -107,7 +105,6 @@ pub(crate) fn results_of(app: &App, id: TaskId) -> Results {
     found
 }
 
-/// The board of [`related_tasks`] with the task `id` selected.
 pub(crate) fn related(scheme: Scheme, id: u64) -> App {
     let mut app = app(scheme, related_tasks());
     app.spaces.shown_mut().select(TaskId::new(id).unwrap());
@@ -115,7 +112,6 @@ pub(crate) fn related(scheme: Scheme, id: u64) -> App {
     app
 }
 
-/// The same with the details of that task open.
 pub(crate) fn related_details(scheme: Scheme, id: u64) -> App {
     let mut app = related(scheme, id);
     app.open_details();
@@ -125,11 +121,9 @@ pub(crate) fn related_details(scheme: Scheme, id: u64) -> App {
     app
 }
 
-/// A task with one before it and one after it, one that is held back by a failed one, and the
-/// details of one that waits and of one that runs.
 pub(crate) fn relations_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut runs = related_details(scheme, 2);
-    press_keys(&mut runs, "G");
+    press_keys(&mut runs, "G\nG");
     vec![
         ("relations", related(scheme, 3)),
         ("relations_held", related(scheme, 7)),
@@ -140,5 +134,5 @@ pub(crate) fn relations_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static 
 
 #[test]
 fn the_board_and_the_details_show_how_tasks_belong_together() {
-    crate::golden::golden_screens(&crate::golden::ALL, relations_screens);
+    crate::golden::golden_screens(relations_screens);
 }

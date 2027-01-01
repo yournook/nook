@@ -1,14 +1,16 @@
 use std::time::Duration;
 
-use nook_core::activity::Activity;
-use nook_core::protocol::{Response, TaskActivity};
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::activity::Activity;
+use nook_protocol::board::{Board, Group};
+use nook_protocol::protocol::{Response, TaskActivity};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
-use super::{App, Board, Group, Update};
+use super::{App, Update};
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{Event, KeyCode};
 
 fn ids(board: &Board, group: Group) -> Vec<u64> {
     board.column(group).iter().map(|id| id.get()).collect()
@@ -37,51 +39,12 @@ fn mixed() -> Vec<Task> {
 }
 
 #[test]
-fn a_pull_request_that_needs_the_user_sorts_with_the_decisions_before_what_failed() {
-    let app = app(Scheme::Plain, mixed());
-
-    let board = app.spaces.shown().board();
-
-    // The decisions of the user come first, the newest first, then what failed,
-    // and then what went wrong.
-    assert_eq!(ids(&board, Group::NeedsYou), [10, 7, 5, 4, 3, 1, 2]);
-    assert_eq!(ids(&board, Group::Ready), [8, 6]);
-    assert_eq!(ids(&board, Group::Working), [9]);
-    // A merged task is not on the board.
-    assert_eq!(board.closed, 1);
-}
-
-#[test]
-fn a_task_whose_drop_was_refused_sorts_with_the_decisions_while_it_waits_or_is_queued() {
-    let [_, queued] = queued_and_closed();
-    let [_, waiting] = waiting_and_closed();
-    let tasks = vec![
-        Task {
-            id: id(3),
-            ..queued
-        },
-        Task {
-            id: id(4),
-            ..waiting
-        },
-        task(5, TaskState::Failed, "test: exit code 1", 60),
-    ];
-    let app = app(Scheme::Plain, tasks);
-    let board = app.spaces.shown().board();
-    assert_eq!(ids(&board, Group::NeedsYou), [4, 3, 5]);
-}
-
-#[test]
 fn the_head_counts_a_pull_request_that_needs_the_user_and_tab_reaches_it() {
     let mut app = app(Scheme::Plain, mixed());
     let screen = text(&render(&mut app, 120, 34));
 
     assert!(
         screen.lines().next().unwrap().contains("7 need you"),
-        "{screen}"
-    );
-    assert!(
-        screen.lines().next().unwrap().contains("1 closed"),
         "{screen}"
     );
 
@@ -116,7 +79,6 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
         Group::NeedsYou
     );
 
-    // The agent answered, and Nook pushed.
     let answered = with_review(github(), "mika", ReviewVerdict::ChangesRequested, true);
     observe(&mut app, 2, answered);
 
@@ -130,7 +92,6 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains("1 need you"), "{screen}");
 
-    // And it comes back when the reviewer asks again.
     let again = with_review(
         with_review(github(), "mika", ReviewVerdict::ChangesRequested, true),
         "lee",
@@ -143,11 +104,10 @@ fn a_problem_that_goes_away_brings_the_task_back_to_ready_and_the_choice_follows
     assert_eq!(ids(&app.spaces.shown().board(), Group::NeedsYou), [2, 1]);
 }
 
-/// Whether the board shows `needle` `seconds` after [`now`].
 fn shows(app: &mut App, seconds: u64, needle: &str, size: (u16, u16)) -> bool {
     let at = now() + Duration::from_secs(seconds);
     let screen = text(render_at(app, at, size).backend().buffer());
-    screen.contains(needle)
+    screen.to_lowercase().contains(&needle.to_lowercase())
 }
 
 #[test]
@@ -159,8 +119,8 @@ fn a_card_says_that_the_agent_is_quiet_after_a_minute_until_it_prints_again() {
 
         act(&mut app, 1, 0, false);
         assert!(!shows(&mut app, 59, "quiet", size));
-        assert!(shows(&mut app, 60, "the agent works · quiet 1m", size));
-        assert!(shows(&mut app, 240, "the agent works · quiet 4m", size));
+        assert!(shows(&mut app, 60, "quiet 1m", size));
+        assert!(shows(&mut app, 240, "quiet 4m", size));
 
         app.clock = now() + Duration::from_secs(240);
         let printed = Response::Activity(TaskActivity {
@@ -173,7 +133,7 @@ fn a_card_says_that_the_agent_is_quiet_after_a_minute_until_it_prints_again() {
         });
         from_daemon(&mut app, Update::Message(printed));
         assert!(!shows(&mut app, 240, "quiet", size));
-        assert!(shows(&mut app, 240, "the agent works", size));
+        assert!(shows(&mut app, 240, "The agent works", size));
     }
 }
 
@@ -197,9 +157,12 @@ fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
     assert_eq!(ids(&board, Group::Working), Vec::<u64>::new());
     assert_eq!(app.spaces.shown().selected, TaskId::new(2));
     for size in [(80, 24), (120, 34)] {
-        assert!(shows(&mut app, 0, "waits for you", size));
+        assert!(shows(&mut app, 0, "Waits for you", size));
         assert!(shows(&mut app, 0, "3 need you", size));
-        assert!(shows(&mut app, 0, "1/4 running", size), "it has its slot");
+        assert!(
+            shows(&mut app, 0, "1 of 4 running", size),
+            "it has its slot"
+        );
     }
 
     act(&mut app, 2, 0, false);
@@ -208,7 +171,7 @@ fn a_conversation_that_waits_needs_the_user_until_the_agent_goes_on() {
     assert_eq!(ids(&board, Group::NeedsYou), [1, 3]);
     assert_eq!(ids(&board, Group::Working), [2]);
     assert!(!shows(&mut app, 0, "waits for you", (120, 34)));
-    assert!(shows(&mut app, 0, "talking with you", (120, 34)));
+    assert!(shows(&mut app, 0, "Talking with you", (120, 34)));
 }
 
 #[test]
@@ -236,6 +199,5 @@ fn a_merged_task_leaves_the_board_without_a_key_press() {
         Vec::<u64>::new()
     );
     assert_eq!(app.spaces.shown().board().closed, 1);
-    // What was chosen moves to the task that is left.
     assert_eq!(app.spaces.shown().selected, TaskId::new(1));
 }

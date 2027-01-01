@@ -1,11 +1,10 @@
 //! What the branch and the worktree of a task have that is not from its agent.
 
 use nook_client::by_hand::{in_the_way, lost_commits, new_commits};
-use nook_core::status::{TaskDetails, TaskReport};
+use nook_core::records::status::{TaskDetails, TaskReport};
 
 use super::section;
 
-/// What the branch has besides what Nook recorded, and how it is taken over.
 pub(super) fn fact(task: &TaskReport) -> Option<String> {
     let found = task.by_hand.as_ref()?.describe();
     let id = task.id;
@@ -14,13 +13,11 @@ pub(super) fn fact(task: &TaskReport) -> Option<String> {
     ))
 }
 
-/// What comes first in the reason of a task, in the list. What an agent committed in a run that
-/// failed is only in the details.
+/// What an agent committed in a run that failed is only in the details.
 pub(super) fn note(task: &TaskReport) -> Option<String> {
     task.by_hand.as_ref()?.note()
 }
 
-/// The new commits, what is not committed, and the commits of the task that are not from its agent.
 pub(super) fn sections(details: &TaskDetails) -> String {
     let mut text = String::new();
     if let Some(found) = &details.task.by_hand {

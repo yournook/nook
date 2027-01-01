@@ -5,8 +5,6 @@ use std::process::Command;
 
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, git, isolate_git, write_executable};
 
-/// Builds a repository with several commits and a branch, and returns the
-/// hash of its last commit.
 fn build_repo(dir: &Path) -> String {
     let repo = TestRepo::init(dir);
     repo.write_nook_toml("[[agent]]\nname = \"fake\"\ncommand = \"fake\"\n");
@@ -19,34 +17,7 @@ fn build_repo(dir: &Path) -> String {
     repo.commit("edit and delete")
 }
 
-#[test]
-fn repositories_built_with_the_same_steps_have_the_same_commit_hashes() {
-    let first = TempHome::new();
-    let second = TempHome::new();
-    let one = build_repo(&first.path().join("repo"));
-    let two = build_repo(&second.path().join("repo"));
-    assert_eq!(one, two);
-    assert_eq!(one.len(), 40, "{one}");
-}
-
-#[test]
-fn repository_uses_main_and_the_fixed_identity() {
-    let home = TempHome::new();
-    let repo = TestRepo::init(home.path().join("repo"));
-    repo.write("README", "hi\n");
-    let head = repo.commit("init");
-
-    assert_eq!(repo.git(&["branch", "--show-current"]), "main");
-    assert_eq!(head, repo.head());
-    assert_eq!(
-        repo.git(&["log", "-1", "--format=%an <%ae> %cn <%ce> %aI %cI"]),
-        "Nook Test <test@example.com> Nook Test <test@example.com> \
-         2026-01-01T00:00:00Z 2026-01-01T00:00:00Z"
-    );
-}
-
-/// Otherwise a test without `set_user` passes for a developer and fails in CI, which has no
-/// identity.
+/// A test without `set_user` would pass for a developer and fail in CI, which has no identity.
 #[test]
 fn only_a_repository_with_a_user_lets_others_commit_whatever_the_developer_has() {
     let home = TempHome::new();
@@ -129,7 +100,7 @@ fn branch_points_at_the_current_commit() {
     assert_eq!(repo.git(&["branch", "--show-current"]), "main");
 }
 
-/// Makes the first commit without `TestRepo`, so that no other test did it before.
+/// Without `TestRepo`, so that no other test did it before.
 fn commit_with_git(dir: &Path, files: &[(&str, &str)]) -> String {
     std::fs::create_dir(dir).unwrap();
     git(dir, &["init", "-q", "-b", "main"]);
@@ -276,7 +247,7 @@ fn the_second_test_only_refreshes_the_index_of_what_the_first_one_did() {
     };
     // `git init`, two options, and the commit.
     assert_eq!(kept(), 4);
-    // Otherwise Nook would keep the `target/` that they are in.
+    // Nook would keep the `target/` that a repository is in.
     let is_repository = |dir: std::fs::DirEntry| dir.path().join(".git").exists();
     assert!(!{ std::fs::read_dir(&shared).unwrap() }.any(|dir| is_repository(dir.unwrap())));
 

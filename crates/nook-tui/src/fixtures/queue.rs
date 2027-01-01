@@ -1,15 +1,13 @@
-//! Tasks that wait for others.
-
-use nook_core::dependency::Holder;
-use nook_core::event::{Conflicting, StartConflict};
-use nook_core::queue::Turn;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::Holder;
+use nook_protocol::event::{Conflicting, StartConflict};
+use nook_protocol::queue::Turn;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::App;
 use crate::theme::Scheme;
 
-/// The task `id`, which waits for the task `on` and is stuck behind the Dropped task 1.
+/// It waits for the task `on`, and is stuck behind the Dropped task 1.
 pub(crate) fn stuck(id: u64, on: (u64, TaskState)) -> Task {
     let holder = |(id, state)| Holder {
         task: TaskId::new(id).unwrap(),
@@ -35,7 +33,7 @@ pub(crate) fn stuck(id: u64, on: (u64, TaskState)) -> Task {
     }
 }
 
-/// The task `id`, which cannot start because the changes of the tasks 2 and 3 conflict.
+/// It cannot start because the changes of the tasks 2 and 3 conflict.
 pub(crate) fn conflicted(id: u64) -> Task {
     let conflicting = |id| Conflicting {
         task: TaskId::new(id).unwrap(),
@@ -60,7 +58,7 @@ pub(crate) fn conflicted(id: u64) -> Task {
     }
 }
 
-/// The task `id`, which may change the same files as the task `other`, which runs.
+/// It may change the same files as the task `other`, which runs.
 pub(crate) fn same_files(id: u64, other: u64) -> Task {
     let queued = task(id, TaskState::Queued, "waiting for one of 3 slots", 40);
     Task {
@@ -76,8 +74,6 @@ pub(crate) fn same_files(id: u64, other: u64) -> Task {
     }
 }
 
-/// Two tasks behind a dropped one, above a task that ended with an error. After that, a task
-/// that needs two whose changes conflict, and one that may change the files of another.
 pub(crate) fn queue_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str, App)> {
     let tasks = vec![
         task(1, TaskState::Dropped, "dropped by the user", 60),
@@ -104,5 +100,5 @@ pub(crate) fn queue_screens(scheme: Scheme, _: (u16, u16)) -> Vec<(&'static str,
 
 #[test]
 fn a_task_that_waits_forever_is_among_those_that_need_the_user() {
-    crate::golden::golden_screens(&crate::golden::TWO, queue_screens);
+    crate::golden::golden_screens(queue_screens);
 }

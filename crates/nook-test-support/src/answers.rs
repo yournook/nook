@@ -1,10 +1,7 @@
-//! Tests that a reader of what `gh` prints refuses every answer that it cannot read.
-//!
-//! A test gives one complete, valid answer and the few places where GitHub may leave
-//! something out. [`assert_malformed_answers_refused`] changes every value of the answer
-//! in turn: to `null`, to a value of another JSON type, and away. A change that the
-//! reader accepts must be one that the test named, with its reason. So a reader that goes
-//! on with a default, such as a missing `pageInfo` read as "no more pages", fails the test.
+//! [`assert_malformed_answers_refused`] changes every value of a valid answer of `gh` in turn. A
+//! change that the reader accepts must be one that the test named, with its reason. So a reader
+//! that goes on with a default, such as a missing `pageInfo` read as "no more pages", fails the
+//! test.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,31 +10,24 @@ use serde_json::{Value, json};
 
 use crate::agent::write_executable;
 
-/// A way to change one value of an answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Change {
-    /// The value is `null`.
     Null,
-    /// The key is not in the object.
     Missing,
-    /// The value has another JSON type than it should.
     OtherType,
 }
 
-/// What a test names as allowed at one path.
 #[derive(Debug, Clone, Copy)]
 pub struct Allow {
-    /// Where, from the root. An object key follows a dot, and an array has `[]`, so
-    /// `data.items[].name` is the `name` of every item of `items`.
+    /// An object key follows a dot, and an array has `[]`, so `data.items[].name` is the `name` of
+    /// every item of `items`.
     pub path: &'static str,
-    /// The changes that the reader accepts there.
     pub changes: &'static [Change],
     /// Why GitHub can say so, or why nothing depends on the value.
     pub why: &'static str,
 }
 
 impl Allow {
-    /// `null` is allowed at `path`, because GitHub documents the field as nullable.
     #[must_use]
     pub const fn null(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -47,7 +37,6 @@ impl Allow {
         }
     }
 
-    /// `null` and a missing key are both allowed at `path`.
     #[must_use]
     pub const fn null_or_missing(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -57,7 +46,6 @@ impl Allow {
         }
     }
 
-    /// A missing key is allowed at `path`, but not `null`.
     #[must_use]
     pub const fn missing(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -67,7 +55,7 @@ impl Allow {
         }
     }
 
-    /// Every change is allowed at `path`, because the reader does not read it.
+    /// The reader does not read the value at `path`.
     #[must_use]
     pub const fn unread(path: &'static str, why: &'static str) -> Self {
         Self {
@@ -78,21 +66,16 @@ impl Allow {
     }
 }
 
-/// One changed copy of a valid answer.
 #[derive(Debug, Clone, PartialEq)]
 struct Variation {
-    /// The path of the value, as in [`Allow::path`].
+    /// As in [`Allow::path`].
     path: String,
-    /// What was done to it.
     change: Change,
-    /// The whole answer after the change.
     answer: Value,
 }
 
-/// Every change of every value of `valid`: to `null`, to a value of each other JSON type,
-/// and, for the value of an object, away. An item of an array is changed but not removed,
-/// because a shorter list is still a list. The answer as a whole is changed too, at the
-/// path `""`.
+/// An item of an array is changed but not removed, because a shorter list is still a list. The
+/// answer as a whole is changed too, at the path `""`.
 fn variations(valid: &Value) -> Vec<Variation> {
     let mut all = Vec::new();
     let mut at = Vec::new();
@@ -100,7 +83,7 @@ fn variations(valid: &Value) -> Vec<Variation> {
     all
 }
 
-/// One value of every other JSON type than `value` has, except `null`.
+/// One value of each type, except `null`.
 fn other_types(value: &Value) -> impl Iterator<Item = Value> {
     let samples = [json!(true), json!(7), json!("x"), json!([]), json!({})];
     let own = std::mem::discriminant(value);
@@ -109,7 +92,6 @@ fn other_types(value: &Value) -> impl Iterator<Item = Value> {
         .filter(move |sample| std::mem::discriminant(sample) != own)
 }
 
-/// A step of a path to a value inside an answer.
 #[derive(Debug, Clone)]
 enum Step {
     Key(String),
@@ -152,8 +134,8 @@ fn walk(valid: &Value, at: &mut Vec<Step>, value: &Value, all: &mut Vec<Variatio
     }
 }
 
-/// `valid` with the value at `at` set to `to`, or removed if that is `None`. Nothing if
-/// that is no change: the whole answer and an item of an array are not removed.
+/// If `to` is `None`, the value is removed. Nothing comes out for the whole answer and an item of
+/// an array, which are not removed.
 fn replaced(valid: &Value, at: &[Step], to: Option<Value>) -> Option<Value> {
     let mut answer = valid.clone();
     let Some((last, parents)) = at.split_last() else {
@@ -193,17 +175,11 @@ fn path_of(at: &[Step]) -> String {
     path
 }
 
-/// Checks a reader against every [`Variation`] of `valid`. `reads` gives the bytes that
-/// `gh` prints to the reader and says whether it went on with them.
+/// The function `reads` gives the bytes that `gh` prints to the reader and says whether it went on
+/// with them.
 ///
-/// The reader must go on with `valid`, and with exactly the changes that `allowed` names.
-/// An allowed change that it refuses is a mistake of the test, so the list cannot go
-/// stale. Also bytes that are no JSON are tried: nothing, text, and half of the answer.
-///
-/// # Panics
-///
-/// Panics with every change that was judged wrongly, or if an [`Allow`] names a path that
-/// `valid` does not have.
+/// An allowed change that the reader refuses is a mistake of the test, so the list cannot go stale.
+/// Also bytes that are no JSON are tried.
 pub fn assert_malformed_answers_refused(
     valid: &Value,
     allowed: &[Allow],
@@ -254,19 +230,14 @@ pub fn assert_malformed_answers_refused(
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// A `gh` that prints what a test says, whatever it is asked, and ends with 0. Put its
-/// directory first in `PATH`.
+/// It prints what a test says, whatever it is asked, and ends with 0. Put its directory first in
+/// `PATH`.
 #[derive(Debug)]
 pub struct FixedGh {
     dir: PathBuf,
 }
 
 impl FixedGh {
-    /// Writes `gh` into a directory of `home`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the files cannot be written.
     #[must_use]
     pub fn new(home: &Path) -> Self {
         let dir = home.join("fixed-gh");
@@ -278,22 +249,12 @@ impl FixedGh {
         gh
     }
 
-    /// The `PATH` in which `gh` is the first program.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `PATH` is not set.
     #[must_use]
     pub fn path(&self) -> String {
         let path = std::env::var("PATH").expect("PATH should be set");
         format!("{}:{path}", self.dir.display())
     }
 
-    /// From now on `gh` prints `bytes`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the file cannot be written.
     pub fn print(&self, bytes: &[u8]) {
         fs::write(self.dir.join("answer"), bytes).expect("the answer should be written");
     }

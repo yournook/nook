@@ -1,29 +1,27 @@
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::buffer::{Buffer, Cell};
-use ratatui::layout::Rect;
-use ratatui::{Terminal, TerminalOptions, Viewport};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::{AT_REST, Mark, Motion, TURN};
 use crate::app::App;
 use crate::fixtures::*;
-use crate::projects::LIST_WIDTH;
 use crate::screen::Screen;
 use crate::text::width;
 use crate::theme::Scheme;
 use crate::{TICK, patience, view};
 
+use ratatui::buffer::{Buffer, Cell};
+use ratatui::layout::Rect;
+use ratatui::{Terminal, TerminalOptions, Viewport};
+
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
-/// The screen so long after [`now`].
 fn screen(app: &mut App, millis: u64, size: (u16, u16)) -> Buffer {
     let at = now() + Duration::from_millis(millis);
     render_at(app, at, size).backend().buffer().clone()
 }
 
-/// What each cell that is not the same showed, and what it shows now.
 fn changes(before: &Buffer, after: &Buffer) -> Vec<(String, String)> {
     assert_eq!(before.area, after.area);
     let cells = before.content.iter().zip(&after.content);
@@ -36,13 +34,11 @@ fn changes(before: &Buffer, after: &Buffer) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Every mark of what runs that is on the screen.
 fn marks(screen: &Buffer) -> Vec<&str> {
     let symbols = screen.content.iter().map(Cell::symbol);
     symbols.filter(|symbol| TURN.contains(symbol)).collect()
 }
 
-/// The only row with `what` in it.
 fn row_with(screen: &Buffer, what: &str) -> String {
     let screen = text(screen);
     let rows: Vec<&str> = screen.lines().filter(|row| row.contains(what)).collect();
@@ -58,7 +54,6 @@ fn three_working_tasks() -> Vec<Task> {
     ]
 }
 
-/// The details of task 19 while its third gate runs.
 fn details(size: (u16, u16)) -> App {
     let (overview, results) = third_gate_runs();
     let mut app = app(Scheme::Dark, vec![overview]);
@@ -98,7 +93,6 @@ fn of_a_working_card_only_the_mark_changes_and_the_other_cards_stay() {
 fn the_gate_that_runs_shows_how_long_and_the_other_gates_do_not_change() {
     for size in SIZES {
         let mut app = details(size);
-        // The rows of the gates in the list, up to its border.
         let gates = |screen: &Buffer| {
             ["✓ format", "✓ lint", "1m 2"].map(|what| {
                 let row = row_with(screen, what);
@@ -121,102 +115,12 @@ fn the_gate_that_runs_shows_how_long_and_the_other_gates_do_not_change() {
 }
 
 #[test]
-fn the_box_below_shows_how_long_the_gate_runs() {
-    let size = (120, 34);
-    let (overview, results) = third_gate_runs();
-    let mut app = app(Scheme::Dark, vec![overview.clone()]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results.clone());
-    let mut row = |millis| row_with(&screen(&mut app, millis, size), " gates  ");
-
-    assert!(row(0).contains(" gates  ✓ format  ✓ lint  ⠋ test 1m 20s  "));
-    assert!(row(300).contains(" gates  ✓ format  ✓ lint  ⠸ test 1m 20s  "));
-    assert!(row(1000).contains(" gates  ✓ format  ✓ lint  ⠋ test 1m 21s  "));
-
-    // The results are those of a gate before this one.
-    let next = Task {
-        running_check: verifying(19, (4, 4, "mutants"), 1).running_check,
-        ..overview
-    };
-    let mut app = crate::fixtures::app(Scheme::Dark, vec![next]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results);
-    let row = row_with(&screen(&mut app, 0, size), " gates  ");
-    assert!(row.contains("⠋ mutants  "), "{row}");
-    assert!(!row.contains("1m 20s"), "{row}");
-    assert!(!row.contains("· mutants"), "it began: {row}");
-}
-
-#[test]
-fn the_box_below_cuts_a_gate_only_if_there_is_no_room_and_never_its_time() {
-    let mut fewest = None;
-    for columns in (100..200).rev() {
-        let (mut overview, mut results) = third_gate_runs();
-        let name = "every test of the whole workspace";
-        overview.running_check.as_mut().unwrap().name = name.to_owned();
-        results.running_gate.as_mut().unwrap().name = name.to_owned();
-        for check in &mut results.details.checks {
-            check.result.name = format!("a gate with a long name, {}", check.result.name);
-        }
-        let mut app = app(Scheme::Plain, vec![overview]);
-        screen(&mut app, 0, (columns, 34));
-        app.settle_details();
-        give_results(&mut app, results);
-
-        let row = row_with(&screen(&mut app, 0, (columns, 34)), " gates  ");
-        assert!(row.contains(" 1m 20s  "), "{columns}: {row}");
-        assert!(row.contains(" 1 commit, 1 file"), "{columns}: {row}");
-        if row.contains(" more") {
-            fewest.get_or_insert(columns + 1);
-        } else {
-            assert!(fewest.is_none(), "{columns}: {row}");
-            assert!(row.contains(&format!("{name} 1m 20s  ")), "{row}");
-        }
-    }
-    // Where all gates just fit, nothing is left between them and the changes.
-    let columns = fewest.expect("some screen is too narrow");
-    let used = width("gates  ")
-        + width("✓ a gate with a long name, format  ")
-        + width("✓ a gate with a long name, lint  ")
-        + width("⠋ every test of the whole workspace 1m 20s  ")
-        + width("· mutants  ")
-        + width("1 commit, 1 file");
-    let inside = usize::from(columns - LIST_WIDTH) - 5;
-    assert_eq!(inside, used);
-}
-
-#[test]
-fn a_gate_with_a_name_that_does_not_fit_still_shows_its_time() {
-    let size = (100, 34);
-    let (mut overview, mut results) = third_gate_runs();
-    let name = "a very long name ".repeat(9);
-    overview
-        .running_check
-        .as_mut()
-        .unwrap()
-        .name
-        .clone_from(&name);
-    results.running_gate.as_mut().unwrap().name = name;
-    let mut app = app(Scheme::Plain, vec![overview]);
-    screen(&mut app, 0, size);
-    app.settle_details();
-    give_results(&mut app, results);
-
-    let row = row_with(&screen(&mut app, 0, size), " gates  ");
-    assert!(row.contains("… 1m 20s  +3 more"), "{row}");
-    assert!(row.contains(" more 1 commit, 1 file"), "{row}");
-}
-
-#[test]
 fn all_marks_on_the_screen_are_the_same_at_any_time() {
     for size in SIZES {
         let mut board = app(Scheme::Dark, three_working_tasks());
         let mut details = details(size);
         for millis in (0..2000).step_by(50) {
             let expected = TURN[usize::try_from(millis / 100 % 10).unwrap()];
-            // The three cards, and then the step, the state, and the gate.
             for app in [&mut board, &mut details] {
                 let shown = screen(app, millis, size);
                 let marks = marks(&shown);
@@ -224,12 +128,11 @@ fn all_marks_on_the_screen_are_the_same_at_any_time() {
                 assert!(marks.iter().all(|&mark| mark == expected), "{marks:?}");
             }
             let steps = text(&screen(&mut details, millis, size));
-            assert!(steps.contains(&format!("{expected} gates ")), "{steps}");
+            assert!(steps.contains(&format!("{expected} Gates ")), "{steps}");
         }
     }
 }
 
-/// How long the loop waits after a drawing 30 ms after a turn, once the choice stands still.
 fn waits(app: &mut App, size: (u16, u16)) -> Duration {
     screen(app, 30, size);
     screen(app, 1030, size);
@@ -317,7 +220,6 @@ fn without_the_motion_the_mark_of_what_runs_stands_still() {
                 assert_eq!(changes(&first, &screen(app, millis, size)), []);
             }
         }
-        // The time of the gate goes on.
         let later = text(&screen(&mut details, 1000, size));
         assert!(later.contains("1m 21s"), "{later}");
     }

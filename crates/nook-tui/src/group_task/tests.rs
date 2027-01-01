@@ -1,31 +1,31 @@
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::protocol::Request;
-use nook_core::scheduler::Work;
-use nook_core::task::{TaskId, TaskState};
-use ratatui::crossterm::event::KeyCode;
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::protocol::Request;
+use nook_protocol::scheduler::Work;
+use nook_protocol::task::{TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Ask, Then, Want};
+use crate::field::Field;
 use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::{Form, Purpose, Row};
 use crate::issues::Way;
-use crate::number::Numbered;
 use crate::parts::control;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
 use TaskState::{NeedsReview, Running};
+use ratatui::crossterm::event::KeyCode;
 
 const SIZE: (u16, u16) = (120, 40);
 
-fn some(numbers: &[u64], state: TaskState) -> Vec<nook_core::task::Task> {
+fn some(numbers: &[u64], state: TaskState) -> Vec<nook_protocol::task::Task> {
     let make = |&number| task(number, state, "why", 60);
     numbers.iter().map(make).collect()
 }
 
-/// The group `shop` with `app`, `api`, and `web`. Task 3 of `api` is chosen on its board.
+/// Task 3 of `api` is chosen on the board of `shop`, which has `app`, `api`, and `web`.
 fn shop() -> App {
     let mut app = all_in_shop(&[
         ("app", some(&[1, 3], NeedsReview)),
@@ -43,16 +43,14 @@ fn form(app: &App) -> &Form {
 }
 
 fn goes_to(app: &App) -> &str {
-    app.spaces.shown().project.as_str()
+    app.spaces.shown().project.name.as_str()
 }
 
-/// Presses tab once, which gives the keys to the project of the new task.
 fn to_project(app: &mut App) {
     press(app, KeyCode::Tab);
     assert_eq!(form(app).row, Some(Row::Project));
 }
 
-/// Answers which agents there are.
 fn give_agents(app: &mut App, agents: &[&str]) {
     let asks = std::mem::take(&mut app.asks);
     let mut asked = asks.into_iter().map(answers::asked).rev();
@@ -62,12 +60,11 @@ fn give_agents(app: &mut App, agents: &[&str]) {
     app.answered(answers::agents(form, Ok(agents)));
 }
 
-/// The projects whose issues were asked for, each with the dialog that asked.
 fn asked_for_issues(app: &mut App) -> Vec<(String, u64)> {
     let asks = std::mem::take(&mut app.asks);
     let asked = asks.into_iter().filter_map(|ask| match ask {
         Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             then: Then::Issues { form },
         } => match *request {
             Request::ListIssues { project } => Some((project.to_string(), form)),
@@ -100,7 +97,7 @@ fn a_new_task_says_its_project_and_goes_to_the_one_that_is_chosen() {
     let first = screen(&mut app, SIZE);
     assert!(first.contains("New task · api"), "{first}");
     to_project(&mut app);
-    assert!(screen(&mut app, SIZE).contains("← → another project"));
+    assert!(screen(&mut app, SIZE).contains("← → Another project"));
 
     // They go round, in the order of the list.
     for (key, project) in [
@@ -127,7 +124,7 @@ fn a_new_task_says_its_project_and_goes_to_the_one_that_is_chosen() {
     let Request::Run(task) = *request else {
         panic!("{request:?}");
     };
-    assert_eq!(task.project, name("web"));
+    assert_eq!(task.project, name("web").name);
     assert_eq!(task.work, Work::Prompt("Fix it".to_owned()));
 }
 
@@ -186,7 +183,7 @@ fn another_project_has_other_agents_and_other_tasks_to_wait_for() {
     assert_eq!(form(&app).agent(None), Some("aider"));
 }
 
-/// The dialog for a new task of `web`, after the user marked `codex` for one of `api`.
+/// After the user marked `codex` for a task of `api`.
 fn marked_codex() -> App {
     let mut app = shop();
     type_keys(&mut app, "nFix it");
@@ -201,17 +198,15 @@ fn marked_codex() -> App {
     app
 }
 
-/// What [`started_with`] returns for a request that names no agent.
+/// For a request that names no agent.
 const NONE_NAMED: &str = "none named";
 
-/// Presses enter. Returns the agent of the task that this asks for, if it asks for one.
 fn started_with(app: &mut App) -> Option<String> {
     press(app, KeyCode::Enter);
     let asked = app.asks.iter().map(|ask| answers::of(ask).1);
     let mut agents = asked.filter_map(|asked| match asked {
         Asked::Do(_, _, request) => match *request {
             Request::Run(task) => Some(task.agent),
-            Request::RunAll { tasks, .. } => Some(tasks[0].agent.clone()),
             other => panic!("{other:?}"),
         },
         _ => None,
@@ -287,9 +282,9 @@ fn what_is_said_about_the_agent_is_not_seen_while_the_issues_or_the_tasks_are_sh
     // Another window can be over the dialog.
     let mut app = marked_codex();
     give_agents(&mut app, &["claude"]);
-    app.show_number(Numbered::Listed(issue(52)));
+    app.help = Some(crate::help::Topic::ALL[0]);
     screen(&mut app, SIZE);
-    press(&mut app, KeyCode::Esc);
+    app.help = None;
     assert_eq!(started_with(&mut app), None);
 
     // Without room for the dialog, nothing is seen either.
@@ -341,7 +336,6 @@ fn without_a_marked_agent_a_task_starts_with_the_first_one_of_its_project() {
         "the daemon takes it"
     );
 
-    // Nothing is marked that the project could lack.
     let mut app = shop();
     type_keys(&mut app, "nFix it");
     let number = form(&app).number;
@@ -368,7 +362,7 @@ fn the_tasks_to_wait_for_come_back_with_their_project() {
     to_project(&mut app);
     press(&mut app, KeyCode::Right);
     assert!(form(&app).schedule.after.is_empty());
-    assert!(form(&app).has_text(), "the mark would be lost");
+    assert!(form(&app).has_text(), "the text would be lost");
     press(&mut app, KeyCode::Left);
     assert!(form(&app).schedule.after.contains(&id(3)));
 }
@@ -398,14 +392,13 @@ fn each_project_has_its_own_issues_which_are_asked_for_once() {
     };
     assert_eq!(project, "api");
     app.answered(answers::issues(*dialog, Ok(listing(5, "Of the api"))));
-    // Marks the issue.
     press(&mut app, KeyCode::Tab);
-    app.form.as_mut().unwrap().review.marked.insert(5);
+    write_for_issue_5(&mut app);
     assert_eq!(form(&app).row, Some(Row::Project));
 
     press(&mut app, KeyCode::Right);
-    assert!(form(&app).review.marked.is_empty());
-    assert!(form(&app).has_text(), "the mark would be lost");
+    assert!(!has_the_draft(&app));
+    assert!(form(&app).has_text(), "the text would be lost");
     let [(project, dialog)] = &asked_for_issues(&mut app)[..] else {
         panic!("asked for once");
     };
@@ -417,7 +410,7 @@ fn each_project_has_its_own_issues_which_are_asked_for_once() {
 
     press(&mut app, KeyCode::Left);
     assert_eq!(asked_for_issues(&mut app), []);
-    assert!(form(&app).review.marked.contains(&5));
+    assert!(has_the_draft(&app));
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("Of the api"), "{shown}");
 
@@ -428,15 +421,26 @@ fn each_project_has_its_own_issues_which_are_asked_for_once() {
     assert_eq!(form(&app).text.text(), "Mine");
 }
 
-/// The dialog for a new task of `api`, with issue 5 marked, after the user went on to `web`.
-fn marked_in_api() -> App {
+fn write_for_issue_5(app: &mut App) {
+    let mut text = Field::lines();
+    text.insert("Mine for 5");
+    let picker = &mut app.form.as_mut().unwrap().picker;
+    picker.drafts.insert(5, text);
+}
+
+fn has_the_draft(app: &App) -> bool {
+    form(app).picker.drafts.contains_key(&5)
+}
+
+/// There is a text for issue 5, and the user went on to `web`.
+fn written_in_api() -> App {
     let mut app = shop();
     type_keys(&mut app, "n");
     app.asks.clear();
     press(&mut app, control('t'));
     let dialog = asked_for_issues(&mut app).remove(0).1;
     app.answered(answers::issues(dialog, Ok(listing(5, "Of the api"))));
-    app.form.as_mut().unwrap().review.marked.insert(5);
+    write_for_issue_5(&mut app);
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Right);
     press(&mut app, control('t'));
@@ -444,8 +448,8 @@ fn marked_in_api() -> App {
 }
 
 #[test]
-fn what_is_marked_for_another_project_is_there_after_a_task_was_started() {
-    let mut app = marked_in_api();
+fn what_is_written_for_another_project_is_there_after_a_task_was_started() {
+    let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
     app.asks.clear();
     press(&mut app, KeyCode::Enter);
@@ -454,21 +458,20 @@ fn what_is_marked_for_another_project_is_there_after_a_task_was_started() {
     app.answered(done);
 
     assert_eq!(goes_to(&app), "api");
-    assert!(form(&app).review.marked.contains(&5));
+    assert!(has_the_draft(&app));
     assert!(!form(&app).sending);
     let shown = screen(&mut app, SIZE);
     assert!(shown.contains("Of the api"), "{shown}");
     let says = "Started in web. This is left for api.";
     assert!(shown.contains(says), "{shown}");
-    // Nothing is left for a third time.
     press(&mut app, KeyCode::Esc);
     assert!(app.form.is_none());
     assert!(said(&app).starts_with("web: "), "{}", said(&app));
 }
 
 #[test]
-fn what_is_marked_for_a_project_that_left_the_group_goes_to_no_other_one() {
-    let mut app = marked_in_api();
+fn what_is_written_for_a_project_that_left_the_group_goes_to_no_other_one() {
+    let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
     app.asks.clear();
     press(&mut app, KeyCode::Enter);
@@ -558,46 +561,38 @@ fn a_conversation_opens_over_its_own_task_while_the_closed_tasks_are_listed() {
     assert_eq!(app.details.as_ref().map(|open| open.task), Some(id(4)));
 }
 
-/// The daemon tells that `project` has only `tasks` now.
 fn has_now(app: &mut App, project: &str, tasks: &[u64]) {
     let number = app.spaces.by_project(&name(project)).unwrap().number;
-    let snapshot = nook_core::protocol::Snapshot {
+    let snapshot = nook_protocol::protocol::Snapshot {
         seq: 9,
         tasks: some(tasks, Running),
     };
-    let snapshot = nook_core::protocol::Response::Snapshot(snapshot);
+    let snapshot = nook_protocol::protocol::Response::Snapshot(snapshot);
     app.daemon(number, crate::app::Update::Message(snapshot));
 }
 
-/// Answers what was asked last with what it asks for. The new task is task 1.
+/// The new task is task 1.
 fn grant_last(app: &mut App) {
     let (number, asked) = answers::asked(app.asks.pop().expect("nothing was asked"));
-    let done = match asked {
-        // The issue that is marked here is none of the fixtures.
-        Asked::Several(_) => answers::issues_planned(number, Ok(planned(&[52]))),
-        asked => answers::granted(app, number, asked),
-    };
-    app.answered(done);
+    app.answered(answers::granted(app, number, asked));
 }
 
-/// Starts the tasks of the marked issues in the dialog that is open.
-fn start_the_marked(app: &mut App) {
+fn start_the_rest(app: &mut App) {
     app.asks.clear();
     press(app, KeyCode::Enter);
-    assert_eq!(form(app).way, Way::Review);
-    grant_last(app);
+    assert!(matches!(form(app).way, Way::Issue(_)));
     screen(app, SIZE);
     press(app, KeyCode::Enter);
     grant_last(app);
 }
 
-/// Where the user is: the project, the chosen task, and the task of the open conversation.
+/// The project, the chosen task, and the task of the open conversation.
 fn place(app: &App) -> (&str, Option<u64>, Option<u64>) {
     let talk = app.talk.as_ref().map(|talk| talk.task.get());
     (goes_to(app), app.current().map(TaskId::get), talk)
 }
 
-/// When the event of the new task comes.
+/// The event of the new task.
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Comes {
     BeforeTheAnswer,
@@ -605,10 +600,10 @@ enum Comes {
     AfterTheDialog,
 }
 
-/// Starts task 1 in `web`, after which the dialog for the rest in `api` is open. `close`
-/// closes that.
+/// The task is in `web`. After that, the dialog for the rest in `api` is open, which `close`
+/// closes.
 fn start_and_close(talks: bool, comes: Comes, close: &dyn Fn(&mut App)) -> App {
-    let mut app = marked_in_api();
+    let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
     app.form.as_mut().unwrap().talks = talks;
     app.asks.clear();
@@ -622,7 +617,7 @@ fn start_and_close(talks: bool, comes: Comes, close: &dyn Fn(&mut App)) -> App {
     grant_last(&mut app);
     arrives(&mut app, Comes::AfterIt);
     assert_eq!(goes_to(&app), "api", "the dialog for the rest is open");
-    assert!(form(&app).review.marked.contains(&5));
+    assert!(has_the_draft(&app));
     close(&mut app);
     assert!(app.form.is_none());
     arrives(&mut app, Comes::AfterTheDialog);
@@ -637,7 +632,7 @@ const ALWAYS: [Comes; 3] = [
 
 #[test]
 fn a_new_conversation_is_there_after_the_dialog_for_the_rest_whenever_its_event_comes() {
-    let ways: [&dyn Fn(&mut App); 2] = [&|app| press(app, KeyCode::Esc), &start_the_marked];
+    let ways: [&dyn Fn(&mut App); 2] = [&|app| press(app, KeyCode::Esc), &start_the_rest];
     for close in ways {
         for comes in ALWAYS {
             let app = start_and_close(true, comes, close);
@@ -662,7 +657,7 @@ fn a_new_task_is_chosen_after_the_dialog_for_the_rest_whenever_its_event_comes()
         let app = start_and_close(false, comes, &|app| press(app, KeyCode::Esc));
         assert_eq!(place(&app), ("web", Some(1), None), "{comes:?}");
         // If the rest is started too, its task is the last one.
-        let mut app = start_and_close(false, comes, &start_the_marked);
+        let mut app = start_and_close(false, comes, &start_the_rest);
         has_now(&mut app, "api", &[1, 3]);
         assert_eq!(place(&app), ("api", Some(1), None), "{comes:?}");
     }
@@ -681,7 +676,7 @@ fn a_new_task_whose_project_is_gone_is_looked_for_in_no_other_one() {
 
 #[test]
 fn of_two_new_conversations_the_last_one_is_there() {
-    let mut app = marked_in_api();
+    let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
     app.form.as_mut().unwrap().talks = true;
     app.asks.clear();
@@ -689,7 +684,7 @@ fn of_two_new_conversations_the_last_one_is_there() {
     grant_last(&mut app);
     // The rest is not started, but another conversation is.
     let open = app.form.as_mut().unwrap();
-    open.review.marked.clear();
+    open.picker.drafts.clear();
     press(&mut app, control('t'));
     app.form.as_mut().unwrap().talks = true;
     app.asks.clear();
@@ -702,7 +697,7 @@ fn of_two_new_conversations_the_last_one_is_there() {
 
 #[test]
 fn the_dialog_for_the_rest_keeps_the_agent_that_was_marked() {
-    let mut app = marked_in_api();
+    let mut app = written_in_api();
     type_keys(&mut app, "Fix it");
     app.asks.push(Ask {
         want: Want::Agents(name("web")),
@@ -716,12 +711,10 @@ fn the_dialog_for_the_rest_keeps_the_agent_that_was_marked() {
     grant_last(&mut app);
     assert_eq!(goes_to(&app), "api");
 
-    // Its agents have not come yet when the tasks of the issues are to start.
     let agents = std::mem::take(&mut app.asks);
     press(&mut app, KeyCode::Enter);
-    grant_last(&mut app);
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("reading nook.toml"), "{shown}");
+    assert!(shown.contains("Reading nook.toml"), "{shown}");
     assert_eq!(started_with(&mut app), None);
     app.asks = agents;
     give_agents(&mut app, &["claude"]);
@@ -739,38 +732,14 @@ fn a_task_that_is_gone_meanwhile_is_not_opened_again() {
     type_keys(&mut app, "n");
     to_project(&mut app);
     press(&mut app, KeyCode::Right);
-    let none = nook_core::protocol::Snapshot {
+    let none = nook_protocol::protocol::Snapshot {
         seq: 9,
         tasks: Vec::new(),
     };
-    let none = nook_core::protocol::Response::Snapshot(none);
+    let none = nook_protocol::protocol::Response::Snapshot(none);
     app.daemon(api, crate::app::Update::Message(none));
     press(&mut app, KeyCode::Esc);
     assert!(app.details.is_none());
-}
-
-#[test]
-fn the_box_under_the_board_never_has_the_results_of_a_task_of_another_project() {
-    let size = (160, 60);
-    let mut app = shop();
-    app.choose(card_in(&app, "web", 7));
-    app.choose(card_in(&app, "api", 3));
-    render(&mut app, size.0, size.1);
-    type_keys(&mut app, "n");
-    to_project(&mut app);
-    press(&mut app, KeyCode::Right);
-    app.settle_details();
-    assert_eq!(app.wanted().map(|it| it.task), Some(id(7)));
-    let mut of_web = like_the_design().1;
-    of_web.details.task.id = id(7);
-    give_results(&mut app, of_web);
-    assert!(app.glance().is_some());
-
-    let shown = screen(&mut app, size);
-
-    assert!(shown.contains("─ task 3 · api"), "{shown}");
-    assert!(!shown.contains("high risk"), "{shown}");
-    assert!(!shown.contains("gates  "), "{shown}");
 }
 
 #[test]
@@ -782,7 +751,6 @@ fn issues_that_had_not_come_are_asked_for_again() {
     let first = asked_for_issues(&mut app).remove(0).1;
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Right);
-    // This one is for a project that is not chosen anymore.
     app.answered(answers::issues(first, Ok(listing(5, "Of the api"))));
     assert!(!screen(&mut app, SIZE).contains("Of the api"));
     app.asks.clear();
@@ -811,7 +779,6 @@ fn what_was_written_for_an_issue_of_another_project_would_be_lost() {
     let dialog = asked_for_issues(&mut app).remove(0).1;
     app.answered(answers::issues(dialog, Ok(listing(5, "Of the api"))));
     type_keys(&mut app, "\nand more");
-    // The text of an issue stays with its project.
     assert!(!form(&app).rows().contains(&Row::Project));
     press(&mut app, control('t'));
     press(&mut app, KeyCode::Tab);
@@ -859,7 +826,7 @@ fn at_80_columns_the_project_of_a_new_task_can_be_chosen_too() {
     let mut app = shop();
     type_keys(&mut app, "n");
     let shown = screen(&mut app, (80, 24));
-    assert!(shown.contains("project"), "{shown}");
+    assert!(shown.contains("Project"), "{shown}");
     for project in ["app", "api", "web"] {
         let number = app.spaces.by_project(&name(project)).unwrap().number;
         let place = app.hits.place(&Does::InProject(number));

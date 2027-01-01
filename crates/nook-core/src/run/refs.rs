@@ -1,0 +1,520 @@
+//! A task worktree shares its refs with the original repository, so an agent can move any branch or
+//! tag from inside it (`docs/platform-behavior.md`, section 6). Moving the default branch would
+//! change the `nook.toml`, and with it the checks, of every later task. Who changed a ref is not
+//! known, and often it was a person who pulled, so the change is only a signal.
+//!
+//! A branch that moved forward to what GitHub has is no signal, see [`Snapshot::sort_out`]. A
+//! branch that only moved by commands in another worktree is left out, see [`elsewhere`], but not
+//! the default branch, because later tasks take their settings from it.
+//!
+//! A worktree shares the Git settings too. They decide what Git commits and reports, and what runs
+//! in the worktrees of later tasks. A result that was found with changed settings cannot be
+//! trusted, so the task is an Error, and nook [stops](crate::records::stop) the project if later
+//! tasks would run with them. [`GitSettings`] are also compared before each check, because an
+//! earlier one could change them and put them back.
+//!
+//! Tasks run in parallel, so a change to a branch is expected if the task that owns it was active
+//! or was closed in the meantime.
+//!
+//! The snapshot is kept in the database until the run ends. If the daemon stops, the next one
+//! compares with it at [`recovery`](crate::run::recovery).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::ErrorKind;
+use std::os::unix::fs::PermissionsExt as _;
+use std::path::Path;
+use std::sync::Arc;
+
+use nook_protocol::event::{HeardOfRefs, RefChange, RefsChanged, RefsRead, StateChanged};
+use sha2::Digest as _;
+use sha2::Sha256;
+
+use crate::Error;
+use crate::records::stop::StoppedBy;
+use crate::records::store::EventStore;
+use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::transition::Trigger;
+use crate::repository::branch::default_branch;
+use crate::repository::git::{git, without_logins};
+use crate::repository::task_git::TaskGit;
+use crate::repository::task_git::sparse::PATTERNS;
+use crate::run::worktree::was_branch_deleted;
+use crate::system::environment::Environment;
+use crate::system::error::describe;
+use crate::system::files::{file_error, read_if_exists};
+use crate::system::lock::ProjectLock;
+use crate::system::paths::is_there;
+
+pub use nook_protocol::refs::*;
+
+use elsewhere::OtherWorktrees;
+
+mod elsewhere;
+pub mod event;
+pub(crate) mod pulled;
+
+const DEFAULT_BRANCH: &str = "the default branch";
+
+/// How the names begin of the settings in the configuration of the repository, and of its main
+/// worktree.
+const CONFIG: &str = "config";
+const MAIN_WORKTREE_CONFIG: &str = "config.worktree";
+
+/// The settings that only one worktree has: how those of its own configuration begin, and the file
+/// that says where its repository is.
+const WORKTREE_CONFIG: &str = "worktree config";
+const COMMONDIR: &str = "commondir";
+
+const BRANCHES: &str = "branch.";
+
+/// These only say when Git cleans up by itself, and not what it does then. `docs/security-model.md`
+/// names them too.
+const WHEN_TO_CLEAN_UP: [&str; 3] = ["gc.auto", "gc.autopacklimit", "maintenance.auto"];
+
+const SHALLOW: &str = "shallow";
+
+/// The settings apart from those of the user, each with a hash of its value.
+#[derive(Debug)]
+pub struct GitSettings(BTreeMap<String, String>);
+
+impl GitSettings {
+    pub fn read(git: &TaskGit) -> Result<Self, Error> {
+        // Git writes this section itself when it creates, pushes, or deletes a branch.
+        let counts = |key: &str| !key.starts_with(BRANCHES);
+        read_settings(git.common_dir(), git.git_dir(), counts).map(Self)
+    }
+
+    /// Fails if the worktree has other settings now.
+    pub(crate) fn ensure_unchanged(&self, git: &TaskGit) -> Result<(), Error> {
+        let mut changes = differences(&self.0, &Self::read(git)?.0);
+        changes.retain(|change| !is_about_cleaning_up(change));
+        if changes.is_empty() {
+            return Ok(());
+        }
+        let changes: Vec<String> = changes.iter().map(ToString::to_string).collect();
+        Err(Error::other(format!(
+            "Git settings changed since the agent started: {}",
+            changes.join(", ")
+        )))
+    }
+}
+
+/// Has also the states of the tasks that may change the branches.
+#[derive(Debug)]
+pub(crate) struct Snapshot {
+    /// By its full name, and the default branch.
+    refs: BTreeMap<String, String>,
+    settings: Arc<GitSettings>,
+    /// The tasks from then. How many runs each has tells one that ran in between and ended in the
+    /// same state.
+    tasks: BTreeMap<TaskId, Task>,
+    /// Only the worktrees that existed, so that one that the agent adds does not count. `None` in a
+    /// snapshot that was [`kept`](Self::kept), so that a branch that moved in another worktree
+    /// counts too.
+    others: Option<OtherWorktrees>,
+}
+
+impl Snapshot {
+    /// `repo` is the Git directory of the original repository. A worktree would not do, because the
+    /// agent can point it to another repository. `lock` is the lock file of the project, and `git`
+    /// that of the worktree of the task, from [`TaskGit::reopen`].
+    pub(crate) fn take(
+        store: &mut EventStore,
+        id: TaskId,
+        lock: &Path,
+        repo: &Path,
+        git: &TaskGit,
+    ) -> Result<Self, Error> {
+        // Cleaning a task deletes its branch, and dropping one may commit to it, each as one step
+        // under the lock.
+        let _lock = ProjectLock::acquire_to_compare(lock)?;
+        // First here and last in `changes`, so that a task that changed its branch in between was
+        // active in one of them.
+        let now = store.snapshot()?;
+        let refs = read_refs(repo)?;
+        let settings = GitSettings::read(git)?;
+        let others = OtherWorktrees::find(git);
+        let read = RefsRead {
+            as_of: now.seq,
+            refs: refs.clone(),
+            settings: settings.0.clone(),
+        };
+        store.keep_refs_read(id, &read)?;
+        Ok(Self {
+            refs,
+            settings: Arc::new(settings),
+            tasks: now.tasks.into_iter().map(|task| (task.id, task)).collect(),
+            others: Some(others),
+        })
+    }
+
+    /// What [`take`](Self::take) kept.
+    pub(crate) fn kept(store: &EventStore, read: RefsRead) -> Result<Self, Error> {
+        Ok(Self {
+            refs: read.refs,
+            settings: Arc::new(GitSettings(read.settings)),
+            tasks: store.tasks_after(read.as_of)?,
+            others: None,
+        })
+    }
+
+    pub(crate) fn settings(&self) -> &Arc<GitSettings> {
+        &self.settings
+    }
+
+    pub(crate) fn changes(
+        &self,
+        store: &EventStore,
+        lock: &Path,
+        repo: &Path,
+        git: Option<&TaskGit>,
+    ) -> Result<Vec<RefChange>, Error> {
+        let _lock = ProjectLock::acquire_to_compare(lock)?;
+        let mut changes = differences(&self.refs, &read_refs(repo)?);
+        if let Some(git) = git {
+            changes.extend(differences(&self.settings.0, &GitSettings::read(git)?.0));
+        }
+        let tasks = store.tasks()?;
+        let mut unexpected = Vec::new();
+        for change in changes {
+            if is_about_cleaning_up(&change) {
+                tracing::info!(repo = %repo.display(), %change, "no task stops for this setting");
+                continue;
+            }
+            if !Self::is_expected(&self.tasks, &change, &tasks) && !self.moved_elsewhere(&change) {
+                unexpected.push(change);
+            }
+        }
+        unexpected.sort_by(|a, b| a.name.cmp(&b.name));
+        Ok(unexpected)
+    }
+
+    fn moved_elsewhere(&self, change: &RefChange) -> bool {
+        let branch = change.name.strip_prefix("refs/heads/");
+        let default = self.refs.get(DEFAULT_BRANCH).map(String::as_str);
+        let moved = branch != default
+            && self
+                .others
+                .as_ref()
+                .is_some_and(|others| others.moved(change));
+        if moved {
+            tracing::info!(%change, "a branch moved in another worktree");
+        }
+        moved
+    }
+
+    /// A branch was only pulled if it moved forward to what the remote of `repo` has. This asks the
+    /// remote and blocks, and the lock must not be held. If it does not answer, none was pulled.
+    ///
+    /// An agent cannot push to GitHub, so what is there is not from it. It could have pushed to
+    /// another remote. So there, the branch must also have moved in another worktree, and the
+    /// agent, of which this was `heard`, must have told of nothing that can do it.
+    pub(crate) fn sort_out(
+        &self,
+        changes: Vec<RefChange>,
+        heard: HeardOfRefs,
+        repo: &Path,
+        environment: &Environment,
+    ) -> RefsChanged {
+        let to_ask = self.to_ask(&changes, heard, repo, environment);
+        let names = pulled::among(repo, environment, to_ask);
+        let (pulled, changes) = { changes.into_iter() }.partition(|it| names.contains(&it.name));
+        RefsChanged {
+            changes,
+            pulled,
+            heard,
+        }
+    }
+
+    /// The changes about which [`sort_out`](Self::sort_out) asks the remote, each with the commit
+    /// to which its branch moved.
+    pub(crate) fn to_ask<'a>(
+        &self,
+        changes: &'a [RefChange],
+        heard: HeardOfRefs,
+        repo: &Path,
+        environment: &Environment,
+    ) -> Vec<(&'a RefChange, &'a str)> {
+        // With another setting, the remote can be another repository.
+        if !{ changes.iter() }.all(|change| change.name.starts_with("refs/")) {
+            return Vec::new();
+        }
+        let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
+        let is_not_from_agent = |change: &&RefChange| {
+            others.is_some_and(|others| others.moved(change))
+                || pulled::is_from_github(repo, environment).unwrap_or_else(|error| {
+                    let error = describe(&error);
+                    tracing::warn!(error, "could not find out where the remote is");
+                    false
+                })
+        };
+        let asked = changes.iter().filter(is_not_from_agent);
+        asked
+            .filter_map(|change| Some((change, pulled::moved_forward(repo, change)?)))
+            .collect()
+    }
+
+    /// Whether the branch is that of a task that is active, or that ran or was closed since
+    /// `known`. After a merge, it has to be gone if nook deleted it, and to be there if not.
+    pub(crate) fn is_expected(
+        known: &BTreeMap<TaskId, Task>,
+        change: &RefChange,
+        tasks: &[Task],
+    ) -> bool {
+        let Some(branch) = change.name.strip_prefix("refs/heads/") else {
+            return false;
+        };
+        let mut owners = tasks.iter().filter(|task| task.branch == branch);
+        owners.any(|task| {
+            let before = known.get(&task.id);
+            let changed = before.is_none_or(|before| {
+                (before.state, before.state_event) != (task.state, task.state_event)
+            });
+            match task.state {
+                // A task that was queued for the first time has no branch yet.
+                TaskState::Waiting | TaskState::Queued => before.is_some() && changed,
+                TaskState::Preparing | TaskState::Running | TaskState::Verifying => true,
+                TaskState::NeedsReview
+                | TaskState::Passed
+                | TaskState::Failed
+                | TaskState::Error => before
+                    .is_none_or(|before| !before.state.is_finished() || before.runs != task.runs),
+                TaskState::Cleaned | TaskState::Dropped => changed,
+                TaskState::Merged => changed && change.new.is_none() == was_branch_deleted(task),
+            }
+        })
+    }
+}
+
+/// Moves `task` to Error only if it is Verifying and a change [`stops`] it. A task whose agent
+/// failed keeps that reason.
+pub(crate) fn record(
+    store: &mut EventStore,
+    task: Task,
+    changed: RefsChanged,
+) -> Result<Task, Error> {
+    let stopped = why_stopped(&task, &changed);
+    note(store, task.id, changed)?;
+    match stopped {
+        Some(reason) if task.state == TaskState::Verifying => {
+            let change = StateChanged::new(task.state, Trigger::SettingsChanged, reason)?;
+            store.change_state(task.id, change)
+        }
+        _ => Ok(task),
+    }
+}
+
+/// `None` if no change [`stops`] it.
+pub(crate) fn why_stopped(task: &Task, changed: &RefsChanged) -> Option<String> {
+    if !{ changed.changes.iter() }.any(|change| stops(change, task)) {
+        return None;
+    }
+    let listed: Vec<String> = changed.changes.iter().map(ToString::to_string).collect();
+    Some(format!(
+        "refs or Git settings outside the task branch changed while the task ran: {}",
+        listed.join(", ")
+    ))
+}
+
+/// No other run follows then.
+pub(crate) fn why_not_compared(error: &Error) -> String {
+    let why = describe(error);
+    format!("could not find out whether Git settings changed: {why}")
+}
+
+fn stop_project(store: &mut EventStore, id: TaskId, changes: &[RefChange]) -> Result<(), Error> {
+    let task = store.task(id)?;
+    let stay = { changes.iter() }.filter(|it| stops(it, &task) && !is_of_worktree(it));
+    let listed: Vec<String> = stay.map(ToString::to_string).collect();
+    if listed.is_empty() {
+        return Ok(());
+    }
+    let reason = format!("while task {id} ran, {}", listed.join(", "));
+    store.stop_project(StoppedBy::Nook, Some(reason))?;
+    Ok(())
+}
+
+fn is_of_worktree(change: &RefChange) -> bool {
+    [COMMONDIR, PATTERNS].contains(&&*change.name) || change.name.starts_with(WORKTREE_CONFIG)
+}
+
+pub(crate) fn note(store: &mut EventStore, id: TaskId, changed: RefsChanged) -> Result<(), Error> {
+    if changed.changes.is_empty() && changed.pulled.is_empty() {
+        return Ok(());
+    }
+    let history = store.history(id)?;
+    let run = history.runs.last().expect("there is a run");
+    // After a crash, it is not known anymore what the agent said.
+    let what = |changed: &RefsChanged| (changed.changes.clone(), changed.pulled.clone());
+    let last = run.ref_changes.last();
+    if last.is_none_or(|last| what(last) != what(&changed)) {
+        let listed = |refs: &[RefChange]| {
+            let refs: Vec<String> = refs.iter().map(ToString::to_string).collect();
+            refs.join(", ")
+        };
+        let (others, pulled) = (listed(&changed.changes), listed(&changed.pulled));
+        tracing::warn!(task = %id, changes = others, pulled, "refs changed");
+        // Before anything that lets another task start.
+        stop_project(store, id, &changed.changes)?;
+        store.record_refs_changed(id, changed)?;
+    }
+    Ok(())
+}
+
+fn is_about_cleaning_up(change: &RefChange) -> bool {
+    let of_file = |file: &&str| change.name.strip_prefix(*file)?.strip_prefix(' ');
+    let files = [CONFIG, MAIN_WORKTREE_CONFIG, WORKTREE_CONFIG];
+    { files.iter().filter_map(of_file) }.any(|key| WHEN_TO_CLEAN_UP.contains(&key))
+}
+
+pub(crate) fn differences(
+    before: &BTreeMap<String, String>,
+    now: &BTreeMap<String, String>,
+) -> Vec<RefChange> {
+    let names = before
+        .keys()
+        .chain(now.keys().filter(|name| !before.contains_key(*name)));
+    names
+        .map(|name| RefChange {
+            name: name.clone(),
+            old: before.get(name).cloned(),
+            new: now.get(name).cloned(),
+        })
+        .filter(|change| change.old != change.new)
+        .collect()
+}
+
+/// The refs with what they hold, as in [`RefChange`].
+fn read_refs(repo: &Path) -> Result<BTreeMap<String, String>, Error> {
+    let mut refs = list_refs(repo, &["refs/heads", "refs/tags"])?;
+    // The default branch depends on more than the settings of the repository.
+    match default_branch(repo) {
+        Ok(branch) => {
+            refs.insert(DEFAULT_BRANCH.to_owned(), branch);
+        }
+        Err(Error::DefaultBranchNotFound) => {}
+        Err(error) => return Err(error),
+    }
+    Ok(refs)
+}
+
+fn list_refs(repo: &Path, patterns: &[&str]) -> Result<BTreeMap<String, String>, Error> {
+    let format = "--format=%(refname) %(objectname) %(symref)";
+    let args = [&["for-each-ref", format], patterns].concat();
+    git(repo, &args)
+        .text()?
+        .lines()
+        .map(|line| {
+            // A ref name contains no space.
+            let mut fields = line.splitn(3, ' ');
+            let (name, object, target) = (fields.next()?, fields.next()?, fields.next()?);
+            // A branch that was made an alias of the task branch holds the same commit until the
+            // task branch moves.
+            let value = if target.is_empty() {
+                object.to_owned()
+            } else {
+                format!("ref: {target}")
+            };
+            Some((name.to_owned(), value))
+        })
+        .collect::<Option<_>>()
+        .ok_or_else(|| Error::git(&args.join(" "), "unexpected output"))
+}
+
+/// `common` is the Git directory that the worktrees share, and `own` that of one of them. The
+/// values are hashes, and the names are without logins. Of the configuration, only the keys that
+/// `counts` holds for.
+fn read_settings(
+    common: &Path,
+    own: &Path,
+    counts: impl Fn(&str) -> bool,
+) -> Result<BTreeMap<String, String>, Error> {
+    let mut settings = BTreeMap::new();
+    for (file, path) in [
+        (CONFIG, common.join(CONFIG)),
+        (MAIN_WORKTREE_CONFIG, common.join(MAIN_WORKTREE_CONFIG)),
+        (WORKTREE_CONFIG, own.join(MAIN_WORKTREE_CONFIG)),
+    ] {
+        if !is_there(&path)? {
+            continue;
+        }
+        let name = path.to_str().ok_or_else(|| Error::non_utf8_path(&path))?;
+        let args = ["config", "--file", name, "--includes", "--null", "--list"];
+        let mut values: BTreeMap<String, String> = BTreeMap::new();
+        for entry in git(common, args).entries()? {
+            let key = entry.lines().next().unwrap_or_default();
+            if counts(key) {
+                // As in `url.https://<token>@github.com/.insteadOf`. Keys that differ only in the
+                // login share a hash.
+                let name = format!("{file} {}", without_logins(key));
+                let value = values.entry(name).or_default();
+                value.push_str(&entry);
+                value.push('\0');
+            }
+        }
+        settings.extend(
+            values
+                .into_iter()
+                .map(|(key, value)| (key, hash(value.as_bytes()))),
+        );
+    }
+    for (dir, file) in [
+        (common, "info/attributes"),
+        (common, "info/exclude"),
+        (common, SHALLOW),
+        // Where the repository is. Git looks for branches through it even if
+        // `GIT_COMMON_DIR` is set.
+        (own, COMMONDIR),
+        // Says which files are not in the worktree, so no check sees them.
+        (own, PATTERNS),
+    ] {
+        if let Some(value) = value_of(&dir.join(file))? {
+            settings.insert(file.to_owned(), value);
+        }
+    }
+    let hooks = common.join("hooks");
+    match fs::read_dir(&hooks) {
+        Ok(entries) => {
+            for entry in entries {
+                let entry = entry.map_err(|error| file_error(&hooks, &error))?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.ends_with(".sample") || entry.path().is_dir() {
+                    continue;
+                }
+                if let Some(value) = value_of(&entry.path())? {
+                    settings.insert(format!("hooks/{name}"), value);
+                }
+            }
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(file_error(&hooks, &error)),
+    }
+    Ok(settings)
+}
+
+/// Git runs a hook only if it is executable, so the mode counts. Anything but a file is not read: a
+/// FIFO would wait for a writer.
+fn value_of(path: &Path) -> Result<Option<String>, Error> {
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(file_error(path, &error)),
+    };
+    if !metadata.is_file() {
+        return Ok(Some("not a file".to_owned()));
+    }
+    let executable = metadata.permissions().mode() & 0o111;
+    let content = read_if_exists(path)?;
+    Ok(content.map(|mut content| {
+        content.extend(executable.to_be_bytes());
+        hash(&content)
+    }))
+}
+
+pub(crate) fn hash(content: &[u8]) -> String {
+    format!("sha256:{:x}", Sha256::digest(content))
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,8 +1,6 @@
-//! Every integration test of this crate, in one binary.
-//!
-//! macOS checks each new executable on its first run, one at a time, at about
-//! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
-//! these checks for every mutant.
+//! One binary for every integration test, because macOS checks each new executable on its first
+//! run, one at a time, at about 0.3 s each. With one binary per file, `cargo mutants` waited for
+//! about 40 of these checks for every mutant.
 
 #![allow(clippy::duplicate_mod, reason = "the files share the module `common`")]
 
@@ -20,8 +18,6 @@ mod agent_limits;
 mod auto_retry;
 #[path = "../autostart.rs"]
 mod autostart;
-#[path = "../behind.rs"]
-mod behind;
 #[path = "../board.rs"]
 mod board;
 #[path = "../by_hand.rs"]
@@ -30,8 +26,6 @@ mod by_hand;
 mod clean;
 #[path = "../cli.rs"]
 mod cli;
-#[path = "../conflicts.rs"]
-mod conflicts;
 #[path = "../conversation.rs"]
 mod conversation;
 #[path = "../daemon.rs"]
@@ -40,12 +34,8 @@ mod daemon;
 mod decide;
 #[path = "../details.rs"]
 mod details;
-#[path = "../disk.rs"]
-mod disk;
 #[path = "../drop.rs"]
 mod drop;
-#[path = "../during.rs"]
-mod during;
 #[path = "../e2e_script.rs"]
 mod e2e_script;
 #[path = "../first_task.rs"]
@@ -72,12 +62,12 @@ mod interactive;
 mod issues;
 #[path = "../judgment.rs"]
 mod judgment;
+#[path = "../kept_output.rs"]
+mod kept_output;
 #[path = "../launch.rs"]
 mod launch;
 #[path = "../lead.rs"]
 mod lead;
-#[path = "../lead_codex.rs"]
-mod lead_codex;
 #[path = "../left.rs"]
 mod left;
 #[path = "../leftovers.rs"]
@@ -90,6 +80,10 @@ mod made;
 mod measure_script;
 #[path = "../mutants_script.rs"]
 mod mutants_script;
+#[path = "../new_tests_script.rs"]
+mod new_tests_script;
+#[path = "../nightly_failure.rs"]
+mod nightly_failure;
 #[path = "../note.rs"]
 mod note;
 #[path = "../notify.rs"]
@@ -102,8 +96,6 @@ mod other_machine;
 mod output;
 #[path = "../presets.rs"]
 mod presets;
-#[path = "../project_history.rs"]
-mod project_history;
 #[path = "../project_stop.rs"]
 mod project_stop;
 #[path = "../projects.rs"]
@@ -130,22 +122,16 @@ mod resume;
 mod resume_codex;
 #[path = "../retry.rs"]
 mod retry;
-#[path = "../retry_stop.rs"]
-mod retry_stop;
 #[path = "../risk.rs"]
 mod risk;
 #[path = "../room.rs"]
 mod room;
 #[path = "../run.rs"]
 mod run;
-#[path = "../run_file.rs"]
-mod run_file;
 #[path = "../sandbox.rs"]
 mod sandbox;
 #[path = "../scope.rs"]
 mod scope;
-#[path = "../several_issues.rs"]
-mod several_issues;
 #[path = "../starts_of_git.rs"]
 mod starts_of_git;
 #[path = "../status.rs"]
@@ -160,10 +146,10 @@ mod talk;
 mod task_stop;
 #[path = "../tell.rs"]
 mod tell;
+#[path = "../test_script.rs"]
+mod test_script;
 #[path = "../transitions.rs"]
 mod transitions;
-#[path = "../trial.rs"]
-mod trial;
 #[path = "../ui.rs"]
 mod ui;
 #[path = "../update.rs"]

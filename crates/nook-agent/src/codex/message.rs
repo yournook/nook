@@ -2,7 +2,6 @@
 
 use serde::Deserialize;
 
-/// One line. Those of other types have no `item`, or one without a text.
 #[derive(Debug, Deserialize)]
 struct Line {
     #[serde(rename = "type")]
@@ -17,7 +16,7 @@ struct Item {
     text: Option<String>,
 }
 
-/// The last message in `printed`, whose first line can be cut off.
+/// The first line of `printed` can be cut off.
 pub(super) fn last(printed: &[u8]) -> Option<String> {
     printed.rsplit(|&byte| byte == b'\n').find_map(message)
 }

@@ -1,26 +1,32 @@
-//! Reads the code of Nook and refuses `Path::exists`, which says no also if nobody can tell.
+//! Refuses `Path::exists` in the code of Nook, which says no also if nobody can tell.
 //!
-//! Clippy could refuse it by its type. But it would do so in the unit tests too, where it is right,
-//! and they cannot allow it without allowing everything else in `clippy.toml`.
+//! Clippy could refuse it by its type, but also in the unit tests, where it is right. They cannot
+//! allow it without allowing everything else in `clippy.toml`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
-/// These crates only help tests, or try what a system does.
-const NOT_PART_OF_NOOK: [&str; 2] = ["nook-test-support", "nook-platform-experiments"];
+const NOT_PART_OF_NOOK: [&str; 2] = ["nook-test-support", "nook-fakes"];
 
-/// What is in the code of one file, without what is only for tests.
 #[derive(Debug, Default)]
-struct Found {
-    /// The modules that are in files of their own, as paths below the directory for them.
-    modules: Vec<PathBuf>,
-    /// The lines that ask with `Path::exists`.
+pub(crate) struct Found {
+    /// Those in files of their own, as paths below the directory for them.
+    pub(crate) modules: Vec<PathBuf>,
+    /// The paths that begin above their module.
+    pub(crate) uses: Vec<Use>,
     lines: Vec<usize>,
 }
 
-/// Whether the attribute with this content leaves out what follows, except in tests.
+#[derive(Debug)]
+pub(crate) struct Use {
+    pub(crate) up: Option<usize>,
+    pub(crate) name: String,
+    pub(crate) line: usize,
+}
+
+/// Whether the attribute leaves out what follows, except in tests.
 fn is_only_for_tests(attribute: &TokenStream) -> bool {
     let text: String = attribute.to_string().split_whitespace().collect();
     text == "cfg(test)" || text.starts_with("cfg(all(test,")
@@ -34,8 +40,6 @@ fn is(tree: Option<&TokenTree>, text: &str) -> bool {
     }
 }
 
-/// The place after the item, the statement, the field, or the arm of a `match` that begins at
-/// `start`.
 fn end_of(trees: &[TokenTree], start: usize) -> usize {
     let is = |index: usize, texts: &[&str]| texts.iter().any(|text| is(trees.get(index), text));
     let is_group = |index: usize, delimiter| match trees.get(index) {
@@ -43,7 +47,6 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
         _ => false,
     };
     let is_block = |index: usize| is_group(index, Delimiter::Brace);
-    // Such as `pub(crate) unsafe extern "C" fn`.
     let is_word = |index: &usize| {
         let tree = trees.get(*index);
         matches!(tree, Some(TokenTree::Ident(_) | TokenTree::Literal(_)))
@@ -71,7 +74,6 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
             continue;
         }
         if has_body {
-            // Not one between the arguments of a type, as in `A<{ 1 }>`.
             if is_block(index) && !is(index + 1, &[">", ","]) {
                 return index + 1;
             }
@@ -101,7 +103,38 @@ fn end_of(trees: &[TokenTree], start: usize) -> usize {
     trees.len()
 }
 
-/// Adds what is in `code`, which is in the module `inside` of its file.
+fn first_names(trees: &[TokenTree]) -> Vec<(String, usize)> {
+    match trees.first() {
+        Some(TokenTree::Ident(name)) => vec![(name.to_string(), name.span().start().line)],
+        Some(TokenTree::Group(group)) if group.delimiter() == Delimiter::Brace => {
+            let trees: Vec<_> = group.stream().into_iter().collect();
+            let paths = trees.split(|tree| is(Some(tree), ","));
+            paths.flat_map(first_names).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Only a path that begins with `crate` or `super` counts. It is in the module `inside` of its
+/// file.
+fn uses_at(trees: &[TokenTree], inside: &Path) -> Vec<Use> {
+    let goes_on = |index: usize| is(trees.get(index), ":") && is(trees.get(index + 1), ":");
+    let supers = (0..trees.len()).step_by(3);
+    let supers = supers.take_while(|&index| is(trees.get(index), "super") && goes_on(index + 1));
+    let supers = supers.count();
+    let (up, rest) = if supers > 0 {
+        let up = supers.checked_sub(inside.components().count());
+        let Some(up) = up else { return Vec::new() };
+        (Some(up), &trees[3 * supers..])
+    } else if is(trees.first(), "crate") && goes_on(1) {
+        (None, &trees[3..])
+    } else {
+        return Vec::new();
+    };
+    let names = first_names(rest).into_iter();
+    names.map(|(name, line)| Use { up, name, line }).collect()
+}
+
 fn look(code: TokenStream, inside: &Path, found: &mut Found) {
     let trees: Vec<_> = code.into_iter().collect();
     let is = |index: usize, text: &str| is(trees.get(index), text);
@@ -146,6 +179,9 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
                 found.lines.push(trees[index].span().start().line);
             }
         }
+        if index == 0 || !is(index - 1, ":") {
+            found.uses.extend(uses_at(&trees[index..], inside));
+        }
         if let TokenTree::Group(group) = &trees[index] {
             look(group.stream(), inside, found);
         }
@@ -153,34 +189,30 @@ fn look(code: TokenStream, inside: &Path, found: &mut Found) {
     }
 }
 
-fn found_in(code: &str) -> Found {
+pub(crate) fn found_in(code: &str) -> Found {
     let mut found = Found::default();
     let code = code.parse().expect("the code should be Rust");
     look(code, Path::new(""), &mut found);
     found
 }
 
-/// Where the code of the program or library in `root` asks with `Path::exists`. Adds the files that
-/// it is in to `files`.
-fn uses_in(root: &Path, files: &mut Vec<PathBuf>) -> Vec<String> {
-    let mut uses = Vec::new();
+pub(crate) fn files_of(root: &Path) -> Vec<(PathBuf, Found)> {
+    let mut files = Vec::new();
     let source = root.parent().expect("it is in a directory").to_owned();
     let mut next = vec![(root.to_owned(), source)];
     while let Some((file, modules)) = next.pop() {
         let code = fs::read_to_string(&file).expect("the file should be read");
         let found = found_in(&code);
-        let lines = found.lines.iter();
-        uses.extend(lines.map(|line| format!("{}:{line}", file.display())));
-        for module in found.modules {
+        for module in &found.modules {
             let module = modules.join(module);
             let places = [module.with_added_extension("rs"), module.join("mod.rs")];
             let place = places.into_iter().find(|place| place.is_file());
             let place = place.unwrap_or_else(|| panic!("no file has {}", module.display()));
             next.push((place, module));
         }
-        files.push(file);
+        files.push((file, found));
     }
-    uses
+    files
 }
 
 #[test]
@@ -196,14 +228,18 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         let before = files.len();
         for root in ["src/lib.rs", "src/main.rs"].map(|root| package.join(root)) {
             if root.is_file() {
-                uses.extend(uses_in(&root, &mut files));
+                for (file, found) in files_of(&root) {
+                    let lines = found.lines.iter();
+                    uses.extend(lines.map(|line| format!("{}:{line}", file.display())));
+                    files.push(file);
+                }
             }
         }
         assert_ne!(files.len(), before, "no code in {}", package.display());
     }
-    // Otherwise a mistake in how this follows the modules could switch it off.
+    // A mistake in how this follows the modules could switch it off.
     for part in [
-        "nook-core/src/scheduler/run_again.rs",
+        "nook-core/src/service/scheduler/run_again.rs",
         "nook-cli/src/update.rs",
     ] {
         assert!(files.contains(&crates.join(part)), "{part} was not read");
@@ -212,10 +248,10 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
         uses.is_empty(),
         "`Path::exists` also says no if nobody can tell, for example because a directory cannot be \
          read or a disk is away. Use instead:\n\
-         - `worktree::is_gone` for what can be work or lead to it, above all a worktree. A link that \
+         - `files::is_gone` for what can be work or lead to it, above all a worktree. A link that \
          leads nowhere is an error, because its disk can be away.\n\
-         - `NookDir::has_database`, or just `Stores::open`, for the database of a project.\n\
-         - `paths::is_there` for everything else in nook-core, such as a file of Nook or of Git. A \
+         - `paths::has_database`, or just `Stores::open`, for the database of a project.\n\
+         - `paths::is_there` for everything else in nook-core, such as a file of nook or of Git. A \
          link that leads nowhere counts as missing.\n\
          - `Path::try_exists` in the other crates.\n\
          Do not take the error for a no: pass it on, or do nothing and say why. Found in:\n{}",
@@ -226,7 +262,7 @@ fn nothing_that_nobody_can_look_up_is_taken_for_missing() {
 #[test]
 fn a_use_is_found_wherever_the_program_has_it() {
     for (code, line) in [
-        // The one that dropped a task whose worktree was on a disk that was away.
+        // This line dropped a task whose worktree was on a disk that was away.
         ("fn f() {\n    Ok(is_ours && task.worktree.exists())\n}", 2),
         ("fn f() { paths.find(|path| path.exists()) }", 1),
         ("fn f() { paths.any(Path::exists) }", 1),
@@ -281,7 +317,6 @@ fn a_use_is_found_wherever_the_program_has_it() {
             "fn f() { #[cfg(test)] if let A = b {} else {}\n path.exists() }",
             2,
         ),
-        // A Mac does not compile it, but it is read there too.
         ("#[cfg(target_os = \"linux\")]\nfn f() { path.exists() }", 2),
         ("#[cfg(not(test))]\nfn f() { path.exists() }", 2),
         ("#[cfg(any(test, unix))]\nfn f() { path.exists() }", 2),

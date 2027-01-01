@@ -1,15 +1,16 @@
-//! `nook task fix`: what `f` does in the terminal UI, without its dialog.
+//! What `f` does in the terminal UI, without its dialog.
+
+use nook_client as client;
+use nook_client::text::one_line;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::run::fix::Fault;
+use nook_core::service::protocol::{Request, Response};
+use nook_protocol::dependency;
+
+use crate::Here;
 
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
-use nook_client as client;
-use nook_client::text::one_line;
-use nook_core::dependency;
-use nook_core::fix::Fault;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::{TaskId, TaskState};
-
-use crate::Here;
 
 /// Let the agent of a task fix what is wrong with it or with its pull request.
 ///
@@ -23,7 +24,7 @@ use crate::Here;
 /// every check runs. If the task passes, its commit is pushed to the same pull request,
 /// or to a new one if that was closed, unless `auto = false` is set.
 ///
-/// Nook asks GitHub again first. The command is refused, and no agent starts, if nothing
+/// nook asks GitHub again first. The command is refused, and no agent starts, if nothing
 /// is wrong that the agent can fix. Use `nook task retry` for a task that you rejected,
 /// that ended in an error, or that was dropped.
 ///
@@ -39,7 +40,6 @@ pub struct FixArgs {
     prompt: Option<String>,
 }
 
-/// Starts the fix and says what it is for, without waiting for the agent.
 pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     let id = args.task_id;
     let request = Request::PlanFix {

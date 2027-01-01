@@ -10,19 +10,19 @@ use std::time::Duration;
 
 use super::succeed;
 
-/// How many tests can have one at the same time on macOS. Each needs a copy of the build, and macOS
-/// checks all new copies one after the other, for a second or more each. With more of them, the first
-/// tests would wait longer for that than the later ones wait for each other.
+/// Each test needs a copy of the build, and macOS checks all new copies one after the other, for a
+/// second or more each. With more of them, the first tests would wait longer for that than the
+/// later ones wait for each other.
 const COPIES: usize = 3;
 
-/// The nook of this build, for hard links, and what lets no other test have the same file meanwhile.
-/// Keep it until the last link is gone, so create it before the home that the links are in.
+/// The nook of this build, for hard links, which no other test has meanwhile. Keep it until the
+/// last link is gone, so create it before the home that the links are in.
 ///
 /// On macOS it is one of a few copies that all tests share, because of the check of a new one. No
-/// hard link may be to the build itself: it changes with each link, and then the daemons of all other
-/// tests start their steps from copies of their own. And whenever a name of a file goes, macOS can
-/// kill a program that starts from another name of it, see `docs/platform-behavior.md`, section 22.
-/// So only one test at a time has each copy.
+/// hard link may be to the build itself: it changes with each link, and then the daemons of all
+/// other tests start their steps from copies of their own. And whenever a name of a file goes,
+/// macOS can kill a program that starts from another name of it, see `docs/platform-behavior.md`,
+/// section 22.
 #[derive(Debug)]
 pub struct OwnNook {
     program: PathBuf,
@@ -51,12 +51,11 @@ impl OwnNook {
         }
     }
 
-    /// The file. It must not be changed or deleted, but a link to it can be.
+    /// It must not be changed or deleted, but a link to it can be.
     pub fn path(&self) -> &Path {
         &self.program
     }
 
-    /// Puts it at `place`, instead of what is there.
     #[track_caller]
     pub fn place(&self, place: &Path) {
         match fs::remove_file(place) {
@@ -78,7 +77,7 @@ impl OwnNook {
     }
 }
 
-/// The first of `places` that no other test has, and its lock. A test that is killed loses it.
+/// A test that is killed loses its lock.
 #[track_caller]
 fn take_one(places: &[PathBuf]) -> (&Path, File) {
     loop {
@@ -94,7 +93,7 @@ fn take_one(places: &[PathBuf]) -> (&Path, File) {
     }
 }
 
-/// The copy of `build` in `place`, which macOS has checked. Whoever calls this has the lock.
+/// macOS has checked the copy. Whoever calls this has the lock.
 #[track_caller]
 fn copy_in(place: &Path, build: &Path) -> PathBuf {
     let file = fs::metadata(build).expect("nook is built");

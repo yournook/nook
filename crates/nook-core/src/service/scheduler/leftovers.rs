@@ -1,0 +1,188 @@
+//! Something is left if a person removes the worktree by hand, if the daemon is killed, or while a
+//! server that the task started still needs its temporary files.
+//!
+//! This removes only what is proved to be of a task that no longer needs anything: the directory
+//! with the mark of the task, see [`crate::system::task_dir`], and the processes that
+//! [`left::stop`](crate::system::left::stop) stops. `formal/Nook/Cleaning.lean` proves the rule
+//! which tasks these are.
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::sync::PoisonError;
+use std::time::Duration;
+
+use tokio::runtime::Handle;
+use tokio::task::spawn_blocking;
+use tokio::time::sleep;
+
+use super::Scheduler;
+use crate::Error;
+use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task_left;
+use crate::repository::project::{ProjectName, Registry};
+use crate::system::error::describe;
+use crate::system::files::{self, canonical};
+use crate::system::left::snapshot::Snapshot;
+use crate::system::left::stop::Owner;
+use crate::system::lock::ProjectLock;
+use crate::system::task_dir::gone;
+
+struct Done {
+    project: ProjectName,
+    task: Task,
+    owner: Owner,
+}
+
+/// A task that can be retried or rechecked keeps its files and processes as long as its worktree is
+/// there, also if the person is asked how to go on without its conversation.
+fn no_longer_needs(task: &Task) -> bool {
+    match task.state {
+        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => true,
+        TaskState::Passed | TaskState::Failed | TaskState::Error => {
+            task.before_resume.is_none() && is_gone(task)
+        }
+        TaskState::Waiting
+        | TaskState::Queued
+        | TaskState::Preparing
+        | TaskState::Running
+        | TaskState::Verifying
+        | TaskState::NeedsReview => false,
+    }
+}
+
+/// If nobody can tell, the worktree may still be there.
+fn is_gone(task: &Task) -> bool {
+    files::is_gone(&task.worktree) == Ok(true)
+}
+
+impl Scheduler {
+    /// Looks now, each time a task was closed, and each `interval`.
+    pub(crate) async fn remove_leftovers(self, interval: Duration) {
+        loop {
+            let this = self.clone();
+            let _ = spawn_blocking(move || this.remove_left_behind()).await;
+            tokio::select! {
+                () = sleep(interval) => {}
+                () = self.0.closed.notified() => {}
+            }
+        }
+    }
+
+    /// Must be called where it may block, with a Tokio runtime.
+    pub fn remove_left_behind(&self) {
+        // This is first, because it frees the most.
+        self.delete_gone();
+        let mut done = Vec::new();
+        for project in self.projects_with_files() {
+            if self.look_for_database(&project).is_none() {
+                continue;
+            }
+            let log = |error: &Error| {
+                let error = describe(error);
+                tracing::warn!(%project, error, "could not look for what was left behind");
+            };
+            let _ = self.delete_old_logs(&project).inspect_err(log);
+            done.extend(
+                self.done_tasks(&project)
+                    .inspect_err(log)
+                    .unwrap_or_default(),
+            );
+        }
+        if done.is_empty() {
+            return;
+        }
+        let snapshot = Handle::current().block_on(Snapshot::take());
+        // Without it, the directories still say where to look.
+        let snapshot = snapshot
+            .inspect_err(|error| tracing::warn!(%error, "could not list the processes"))
+            .ok();
+        for Done {
+            project,
+            task,
+            owner,
+        } in &done
+        {
+            let id = task.id;
+            if let Some(snapshot) = &snapshot
+                && is_gone(task)
+            {
+                let ids = snapshot.others_in(&canonical(&task.worktree), owner);
+                if !ids.is_empty() {
+                    tracing::info!(
+                        %project, task = %id, ?ids,
+                        "these work in a worktree that is gone, but nothing proves that the task \
+                         started them, so they go on"
+                    );
+                }
+            }
+            let nook = &self.0.nook;
+            let files = [
+                nook.task_tmp(project, id),
+                nook.git_config_of_agent(project, id),
+            ];
+            let has_files = files.iter().any(|path| fs::symlink_metadata(path).is_ok());
+            let has_processes = { snapshot.as_ref() }.is_some_and(|it| it.has_any_of(owner));
+            if !has_files && !has_processes {
+                continue;
+            }
+            if let Err(error) = self.remove_left_by_task(project, id) {
+                let error = describe(&error);
+                tracing::warn!(%project, task = %id, error, "could not remove what a task left");
+            }
+        }
+    }
+
+    /// Deletes the worktrees of closed tasks that [wait for it](gone). If that goes on already, this
+    /// returns only after it, so the space is free then.
+    pub(super) fn delete_gone(&self) {
+        let deleting = self.0.deleting.lock();
+        let _deleting = deleting.unwrap_or_else(PoisonError::into_inner);
+        for project in self.projects_with_files() {
+            gone::delete_all(&self.0.nook, &project);
+        }
+    }
+
+    fn projects_with_files(&self) -> BTreeSet<ProjectName> {
+        let registry = Registry::load(&self.0.nook).unwrap_or_else(|error| {
+            tracing::error!(error = describe(&error), "could not read the projects");
+            Registry::default()
+        });
+        let mut projects: BTreeSet<_> = registry.projects().map(|project| project.name).collect();
+        let dirs = fs::read_dir(self.0.nook.tmp()).into_iter().flatten();
+        let names = dirs.filter_map(|dir| dir.ok()?.file_name().into_string().ok());
+        projects.extend(names.filter_map(|name| name.parse().ok()));
+        projects
+    }
+
+    fn done_tasks(&self, project: &ProjectName) -> Result<Vec<Done>, Error> {
+        let store = self.open_store(project)?;
+        let mut named = store.processes_left()?;
+        let done = store.tasks()?.into_iter().filter(no_longer_needs);
+        let done = done.map(|task| {
+            let named = named.remove(&task.id).unwrap_or_default();
+            let temporary = self.0.nook.task_tmp(project, task.id);
+            Done {
+                project: project.clone(),
+                owner: Owner::new(Some(task.id), &task.worktree, &temporary, named),
+                task,
+            }
+        });
+        Ok(done.collect())
+    }
+
+    fn remove_left_by_task(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        let nook = &self.0.nook;
+        let store = self.open_store(project)?;
+        // Only a holder of the lock starts another run of a task that has ended.
+        let _lock = ProjectLock::acquire(&nook.project_lock(project))?;
+        let task = store.task(id)?;
+        if no_longer_needs(&task) && self.is_over(project, id)? {
+            let needed_by = task_left::remove::stop_left(nook, project, &store, &task);
+            task_left::remove::remove_temporary(nook, project, id, needed_by);
+        }
+        Ok(())
+    }
+}

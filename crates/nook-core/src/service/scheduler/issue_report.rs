@@ -1,0 +1,453 @@
+//! Writing the state of each task to the issue that it was made from, if `[github.issues]` says so.
+//!
+//! Every round compares what the issue is to say with what was written there last. So a state that
+//! lasts shorter than a round is left out, and nothing is remembered over a restart but [that
+//! text](crate::records::store). If GitHub does not take something, it is tried again after longer
+//! and longer pauses, for each task on its own.
+//!
+//! This has a loop of its own, so that a slow answer holds up neither a merge nor a push.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::time::{Duration, SystemTime};
+
+use nook_protocol::event::SignalKind;
+use tokio::task::spawn_blocking;
+use tokio::time::sleep;
+
+use super::Scheduler;
+use super::follow::{LONGEST_PAUSE, detail_of};
+use crate::Error;
+use crate::records::config::{IssueWriting, load_project};
+use crate::records::issue::report::{Change, IssueReport, Label, repository_of_issue};
+use crate::records::store::EventStore;
+use crate::records::task::{Task, TaskId, TaskState};
+use crate::repository::github::GitHub;
+use crate::repository::project::{ProjectName, Registry};
+use crate::system::error::describe;
+
+type Key = (ProjectName, TaskId);
+
+/// An issue: its repository in small letters, and its number.
+type IssueKey = (String, u64);
+
+#[derive(Debug, Default)]
+struct Sharers {
+    /// Each task with its issue, by the repository in the address of that.
+    tasks: Vec<(IssueKey, Key)>,
+    names: Names,
+}
+
+#[derive(Debug, Clone)]
+struct IssuePlace {
+    repository: String,
+    number: u64,
+}
+
+impl IssuePlace {
+    fn key(&self) -> IssueKey {
+        (self.repository.to_ascii_lowercase(), self.number)
+    }
+}
+
+/// Which names in small letters mean the same repository, because GitHub said so to a task. Another
+/// task may know only the older or only the newer name.
+#[derive(Debug, Default)]
+struct Names(HashMap<String, String>);
+
+impl Names {
+    fn join(&mut self, one: &str, other: &str) {
+        let (one, other) = (self.of(one), self.of(other));
+        // One that led to itself would have no end.
+        if one != other {
+            self.0.insert(one, other);
+        }
+    }
+
+    fn of(&self, name: &str) -> String {
+        let mut name = name.to_ascii_lowercase();
+        while let Some(next) = self.0.get(&name) {
+            name.clone_from(next);
+        }
+        name
+    }
+}
+
+#[derive(Debug, Default)]
+struct Memory {
+    paces: HashMap<Key, Pace>,
+    /// Kept so that the events of the tasks in Needs review are not read each time.
+    signals: HashMap<Key, Signals>,
+}
+
+impl Memory {
+    /// The tasks of `project` could not be read in this round. What was known `before` stays, so
+    /// that the pauses do not begin again.
+    fn keep(&mut self, before: &Self, project: &ProjectName) {
+        let is_of_project = |key: &Key| key.0 == *project;
+        let paces = before.paces.iter().filter(|(key, _)| is_of_project(key));
+        self.paces
+            .extend(paces.map(|(key, pace)| (key.clone(), *pace)));
+        let signals = before.signals.iter().filter(|(key, _)| is_of_project(key));
+        self.signals
+            .extend(signals.map(|(key, signals)| (key.clone(), signals.clone())));
+    }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct Pace {
+    failures: u32,
+    /// How many rounds to leave out.
+    pause: u32,
+}
+
+#[derive(Debug, Clone)]
+struct Signals {
+    /// A project that was removed and added again can have another task with the same number and
+    /// the same event.
+    since: (u64, SystemTime),
+    kinds: Vec<SignalKind>,
+}
+
+struct Told {
+    task: Task,
+    place: IssuePlace,
+    report: Option<IssueReport>,
+}
+
+#[derive(Debug)]
+struct Job {
+    key: Key,
+    issue: IssueKey,
+    place: IssuePlace,
+    change: Change,
+    report: IssueReport,
+    /// Also has the tasks of the issue of which nothing is written now.
+    sharers: Vec<Key>,
+}
+
+impl Scheduler {
+    /// Never returns.
+    pub(crate) async fn report_to_issues(self, interval: Duration) {
+        let mut memory = Memory::default();
+        loop {
+            memory = self.report_once(memory).await;
+            sleep(interval).await;
+        }
+    }
+
+    async fn report_once(&self, mut memory: Memory) -> Memory {
+        let this = self.clone();
+        let look = spawn_blocking(move || {
+            let jobs = this.issues_to_write(&mut memory);
+            (memory, jobs)
+        });
+        // A panic is already reported by the panic hook.
+        let (mut memory, jobs) = look.await.unwrap_or_default();
+        // One after the other, so that a daemon that ends waits for no more than one.
+        for job in jobs {
+            let (this, key) = (self.clone(), job.key.clone());
+            let is_written = spawn_blocking(move || this.write_issue(job)).await;
+            if is_written.unwrap_or(false) {
+                memory.paces.remove(&key);
+            } else {
+                let pace = memory.paces.entry(key).or_default();
+                pace.failures += 1;
+                pace.pause = 2_u32.saturating_pow(pace.failures).min(LONGEST_PAUSE) - 1;
+            }
+        }
+        memory
+    }
+
+    /// `memory` keeps only what is about tasks that still need it.
+    fn issues_to_write(&self, memory: &mut Memory) -> Vec<Job> {
+        let registry = match Registry::load(&self.0.nook) {
+            Ok(registry) => registry,
+            Err(error) => {
+                tracing::error!(error = describe(&error), "could not read the projects");
+                return Vec::new();
+            }
+        };
+        let before = std::mem::take(memory);
+        let mut found = Vec::new();
+        let mut all = Sharers::default();
+        let mut knows_all = true;
+        // The issues with a task of which it is not known whether it needs a label. The repository
+        // can have been renamed since such a task heard of it, so it is not compared.
+        let mut unsure = HashSet::new();
+        for project in registry.projects() {
+            if self.look_for_database(&project.name).is_none() {
+                // One of its tasks can need a label.
+                knows_all = false;
+                memory.keep(&before, &project.name);
+                continue;
+            }
+            let earlier = all.tasks.len();
+            let jobs = { self.tasks_with_issue(&project.name, &mut all) }
+                .inspect_err(|_| knows_all = false)
+                .and_then(|with_issue| match with_issue {
+                    Some((store, told)) => {
+                        self.issues_of_project(&project.name, &store, told, &before, memory)
+                    }
+                    None => Ok(Vec::new()),
+                });
+            match jobs {
+                Ok(of_project) => found.extend(of_project),
+                Err(error) => {
+                    unsure.extend(all.tasks[earlier..].iter().map(|((_, number), _)| *number));
+                    memory.keep(&before, &project.name);
+                    tracing::error!(
+                        project = project.name.as_str(),
+                        error = describe(&error),
+                        "could not find out what to write to the issues of the project"
+                    );
+                }
+            }
+        }
+        // Two projects can be clones of one repository, so an issue can have tasks of both.
+        let Sharers { tasks, names } = all;
+        let mut sharers: HashMap<IssueKey, Vec<Key>> = HashMap::new();
+        for ((repository, number), key) in tasks {
+            let issue = (names.of(&repository), number);
+            sharers.entry(issue).or_default().push(key);
+        }
+        let mut labels: HashMap<IssueKey, BTreeSet<Label>> = HashMap::new();
+        for job in &mut found {
+            job.issue.0 = names.of(&job.issue.0);
+            let labels = labels.entry(job.issue.clone()).or_default();
+            labels.extend(job.change.label);
+        }
+        found.retain_mut(|job| {
+            job.sharers.clone_from(&sharers[&job.issue]);
+            job.change.labels_of_issue.clone_from(&labels[&job.issue]);
+            if job.report.has(&job.change) {
+                self.forget_problem(&job.key, &mut job.report);
+                return false;
+            }
+            let pace = before.paces.get(&job.key).copied();
+            if !knows_all || unsure.contains(&job.place.number) {
+                job.change.keep_labels();
+                if job.report.has(&job.change) {
+                    // Only a label is left to remove, which has to wait for the next round.
+                    memory
+                        .paces
+                        .extend(pace.map(|pace| (job.key.clone(), pace)));
+                    return false;
+                }
+            }
+            let Some(pace) = pace else {
+                return true;
+            };
+            let pause = pace.pause.saturating_sub(1);
+            memory.paces.insert(job.key.clone(), Pace { pause, ..pace });
+            pace.pause == 0
+        });
+        found
+    }
+
+    /// Reads only the database, so that the tasks are known also if the settings of the project
+    /// cannot be read.
+    fn tasks_with_issue(
+        &self,
+        project: &ProjectName,
+        sharers: &mut Sharers,
+    ) -> Result<Option<(EventStore, Vec<Told>)>, Error> {
+        let store = self.open_store(project)?;
+        let mut reports = store.issue_reports()?;
+        let mut all = Vec::new();
+        for task in store.tasks()? {
+            let Some(issue) = &task.issue else { continue };
+            let Some(repository) = repository_of_issue(issue) else {
+                continue;
+            };
+            let place = IssuePlace {
+                repository,
+                number: issue.number,
+            };
+            let report = reports.remove(&task.id);
+            if let Some(report) = &report {
+                let now = report.repository(&place.repository);
+                sharers.names.join(&place.repository, now);
+            }
+            let key = (project.clone(), task.id);
+            sharers.tasks.push((place.key(), key));
+            all.push(Told {
+                task,
+                place,
+                report,
+            });
+        }
+        Ok((!all.is_empty()).then_some((store, all)))
+    }
+
+    /// Returns the jobs also for issues that say it already. Their `labels_of_issue` and `sharers`
+    /// are still empty.
+    fn issues_of_project(
+        &self,
+        project: &ProjectName,
+        store: &EventStore,
+        told: Vec<Told>,
+        before: &Memory,
+        memory: &mut Memory,
+    ) -> Result<Vec<Job>, Error> {
+        let writing = load_project(&self.0.nook, project)?.1.config.issue_writing;
+        let key_of_task = |told: &Told| (project.clone(), told.task.id);
+        if writing == IssueWriting::Off {
+            for mut told in told {
+                let key = key_of_task(&told);
+                if let Some(report) = &mut told.report {
+                    self.forget_problem(&key, report);
+                }
+            }
+            return Ok(Vec::new());
+        }
+
+        let activities = self.read_activities(project);
+        let mut found = Vec::new();
+        for told in told {
+            let key = key_of_task(&told);
+            let Told {
+                mut task,
+                place,
+                report,
+            } = told;
+            // Turning this on says nothing on the issues of tasks that are long over.
+            if report.is_none() && task.state.is_closed() {
+                continue;
+            }
+            task.tell(activities.get(&task.id).copied());
+            let signals = signals_of(store, &task, &key, before, memory);
+            let signals = signals.or_else(|error| without_reasons(task.id, error))?;
+            let mut change = Change::of(&task, &signals);
+            if writing != IssueWriting::CommentAndLabels {
+                change.label = None;
+            }
+            let report = report.unwrap_or_else(|| IssueReport::new(task.id));
+            found.push(Job {
+                key,
+                issue: place.key(),
+                place,
+                change,
+                report,
+                sharers: Vec::new(),
+            });
+        }
+        Ok(found)
+    }
+
+    fn forget_problem(&self, (project, id): &Key, report: &mut IssueReport) {
+        if report.problem.take().is_none() || self.look_for_database(project) != Some(true) {
+            return;
+        }
+        let store = self.open_store(project);
+        if let Err(error) = store.and_then(|mut store| store.save_issue_report(*id, report)) {
+            tracing::error!(
+                task = %id,
+                error = describe(&error),
+                "could not take back why an issue could not be written to"
+            );
+        }
+    }
+
+    /// Returns whether the issue says now what it should. If not, the details of the task say why.
+    fn write_issue(&self, job: Job) -> bool {
+        let Job {
+            key: (project, id),
+            place,
+            change,
+            mut report,
+            sharers,
+            ..
+        } = job;
+        match self.look_for_database(&project) {
+            Some(true) => {}
+            // The project may have been removed since the round began.
+            Some(false) => return true,
+            // What was written could not be recorded.
+            None => return false,
+        }
+        // Until this try has ended, the report keeps the problem of the one before.
+        let written = self.open_store(&project).and_then(|mut store| {
+            // Another task of the issue may have removed a label since the round began.
+            if let Some(now) = store.issue_report(id)? {
+                report = now;
+            }
+            let github = GitHub {
+                environment: &self.0.environment,
+                repository: &place.repository,
+            };
+            let save = |report: &IssueReport| store.save_issue_report(id, report);
+            let doubt = |label| self.doubt_label(&sharers, label);
+            let written = report.write(&github, place.number, &change, save, doubt);
+            report.problem = written.err().map(detail_of);
+            store.save_issue_report(id, &report)
+        });
+        if let Err(error) = &written {
+            tracing::error!(
+                task = %id,
+                error = describe(error),
+                "could not keep what was written to the issue of a task"
+            );
+        }
+        if let Some(problem) = &report.problem {
+            tracing::warn!(task = %id, error = problem, "could not write to the issue of a task");
+        }
+        written.is_ok() && report.problem.is_none()
+    }
+
+    /// The `label` is about to be removed from the issue of `tasks`, so one that needs it later
+    /// sets it again.
+    fn doubt_label(&self, tasks: &[Key], label: Label) -> Result<(), Error> {
+        for (project, id) in tasks {
+            // That of a project that was removed is empty. If nobody can tell, the label stays.
+            let mut store = self.open_store(project)?;
+            if let Some(mut report) = store.issue_report(*id)?
+                && report.doubt(label)
+            {
+                store.save_issue_report(*id, &report)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn signals_of(
+    store: &EventStore,
+    task: &Task,
+    key: &Key,
+    before: &Memory,
+    memory: &mut Memory,
+) -> Result<Vec<SignalKind>, Error> {
+    if task.state != TaskState::NeedsReview {
+        return Ok(Vec::new());
+    }
+    let since = (task.state_event, task.state_since);
+    let known = before.signals.get(key).filter(|known| known.since == since);
+    let signals = if let Some(known) = known {
+        known.clone()
+    } else {
+        let found = store.history(task.id)?.found.signals;
+        let kinds = found.iter().map(|signal| signal.kind).collect();
+        Signals { since, kinds }
+    };
+    let kinds = signals.kinds.clone();
+    memory.signals.insert(key.clone(), signals);
+    Ok(kinds)
+}
+
+/// An event that cannot be read is about this task alone, and that it needs a review is still
+/// known. Any other error can be over in the next round, and until then the issue keeps the reasons
+/// that it has.
+fn without_reasons(id: TaskId, error: Error) -> Result<Vec<SignalKind>, Error> {
+    if matches!(error, Error::EventStore { .. }) {
+        return Err(error);
+    }
+    tracing::error!(
+        task = %id,
+        error = describe(&error),
+        "could not read why a task needs a review"
+    );
+    Ok(Vec::new())
+}
+
+#[cfg(test)]
+mod tests;

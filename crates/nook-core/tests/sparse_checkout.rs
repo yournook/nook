@@ -1,6 +1,7 @@
-//! Tasks in a repository with a sparse checkout, from the agent until the worktree goes.
-//! The tests protect `docs/security-model.md#what-nook-protects`,
-//! "The verdict belongs to the commit."
+//! Tasks in a repository with a sparse checkout.
+//!
+//! The tests protect `docs/security-model.md#what-nook-protects`, "The verdict belongs to the
+//! commit."
 
 use std::fmt::Write as _;
 use std::fs;
@@ -8,25 +9,24 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::environment::Environment;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::worktree::DropOutcome;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree::DropOutcome;
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
 use nook_test_support::{TempHome, TestRepo, git, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// What puts only `app` and the files at the root in the worktree, with cone mode and without it.
+/// Only `app` and the files at the root are in the worktree, with cone mode and without it.
 const MODES: [&[&str]; 2] = [
     &["sparse-checkout", "set", "--cone", "app"],
     &["sparse-checkout", "set", "--no-cone", "/*", "!/other/"],
 ];
 
-/// Passes only in such a worktree, with what the agent does in most tests.
 const IS_SPARSE: &str = "grep -q changed app/code && test ! -e other";
 
 struct Fixture {
@@ -38,8 +38,7 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A project with the files `app/code`, `app/more`, and `other/file`, and with `checks` after
-    /// one another. The agent runs the script of [`agent_does`](Self::agent_does).
+    /// The project has the files `app/code`, `app/more`, and `other/file`.
     fn new(settings: &str, checks: &[&str]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -82,7 +81,7 @@ impl Fixture {
         fixture
     }
 
-    /// The same with a repository that has a sparse checkout, which a new worktree takes over.
+    /// A new worktree takes over the sparse checkout of the repository.
     fn sparse(mode: &[&str], checks: &[&str]) -> Self {
         let fixture = Self::new("", checks);
         fixture.repo.git(mode);
@@ -93,7 +92,6 @@ impl Fixture {
         fs::write(self.home.path().join("agent.sh"), script).unwrap();
     }
 
-    /// Runs a new task to its end.
     async fn run(&self) -> Task {
         let work = Work::Prompt("a task".to_owned());
         let new = NewTask::new(self.project.clone(), work);
@@ -115,7 +113,6 @@ impl Fixture {
         self.ended(id).await
     }
 
-    /// Waits until the task `id` has ended.
     async fn ended(&self, id: TaskId) -> Task {
         let ended = async {
             loop {
@@ -142,7 +139,6 @@ impl Fixture {
         cleaned.map(drop).map_err(|error| error.to_string())
     }
 
-    /// Drops `task`, and returns the commit with what was not committed, if there was anything.
     async fn drop_task(&self, task: &Task) -> Result<Option<String>, String> {
         let project = self.project.clone();
         let dropped = self.scheduler.drop_task(project, task.id, None).await;
@@ -152,7 +148,6 @@ impl Fixture {
         }
     }
 
-    /// What the branch of `task` has in `path`.
     fn committed(&self, task: &Task, path: &str) -> String {
         self.repo.git(&["show", &format!("{}:{path}", task.branch)])
     }
@@ -174,7 +169,7 @@ async fn a_task_in_a_sparse_checkout_passes_and_can_be_cleaned_and_dropped() {
             assert_eq!(task.state, TaskState::Passed, "{mode:?}: {reason}");
             assert_eq!(fixture.committed(&task, "app/code"), "changed");
             assert_eq!(fixture.committed(&task, "other/file"), "base");
-            // A person who looks into the worktree sees no file as deleted either.
+            // A person who looks into the worktree sees no file as deleted.
             assert_eq!(status(&task.worktree), "");
 
             if is_dropped {
@@ -188,7 +183,6 @@ async fn a_task_in_a_sparse_checkout_passes_and_can_be_cleaned_and_dropped() {
     }
 }
 
-/// The repository itself has all files.
 #[tokio::test]
 async fn a_setup_can_make_the_checkout_sparse() {
     for mode in MODES {
@@ -214,7 +208,6 @@ async fn a_task_in_a_sparse_checkout_can_be_rechecked_retried_and_restored() {
         assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
 
         fixture.agent_does("echo good > app/code");
-        // What a person deleted before the retry is a change of the task.
         fs::remove_file(task.worktree.join("app/more")).unwrap();
         let task = fixture.retry(task.id).await;
 
@@ -226,7 +219,6 @@ async fn a_task_in_a_sparse_checkout_can_be_rechecked_retried_and_restored() {
             .git(&["ls-tree", "--name-only", &task.branch, "app/"]);
         assert_eq!(app, "app/code");
 
-        // What is not committed is saved, and nothing else.
         fs::write(task.worktree.join("app/code"), "good and new\n").unwrap();
         assert!(fixture.drop_task(&task).await.unwrap().is_some());
         assert_eq!(fixture.committed(&task, "app/code"), "good and new");
@@ -254,7 +246,7 @@ async fn a_file_that_a_check_deleted_is_missed_also_in_a_sparse_checkout() {
     }
 }
 
-/// Git does not commit such a file, so it would be lost with the worktree.
+/// Git does not commit such a file.
 #[tokio::test]
 async fn a_changed_file_outside_the_patterns_keeps_the_worktree_and_the_error_says_why() {
     for mode in MODES {
@@ -285,7 +277,7 @@ async fn a_changed_file_outside_the_patterns_keeps_the_worktree_and_the_error_sa
     }
 }
 
-/// Only the index of the worktree has it, and Nook replaces that with its own commit.
+/// Only the index has the change, and Nook replaces that with its own commit.
 #[tokio::test]
 async fn a_change_that_is_only_staged_outside_the_patterns_is_not_lost() {
     for mode in MODES {
@@ -306,14 +298,12 @@ async fn a_change_that_is_only_staged_outside_the_patterns_is_not_lost() {
         assert!(error.contains("\nM  other/file\na change of "), "{error}");
         assert!(error.contains(says), "{error}");
 
-        // As the error says.
         git(&task.worktree, &["commit", "--quiet", "--message", "mine"]);
         assert_eq!(fixture.drop_task(&task).await, Ok(None));
         assert_eq!(fixture.committed(&task, "other/file"), "mine");
     }
 }
 
-/// Git refuses to stage it.
 #[tokio::test]
 async fn a_new_file_outside_the_patterns_keeps_the_worktree() {
     for mode in MODES {
@@ -357,7 +347,7 @@ async fn patterns_that_the_agent_changed_need_a_person_and_do_not_stop_the_proje
         );
         assert!(task.worktree.join("app/code").exists());
 
-        // The patterns stay, so a person has to look also if the gates pass now.
+        // The patterns stay changed, so a person has to look.
         fixture.agent_does("echo changed again > app/code");
         let task = fixture.retry(task.id).await;
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
@@ -368,7 +358,6 @@ async fn patterns_that_the_agent_changed_need_a_person_and_do_not_stop_the_proje
         );
         assert_eq!(fixture.committed(&task, "app/more"), "base");
 
-        // Only this worktree has them, so the next task runs, and fails.
         let next = fixture.run().await;
         assert_eq!(next.state, TaskState::Failed, "{}", next.reason);
     }
@@ -376,7 +365,6 @@ async fn patterns_that_the_agent_changed_need_a_person_and_do_not_stop_the_proje
 
 #[tokio::test]
 async fn patterns_that_a_check_changed_end_the_checks() {
-    // The last one leaves no trace.
     let narrower = "git sparse-checkout set --no-cone '/*' '!/other/' '!/app/more'";
     let wider = "git sparse-checkout add other";
     for (mode, change) in [(MODES[1], narrower), (MODES[0], wider), (MODES[1], wider)] {

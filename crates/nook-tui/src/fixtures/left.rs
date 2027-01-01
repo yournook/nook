@@ -1,18 +1,16 @@
-//! Processes that a step left running.
-
-use nook_core::config::OnFail;
-use nook_core::event::LeftProcess;
-use nook_core::status::LeftRunning;
-use nook_core::task::Task;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::LeftProcess;
+use nook_protocol::status::LeftRunning;
+use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// Task 11 of [`like_the_design`], which passed. Its setup left something that could not be
-/// found, and its gate a daemon of a build tool and a program whose arguments try to control
-/// the terminal. A shell can be a rest of its teardown.
+/// The setup of task 11 left something that could not be found, and its gate a program whose
+/// arguments try to control the terminal. A shell can be a rest of its teardown.
 fn with_processes_left() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
@@ -46,30 +44,22 @@ fn with_processes_left() -> (Task, Results) {
     (overview, results)
 }
 
-/// The screens of [`with_processes_left`], by the name of the picture: what the teardown may have
-/// left, what the gate left, and what the setup left.
-pub(crate) fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
-    let details = |keys| {
+fn left_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let details = |step| {
         let (overview, results) = with_processes_left();
-        let (tasks, _) = like_the_design();
-        let mut app = app(scheme, tasks);
-        put(&mut app, overview);
-        app.spaces.shown_mut().select(results.details.task.id);
-        app.settle_details();
-        render(&mut app, size.0, size.1);
+        let mut app = beside_the_design(scheme, size, overview);
         open(&mut app, results, &text_like_the_design);
-        press_keys(&mut app, keys);
+        go_down_to(&mut app, &format!("What {step} left running"));
         app
     };
-    // Below what was asked is the teardown.
     vec![
-        ("details-left-unproven", details("jj")),
-        ("details-left-running", details("jjj")),
-        ("details-left-not-found", details("jjjj")),
+        ("details-left-unproven", details("teardown")),
+        ("details-left-running", details("test")),
+        ("details-left-not-found", details("setup")),
     ]
 }
 
 #[test]
 fn what_a_gate_and_the_setup_left_running_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::TWO, left_screens);
+    crate::golden::golden_screens(left_screens);
 }

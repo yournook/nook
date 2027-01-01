@@ -1,5 +1,3 @@
-//! What is found in the test files of Go that use the package `testing`.
-
 use nook_test_reader::{Test, language_of};
 
 fn tests_in(source: &str) -> Result<Vec<Test>, String> {
@@ -7,13 +5,11 @@ fn tests_in(source: &str) -> Result<Vec<Test>, String> {
     language.tests_in(source).map(|tests| tests.all)
 }
 
-/// The tests in a file of the package `a` with `code` on its second line.
 #[track_caller]
 fn found(code: &str) -> Vec<Test> {
     tests_in(&format!("package a\n{code}")).expect(code)
 }
 
-/// The only test in a file with `code`.
 #[track_caller]
 fn one(code: &str) -> Test {
     let mut tests = found(code);
@@ -21,7 +17,6 @@ fn one(code: &str) -> Test {
     tests.remove(0)
 }
 
-/// The test of the package `testing` with `body`.
 #[track_caller]
 fn test(body: &str) -> Test {
     one(&format!("func TestA(t *testing.T) {{\n{body}\n}}"))
@@ -250,9 +245,11 @@ fn a_file_that_cannot_be_read_says_why() {
     );
     assert_eq!(error("package a\n)\n"), "it is not valid Go near line 2");
 
-    // Deep enough to exhaust the stack of a function that calls itself.
+    // Deep enough to exhaust the usual stack of a thread if a function calls itself.
     let deep = format!("package a\n\nvar x = {}", "(".repeat(20_000));
-    assert_eq!(error(&deep), "it is not valid Go near line 3");
+    let thread = std::thread::Builder::new().stack_size(2 << 20);
+    let said = thread.spawn(move || error(&deep)).unwrap().join();
+    assert_eq!(said.unwrap(), "it is not valid Go near line 3");
     let good = "func f() { g(1) }\n".repeat(999);
     let line = error(&format!("package a\n{good}func f() {{ g(] }}\n{good}"));
     let line = line.strip_prefix("it is not valid Go near line ").unwrap();

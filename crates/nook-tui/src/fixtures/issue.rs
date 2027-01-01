@@ -1,8 +1,6 @@
-//! Issues of GitHub.
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
 
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-
-/// The open issues of the pictures in `docs/terminal-ui-design.md`.
+/// As in the pictures in `docs/terminal-ui-design.md`.
 pub(crate) fn issues() -> OpenIssues {
     let login = "An attacker can try passwords as fast as the server answers.\n\n\
                  Limit the attempts per email address. The spec in docs/spec/auth.md says 5 attempts.";
@@ -73,7 +71,6 @@ pub(crate) fn issues() -> OpenIssues {
     }
 }
 
-/// The issue with `number` of [`issues`].
 pub(crate) fn issue(number: u64) -> Issue {
     let mut all = issues().issues.into_iter().map(|open| open.issue);
     all.find(|issue| issue.number == number).unwrap()

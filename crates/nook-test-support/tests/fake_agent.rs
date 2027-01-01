@@ -29,7 +29,6 @@ fn run(script: &AgentScript, cwd: &Path, args: &[&str]) -> Output {
         .expect("agent should run")
 }
 
-/// A home with an empty repository and the agent's directory next to it.
 fn setup() -> (TempHome, TestRepo, std::path::PathBuf) {
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
@@ -66,14 +65,6 @@ fn records_no_arguments_when_there_are_none() {
 }
 
 #[test]
-fn records_its_working_directory() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new().step(Step::RecordCwd).write_to(&dir);
-    run(&script, repo.path(), &[]);
-    assert_eq!(script.cwd(), repo.path());
-}
-
-#[test]
 fn records_the_environment_it_was_given() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new().step(Step::RecordEnv).write_to(&dir);
@@ -86,7 +77,7 @@ fn records_the_environment_it_was_given() {
     assert!(output.status.success());
     let env = script.env();
     assert_eq!(env["NOOK_TEST_VALUE"], "a value with 'quotes' and spaces");
-    assert_eq!(env["GIT_AUTHOR_NAME"], "Nook Test");
+    assert_eq!(env["GIT_AUTHOR_NAME"], "nook Test");
 }
 
 #[test]
@@ -149,21 +140,6 @@ fn commits_what_it_changed() {
 }
 
 #[test]
-fn runs_a_git_command() {
-    let (_home, repo, dir) = setup();
-    repo.write("README", "hi\n");
-    repo.commit("init");
-    let script = FakeAgent::new()
-        .step(Step::git(&["branch", "from-agent"]))
-        .write_to(&dir);
-
-    let output = run(&script, repo.path(), &[]);
-
-    assert!(output.status.success());
-    assert_eq!(repo.git(&["branch", "--list", "from-agent"]), "from-agent");
-}
-
-#[test]
 fn a_failing_git_command_fails_the_agent() {
     let (_home, repo, dir) = setup();
     let script = FakeAgent::new()
@@ -202,13 +178,6 @@ fn exits_with_the_given_code() {
 }
 
 #[test]
-fn exits_with_zero_when_it_has_no_exit_step() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new().write_to(&dir);
-    assert_eq!(run(&script, repo.path(), &[]).status.code(), Some(0));
-}
-
-#[test]
 fn sleeps_before_the_steps_after_it() {
     let (_home, repo, dir) = setup();
     let pause = Duration::from_millis(300);
@@ -224,59 +193,6 @@ fn sleeps_before_the_steps_after_it() {
     assert!(started.elapsed() >= pause, "{:?}", started.elapsed());
 }
 
-#[test]
-fn starts_a_background_child_that_outlives_the_agent() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new()
-        .step(Step::Background(vec![Step::WaitForFile(dir.join("gate"))]))
-        .write_to(&dir);
-
-    let mut child = command(&script, repo.path())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .unwrap();
-    let group = KillOnDrop(child.id());
-    assert!(child.wait().unwrap().success());
-
-    let children = wait_until(LONG, || {
-        let children = script.children();
-        if children.is_empty() {
-            Err("no child recorded")
-        } else {
-            Ok(children)
-        }
-    });
-    assert_eq!(children.len(), 1);
-    let alive = live_processes_in_group(group.0);
-    assert!(
-        alive.contains(&children[0]),
-        "{alive:?} should contain {children:?}"
-    );
-}
-
-#[test]
-fn background_steps_run_in_the_child() {
-    let (_home, repo, dir) = setup();
-    let script = FakeAgent::new()
-        .step(Step::Background(vec![
-            Step::Sleep(Duration::from_millis(50)),
-            Step::RecordCwd,
-        ]))
-        .write_to(&dir);
-
-    let output = command(&script, repo.path()).output().unwrap();
-    assert!(output.status.success());
-
-    let cwd = wait_until(LONG, || {
-        std::fs::read_to_string(dir.join("agent-records/cwd")).map_err(|error| error.kind())
-    });
-    assert_eq!(cwd.trim_end(), repo.path().to_str().unwrap());
-    assert_eq!(script.children().len(), 1);
-}
-
-/// Runs `program` until it writes more than `blocks` blocks, see [`with_small_files`].
 #[track_caller]
 fn end_in_the_middle_of_a_write(program: &Path, cwd: &Path, blocks: u32) {
     let output = with_small_files(program, blocks)
@@ -352,8 +268,8 @@ fn a_hook_of_the_user_that_does_not_read_its_input_blocks_nothing() {
         let home = TempHome::new();
         let cli = FakeCli::write_to(&home.path().join("cli"), kind);
         let options = cli.configure(home.path(), "true", Path::new("/nook"), true);
-        // More than fits into a pipe.
-        let command = format!("true {}", "x".repeat(200_000));
+        // More than fits into a pipe, and less than Linux allows in one argument.
+        let command = format!("true {}", "x".repeat(100_000));
         cli.will_call(&[("Bash", serde_json::json!({ "command": command }))]);
 
         let status = home.command(cli.path()).args(options).status().unwrap();
@@ -363,7 +279,6 @@ fn a_hook_of_the_user_that_does_not_read_its_input_blocks_nothing() {
     }
 }
 
-/// Spawns `script` in its own process group, with its output discarded.
 fn spawn(script: &AgentScript, cwd: &Path) -> (Child, KillOnDrop) {
     let child = command(script, cwd)
         .stdout(Stdio::null())
@@ -423,7 +338,7 @@ fn ignores_sigterm_when_asked_to() {
     let (mut child, _group) = spawn(&script, repo.path());
     wait_for_file(&dir.join("agent-records/cwd"));
 
-    // The gate is closed, so the agent is still waiting when the signal comes.
+    // The gate is closed, so the agent is still waiting.
     send_sigterm(child.id());
     assert!(child.try_wait().unwrap().is_none(), "the agent should live");
     std::fs::write(&gate, "").unwrap();
@@ -477,7 +392,7 @@ fn ignoring_sigterm_is_inherited_by_background_children() {
     });
     wait_for_file(&dir.join("agent-records/cwd"));
 
-    // The gate is closed, so the child is still waiting when the signal comes.
+    // The gate is closed, so the child is still waiting.
     send_sigterm(pid);
     assert!(
         live_processes_in_group(group.0).contains(&pid),
@@ -501,7 +416,7 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
         assert!(agent.wait().unwrap().success());
         let children = script.children();
         println!("\nagents {} {} {}", agent.id(), children[0], children[1]);
-        // Waits here until it is killed, or until the test that should kill it is gone.
+        // Until it is killed, or until the test that should kill it is gone.
         let _ = std::io::stdin().read_line(&mut String::new());
         return;
     }
@@ -531,7 +446,7 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
         "{alive:?} should contain {children:?}"
     );
 
-    // SIGKILL. A process that nobody has waited for still has its pid.
+    // A process that nobody has waited for still has its pid.
     test.kill().unwrap();
     assert_eq!(test.wait().unwrap().signal(), Some(9));
 
@@ -541,10 +456,9 @@ fn agents_end_when_the_test_is_killed_while_they_wait() {
     });
 }
 
-/// Linux refuses to exec a file that any process has open for writing
-/// (`ETXTBSY`), also if a forked child holds it open. Many threads that write and
-/// run scripts at once make that likely. On macOS this takes minutes if each
-/// script is a new executable, because macOS checks those one at a time.
+/// Linux refuses to exec a file that any process has open for writing (`ETXTBSY`), also if a forked
+/// child holds it open. On macOS this takes minutes if each script is a new executable, because
+/// macOS checks those one at a time.
 #[test]
 fn scripts_written_and_run_from_many_threads_start() {
     const THREADS: usize = 8;

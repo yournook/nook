@@ -1,5 +1,5 @@
-//! The files of a release, which `scripts/release.sh` makes. The system's `curl` and `tar` get
-//! and unpack them, as in `scripts/install.sh`.
+//! `scripts/release.sh` makes these files. The system's `curl` and `tar` get and unpack them, as in
+//! `scripts/install.sh`.
 
 use std::env::consts::ARCH;
 use std::fs;
@@ -7,25 +7,22 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, ensure};
-use nook_core::update::Version;
+use nook_core::system::update::Version;
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 const RELEASES: &str = "https://github.com/yournook/nook/releases";
 
-/// The environment variable with another address for the files. Only the user can set it: there
-/// is no such setting, because a `nook.toml` can come from anyone who writes to a repository.
+/// Another address for the files. Only the user can set it: there is no such setting, because a
+/// `nook.toml` can come from anyone who writes to a repository.
 const DOWNLOAD_URL: &str = "NOOK_DOWNLOAD_URL";
 
-/// Where the files of the releases are.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Source {
     GitHub,
-    /// The address of a directory with the files of one release.
     Directory(String),
 }
 
-/// A program that was downloaded, until this is dropped.
 #[derive(Debug)]
 pub struct Download(TempDir);
 
@@ -52,8 +49,8 @@ impl Source {
         Ok(Self::Directory(url.trim_end_matches('/').to_owned()))
     }
 
-    /// The version of the newest release. The formula for Homebrew says it, which every release
-    /// has. Unlike the API of GitHub, a file has no limit of requests.
+    /// The formula for Homebrew says it, which every release has. Unlike the API of GitHub, a file
+    /// has no limit of requests.
     pub fn newest(&self) -> anyhow::Result<Version> {
         let base = match self {
             Self::GitHub => format!("{RELEASES}/latest/download"),
@@ -69,7 +66,7 @@ impl Source {
         Ok(version.parse()?)
     }
 
-    /// Downloads the program of `version` for this system, whose checksum has to be right.
+    /// The checksum of the program has to be right.
     pub fn download(&self, version: Version) -> anyhow::Result<Download> {
         // Not the latest one, which may be another by now.
         let base = match self {
@@ -115,8 +112,7 @@ impl Source {
     }
 }
 
-/// Downloads the file `name` in `base` into `dir`, and returns what is in it. The request says
-/// nothing but the address and that it comes from nook.
+/// The request says nothing but the address and that it comes from nook.
 fn download(base: &str, name: &str, dir: &Path) -> anyhow::Result<Vec<u8>> {
     let url = format!("{base}/{name}");
     let path = dir.join(name);

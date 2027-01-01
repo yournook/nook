@@ -1,32 +1,26 @@
-//! The project or the group whose board was open last, which `nook` shows first where the
-//! current directory does not choose a project, and the groups that are folded.
+//! The project or the group whose board was open last, and the groups that are folded. There is a
+//! file for each machine.
 //!
-//! Every terminal UI writes it when another board is opened or a group is folded, so of
-//! several that are open the last one that changed something wins. On the board of a group,
-//! the project of the chosen card is written with it, and once more when the UI is left, but
-//! not at each step between the cards. Each machine has other projects, so there is a file
-//! for each.
+//! Of several terminal UIs that are open, the last one that changed something wins. On the board of
+//! a group, the project of the chosen card is written with it, and once more when the UI is left,
+//! but not at each step between the cards.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use nook_client::Address;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::protocol::GroupId;
+use nook_protocol::paths::NookDir;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::GroupId;
 
-/// What a terminal UI begins with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Last {
-    /// The project whose board was open, or that of the chosen card on the board of a group,
-    /// which is shown if that group is gone.
+    /// On the board of a group, it is that of the chosen card, which is shown if the group is gone.
     pub(crate) project: ProjectName,
-    /// The group whose board was open, if it was not that of a project.
     pub(crate) group: Option<GroupId>,
     pub(crate) folded: Vec<GroupId>,
 }
 
-/// The file in `nook` for the projects of the daemon at `address`.
 pub(crate) fn file(nook: &NookDir, address: &Address) -> PathBuf {
     match address {
         Address::Local(_) => nook.last_project(),
@@ -34,9 +28,9 @@ pub(crate) fn file(nook: &NookDir, address: &Address) -> PathBuf {
     }
 }
 
-/// What was saved last in `file`, also if it was removed since. A file that cannot be read is
-/// like none, because all that is lost is where to begin. The first line is the project, which
-/// is all that there was before there were groups. A line that is not known is left out.
+/// A file that cannot be read is like none, because all that is lost is where to begin. The first
+/// line is the project, which is all that there was before there were groups. A line that is not
+/// known is left out.
 pub(crate) fn load(file: &Path) -> Option<Last> {
     let text = fs::read_to_string(file).ok()?;
     let mut lines = text.trim().lines();
@@ -63,8 +57,8 @@ pub(crate) fn save(file: &Path, last: &Last) {
     let _ = fs::write(file, format!("{}\n{more}", last.project));
 }
 
-/// Saves `last` in place of `before`. If another terminal UI has saved something else
-/// meanwhile, that stays, because it opened a board later.
+/// If another terminal UI has saved something else than `before` meanwhile, that stays, because it
+/// opened a board later.
 pub(crate) fn replace(file: &Path, before: &Last, last: &Last) {
     if load(file).as_ref() == Some(before) {
         save(file, last);

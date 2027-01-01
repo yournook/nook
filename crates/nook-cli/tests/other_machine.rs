@@ -1,14 +1,12 @@
-//! Tests of the command line and the terminal UI with a daemon whose files they cannot read,
-//! as if it ran on another machine.
+//! Tests of the command line and the terminal UI with a daemon whose files they cannot read, as if
+//! it ran on another machine.
 //!
-//! The client has a home of its own, in which there is only a socket. Behind it, the test
-//! passes the messages on to the daemon and back, and gives each path of the daemon another
-//! name that does not exist. So a client that opens a file of the daemon, looks whether it is
-//! there, or runs Git in the repository fails, and the test does too.
+//! The test passes the messages on to the daemon and back, and gives each path of the daemon
+//! another name that does not exist. So a client that opens a file of the daemon or runs Git in the
+//! repository fails.
 
 mod common;
 
-use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::Shutdown;
@@ -18,10 +16,10 @@ use std::process::{Command, Output, Stdio};
 use std::thread;
 
 use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, repo, succeed};
-use nook_core::event::Event;
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::Event;
 use nook_test_support::{
     Cli, FakeCli, FakeGitHub, TempHome, Terminal, TerminalOptions, TestRepo, stdout_of, wait_until,
     wait_until_exists, write_executable,
@@ -30,14 +28,12 @@ use rustix::process::{Signal, kill_process};
 
 const NOOK: &str = env!("CARGO_BIN_EXE_nook");
 
-/// The registered project `app` of a daemon, and a client that shares no file with it.
 struct Fixture {
     /// The home on the machine of the daemon.
     home: TempHome,
     repo: TestRepo,
     agent: FakeCli,
     github: FakeGitHub,
-    /// The home on the machine of the client.
     client: TempHome,
     /// How the client gets to know the path of `home`.
     shown: String,
@@ -45,8 +41,7 @@ struct Fixture {
 
 impl Fixture {
     /// The gate `lint` fails, which a person has to look at, unless the test
-    /// [changes](Self::set_lint) what it does, and `test` passes. An agent `talker` talks. Nothing
-    /// is pushed until the user asks.
+    /// [changes](Self::set_lint) what it does. Nothing is pushed until the user asks.
     fn new() -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -100,25 +95,21 @@ impl Fixture {
         fixture
     }
 
-    /// Lets `lint` run `script` from its next start on, and then fail.
     fn set_lint(&self, script: &str) {
         let script = format!("#!/bin/sh\n{script}\nexit 3\n");
         write_executable(&self.home.path().join("lint.sh"), &script);
     }
 
-    /// A command of the shell that waits until the test [writes](Self::write) `file`.
     fn waits_for(&self, file: &str) -> String {
         let path = self.home.path().join(file);
         wait_until_exists(&format!("'{}'", path.display()))
     }
 
-    /// Writes `file` in the home of the daemon.
     fn write(&self, file: &str) {
         fs::write(self.home.path().join(file), "").expect("the file is written");
     }
 
-    /// Kills the daemon while `lint` of a recheck of task 1 runs, and starts the next one, which
-    /// runs the checks again.
+    /// The next daemon runs the checks again.
     fn interrupt_a_recheck(&self) {
         let running = self.home.path().join("running");
         let never = self.waits_for("never");
@@ -154,19 +145,16 @@ impl Fixture {
         command
     }
 
-    /// Runs `nook` on the machine of the client, which must succeed.
     #[track_caller]
     fn nook(&self, args: &[&str]) -> String {
         succeed(&self.command(args).output().expect("nook should run"))
     }
 
-    /// Starts the daemon on its machine.
     fn daemon(&self) -> StopDaemon<'_> {
         succeed(&self.local(&["daemon", "start"]));
         StopDaemon(&self.home)
     }
 
-    /// Runs a task to its end, whose agent makes two commits.
     #[track_caller]
     fn run_a_task(&self) {
         self.agent.will_call(&[
@@ -178,7 +166,7 @@ impl Fixture {
         assert!(printed.contains("needs review"), "{printed}");
     }
 
-    /// Asserts that `nook` says the same on both machines, but for the name of the home.
+    /// Both machines must say the same, but for the name of the home.
     #[track_caller]
     fn assert_the_same(&self, args: &[&str]) {
         // How long ago something was can change meanwhile.
@@ -207,8 +195,8 @@ fn text_of(path: &Path) -> &str {
     path.to_str().expect("the path is UTF-8")
 }
 
-/// Passes on what clients in the home `client` say to the daemon in `home`, and back. The
-/// client gets to know the path of `home` as `shown`.
+/// Passes on what clients say to the daemon, and back. They get to know the path of `home` as
+/// `shown`.
 fn relay(home: &TempHome, client: &TempHome, shown: &str) {
     let listener = UnixListener::bind(client.nook_dir().join("daemon.sock"));
     let listener = listener.expect("the socket should bind");
@@ -232,7 +220,6 @@ fn relay(home: &TempHome, client: &TempHome, shown: &str) {
     });
 }
 
-/// Passes on each line from `from` to `to` with other names, until `from` ends.
 fn pass_on(from: UnixStream, mut to: UnixStream, names: Vec<(String, String)>) {
     thread::spawn(move || {
         for line in BufReader::new(from).lines().map_while(Result::ok) {
@@ -305,17 +292,9 @@ fn a_command_that_changes_something_works_on_another_machine() {
     nook(&["task", "merge", "1", "--pr", "1"]);
     assert_eq!(fixture.github.merges().len(), 1);
 
-    // The file is one of the client.
-    let mut tasks = String::new();
-    for (name, after) in [("a", ""), ("b", "after = [\"a\"]\n")] {
-        let _ = write!(
-            tasks,
-            "[[task]]\nname = \"{name}\"\nprompt = \"{name}\"\n{after}"
-        );
-    }
-    fs::write(fixture.client.path().join("repo/tasks.toml"), tasks).expect("it is written");
     nook(&["project", "stop", "app", "--reason", "a pause"]);
-    nook(&["run", "--file", "tasks.toml", "--yes"]);
+    nook(&["run", "a"]);
+    nook(&["run", "--after", "2", "b"]);
     nook(&["task", "change", "3", "--priority", "low"]);
     let changed = nook(&["task", "prompt", "3", "b\nand 名前"]);
     assert!(changed.starts_with("changed what task 3 is asked, "));
@@ -337,7 +316,6 @@ fn a_command_that_changes_something_works_on_another_machine() {
     let output = fixture.command(&["status"]).output();
     let output = output.expect("nook should run");
     let error = String::from_utf8_lossy(&output.stderr).into_owned();
-    // The path is that of the daemon.
     assert!(
         error.contains(&format!("{}/repo", fixture.shown)),
         "{error}"
@@ -355,18 +333,16 @@ fn the_details_of_a_task_are_shown_on_another_machine() {
     terminal.send(b"\r");
 
     terminal.wait_for_text(LONG, "one warning");
-    terminal.wait_for_text(LONG, "commits  2");
-    for (row, text) in [
-        ("every operation", "git commit -qm 'Add one'"),
-        ("Add two", "+two"),
-        ("one.txt", "+one"),
-    ] {
+    terminal.wait_for_text(LONG, "Commits  2");
+    for (row, text) in [("Add two", "+two"), ("one.txt", "+one")] {
         go_down_to(&terminal, row);
         terminal.wait_for_text(LONG, text);
     }
+    // The last item opens what is seldom needed.
+    terminal.send(b"G\r");
+    terminal.wait_for_text(LONG, "git commit -qm 'Add one'");
 }
 
-/// Goes down in the details of a task until the row with `text` is chosen.
 #[track_caller]
 fn go_down_to(terminal: &Terminal, text: &str) {
     // The list is at the left of the text, which changes too.
@@ -400,7 +376,6 @@ fn checks_that_ran_again_after_the_daemon_stopped_are_shown_on_another_machine()
     terminal.wait_for_text(LONG, "do it");
     terminal.send(b"\r");
     terminal.wait_for_text(LONG, "warned again");
-    // The gate still runs, so the terminal UI follows its log.
     fixture.write("goes-on");
     terminal.wait_for_text(LONG, "and it goes on");
     let screen = terminal.screen_text();
@@ -439,16 +414,10 @@ fn checks_that_ran_again_after_the_daemon_stopped_are_shown_on_another_machine()
 }
 
 #[test]
-fn a_project_is_added_tried_and_renamed_on_another_machine() {
+fn a_project_is_added_and_renamed_on_another_machine() {
     let fixture = Fixture::new();
     let shop = TestRepo::init(fixture.home.path().join("code/shop"));
     shop.write("Cargo.toml", "").commit("init");
-    // What the gates of a Rust project run.
-    let bin = fixture.home.path().join("bin");
-    fs::create_dir(&bin).expect("the directory should be created");
-    write_executable(&bin.join("cargo"), "#!/bin/sh\necho a warning\nexit 1\n");
-    let settings = format!("[env]\nPATH = \"{}:/usr/bin:/bin\"\n", bin.display());
-    fs::write(fixture.home.nook_dir().join("nook.toml"), settings).expect("it is written");
     let _stop = fixture.daemon();
     let terminal = fixture.terminal();
     terminal.wait_for_text(LONG, "No open tasks.");
@@ -461,14 +430,11 @@ fn a_project_is_added_tried_and_renamed_on_another_machine() {
         terminal.send(key.to_string().as_bytes());
     }
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Nook recognized Rust");
+    terminal.wait_for_text(LONG, "nook recognized Rust");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Try the gates?");
+    terminal.wait_for_text(LONG, "Commit nook.toml");
     assert!(shop.path().join("nook.toml").exists());
-    terminal.send(b"y");
-    terminal.wait_for_text(LONG, "a warning");
-    terminal.wait_for_text(LONG, "What does not pass now fails in every task");
-    terminal.esc_until_gone(LONG, "a warning");
+    terminal.esc_until_gone(LONG, "Commit nook.toml");
 
     terminal.send(b"\x10");
     terminal.send(b"e");
@@ -538,13 +504,11 @@ fn a_conversation_goes_only_through_the_connection() {
     terminal.wait_for_text(LONG, "hello");
     terminal.send(b"it");
     terminal.wait_for_text(LONG, "How can I help?");
-    // What it has changed, which is in a worktree of the daemon.
     terminal.send(b"\x07d");
     terminal.wait_for_text(LONG, "+talked");
     fs::write(fixture.home.path().join("end"), "").expect("the file is written");
-    terminal.wait_for_text(LONG, "the conversation has ended");
+    terminal.wait_for_text(LONG, "The conversation has ended");
 
-    // The client has written nothing but what is its own.
     let files = fs::read_dir(fixture.client.nook_dir()).expect("the directory is read");
     let mut files: Vec<_> = files.map(|file| file.unwrap().file_name()).collect();
     files.sort();

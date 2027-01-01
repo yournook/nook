@@ -1,5 +1,5 @@
-use nook_core::account::{AccountKey, AccountList, AccountReport, Override, Script};
-use nook_core::config::Kind;
+use nook_core::records::config::Kind;
+use nook_core::run::account::{AccountKey, AccountList, AccountReport, Override, Script};
 
 use super::{kind, listed, removal, used};
 
@@ -7,8 +7,7 @@ fn claude() -> Kind {
     kind("claude-code").unwrap()
 }
 
-/// The accounts `default` and `work` of Claude Code, with which so many agents work. The
-/// second one is chosen.
+/// So many agents work with each. The second account is chosen.
 fn list(running: [usize; 2]) -> AccountList {
     let id = Some("0000000a".to_owned().try_into().unwrap());
     let work = AccountKey { kind: claude(), id };
@@ -47,10 +46,10 @@ fn a_kind_with_several_logins_has_its_name_and_that_of_its_program() {
 #[test]
 fn who_removes_an_account_reads_whether_its_login_ends() {
     let [default, mut work] = <[_; 2]>::try_from(list([0, 0]).accounts).unwrap();
-    let deletes = "Nook deletes its logins and conversations, but cannot sign out";
+    let deletes = "nook deletes its logins and conversations, but cannot sign out";
     for (name, is_left_over, without_sign_out, says) in [
-        ("codex", false, false, "Nook signs out of it."),
-        ("codex", true, false, "Its login may stay valid if Nook"),
+        ("codex", false, false, "nook signs out of it."),
+        ("codex", true, false, "Its login may stay valid if nook"),
         ("codex", false, true, "Its login may stay valid, because"),
         ("opencode", false, false, deletes),
         ("opencode", true, true, deletes),

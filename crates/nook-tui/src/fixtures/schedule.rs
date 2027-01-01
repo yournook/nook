@@ -1,18 +1,16 @@
-//! The priority of a task and the tasks that it waits for, in the dialogs.
-
-use nook_core::protocol::Request;
-use nook_core::queue::{Priority, Reschedule};
-use nook_core::scheduler::Work;
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::protocol::Request;
+use nook_protocol::queue::{Priority, Reschedule};
+use nook_protocol::scheduler::Work;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Bottom};
-use crate::form::Purpose;
 use crate::theme::Scheme;
 use crate::ui::Does;
 
-/// The task `number` with a title, which waits for the tasks in `after`.
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+
+/// It waits for the tasks in `after`.
 fn named_task(number: u64, title: &str, state: TaskState, after: &[u64]) -> Task {
     Task {
         prompt: Some(title.to_owned()),
@@ -39,7 +37,7 @@ fn tasks() -> Vec<Task> {
     ]
 }
 
-/// The board with task `chosen`, after each of the `steps`, each of which is drawn.
+/// After each of the `steps`, the board is drawn.
 pub(crate) fn after_keys(scheme: Scheme, size: (u16, u16), chosen: u64, steps: &[&str]) -> App {
     let mut app = app(scheme, tasks());
     render(&mut app, size.0, size.1);
@@ -53,10 +51,9 @@ pub(crate) fn after_keys(scheme: Scheme, size: (u16, u16), chosen: u64, steps: &
     app
 }
 
-/// The keys that lead from the prompt of a new task to its earlier tasks, and open the list.
+/// From the prompt of a new task to its earlier tasks.
 const TO_THE_LIST: &str = "\t\t\t\t\t\t ";
 
-/// Both dialogs with the priority and the earlier tasks, and the list of the tasks.
 pub(crate) fn schedule_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |chosen, steps: &[&str]| after_keys(scheme, size, chosen, steps);
     let two = [
@@ -73,13 +70,12 @@ pub(crate) fn schedule_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'stati
         ("schedule_find", after(2, &["n", "x", TO_THE_LIST, "login"])),
         ("schedule_circle", after(5, &["C", "\t ", " "])),
         ("schedule_change", after(4, &["C"])),
-        ("schedule_given_up", after(6, &["C"])),
     ]
 }
 
 #[test]
 fn the_dialogs_show_when_a_task_starts() {
-    crate::golden::golden_screens(&crate::golden::ALL, schedule_screens);
+    crate::golden::golden_screens(schedule_screens);
 }
 
 const SIZE: (u16, u16) = (80, 24);
@@ -98,7 +94,6 @@ fn assert_shows(app: &mut App, expected: &str) {
     assert!(screen.contains(expected), "{expected}\n{screen}");
 }
 
-/// Presses `enter`, and returns what the daemon is asked to do then.
 #[track_caller]
 fn confirm(app: &mut App) -> Request {
     app.asks.clear();
@@ -110,7 +105,6 @@ fn confirm(app: &mut App) -> Request {
     }
 }
 
-/// The change of task `task` that `enter` sends.
 #[track_caller]
 fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     match confirm(app) {
@@ -126,24 +120,6 @@ fn confirm_change(app: &mut App, task: u64) -> Reschedule {
     }
 }
 
-/// The daemon answers the change that was asked for with the task `changed`.
-#[track_caller]
-fn answer_change(app: &mut App, changed: Task) {
-    let (form, asked) = answers::asked(app.asks.pop().unwrap());
-    let Asked::Do(project, purpose, _) = asked else {
-        panic!("{asked:?}");
-    };
-    assert!(matches!(purpose, Purpose::Act(..)));
-    let response = Response::Task(changed.into());
-    app.answered(answers::done(
-        form,
-        project,
-        purpose,
-        Ok(Box::new(response)),
-    ));
-}
-
-/// What a new task has that `enter` sends: its text, its earlier tasks, and its priority.
 #[track_caller]
 fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
     match confirm(app) {
@@ -157,7 +133,6 @@ fn confirm_new(app: &mut App) -> (String, Vec<TaskId>, Priority) {
     }
 }
 
-/// Clicks on the place on the screen that does `does`.
 #[track_caller]
 fn click(app: &mut App, does: &Does) {
     render(app, SIZE.0, SIZE.1);
@@ -176,17 +151,16 @@ fn a_new_task_with_a_prompt_alone_needs_no_other_key() {
 #[test]
 fn a_new_task_waits_for_the_two_tasks_that_were_chosen() {
     let mut app = start(2, &["n", "Release", TO_THE_LIST]);
-    // The newest is first, and the closed one is not there.
     let list = screen(&mut app);
     let at = |title: &str| list.find(title);
     assert!(at("Translate the docs") < at("Add a login page"), "{list}");
     assert_eq!(at("Try another parser"), None, "{list}");
-    assert!(list.contains("needs review"), "{list}");
+    assert!(list.contains("Needs review"), "{list}");
 
     press_keys(&mut app, " \u{19}\u{19} ");
     assert_shows(&mut app, "2 chosen");
     press(&mut app, KeyCode::Enter);
-    assert_shows(&mut app, "tasks 5, 7");
+    assert_shows(&mut app, "Tasks 5, 7");
     press(&mut app, KeyCode::BackTab);
     press(&mut app, KeyCode::Right);
     let sent = confirm_new(&mut app);
@@ -224,7 +198,6 @@ fn a_circle_is_named_in_the_list_which_stays_until_it_is_solved() {
     assert_shows(&mut app, "Task 5 starts after");
     assert_eq!(app.asks.len(), 0);
 
-    // Another choice solves it.
     press_keys(&mut app, " \u{19}\u{19}\u{19} ");
     assert!(!screen(&mut app).contains("circle"));
     press(&mut app, KeyCode::Enter);
@@ -235,12 +208,11 @@ fn a_circle_is_named_in_the_list_which_stays_until_it_is_solved() {
 #[test]
 fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
     let mut app = start(4, &["C"]);
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     press(&mut app, KeyCode::Left);
-    // The mark goes from task 7 to task 3 and then to task 2.
     press_keys(&mut app, "\t \u{19}\u{19}\u{19} \u{19} ");
     press(&mut app, KeyCode::Enter);
-    assert_shows(&mut app, "task 3  Log requests");
+    assert_shows(&mut app, "Task 3  Log requests");
     let change = confirm_change(&mut app, 4);
     let expected = Reschedule {
         priority: Some(Priority::Low),
@@ -249,7 +221,7 @@ fn the_priority_and_the_earlier_tasks_of_a_task_are_changed_together() {
         agent: None,
     };
     assert_eq!(change, expected);
-    answer_change(
+    answers::now_is(
         &mut app,
         named_task(4, "Test the login page", TaskState::Waiting, &[3]),
     );
@@ -291,11 +263,11 @@ fn the_keys_turn_the_priority_both_ways() {
 fn esc_and_a_click_beside_the_list_bring_the_earlier_choice_back() {
     let mut app = start(4, &["C", "\t ", " "]);
     press(&mut app, KeyCode::Esc);
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     press_keys(&mut app, "  ");
     assert_shows(&mut app, "2 chosen");
     super::click(&mut app, (0, 12));
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
     assert_shows(&mut app, "Change when task 4 starts");
 }
 
@@ -342,7 +314,7 @@ fn a_task_behind_a_dropped_one_is_freed_with_x() {
     assert_shows(&mut app, "Task 1 was dropped, so this one never starts.");
     press_keys(&mut app, "x");
     assert!(!screen(&mut app).contains("never starts"));
-    assert_shows(&mut app, "no other task");
+    assert_shows(&mut app, "No other task");
     let expected = Reschedule {
         not_after: [id(1)].into(),
         ..Reschedule::default()
@@ -372,7 +344,7 @@ fn the_ways_out_are_there_after_a_cleaned_task_and_not_after_an_open_one() {
 
     let mut app = start(4, &["C", "xD"]);
     assert_shows(&mut app, "Change when task 4 starts");
-    assert_shows(&mut app, "task 2  Add a login page");
+    assert_shows(&mut app, "Task 2  Add a login page");
 }
 
 #[test]
@@ -391,7 +363,7 @@ fn a_task_that_starts_while_its_dialog_is_open_says_so_and_keeps_the_choices() {
     let shown = screen(&mut app);
     assert!(shown.contains("ask 4 is running"), "{shown}");
     assert!(shown.contains("Change when task 4 starts"), "{shown}");
-    assert!(shown.contains("tasks 2, 5"), "{shown}");
+    assert!(shown.contains("Tasks 2, 5"), "{shown}");
     let form = app.form.as_ref().unwrap();
     assert_eq!(form.schedule.priority, Priority::Urgent);
 }
@@ -439,7 +411,7 @@ fn the_list_shows_the_state_of_a_task_only_where_it_does_not_cover_its_number() 
         (is_there, screen)
     };
     let (is_there, screen) = list(30);
-    assert!(is_there && screen.contains("needs review"), "{screen}");
+    assert!(is_there && screen.contains("Needs review"), "{screen}");
     let (is_there, screen) = list(29);
     assert!(is_there && !screen.contains("needs review"), "{screen}");
 
@@ -459,7 +431,7 @@ fn a_list_that_does_not_fit_says_how_many_are_above_and_below() {
         press(&mut app, KeyCode::Down);
     }
     shows(&mut app, "↑ 3  ↓ 0 more");
-    assert!(!screen(&mut app).contains("more"));
+    assert!(!screen(&mut app).contains("↑ 0  ↓"));
 }
 
 #[test]
@@ -487,7 +459,7 @@ fn the_wheel_scrolls_a_dialog_without_a_list() {
 fn a_task_that_waits_for_nothing_after_the_change_starts() {
     let mut app = start(6, &["C", "x"]);
     confirm_change(&mut app, 6);
-    answer_change(
+    answers::now_is(
         &mut app,
         named_task(6, "Use the new parser", TaskState::Preparing, &[]),
     );
@@ -499,12 +471,11 @@ fn a_search_that_finds_nothing_says_so_where_the_list_begins() {
     let keys = ["n", "x", TO_THE_LIST, "zebra"];
     let mut app = after_keys(Scheme::Plain, (120, 34), 2, &keys);
     let screen = text(&render(&mut app, 120, 34));
-    // The row and the column.
     let place = |text: &str| {
         let mut lines = screen.lines().enumerate();
         lines.find_map(|(row, line)| Some((row, line.split_once(text)?.0.chars().count())))
     };
-    let (row, column) = place("find  zebra").expect(&screen);
+    let (row, column) = place("Find  zebra").expect(&screen);
     let says = place("No open task matches.");
     assert_eq!(says, Some((row + 2, column)), "{screen}");
 }

@@ -1,30 +1,26 @@
-use crate::fixtures::answers::Asked;
-
 use std::time::UNIX_EPOCH;
 
-use nook_core::activity::Activity;
-use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Response, Snapshot, TaskActivity};
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{Event as Key, KeyCode};
+use nook_protocol::activity::Activity;
+use nook_protocol::protocol::{Response, Snapshot, TaskActivity};
+use nook_protocol::task::TaskState;
 
 use super::{App, Bottom, Link, Update};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::reader::Read;
 use crate::session::Command;
 use crate::theme::{Depth, Scheme, Theme};
 
-/// The numbers of the spaces of `api` and `web`.
+use ratatui::crossterm::event::{Event as Key, KeyCode};
+
 const API: u64 = 1;
 const WEB: u64 = 2;
 
-/// An app with the projects `api` and `web`, `api` shown, and these tasks in
-/// each. `api` and `web` both have a task 1.
+/// Both projects have a task 1.
 fn two_projects(api: &[(u64, TaskState)], web: &[(u64, TaskState)]) -> App {
     let theme = Theme::new(Scheme::Plain, Depth::Exact);
-    let mut app = App::new(spaces(&["api", "web"]), theme);
+    let mut app = App::new(spaces(&["api", "web"]), machines(), theme);
     for (number, tasks) in [(API, api), (WEB, web)] {
         let tasks = tasks
             .iter()
@@ -44,37 +40,6 @@ fn tasks_of(app: &mut App, number: u64) -> Vec<(u64, TaskState)> {
     tasks.map(|it| (it.id.get(), it.state)).collect()
 }
 
-fn event(task: u64, to: TaskState) -> Update {
-    Update::Message(Response::Event(Box::new(RecordedEvent {
-        seq: 2,
-        task: id(task),
-        recorded_at: UNIX_EPOCH,
-        event: Event::StateChanged(StateChanged {
-            from: TaskState::Running,
-            to,
-            reason: "changed".to_owned(),
-            decision: None,
-            retry: None,
-            interrupted: false,
-            resumes: false,
-            or_anew: false,
-            conversation_gone: false,
-            agent_in_doubt: false,
-            back_from: None,
-            more_time: Vec::new(),
-            usage_limit: None,
-            unused: None,
-            failure: None,
-            auto_retry: false,
-            rule: None,
-            limit_step: None,
-            run_end: None,
-            stopped_by: None,
-            branch_unread: false,
-        }),
-    })))
-}
-
 #[test]
 fn updates_of_two_projects_each_change_only_their_own_tasks() {
     let mut app = two_projects(
@@ -82,13 +47,13 @@ fn updates_of_two_projects_each_change_only_their_own_tasks() {
         &[(1, TaskState::NeedsReview), (2, TaskState::Queued)],
     );
 
-    app.daemon(WEB, event(1, TaskState::Passed));
+    app.daemon(WEB, to_state(1, TaskState::Passed));
 
     assert_eq!(tasks_of(&mut app, API), [(1, TaskState::Running)]);
     let web = [(1, TaskState::Passed), (2, TaskState::Queued)];
     assert_eq!(tasks_of(&mut app, WEB), web);
 
-    app.daemon(API, event(1, TaskState::NeedsReview));
+    app.daemon(API, to_state(1, TaskState::NeedsReview));
 
     assert_eq!(tasks_of(&mut app, API), [(1, TaskState::NeedsReview)]);
     assert_eq!(tasks_of(&mut app, WEB), web);
@@ -159,7 +124,7 @@ fn an_event_of_task_1_in_a_hidden_project_does_not_outdate_the_open_details_of_t
     assert!(app.details.as_ref().unwrap().reading.known().is_some());
     let revision = app.wanted().unwrap().revision;
 
-    app.daemon(WEB, event(1, TaskState::Passed));
+    app.daemon(WEB, to_state(1, TaskState::Passed));
 
     assert!(
         app.details.as_ref().unwrap().reading.known().is_some(),
@@ -167,7 +132,7 @@ fn an_event_of_task_1_in_a_hidden_project_does_not_outdate_the_open_details_of_t
     );
     assert_eq!(app.wanted().unwrap().revision, revision);
 
-    app.daemon(API, event(1, TaskState::Passed));
+    app.daemon(API, to_state(1, TaskState::Passed));
 
     assert!(app.details.as_ref().unwrap().reading.known().is_none());
     assert_ne!(app.wanted().unwrap().revision, revision);
@@ -308,7 +273,7 @@ fn an_update_with_an_unknown_number_changes_nothing() {
     );
     app.daemon(9, Update::Lost("gone".to_owned()));
     app.daemon(9, Update::OtherVersion);
-    app.daemon(0, event(1, TaskState::Passed));
+    app.daemon(0, to_state(1, TaskState::Passed));
 
     assert_eq!((tasks_of(&mut app, API), tasks_of(&mut app, WEB)), before);
     assert_eq!(app.spaces.shown().link, Link::Live);
@@ -393,6 +358,6 @@ fn what_a_dialog_asks_names_the_project_that_is_shown() {
     let (project, request) = asked.expect("the daemon was asked");
     assert_eq!(project, name("web"));
     assert!(
-        matches!(*request, nook_core::protocol::Request::Run(run) if run.project == name("web"))
+        matches!(*request, nook_protocol::protocol::Request::Run(run) if run.project == name("web").name)
     );
 }

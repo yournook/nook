@@ -1,0 +1,60 @@
+use super::{NAMES, limit, listed, named, that_fit};
+use crate::records::prompt::LONGEST_TEXT;
+use crate::run::fix::{Fault, LONGEST_FIX};
+
+#[test]
+fn nook_has_room_for_its_own_words_however_much_the_user_asked_for() {
+    let beginning = 400 + 255;
+    let most = LONGEST_TEXT + beginning + 17 * 48;
+    assert!(limit(most) <= LONGEST_FIX);
+}
+
+#[test]
+fn a_list_has_what_fits_and_the_number_of_the_others() {
+    let items = ["a", "bb", "c"].map(str::to_owned);
+    let more = |count| format!("{count} more, for which there is no room here");
+    assert_eq!(listed(&items, 13), items);
+    assert_eq!(listed(&items, 12), ["a", "bb", &more(1)]);
+    assert_eq!(listed(&items, 8), ["a", &more(2)]);
+    assert_eq!(listed(&items, 3), [more(3)]);
+    assert_eq!(listed(&[], 0), [""; 0]);
+}
+
+#[test]
+fn what_matters_most_is_told_in_full_and_a_smaller_one_can_still_fit() {
+    let name = || "a".to_owned();
+    let failed = Fault::CheckFailed { name: name() };
+    let gate = Fault::GateNotPassed { name: name() };
+    let people = [
+        Fault::EarlierConflict { tasks: name() },
+        Fault::BaseConflict { base: name() },
+        Fault::Conflict { base: name() },
+        Fault::ChangesRequested { by: vec![name()] },
+        Fault::Closed,
+    ];
+    for first in &people {
+        let parts = [(&failed, 900), (&gate, 900), (first, 900)];
+        assert_eq!(that_fit(&parts, 2700), [true; 3]);
+        assert_eq!(that_fit(&parts, 2699), [false, false, true]);
+        assert_eq!(that_fit(&parts, NAMES + 900), [false, false, true]);
+    }
+    let parts = [(&failed, 2000), (&gate, 100), (&gate, 90)];
+    let fits = |room| that_fit(&parts, NAMES + room);
+    assert_eq!(fits(100), [false, true, false]);
+    assert_eq!(fits(165), [false, true, false]);
+    assert_eq!(fits(190), [false, true, true]);
+    assert_eq!(that_fit(&parts, 0), [false; 3]);
+    let parts = [(&failed, 90), (&gate, 2000), (&people[0], 100)];
+    assert_eq!(that_fit(&parts, NAMES + 190), [true, false, true]);
+}
+
+#[test]
+fn the_names_of_any_number_of_faults_have_their_room() {
+    let one = named(&["CI failed: lint".to_owned()]);
+    assert!(one.ends_with("\n\n- CI failed: lint\n"), "{one}");
+    for length in [1, 40, 700] {
+        let many = named(&vec!["x".repeat(length); 5000]);
+        assert!(many.len() <= NAMES, "{}", many.len());
+        assert!(many.contains(" more, for which"), "{many}");
+    }
+}

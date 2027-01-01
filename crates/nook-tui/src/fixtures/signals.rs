@@ -1,10 +1,8 @@
-//! What asks for a decision of the user.
-
-use nook_core::config::{OnFail, RiskLevel};
-use nook_core::event::{
+use nook_protocol::config::{OnFail, RiskLevel};
+use nook_protocol::event::{
     MatchedRiskRule, MovedTest, Place, RefChange, Risk, Signal, SignalKind, Subject,
 };
-use nook_core::task::{Task, TaskState};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::Results;
@@ -24,7 +22,6 @@ pub(crate) fn file(path: &str) -> Subject {
     }
 }
 
-/// The signal for two tests that moved to other files.
 pub(crate) fn moved_tests() -> Signal {
     let place = |path: &str, line| Place {
         path: path.to_owned(),
@@ -46,7 +43,7 @@ pub(crate) fn moved_tests() -> Signal {
     )
 }
 
-/// The signal for two branches that changed while the task ran.
+/// The branches changed while the task ran.
 pub(crate) fn changed_refs() -> Signal {
     let change = |name: &str, old: Option<&str>, new: Option<&str>| RefChange {
         name: name.to_owned(),
@@ -64,12 +61,10 @@ pub(crate) fn changed_refs() -> Signal {
     )
 }
 
-/// A task that focused a test, with its results.
 pub(crate) fn with_a_focused_test() -> (Task, Results) {
     let detail = "only focused tests run, because \"Cart::sums the prices\" at \
                   cart/cart_test.go:33 is focused";
-    let reason = format!("every check passed, but {detail}");
-    let overview = task(18, TaskState::NeedsReview, &reason, 12 * 60);
+    let overview = task(18, TaskState::NeedsReview, detail, 12 * 60);
     let files = [("cart/cart_test.go", Some((1, 1)))];
     let results = changed(results(&overview), &["Fix the sum"], &files);
     let mut results = checked(results, "test", 0, OnFail::Fail);
@@ -81,7 +76,6 @@ pub(crate) fn with_a_focused_test() -> (Task, Results) {
     (overview, results)
 }
 
-/// A task that needs a decision for four reasons, with its results.
 pub(crate) fn several_signals() -> (Task, Results) {
     let overview = Task {
         previous_state: Some(TaskState::Verifying),

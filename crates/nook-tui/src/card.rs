@@ -1,188 +1,103 @@
-//! What a task looks like: its mark, its age, its title, its reason and how
-//! far it is, and the card that draws them.
-
 use std::time::SystemTime;
 
 use nook_client::clock::Now;
-pub(crate) use nook_client::text::age;
 use nook_client::text::{WAITS_FOR_YOU, next_start, next_start_within, quiet};
-use nook_core::conflicts::TaskConflicts;
-use nook_core::dependency;
-use nook_core::hold;
-use nook_core::note::NOTE_LEFT;
-use nook_core::pull_request::{ClosedInQueue, Readiness};
-use nook_core::queue::Turn;
-use nook_core::task::{Task, TaskState};
-use ratatui::layout::Rect;
-use ratatui::style::Style;
+use nook_protocol::dependency;
+use nook_protocol::hold;
+use nook_protocol::judgment::first_cause;
+use nook_protocol::note::NOTE_LEFT;
+use nook_protocol::pull_request::{PullRequestStatus, Readiness, YOU_DECIDE};
+use nook_protocol::queue::Turn;
+use nook_protocol::task::{Sign, Task, TaskState};
 
-use crate::app::Group;
 use crate::by_hand;
 use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
-use crate::number::Numbered;
 use crate::parts::{Look, columns};
 use crate::relations::{Relations, why_it_waits};
-use crate::retry_stop::{HELD, is_held};
-use crate::text::{fit, width};
+use crate::text::{fit, sentence, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Ui};
 
-/// How tall a card is.
+pub(crate) use nook_client::text::age;
+
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+
 pub(crate) const CARD_HEIGHT: u16 = 4;
 
 /// The narrowest card that shows how far its task is.
 const WIDTH_FOR_STEPS: u16 = 27;
 
-/// What the state of a task means on every screen.
-pub(crate) struct Standing {
-    /// Where the task is on the board, or `None` for one that is not there. A task that
-    /// passed needs the user as long as its pull request does or a task that it started
-    /// from has other changes now, one that runs as long as
-    /// its agent waits for them, and one that waits as long as it is behind a task that was
-    /// dropped or cleaned, or as long as the changes that it needs conflict. One that failed
-    /// does not, as long as Nook is to start it again by itself.
-    pub(crate) group: Option<Group>,
-    /// The three states of a task that works share one, and its card says which of them it
-    /// is. Color is never the only difference.
-    pub(crate) mark: Mark,
-    /// The color of the state, or of a conversation in which it is not the user's turn.
-    pub(crate) hue: Hue,
-    /// How far the agent, the gates, and the user are.
-    steps: [Mark; 3],
+pub(crate) fn mark(sign: Sign) -> Mark {
+    Mark::Still(match sign {
+        Sign::Runs => return Mark::Runs,
+        Sign::Open => "·",
+        Sign::Good => "✓",
+        Sign::Bad => "✗",
+        Sign::Broken => "!",
+        Sign::Asks => "?",
+        Sign::Without => "-",
+    })
 }
 
-impl Standing {
-    pub(crate) fn of(overview: &Task) -> Self {
-        use Hue::{Blue, Cyan, Dim, Green, Mauve, Red, Yellow};
-        // The issue of the task says it by the same rule.
-        let needs_person = overview.needs_person();
-        let group = match overview.state {
-            _ if needs_person => Some(Group::NeedsYou),
-            TaskState::Waiting | TaskState::Queued => Some(Group::Queued),
-            TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
-                Some(Group::Working)
-            }
-            TaskState::NeedsReview | TaskState::Failed | TaskState::Error | TaskState::Passed => {
-                Some(Group::Ready)
-            }
-            TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => None,
-        };
-        let before = overview.previous_state;
-        let reviewed = before == Some(TaskState::NeedsReview);
-        // What the user approved can have failed its gates.
-        let gates = match overview.checks_passed {
-            Some(true) => "✓",
-            Some(false) => "✗",
-            None => "-",
-        };
-        let approved = if reviewed { "✓" } else { "-" };
-        // `▸` is what Nook runs now.
-        let (mark, hue, steps) = match overview.state {
-            // It would wait forever.
-            TaskState::Waiting | TaskState::Queued if needs_person => {
-                ("?", Yellow, ["·", "·", "?"])
-            }
-            TaskState::Waiting | TaskState::Queued => ("·", Dim, ["·", "·", "·"]),
-            TaskState::Running if needs_person => ("?", Yellow, ["?", "·", "·"]),
-            TaskState::Running if overview.interactive => ("▸", Mauve, ["▸", "·", "·"]),
-            TaskState::Preparing | TaskState::Running => ("▸", Blue, ["▸", "·", "·"]),
-            // Nook runs nothing for it now.
-            TaskState::Verifying if overview.waiting_check.is_some() => {
-                ("·", Cyan, ["✓", "·", "·"])
-            }
-            TaskState::Verifying => ("▸", Cyan, ["✓", "▸", "·"]),
-            TaskState::NeedsReview => ("?", Yellow, ["✓", gates, "?"]),
-            TaskState::Failed => {
-                // If its conversation could not go on, it is as far as it was before the resume.
-                let resumed = overview.before_resume.as_ref();
-                let steps = match overview.verdict_state() {
-                    _ if overview.rejection().is_some() => ["✓", gates, "✗"],
-                    TaskState::Passed | TaskState::NeedsReview => ["✓", gates, "?"],
-                    TaskState::Error => in_error(resumed.and_then(|it| it.previous_state)),
-                    TaskState::Dropped => ["·", "·", "·"],
-                    _ => ["✓", "✗", "?"],
-                };
-                ("✗", Red, steps)
-            }
-            TaskState::Error => ("!", Red, in_error(before)),
-            TaskState::Passed if needs_person => ("?", Yellow, ["✓", gates, approved]),
-            TaskState::Passed => ("✓", Green, ["✓", gates, approved]),
-            TaskState::Merged => ("✓", Mauve, ["✓", gates, approved]),
-            TaskState::Cleaned | TaskState::Dropped => ("-", Dim, ["·", "·", "·"]),
-        };
-        // Nook goes on with it by itself, so nobody has to do anything.
-        let (group, steps) = match overview.next_start() {
-            Some(_) => (
-                Some(Group::Queued),
-                steps.map(|it| if it == "?" { "·" } else { it }),
-            ),
-            None => (group, steps),
-        };
-        let mark_of = |symbol| match symbol {
-            "▸" => Mark::Runs,
-            symbol => Mark::Still(symbol),
-        };
-        Self {
-            group,
-            mark: mark_of(mark),
-            hue,
-            steps: steps.map(mark_of),
-        }
-    }
-}
-
-/// The steps of a task that ended in an error in the state `before`.
-fn in_error(before: Option<TaskState>) -> [&'static str; 3] {
-    if before == Some(TaskState::Verifying) {
-        ["✓", "!", "?"]
-    } else {
-        ["!", "·", "?"]
-    }
-}
-
-pub(crate) fn needs_you(overview: &Task) -> bool {
-    Standing::of(overview).group == Some(Group::NeedsYou)
-}
-
-/// Whether the verdict of the task is Passed, and its pull request needs the user.
-pub(crate) fn waits_on_pull_request(overview: &Task) -> bool {
-    overview.state == TaskState::Passed && needs_you(overview)
-}
-
-/// The styles of the title and the reason of a task, on a card and in the list.
-pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
-    let standing = Standing::of(overview);
-    let needs_you = standing.group == Some(Group::NeedsYou);
-    let title = if chosen || needs_you {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
+/// The three states of a task that works share one mark, and its card says which of them it is. A
+/// conversation in which it is not the user's turn has a color of its own.
+pub(crate) fn standing(overview: &Task) -> (Mark, Hue) {
+    let sign = overview.progress().task;
+    let hue = match overview.state {
+        _ if sign == Sign::Asks => Hue::Yellow,
+        TaskState::Running if overview.interactive => Hue::Mauve,
+        TaskState::Preparing | TaskState::Running => Hue::Blue,
+        TaskState::Verifying => Hue::Cyan,
+        TaskState::Failed | TaskState::Error => Hue::Red,
+        TaskState::Passed => Hue::Green,
+        TaskState::Merged => Hue::Mauve,
+        _ => Hue::Dim,
     };
-    let reason = if needs_you { standing.hue } else { Hue::Dim };
+    (mark(sign), hue)
+}
+
+pub(crate) fn text_styles(theme: Theme, overview: &Task, chosen: bool) -> [Style; 2] {
+    let needs_you = overview.needs_person();
+    let title = theme.marked(Hue::Text, chosen || needs_you);
+    let reason = if needs_you {
+        standing(overview).1
+    } else {
+        Hue::Dim
+    };
     [title, theme.fg(reason)]
 }
 
-/// The first line of the prompt that is not empty, or the branch if there is
-/// none. It is raw text, which has to be escaped before it is drawn.
-pub(crate) fn title(overview: &Task) -> &str {
-    overview
-        .prompt
-        .as_deref()
-        .and_then(|prompt| prompt.lines().map(str::trim).find(|line| !line.is_empty()))
-        .unwrap_or(&overview.branch)
-}
-
-/// What the task is doing, or why it is where it is, as of `now`.
 pub(crate) fn reason(overview: &Task, now: Now<'_>) -> String {
     let (text, end) = reason_and_end(overview, now, true);
     text + &end
 }
 
-/// The [`reason`] in two parts, with the number of the pull request in it only if
-/// `names_pull_request`. A card leaves it out where its steps show it. The second part is
-/// what says the most in little room: how long the task has been quiet, such as
-/// ` · quiet 4m`, the task that a gate waits for, or when Nook starts the task again.
+/// `said` begins with the [`reason`] or with something before it. The name of a gate stays as it
+/// is, and so does what the user wrote.
+pub(crate) fn on_its_own(overview: &Task, said: &str) -> String {
+    let is_from_the_user = match overview.state {
+        TaskState::Passed => overview.previous_state == Some(TaskState::NeedsReview),
+        TaskState::Dropped => !overview.by_label,
+        _ => overview.rejection() == Some(overview.reason.as_str()),
+    };
+    let gate = overview.waiting_check.as_ref().map(|gate| &gate.name);
+    let own = is_from_the_user.then_some(&overview.reason);
+    let stays = |name: &String| said.starts_with(name.as_str()) && !said.ends_with("by the user");
+    if gate.into_iter().chain(own).any(stays) {
+        return said.to_owned();
+    }
+    match said.strip_prefix(NOTE) {
+        Some(note) => format!("Note: {note}"),
+        None => sentence(said),
+    }
+}
+
+const NOTE: &str = "note: ";
+
+/// A card leaves out the number of the pull request where its steps show it. The second part is
+/// what says the most in little room, such as ` · quiet 4m`.
 fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
     let (text, end) = reason_of_state(overview, now, names_pull_request);
     // First, because everything else is about the commit from before.
@@ -198,8 +113,8 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         let quiet = quiet(overview.activity, now.at);
         quiet.map_or_else(String::new, |quiet| format!(" · {quiet}"))
     };
-    if let Some(closed) = closed_in_queue(overview) {
-        return (why_closed(overview, closed), String::new());
+    if overview.is_left_in_the_queue() {
+        return (YOU_DECIDE.to_owned(), String::new());
     }
     let text = match overview.state {
         TaskState::Preparing => "setup".to_owned(),
@@ -226,10 +141,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
             }
             (None, None) => "verifying".to_owned(),
         },
-        TaskState::NeedsReview => match &overview.note {
-            Some(note) => note_first(note, &overview.reason),
-            None => overview.reason.clone(),
-        },
+        TaskState::NeedsReview => return first_and_others(overview),
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error => {
             let note = overview.note.as_ref().map(|_| "note".to_owned());
@@ -239,11 +151,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
             let said: Vec<_> = { [note, not_started, no_resume, reason].into_iter() }
                 .flatten()
                 .collect();
-            let next = if is_held(overview) {
-                Some(HELD.to_owned())
-            } else {
-                overview.next_start().map(|next| next_start(next, now))
-            };
+            let next = overview.next_start().map(|next| next_start(next, now));
             let end = next.map_or_else(String::new, |next| format!(" · {next}"));
             return (said.join(" · "), end);
         }
@@ -255,7 +163,6 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
                 overview.stuck_behind(),
             ),
         },
-        TaskState::Queued if is_held(overview) => HELD.to_owned(),
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => same_files(overview)
             .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
@@ -266,55 +173,20 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
     (text, String::new())
 }
 
-/// How many cells of a reason that is cut are worth to be shown before how long it has
-/// been quiet: `gate 2 of 4…`. Less of it says nothing, so it goes.
+/// In cells. Less than `gate 2 of 4…` before how long it has been quiet says nothing, so it goes.
 const SHORTEST_BEFORE_QUIET: usize = 12;
 
-/// The [`reason`] in at most `room` columns, with the number of the pull request only if
-/// `names_pull_request`. The name of a gate is cut first, and what is at the end last. What
-/// a task waits for is said in fewer words.
-///
-/// What the task conflicts with is there too. It comes after whatever a person has to act on. If
-/// nobody has to and there is no room for both, it has the line for itself.
+/// The name of a gate is cut first, and what is at the end last. What a task waits for is said in
+/// fewer words.
 pub(crate) fn fit_reason(
     overview: &Task,
     now: Now<'_>,
     room: usize,
     names_pull_request: bool,
 ) -> String {
-    let own = |room| fit_own_reason(overview, now, room, names_pull_request);
-    let known = overview.conflicts.as_deref();
-    let Some(hint) = known.and_then(TaskConflicts::hint) else {
-        return own(room);
-    };
-    let whole = own(usize::MAX);
-    // GitHub can have found the same.
-    if whole.contains(&hint) {
-        return own(room);
-    }
-    let is_last = overview.needs_person() || by_hand::note(overview).is_some();
-    let both = if is_last {
-        format!("{whole} · {hint}")
-    } else {
-        format!("{hint} · {whole}")
-    };
-    if width(&both) <= room {
-        both
-    } else if is_last {
-        own(room)
-    } else if width(&hint) <= room {
-        hint
-    } else {
-        // Which task it is says more than the words before it.
-        fit(&hint.replacen(" with ", ": ", 1), room)
-    }
-}
-
-/// The same without the conflicts.
-fn fit_own_reason(overview: &Task, now: Now<'_>, room: usize, names_pull_request: bool) -> String {
     let (mut text, end) = match overview.state {
         TaskState::Waiting
-            if closed_in_queue(overview).is_none() && overview.open_conflict().is_none() =>
+            if !overview.is_left_in_the_queue() && overview.open_conflict().is_none() =>
         {
             (why_it_waits(overview), String::new())
         }
@@ -323,82 +195,53 @@ fn fit_own_reason(overview: &Task, now: Now<'_>, room: usize, names_pull_request
     if let Some(no_room) = &overview.no_room
         && width(&text) > room
     {
-        // More can follow, such as what a closed pull request means.
         text = text.replacen(&no_room.reason, &no_room.short, 1);
     }
+    text = on_its_own(overview, &text);
     let before = room.saturating_sub(width(&end));
     let is_cut = width(&text) > before;
     match end.strip_prefix(" · ") {
-        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => {
-            match overview.next_start().filter(|_| !is_held(overview)) {
-                Some(next) => fit(&next_start_within(next, now, room), room),
-                None => fit(end, room),
-            }
+        Some(end) if is_cut && before < SHORTEST_BEFORE_QUIET => match overview.next_start() {
+            Some(next) => fit(&sentence(&next_start_within(next, now, room)), room),
+            None => fit(&sentence(end), room),
+        },
+        // The first cause says more than how many others there are.
+        None if is_cut && before < SHORTEST_BEFORE_QUIET && end.starts_with(" +") => {
+            fit(&text, room)
         }
-        _ if before == 0 => fit(end.trim_start(), room),
+        _ if before == 0 => fit(&sentence(end.trim_start()), room),
         _ => fit(&text, before) + &end,
     }
 }
 
-/// Why a task with the `note` needs the user. The note is at the end of `reason`, where a
-/// card has no room for it, so it goes to the beginning, before what else was found.
-fn note_first(note: &str, reason: &str) -> String {
-    let other = reason.split(NOTE_LEFT).next().unwrap_or_default();
-    let other = other.trim_end_matches(", ");
-    // Nothing but the note was found.
-    if other.is_empty() || other.ends_with(" but ") {
-        format!("note: {note}")
-    } else {
-        format!("note: {note} · {other}")
-    }
-}
-
-/// What the closed pull request of a task means for its start, if that is what a person has to
-/// read about it. Something else that needs them comes before a rule that may drop it.
-pub(crate) fn closed_in_queue(overview: &Task) -> Option<ClosedInQueue> {
-    { overview.closed_in_queue() }
-        .filter(|closed| *closed == ClosedInQueue::Refused || !overview.needs_person())
-}
-
-/// What a task says that Nook lets wait by itself, and whose pull request was `closed` since.
-fn why_closed(overview: &Task, closed: ClosedInQueue) -> String {
-    let number = { overview.pull_request.as_ref() }
-        .map_or_else(String::new, |known| format!(" #{}", known.number));
-    let then = match closed {
-        ClosedInQueue::Held => "it starts only if no rule drops the task",
-        ClosedInQueue::Refused => "Nook could not drop the task",
+/// How many others there are is said as ` +2`. A note goes before the first cause, wherever it is
+/// among them.
+fn first_and_others(overview: &Task) -> (String, String) {
+    let (first, mut others) = first_cause(&overview.reason);
+    let text = match &overview.note {
+        None => first.to_owned(),
+        Some(note) if first.starts_with(NOTE_LEFT) => format!("{NOTE}{note}"),
+        Some(note) => {
+            others -= usize::from(others > 0 && overview.reason.contains(NOTE_LEFT));
+            format!("{NOTE}{note} · {first}")
+        }
     };
-    let why = format!("PR{number} was closed, and {then}");
-    let waits_too = match (closed, overview.state) {
-        (ClosedInQueue::Refused, _) => None,
-        (ClosedInQueue::Held, TaskState::Waiting) => Some(why_it_waits(overview)),
-        (ClosedInQueue::Held, _) => what_holds_it_too(overview),
-    };
-    waits_too.map_or_else(|| why.clone(), |waits| format!("{waits} · {why}"))
+    let others = (others > 0).then(|| format!(" +{others}"));
+    (text, others.unwrap_or_default())
 }
 
-/// What holds back a queued task now, as far as the app knows. The recorded reason can be over: it
-/// is from when the task was queued, and one that a rule may drop does not start as soon as it can.
-fn what_holds_it_too(overview: &Task) -> Option<String> {
-    let queue = overview.queue_hold.as_ref().map(ToString::to_string);
-    let no_room = || Some(overview.no_room.as_ref()?.reason.clone());
-    queue.or_else(no_room).or_else(|| same_files(overview))
-}
-
-/// Which tasks that run may change the same files, if some do.
 fn same_files(overview: &Task) -> Option<String> {
     let hold = overview.turn.as_deref().and_then(Turn::same_files_hold);
     hold.map(|hold| hold.to_string())
 }
 
-/// What a Passed task says about its pull request, or why it has none.
 fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> String {
     if let Some(about) = overview.about_earlier() {
         return about;
     }
     let Some(open) = &overview.pull_request else {
         return match &overview.push_failed {
-            Some(failed) => format!("no PR: {}", failed.detail),
+            Some(failed) => format!("no PR: {}", failed.told()),
             None => overview.reason.clone(),
         };
     };
@@ -414,10 +257,16 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
         Readiness::NeedsYou(problems) => format!("{name} {}", problems[0]),
         Readiness::Open(how) if names_pull_request => format!("{name} {how}"),
         Readiness::Open(how) => how.to_string(),
-        // It lacks the last commit.
         Readiness::NotPushed | Readiness::Merged => {
             let why = overview.push_failed.as_ref();
-            let why = why.map_or_else(String::new, |failed| format!(": {}", failed.detail));
+            let status = overview.pull_request_status.as_ref();
+            let why = match why {
+                Some(failed) => format!(": {}", failed.told()),
+                None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
+                    " and is in the merge queue".to_owned()
+                }
+                None => String::new(),
+            };
             format!("{name} lacks the last commit{why}")
         }
     };
@@ -427,15 +276,14 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
     text
 }
 
-/// How old what is known about the pull request is, if GitHub cannot be asked now.
+/// `None` unless GitHub cannot be asked now.
 pub(crate) fn as_of(overview: &Task, now: SystemTime) -> Option<String> {
     let unreachable = overview.pull_request_unreachable.as_ref()?;
     let ago = age(unreachable.last_answer, now);
     Some(format!("as of {ago} ago"))
 }
 
-/// Whether nothing is wrong with the pull request of the task, but it has commits that Nook
-/// did not push and does not merge.
+/// It has commits that Nook did not push and does not merge, and nothing else is wrong.
 pub(crate) fn has_other_commits(overview: &Task) -> bool {
     matches!(
         overview.pull_request_readiness(),
@@ -443,13 +291,10 @@ pub(crate) fn has_other_commits(overview: &Task) -> bool {
     )
 }
 
-/// Whether the agent was to fix the Passed task and changed nothing.
 fn changed_nothing(overview: &Task) -> bool {
     overview.previous_state == Some(TaskState::Running) && !overview.interactive
 }
 
-/// How far the agent, the gates, the user, and the pull request of a task are, as it is
-/// drawn, with `between` after the mark of each.
 pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Style); 4] {
     let theme = look.theme;
     let step = |mark: Mark, name: &str| {
@@ -473,24 +318,21 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
         Readiness::Open(_) => (step(Mark::Still("·"), "PR").0, theme.fg(Hue::Yellow)),
         Readiness::NotPushed => step(Mark::Still("·"), "PR"),
     };
-    let [agent, gates, you] = Standing::of(overview).steps;
+    let progress = overview.progress();
     [
-        step(agent, "agent"),
-        step(gates, "gates"),
-        step(you, "you"),
+        step(mark(progress.agent), "Agent"),
+        step(mark(progress.gates), "Gates"),
+        step(mark(progress.person), "You"),
         pull_request,
     ]
 }
 
-/// The issue of the task and how often it ran, as the top line of its card shows them after
-/// the number of the task. `has_room` says whether they fit, with the age at their right or
-/// without it. The user looks for a task by its issue, so its number goes last. The word
-/// `issue` goes before the run does, and the age after it. Without the run, the line is that
-/// of a task that ran once. If Nook made the task because of the label of the issue, the word
-/// is `sync`.
+/// The parts of the top line of a card that fit. The user looks for a task by its issue, so its
+/// number goes last. The word `issue` goes before the run does, and the age after it. If Nook made
+/// the task because of the label of the issue, the word is `sync`.
 fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let word = if overview.by_label { "sync" } else { "issue" };
+    let word = if overview.by_label { "Sync" } else { "Issue" };
     let long = short.as_ref().map(|short| format!("{word} {short}"));
     let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
     let ways = [
@@ -505,12 +347,11 @@ fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<St
         .unwrap_or_default()
 }
 
-/// How many columns of a card are for the name of its project at most, so that the issue has
-/// room beside it, and the least that are worth to be shown of a name that is cut.
+/// In columns: the most for the name of a project, so that the issue has room beside it, and the
+/// least that are worth to be shown of a name that is cut.
 pub(crate) const PROJECT_NAME: usize = 16;
 const SHORTEST_PROJECT_NAME: usize = 5;
 
-/// `number` with the name of the project after it, if that has `room` columns.
 fn with_project(number: String, project: &str, room: usize) -> String {
     let room = room.saturating_sub(width(&number) + 3).min(PROJECT_NAME);
     let name = fit(project, room);
@@ -521,8 +362,7 @@ fn with_project(number: String, project: &str, room: usize) -> String {
     }
 }
 
-/// Draws the card of `overview` into `area`, which is as wide as it is told
-/// and as tall as [`CARD_HEIGHT`]. It names the `project` if the board has several.
+/// `area` is as tall as [`CARD_HEIGHT`]. The card names the `project` if the board has several.
 pub(crate) fn draw(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -536,7 +376,7 @@ pub(crate) fn draw(
     }
     let theme = ui.theme();
     let dim = theme.fg(Hue::Dim);
-    let Standing { mark, hue, .. } = Standing::of(overview);
+    let (mark, hue) = standing(overview);
     let (border, line) = match overview.state {
         _ if chosen => (&THICK, theme.edge(hue)),
         TaskState::Failed | TaskState::Error => (&THIN, theme.fg(hue)),
@@ -546,8 +386,8 @@ pub(crate) fn draw(
     ui.canvas.frame(area, border, line);
     let inside = area.inset().inset();
 
-    // The top: the mark, the number, the issue, the run, and the age on the right. A task
-    // before or after the selected one says that there, and the labels make room for it.
+    // A task before or after the selected one says that in the top line, and the labels make room
+    // for it.
     let number = overview.id.to_string();
     let number = fit(&number, usize::from(inside.width).saturating_sub(4));
     let side = relations.side;
@@ -580,8 +420,7 @@ pub(crate) fn draw(
         ui.canvas.put(top.x, top.y, " ", dim);
         top.take_left(2);
         let label = format!(" {label}");
-        // Only the label of the issue has its number.
-        ui.put_linked(&mut top, &label, dim, Numbered::issue_of(overview).as_ref());
+        ui.put_next(&mut top, &label, dim);
     }
     if has_room(&labels, false) {
         ui.canvas.put(top.x, top.y, " ", dim);
@@ -592,8 +431,7 @@ pub(crate) fn draw(
     }
 
     let is_wide = area.width >= WIDTH_FOR_STEPS;
-    // The number of the pull request is in the steps if they have room for it, and then
-    // only there.
+    // The number of the pull request is only in the steps if they have room for it.
     let number = overview.pull_request.as_ref();
     let number = number.map(|open| format!(" #{}", open.number));
     let room = area.width.saturating_sub(WIDTH_FOR_STEPS);
@@ -606,10 +444,9 @@ pub(crate) fn draw(
     let has_steps = is_wide && notes.as_ref().is_none_or(has_both);
     let number = number.filter(|_| has_steps);
     let [title_style, reason_style] = text_styles(theme, overview, chosen);
-    ui.put(inside.row(1), title(overview), title_style);
+    ui.put(inside.row(1), &overview.title(), title_style);
     let reason = fit_reason(overview, now, inside.width.into(), number.is_none());
-    let to = Numbered::in_reason(overview).filter(|_| number.is_none());
-    ui.put_linked(&mut inside.row(2), &reason, reason_style, to.as_ref());
+    ui.put(inside.row(2), &reason, reason_style);
 
     let mut row = area.inset().row(3);
     if has_steps {
@@ -617,12 +454,10 @@ pub(crate) fn draw(
         if let Some(number) = &number {
             steps[3].0.push_str(number);
         }
-        // Only the last step can have a number.
-        let to = Numbered::pull_request_of(overview);
         for (step, style) in steps {
             ui.canvas.put(row.x, row.y, " ", style);
             row.take_left(1);
-            ui.put_linked(&mut row, &step, style, to.as_ref());
+            ui.put_next(&mut row, &step, style);
         }
         ui.canvas.put(row.x, row.y, " ", dim);
         row.take_left(2);
@@ -633,9 +468,10 @@ pub(crate) fn draw(
         let tight = short.replace(" · ", " ");
         let mut ways = [&full, &short].into_iter();
         let said = ways.find(|way| width(way) <= room).unwrap_or(&tight);
+        let said = said.replacen("issue:", "Issue:", 1);
         ui.canvas.put(row.x, row.y, " ", dim);
         row.take_left(1);
-        ui.put_next(&mut row, &fit(said, room), dim);
+        ui.put_next(&mut row, &fit(&said, room), dim);
         ui.canvas.put(row.x, row.y, " ", dim);
     }
 }

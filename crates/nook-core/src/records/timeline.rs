@@ -1,0 +1,497 @@
+//! The history of a task is read from its events. Every [`Event`] and every state has a place in
+//! this file, so a new one does not compile before somebody decided what the history shows for it.
+//! A test does the same for each new [`Trigger`](crate::records::transition::Trigger).
+//!
+//! The history never guesses. If an event cannot be read, its entry says so. What other people or
+//! an agent wrote is on one line, without escape sequences, and shortened.
+
+use std::mem;
+use std::time::SystemTime;
+
+use nook_protocol::event::{
+    CheckOutcome, CheckResult, Event, RecordedEvent, StateChanged, Unused, Verdict,
+};
+use nook_protocol::limit;
+use nook_protocol::text::{cut, plain};
+
+use crate::records::config::OnFail;
+use crate::records::limit_wait::LimitStep;
+use crate::records::prompt::parts::{GATES, REJECTED, has_part};
+use crate::records::task::conversations::without_question;
+use crate::records::task::history::History;
+use crate::records::task::{Task, TaskState};
+
+pub use nook_protocol::timeline::*;
+
+/// A client gets at most so many entries, the last ones.
+const MOST: usize = 200;
+
+/// The most characters. A list of files in conflict can be long.
+const REASON: usize = 500;
+
+const TOLD: usize = 200;
+
+const OVER_BUT_ANEW: &str = "the limit is over, in a new conversation";
+
+/// The reason for a run that Nook had begun by itself.
+const GIVEN_BACK: &str = "not started, because the branch has changed or cannot be read";
+
+/// The parts of a text for an agent that Nook wrote.
+#[derive(Debug)]
+struct ByNook {
+    has_logs: bool,
+    has_rejection: bool,
+    /// The whole text of a fix. The user can take out of it what they wrote.
+    of_fix: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct Reader {
+    task: Option<Task>,
+    /// The runs of the task after the last event.
+    history: History,
+    run: u32,
+    entries: Vec<Entry>,
+    /// Those of the last checks, or `None` if it is not known whether these are all.
+    results: Option<Vec<CheckResult>>,
+    /// The next run is there for newer changes of other tasks.
+    is_update: bool,
+    /// What somebody added to the branch, for the next checks.
+    taken: Option<String>,
+    /// The entry of the last start. The first one has none.
+    start: Option<usize>,
+    /// Whether Nook says in the last run where the task stands: it began the run by itself, or the
+    /// user began a conversation.
+    has_opening: bool,
+    /// What Nook wrote for the agent of the last start. `None` if that has no text, or not yet.
+    by_nook: Option<ByNook>,
+    /// Why the next agent begins a new conversation in the same run.
+    anew_because: Option<String>,
+    /// Whether the last run started with the first prompt, which an agent may have already.
+    has_first: bool,
+}
+
+impl Reader {
+    pub(crate) fn new() -> Self {
+        Self {
+            task: None,
+            history: History::new(),
+            run: 0,
+            entries: Vec::new(),
+            results: None,
+            is_update: false,
+            taken: None,
+            start: None,
+            has_opening: false,
+            by_nook: None,
+            anew_because: None,
+            has_first: false,
+        }
+    }
+
+    pub(crate) fn take(&mut self, recorded: &RecordedEvent) {
+        let waited = self.task.as_ref().is_some_and(waits_for_conflict);
+        let Some(after) = Task::after(self.task.take(), recorded) else {
+            return;
+        };
+        self.history.take(recorded.clone());
+        self.run = after.runs;
+        self.take_event(waited, &after, recorded);
+        self.task = Some(after);
+    }
+
+    /// `waited` is whether the task waited before because the changes that it needs conflict.
+    fn take_event(&mut self, waited: bool, after: &Task, recorded: &RecordedEvent) {
+        let at = recorded.recorded_at;
+        match &recorded.event {
+            Event::StateChanged(change) => self.change_state(waited, after, change, at),
+            Event::CheckResult(result) => {
+                if let Some(results) = &mut self.results {
+                    results.push(result.clone());
+                }
+            }
+            Event::UpdatePrepared(_) => self.is_update = true,
+            Event::CommitsTaken(taken) => self.taken = Some(taken.describe()),
+            Event::AgentPrompted(prompted) => {
+                self.anew_because.clone_from(&prompted.anew_because);
+                let has_opening = self.has_opening || self.history.resumes();
+                // The user or an issue can have written such a heading.
+                let asked = &self.history.asked;
+                let is_of_nook = |heading| !asked.iter().any(|part| part.text.contains(heading));
+                let has = |heading| {
+                    has_opening && is_of_nook(heading) && has_part(&prompted.prompt, heading)
+                };
+                self.by_nook = Some(ByNook {
+                    has_logs: has(GATES),
+                    has_rejection: has(REJECTED),
+                    of_fix: self.history.fixes().then(|| prompted.prompt.clone()),
+                });
+            }
+            Event::AgentStarted(_) => {
+                if let Some(asks) = self.anew_because.take() {
+                    let reason = without_question(&asks).to_owned();
+                    self.add_start(at, (What::BeganAnew, Some(By::Nook), Some(reason)));
+                }
+                self.tell();
+            }
+            Event::ConversationLeft(_) => self.tell(),
+            Event::Rescheduled(_) => self.change_agent(),
+            Event::StartFailed(failed) => {
+                self.add(
+                    at,
+                    (What::NoStart, Some(By::Nook), Some(failed.detail.clone())),
+                );
+            }
+            Event::ResumeDeclined(_) => self.add(at, by_you(What::NoResume, None)),
+            // What is left of the conflict is recorded before the commit.
+            Event::CommitRecorded(_) if self.history.solves() => self.add(at, came_of_it(after)),
+            // The change of the state after these events says what came of them.
+            Event::CommitRecorded(_)
+            | Event::DiffSummaryRecorded(_)
+            | Event::ProcessGroupStarted(_)
+            | Event::WorktreePrepared(_)
+            | Event::RefsChanged(_)
+            | Event::NoteLeft(_)
+            | Event::ChecksPlanned(_)
+            | Event::CheckStarted(_)
+            | Event::CheckWaiting(_)
+            | Event::SignalsFound(_)
+            | Event::ConfigRecorded(_)
+            | Event::RiskJudged(_)
+            | Event::WorktreeCreated(_)
+            | Event::PullRequestRecorded(_)
+            | Event::PullRequestObserved(_)
+            | Event::PullRequestUnreachable(_)
+            | Event::PushFailed(_)
+            | Event::IssueOpened(_)
+            | Event::ProcessesLeft(_)
+            | Event::AgentExtended(_)
+            | Event::IssueChanged(_)
+            | Event::IssueUpdated(_)
+            | Event::BlockersChanged(_)
+            | Event::PriorityChanged(_)
+            | Event::OperationRefused(_)
+            | Event::SessionReported(_)
+            | Event::AgentUnheard(_)
+            | Event::StartConflicted(_)
+            | Event::StartFound(_)
+            | Event::ChangesTaken(_)
+            | Event::UpdateConflicted(_)
+            | Event::AccountTaken(_)
+            | Event::TaskCreated(_)
+            | Event::PromptAdded(_)
+            | Event::PromptChanged(_)
+            | Event::BranchLeft(_)
+            | Event::CommitsFound(_) => {}
+        }
+    }
+
+    /// Takes in an event that cannot be read because of `why`. What its `kind` alone says still
+    /// counts.
+    pub(crate) fn miss(&mut self, kind: &str, at: SystemTime, why: &str) {
+        if { self.task.as_ref() }.is_some_and(|task| task.state == TaskState::Running) {
+            // The event can say that the agent did not get this text.
+            self.by_nook = None;
+            self.tell();
+        }
+        let Some(task) = &mut self.task else {
+            return;
+        };
+        let reason = if task.miss(kind, why.to_owned()) {
+            // The event may have been the end of the last run, and the start of the next.
+            (self.results, self.start) = (None, None);
+            format!("the reason is not known: {why}")
+        } else {
+            match kind {
+                "check_result" => self.results = None,
+                "update_prepared" => self.is_update = true,
+                _ => {}
+            }
+            format!("{kind}: {why}")
+        };
+        self.add(at, (What::Unreadable, None, Some(reason)));
+    }
+
+    pub(crate) fn finish(mut self) -> Timeline {
+        let stops = { self.entries.iter() }.filter(|entry| entry.what.is_stop());
+        let stops = u32::try_from(stops.count()).unwrap_or(u32::MAX);
+        let left_out = self.entries.len().saturating_sub(MOST);
+        Timeline {
+            stops,
+            left_out,
+            entries: self.entries.split_off(left_out),
+        }
+    }
+
+    fn change_state(&mut self, waited: bool, after: &Task, change: &StateChanged, at: SystemTime) {
+        if change.from == TaskState::Running {
+            self.tell();
+        }
+        let (is_update, taken) = (mem::take(&mut self.is_update), self.taken.take());
+        if change.starts_run() {
+            self.begin_run(change);
+            self.add_start(at, began(change, after, is_update, taken));
+        } else if let Some(said) = self.came_to(waited, after, change) {
+            self.add(at, said);
+        }
+        if change.to == TaskState::Verifying {
+            self.results = Some(Vec::new());
+        }
+    }
+
+    fn came_to(&self, waited: bool, after: &Task, change: &StateChanged) -> Option<Said> {
+        let recorded = Some(change.reason.clone());
+        if change.conversation_gone {
+            return Some((What::Stopped, None, recorded));
+        }
+        if change.goes_back() {
+            // The recorded reason is that of the earlier stop then, unless the agent did not start.
+            let is_earlier =
+                change.back_from.is_some() && change.unused != Some(Unused::NotStarted);
+            let reason = if !is_earlier {
+                recorded
+            } else if change.from == TaskState::Running {
+                Some("nothing changed".to_owned())
+            } else {
+                Some(GIVEN_BACK.to_owned())
+            };
+            return Some((What::AsBefore, None, reason));
+        }
+        Some(match change.to {
+            TaskState::Waiting if change.from == TaskState::Preparing => {
+                (What::Waits, None, recorded)
+            }
+            TaskState::Queued if waited => (What::WentOn, None, recorded),
+            TaskState::Verifying if change.from == TaskState::Verifying => {
+                (What::Rechecked, Some(By::Nook), recorded)
+            }
+            // The checks run although the agent did not start.
+            TaskState::Verifying if change.unused == Some(Unused::NotStarted) => {
+                (What::NoStart, None, recorded)
+            }
+            TaskState::Waiting
+            | TaskState::Queued
+            | TaskState::Preparing
+            | TaskState::Running
+            | TaskState::Verifying => return None,
+            TaskState::Merged => (What::Merged, None, recorded),
+            TaskState::Dropped => (What::Dropped, None, recorded),
+            TaskState::Cleaned => (What::Cleaned, None, recorded),
+            TaskState::Passed | TaskState::Failed | TaskState::NeedsReview | TaskState::Error => {
+                self.ended(after, change)
+            }
+        })
+    }
+
+    /// Also what a person decided about the task.
+    fn ended(&self, after: &Task, change: &StateChanged) -> Said {
+        if let Some(decision) = &change.decision {
+            return match &decision.verdict {
+                Verdict::Approved { reason } => by_you(What::Approved, reason.clone()),
+                Verdict::Rejected { reason } => by_you(What::Rejected, Some(reason.clone())),
+            };
+        }
+        let results = self.results.as_deref();
+        if change.to == TaskState::Error {
+            // The next gate can still run when the user stops the task. Before the gates of a run,
+            // the results are those of an earlier one.
+            let is_stopped = change.interrupted && change.from == TaskState::Verifying;
+            let failed = results.filter(|_| is_stopped).and_then(failed_gates);
+            stopped(after, change, failed)
+        } else if change.to == TaskState::Failed {
+            stopped(after, change, results.and_then(failed_gates))
+        } else if change.to == TaskState::Passed || results.is_some_and(all_passed) {
+            (What::GatesPassed, None, None)
+        } else {
+            (What::ToReview, None, Some(change.reason.clone()))
+        }
+    }
+
+    /// `change` starts a run.
+    fn begin_run(&mut self, change: &StateChanged) {
+        (self.by_nook, self.anew_because) = (None, None);
+        self.has_opening = change.is_by_nook() || change.starts_conversation();
+        // A conversation has the last text again, without a word of the user.
+        let retry = { change.retry.as_ref() }.filter(|_| !change.starts_conversation());
+        let asked = retry.and_then(|retry| retry.prompt.as_deref());
+        self.has_first = asked == self.history.first_prompt();
+    }
+
+    fn tell(&mut self) {
+        let told = self.told();
+        if let Some(entry) = self.last_start() {
+            entry.told = told;
+        }
+    }
+
+    /// What is new for the agent of the last start, or the first prompt.
+    fn told(&self) -> Option<String> {
+        let (got, by_nook) = (self.history.undelivered.got()?, self.by_nook.as_ref()?);
+        let failed = self.results.as_ref().map(|results| {
+            let failed = results.iter();
+            let failed = failed.filter(|result| result.outcome != CheckOutcome::Passed);
+            failed.count()
+        });
+        let logs = match failed {
+            Some(0) => None,
+            Some(1) => Some("the log of the gate".to_owned()),
+            Some(count) => Some(format!("the logs of {count} gates")),
+            // Not every result can be read.
+            None => Some("the logs of the gates".to_owned()),
+        };
+        let logs = logs.filter(|_| by_nook.has_logs);
+        let rejected = { by_nook.has_rejection }.then(|| "why you rejected it".to_owned());
+        let first = self.history.first_prompt();
+        let again = first.filter(|first| self.has_first && got.iter().all(|text| text != first));
+        // Nook leaves out the end of the last line.
+        let is_in = |text: &&str| {
+            let of_fix = by_nook.of_fix.as_ref();
+            of_fix.is_none_or(|all| all.contains(text.trim_end()))
+        };
+        let got = got.iter().map(String::as_str).filter(is_in);
+        let texts = got.chain(again).map(|text| {
+            if Some(text) == first {
+                "the first prompt".to_owned()
+            } else {
+                text.to_owned()
+            }
+        });
+        let parts: Vec<_> = { logs.into_iter() }.chain(rejected).chain(texts).collect();
+        (!parts.is_empty()).then(|| short(&parts.join("; "), TOLD))
+    }
+
+    fn last_start(&mut self) -> Option<&mut Entry> {
+        self.entries.get_mut(self.start?)
+    }
+
+    /// Another agent cannot go on in the conversation.
+    fn change_agent(&mut self) {
+        let goes_on = self.history.resumes();
+        if let Some(entry) = self.last_start()
+            && entry.what == What::WentOn
+            && !goes_on
+        {
+            entry.what = What::Retried;
+            if entry.by == Some(By::Nook) {
+                entry.reason = Some(OVER_BUT_ANEW.to_owned());
+            }
+        }
+    }
+
+    fn add_start(&mut self, at: SystemTime, said: Said) {
+        self.start = Some(self.entries.len());
+        self.add(at, said);
+    }
+
+    fn add(&mut self, at: SystemTime, (what, by, reason): Said) {
+        self.entries.push(Entry {
+            at,
+            run: self.run,
+            what,
+            by,
+            reason: reason.map(|reason| short(&reason, REASON)),
+            told: None,
+        });
+    }
+}
+
+/// `text` on one line without escape sequences, with `…` in place of what is after `most`
+/// characters.
+fn short(text: &str, most: usize) -> String {
+    let words = plain(text);
+    let mut line = words.split_whitespace().collect::<Vec<_>>().join(" ");
+    cut(&mut line, most);
+    line
+}
+
+fn by_you(what: What, detail: Option<String>) -> Said {
+    let reason = detail.map_or_else(|| "by you".to_owned(), |detail| format!("by you: {detail}"));
+    (what, Some(By::User), Some(reason))
+}
+
+fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<String>) -> Said {
+    let recorded = Some(change.reason.clone());
+    if change.auto_retry {
+        let mut reason = "by itself".to_owned();
+        if let Some(report) = after.retries.report() {
+            let all = report.had.saturating_add(report.left);
+            reason = format!("{reason}, {} of {all}", report.had);
+        }
+        return (What::Retried, Some(By::Nook), Some(reason));
+    }
+    if change.asks_to_solve() {
+        return (What::Fixing, Some(By::Nook), recorded);
+    }
+    let goes_on = if change.resumes {
+        What::WentOn
+    } else {
+        What::Retried
+    };
+    if change.limit_step == Some(LimitStep::Over) {
+        let reason = if change.resumes {
+            "the limit is over"
+        } else {
+            OVER_BUT_ANEW
+        };
+        return (goes_on, Some(By::Nook), Some(reason.to_owned()));
+    }
+    if is_update {
+        return (What::Updated, None, recorded);
+    }
+    if change.starts_conversation() {
+        return by_you(What::Talked, None);
+    }
+    if change.to == TaskState::Verifying {
+        let gates = change.more_time.iter();
+        let gates = gates.map(|gate| format!("{} {}", gate.name, limit::show(gate.timeout)));
+        let gates = joined(gates).map(|gates| format!("more time for {gates}"));
+        return by_you(What::Rechecked, joined(taken.into_iter().chain(gates)));
+    }
+    let faults = change.retry.iter().flat_map(|retry| &retry.fix);
+    match joined(faults.map(ToString::to_string)) {
+        None => by_you(goes_on, None),
+        faults => by_you(What::Fixing, faults),
+    }
+}
+
+/// What came of it that Nook asked the agent to solve a conflict with the base branch.
+fn came_of_it(task: &Task) -> Said {
+    match task.base_conflict() {
+        None => (What::Solved, None, None),
+        Some(conflict) => {
+            // Until the gates end, the reason of the task is how its agent did.
+            let reason = format!("{}: {}", task.reason, conflict.describe());
+            (What::NotSolved, None, Some(reason))
+        }
+    }
+}
+
+fn waits_for_conflict(task: &Task) -> bool {
+    { task.turn.as_ref() }.is_some_and(|turn| turn.conflict.is_some())
+}
+
+fn all_passed(results: &[CheckResult]) -> bool {
+    !results.is_empty() && { results.iter() }.all(|it| it.outcome == CheckOutcome::Passed)
+}
+
+/// The gates look like `test: exit code 101`. `None` if no result says so.
+fn failed_gates(results: &[CheckResult]) -> Option<String> {
+    let failed = { results.iter() }
+        .filter(|it| it.on_fail == OnFail::Fail && it.outcome != CheckOutcome::Passed);
+    joined(failed.map(|it| {
+        let exited = || match it.exit_code {
+            Some(code) => format!("exit code {code}"),
+            None => "ended by a signal".to_owned(),
+        };
+        let how = it.did_not_finish().unwrap_or_else(exited);
+        format!("{}: {how}", it.name)
+    }))
+}
+
+fn joined(parts: impl Iterator<Item = String>) -> Option<String> {
+    let parts: Vec<_> = parts.collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,7 +1,9 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use super::{fit, fit_end, fit_row, fold, width, word_rows, wrap, wrap_between_words, wrap_words};
+use super::{
+    fit, fit_end, fit_row, fold, sentence, width, word_rows, wrap, wrap_between_words, wrap_words,
+};
 use crate::fixtures::LANGUAGES;
 
 #[test]
@@ -112,7 +114,6 @@ fn a_sentence_is_wrapped_between_words_and_a_word_that_is_too_wide_is_cut() {
     assert_eq!(wrap_words(&huge, 12, 2), ["word word", "word word…"]);
 }
 
-/// The rows of `text` in `columns` as they are drawn.
 fn drawn(text: &str, columns: usize) -> Vec<String> {
     let rows = word_rows(text, columns);
     rows.iter().map(|row| fit_row(row, columns)).collect()
@@ -129,10 +130,8 @@ fn rows_end_between_words_and_the_space_there_hangs_after_the_row() {
     assert_eq!(word_rows("ab  cd", 3), ["ab  ", "cd"]);
     assert_eq!(drawn("ab  cd", 3), ["ab ", "cd"]);
     assert_eq!(drawn("ab cd", 2), ["ab", "cd"]);
-    // A word that is wider than a row is cut, as in a log.
     assert_eq!(word_rows("abcdefgh ij", 5), ["abcde", "fgh ", "ij"]);
     assert_eq!(word_rows("ab abcdefgh", 5), ["ab ", "abcde", "fgh"]);
-    // The spaces that indent a line stay, and so does the rest of its first word.
     assert_eq!(word_rows("  a bc", 4), ["  a ", "bc"]);
     assert_eq!(word_rows("    indented", 6), ["    in", "dented"]);
     assert_eq!(word_rows("ab   ", 2), ["ab"]);
@@ -141,7 +140,6 @@ fn rows_end_between_words_and_the_space_there_hangs_after_the_row() {
     assert_eq!(word_rows("abc", 0), Vec::<String>::new());
     assert_eq!(word_rows("検", 1), ["検"]);
     assert_eq!(drawn("検 a", 1), ["", "a"]);
-    // A wide space that does not fit hangs as well, and no word follows it there.
     assert_eq!(word_rows("abcd\u{3000}e", 5), ["abcd\u{3000}", "e"]);
     assert_eq!(word_rows("abcd\u{3000}e", 7), ["abcd\u{3000}e"]);
 }
@@ -165,7 +163,6 @@ fn a_word_with_wide_clusters_of_narrow_letters_is_kept_whole() {
     }
     assert_eq!(word_rows("नए क्रम में", 5), ["नए ", "क्रम में"]);
     assert_eq!(word_rows("और फ़िल्टर जोड़ें", 7), ["और ", "फ़िल्टर ", "जोड़ें"]);
-    // Like any other word, one that is wider than a row is cut.
     assert_eq!(word_rows("फ़िल्टर", 4), ["फ़िल्ट", "र"]);
     // A flag is made of narrow characters, too, but not of letters.
     assert_eq!(word_rows("🇯🇵ab", 3), ["🇯🇵", "ab"]);
@@ -176,7 +173,6 @@ fn a_korean_word_is_kept_whole_although_its_syllables_are_wide() {
     assert_eq!(word_rows("검색 결과를", 10), ["검색 ", "결과를"]);
     assert_eq!(word_rows("검색 결과를", 11), ["검색 결과를"]);
     assert_eq!(word_rows("새 PR을", 6), ["새 ", "PR을"]);
-    // Like any other word, one that is wider than a row is cut.
     assert_eq!(word_rows("추가합니다", 6), ["추가합", "니다"]);
     // The first and the last wide letter of each block of Hangul.
     for letter in [
@@ -187,14 +183,12 @@ fn a_korean_word_is_kept_whole_although_its_syllables_are_wide() {
         let word = format!("a{letter}");
         assert_eq!(word_rows(&format!("b {word}"), 4), ["b ", &word]);
     }
-    // Chinese characters in the same text are broken as in Chinese.
     assert_eq!(word_rows("가나 漢字", 7), ["가나 漢", "字"]);
 }
 
 #[test]
 fn half_width_katakana_is_broken_at_a_letter_with_a_sound_mark() {
     assert_eq!(word_rows("ﾍﾟｰｼﾞとﾀﾞｯｼｭ", 9), ["ﾍﾟｰｼﾞとﾀﾞ", "ｯｼｭ"]);
-    // The first and the last letter.
     assert_eq!(word_rows("abｦﾞ", 3), ["ab", "ｦﾞ"]);
     assert_eq!(word_rows("abﾝﾞ", 3), ["ab", "ﾝﾞ"]);
 }
@@ -290,7 +284,6 @@ fn text_of_every_language_is_cut_and_wrapped_between_clusters() {
             let kept: Vec<&str> = fitted.trim_end_matches('…').graphemes(true).collect();
             assert!(clusters.starts_with(&kept), "{language} in {columns}");
         }
-        // No cluster of the texts is wider than 3 columns.
         for columns in 3..=40 {
             let lines = wrap(text, columns, 100);
             let wrapped: Vec<&str> = lines.iter().flat_map(|line| line.graphemes(true)).collect();
@@ -318,4 +311,30 @@ fn forms_of_a_word_that_a_person_takes_for_the_same_fold_to_the_same() {
         assert_eq!(fold(one), fold(other), "{one} {other}");
     }
     assert_ne!(fold("ガード"), fold("カード"));
+}
+
+#[test]
+fn a_sentence_begins_with_a_capital_letter_unless_its_first_word_is_a_name() {
+    let said = [
+        ("waits for a slot", "Waits for a slot"),
+        ("it isn't there", "It isn't there"),
+        ("today, or later", "Today, or later"),
+        ("don't", "Don't"),
+        ("Approve", "Approve"),
+        ("✓ ready to merge", "✓ Ready to merge"),
+        ("6 need you", "6 need you"),
+        ("test: exit code 1", "test: exit code 1"),
+        ("refs/heads/x moved", "refs/heads/x moved"),
+        ("\"mutants\" failed", "\"mutants\" failed"),
+        ("config.toml changed", "config.toml changed"),
+        ("docs/spec/auth.md", "docs/spec/auth.md"),
+        ("`git` is missing", "`git` is missing"),
+        ("nook looks for it", "nook looks for it"),
+        ("nook's own agent", "nook's own agent"),
+        ("検索", "検索"),
+        ("", ""),
+    ];
+    for (text, expected) in said {
+        assert_eq!(sentence(text), expected);
+    }
 }

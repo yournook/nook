@@ -1,29 +1,27 @@
-//! The keys that a person can change, as they are in use: what each does, and how a text names it.
-//! Which there are is said by the table of the [core](KeyAction).
+//! The keys that a person can change, as they are in use. Which there are is said by the table of
+//! the [core](KeyAction).
 
-use nook_core::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
+use crate::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
+
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 #[cfg(test)]
-use nook_core::ui_settings::Sequence;
+use crate::ui_settings::Sequence;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, LeaveKey};
 use crate::field::Field;
 use crate::form::Purpose;
 use crate::input::Top;
-use crate::kept::KeptView;
-use crate::then::of_key;
 
 /// How many cards `half_down` and `half_up` move.
 const CARDS: isize = 3;
 
-/// What a click or an entry of the list of keys does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Press {
-    /// The same as this key, which cannot be changed.
+    /// This key cannot be changed.
     Key(KeyEvent),
-    /// This, also if it has no key.
+    /// Also if it has no key.
     Do(KeyAction),
 }
 
@@ -74,12 +72,12 @@ pub(crate) fn named(event: KeyEvent) -> Option<Key> {
     })
 }
 
-/// Whether `event` is a key of `action`, and not only the first of two.
+/// `false` if the key is only the first of two.
 pub(crate) fn has(keys: &Keys, action: KeyAction, event: KeyEvent) -> bool {
     named(event).is_some_and(|key| keys.of(action).contains(&key.into()))
 }
 
-/// What does `action` after `:`, if that can be typed.
+/// What to type after `:`.
 fn command(action: KeyAction) -> Option<&'static str> {
     match action {
         KeyAction::Help => Some("help"),
@@ -87,7 +85,6 @@ fn command(action: KeyAction) -> Option<&'static str> {
         KeyAction::New => Some("new"),
         KeyAction::Talk | KeyAction::TalkToTask => Some("talk"),
         KeyAction::IssueFromNote => Some("issue"),
-        KeyAction::Behind => Some("behind"),
         KeyAction::Recheck => Some(Action::Recheck.name()),
         _ => {
             let mut all = Action::ALL.into_iter();
@@ -96,7 +93,6 @@ fn command(action: KeyAction) -> Option<&'static str> {
     }
 }
 
-/// The first key of `action`, for a button. Empty if it has none.
 pub(crate) fn label(keys: &Keys, action: KeyAction) -> String {
     let key = keys.of(action).first();
     let key = key.map_or_else(String::new, ToString::to_string);
@@ -107,7 +103,7 @@ pub(crate) fn label(keys: &Keys, action: KeyAction) -> String {
     key
 }
 
-/// The [`label`] of `action` in a conversation, where the user stops typing first if they are.
+/// For a conversation, where the user stops typing first if they are.
 pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> String {
     match label(keys, action) {
         key if is_typing && !key.is_empty() => format!("ctrl+g {key}"),
@@ -115,7 +111,7 @@ pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> S
     }
 }
 
-/// The [`label`] of `action` for a text that has to say something: without a key, what else does it.
+/// For a text that has to say something: without a key, it is what else does the `action`.
 pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     let key = label(keys, action);
     // `:talk` is about the agent of a task.
@@ -133,7 +129,7 @@ pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     }
 }
 
-/// The keys of two actions that belong together, such as `ctrl+j/k`.
+/// For two actions that belong together, such as `ctrl+j/k`.
 pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     let [first, second] = [first, second].map(|action| name(keys, action));
     let is_two = first.contains(' ') || second.contains(' ');
@@ -144,8 +140,7 @@ pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
     }
 }
 
-/// Which keys do `action` of the list of projects from the board, as the beginning of a sentence
-/// that says what it `does`.
+/// From the board, as the beginning of a sentence that says what `action` `does`.
 pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String {
     let key = name(&keys.on(Window::Projects), action);
     match label(&keys.on(Window::Board), KeyAction::Projects) {
@@ -154,7 +149,6 @@ pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String 
     }
 }
 
-/// The key that goes on in an open conversation, which two actions do there.
 pub(crate) fn goes_on(keys: &Keys) -> String {
     match label(keys, KeyAction::Talk) {
         key if key.is_empty() => name(keys, KeyAction::Open),
@@ -162,7 +156,7 @@ pub(crate) fn goes_on(keys: &Keys) -> String {
     }
 }
 
-/// What the keys of two actions that only move do, for the last row. Empty if one has no key.
+/// For the last row. Empty if one of the actions has no key.
 pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
     match both.map(|action| keys.of(action).first()) {
         [Some(first), Some(second)] => format!("{first} {second} {does}"),
@@ -170,11 +164,10 @@ pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
     }
 }
 
-/// What the keys that only move do, with the one that finds after them if it has one.
 pub(crate) fn with_find(keys: &Keys, moves: &[String]) -> String {
     let find = match label(keys, KeyAction::Find) {
         key if key.is_empty() => key,
-        key => format!("{key} find"),
+        key => format!("{key} Find"),
     };
     let mut all = moves.to_vec();
     all.push(find);
@@ -205,7 +198,6 @@ pub(crate) fn fill(keys: &Keys, text: &str) -> String {
 }
 
 impl App {
-    /// What is in front, below a dialog or a field if one is open.
     pub(crate) fn in_front(&self) -> Screen {
         match &self.talk {
             _ if self.lead.is_some() => Screen::Lead,
@@ -218,7 +210,6 @@ impl App {
         }
     }
 
-    /// The screen that has the keys, if none of a dialog or a field is above it.
     pub(crate) fn screen(&self) -> Option<Screen> {
         let has_keys = matches!(
             self.top(),
@@ -227,31 +218,29 @@ impl App {
         has_keys.then(|| self.in_front())
     }
 
-    /// The keys in use where the user is.
     pub(crate) fn keys(&self) -> Keys {
         self.settings.keys().on(self.in_front().window())
     }
 
-    /// What the key `event` alone does here, if that is something that can have another key.
+    /// `None` if what the key does cannot have another key.
     pub(crate) fn action_of(&self, event: KeyEvent) -> Option<KeyAction> {
         let (key, screen) = (named(event)?, self.screen()?);
         if self.types_to_the_lead() {
             // Only a click comes here then, on a button for a key of the lead.
             return None;
         }
-        let searches = self.searches_on(screen);
+        let searches = self.searches();
         let does = |screen| self.settings.keys().action(screen, key, searches);
-        let action = match screen {
+        match screen {
             // While an agent works, one about the result says why nothing can be decided yet.
             Screen::Talk => does(screen).or_else(|| does(Screen::Ended)),
             _ => does(screen),
-        }?;
-        self.counts_on(screen, action).then_some(action)
+        }
     }
 
     /// What can follow the key `first` on `screen`, each with what it does then.
     pub(crate) fn after(&self, screen: Screen, first: Key) -> Vec<(Key, KeyAction)> {
-        let (keys, searches) = (self.settings.keys(), self.searches_on(screen));
+        let (keys, searches) = (self.settings.keys(), self.searches());
         let mut all = keys.after(screen, first, searches);
         // The same as for one key. What `first` does alone while the agent works comes before.
         if screen == Screen::Talk
@@ -260,29 +249,16 @@ impl App {
         {
             all = keys.after(Screen::Ended, first, searches);
         }
-        all.retain(|(_, action)| self.counts_on(screen, *action));
         all
     }
 
-    /// The conversation that is read, if `screen` shows it.
-    fn kept_on(&self, screen: Screen) -> Option<&KeptView> {
-        self.kept().filter(|_| screen == Screen::Closed)
-    }
-
-    fn searches_on(&self, screen: Screen) -> bool {
-        match (self.kept_on(screen), &self.details) {
-            (Some(view), _) => view.search.is_some(),
-            (None, Some(details)) => details.search.is_some(),
-            (None, None) => self.search.is_some(),
+    fn searches(&self) -> bool {
+        match &self.details {
+            Some(details) => details.search.is_some(),
+            None => self.search.is_some(),
         }
     }
 
-    fn counts_on(&self, screen: Screen, action: KeyAction) -> bool {
-        let kept = self.kept_on(screen);
-        kept.is_none_or(|view| Self::works_in_kept(view, action))
-    }
-
-    /// Does what was clicked or chosen in the list of keys.
     pub(crate) fn press(&mut self, press: Press) {
         match press {
             Press::Key(key) => self.key(key),
@@ -295,7 +271,6 @@ impl App {
         }
     }
 
-    /// Does `action` on the screen that has the keys.
     pub(crate) fn perform(&mut self, action: KeyAction) {
         let is_done = match self.in_front() {
             Screen::Board => false,
@@ -354,14 +329,12 @@ impl App {
             KeyAction::Talk if self.top() == Top::Board => self.ask_who_to_talk_to(),
             KeyAction::Talk | KeyAction::Fix if self.talk_takes(action) => {}
             KeyAction::Talk => self.talk_to_current(),
-            KeyAction::TalkToTask | KeyAction::TalkToProject | KeyAction::TalkToGroup => {
+            KeyAction::TalkToTask | KeyAction::TalkToProject => {
                 self.talk_to(self.who_is_there(), action);
             }
             KeyAction::Asked => self.show_asked(),
             KeyAction::Page => self.open_page(),
-            KeyAction::Number => self.show_current_number(),
             KeyAction::IssueFromNote => self.offer_issue_from_chosen_note(),
-            KeyAction::Behind => self.show_behind(),
             KeyAction::Approve
             | KeyAction::Reject
             | KeyAction::Stop
@@ -378,8 +351,7 @@ impl App {
             | KeyAction::Drop => {
                 let live = &self.spaces.shown().live;
                 let overview = self.current().and_then(|id| live.task(id));
-                let needs_you = overview.and_then(|it| self.needs_you(it));
-                if let Some(action) = of_key(action, overview, needs_you) {
+                if let Some(action) = Action::of_key(action, overview) {
                     self.act(action, "");
                 }
             }
@@ -393,14 +365,12 @@ impl App {
             | KeyAction::AddProject
             | KeyAction::EditProject
             | KeyAction::StopProject
-            | KeyAction::AllowRetries
             | KeyAction::Fold
             | KeyAction::RemoveProject => {}
         }
     }
 }
 
-/// What a terminal sends for `key`.
 #[cfg(test)]
 pub(crate) fn event_of(key: Key) -> KeyEvent {
     let code = match key.code {
@@ -428,26 +398,25 @@ pub(crate) fn event_of(key: Key) -> KeyEvent {
     KeyEvent::new(code, modifiers)
 }
 
-/// What a terminal sends for one key or two.
 #[cfg(test)]
 pub(crate) fn events_of(keys: Sequence) -> Vec<KeyEvent> {
     let all = std::iter::once(keys.first).chain(keys.then);
     all.map(event_of).collect()
 }
 
-/// The default key of `action`, or the second one of two.
 #[cfg(test)]
 pub(crate) fn default_of(action: KeyAction) -> KeyEvent {
-    *events_of(Keys::default().of(action)[0]).last().unwrap()
+    // Tests ask for it thousands of times.
+    static KEYS: std::sync::LazyLock<Keys> = std::sync::LazyLock::new(Keys::default);
+    *events_of(KEYS.of(action)[0]).last().unwrap()
 }
 
-/// The default key of something that is done to a task.
 #[cfg(test)]
 pub(crate) fn letter(action: Action) -> char {
     default_of(action.key()).code.as_char().unwrap()
 }
 
-/// What is pressed for the same as `press`, with the default keys.
+/// With the default keys.
 #[cfg(test)]
 pub(crate) fn pressed(press: Press) -> KeyEvent {
     match press {
@@ -456,7 +425,6 @@ pub(crate) fn pressed(press: Press) -> KeyEvent {
     }
 }
 
-/// The action with `default` as its key, for a test that presses it on any screen.
 #[cfg(test)]
 pub(crate) fn action_with(default: char) -> KeyAction {
     let key = KeyEvent::from(KeyCode::Char(default));

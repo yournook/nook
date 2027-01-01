@@ -1,0 +1,76 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ ┏━ 4 of 6  Delete accounts never confirmed ━━━━━━━━━━━ Task 12 · 2h ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ ? PR                                           ┃
+ ┃ ? Undecided  PR #40 was taken out of the merge queue: fai…  tab Next task  ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked  from GitHub                                                       │┃
+ ┃│   #47 Delete accounts that were never confirmed                   claude │┃
+ ┃│ Look at  ━━  1 of 1                                                      │┃
+ ┃│ ▸ GitHub took it out of the merge queue  failed checks                   │┃
+ ┃│   Pull request #40                                                       │┃
+ ┃│ Gates                                                                    │┃
+ ┃│   ✓ test                                                            2.3s │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 8 more ─╯┃
+ ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│ GitHub took it out of the merge queue: failed checks                     │┃
+ ┃│ Delete accounts never confirmed                                          │┃
+ ┃│ Taken out of the merge queue, nook/12 into main, 1 commit                │┃
+ ┃│ Closes issue #47                                                         │┃
+ ┃│                                                                          │┃
+ ┃╰─ All looked at  Then  m Merge ──────────────────────────────── 1-4 of 9 ─╯┃
+ ┃                                                                            ┃
+ ┃  Then  m Merge   space More   q Close   tab Next   i Talk   t Resume       ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   m Merge   i Talk…   n New
+--- looks
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.uu.v.vv.v..vvvvvv.vvvvvvvv.vvvvv.vvvvvvvvv.uuuuuuuuuuu.gggg.gg.g.gg.uszsustsuu.
+.u.i.iiiii.l.i.iiiii.l.g.ggg.l.v.vv...........................................u.
+.uqxqxxxxxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqszzzsssssssssssqu.
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+nuu.eeeee..eeee.eeeeee.......................................................uun
+.uu...................................................................gggggg.uu.
+.uu.vvvv.vv..uu..g.gg.g......................................................uu.
+.uusyszzzzzzszzzzszzszzzszzszzzszzzzzszzzzzsshhhhhhshhhhhhsssssssssssssssssssuu.
+.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
+.uu.eeeee....................................................................uu.
+.uu...j.................................................................gggg.uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.g.g.gggg.uuu.
+.ull.eeee.eeeeeee.eee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllu.
+.ulpwwwwwwpwwwwpwwpwwwpwwpwwwpwwwwwpwwwwwwpwwwwwwpwwwwwwppppppppppppppppppppplu.
+.ul..........................................................................lu.
+.ul.uuuuu.uuu.uu.uuu.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuuu.u.uuuuuu................lu.
+.ul..........................................................................lu.
+.ul..........................................................................lu.
+.ull.ggg.gggggg.gg..ffff..v.......llllllllllllllllllllllllllllllll.ggg.gg.g.llu.
+.u............................................................................u.
+.uqqrrrrqqxqqqqqqqqszzzzzssssssqszsssssssqszzzssssssqszssssssqszssssssssqqqqqqu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green bold
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u yellow
+v yellow bold
+w yellow on note bold
+x yellow on panel bold
+y yellow on surface
+z yellow on surface bold

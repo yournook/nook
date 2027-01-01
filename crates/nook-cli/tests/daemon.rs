@@ -1,5 +1,4 @@
-//! Tests of `nook daemon run`: the single-instance lock, shutdown, and the
-//! socket protocol.
+//! The single-instance lock, shutdown, and the socket protocol.
 
 mod common;
 
@@ -11,25 +10,24 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 
 use common::{LONG, assert_lock_is_held, error_code};
-use nook_core::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
+use nook_core::service::protocol::{
+    ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response,
+};
 use nook_test_support::{TempHome, wait_until};
 use rustix::process::{Pid, Signal, kill_process};
 
-/// A `nook daemon run` process that is killed when the guard is dropped, so a
-/// failing test leaves no daemon behind.
+/// Killed when the guard is dropped, so that a failing test leaves no daemon behind.
 struct Daemon(Child);
 
 impl Daemon {
-    /// Starts a daemon on `home` and waits until it holds the lock.
     fn start(home: &TempHome) -> Self {
         let mut daemon = Self(home.start_daemon(env!("CARGO_BIN_EXE_nook")));
         daemon.wait_until_ready(home);
         daemon
     }
 
-    /// The daemon writes its process ID to the lock file once it holds the
-    /// lock. The test does not probe the lock with `try_lock` to learn that,
-    /// because a probe that succeeds would take the lock from the daemon.
+    /// The test does not probe the lock with `try_lock`, because a probe that succeeds would take
+    /// the lock from the daemon.
     fn wait_until_ready(&mut self, home: &TempHome) {
         let lock = lock_path(home);
         let pid = self.0.id().to_string();
@@ -42,8 +40,7 @@ impl Daemon {
         });
     }
 
-    /// Connects to the daemon's socket, waiting until it accepts, and returns
-    /// the connection before any handshake.
+    /// Returns the connection before any handshake.
     fn connect(&mut self, home: &TempHome) -> Client {
         let socket = socket_path(home);
         wait_until(LONG, || {
@@ -53,7 +50,6 @@ impl Daemon {
         .into()
     }
 
-    /// Connects and completes the handshake.
     fn connect_and_shake_hands(&mut self, home: &TempHome) -> Client {
         let mut client = self.connect(home);
         client.shake_hands();
@@ -90,8 +86,7 @@ fn mode_of(path: &Path) -> u32 {
         & 0o777
 }
 
-/// A connection to the daemon. Reads time out, so a daemon that does not
-/// answer fails the test instead of hanging it.
+/// Reads time out, so a daemon that does not answer fails the test instead of hanging it.
 struct Client(BufReader<UnixStream>);
 
 impl From<UnixStream> for Client {
@@ -104,7 +99,6 @@ impl From<UnixStream> for Client {
 }
 
 impl Client {
-    /// Sends `line` and a newline.
     fn send(&mut self, line: &[u8]) {
         let stream = self.0.get_mut();
         stream.write_all(line).expect("the line should be sent");

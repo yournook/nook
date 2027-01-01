@@ -1,7 +1,5 @@
-//! Decides whether a command line runs something that is forbidden.
-//!
-//! It prevents mistakes. It is no boundary for security, because a script or a program can
-//! run the same command without being seen here.
+//! This prevents mistakes. It is no boundary for security, because a script or a program can run
+//! the same command without being seen here.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::str::FromStr;
@@ -10,25 +8,19 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Part, Reason, Word, git, take_apart};
 
-/// What an agent must not run: the defaults, and the rules of the user.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rules {
     /// The defaults that the user turned off.
     pub off: Vec<DefaultRule>,
-    /// The rules of the user.
     pub own: Vec<Rule>,
 }
 
-/// A rule of the user.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rule {
-    /// The commands that it forbids.
     pub commands: Vec<CommandPattern>,
-    /// Why they are forbidden.
     pub reason: String,
 }
 
-/// What is forbidden unless the user turns it off.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DefaultRule {
@@ -37,15 +29,14 @@ pub enum DefaultRule {
     Nook,
 }
 
-/// The first words of the commands that a rule forbids, such as `terraform apply`. A `*`
-/// at the end stands for any further words, and means the same as none.
+/// The first words of the commands that a rule forbids, such as `terraform apply`. A `*` at the end
+/// means the same as none.
 ///
 /// It is stored as its text, so one that is valid now must stay valid.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(into = "String", try_from = "String")]
 pub struct CommandPattern(String);
 
-/// Whether a command line may run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     Forbidden(Refusal),
@@ -55,21 +46,19 @@ pub enum Decision {
     },
 }
 
-/// Why a command line must not run. Its text is for the agent that wanted to run it.
+/// Its text is for the agent that wanted to run the command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refusal {
-    /// The part of the line that is forbidden, cut off if it is long.
+    /// Cut off if it is long.
     pub command: String,
     /// The name of the default, or the command as the user wrote it in the rule.
     pub rule: String,
     pub reason: String,
-    /// What the agent does instead.
     pub instead: String,
-    /// How the user gets it done, for an agent whose user asked for it.
+    /// For an agent whose user asked for it.
     pub by_user: String,
 }
 
-/// What a default forbids, and what it says about it.
 struct Builtin {
     name: &'static str,
     commands: &'static [&'static str],
@@ -80,7 +69,6 @@ struct Builtin {
     by_user: &'static str,
 }
 
-/// One command that is forbidden.
 struct Forbidden<'a> {
     rule: &'a str,
     words: Vec<&'a str>,
@@ -90,7 +78,6 @@ struct Forbidden<'a> {
     by_user: &'a str,
 }
 
-/// What a rule says about a part of a command line.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Verdict {
     Allowed,
@@ -113,9 +100,9 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             ],
             reads: &[],
             reason: "It leaves the machine before the checks.",
-            instead: "Do not push. Commit your changes, and Nook pushes this branch after the \
+            instead: "Do not push. Commit your changes, and nook pushes this branch after the \
                       checks passed.",
-            by_user: "When the user ends this conversation with `f`, Nook runs the checks. If it \
+            by_user: "When the user ends this conversation with `f`, nook runs the checks. If it \
                       does not push on its own then, the user can press `p` or run `nook task pr`.",
         },
     ),
@@ -149,14 +136,13 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
             reads: &[
                 &["help"],
                 &["status"],
-                &["project", "history"],
                 &["task", "history"],
                 &["task", "log"],
                 &["task", "diff"],
             ],
             reason: "An agent could approve its own task.",
-            instead: "Use only `nook status`, `nook project history`, `nook task history`, `nook \
-                      task log`, and `nook task diff`. Leave the rest to the user, and say what is to be done.",
+            instead: "Use only `nook status`, `nook task history`, `nook task log`, and `nook task \
+                      diff`. Leave the rest to the user, and say what is to be done.",
             by_user: "The user can do it in the terminal UI, such as `f` to end this conversation \
                       and run the checks and `a` to approve the task, or run the command in \
                       another terminal.",
@@ -166,19 +152,18 @@ const DEFAULTS: &[(DefaultRule, Builtin)] = &[
 
 const LEAVE_IT: &str = "Go on without it, and tell the user what is to be done.";
 const NOTHING_IN_NOOK: &str =
-    "Nook has no action for it, so the user has to run it in another terminal.";
+    "nook has no action for it, so the user has to run it in another terminal.";
 const WRITE_IT_PLAINLY: &str = "It is not clear what this runs. Write it as a plain command of its \
                                 own, without variables, `eval`, or another program around it.";
 
 /// How many aliases of Git are looked up for one line, because they can name each other.
 const LOOKUPS: usize = 100;
 
-/// How many characters of a command a refusal shows.
+/// In characters of a command.
 const SHOWN: usize = 100;
 
 impl Rules {
-    /// Decides about a command line. `aliases` are those of Git, each with its name and
-    /// what `git config alias.<name>` prints.
+    /// The `aliases` are those of Git, each with what `git config alias.<name>` prints.
     #[must_use]
     pub fn check(&self, line: &str, aliases: &BTreeMap<String, String>) -> Decision {
         let forbidden = self.forbidden();
@@ -234,7 +219,6 @@ impl Rules {
         Decision::Allowed { unclear }
     }
 
-    /// Every command that is forbidden, those of the defaults first.
     fn forbidden(&self) -> Vec<Forbidden<'_>> {
         let defaults = DEFAULTS
             .iter()
@@ -264,8 +248,8 @@ impl Rules {
 }
 
 impl Forbidden<'_> {
-    /// What the rule says about a command. The options in front of each of its words do not
-    /// count, as in `terraform -chdir=infra apply`.
+    /// The options in front of each of its words do not count, as in `terraform -chdir=infra
+    /// apply`.
     fn command(&self, words: &[Word]) -> Verdict {
         let (Some((program, rest)), Some((name, expected))) =
             (words.split_first(), self.words.split_first())
@@ -299,7 +283,6 @@ impl Forbidden<'_> {
         }
     }
 
-    /// What the rule says about a part of `line` that cannot be known.
     fn unknown(&self, reason: Reason, text: &str, line: &str) -> Verdict {
         match reason {
             // Only the name of the program counts, not the directory that it is in.
@@ -314,9 +297,9 @@ impl Forbidden<'_> {
         }
     }
 
-    /// Looks for the words of the rule, in their order. One that is only known when the
-    /// command runs, such as `$X`, can stand for all of them but the last.
-    /// `has_unknown` says that there is such a word in front of the others.
+    /// The words of the rule count in their order. One that is only known when the command runs,
+    /// such as `$X`, can stand for all of them but the last. `has_unknown` says that one is in
+    /// front.
     fn named_in<'w>(&self, words: impl Iterator<Item = &'w str>, mut has_unknown: bool) -> Verdict {
         let mut missing = self.words.as_slice();
         for word in words {
@@ -332,9 +315,9 @@ impl Forbidden<'_> {
         Verdict::Unclear
     }
 
-    /// Whether the words after the program say that it only reads. An option in front of
-    /// them that is not known here may take one of them as its value, so then they do not.
-    /// The same goes for an option that asks for help or for the version.
+    /// Asking for help or for the version only reads, too. An option in front of the words that is
+    /// not known here may take one of them as its value, so then they do not say that it only
+    /// reads.
     fn only_reads(&self, words: &[Word]) -> bool {
         let mut names = Vec::new();
         let mut words = words.iter();
@@ -363,8 +346,7 @@ impl Forbidden<'_> {
     }
 }
 
-/// Whether the program, which can have a path, is the one with this name. The case does not
-/// matter, as for [`name_of`](crate::name_of).
+/// The program can have a path. The case does not matter, as for [`name_of`](crate::name_of).
 fn is_called(program: &str, name: &str) -> bool {
     let name = name.strip_prefix("./").unwrap_or(name);
     program
@@ -373,7 +355,6 @@ fn is_called(program: &str, name: &str) -> bool {
         .is_some_and(|path| path.is_empty() || path.ends_with('/'))
 }
 
-/// The words in a script of any language.
 fn words_in(text: &str) -> impl Iterator<Item = &str> {
     text.split(|char: char| char.is_whitespace() || "\"'`\\;|&<>()[]{},=".contains(char))
         .filter(|word| !word.is_empty())
@@ -383,7 +364,6 @@ fn text_of(words: &[Word]) -> String {
     words.iter().map(Word::text).collect::<Vec<_>>().join(" ")
 }
 
-/// The text on one line, and cut off if it is long.
 fn shortened(text: &str) -> String {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     match text.char_indices().nth(SHOWN) {
@@ -401,7 +381,6 @@ impl CommandPattern {
 }
 
 impl FromStr for CommandPattern {
-    /// What is wrong, for people to read.
     type Err = String;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
@@ -409,8 +388,8 @@ impl FromStr for CommandPattern {
         let words = pattern.words();
         let problem = match words.as_slice() {
             [] if text.trim().is_empty() => "must not be empty",
-            // These mean something to the shell. Here they would match only themselves, and
-            // the rule would silently miss the commands that it is meant for.
+            // The rule would match these only as themselves, and silently miss the commands that it
+            // is meant for.
             _ if text.contains(|char| "\"'\\$`;&|<>(){}[]?".contains(char)) => {
                 "must be the plain words of one command, without quotes, variables, \
                  redirections, or patterns"

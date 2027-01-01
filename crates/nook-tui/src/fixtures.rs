@@ -1,34 +1,29 @@
-//! Tasks and screens for the tests. What belongs to one feature is in its module.
+//! What belongs to one feature is in its module.
 
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::clock::{Now, TimeZone};
-use nook_core::commits::TaskCommit;
-use nook_core::config::OnFail;
-use nook_core::event::{
-    AgentExtended, CheckOutcome, CheckResult, DiffSummary, FileChange, IssueChange,
+use nook_protocol::commits::TaskCommit;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{
+    AgentExtended, CheckOutcome, CheckResult, DiffSummary, Event as Recorded, FileChange,
+    IssueChange, RecordedEvent, StateChanged,
 };
-use nook_core::limit_wait::LimitWait;
-use nook_core::project::{DisplayName, Project, ProjectName};
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::queue::{Priority, PrioritySource};
-use nook_core::retry::auto::AutoRetries;
-use nook_core::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
-use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskId, TaskState, Worktrees};
-use nook_core::transition::transitions;
-use ratatui::Terminal;
-use ratatui::backend::TestBackend;
-use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{Event, KeyCode};
-use ratatui::layout::Rect;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::limit_wait::LimitWait;
+use nook_protocol::project::{DisplayName, Project, ProjectName};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::queue::{Priority, PrioritySource};
+use nook_protocol::retry::auto::AutoRetries;
+use nook_protocol::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
+use nook_protocol::subscription::Slots;
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::transition::transitions;
 
 use crate::app::{App, Update};
-use crate::asker::{Answer, Ask, Got, Then};
 use crate::canvas::Canvas;
 use crate::fixtures::answers::Asked;
+pub(crate) use crate::machine::MachineId;
 use crate::parts::{Look, control};
 use crate::reader::{Piece, Read, Results, Source};
 use crate::space::Spaces;
@@ -37,20 +32,23 @@ use crate::theme::{Depth, Scheme, Theme};
 use crate::ui::{Does, Ui};
 use crate::view::draw;
 
-// One line for each feature, sorted by name, and one in `features.rs`.
+use ratatui::Terminal;
+use ratatui::backend::TestBackend;
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
+use unicode_segmentation::UnicodeSegmentation;
+
+// One line for each feature, sorted by name.
 mod accounts;
 mod activity;
 pub(crate) mod answers;
 mod asked;
-mod behind;
-mod below;
 mod by_hand;
 mod closing;
-mod conflicts;
 mod daemon;
 mod design;
 mod dialogs;
-mod disk;
 mod earlier;
 mod fix;
 mod gate;
@@ -58,6 +56,7 @@ mod groups;
 mod history;
 mod input;
 mod issue;
+mod kept_output;
 mod lead;
 mod left;
 mod limit_wait;
@@ -73,13 +72,9 @@ mod prompt;
 mod pull_request;
 mod pulled;
 mod queue;
-mod reach;
 mod relations;
-mod rerun_ci;
 mod resume;
 mod retry;
-mod retry_stop;
-mod review;
 mod room;
 mod schedule;
 mod signals;
@@ -90,10 +85,12 @@ mod usage;
 mod waits;
 
 mod features;
+
+pub(crate) use by_hand::with_new_commits;
 pub(crate) use features::*;
 
-/// Text that is hard to draw, cut, and edit, by the name of its language. Its
-/// clusters are of one or several code points and up to 3 columns wide.
+/// Text that is hard to draw, cut, and edit. Its clusters are of one or several code points and up
+/// to 3 columns wide.
 pub(crate) const LANGUAGES: [(&str, &str); 9] = [
     ("half-width katakana", "ｶﾞｰﾄﾞを直すﾊﾟｰﾄ, ﾍﾟｰｼﾞとﾀﾞｯｼｭ"),
     (
@@ -118,16 +115,57 @@ pub(crate) const LANGUAGES: [(&str, &str); 9] = [
     ("flags", "🇯🇵🇰🇷🇹🇭🇮🇳 from 🇯🇵 to 🇫🇷"),
 ];
 
-/// A prompt that takes two rows in the dialog for a new task.
+/// It takes two rows in the dialog for a new task.
 pub(crate) const LONG_PROMPT: &str = "Show a warning on the billing page when the trial of a \
                                       customer ends in 3 days. Link to docs/billing.md from it.";
 
-/// The time of every drawing in the tests.
+pub(crate) fn beside_the_design(scheme: Scheme, size: (u16, u16), overview: Task) -> App {
+    let (tasks, _) = like_the_design();
+    let mut app = app(scheme, tasks);
+    let task = overview.id;
+    put(&mut app, overview);
+    app.spaces.shown_mut().select(task);
+    app.settle_details();
+    render(&mut app, size.0, size.1);
+    app
+}
+
+pub(crate) fn changed_state(from: TaskState, to: TaskState) -> StateChanged {
+    StateChanged {
+        from,
+        to,
+        reason: "changed".to_owned(),
+        decision: None,
+        retry: None,
+        interrupted: false,
+        resumes: false,
+        or_anew: false,
+        conversation_gone: false,
+        agent_in_doubt: false,
+        back_from: None,
+        more_time: Vec::new(),
+        usage_limit: None,
+        unused: None,
+        failure: None,
+        auto_retry: false,
+        limit_step: None,
+        stopped_by: None,
+    }
+}
+
+pub(crate) fn to_state(task: u64, to: TaskState) -> Update {
+    Update::Message(Response::Event(Box::new(RecordedEvent {
+        seq: 2,
+        task: id(task),
+        recorded_at: UNIX_EPOCH,
+        event: Recorded::StateChanged(changed_state(TaskState::Running, to)),
+    })))
+}
+
 pub(crate) fn now() -> SystemTime {
     UNIX_EPOCH + Duration::from_hours(500_000)
 }
 
-/// The same, for a person in UTC.
 pub(crate) fn here() -> Now<'static> {
     static UTC: TimeZone = TimeZone::UTC;
     Now {
@@ -136,7 +174,6 @@ pub(crate) fn here() -> Now<'static> {
     }
 }
 
-/// A task that has been in its state for `seconds`.
 pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Task {
     Task {
         id: TaskId::new(id).unwrap(),
@@ -149,13 +186,11 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         interactive: false,
         talks: false,
         scope: Vec::new(),
-        reach: None,
         after: Vec::new(),
         held_back_by: Vec::new(),
         blocked_by: Vec::new(),
         earlier: Vec::new(),
         update_conflict: None,
-        taken_in: Vec::new(),
         priority: Priority::Normal,
         priority_from: PrioritySource::Person,
         turn: None,
@@ -172,8 +207,6 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
             TaskState::Failed => Some(false),
             _ => None,
         },
-        is_uncommitted: state == TaskState::Running,
-        was_uncommitted: false,
         commit: match state {
             TaskState::NeedsReview | TaskState::Passed | TaskState::Failed => {
                 Some("c0de".to_owned())
@@ -184,15 +217,11 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_status: None,
         pull_request_unreachable: None,
         push_failed: None,
-        closing: None,
-        dropped_by: None,
-        rule_retries: Box::default(),
+        closed_undecided: false,
         issue: None,
         by_label: false,
-        by_lead: None,
         issue_change: IssueChange::default(),
         given_title: None,
-        from_file: None,
         by_hand: None,
         agent: None,
         note: None,
@@ -204,15 +233,12 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         activity: None,
         no_room: None,
         queue_hold: None,
-        rule_put_off: None,
         stopped_by: None,
         not_closed: None,
-        conflicts: None,
-        worktrees: Worktrees::default(),
     }
 }
 
-/// A project that is registered as `name`, in `/code/<name>`.
+/// Registered in `/code/<name>`.
 pub(crate) fn project(name: &str) -> Project {
     let name: ProjectName = name.parse().unwrap();
     Project {
@@ -222,29 +248,29 @@ pub(crate) fn project(name: &str) -> Project {
     }
 }
 
-/// The spaces of projects with these `names`, the first one shown.
 pub(crate) fn spaces(names: &[&str]) -> Spaces {
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(MachineId::FIRST);
     for name in names {
-        spaces.insert(&project(name), (*name).to_owned());
+        spaces.insert(MachineId::FIRST, &project(name), (*name).to_owned());
     }
     spaces
 }
 
-/// An app that has one project, `app`, and no task and no message yet.
 pub(crate) fn blank_app(scheme: Scheme) -> App {
-    let mut app = App::new(spaces(&["app"]), Theme::new(scheme, Depth::Exact));
-    app.accounts = no_added_account();
+    let mut app = App::new(
+        spaces(&["app"]),
+        machines(),
+        Theme::new(scheme, Depth::Exact),
+    );
+    app.here().accounts = no_added_account();
     app
 }
 
-/// Tells the app what the daemon says about the shown project.
 pub(crate) fn from_daemon(app: &mut App, update: Update) {
     let number = app.spaces.shown().number;
     app.daemon(number, update);
 }
 
-/// An app that has the `tasks`, as after a snapshot.
 pub(crate) fn app(scheme: Scheme, tasks: Vec<Task>) -> App {
     let mut app = blank_app(scheme);
     from_daemon(
@@ -261,7 +287,6 @@ pub(crate) fn app(scheme: Scheme, tasks: Vec<Task>) -> App {
     app
 }
 
-/// Every state, from the transition table.
 pub(crate) fn states() -> Vec<TaskState> {
     let mut all = Vec::new();
     for (from, _, to) in transitions() {
@@ -274,7 +299,6 @@ pub(crate) fn states() -> Vec<TaskState> {
     all
 }
 
-/// Tells the app that a task is now like `overview`.
 pub(crate) fn put(app: &mut App, overview: Task) {
     let mut tasks: Vec<Task> = app.spaces.shown().live.tasks().cloned().collect();
     tasks.retain(|other| other.id != overview.id);
@@ -286,7 +310,6 @@ pub(crate) fn put(app: &mut App, overview: Task) {
     );
 }
 
-/// Draws the app on a screen of `width` and `height`.
 pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
     render_at(app, now(), (width, height))
         .backend()
@@ -294,7 +317,7 @@ pub(crate) fn render(app: &mut App, width: u16, height: u16) -> Buffer {
         .clone()
 }
 
-/// Draws a part of a screen. Returns the places that it notes.
+/// Returns the places that the part notes.
 pub(crate) fn draw_in(
     buffer: &mut Buffer,
     look: Look,
@@ -309,7 +332,7 @@ pub(crate) fn draw_in(
     hits
 }
 
-/// Draws the app as it is at the time `now`. The backend also has the cursor.
+/// The backend also has the cursor.
 pub(crate) fn render_at(
     app: &mut App,
     now: SystemTime,
@@ -322,7 +345,7 @@ pub(crate) fn render_at(
     terminal
 }
 
-/// Whether `char` can change what the terminal shows or the direction of the text.
+/// Also a character that changes the direction of the text.
 pub(crate) fn controls(char: char) -> bool {
     char.is_control()
         || matches!(
@@ -331,12 +354,9 @@ pub(crate) fn controls(char: char) -> bool {
         )
 }
 
-/// Checks that `rows`, the rows of one line in `columns` with the spaces that hang after
-/// them, are broken between words: each fits but for those spaces, no row but the first
-/// begins with a space, and a word that goes on in the next row is wider than a row. A
-/// row may end at Chinese, Japanese, and emoji, which are written without spaces.
+/// Checks that `rows`, which are one line, are broken between words. A row may end at Chinese,
+/// Japanese, and emoji, which are written without spaces.
 pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
-    // Kana, Chinese characters, full and half width forms, and emoji.
     let is_without_spaces = |char: char| {
         matches!(
             char,
@@ -369,7 +389,7 @@ pub(crate) fn assert_between_words(rows: &[String], columns: usize) {
     }
 }
 
-/// The text of the screen, one line per row without the spaces at its end.
+/// The rows have no spaces at their end.
 pub(crate) fn text(buffer: &Buffer) -> String {
     let mut lines = Vec::new();
     for y in 0..buffer.area.height {
@@ -390,16 +410,12 @@ pub(crate) fn text(buffer: &Buffer) -> String {
     lines.join("\n")
 }
 
-/// The results of `overview`, with nothing recorded but the logs of setup and the
-/// agent.
 pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
         run: 1,
         agent: "claude".to_owned(),
         account: None,
         has_account: false,
-        repositories: None,
-        repositories_changed: None,
         resumed: false,
         prompt: overview.prompt.clone(),
         agent_prompt: overview.prompt.clone(),
@@ -410,7 +426,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         issue: None,
         session: None,
         operations: Operations::default(),
-        gates_during: None,
     };
     let details = TaskDetails {
         task: overview.clone().into(),
@@ -419,8 +434,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         interactive: false,
         prompt: overview.prompt.clone(),
         scope: Vec::new(),
-        reach: overview.reach.clone(),
-        by_lead: overview.by_lead.clone(),
         agent_prompt: overview.prompt.clone(),
         agent_runs: vec![run],
         asked: { overview.prompt.iter() }
@@ -446,11 +459,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         pull_request: overview.pull_request.clone(),
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),
-        ci_reruns: Vec::new(),
-        closing_rules: Vec::new(),
-        drop_rules: overview.drop_rules(),
-        takes_a_comment: overview.takes_a_comment(),
-        rule_put_off: None,
         push_failed: overview.push_failed.clone(),
         issue_write_failed: None,
         issue: overview.issue.clone(),
@@ -463,8 +471,6 @@ pub(crate) fn results(overview: &Task) -> Results {
         commits_by_hand: Vec::new(),
         has_base_commits: false,
         worktree_now: None,
-        disk: None,
-        conflicts: None,
         kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
     };
@@ -475,8 +481,7 @@ pub(crate) fn results(overview: &Task) -> Results {
     }
 }
 
-/// `results` of a task whose agent has ended: with commits that have these
-/// messages and changes of these files, with the added and the deleted lines.
+/// The agent has ended. The numbers of a file are its added and deleted lines.
 pub(crate) fn changed(
     mut results: Results,
     messages: &[&str],
@@ -515,7 +520,6 @@ pub(crate) fn log(step: &str, name: &str, ended: bool) -> StepLog {
     }
 }
 
-/// Adds a check that ended with `code`, and its log.
 pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFail) -> Results {
     let step = format!("check-{}", results.details.checks.len() + 1);
     results.details.logs.push(log(&step, name, true));
@@ -539,13 +543,13 @@ pub(crate) fn checked(mut results: Results, name: &str, code: i32, on_fail: OnFa
             timeout: Duration::from_mins(10),
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
         },
     });
     results
 }
 
-/// Opens the details of the selected task of `app` and answers with `results`
-/// and with the texts that `read` gives.
+/// `read` gives the texts.
 pub(crate) fn open(app: &mut App, results: Results, read: &dyn Fn(&Source) -> [String; 2]) {
     app.open_details();
     app.settle_details();
@@ -566,7 +570,6 @@ pub(crate) fn give_results(app: &mut App, mut results: Results) {
     });
 }
 
-/// Does what the reader does for a text that was not read yet.
 pub(crate) fn answer(app: &mut App, read: &dyn Fn(&Source) -> [String; 2]) {
     let wanted = app.wanted().expect("the details are open");
     if let Some(source) = &wanted.source {
@@ -581,7 +584,7 @@ pub(crate) fn answer(app: &mut App, read: &dyn Fn(&Source) -> [String; 2]) {
     }
 }
 
-/// A text that names what was asked for, so that a test sees which one it is.
+/// Names what was asked for, so that a test sees which text it is.
 pub(crate) fn named(source: &Source) -> [String; 2] {
     match source {
         Source::File { path, .. } => [
@@ -608,9 +611,8 @@ fn by_id(tasks: &mut [Task], id: u64) -> &mut Task {
     found.unwrap()
 }
 
-/// Presses a key for each of `keys`, where `\u{14}` is `ctrl+t` and `\u{10}` is `ctrl+p`, as
-/// terminals send them, and `\u{19}` is down, and gives a dialog that asks for them the agents
-/// of a `nook.toml`, or what a pull request would be.
+/// In `keys`, `\u{14}` is `ctrl+t`, `\u{10}` is `ctrl+p`, and `\u{19}` is down. A dialog that asks
+/// for the agents or for what a pull request would be gets them.
 pub(crate) fn press_keys(app: &mut App, keys: &str) {
     for key in keys.chars() {
         let key = match key {
@@ -625,21 +627,12 @@ pub(crate) fn press_keys(app: &mut App, keys: &str) {
         };
         app.event(Event::Key(key));
     }
-    // No conversation is over.
-    let is_kept = |ask: &mut Ask| matches!(ask.then, Then::Kept { .. });
-    let kept: Vec<_> = app.asks.extract_if(.., is_kept).collect();
-    for Ask { then, .. } in kept {
-        let leads = Vec::new();
-        let got = Ok(Got::Response(Response::Leads { leads }));
-        app.answered(Answer { then, got });
-    }
     if let Some((form, asked)) = app.asks.pop().map(answers::asked)
         && matches!(
             asked,
             Asked::Repositories
                 | Asked::Agents
                 | Asked::Issues
-                | Asked::Several(_)
                 | Asked::Fix(..)
                 | Asked::Resume(..)
                 | Asked::PullRequest(..)

@@ -1,14 +1,14 @@
 [[agent]]
 name = "opencode"
-# Which agent this is, so that Nook can refuse what is forbidden before it happens. Any
+# Which agent this is, so that nook can refuse what is forbidden before it happens. Any
 # other agent works without this key. It has to be OpenCode 2. Nobody has tried this
 # kind with a real model yet.
 kind = "opencode"
 command = "opencode"
 # OpenCode has no sandbox. Its commands run as you, and can write and reach what you can.
 #
-# Without "--standalone", a server in the background can run the tools, where Nook can
-# neither refuse nor stop them. So Nook does not start the agent without it.
+# Without "--standalone", a server in the background can run the tools, where nook can
+# neither refuse nor stop them. So nook does not start the agent without it.
 #
 # "--auto" allows everything that OpenCode would ask you about, not only the commands of
 # the gates below. Without it, OpenCode refuses all of that when it works alone. To
@@ -29,5 +29,5 @@ interactive_args = ["--standalone"]
 timeout = "1h"
 # A text around {task}, which stands for what you wrote. The whole text replaces
 # {prompt} in the arguments. Without this key, it is only what you wrote. After it,
-# Nook tells an agent that you do not talk to how to leave a note for you.
+# nook tells an agent that you do not talk to how to leave a note for you.
 # prompt = "{task} Add a test for every change in behavior."

@@ -1,29 +1,28 @@
-//! Committing what the agent changed (#20), with shell scripts as fake agents
-//! in the worktrees of real repositories.
-
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::account::Accounts;
-use nook_core::activity::Watch;
-use nook_core::agent::{self, AgentRun, Ran, Ready};
-use nook_core::branch::BranchName;
-use nook_core::commit;
-use nook_core::config;
-use nook_core::environment::Environment;
-use nook_core::event::{CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated};
-use nook_core::operation::{Hooks, RefWatch};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::store::{EventStore, Stores};
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskState};
-use nook_core::task_git::TaskGit;
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Preparation};
+use nook_core::records::activity::Watch;
+use nook_core::records::config;
+use nook_core::records::store::{EventStore, Stores};
+use nook_core::records::task::{Task, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::branch::BranchName;
+use nook_core::repository::project::ProjectName;
+use nook_core::repository::task_git::TaskGit;
+use nook_core::run::account::Accounts;
+use nook_core::run::agent::{self, AgentRun, Ran, Ready};
+use nook_core::run::commit;
+use nook_core::run::operation::{Hooks, RefWatch};
+use nook_core::run::worktree::{self, Preparation};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
+use nook_protocol::event::{
+    CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated,
+};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
 use tokio::time::timeout;
 
@@ -41,7 +40,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A Preparing task whose worktree starts at a commit with `files`.
     fn new(files: &[(&str, &[u8])]) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
@@ -87,7 +85,6 @@ impl Fixture {
         }
     }
 
-    /// Prepares the worktree, runs `agent` in it, and commits what it left.
     async fn run(&mut self, agent: FakeAgent) -> Result<CommitRecorded, Error> {
         let (task, git) = self.run_agent(agent).await;
         self.commit(&task, &git).await
@@ -95,15 +92,11 @@ impl Fixture {
 
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
-        let supervisor = Supervisor::with_program(waiter());
-        let ends = (&supervisor, std::future::pending());
         let (store, base, config) = (&mut self.store, &self.base, &self.config);
-        let (recorded, _) = commit::run(ends, store, task, base, config, git, &diff).await?;
+        let (recorded, _) = commit::run(store, task, base, config, git, &diff).await?;
         Ok(recorded)
     }
 
-    /// Prepares the worktree and runs `agent` in it. The returned task is
-    /// Verifying.
     async fn run_agent(&mut self, agent: FakeAgent) -> (Task, Arc<TaskGit>) {
         let supervisor = Supervisor::with_program(waiter());
         let logs = self.nook.task_logs(&self.project, self.task.id);
@@ -153,7 +146,6 @@ impl Fixture {
             refs: &RefWatch::default(),
             watch: &Watch::default(),
             accounts: &Accounts::new(self.nook.clone(), Environment::default()),
-            during: None,
             look: agent::LOOK,
         };
         let (store, never, look) = (&mut self.store, std::future::pending(), || {
@@ -171,7 +163,6 @@ impl Fixture {
             std::future::ready(None),
             std::future::ready(Ok(RefsChanged::default())),
         );
-        // Longer than the agent may run.
         let ran = timeout(LONG * 2, ran).await.expect("it ends");
         let Ran::Over { task, is_compared } = ran.unwrap() else {
             panic!("it has no conversation to leave");
@@ -193,13 +184,11 @@ impl Fixture {
         &self.task.worktree
     }
 
-    /// The commit the task branch points to.
     fn branch_head(&self) -> String {
         self.repo
             .git(&["rev-parse", &format!("refs/heads/{}", self.task.branch)])
     }
 
-    /// How many commits the task branch has on top of the base commit.
     fn commits_on_top(&self) -> String {
         let range = format!("{}..{}", self.base, self.branch_head());
         self.repo.git(&["rev-list", "--count", &range])
@@ -209,7 +198,6 @@ impl Fixture {
         git(self.worktree(), &["status", "--porcelain"])
     }
 
-    /// The name and status of each file that the last commit changed.
     fn changes_of_last_commit(&self) -> String {
         git(
             self.worktree(),
@@ -448,7 +436,6 @@ async fn the_commit_has_the_configured_author_and_runs_no_hook_and_no_signing() 
 
     assert_eq!(
         git(fixture.worktree(), &["log", "-1", "--format=%an <%ae>%n%B"]),
-        // The task has no title and no prompt.
         "Dev <dev@example.com>\nnook/1\n\nNook-Task: 1"
     );
 }
@@ -551,8 +538,7 @@ async fn the_diff_file_holds_an_added_a_changed_and_a_deleted_file() {
     assert_eq!(mode(path.parent().unwrap()), 0o700);
 }
 
-/// The diff is applied in another repository, because `git apply` takes the
-/// contents of a binary file from the repository if they are there.
+/// In the same repository, `git apply` would take the contents of a binary file from there.
 #[tokio::test]
 async fn the_diff_file_reproduces_files_that_are_binary_or_not_utf_8() {
     let files: [(&str, &[u8]); 3] = [
@@ -631,7 +617,7 @@ async fn a_diff_file_that_cannot_be_written_moves_the_task_to_error() {
     );
 }
 
-/// The index is copied into the worktree, and a shared part would stay behind.
+/// The index is copied, and a shared part of it would stay behind.
 #[tokio::test]
 async fn the_index_is_one_file_whatever_the_settings_say() {
     let mut fixture = Fixture::new(&[]);

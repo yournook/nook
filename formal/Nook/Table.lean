@@ -1,7 +1,7 @@
 /-!
 The states of a task, what can happen to it, and the transition table.
 
-This is `next` in `crates/nook-core/src/transition.rs`, which also says what each state and
+This is `next` in `crates/nook-protocol/src/transition.rs`, which also says what each state and
 each trigger means. `WriteTable.lean` writes the table into `table.txt`, and a Rust test
 compares that file with the code.
 -/

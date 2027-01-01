@@ -28,4 +28,4 @@ a click: form None
 b click: asks for ["Plan", "Do"]; row 14 │ Pushing…                                             │m [│Pushing…│]
   wheel: 
 c click: form None
-  wheel: row 14 │  enter push   esc cancel                             │m [│ enter push esccancel│]
+  wheel: row 14 │  enter Push   esc Cancel                             │m [│ enter Push escCancel│]

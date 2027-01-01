@@ -1,10 +1,7 @@
-//! Command-line interface for nook.
-
 mod account;
 mod board;
 mod daemon;
 mod group;
-mod history;
 mod hook;
 mod host;
 mod init;
@@ -28,11 +25,11 @@ use clap::{CommandFactory, Parser, Subcommand};
 use nook_client::text::lines;
 use nook_client::{Address, Connection, EXIT_ALREADY_RUNNING};
 use nook_core::Error;
-use nook_core::launch::wait;
-use nook_core::project::{Project, ProjectName};
-use nook_core::protocol::{ListedProject, ProjectKey};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskId;
+use nook_core::records::status::TaskDetails;
+use nook_core::records::task::TaskId;
+use nook_core::repository::project::{Project, ProjectName};
+use nook_core::service::protocol::{ListedProject, ProjectKey};
+use nook_core::system::launch::wait;
 
 const WITHOUT_COMMAND: &str = "\
 Without a command, nook opens the board, in any directory. It begins with the
@@ -98,17 +95,12 @@ enum Command {
     },
     #[command(hide = true)]
     Hook(hook::HookArgs),
-    /// Serve the tool with which a lead makes tasks, on the input and the output.
-    #[command(hide = true, name = nook_core::operation::LEAD_TOOLS)]
-    LeadTools,
 }
 
 /// What a command about the tasks of the current project works with.
 struct Here {
     daemon: Address,
-    /// The project of the current directory.
     project: Project,
-    /// What a person reads for the project.
     label: String,
     connection: Connection,
 }
@@ -128,13 +120,17 @@ impl Here {
         })
     }
 
-    /// The internal name of the project.
     fn name(&self) -> ProjectName {
         self.project.name.clone()
     }
 
     fn details(&mut self, id: TaskId) -> anyhow::Result<TaskDetails> {
         self.connection.task_details(self.name(), id)
+    }
+
+    /// The details without what is in the worktree now, which takes longer.
+    fn recorded(&mut self, id: TaskId) -> anyhow::Result<TaskDetails> {
+        self.connection.recorded_details(self.name(), id)
     }
 }
 
@@ -149,9 +145,7 @@ fn main() -> ExitCode {
     // The others run in the background, or are about the version already.
     let is_for_tasks = !matches!(
         command,
-        Some(
-            Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_) | Command::LeadTools
-        )
+        Some(Command::Daemon { .. } | Command::Itself { .. } | Command::Hook(_))
     );
     let code = run(host.as_deref(), command).unwrap_or_else(|error| report(&error));
     if is_for_tasks {
@@ -160,7 +154,6 @@ fn main() -> ExitCode {
     code
 }
 
-/// Prints `error`, and returns the exit code for it.
 fn report(error: &anyhow::Error) -> ExitCode {
     // The standard error of a daemon that runs in the background may be
     // closed, and `eprintln!` would panic on that.
@@ -179,7 +172,7 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
     match command {
         None => return board::open(daemon),
         Some(Command::Ui(args)) => return ui::run(&args),
-        Some(Command::Init(args)) => return init::init(args),
+        Some(Command::Init(args)) => init::init(args)?,
         Some(Command::Run(args)) => return run::run(daemon, args),
         Some(Command::Status(args)) => status::status(daemon, args)?,
         Some(Command::Project { action }) => project::run(daemon, action)?,
@@ -191,7 +184,6 @@ fn run(host: Option<&str>, command: Option<Command>) -> anyhow::Result<ExitCode>
         Some(Command::Daemon { action }) => return daemon::run(action),
         Some(Command::Itself { action }) => update::run(action)?,
         Some(Command::Hook(args)) => return hook::run(&args),
-        Some(Command::LeadTools) => lead::tools::run()?,
     }
     Ok(ExitCode::SUCCESS)
 }
@@ -207,7 +199,6 @@ fn print_help() -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// The current directory, as the daemon can be asked about it.
 fn current_dir() -> anyhow::Result<PathBuf> {
     let dir = std::env::current_dir().context("could not find the current directory")?;
     let shown = dir.display();

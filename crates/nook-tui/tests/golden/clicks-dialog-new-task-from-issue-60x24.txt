@@ -1,8 +1,6 @@
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aa................bbbbbbbbb..........................aaa..aa
-aa..cccccccccc.ddddddddddddddddddddd......................aa
-aa........................................................aa
-aa.......eeeeeeeee........................................aa
+aa...................................................aaa..aa
+aa..bbbbbbbbbb.ccccccccccccccccccccc......................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
@@ -11,49 +9,47 @@ aa........................................................aa
 aa........................................................aa
 aa........................................................aa
 aa........................................................aa
-aa..fffffffffffffffffffgggggggfhhhhhhhffffffffffffffffff..aa
+aa........................................................aa
+aa........................................................aa
+aa..dddddddddddddddddddeeeeeeedfffffffdddddddddddddddddd..aa
+aa..gggggggggggggggggggggggggggggggggggggggggggggggggggg..aa
+aa..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..aa
 aa..iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..aa
-aa..jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj..aa
-aa..kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk..aa
-aa..llllllllllmmmmmllllllllllnnnnnnnnlllllllllllllllllll..aa
-aa..oooooooooooooooooooooooooooooooooooooooooooooooooooo..aa
+aa..jjjjjjjjjjkkkkkjjjjjjjjjjlllllllljjjjjjjjjjjjjjjjjjj..aa
+aa..mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..aa
 aa........................................................aa
 aa........................................................aa
-aa..ppppppppppppp.qqqqqqqqqqqq............................aa
+aa..nnnnnnnnnnnnn.oooooooooooo............................aa
 aa........................................................aa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 
 a click: form None
   wheel: 
-b click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
+b click: cursor (5, 5); row 1 N╭─ New task ─────────────────────────────────────── ✕ ─╮ [N╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
   wheel: 
-c click: cursor (5, 5); row 1 N╭─ New task ─────────────────────────────────────── ✕ ─╮ [N╭─ New task ─────────────────────────────────────── ✕ ─╮]; row 2 │  Write it   From a GitHub issue               ctrl+t │m [│ Write it ctrl+t│]
+c click: cursor (10, 5); row 1 Needs you 6 [Needs you]; row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]
   wheel: 
-d click: cursor (10, 5); row 1 Needs you 6 [Needs you]; row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]
+d click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent claude │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
   wheel: 
-e click: number Some(Listed(Issue { number: 63, url: "https://github.com/yournook/app/issues/63", title: "CSV files show broken characters in Excel", body: "Accented letters are unreadable when an exported CSV is opened in Excel.\nAdd a BOM, or let the user choose the encoding." }))
-  wheel: row 4 │ From issue #63. Change the text as you like.         │h [│issue #63│]
-f click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent claude │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+e click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent codex │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
+  wheel: row 13 Q│ Agent      claude   codex   tests                    │ [Q│ claude  codex │]
+f click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent tests │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
+  wheel: row 13 Q│ Agent      claude   codex   tests                    │ [Q│ claude  tests │]
+g click: cursor (0, 0); row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]; row 21 │  enter Start   esc Cancel   space Changes it  tab N… │ [│ enter Start esc│]
   wheel: 
-g click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent codex │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  codex │]
-h click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent tests │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  tests │]
-i click: cursor (0, 0); row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]; row 21 │  enter start   esc cancel   space changes it  tab n… │ [│ enter start esc│]
+h click: cursor (17, 15); row 15 R│ Branch     el                                        │ [R│Branch│]; row 21 │  enter Start   esc Cancel   tab Next                 │ [│ enter Start esc│]
   wheel: 
-j click: cursor (17, 15); row 15 R│ branch     el                                        │ [R│branch│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+i click: cursor (15, 16); row 16 │ Scope      Any file, or patterns: src/** docs/*.md   │h [│Scope│]; row 21 │  enter Start   esc Cancel   tab Next                 │ [│ enter Start esc│]
   wheel: 
-k click: cursor (15, 16); row 16 │ scope      any file, or patterns: src/** docs/*.md   │h [│scope│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+j click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority normal │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
   wheel: 
-l click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority normal │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
+k click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority low │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
+  wheel: row 17 │ Priority   low   normal   urgent                     │d [│ low  normal │]
+l click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority urgent │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
+  wheel: row 17 │ Priority   low   normal   urgent                     │d [│ normal  urgent │]
+m click: cursor (10, 3); row 1 Needs you 6 [Needs you]; row 2 ╭─ The new task starts after ────────────────────── ✕ ─╮m [╭─ The new task starts after ────────────────────── ✕ ─╮]
   wheel: 
-m click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority low │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
-  wheel: row 17 │ priority   low   normal   urgent                     │d [│ low  normal │]
-n click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority urgent │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
-  wheel: row 17 │ priority   low   normal   urgent                     │d [│ normal  urgent │]
-o click: cursor (10, 3); row 1 Needs you 6 [Needs you]; row 2 ╭─ The new task starts after ────────────────────── ✕ ─╮m [╭─ The new task starts after ────────────────────── ✕ ─╮]
+n click: asks for ["Do"]; cursor (0, 0); row 21 │ Asking the daemon…                                   │ [│Asking the daemon…│]
   wheel: 
-p click: asks for ["Do"]; cursor (0, 0); row 21 │ Asking the daemon…                                   │ [│Asking the daemon…│]
-  wheel: 
-q click: form None
-  wheel: row 21 │  enter start   esc cancel   ctrl+j new line  tab ne… │ [│ enter start esccancel│]
+o click: form None
+  wheel: row 21 │  enter Start   esc Cancel   ctrl+j New line  tab Ne… │ [│ enter Start escCancel│]

@@ -1,6 +1,6 @@
-use nook_core::requests::{AskedBy, AskedPart};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskState;
+use nook_protocol::requests::{AskedBy, AskedPart};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::TaskState;
 
 use crate::asked::{lines, name};
 use crate::fixtures::*;
@@ -38,9 +38,9 @@ fn what_waits_for_the_next_retry_is_above_the_runs_and_names_the_task() {
     let shown = shown(&details);
 
     assert_eq!(name(&details), "Keep b");
-    let top = "from the user, for the next run\n\nKeep b\nand c\n\n";
+    let top = "From the user, for the next run\n\nKeep b\nand c\n\n";
     assert!(shown.starts_with(top), "{shown}");
-    let order = "\n\nin the order it was asked\n\
+    let order = "\n\nIn the order it was asked\n\
                  1  the issue, for run 1: Fix a\n\
                  2  the user, for the next run: Keep b\n";
     assert!(shown.ends_with(order), "{shown}");
@@ -58,7 +58,7 @@ fn what_was_added_for_an_automatic_retry_is_with_its_run() {
     assert_eq!(name(&details), "Keep b");
     let added = "\nThe user added for this run:\nKeep b\n";
     assert_eq!(shown.matches(added).count(), 1, "{shown}");
-    assert!(shown.find(added) < shown.find("\nrun 1 "), "{shown}");
+    assert!(shown.find(added) < shown.find("\nRun 1 "), "{shown}");
     assert!(!shown.contains("without a text"), "{shown}");
     assert!(!shown.contains("next run"), "{shown}");
 }
@@ -75,7 +75,7 @@ fn a_fix_names_the_task_until_something_is_added_for_the_next_retry() {
         details.agent_runs.push(fix);
         name(&details)
     };
-    assert_eq!(named(&asked), "fix: CI failed: test, conflict with main");
+    assert_eq!(named(&asked), "Fix: CI failed: test, conflict with main");
     asked.push(("Keep c", AskedBy::User, None));
     assert_eq!(named(&asked), "Keep c");
 }

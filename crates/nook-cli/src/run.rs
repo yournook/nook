@@ -1,23 +1,18 @@
-//! `nook run`: hand a task to the daemon and, with `--wait`, stay until it ends.
-
-pub(crate) mod file;
-
 use std::future::pending;
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, bail};
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
-use nook_core::dependency;
-use nook_core::hold;
-use nook_core::issue::{Issue, NamedIssue};
-use nook_core::pattern::PathPattern;
-use nook_core::protocol::{Request, Response};
-use nook_core::queue::{Priority, Turn};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState, TaskTitle};
+use nook_core::records::hold;
+use nook_core::records::issue::{Issue, NamedIssue};
+use nook_core::records::queue::{Priority, Turn};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::{TaskId, TaskState, TaskTitle};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::service::scheduler::{NewTask, Work};
+use nook_protocol::dependency;
+use nook_protocol::pattern::PathPattern;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::task::{JoinHandle, spawn_blocking};
 
@@ -27,31 +22,17 @@ use nook_client::{self as client, Address};
 use crate::task::change::priority_parser;
 use crate::{Here, host, session};
 
-// The exit codes of `nook run --wait`, which `EXAMPLE_AND_EXIT_CODES` documents. They
+// The exit codes of `nook run --wait`, which `EXIT_CODES` documents. They
 // differ from 1 (any other error), 2 (wrong usage), and 3.
 const EXIT_TASK_FAILED: u8 = 4;
 const EXIT_TASK_ERROR: u8 = 5;
 const EXIT_TASK_NEEDS_REVIEW: u8 = 6;
 
-const EXAMPLE_AND_EXIT_CODES: &str = "\
-A file for --file:
-  [[task]]
-  name = \"table\"
-  prompt = \"Add the table for reminders\"
-
-  [[task]]
-  name = \"api\"
-  prompt = \"Use the table in the API\"
-  after = [\"table\"]
-  priority = \"urgent\"
-
+const EXIT_CODES: &str = "\
 Exit codes:
   0  The task passed. Without --wait: the task was created. With --interactive:
-     you left the session or it ended, whatever the result of the task. With
-     --file: all tasks were created or changed as the file says, nothing in it
-     is different, or you answered no.
-  1  Nook could not create the task or wait for it. With --file, no task was
-     created or changed then.
+     you left the session or it ended, whatever the result of the task.
+  1  nook could not create the task or wait for it.
   2  The command line is not valid.
   4  With --wait: the task failed, because a check failed or timed out.
   5  With --wait: the task ended in an error, or it was interrupted.
@@ -62,24 +43,20 @@ Exit codes:
 /// Prints the ID of the task and returns at once, unless --interactive or
 /// --wait is given. The daemon runs the agent and then the checks, on a branch
 /// and in a worktree of their own.
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each one is an option of its own"
-)]
 #[derive(Debug, Args)]
-#[command(after_help = EXAMPLE_AND_EXIT_CODES)]
+#[command(after_help = EXIT_CODES)]
 pub struct RunArgs {
     /// What the agent is asked to do. Optional with --interactive and with
     /// --issue, where it comes after the text of the issue.
     #[arg(
         value_parser = NonEmptyStringValueParser::new(),
-        required_unless_present_any = ["interactive", "issue", "file"]
+        required_unless_present_any = ["interactive", "issue"]
     )]
     prompt: Option<String>,
     /// Start the task from the issue with this number on GitHub.
     ///
     /// Its title and its text become the prompt, as in the terminal UI. Its
-    /// comments are not read. Nook records the issue with the task and shows it, and
+    /// comments are not read. nook records the issue with the task and shows it, and
     /// the pull request closes it. A closed issue gives a warning. If the issue cannot
     /// be read, no task is created.
     ///
@@ -118,11 +95,11 @@ pub struct RunArgs {
     /// them in quotes, so that the shell does not expand them.
     #[arg(long, value_name = "PATTERN")]
     scope: Vec<PathPattern>,
-    /// The title of the pull request and of the commits that Nook makes, for the
+    /// The title of the pull request and of the commits that nook makes, for the
     /// people who read them [default: the first line of the prompt].
     ///
     /// The agent is not told about it. A later run of the task adds its number to
-    /// the commit, as in "Add a flag (run 2)". Each commit that Nook makes ends with
+    /// the commit, as in "Add a flag (run 2)". Each commit that nook makes ends with
     /// the number of the task, as in "Nook-Task: 12".
     #[arg(long, value_name = "TEXT")]
     title: Option<TaskTitle>,
@@ -154,57 +131,6 @@ pub struct RunArgs {
     /// it to end.
     #[arg(long)]
     wait: bool,
-    /// Create all tasks that this TOML file describes, or none of them.
-    ///
-    /// Each [[task]] has a `prompt`, an `issue`, or both, and can have `after`,
-    /// `priority`, `agent`, `scope`, `branch`, and `title`, which mean the same as the
-    /// options. With a `name`, the others in the file can name it in `after`, in any
-    /// order. A task that exists is named by its number there, without quotes.
-    ///
-    /// Nook checks the whole file first and prints every mistake with its line. In a
-    /// terminal, it then shows the tasks in the order in which they will start, and
-    /// asks.
-    ///
-    /// If the file is in the repository and was given before, Nook finds its tasks
-    /// again by their `name`. It shows what is different in the file since, asks
-    /// once, and applies all of it to the tasks that have not started: it changes
-    /// them, creates those that are new, and drops those that are gone. A task that
-    /// has started stays as it is. Without a terminal, this needs --yes.
-    /// docs/task-files.md says more.
-    #[arg(
-        long,
-        value_name = "PATH",
-        conflicts_with_all = [
-            "prompt", "issue", "interactive", "branch", "agent", "scope", "title", "after",
-            "priority", "wait",
-        ]
-    )]
-    file: Option<PathBuf>,
-    // clap does not apply `requires` if the user gave something that --file conflicts with, so
-    // what a task without a file needs is named here too.
-    /// With --file: create or change the tasks without asking.
-    #[arg(
-        long,
-        requires = "file",
-        conflicts_with_all = ["prompt", "issue", "interactive"]
-    )]
-    yes: bool,
-    /// With --file: print the tasks as JSON, and do not ask. A file that was given before
-    /// changes the tasks only with --yes too.
-    #[arg(
-        long,
-        requires = "file",
-        conflicts_with_all = ["prompt", "issue", "interactive"]
-    )]
-    json: bool,
-    /// With --file: create all tasks once more, also if the file was given before. The earlier
-    /// ones stay as they are, and the file does not change them anymore.
-    #[arg(
-        long,
-        requires = "file",
-        conflicts_with_all = ["prompt", "issue", "interactive"]
-    )]
-    again: bool,
 }
 
 /// Creates a task in the project of the current directory and prints its ID. With
@@ -222,15 +148,7 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
         after,
         priority,
         wait,
-        file,
-        yes,
-        json,
-        again,
     } = args;
-    if let Some(path) = file {
-        file::run(daemon, &path, file::Options { yes, json, again })?;
-        return Ok(ExitCode::SUCCESS);
-    }
     if interactive {
         session::ensure_terminal()?;
     }
@@ -277,8 +195,8 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
     Ok(exit_code(task.state))
 }
 
-/// The prompt of the task and the issue that it is from. If the user gave the `number` of
-/// one, its text comes first, and then what they wrote.
+/// If the user gave the `number` of an issue, its text comes first in the prompt, and then what
+/// they wrote.
 fn with_issue(
     here: &mut Here,
     written: Option<String>,
@@ -304,15 +222,14 @@ fn with_issue(
 
 fn create(here: &mut Here, request: &Request) -> anyhow::Result<TaskReport> {
     let task = here.connection.request_task(request)?;
-    println!("{}", said(&task, None));
+    println!("{}", said(&task));
     if let Some(warning) = hold::warning(&task.reason) {
         eprintln!("warning: {}", one_line(warning));
     }
     Ok(task)
 }
 
-/// Says that `task` was created, and what it does now. `name` is what its file calls it.
-pub(crate) fn said(task: &TaskReport, name: Option<&str>) -> String {
+fn said(task: &TaskReport) -> String {
     let verb = match task.state {
         TaskState::Waiting => "created",
         TaskState::Queued => "queued",
@@ -327,9 +244,8 @@ pub(crate) fn said(task: &TaskReport, name: Option<&str>) -> String {
         let lacks = hold::lacks(&task.reason).map(|lacks| format!(", which waits for {lacks}"));
         same_files.or(lacks).unwrap_or_default()
     };
-    let name = name.map_or_else(String::new, |name| format!(" \"{}\"", one_line(name)));
     format!(
-        "{verb} task {}{name} on the branch {}{waits}",
+        "{verb} task {} on the branch {}{waits}",
         task.id,
         one_line(&task.branch)
     )
@@ -375,7 +291,8 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 interrupting = None;
                 // The task may have ended before. What is waited for says that.
                 if let Err(error) = told? {
-                    eprintln!("could not interrupt task {id}: {error:#}");
+                    let why = one_line(&format!("{error:#}"));
+                    eprintln!("could not interrupt task {id}: {why}");
                     has_failed = true;
                 }
             }

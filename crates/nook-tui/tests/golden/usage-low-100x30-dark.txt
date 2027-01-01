@@ -1,446 +1,86 @@
- nook app  ? help                                       6 need you  4/4 running  1 queued  3 closed
+ app  ? Help                                                             6 need you  4 of 4 running
 
  Queued          1   Working         4   Needs you               6   Ready                       2
  ─────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ─────────────────────────────
 ╭─ · 23 ───── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ───────────────── 5h ─╮
 │ Update the cha… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the … │
-│ waits for a sl… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed          │
-╰─────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ─────╯
+│ Waits for a sl… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed          │
+╰─────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ─────╯
 
                     ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ───────────────── 1d ─╮
                     │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature … │
-                    │ the agent works │ │ every check passed, bu… │ │ every check passed          │
-                    ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ─────╯
+                    │ The agent works │ │ lint: passed before, e… │ │ Every check passed          │
+                    ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ─────╯
 
                     ╭─ ⠋ 20 ───── 8m ─╮ ╭─ ? 14 ─ #55 ─────── 1h ─╮
                     │ Sort the searc… │ │ Fix the crash when the… │
-                    │ the agent works │ │ the task changed nothi… │
-                    ╰─────────────────╯ ╰ ✓agent ✓gates ?you ·PR ─╯
-                      ↓ 1 more            ↓ 3 more
+                    │ The agent works │ │ The task changed nothi… │
+                    ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
+
+                    ╭─ ⠋ 19 ───── 1m ─╮ ╭─ ? 12 ─ #47 ─────── 2h ─╮
+                    │ Replace the ha… │ │ Delete accounts never … │
+                    │ Gate 2 of 4: l… │ │ High risk: deletes data │
+                    ╰─────────────────╯ ╰ ✓Agent ✓Gates ?You ·PR ─╯
+                                          ↓ 2 more
 
 
 
-╭─ task 18  Add rate limiting to the login endpoint ─────────────────── then  a approve  r reject ─╮
-│ look at  ● protected file changed docs/spec/auth.md:20                                           │
-│          ● protected file changed tests/legacy_login.rs   ● high risk Cargo.lock              …  │
-│ gates  ✓ format  ✓ lint  ✓ test  ✗ mutation                                  3 commits, 6 files  │
-│ issue #52  Add rate limiting to the login endpoint  An attacker can try passwords as fast as t…  │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 
-  space keys   enter open   a approve   r reject   i talk…   t resume   claude  5% 3h41m   49% 1d8h
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-54 on panel
-0:55-55 on yellow
-0:56-56 ink on yellow bold
-0:57-57 on yellow
-0:58-61 ink on yellow bold
-0:62-62 on yellow
-0:63-65 ink on yellow bold
-0:66-66 on yellow
-0:67-67 on panel
-0:68-70 dim on panel
-0:71-71 on panel
-0:72-78 dim on panel
-0:79-80 on panel
-0:81-81 dim on panel
-0:82-82 on panel
-0:83-88 dim on panel
-0:89-90 on panel
-0:91-91 dim on panel
-0:92-92 on panel
-0:93-98 dim on panel
-0:99-99 on panel
-2:1-6 dim bold
-2:17-17 dim bold
-2:21-27 blue bold
-2:37-37 blue bold
-2:41-45 yellow bold
-2:47-49 yellow bold
-2:65-65 yellow bold
-2:69-73 green bold
-2:97-97 green bold
-3:1-17 dim
-3:21-37 blue
-3:41-65 yellow
-3:69-97 green
-4:0-1 line
-4:3-3 dim bold
-4:5-6 dim
-4:8-12 line
-4:14-15 dim
-4:17-18 line
-4:20-21 line
-4:23-23 blue bold
-4:25-26 dim
-4:28-32 line
-4:34-35 dim
-4:37-38 line
-4:40-41 yellow on surface
-4:42-42 on surface
-4:43-43 yellow on surface bold
-4:44-44 on surface
-4:45-46 dim on surface
-4:47-47 on surface
-4:48-48 yellow on surface
-4:49-49 on surface
-4:50-52 dim on surface underlined
-4:53-53 on surface
-4:54-59 yellow on surface
-4:60-60 on surface
-4:61-63 dim on surface
-4:64-64 on surface
-4:65-66 yellow on surface
-4:68-69 line
-4:71-71 green bold
-4:73-74 dim
-4:76-92 line
-4:94-95 dim
-4:97-98 line
-5:0-0 line
-5:18-18 line
-5:20-20 line
-5:38-38 line
-5:40-40 yellow on surface
-5:41-41 on surface
-5:42-44 on surface bold
-5:45-45 on surface
-5:46-49 on surface bold
-5:50-50 on surface
-5:51-58 on surface bold
-5:59-59 on surface
-5:60-61 on surface bold
-5:62-62 on surface
-5:63-64 on surface bold
-5:65-65 on surface
-5:66-66 yellow on surface
-5:68-68 line
-5:98-98 line
-6:0-0 line
-6:2-6 dim
-6:8-10 dim
-6:12-12 dim
-6:14-16 dim
-6:18-18 line
-6:20-20 line
-6:22-26 dim
-6:38-38 line
-6:40-40 yellow on surface
-6:41-41 on surface
-6:42-46 yellow on surface
-6:47-47 on surface
-6:48-52 yellow on surface
-6:53-53 on surface
-6:54-60 yellow on surface
-6:61-61 on surface
-6:62-64 yellow on surface
-6:65-65 on surface
-6:66-66 yellow on surface
-6:68-68 line
-6:70-74 dim
-6:76-80 dim
-6:82-87 dim
-6:98-98 line
-7:0-18 line
-7:20-38 line
-7:40-40 yellow on surface
-7:41-41 on surface
-7:42-47 green on surface
-7:48-48 on surface
-7:49-54 red on surface bold
-7:55-55 on surface
-7:56-59 yellow on surface bold
-7:60-60 on surface
-7:61-63 dim on surface
-7:64-64 on surface
-7:65-66 yellow on surface
-7:68-68 line
-7:70-75 green
-7:77-82 green
-7:84-87 dim
-7:89-91 dim
-7:93-98 line
-9:20-21 line
-9:23-23 blue bold
-9:25-26 dim
-9:28-31 line
-9:33-35 dim
-9:37-38 line
-9:40-41 line
-9:43-43 yellow bold
-9:45-46 dim
-9:48-59 line
-9:61-63 dim
-9:65-66 line
-9:68-69 line
-9:71-71 green bold
-9:73-74 dim
-9:76-92 line
-9:94-95 dim
-9:97-98 line
-10:20-20 line
-10:38-38 line
-10:40-40 line
-10:42-51 bold
-10:53-55 bold
-10:57-59 bold
-10:61-64 bold
-10:66-66 line
-10:68-68 line
-10:98-98 line
-11:20-20 line
-11:22-24 dim
-11:26-30 dim
-11:32-36 dim
-11:38-38 line
-11:40-40 line
-11:42-46 yellow
-11:48-52 yellow
-11:54-60 yellow
-11:62-64 yellow
-11:66-66 line
-11:68-68 line
-11:70-74 dim
-11:76-80 dim
-11:82-87 dim
-11:98-98 line
-12:20-38 line
-12:40-40 line
-12:42-47 green
-12:49-54 red bold
-12:56-59 yellow bold
-12:61-63 dim
-12:65-66 line
-12:68-68 line
-12:70-75 green
-12:77-82 green
-12:84-87 dim
-12:89-91 dim
-12:93-98 line
-14:20-21 line
-14:23-23 blue bold
-14:25-26 dim
-14:28-32 line
-14:34-35 dim
-14:37-38 line
-14:40-41 line
-14:43-43 yellow bold
-14:45-46 dim
-14:48-48 line
-14:50-52 dim underlined
-14:54-60 line
-14:62-63 dim
-14:65-66 line
-15:20-20 line
-15:38-38 line
-15:40-40 line
-15:42-44 bold
-15:46-48 bold
-15:50-54 bold
-15:56-59 bold
-15:61-64 bold
-15:66-66 line
-16:20-20 line
-16:22-24 dim
-16:26-30 dim
-16:32-36 dim
-16:38-38 line
-16:40-40 line
-16:42-44 yellow
-16:46-49 yellow
-16:51-57 yellow
-16:59-64 yellow
-16:66-66 line
-17:20-38 line
-17:40-40 line
-17:42-47 green
-17:49-54 green
-17:56-59 yellow bold
-17:61-63 dim
-17:65-66 line
-18:22-22 dim
-18:24-24 dim
-18:26-29 dim
-18:42-42 dim
-18:44-44 dim
-18:46-49 dim
-22:0-1 yellow on panel
-22:2-2 on panel
-22:3-6 yellow on panel bold
-22:7-7 on panel
-22:8-9 yellow on panel bold
-22:10-11 on panel
-22:12-14 yellow on panel bold
-22:15-15 on panel
-22:16-19 yellow on panel bold
-22:20-20 on panel
-22:21-28 yellow on panel bold
-22:29-29 on panel
-22:30-31 yellow on panel bold
-22:32-32 on panel
-22:33-35 yellow on panel bold
-22:36-36 on panel
-22:37-41 yellow on panel bold
-22:42-42 on panel
-22:43-50 yellow on panel bold
-22:51-51 on panel
-22:52-70 yellow on panel
-22:71-71 on panel
-22:72-75 on panel bold
-22:76-77 on panel
-22:78-78 yellow on panel bold
-22:79-88 on panel
-22:89-89 yellow on panel bold
-22:90-97 on panel
-22:98-99 yellow on panel
-23:0-0 yellow on panel
-23:1-1 on panel
-23:2-5 yellow on panel bold
-23:6-6 on panel
-23:7-8 yellow on panel bold
-23:9-10 on panel
-23:11-11 yellow on panel
-23:12-12 on panel
-23:13-21 on panel bold
-23:22-22 on panel
-23:23-26 on panel bold
-23:27-27 on panel
-23:28-34 on panel bold
-23:35-35 on panel
-23:36-55 dim on panel
-23:56-98 on panel
-23:99-99 yellow on panel
-24:0-0 yellow on panel
-24:1-10 on panel
-24:11-11 yellow on panel
-24:12-12 on panel
-24:13-21 on panel bold
-24:22-22 on panel
-24:23-26 on panel bold
-24:27-27 on panel
-24:28-34 on panel bold
-24:35-35 on panel
-24:36-56 dim on panel
-24:57-59 on panel
-24:60-60 yellow on panel
-24:61-61 on panel
-24:62-65 on panel bold
-24:66-66 on panel
-24:67-70 on panel bold
-24:71-71 on panel
-24:72-81 dim on panel
-24:82-95 on panel
-24:96-96 dim on panel
-24:97-98 on panel
-24:99-99 yellow on panel
-25:0-0 yellow on panel
-25:1-1 on panel
-25:2-6 dim on panel
-25:7-8 on panel
-25:9-9 green on panel
-25:10-10 on panel
-25:11-16 green on panel
-25:17-18 on panel
-25:19-19 green on panel
-25:20-20 on panel
-25:21-24 green on panel
-25:25-26 on panel
-25:27-27 green on panel
-25:28-28 on panel
-25:29-32 green on panel
-25:33-34 on panel
-25:35-35 red on panel
-25:36-36 on panel
-25:37-44 red on panel
-25:45-78 on panel
-25:79-79 dim on panel
-25:80-80 on panel
-25:81-88 dim on panel
-25:89-89 on panel
-25:90-90 dim on panel
-25:91-91 on panel
-25:92-96 dim on panel
-25:97-98 on panel
-25:99-99 yellow on panel
-26:0-0 yellow on panel
-26:1-1 on panel
-26:2-6 blue on panel underlined
-26:7-7 on panel
-26:8-10 blue on panel underlined
-26:11-12 on panel
-26:13-15 dim on panel
-26:16-16 on panel
-26:17-20 dim on panel
-26:21-21 on panel
-26:22-29 dim on panel
-26:30-30 on panel
-26:31-32 dim on panel
-26:33-33 on panel
-26:34-36 dim on panel
-26:37-37 on panel
-26:38-42 dim on panel
-26:43-43 on panel
-26:44-51 dim on panel
-26:52-53 on panel
-26:54-55 dim on panel
-26:56-56 on panel
-26:57-64 dim on panel
-26:65-65 on panel
-26:66-68 dim on panel
-26:69-69 on panel
-26:70-72 dim on panel
-26:73-73 on panel
-26:74-82 dim on panel
-26:83-83 on panel
-26:84-85 dim on panel
-26:86-86 on panel
-26:87-90 dim on panel
-26:91-91 on panel
-26:92-93 dim on panel
-26:94-94 on panel
-26:95-96 dim on panel
-26:97-98 on panel
-26:99-99 yellow on panel
-27:0-99 yellow on panel
-29:0-0 on panel
-29:1-1 on surface
-29:2-6 yellow on surface bold
-29:7-12 on surface
-29:13-13 on panel
-29:14-14 on surface
-29:15-19 yellow on surface bold
-29:20-25 on surface
-29:26-26 on panel
-29:27-27 on surface
-29:28-28 yellow on surface bold
-29:29-37 on surface
-29:38-38 on panel
-29:39-39 on surface
-29:40-40 yellow on surface bold
-29:41-48 on surface
-29:49-49 on panel
-29:50-50 on surface
-29:51-51 yellow on surface bold
-29:52-58 on surface
-29:59-59 on panel
-29:60-60 on surface
-29:61-61 yellow on surface bold
-29:62-69 on surface
-29:70-71 on panel
-29:72-77 dim on panel
-29:78-79 on panel
-29:80-81 dim on panel
-29:82-82 on panel
-29:83-87 dim on panel
-29:88-90 on panel
-29:91-93 dim on panel
-29:94-94 on panel
-29:95-98 dim on panel
-29:99-99 on panel
+
+  space More   enter Open   a Approve   r Reject   i Talk…   n New      claude  5% 3h41m   49% 1d8h
+--- looks
+nooonpxppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrlrllllrlllrngnggngngggggggn
+....................................................................................................
+.ffffff..........f...bbbbbbb.........b...vvvvv.vvv...............v...jjjjj.......................j..
+.eeeeeeeeeeeeeeeee...aaaaaaaaaaaaaaaaa...uuuuuuuuuuuuuuuuuuuuuuuuu...iiiiiiiiiiiiiiiiiiiiiiiiiiiii..
+mm.f.ee.mmmmm.ee.mm.mm.b.ee.mmmmm.ee.mm.wwpxphhpwphhhpwwwwwwphhhpww.mm.j.ee.mmmmmmmmmmmmmmmmm.ee.mm.
+m.................m.m.................m.wpqqqpqqqqpqqqqqqqqpqqpqqpw.m.............................m.
+m.eeeee.eee.e.eee.m.m.eeeee...........m.wpwwwwwpwwwpwwwwwwwwpwpwwpw.m.eeeee.eeeee.eeeeee..........m.
+mmmmmmmmmmmmmmmmmmm.mmmmmmmmmmmmmmmmmmm.wpkkkkkkpttttttpxxxxphhhpww.m.iiiiii.iiiiii.eeee.eee.mmmmmm.
+....................................................................................................
+....................mm.b.ee.mmmm.eee.mm.mm.v.ee.mmmmmmmmmmmm.eee.mm.mm.j.ee.mmmmmmmmmmmmmmmmm.ee.mm.
+....................m.................m.m.cccccccccc.ccc.ccc.cccc.m.m.............................m.
+....................m.eee.eeeee.eeeee.m.m.uuuuu.uuuuuu.uuuuuuu.uu.m.m.eeeee.eeeee.eeeeee..........m.
+....................mmmmmmmmmmmmmmmmmmm.m.iiiiii.ssssss.vvvv.eee.mm.m.iiiiii.iiiiii.eeee.eee.mmmmmm.
+....................................................................................................
+....................mm.b.ee.mmmmm.ee.mm.mm.v.ee.m.eee.mmmmmmm.ee.mm.................................
+....................m.................m.m.ccc.ccc.ccccc.cccc.cccc.m.................................
+....................m.eee.eeeee.eeeee.m.m.uuu.uuuu.uuuuuuu.uuuuuu.m.................................
+....................mmmmmmmmmmmmmmmmmmm.m.iiiiii.iiiiii.vvvv.eee.mm.................................
+....................................................................................................
+....................mm.d.ee.mmmmm.ee.mm.mm.v.ee.m.eee.mmmmmmm.ee.mm.................................
+....................m.................m.m.cccccc.cccccccc.ccccc.c.m.................................
+....................m.eeee.e.ee.ee.ee.m.m.uuuu.uuuuu.uuuuuuu.uuuu.m.................................
+....................mmmmmmmmmmmmmmmmmmm.m.iiiiii.iiiiii.vvvv.eee.mm.................................
+..........................................e.e.eeee..................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+....................................................................................................
+npxxxxxppppppnpxxxxxppppppnpxpppppppppnpxppppppppnpxpppppppnpxpppppnnnnnggggggnnggngggggnnngggnggggn
+
+a blue
+b blue bold
+c bold
+d cyan bold
+e dim
+f dim bold
+g dim on panel
+h dim on surface
+i green
+j green bold
+k green on surface
+l ink on yellow bold
+m line
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s red bold
+t red on surface bold
+u yellow
+v yellow bold
+w yellow on surface
+x yellow on surface bold

@@ -1,26 +1,13 @@
-//! The tests of Ruby: those of `RSpec`, of Minitest with and without Rails, and of test-unit.
-//!
-//! A test is a call such as `it "adds" do` or `test "adds" do`, or a method whose name starts
-//! with `test_`. All of these programs use different names, so nothing looks at what a file
-//! requires. A test of `RSpec` without a block is pending, so it never runs.
+//! The tests of Ruby: those of `RSpec`, of Minitest with and without Rails, and of test-unit. All
+//! of these use different names, so nothing looks at what a file requires.
 //!
 //! The tests in shared examples, in a module, and in a class without a base class run only if
-//! something else takes them over, so that is a condition of them. What takes them over, such
-//! as `it_behaves_like "a list"` or `include ListTests`, counts as a test without assertions,
-//! because the tests are gone with it. Nothing here follows it to the shared ones.
+//! something else takes them over, so that is a condition of them. What takes them over, such as
+//! `it_behaves_like "a list"` or `include ListTests`, counts as a test without assertions, because
+//! the tests are gone with it. Nothing here follows it to the shared ones.
 //!
-//! What the metadata of a group says about skipping, and a skip in `before` or `setup`, counts
-//! for every test that it reaches. A pending test is skipped, because it cannot fail.
-//!
-//! The metadata does not belong to the code of a test.
-//!
-//! These count as assertions:
-//!
-//! - `expect(a).to`, `not_to`, and `to_not`, also after `is_expected`. `expect(a)` alone checks
-//!   nothing.
-//! - `should` and `should_not`.
-//! - `assert`, `refute`, `flunk`, and what starts with `assert_`, `refute_`, `must_`, `wont_`,
-//!   or `expect_`.
+//! A test of `RSpec` without a block never runs. A pending test is skipped, because it cannot fail.
+//! Alone, `expect(a)` checks nothing.
 
 use tree_sitter::Node;
 
@@ -34,8 +21,7 @@ pub(crate) static RUBY: Language = Language {
     condition,
 };
 
-/// The names of the blocks and the methods that run before every test of their group, so that a
-/// skip in one is about all of these tests.
+/// They run before every test of their group, so a skip in one is about all of these tests.
 const SETUPS: &[&str] = &[
     "before",
     "prepend_before",
@@ -47,10 +33,9 @@ const SETUPS: &[&str] = &[
     "startup",
 ];
 
-/// The condition of a test that runs only where something else asks for it.
+/// Such a test runs only where something else asks for it.
 const TAKEN_OVER: &str = "taken over by another group";
 
-/// What a call makes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Test,
@@ -61,9 +46,8 @@ enum Kind {
     Taking,
 }
 
-/// Whether a test file has this name, or is in a directory for tests, where shared examples and
-/// modules with tests are too. What is in `fixtures` is read by tests and can be wrong on
-/// purpose.
+/// A directory for tests can also hold shared examples and modules with tests. What is in
+/// `fixtures` is read by tests and can be wrong on purpose.
 fn is_test_file(path: &str) -> bool {
     let (directories, name) = path.rsplit_once('/').unwrap_or(("", path));
     let mut directories = directories.split('/');
@@ -101,13 +85,11 @@ fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     }
 }
 
-/// The text of the field `name` of `node`, or nothing if it has none.
 fn field<'s>(node: Node<'_>, name: &str, source: &'s str) -> &'s str {
     let field = node.child_by_field_name(name);
     field.map_or("", |field| &source[field.byte_range()])
 }
 
-/// What `call` gets, apart from its block.
 fn arguments(call: Node<'_>) -> Vec<Node<'_>> {
     let arguments = call.child_by_field_name("arguments");
     arguments.map_or_else(Vec::new, items)
@@ -117,7 +99,7 @@ fn is_block(node: Node<'_>) -> bool {
     matches!(node.kind(), "block" | "do_block")
 }
 
-/// The text of a string without its quotes, or the code of anything else, on one line.
+/// A string without its quotes, or the code of anything else, on one line.
 fn title(node: Node<'_>, source: &str) -> String {
     let last = node.child_count().saturating_sub(1);
     let title = match (node.child(0), node.child(last)) {
@@ -129,8 +111,7 @@ fn title(node: Node<'_>, source: &str) -> String {
     one_line(&title)
 }
 
-/// What `call` makes by its name alone, and that name without the `f` that focuses it or the
-/// `x` that skips it.
+/// Also the name without the `f` that focuses it or the `x` that skips it.
 fn kind<'s>(call: Node<'_>, source: &'s str) -> Option<(Kind, &'s str)> {
     if !matches!(field(call, "receiver", source), "" | "RSpec" | "::RSpec") {
         return None;
@@ -164,7 +145,7 @@ fn is_definition(node: Node<'_>) -> bool {
     )
 }
 
-/// The innermost class, module, method, or call with a block that the last node of `path` is in.
+/// The innermost class, module, method, or call with a block.
 fn innermost<'t>(path: &[Node<'t>]) -> Option<Node<'t>> {
     let mut pairs = path.array_windows().rev();
     let found = pairs.find(|&&[outer, inner]| is_definition(outer) || is_block(inner));
@@ -181,8 +162,7 @@ fn owner<'t>(path: &[Node<'t>], source: &str) -> Option<Node<'t>> {
     found.map(|[outer, _]| *outer)
 }
 
-/// What `call`, the last node of `path`, says about the test or the group that it makes. `None`
-/// if it makes neither.
+/// `None` if `call` makes neither a test nor a group.
 fn declared<'t>(call: Node<'t>, path: &[Node<'t>], source: &str) -> Option<(Kind, Scope<'t>)> {
     let word = field(call, "method", source);
     let arguments = arguments(call);
@@ -253,7 +233,7 @@ fn declared<'t>(call: Node<'t>, path: &[Node<'t>], source: &str) -> Option<(Kind
     Some((kind, scope))
 }
 
-/// Adds what `data` of a test or a group says to `scope`, such as `skip: true` or `:focus`.
+/// Such as `skip: true` or `:focus`.
 fn read_metadata(data: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     let key = data.child_by_field_name("key").unwrap_or(data);
     let key = &source[key.byte_range()];
@@ -281,7 +261,6 @@ fn read_metadata(data: Node<'_>, scope: &mut Scope<'_>, source: &str) {
     }
 }
 
-/// What the call `node`, the last one of `path`, is for the tests.
 fn call<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     let word = field(node, "method", source);
     match declared(node, path, source) {
@@ -316,7 +295,7 @@ fn call<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     }
 }
 
-/// What it is for the tests that the method `word` is called without a receiver.
+/// The method `word` is called without a receiver.
 fn reached<'t>(word: &str) -> Role<'t> {
     match word {
         "skip" | "pending" | "omit" | "pend" => Role::Marker(Vec::new()),
@@ -333,7 +312,6 @@ fn is_assertion(word: &str) -> bool {
     ) || starts.iter().any(|start| word.starts_with(start))
 }
 
-/// The test that `scope` describes, with what the code around it in `path` says about it.
 fn test<'t>(mut scope: Scope<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     let conditions = path.array_windows();
     let conditions = conditions.filter_map(|&[outer, inner]| decides(outer, inner, source));
@@ -348,15 +326,15 @@ fn test<'t>(mut scope: Scope<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     Role::Test(scope)
 }
 
-/// Whether the line before `node` is only the word `focus`, as minitest-focus has it.
+/// As minitest-focus has it.
 fn is_after_focus(node: Node<'_>, source: &str) -> bool {
     let before = &source[..node.start_byte()];
     let before = before.trim_end_matches(|c: char| c.is_whitespace() || c == ';');
     before.rsplit(['\n', ';']).next().map(str::trim) == Some("focus")
 }
 
-/// The test that the method `node`, the last one of `path`, is, or a group without a name, so
-/// that a skip in it is about no other test. Nothing here tells whether it is called.
+/// A method that is no test is a group without a name, so that a skip in it is about no other test.
+/// Nothing here tells whether it is called.
 fn method<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     let name = field(node, "name", source);
     if SETUPS.contains(&name) {
@@ -389,8 +367,8 @@ fn method<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     test(scope, path, source)
 }
 
-/// What the name `node`, the last one of `path`, is for the tests. That of a call that makes a
-/// group says what its metadata does to every test in it. One that is alone can be a call.
+/// The name of a call that makes a group says what its metadata does to every test in it. A name
+/// that is alone can be a call.
 fn word<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     let [around @ .., _] = path else {
         return Role::Other;
@@ -433,7 +411,7 @@ fn word<'t>(node: Node<'t>, path: &[Node<'t>], source: &str) -> Role<'t> {
     }
 }
 
-/// What has to hold for `inner` to run whenever `outer` does, see [`Language::condition`].
+/// See [`Language::condition`].
 fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     match outer.kind() {
         "while" | "until" | "for" | "while_modifier" | "until_modifier" => {
@@ -448,7 +426,6 @@ fn condition(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     }
 }
 
-/// The condition of `outer`, such as an `if`, under which `inner` runs, if it has one.
 fn decides(outer: Node<'_>, inner: Node<'_>, source: &str) -> Option<String> {
     let field = |name| outer.child_by_field_name(name);
     let is = |name| field(name) == Some(inner);

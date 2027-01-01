@@ -1,19 +1,17 @@
-//! `nook task pr`, `nook task merge`, and `nook task close-pr`: the pull request of a task.
-
 use anyhow::bail;
 use clap::builder::NonEmptyStringValueParser;
 use clap::{Args, ValueEnum};
 use nook_client::text::one_line;
 use nook_client::{self as client, Address};
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
-use nook_core::task::{TaskId, TaskState};
+use nook_core::records::pull_request::{MergeMethod, MergePlan, Plan, reviews_said};
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::{Request, Response};
 
 use crate::{Here, host, status, terminal};
 
 /// Push a passed task and open its pull request on GitHub.
 ///
-/// Nook does this on its own when a task passes. Use this command if that is
+/// nook does this on its own when a task passes. Use this command if that is
 /// turned off with `auto = false` under `[pull_request]`, if it failed, or if
 /// the pull request was closed and you want another one.
 ///
@@ -53,7 +51,7 @@ pub struct PrArgs {
 
 /// Merge the open pull request of a task on GitHub.
 ///
-/// Nook never does this on its own. The command does not ask, so it has to name the
+/// nook never does this on its own. The command does not ask, so it has to name the
 /// pull request with `--pr`, and is refused without it. Prints the pull request, the
 /// base branch, the commit, its checks, its review, and the way of merging, and then
 /// merges. A merge cannot be undone.
@@ -61,9 +59,9 @@ pub struct PrArgs {
 /// It is refused, and nothing is merged, if the pull request is not that of the
 /// task, if a check failed or still runs, if a request for changes has no answer, if
 /// there is a conflict, or if GitHub refuses. There is no way around that. Only the
-/// commit that the checks of Nook ran on is merged, so a push in between stops it.
+/// commit that the checks of nook ran on is merged, so a push in between stops it.
 ///
-/// Nook then closes the task and removes its worktree. The branch on GitHub is left
+/// nook then closes the task and removes its worktree. The branch on GitHub is left
 /// to the settings of the repository.
 ///
 /// It needs the GitHub CLI, `gh`, with a login.
@@ -169,7 +167,6 @@ pub fn open_pull_request(here: &mut Here, args: PrArgs) -> anyhow::Result<()> {
     terminal::print(&format!("\n{}\n", one_line(&pull_request.url)))
 }
 
-/// Why it is too early for what `plan` does, if it is.
 fn too_early(daemon: &Address, plan: &Plan) -> Option<String> {
     let early = plan.target.early.as_deref();
     early.map(|early| host::commands_in(daemon, early))
@@ -241,10 +238,21 @@ pub fn merge(
             one_line(&plan.target.base)
         ),
     }
-    let Some(method) = method.or(plan.methods.first().copied()) else {
+    let into_queue = plan.target.into_queue;
+    if into_queue && method.is_some() {
+        bail!(
+            "nothing was merged: {} has a merge queue, whose settings say how it merges, so leave \
+             out --method",
+            one_line(&plan.target.base)
+        );
+    }
+    let method = method.or(plan.methods.first().copied());
+    if method.is_none() && !into_queue {
         bail!("nothing was merged: the repository allows no way of merging");
-    };
-    if !plan.methods.contains(&method) {
+    }
+    if let Some(method) = method
+        && !plan.methods.contains(&method)
+    {
         let allowed: Vec<&str> = plan.methods.iter().map(|known| known.as_str()).collect();
         bail!(
             "nothing was merged: the repository does not allow {method}, but {}",
@@ -260,25 +268,35 @@ pub fn merge(
     })?;
     terminal::print(&if task.state == TaskState::Merged {
         format!("\nmerged pull request #{open} and closed task {id}\n")
+    } else if into_queue {
+        format!(
+            "\nput pull request #{open} into the merge queue; task {id} is closed once GitHub has \
+             merged it\n"
+        )
     } else {
         format!("\nmerged pull request #{open}, and task {id} is still open\n")
     })
 }
 
-/// What is merged where and how, and what GitHub says about it.
-fn merge_summary(plan: &MergePlan, method: MergeMethod) -> String {
+fn merge_summary(plan: &MergePlan, method: Option<MergeMethod>) -> String {
     let target = &plan.target;
+    let into = if target.into_queue {
+        &format!("the merge queue of {}", target.base)
+    } else {
+        &target.base
+    };
+    let method = method.map_or("as the merge queue is set", MergeMethod::as_str);
     let facts = [
         ["repository", &target.repository],
         [
             "pull request",
             &format!("#{} {}", target.number, plan.title),
         ],
-        ["into", &target.base],
+        ["into", into],
         ["commit", &target.commit],
         ["checks", &plan.checks_said()],
         ["review", &reviews_said(&plan.reviews)],
-        ["method", method.as_str()],
+        ["method", method],
     ];
     status::table("", &facts.map(|fact| fact.map(one_line)))
 }
@@ -290,7 +308,7 @@ pub fn close_pull_request(here: &mut Here, args: ClosePrArgs) -> anyhow::Result<
         task_id: id,
         reason,
     } = args;
-    let Some(open) = here.details(id)?.pull_request else {
+    let Some(open) = here.recorded(id)?.pull_request else {
         bail!("task {id} has no open pull request");
     };
     here.connection.request_task(&Request::ClosePullRequest {

@@ -13,7 +13,6 @@ const POSTGRESQL: &str = "default: &default\n  adapter: postgresql\n  encoding: 
                           production:\n  primary: &primary\n    <<: *default\n    \
                           database: shop\n  cache:\n    <<: *primary\n    database: cache\n";
 
-/// The file for a Rails application with `files` on top.
 fn rails(files: &[(&str, &str)]) -> Table {
     let base = [
         ("Gemfile", ""),
@@ -143,8 +142,8 @@ fn the_adapter_of_the_tests_decides_how_tasks_get_along() {
     }
 }
 
-/// Runs the teardown with a shell function in place of `bin/rails`, whose `runner` exits
-/// with `code`. Returns what it was asked to do, and whether the teardown succeeded.
+/// A shell function stands in for `bin/rails`, and its `runner` exits with `code`. Returns what it
+/// was asked to do, and whether the teardown succeeded.
 fn tear_down(code: u8) -> (Vec<String>, bool) {
     let file = rails(&[("config/database.yml", POSTGRESQL), ("test/a_test.rb", "")]);
     let teardown = file["worktree"]["teardown"].as_str().unwrap();
@@ -182,7 +181,6 @@ fn the_teardown_asks_rails_for_the_name_of_the_database_before_it_drops_it() {
     assert!(!after.contains("drop"), "{names}");
     assert_eq!(drop, "db:drop");
 
-    // It has another name.
     let (asked, succeeded) = tear_down(1);
     assert!(!succeeded);
     assert_eq!(asked.len(), 1, "{asked:?}");
@@ -373,8 +371,7 @@ fn rspec_runs_only_if_it_is_installed_and_has_specs() {
     assert_eq!(gates(&with_both), [("rspec", "bundle exec rspec")]);
 }
 
-/// How the gate for mutants ends, and what it prints, where `git` ends with `found` and
-/// `bundle` with `killed`.
+/// How the gate ends, and what it prints, where `git` ends with `found` and `bundle` with `killed`.
 fn run_mutants(found: u8, killed: u8) -> (Option<i32>, String) {
     let gate: Table = super::MUTANTS.parse().unwrap();
     let gate = &gate["gate"][0];

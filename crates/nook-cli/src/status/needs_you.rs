@@ -1,21 +1,21 @@
-//! Why a task needs the user and what they can do, as the daemon [decided](nook_core::cause) it.
+//! Why a task needs the user, as the daemon [decided](nook_core::service::cause) it.
 
 use std::path::Path;
 
 use nook_client::Address;
 use nook_client::clock::Now;
 use nook_client::text::{at, one_line};
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, Place};
-use nook_core::status::TaskReport;
+use nook_core::records::status::TaskReport;
+use nook_core::service::cause::{Action, ActionKind, Cause, CauseKind, Place};
 
 use super::{output_files, section, step_name};
 use crate::host;
 
-/// The most places that are named for one cause. The details name the others too.
+/// For one cause. The details name the others too.
 const PLACES: usize = 3;
 
-/// The causes with where each can be seen, and then the commands, with what helps best first. The
-/// texts of `task` name the commands for `daemon` already, and a [`Place`] has none.
+/// What helps best comes first. The texts of `task` name the commands for `daemon` already, and a
+/// [`Place`] has none.
 pub(super) fn sections(daemon: &Address, task: &TaskReport, now: Now<'_>) -> String {
     let Some(needs_you) = &task.needs_you else {
         return String::new();
@@ -62,7 +62,7 @@ fn rows_of(daemon: &Address, task: &TaskReport, cause: &Cause, now: Now<'_>) -> 
         .collect()
 }
 
-/// Where to look, as something to open or to type.
+/// As something to open or to type.
 fn place_of(daemon: &Address, task: &TaskReport, place: &Place) -> String {
     let path = |path: &Path| one_line(&path.to_string_lossy());
     let command = |words: &str| format!("`{}`", host::command_for(daemon, words));
@@ -86,10 +86,6 @@ fn place_of(daemon: &Address, task: &TaskReport, place: &Place) -> String {
         Place::Diff => command(&format!("task diff {}", task.id)),
         Place::Page { url } => one_line(url),
         Place::Worktree { path: worktree } => path(worktree),
-        Place::FromLead { label, text } => {
-            let (label, text) = (one_line(label), one_line(text));
-            format!("what the lead of {label} found out: {text}")
-        }
     }
 }
 
@@ -101,8 +97,7 @@ fn row_of(action: &Action) -> [String; 2] {
     [command, one_line(&action.does)]
 }
 
-/// The first cause that the rest of the line about `task` in the list does not say, and how many
-/// more there are.
+/// Only what the rest of the line about `task` does not say, and how many more there are.
 pub(super) fn in_the_list(task: &TaskReport) -> Option<String> {
     let mut causes = { task.needs_you.iter() }
         .flat_map(|needs_you| &needs_you.causes)
@@ -115,7 +110,6 @@ pub(super) fn in_the_list(task: &TaskReport) -> Option<String> {
     })
 }
 
-/// Whether the reason of the task, or what else its line in the list has, says it already.
 fn is_in_the_line(kind: CauseKind) -> bool {
     match kind {
         CauseKind::StuckBehind
@@ -150,7 +144,7 @@ fn is_in_the_line(kind: CauseKind) -> bool {
         | CauseKind::PullRequestConflict
         | CauseKind::ChangesRequested
         | CauseKind::CiFailed
-        | CauseKind::CiCutOff
+        | CauseKind::TakenOutOfQueue
         | CauseKind::PushFailed => false,
     }
 }

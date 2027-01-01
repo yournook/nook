@@ -1,5 +1,5 @@
 use nook_client::ssh::Host;
-use nook_core::paths::NookDir;
+use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
 use super::{Last, file, load, replace, save};
@@ -16,7 +16,7 @@ fn last(project: &str, group: Option<&str>, folded: &[&str]) -> Last {
 fn what_was_saved_last_is_loaded_and_a_damaged_file_is_like_none() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    std::fs::create_dir_all(nook.root()).unwrap();
     let path = file(&nook, &(&nook).into());
     assert_eq!(load(&path), None);
 
@@ -69,7 +69,7 @@ fn a_file_from_before_there_were_groups_is_read_and_an_unknown_line_is_left_out(
 fn each_machine_has_a_project_that_was_open_last() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    std::fs::create_dir_all(nook.root()).unwrap();
     let on = |host| file(&nook, &Host::new(host, &nook).unwrap().into());
     let files = [
         file(&nook, &(&nook).into()),

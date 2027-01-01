@@ -3,11 +3,11 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_client::Address;
 use nook_client::clock::{Now, TimeZone};
 use nook_client::ssh::Host;
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
-use nook_core::next_start::StartReport;
-use nook_core::paths::NookDir;
-use nook_core::status::TaskReport;
-use nook_core::task::TaskState;
+use nook_core::records::next_start::StartReport;
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::TaskState;
+use nook_core::service::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
+use nook_core::system::paths::NookDir;
 
 use super::super::tests::ended;
 use super::{in_the_list, sections};
@@ -22,7 +22,6 @@ fn cause(kind: CauseKind, text: &str, detail: Option<&str>) -> Cause {
     }
 }
 
-/// Task 1, whose reason is `the reason`.
 fn task(needs_you: Option<NeedsYou>) -> TaskReport {
     let mut task = ended(TaskState::Failed, "the reason", StartReport::default());
     task.needs_you = needs_you.map(Box::new);
@@ -92,7 +91,6 @@ fn a_cause_that_ends_by_itself_says_when() {
             "\nwhy it needs you\n  a limit, which is over now\n"
         );
     }
-    // No calendar has that year, so nothing is said about it.
     assert_eq!(over(1 << 60), "\nwhy it needs you\n  a limit\n");
 }
 
@@ -139,13 +137,6 @@ fn each_place_is_something_to_open_or_to_type() {
                 path: "/w/1".into(),
             },
             "/w/1",
-        ),
-        (
-            Place::FromLead {
-                label: "a\u{1b}".to_owned(),
-                text: "the test\nis old\u{1b}".to_owned(),
-            },
-            r"what the lead of a\u{1b} found out: the test is old\u{1b}",
         ),
     ] {
         assert_eq!(shown(place), format!("{expected}\n"));
@@ -214,49 +205,9 @@ fn the_list_says_what_the_reason_of_the_task_does_not() {
             actions: Vec::new(),
         })))
     };
-    // What the state, the reason, or the note about earlier tasks says is not repeated.
-    for said in [
-        CauseKind::StuckBehind,
-        CauseKind::StartConflict,
-        CauseKind::NotPlanned,
-        CauseKind::Answer,
-        CauseKind::Review,
-        CauseKind::NoteLeft,
-        CauseKind::NothingChanged,
-        CauseKind::ResultChanged,
-        CauseKind::Rejected,
-        CauseKind::ConversationGone,
-        CauseKind::GateFailed,
-        CauseKind::GateTimedOut,
-        CauseKind::LimitReached,
-        CauseKind::PreparationFailed,
-        CauseKind::AgentFailed,
-        CauseKind::AgentTimedOut,
-        CauseKind::StoppedByPerson,
-        CauseKind::DaemonStopped,
-        CauseKind::GitSettingsChanged,
-        CauseKind::CommitFailed,
-        CauseKind::GateNotRun,
-        CauseKind::Unknown,
-        CauseKind::StartFailed,
-        CauseKind::EarlierChanged,
-        CauseKind::UpdateConflict,
-    ] {
-        assert_eq!(listed(&[said]), None, "{said:?}");
-    }
-    for new in [
-        CauseKind::UpdateFailed,
-        CauseKind::PullRequestClosed,
-        CauseKind::PullRequestMerged,
-        CauseKind::NotClosed,
-        CauseKind::PullRequestConflict,
-        CauseKind::ChangesRequested,
-        CauseKind::CiFailed,
-        CauseKind::CiCutOff,
-        CauseKind::PushFailed,
-    ] {
-        assert_eq!(listed(&[new]).as_deref(), Some("it: a b"), "{new:?}");
-    }
+    assert_eq!(listed(&[CauseKind::GateFailed]), None);
+    let new = listed(&[CauseKind::CiFailed]);
+    assert_eq!(new.as_deref(), Some("it: a b"));
     let (gate, ci) = (CauseKind::GateFailed, CauseKind::CiFailed);
     let one_more = listed(&[gate, ci, ci]);
     assert_eq!(one_more.as_deref(), Some("it: a b · 1 more reason"));

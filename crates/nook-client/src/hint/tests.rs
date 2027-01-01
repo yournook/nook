@@ -1,56 +1,42 @@
-use nook_core::cause::{Cause, CauseKind, NeedsYou};
-use nook_core::config::IS_PERSONAL;
-use nook_core::event::NOTHING_CHECKED;
-use nook_core::paths::NookDir;
-use nook_core::protocol::Response;
-use nook_core::task::TaskState;
+use nook_protocol::cause::{Cause, CauseKind, NeedsYou};
+use nook_protocol::config::IS_PERSONAL;
+use nook_protocol::event::NOTHING_CHECKED;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::Response;
+use nook_protocol::task::TaskState;
 use serde_json::{Deserializer, Value};
 
 use crate::ssh::Host;
 
 /// One of every answer of the daemon, as the tests of the protocol have them.
-const ANSWERS: [&str; 13] = [
-    include_str!("../../../nook-core/tests/golden/protocol/behind.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/decision.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/file_plan.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/issue.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/next_start.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/projects.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/pull_request.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/run_all.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/shared.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/status.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/subscription.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/task.jsonl"),
-    include_str!("../../../nook-core/tests/golden/protocol/worktree.jsonl"),
+const ANSWERS: [&str; 10] = [
+    include_str!("../../../nook-protocol/tests/golden/protocol/decision.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/issue.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/next_start.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/projects.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/pull_request.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/shared.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/status.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/subscription.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/task.jsonl"),
+    include_str!("../../../nook-protocol/tests/golden/protocol/worktree.jsonl"),
 ];
 
 /// Where the reports of tasks are in an answer, and in how many of [`ANSWERS`] one of them says
 /// what a person can do.
-const REPORTS: [(&str, usize); 5] = [
-    ("", 2),
-    ("/task", 12),
-    ("/tasks/0", 4),
-    ("/created/0", 1),
-    ("/changed/0", 1),
-];
+const REPORTS: [(&str, usize); 3] = [("", 2), ("/task", 12), ("/tasks/0", 2)];
 
 /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-const SAID: [(&str, usize); 25] = [
+const SAID: [(&str, usize); 19] = [
     ("/needs_you/actions/1/does", 2),
     ("/task/needs_you/actions/1/does", 12),
-    ("/tasks/0/needs_you/actions/1/does", 4),
-    ("/created/0/needs_you/actions/1/does", 1),
-    ("/changed/0/needs_you/actions/1/does", 1),
+    ("/tasks/0/needs_you/actions/1/does", 2),
     ("/start_failed/detail", 2),
     ("/task/start_failed/detail", 12),
-    ("/tasks/0/start_failed/detail", 5),
-    ("/created/0/start_failed/detail", 1),
-    ("/changed/0/start_failed/detail", 1),
-    // A task that could not be dropped by a rule, and a merged one that could not be closed.
-    ("/tasks/0/why", 2),
+    ("/tasks/0/start_failed/detail", 3),
+    // A merged task that could not be closed.
+    ("/tasks/0/why", 1),
     ("/message", 8),
-    ("/mistakes/0/message", 2),
     ("/data/detail", 3),
     ("/issues/problem", 3),
     ("/issues/no_tasks", 3),
@@ -58,7 +44,6 @@ const SAID: [(&str, usize); 25] = [
     ("/hints/0", 1),
     ("/kind_hints/0", 5),
     ("/cannot_resume", 1),
-    ("/rule_put_off", 1),
     ("/push_failed/detail", 1),
     ("/pull_request_unreachable/detail", 1),
     ("/tasks/0/push_failed/detail", 1),
@@ -113,41 +98,8 @@ fn what_the_daemon_says_names_the_commands_for_the_other_machine() {
     assert_eq!(commands, REPORTS);
 }
 
-/// A lead says which command shows a plan that it has drafted.
-#[test]
-fn what_a_lead_has_to_say_names_the_commands_for_the_other_machine() {
-    const HERE: &str = "`nook lead plan 2` shows it";
-    const THERE: &str = "`nook --host build lead plan 2` shows it";
-    let samples = include_str!("../../../nook-core/tests/golden/protocol/lead.jsonl");
-    let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
-    let mut seen = Vec::new();
-    for sample in Deserializer::from_str(samples).into_iter::<Value>() {
-        let mut here = sample.unwrap();
-        let all: &[&str] = match here["type"].as_str().unwrap() {
-            "lead" => &["/said", "/plans"],
-            "lead_cleared" => &["/said"],
-            "leads" => &[
-                "/leads/0/lead/said",
-                "/leads/0/lead/plans",
-                "/leads/0/plans",
-            ],
-            _ => continue,
-        };
-        seen.push(all[0]);
-        let mut there = here.clone();
-        for texts in all {
-            let (of, name) = texts.rsplit_once('/').unwrap();
-            here.pointer_mut(of).unwrap()[name] = [HERE].into();
-            there.pointer_mut(of).unwrap()[name] = [THERE].into();
-        }
-        let read = |value| serde_json::from_value::<Response>(value).unwrap();
-        assert_eq!(build.commands_of(read(here)), read(there));
-    }
-    assert_eq!(seen, ["/said", "/leads/0/lead/said", "/said"]);
-}
-
-/// Every sample of an answer after `edit`, which says whether it is about this one. No task needs a
-/// person in them.
+/// The samples after `edit`, which says whether it is about this one. No task needs a person in
+/// them.
 fn answers(edit: impl Fn(&mut Value) -> bool) -> Vec<Response> {
     let samples = ANSWERS.into_iter();
     let values = samples.flat_map(|it| Deserializer::from_str(it).into_iter::<Value>());
@@ -208,14 +160,11 @@ fn the_reason_of_a_task_is_for_the_other_machine_only_if_it_is_an_error_of_nook(
     let kinds = |is_kind: fn(&Response) -> bool| all.iter().any(is_kind);
     assert!(kinds(|it| matches!(it, Response::Task(_))));
     assert!(kinds(|it| matches!(it, Response::Tasks { .. })));
-    assert!(kinds(|it| matches!(it, Response::BehindChanged { .. })));
-    assert!(kinds(|it| matches!(it, Response::FileApplied { .. })));
     assert!(kinds(|it| matches!(it, Response::TaskDetails(_))));
     assert!(kinds(|it| matches!(it, Response::Snapshot(_))));
     assert!(kinds(|it| matches!(it, Response::Event(_))));
 }
 
-/// The reason of a task and the detail of its cause, for a task of `build`, if both are `text`.
 fn reason_and_detail(state: TaskState, kind: CauseKind, text: &str) -> (String, String) {
     let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
     let Some(Response::Task(mut task)) = answers(|it| it["type"] == "task").pop() else {
@@ -302,7 +251,7 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
         CauseKind::PullRequestConflict,
         CauseKind::ChangesRequested,
         CauseKind::CiFailed,
-        CauseKind::CiCutOff,
+        CauseKind::TakenOutOfQueue,
     ] {
         assert_eq!(details(kind), [HERE, HERE], "{kind:?}");
     }
@@ -334,7 +283,7 @@ fn only_the_signal_that_no_gate_ran_names_the_settings_of_the_other_machine() {
 #[test]
 fn a_setting_that_belongs_to_each_person_stays_one_of_this_machine() {
     let build = Host::new("build", &NookDir::new("/home/me/.nook")).unwrap();
-    let text = format!("nook.toml is not valid:\nnotify.sound: {IS_PERSONAL}\n~/.nook/nook.toml");
+    let text = format!("nook.toml is not valid:\nupdate.check: {IS_PERSONAL}\n~/.nook/nook.toml");
     assert_eq!(build.commands_in(&text), format!("{text} on build"));
 }
 

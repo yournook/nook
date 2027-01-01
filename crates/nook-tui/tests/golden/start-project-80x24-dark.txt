@@ -1,253 +1,70 @@
- nook api  ? help                                       2 need you  1/4 running
-                     │ ■ Nook stopped the project: while t…. s starts it again.
+ api  ? Help                                         2 need you  1 of 4 running
+                     │ ■ nook stopped the project: while t…. s starts it again.
   Projects           │
-                     │                    the task changed nothing          10m
+                     │                    The task changed nothing          10m
   1 app ■            │                    test: exit code 101                5m
-    stopped 07:12    │
-    ?6  ▸4  ·1  ✓2   │                    the agent works                   20s
+    Stopped 07:12    │
+    ?6  ▸4  ·1  ✓2   │                    The agent works                   20s
                      │
 ▌●╭─ Start api ────────────────────────────────────────────────────────── ✕ ─╮h
-▌ │ Nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
+▌ │ nook stopped the project: while task 3 ran, hooks/pre-commit changed,    │
 ▌ │ which every later task would run with                                    │
   │                                                                          │
   │ Its tasks go on in the order of the queue.                               │
   │                                                                          │
-  │  enter start   esc cancel                                                │
+  │  enter Start   esc Cancel                                                │
   ╰──────────────────────────────────────────────────────────────────────────╯
-    stopped Jan 14   │
-    no open tasks    │
+    Stopped Jan 14   │
+    No open tasks    │
                      │
                      │
                      │
                      │
-  + add a project    │
-  enter board   i lead   n add   e edit   s start   D remove   esc back
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-54 on panel
-0:55-55 on yellow
-0:56-56 ink on yellow bold
-0:57-57 on yellow
-0:58-61 ink on yellow bold
-0:62-62 on yellow
-0:63-65 ink on yellow bold
-0:66-66 on yellow
-0:67-67 on panel
-0:68-70 dim on panel
-0:71-71 on panel
-0:72-78 dim on panel
-0:79-79 on panel
-1:0-20 on panel
-1:21-21 yellow on panel bold
-1:23-23 yellow bold
-1:25-28 yellow bold
-1:30-36 yellow bold
-1:38-40 yellow bold
-1:42-49 yellow bold
-1:51-55 yellow bold
-1:57-59 yellow bold
-1:61-61 yellow bold
-1:63-68 yellow bold
-1:70-71 yellow bold
-1:73-78 yellow bold
-2:0-1 on panel
-2:2-9 mauve on panel bold
-2:10-20 on panel
-2:21-21 yellow on panel bold
-3:0-20 on panel
-3:21-21 yellow on panel bold
-3:42-44 #8c806f
-3:46-49 #8c806f
-3:51-57 #8c806f
-3:59-65 #8c806f
-3:76-78 #56586d
-4:0-1 on panel
-4:2-2 dim on panel
-4:3-7 on panel
-4:8-8 yellow on panel bold
-4:9-20 on panel
-4:21-21 yellow on panel bold
-4:42-46 #89556b
-4:48-51 #89556b
-4:53-56 #89556b
-4:58-60 #89556b
-4:77-78 #56586d
-5:0-3 on panel
-5:4-10 yellow on panel
-5:11-11 on panel
-5:12-16 yellow on panel
-5:17-20 on panel
-5:21-21 yellow on panel bold
-6:0-2 on panel
-6:3-3 on yellow
-6:4-5 ink on yellow bold
-6:6-6 on yellow
-6:7-7 on panel
-6:8-9 blue on panel
-6:10-11 on panel
-6:12-13 dim on panel
-6:14-15 on panel
-6:16-17 green on panel
-6:18-20 on panel
-6:21-21 yellow on panel bold
-6:42-44 #56586d
-6:46-50 #56586d
-6:52-56 #56586d
-6:76-78 #56586d
-7:0-20 on panel
-7:21-21 yellow on panel bold
-8:0-1 yellow on surface bold
-8:2-3 green on panel
-8:4-4 on panel
-8:5-9 green on panel bold
-8:10-10 on panel
-8:11-13 green on panel bold
-8:14-14 on panel
-8:15-72 green on panel
-8:73-73 on surface
-8:74-74 on surface bold
-8:75-75 on surface
-8:76-77 green on panel
-8:78-78 #56586d
-9:0-0 yellow on surface bold
-9:1-1 on surface
-9:2-2 green on panel
-9:3-3 on panel
-9:4-7 on panel bold
-9:8-8 on panel
-9:9-15 on panel bold
-9:16-16 on panel
-9:17-19 on panel bold
-9:20-20 on panel
-9:21-28 on panel bold
-9:29-29 on panel
-9:30-34 on panel bold
-9:35-35 on panel
-9:36-39 on panel bold
-9:40-40 on panel
-9:41-41 on panel bold
-9:42-42 on panel
-9:43-46 on panel bold
-9:47-47 on panel
-9:48-63 on panel bold
-9:64-64 on panel
-9:65-72 on panel bold
-9:73-76 on panel
-9:77-77 green on panel
-10:0-0 yellow on surface bold
-10:1-1 on surface
-10:2-2 green on panel
-10:3-3 on panel
-10:4-8 on panel bold
-10:9-9 on panel
-10:10-14 on panel bold
-10:15-15 on panel
-10:16-20 on panel bold
-10:21-21 on panel
-10:22-25 on panel bold
-10:26-26 on panel
-10:27-31 on panel bold
-10:32-32 on panel
-10:33-35 on panel bold
-10:36-36 on panel
-10:37-40 on panel bold
-10:41-76 on panel
-10:77-77 green on panel
-11:0-1 on panel
-11:2-2 green on panel
-11:3-76 on panel
-11:77-77 green on panel
-12:0-1 on panel
-12:2-2 green on panel
-12:3-76 on panel
-12:77-77 green on panel
-13:0-1 on panel
-13:2-2 green on panel
-13:3-76 on panel
-13:77-77 green on panel
-14:0-1 on panel
-14:2-2 green on panel
-14:3-3 on panel
-14:4-4 on green
-14:5-9 ink on green bold
-14:10-10 on green
-14:11-15 ink on green bold
-14:16-16 on green
-14:17-17 on panel
-14:18-18 on surface
-14:19-21 yellow on surface bold
-14:22-29 on surface
-14:30-76 on panel
-14:77-77 green on panel
-15:0-1 on panel
-15:2-77 green on panel
-16:0-3 on panel
-16:4-10 yellow on panel
-16:11-11 on panel
-16:12-14 yellow on panel
-16:15-15 on panel
-16:16-17 yellow on panel
-16:18-20 on panel
-16:21-21 yellow on panel bold
-17:0-3 on panel
-17:4-5 dim on panel
-17:6-6 on panel
-17:7-10 dim on panel
-17:11-11 on panel
-17:12-16 dim on panel
-17:17-20 on panel
-17:21-21 yellow on panel bold
-18:0-20 on panel
-18:21-21 yellow on panel bold
-19:0-20 on panel
-19:21-21 yellow on panel bold
-20:0-20 on panel
-20:21-21 yellow on panel bold
-21:0-20 on panel
-21:21-21 yellow on panel bold
-22:0-1 on panel
-22:2-2 dim on panel
-22:3-3 on panel
-22:4-6 dim on panel
-22:7-7 on panel
-22:8-8 dim on panel
-22:9-9 on panel
-22:10-16 dim on panel
-22:17-20 on panel
-22:21-21 yellow on panel bold
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-13 on surface
-23:14-14 on panel
-23:15-15 on surface
-23:16-16 yellow on surface bold
-23:17-22 on surface
-23:23-23 on panel
-23:24-24 on surface
-23:25-25 yellow on surface bold
-23:26-30 on surface
-23:31-31 on panel
-23:32-32 on surface
-23:33-33 yellow on surface bold
-23:34-39 on surface
-23:40-40 on panel
-23:41-41 on surface
-23:42-42 yellow on surface bold
-23:43-49 on surface
-23:50-50 on panel
-23:51-51 on surface
-23:52-52 yellow on surface bold
-23:53-60 on surface
-23:61-61 on panel
-23:62-62 on surface
-23:63-65 yellow on surface bold
-23:66-71 on surface
-23:72-79 on panel
+  + Add a project    │
+  enter Board   i Lead   n Add   e Edit   s Start   D Remove   esc Back
+--- looks
+lmmmlntnnnnnnlllllllllllllllllllllllllllllllllllllllpipiiiipiiipleleeleleeeeeeel
+llllllllllllllllllllls.q.qqqq.qqqqqqq.qqq.qqqqqqqq.qqqqq.qqq.q.qqqqqq.qq.qqqqqq.
+lljjjjjjjjllllllllllls..........................................................
+llllllllllllllllllllls....................ccc.cccc.ccccccc.ccccccc..........aaa.
+llelllllslllllllllllls....................bbbbb.bbbb.bbbb.bbb................aa.
+llllrrrrrrrlrrrrrlllls..........................................................
+lllpiiplddlleellffllls....................aaa.aaaaa.aaaaa...................aaa.
+llllllllllllllllllllls..........................................................
+ttfflggggglggglffffffffffffffffffffffffffffffffffffffffffffffffffffffffffnonffa.
+tnflmmmmlmmmmmmmlmmmlmmmmmmmmlmmmmmlmmmmlmlmmmmlmmmmmmmmmmmmmmmmlmmmmmmmmllllf..
+tnflmmmmmlmmmmmlmmmmmlmmmmlmmmmmlmmmlmmmmllllllllllllllllllllllllllllllllllllf..
+llfllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllf..
+llfllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllf..
+llfllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllf..
+llflkhhhhhkhhhhhklntttnnnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllf..
+llffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..
+llllrrrrrrrlrrrlrrllls..........................................................
+lllleeleeeeleeeeelllls..........................................................
+llllllllllllllllllllls..........................................................
+llllllllllllllllllllls..........................................................
+llllllllllllllllllllls..........................................................
+llllllllllllllllllllls..........................................................
+lleleeeleleeeeeeelllls..........................................................
+lntttttnnnnnnnlntnnnnnnlntnnnnnlntnnnnnnlntnnnnnnnlntnnnnnnnnlntttnnnnnnllllllll
+
+a #56586d
+b #89556b
+c #8c806f
+d blue on panel
+e dim on panel
+f green on panel
+g green on panel bold
+h ink on green bold
+i ink on yellow bold
+j mauve on panel bold
+k on green
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow bold
+r yellow on panel
+s yellow on panel bold
+t yellow on surface bold

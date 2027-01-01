@@ -1,23 +1,22 @@
-use crate::fixtures::answers::Asked;
-use crate::ui::Does;
-use nook_core::issue::{Issue, OpenIssue, OpenIssues};
-use nook_core::protocol::{Request, Response};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::scheduler::{NewTask, Work};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Row;
 use crate::issues::Way;
 use crate::parts::control;
 use crate::theme::Scheme;
+use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 const SIZE: (u16, u16) = (120, 34);
 
-/// Presses the key for the other tab.
 fn switch(app: &mut App) {
     press(app, control('t'));
 }
@@ -36,7 +35,6 @@ fn shows(app: &mut App, what: &str) {
     assert!(screen.contains(what), "no {what:?} on:\n{screen}");
 }
 
-/// What is in the field of the dialog.
 fn written(app: &App) -> &str {
     app.form.as_ref().unwrap().text.text()
 }
@@ -48,8 +46,7 @@ fn from_issue(id: u64, state: TaskState, number: u64) -> Task {
     }
 }
 
-/// The dialog for a new task with the issues that `answer` gives, over a board
-/// where issue 52 has a task and the tasks of the issues 55 and 49 are closed.
+/// Issue 52 has a task, and the tasks of the issues 55 and 49 are closed.
 fn picking(answer: Result<OpenIssues, &str>) -> App {
     let mut app = app(
         Scheme::Plain,
@@ -68,7 +65,6 @@ fn picking(answer: Result<OpenIssues, &str>) -> App {
     app
 }
 
-/// Answers the last question about the issues.
 #[track_caller]
 fn give(app: &mut App, answer: Result<OpenIssues, &str>) {
     let asked = answers::all(&app.asks)
@@ -100,7 +96,6 @@ fn one(title: &str, body: &str) -> OpenIssues {
     }
 }
 
-/// The prompt and the issue of the only task that was asked for.
 #[track_caller]
 fn started(app: &mut App) -> (String, Option<Issue>) {
     let mut runs = app
@@ -123,7 +118,6 @@ fn started(app: &mut App) -> (String, Option<Issue>) {
     run
 }
 
-/// The dialog for a new task from the issue that `keys` find.
 fn from_the_issue(keys: &str) -> App {
     let mut app = picking(Ok(issues()));
     type_keys(&mut app, keys);
@@ -131,7 +125,6 @@ fn from_the_issue(keys: &str) -> App {
     app
 }
 
-/// Goes back to the issues and chooses the one that `keys` find.
 fn choose_another(app: &mut App, keys: &str) {
     switch(app);
     app.event(Event::Key(control('u')));
@@ -139,7 +132,6 @@ fn choose_another(app: &mut App, keys: &str) {
     press(app, KeyCode::Enter);
 }
 
-/// Goes from the prompt to the branch, and takes away what is in its field.
 fn clear_branch(app: &mut App) {
     for _ in 0..3 {
         press(app, KeyCode::Tab);
@@ -147,12 +139,10 @@ fn clear_branch(app: &mut App) {
     app.event(Event::Key(control('u')));
 }
 
-/// What is in the field for the branch.
 fn branch(app: &App) -> &str {
     app.form.as_ref().unwrap().branch.text()
 }
 
-/// Starts the task and returns the branch that is asked for.
 #[track_caller]
 fn branch_asked_for(app: &mut App) -> Option<String> {
     press(app, KeyCode::Enter);
@@ -168,10 +158,9 @@ fn branch_asked_for(app: &mut App) -> Option<String> {
 #[test]
 fn a_branch_named_after_the_title_is_shown_and_left_to_the_daemon_to_be_free() {
     let mut app = from_the_issue("accents");
-    shows(&mut app, "branch     search-ignores-accents ");
+    shows(&mut app, "Branch     search-ignores-accents ");
     assert_eq!(branch_asked_for(&mut app), None);
 
-    // Also for a conversation.
     let mut app = from_the_issue("accents");
     press(&mut app, KeyCode::Tab);
     press(&mut app, KeyCode::Tab);
@@ -209,7 +198,7 @@ fn a_branch_from_a_title_goes_with_its_issue_and_one_that_the_user_typed_stays()
     clear_branch(&mut app);
     type_keys(&mut app, "mine");
     choose_another(&mut app, "receipt");
-    shows(&mut app, "branch     mine ");
+    shows(&mut app, "Branch     mine ");
     assert_eq!(branch_asked_for(&mut app).as_deref(), Some("mine"));
 }
 
@@ -268,7 +257,7 @@ fn an_issue_is_found_by_its_number_its_title_and_its_label() {
         assert_eq!(picker.chosen().map(|it| it.number), found.first().copied());
         shows(
             &mut app,
-            found.first().map_or("No open issue matches.", |_| "next"),
+            found.first().map_or("No open issue matches.", |_| "Next"),
         );
     }
 }
@@ -303,7 +292,6 @@ fn every_text_is_still_there_after_the_tabs_were_switched() {
     type_keys(&mut app, " More.");
     let changed = written(&app).to_owned();
 
-    // From the text of the issue, over the issues, to the other tab and back.
     switch(&mut app);
     shows(&mut app, "#61");
     assert!(!screen(&mut app).contains("#63"));
@@ -313,7 +301,6 @@ fn every_text_is_still_there_after_the_tabs_were_switched() {
     press(&mut app, KeyCode::Enter);
     assert_eq!(written(&app), changed);
 
-    // The tabs can be clicked, and the text is sent without the issue.
     screen(&mut app);
     let tab = app.hits.place(&Does::Tab(false)).unwrap();
     click(&mut app, tab);
@@ -428,8 +415,8 @@ fn a_click_outside_keeps_a_text_that_is_not_on_the_screen() {
 fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
     let mut app = picking(Ok(issues()));
     type_keys(&mut app, "rate limit");
-    shows(&mut app, "task 2");
-    shows(&mut app, "open its task");
+    shows(&mut app, "Task 2");
+    shows(&mut app, "Open its task");
     press(&mut app, KeyCode::Enter);
     assert!(app.form.is_none());
     let open = app.details.as_ref().map(|details| details.task);
@@ -443,7 +430,6 @@ fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
     press(&mut app, KeyCode::Enter);
     shows(&mut app, "It has task 2.");
 
-    // The tasks of these are closed.
     for (keys, title) in [
         ("config file", "New task for issue #55"),
         ("customer", "New task for issue #49"),
@@ -454,7 +440,6 @@ fn an_issue_that_has_a_task_opens_it_unless_that_loses_a_text() {
         shows(&mut app, title);
     }
 
-    // Also over the list of the closed tasks, the task of the issue opens.
     let mut app = picking(Ok(issues()));
     press(&mut app, KeyCode::Esc);
     type_keys(&mut app, "vn");
@@ -493,40 +478,8 @@ fn the_last_of_500_issues_is_reached_and_a_click_chooses_one() {
         .seen(|does| matches!(does, Does::Pick(_)).then_some(()));
     let (first, count) = (rows[0].0, rows.len());
     assert_eq!(count, 10);
-    // Its number shows what is known about it, and chooses nothing.
-    let number = Rect {
-        x: first.x + 4,
-        ..first
-    };
-    click(&mut app, number);
-    shows(&mut app, "─ issue #10 ─");
-    press(&mut app, KeyCode::Esc);
-    assert!(!screen(&mut app).contains("issue #10"));
-    let title = Rect {
-        x: first.x + 8,
-        ..first
-    };
-    click(&mut app, title);
+    click(&mut app, first);
     shows(&mut app, "New task for issue #10");
-}
-
-#[test]
-fn a_list_that_got_shorter_has_its_last_issue_chosen() {
-    let mut app = picking(Ok(issues()));
-    for _ in 0..issues().issues.len() {
-        press(&mut app, KeyCode::Down);
-    }
-    let shorter = OpenIssues {
-        issues: issues().issues.into_iter().take(2).collect(),
-        ..issues()
-    };
-    let form = app.form.as_mut().unwrap();
-    assert!(form.picker.at > 2, "{}", form.picker.at);
-    form.picker.take(Ok(shorter));
-
-    screen(&mut app);
-
-    assert_eq!(app.form.as_ref().unwrap().picker.at, 1);
 }
 
 #[test]
@@ -557,7 +510,6 @@ fn without_issues_or_github_the_other_tab_still_starts_a_task() {
         press(&mut app, KeyCode::Enter);
         assert_eq!(started(&mut app), ("My own task".to_owned(), None));
     }
-    // What was missing is asked for again.
     let mut app = picking(Err("no login"));
     press(&mut app, KeyCode::Enter);
     give(&mut app, Ok(issues()));
@@ -623,10 +575,10 @@ fn what_was_asked_is_shown_from_every_screen() {
     ];
     for mut app in apps {
         for line in [
-            "asked  from GitHub",
+            "Asked  from GitHub",
             "#52 Login has no rate limit",
             "https://github.com/yournook/app/issues/52",
-            "│ the prompt",
+            "│ The prompt",
             "Keep it short.",
         ] {
             shows(&mut app, line);

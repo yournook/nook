@@ -1,6 +1,6 @@
 use nook_client::ssh::Host;
-use nook_core::paths::NookDir;
-use nook_core::pull_request::{Plan, Target};
+use nook_core::records::pull_request::{Plan, Target};
+use nook_core::system::paths::NookDir;
 
 use super::plan_summary;
 
@@ -31,6 +31,5 @@ fn a_plan_that_is_too_early_names_the_command_for_the_same_machine() {
         there.contains("`nook --host build task update 3`"),
         "{there}"
     );
-    // What the user wrote stays.
     assert!(there.contains("Name `nook status`"), "{there}");
 }

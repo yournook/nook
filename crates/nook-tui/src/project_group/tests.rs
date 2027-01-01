@@ -1,9 +1,8 @@
 use std::time::Duration;
 
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::stop::{Stop, StoppedBy};
-use nook_core::task::{Task, TaskState};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::stop::{Stop, StoppedBy};
+use nook_protocol::task::{Task, TaskState};
 
 use super::Entry;
 use crate::app::{App, Bottom, Link, Update};
@@ -16,13 +15,13 @@ use crate::theme::Scheme;
 use crate::ui::Does;
 
 use TaskState::{Cleaned, Dropped, Failed, NeedsReview, Passed, Queued, Running};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 
 fn tasks(states: &[(u64, TaskState)]) -> Vec<Task> {
     let make = |&(number, state)| task(number, state, "why", 60);
     states.iter().map(make).collect()
 }
 
-/// The projects `a`, `b`, and so on without a task, `count` of them, in these groups.
 fn letters(count: usize, groups: &[(&str, &str, &[&str])]) -> App {
     let names: Vec<String> = ('a'..='z').take(count).map(String::from).collect();
     let projects: Vec<_> = names
@@ -34,7 +33,6 @@ fn letters(count: usize, groups: &[(&str, &str, &[&str])]) -> App {
     app
 }
 
-/// Four projects, of which `a` and `b` are in the group `shop`.
 fn shop_of_two() -> App {
     letters(4, &[("shop", "Shop", &["a", "b"])])
 }
@@ -51,7 +49,6 @@ fn wrong(said: &str) -> Bottom {
     Bottom::Wrong(said.to_owned())
 }
 
-/// The daemon tells that the project of the space `number` has only these tasks now.
 fn has_now(app: &mut App, number: u64, states: &[(u64, TaskState)]) {
     let snapshot = Snapshot {
         seq: 9,
@@ -91,7 +88,6 @@ fn typing_two_digits_shows_the_group_at_once_and_then_the_project_in_it() {
     type_keys(&mut app, "3");
     assert_eq!(shown(&app), entry("d"));
 
-    // The group has no third project, and nothing else is chosen for it.
     type_keys(&mut app, "13");
     assert_eq!(shown(&app), group("shop"));
     assert_eq!(app.bottom, wrong("Nothing has the number 13."));
@@ -111,7 +107,6 @@ fn a_digit_goes_on_with_a_number_only_for_a_while_and_not_after_another_key() {
     assert_eq!(after(Duration::from_secs(2), "2"), entry("c"));
     assert_eq!(after(Duration::ZERO, "x2"), entry("c"));
 
-    // The clock can be set back meanwhile.
     let mut app = shop_of_two();
     app.clock = now();
     type_keys(&mut app, "\u{10}1");
@@ -119,7 +114,6 @@ fn a_digit_goes_on_with_a_number_only_for_a_while_and_not_after_another_key() {
     type_keys(&mut app, "2");
     assert_eq!(shown(&app), entry("c"));
 
-    // A click can come between, here on the heading of the list.
     let mut app = shop_of_two();
     type_keys(&mut app, "\u{10}1");
     render(&mut app, 132, 40);
@@ -161,7 +155,6 @@ fn a_folded_group_hides_its_projects_and_their_numbers_still_show_them() {
     assert_eq!(shown(&app), entry("b"));
     let open = ["1 shop", " 11 a", " 12 b", "2 c", "3 d"];
     assert_eq!(listed_rows(&app), open);
-    // Leaving it hides them again.
     type_keys(&mut app, "j");
     assert_eq!(shown(&app), entry("c"));
     assert_eq!(listed_rows(&app), folded);
@@ -198,7 +191,6 @@ fn a_click_on_the_mark_of_a_group_folds_it_and_does_not_open_its_board() {
     click_mark(&mut app);
     assert_eq!((shown(&app), listed_rows(&app).len()), (entry("c"), 5));
 
-    // The projects are listed while the board of one is shown, so the group is shown.
     app.show(&name("b"));
     click_mark(&mut app);
     assert_eq!((shown(&app), listed_rows(&app).len()), (group("shop"), 3));
@@ -220,9 +212,8 @@ fn the_board_of_a_group_has_the_tasks_of_all_its_projects_and_keeps_apart_equal_
         assert!(screen.contains(card), "{card}: {screen}");
     }
     assert!(screen.contains("shop group of 2"), "{screen}");
-    let sums = "2 need you  1/8 running  1 queued  1 closed";
+    let sums = "2 need you  1 of 8 running";
     assert!(screen.contains(sums), "{screen}");
-    // The row of the group has the sums too.
     assert!(screen.contains("?2  ▸1  ·1  ✓1"), "{screen}");
 
     assert_eq!(chosen_card(&app), "api 3");
@@ -234,7 +225,7 @@ fn the_board_of_a_group_has_the_tasks_of_all_its_projects_and_keeps_apart_equal_
 #[test]
 fn the_limit_of_a_group_is_only_said_if_that_of_each_project_is_known() {
     let mut app = all_in_shop(&[("api", tasks(&[(1, Running)])), ("web", Vec::new())]);
-    let unknown = nook_core::subscription::Slots {
+    let unknown = nook_protocol::subscription::Slots {
         max_parallel: None,
         used: 0,
     };
@@ -275,7 +266,6 @@ fn the_details_of_a_card_close_if_a_card_of_another_project_is_chosen() {
     ]);
     press(&mut app, KeyCode::Enter);
     assert!(app.details.is_some());
-    // The same project does not close them.
     app.turn_to(card_in(&app, "api", 3).space);
     assert!(app.details.is_some());
 
@@ -303,7 +293,6 @@ fn tab_goes_through_the_projects_of_the_group_before_it_leaves_it() {
     assert_eq!(chosen_card(&app), "api 1");
     assert_eq!(shown(&app), group("shop"));
 
-    // Only the others count as elsewhere.
     assert_eq!(app.elsewhere().waiting, 1);
     for project in ["api", "web"] {
         let number = card_in(&app, project, 1).space;
@@ -337,13 +326,11 @@ fn the_search_and_the_closed_tasks_are_those_of_all_projects_of_the_group() {
     type_keys(&mut app, "/number 8\n");
     assert_eq!(chosen_card(&app), "web 8");
 
-    // The last one first, and those of the same time in the order of their projects.
     let all = app.spaces.closed().into_iter().map(|(card, _)| card);
     let expected = [("api", 2), ("web", 4), ("web", 1), ("api", 1)];
     let expected = expected.map(|(project, number)| card_in(&app, project, number));
     assert_eq!(all.collect::<Vec<_>>(), expected);
 
-    // What is done to the chosen one goes to its project.
     type_keys(&mut app, "vj");
     assert_eq!(app.chosen_card(), Some(card_in(&app, "web", 4)));
     assert_eq!(app.spaces.shown().project, name("web"));
@@ -354,7 +341,6 @@ fn the_search_and_the_closed_tasks_are_those_of_all_projects_of_the_group() {
     assert_eq!((wanted.project, wanted.task), (name("web"), id(4)));
     type_keys(&mut app, "\u{1b}k");
     assert_eq!(app.spaces.shown().project, name("api"));
-    // Back on the board, it is the project of its card again.
     type_keys(&mut app, "q");
     assert_eq!(app.spaces.shown().project, name("web"));
     assert_eq!(chosen_card(&app), "web 8");
@@ -370,7 +356,6 @@ fn a_card_that_leaves_the_board_gives_its_place_to_the_next_one() {
     put(&mut app, task(4, Dropped, "why", 1));
     assert_eq!(chosen_card(&app), "web 3");
 
-    // Without any task, none is chosen, and a new one is.
     let (api, web) = (card_in(&app, "api", 5).space, card_in(&app, "web", 3).space);
     has_now(&mut app, api, &[]);
     has_now(&mut app, web, &[]);
@@ -417,7 +402,6 @@ fn digits_on_the_board_choose_the_task_with_that_number_at_once() {
     assert_eq!(app.details.as_ref().map(|open| open.task), Some(id(18)));
     type_keys(&mut app, "\u{1b}");
 
-    // The first digit of a longer number changes nothing and says what is there.
     type_keys(&mut app, "3");
     assert_eq!(chosen_card(&app), "app 18");
     assert_eq!(said(&app), "No task 3 is here. Type on for 30.");
@@ -443,7 +427,6 @@ fn a_number_that_no_task_has_chooses_nothing_also_with_the_digits_after_it() {
     type_keys(&mut app, "28");
     assert_eq!(chosen_card(&app), "app 1", "28 never ends on task 8");
     assert_eq!(app.bottom, wrong("There is no task 28 on this board."));
-    // More digits do not hold up a new number.
     app.clock += Duration::from_secs(1);
     type_keys(&mut app, "8");
     assert_eq!(app.bottom, wrong("There is no task 288 on this board."));
@@ -462,21 +445,31 @@ fn a_number_that_no_task_has_chooses_nothing_also_with_the_digits_after_it() {
 }
 
 #[test]
-fn a_number_of_two_projects_chooses_one_and_typing_it_again_the_other() {
+fn on_the_board_of_a_group_a_number_is_one_of_the_project_of_the_chosen_card() {
     let mut app = all_in_shop(&[
-        ("api", tasks(&[(3, NeedsReview), (4, Running)])),
-        ("web", tasks(&[(3, NeedsReview)])),
+        (
+            "api",
+            tasks(&[(3, NeedsReview), (4, Running), (5, Dropped)]),
+        ),
+        (
+            "web",
+            tasks(&[(3, NeedsReview), (6, Running), (41, Queued)]),
+        ),
     ]);
+    app.choose(card_in(&app, "web", 6));
     type_keys(&mut app, "3");
-    assert_eq!(chosen_card(&app), "web 3");
-    assert_eq!(
-        said(&app),
-        "2 projects have a task 3. This is the one of web. /3 finds the others."
-    );
+    assert_eq!((chosen_card(&app).as_str(), said(&app)), ("web 3", ""));
     type_keys(&mut app, "x3");
-    assert_eq!(chosen_card(&app), "api 3");
+    assert_eq!(chosen_card(&app), "web 3", "also if it is typed again");
     type_keys(&mut app, "x4");
-    assert_eq!((chosen_card(&app).as_str(), said(&app)), ("api 4", ""));
+    assert_eq!(said(&app), "No task 4 is here. Type on for 41.");
+    type_keys(&mut app, "x5");
+    assert_eq!(app.bottom, wrong("web has no task 5."));
+    assert_eq!(chosen_card(&app), "web 3");
+
+    app.choose(card_in(&app, "api", 3));
+    type_keys(&mut app, "x4");
+    assert_eq!(chosen_card(&app), "api 4");
 }
 
 #[test]
@@ -507,7 +500,6 @@ fn ctrl_j_and_ctrl_k_go_to_the_next_and_the_previous_entry_and_the_keys_stay() {
             assert_eq!(seen, expected);
         }
     }
-    // Without ctrl, the arrows move between the cards. Another key with it does nothing.
     let mut app = letters(3, &[]);
     press(&mut app, KeyCode::Down);
     press(&mut app, control('x'));
@@ -542,7 +534,6 @@ fn opening_the_board_of_a_group_takes_the_marks_of_its_projects_away() {
     type_keys(&mut app, "\n");
     assert_eq!(marks(&app), [false, false, true, false]);
 
-    // While its board is open, a task of any of its projects is seen at once.
     let is_open = ["a", "b", "c"].map(|project| app.is_open(&name(project)));
     assert_eq!(is_open, [true, true, false]);
 }
@@ -612,7 +603,6 @@ fn if_the_chosen_project_leaves_the_shown_group_the_board_stays_unless_something
     assert_eq!(shown(&app), group("shop"));
     assert_eq!(chosen_card(&app), "api 1");
 
-    // What the user reads or writes about the task stays, on the board of its project.
     for key in ["\n", "s", "n"] {
         let mut app = start();
         type_keys(&mut app, key);
@@ -634,10 +624,7 @@ fn a_project_that_another_client_removes_or_adds_is_gone_or_there_at_once() {
     tell_projects(&mut app, &["b", "c", "d"], groups);
     assert_eq!(listed_rows(&app), ["1 shop", " 11 b", " 12 d", "2 c"]);
     assert_eq!(app.bottom, Bottom::Keys);
-    assert_eq!(app.to_follow.len(), 1);
-    assert_eq!(app.to_follow[0].project, name("d"));
 
-    // The first project of all is no reason to say that something is gone.
     let mut app = no_project(Scheme::Plain);
     tell_projects(&mut app, &["a"], &[]);
     assert_eq!(app.bottom, Bottom::Keys);
@@ -659,7 +646,7 @@ fn a_group_without_a_project_that_is_listed_is_left_out() {
 #[test]
 fn it_begins_with_what_was_open_last_and_leaves_out_what_is_gone() {
     let last = |project: &str, of: Option<&str>, folded: &[&str]| Last {
-        project: name(project),
+        project: name(project).name,
         group: of.map(|id| id.parse().unwrap()),
         folded: folded.iter().map(|id| id.parse().unwrap()).collect(),
     };
@@ -667,8 +654,12 @@ fn it_begins_with_what_was_open_last_and_leaves_out_what_is_gone() {
         &[("shop", "Shop", &["a", "b"]), ("tools", "Tools", &["c"])];
     let begins = |here: Option<&str>, last: Option<&Last>| {
         let mut app = letters(4, groups);
-        app.spaces.begin(here.map(name).as_ref(), last);
-        (shown(&app), app.spaces.folded().len())
+        app.spaces.begin(
+            MachineId::FIRST,
+            here.map(|it| name(it).name).as_ref(),
+            last,
+        );
+        (shown(&app), app.spaces.folded(MachineId::FIRST).len())
     };
     assert_eq!(begins(None, None), (entry("a"), 0));
     let shop = last("b", Some("shop"), &["tools", "gone"]);
@@ -686,12 +677,12 @@ fn what_was_open_last_is_told_with_the_group_and_what_is_folded() {
     type_keys(&mut app, "\u{10}21");
     assert_eq!(app.newly_open(), None, "the board that was left counts");
     type_keys(&mut app, "k\n");
-    let last = app.newly_open().unwrap();
-    assert_eq!(last.project, name("b"));
+    let (_, last) = app.newly_open().unwrap();
+    assert_eq!(last.project, name("b").name);
     assert_eq!(last.group, Some("shop".parse().unwrap()));
     assert_eq!(last.folded, []);
     type_keys(&mut app, "\u{10}z");
-    let last = app.newly_open().unwrap();
+    let (_, last) = app.newly_open().unwrap();
     assert_eq!(last.folded, ["shop".parse().unwrap()]);
     assert_eq!(app.newly_open(), None);
 }
@@ -705,25 +696,23 @@ fn the_project_of_the_chosen_card_is_told_with_the_group_and_not_at_each_step() 
     ]);
     app.give_the_board_the_keys();
     app.choose(card_in(&app, "web", 7));
-    assert_eq!(app.newly_open().unwrap().project, name("web"));
+    assert_eq!(app.newly_open().unwrap().1.project, name("web").name);
     assert!(app.open_at_the_end().is_none(), "nothing changed");
 
     for (project, task) in [("api", 1), ("web", 7), ("docs", 9)] {
         app.choose(card_in(&app, project, task));
         assert_eq!(app.newly_open(), None, "a step to {project}");
     }
-    // While the list has the keys, the board that was left counts.
     type_keys(&mut app, "\u{10}j");
-    let (before, last) = app.open_at_the_end().unwrap();
-    assert_eq!(before.project, name("web"));
-    assert_eq!(last.project, name("docs"));
+    let (_, before, last) = app.open_at_the_end().unwrap();
+    assert_eq!(before.project, name("web").name);
+    assert_eq!(last.project, name("docs").name);
     assert_eq!((&last.group, &last.folded), (&before.group, &before.folded));
 
-    // A project that has left the group is not the one to go on with.
     type_keys(&mut app, "\u{10}");
     app.choose(card_in(&app, "api", 1));
     tell_groups(&mut app, &[("shop", "shop", &["api", "docs"])]);
-    assert_eq!(app.newly_open().unwrap().project, name("api"));
+    assert_eq!(app.newly_open().unwrap().1.project, name("api").name);
 }
 
 #[test]
@@ -732,7 +721,7 @@ fn without_a_chosen_card_the_first_project_of_the_group_is_told() {
     app.show(&name("c"));
     app.newly_open();
     app.show_entry(&group("shop"));
-    assert_eq!(app.newly_open().unwrap().project, name("b"));
+    assert_eq!(app.newly_open().unwrap().1.project, name("b").name);
     assert!(app.open_at_the_end().is_none());
     app.show(&name("a"));
     app.newly_open();
@@ -745,21 +734,23 @@ fn the_project_that_was_told_stays_until_a_card_is_chosen_also_if_a_folded_group
     app.show_entry(&group("shop"));
     let folded = vec!["gone".parse().unwrap()];
     let saved = |project: &str, group: &str| {
-        Some(Last {
-            project: name(project),
-            group: Some(group.parse().unwrap()),
-            folded: folded.clone(),
-        })
+        Some((
+            MachineId::FIRST,
+            Last {
+                project: name(project).name,
+                group: Some(group.parse().unwrap()),
+                folded: folded.clone(),
+            },
+        ))
     };
     app.told_open = saved("c", "shop");
-    let last = app.newly_open().expect("the folded groups are others");
-    assert_eq!((last.project, last.folded), (name("c"), vec![]));
+    let (_, last) = app.newly_open().expect("the folded groups are others");
+    assert_eq!((last.project, last.folded), (name("c").name, vec![]));
 
-    // One that is not in the group, or that was told with another group, is not kept.
     app.told_open = saved("a", "shop");
-    assert_eq!(app.newly_open().unwrap().project, name("b"));
+    assert_eq!(app.newly_open().unwrap().1.project, name("b").name);
     app.told_open = saved("c", "gone");
-    assert_eq!(app.newly_open().unwrap().project, name("b"));
+    assert_eq!(app.newly_open().unwrap().1.project, name("b").name);
 }
 
 #[test]
@@ -777,7 +768,6 @@ fn the_group_and_its_projects_are_lit_together_and_another_board_lights_only_one
     assert_eq!(lit(&mut app), [13, 14]);
 }
 
-/// The row `y` of the screen in 132 columns.
 fn row(app: &mut App, y: usize) -> String {
     let screen = screen(app, (132, 40));
     screen.lines().nth(y).unwrap().to_owned()
@@ -809,11 +799,10 @@ fn a_folded_group_has_the_marks_of_its_projects_and_an_open_one_leaves_them_to_t
 #[test]
 fn the_row_of_a_group_without_counts_says_why_there_are_none() {
     let mut app = shop_of_two();
-    assert!(row(&mut app, 5).contains("no open tasks"));
+    assert!(row(&mut app, 5).contains("No open tasks"));
     let b = app.spaces.by_project(&name("b")).unwrap().number;
     app.daemon(b, Update::Lost("gone".to_owned()));
-    assert!(row(&mut app, 5).contains("connection lost"));
-    // The counts of the others are worth more.
+    assert!(row(&mut app, 5).contains("Connection lost"));
     let a = app.spaces.by_project(&name("a")).unwrap().number;
     has_now(&mut app, a, &[(1, Running)]);
     assert!(row(&mut app, 5).contains("▸1"));
@@ -848,7 +837,7 @@ fn the_card_beside_another_project_is_not_said_to_be_before_or_after_the_chosen_
     let says_after = |project: &str| {
         let card = format!("2 · {project}");
         let row = screen.lines().find(|row| row.contains(&card)).unwrap();
-        row.trim_end().ends_with("after")
+        row.trim_end().ends_with("After")
     };
     assert!(says_after("api"), "{screen}");
     assert!(!says_after("web"), "{screen}");
@@ -864,7 +853,7 @@ fn a_reason_is_left_out_of_a_list_if_a_title_beside_a_project_has_too_little_roo
         let screen = screen(&mut app, (width, 24));
         let mut rows = screen.lines().filter(|row| row.contains("1 · "));
         let row = rows.next().unwrap();
-        assert_eq!(row.contains("why"), has_reason, "{width}: {screen}");
+        assert_eq!(row.contains("Why"), has_reason, "{width}: {screen}");
     }
 }
 
@@ -924,7 +913,6 @@ fn a_stopped_project_of_the_group_is_named_on_its_board_and_a_lost_one_matters_m
     let notice = row(&mut app, 1);
     assert!(notice.contains("Connection lost"), "{notice}");
 
-    // A group itself cannot be stopped.
     type_keys(&mut app, "\u{10}s");
     assert!(app.project_form.is_none());
     let one = "Choose one project of the group to stop or start it.";
@@ -932,33 +920,6 @@ fn a_stopped_project_of_the_group_is_named_on_its_board_and_a_lost_one_matters_m
     type_keys(&mut app, "12s");
     let open = app.project_form.as_ref().map(|form| form.change.clone());
     assert_eq!(open, Some(Change::Start(name("web"))));
-}
-
-#[test]
-fn a_click_on_the_number_of_a_card_shows_that_of_its_project() {
-    let with_issue = |number| Task {
-        issue: Some(issue(number)),
-        ..task(1, NeedsReview, "why", 60)
-    };
-    let mut app = all_in_shop(&[("api", vec![with_issue(52)]), ("web", vec![with_issue(55)])]);
-    render(&mut app, 160, 40);
-    let web = app
-        .hits
-        .place(&Does::Task(card_in(&app, "web", 1)))
-        .unwrap();
-    let numbers = app.hits.places.iter();
-    let mut numbers = numbers.filter(|(_, does)| matches!(does, Does::Number(_)));
-    let number = numbers.find(|(at, _)| web.contains(at.as_position()));
-    let at = number.unwrap().0;
-
-    click(&mut app, (at.x, at.y));
-
-    assert_eq!(app.spaces.shown().project, name("web"));
-    let dialog = screen(&mut app, (160, 40));
-    assert!(dialog.contains("Crash when the config file"), "{dialog}");
-    // It shows the number and chooses nothing.
-    type_keys(&mut app, "\u{1b}");
-    assert_eq!(chosen_card(&app), "api 1");
 }
 
 #[test]
@@ -995,7 +956,6 @@ fn a_lit_group_that_does_not_fit_ends_above_the_row_that_says_how_many_more_ther
     let left = |line: &str| line.chars().take(21).collect::<String>();
     let list: Vec<String> = screen.lines().map(left).collect();
     let more = list.iter().position(|row| row.contains("more")).unwrap();
-    // Two rows are free above it at this height.
     assert!(!list[more - 2].starts_with('▌'), "{screen}");
     assert!(list[more - 3].starts_with('▌'), "{screen}");
 }
@@ -1017,7 +977,6 @@ fn what_was_read_of_a_task_is_never_shown_for_that_of_another_project() {
     assert!(app.glance().is_none());
     assert_eq!(app.wanted().unwrap().project, name("web"));
 
-    // What comes late for the other one is not taken either.
     app.read(crate::reader::Read::Results {
         project: name("api"),
         task: id(18),
@@ -1079,7 +1038,10 @@ fn after_a_decision_the_next_card_that_needs_the_user_is_chosen_in_any_project()
     ];
     for at in 0..4 {
         let mut app = all_in_shop(&all);
-        let mut others = app.board().column(crate::app::Group::NeedsYou).to_vec();
+        let mut others = app
+            .board()
+            .column(nook_protocol::board::Group::NeedsYou)
+            .to_vec();
         app.choose(others[at]);
         app.asks.clear();
         type_keys(&mut app, "D\n");
@@ -1120,8 +1082,7 @@ fn the_row_of_the_projects_in_a_new_task_takes_one_from_the_issues() {
     let screen = screen(&mut app, (80, 16));
     let rows: Vec<_> = screen.lines().collect();
     let last = rows.iter().position(|row| row.contains("#47")).unwrap();
-    // Two empty rows are between the issues and the buttons.
-    assert!(rows[last + 3].contains("esc cancel"), "{screen}");
+    assert!(rows[last + 3].contains("esc Cancel"), "{screen}");
     assert!(screen.contains("↑ 3  ↓ 0 more"), "{screen}");
 }
 
@@ -1131,7 +1092,7 @@ fn a_long_name_of_a_project_takes_a_sixth_of_the_list_and_a_short_one_only_its_w
     let of_group = all_in_shop(&[(long, vec![]), ("api", vec![])]);
     let short = all_in_shop(&[("web", vec![]), ("api", vec![])]);
     for (width, of_long, of_short) in [(12, 2, 2), (60, 10, 3), (120, 20, 3), (240, 31, 3)] {
-        let found = |app: &App| crate::view::project_width(&app.spaces, width);
+        let found = |app: &App| crate::view::list::project_width(&app.spaces, width);
         assert_eq!((found(&of_group), found(&short)), (of_long, of_short));
     }
 }

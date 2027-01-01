@@ -1,15 +1,14 @@
-//! Branches that somebody pulled while a task ran.
-
-use nook_core::config::OnFail;
-use nook_core::event::RefChange;
-use nook_core::task::Task;
+use nook_protocol::config::OnFail;
+use nook_protocol::event::RefChange;
+use nook_protocol::task::Task;
 
 use super::*;
 use crate::app::App;
+use crate::fixtures::operations::go_down_to;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// Task 11 of [`like_the_design`], which passed although somebody pulled `main` meanwhile.
+/// It passed although somebody pulled `main` meanwhile.
 fn with_a_pulled_branch() -> (Task, Results) {
     let (mut tasks, _) = like_the_design();
     let overview = by_id(&mut tasks, 11).clone();
@@ -24,22 +23,15 @@ fn with_a_pulled_branch() -> (Task, Results) {
     (overview, results)
 }
 
-/// The screen of [`with_a_pulled_branch`], by the name of the picture.
-pub(crate) fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn pulled_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let (overview, results) = with_a_pulled_branch();
-    let (tasks, _) = like_the_design();
-    let mut app = app(scheme, tasks);
-    put(&mut app, overview);
-    app.spaces.shown_mut().select(results.details.task.id);
-    app.settle_details();
-    render(&mut app, size.0, size.1);
+    let mut app = beside_the_design(scheme, size, overview);
     open(&mut app, results, &text_like_the_design);
-    // Below what was asked is the gate.
-    press_keys(&mut app, "jj");
+    go_down_to(&mut app, "main was pulled");
     vec![("details-pulled", app)]
 }
 
 #[test]
 fn a_branch_that_was_pulled_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::TWO, pulled_screens);
+    crate::golden::golden_screens(pulled_screens);
 }

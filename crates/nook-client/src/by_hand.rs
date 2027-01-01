@@ -1,11 +1,10 @@
 //! What a person reads about the commits that a recheck would take over, before it does.
 
-use nook_core::by_hand::{ByHand, CommitBy, WorktreeNow};
+use nook_protocol::by_hand::{ByHand, CommitBy, WorktreeNow};
 
-/// What a take-over means for what was decided before.
 pub const DECIDED_BEFORE: &str = "An approval or a rejection from before does not count for them.";
 
-/// The commits that are new, each below who made it, and only the newest `most` of them.
+/// Each commit is below who made it, and only the newest `most` of them are there.
 #[must_use]
 pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     let older = found.commits.len().saturating_sub(most);
@@ -28,7 +27,7 @@ pub fn new_commits(found: &ByHand, most: usize) -> Vec<String> {
     lines
 }
 
-/// The commits that the task loses, and only the newest `most` of them.
+/// Only the newest `most` of the commits.
 #[must_use]
 pub fn lost_commits(found: &ByHand, most: usize) -> Vec<String> {
     if !found.is_rewritten() {
@@ -52,18 +51,15 @@ pub fn in_the_way(now: &WorktreeNow) -> Vec<String> {
     let way = now.in_the_way.as_ref();
     let way = way.map(|what| format!("The gates cannot start: {what}"));
     let not_known = now.not_known.as_ref();
-    let not_known = not_known.map(|why| format!("Nook could not look at the worktree: {why}"));
-    let waits = now.push_waits.as_ref();
-    let waits = waits.map(|why| {
-        format!(
-            "The commits are pushed, but the gates could not start yet, and Nook tries again: {why}"
-        )
-    });
-    let all = [files, way, not_known, waits];
-    all.into_iter().flatten().collect()
+    let not_known = not_known.map(|why| format!("nook could not look at the worktree: {why}"));
+    [files, way, not_known].into_iter().flatten().collect()
 }
 
+/// The name of the product is always written small.
 fn capitalized(text: &str) -> String {
+    if text.starts_with("nook") {
+        return text.to_owned();
+    }
     let mut letters = text.chars();
     let first = letters.next().map(|letter| letter.to_ascii_uppercase());
     first.into_iter().chain(letters).collect()
@@ -71,7 +67,7 @@ fn capitalized(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use nook_core::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
+    use nook_protocol::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
 
     use super::{in_the_way, lost_commits, new_commits};
 
@@ -109,7 +105,7 @@ mod tests {
             "By you:",
             "  c2 Correct it (Ada)",
             "  c3 Correct it (Ada)",
-            "Nook cannot tell by whom:",
+            "nook cannot tell by whom:",
             "  c4 Correct it (Ada)",
         ];
         assert_eq!(new_commits(&all, 4), expected);
@@ -150,13 +146,10 @@ mod tests {
         now.uncommitted = vec!["a".to_owned()];
         now.in_the_way = Some("a merge is not finished in the worktree".to_owned());
         now.not_known = Some("no disk".to_owned());
-        now.push_waits = Some("project app is stopped".to_owned());
         let expected = [
             "Not committed, so the gates cannot start: a",
             "The gates cannot start: a merge is not finished in the worktree",
-            "Nook could not look at the worktree: no disk",
-            "The commits are pushed, but the gates could not start yet, and Nook tries again: \
-             project app is stopped",
+            "nook could not look at the worktree: no disk",
         ];
         assert_eq!(in_the_way(&now), expected);
     }

@@ -1,13 +1,11 @@
 //! The terminal UI of nook: a live board of the tasks of each registered project.
 //!
-//! The UI is a client of the daemon, like the CLI. It reads the tasks from the
-//! messages of a subscription and has no access to the event store, and it has
-//! no rule about states: what a state means stays in `nook-core`.
+//! The UI is a client of the daemon, like the CLI. It has no access to the event store and no rule
+//! about states, which stay in `nook-core`.
 //!
-//! One loop on the main thread owns the state. Everything that happens comes to
-//! it as a [`Message`] through one channel: what the terminal reports, what the
-//! daemon tells, and that the user wants to leave. A thread that ends is
-//! reported too, so that the UI ends with an error and does not hang.
+//! One loop on the main thread owns the state. Everything that happens comes to it as a [`Message`]
+//! through one channel, also that a thread has ended, so that the UI ends with an error and does
+//! not hang.
 
 mod accounts;
 mod action;
@@ -16,9 +14,6 @@ mod agree_view;
 mod app;
 mod asked;
 mod asker;
-mod behind;
-mod behind_view;
-mod below;
 mod by_hand;
 mod canvas;
 mod card;
@@ -41,15 +36,12 @@ mod help_view;
 mod input;
 mod issues;
 mod issues_view;
-mod kept;
 mod keys;
 mod last;
 mod late_answer;
-mod lead_notes;
 mod lead_talk;
 mod lead_view;
 mod machine;
-mod may_form;
 mod menu;
 mod motion;
 mod new_project;
@@ -57,7 +49,7 @@ mod new_project_view;
 mod no_resume;
 mod notice;
 mod notify;
-mod number;
+mod pace;
 mod parts;
 mod patch;
 mod preview;
@@ -67,15 +59,10 @@ mod project_group;
 mod projects;
 mod projects_view;
 mod prompt_form;
-mod reach;
 mod reader;
 mod relations;
-mod rerun_ci;
 mod resume;
 mod resume_view;
-mod retry_stop;
-mod review;
-mod review_view;
 mod said;
 mod schedule;
 mod schedule_view;
@@ -93,13 +80,14 @@ mod terminal;
 mod text;
 mod theme;
 mod then;
-mod trial;
 mod ui;
 mod ui_file;
+pub mod ui_settings;
 mod usage;
 mod view;
 mod waits;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
@@ -107,13 +95,12 @@ use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
-use nook_client::{Address, Connection, TrialStopper};
-use nook_core::account::AccountList;
-use nook_core::config::Notify;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ListedProject, Place, ProjectList, TrialProgress};
-use nook_core::ui_settings::{self, Look, OldPlace};
-use nook_core::usage::Usage;
+use nook_client::{Address, Connection};
+use nook_protocol::account::AccountList;
+use nook_protocol::config::Notify;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ListedProject, Place, ProjectList};
+use nook_protocol::usage::Usage;
 use ratatui::crossterm::event::Event;
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
@@ -121,69 +108,48 @@ use signal_hook::iterator::Signals;
 use crate::app::{App, Update};
 use crate::asker::{Answer, Ask};
 use crate::clipboard::Clipboard;
-use crate::daemon::Access;
+use crate::daemon::{Access, Accesses, Follower};
 use crate::late_answer::{Events, next_event};
+use crate::machine::{MachineId, Machines};
 use crate::notify::Notifier;
+use crate::pace::Pace;
 use crate::reader::{Read, Wanted};
 use crate::session::{Line, Sessions};
-use crate::space::{Spaces, ToFollow};
+use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
-use crate::trial::Trials;
+use crate::ui_settings::Look;
 
-/// How long the loop waits for a message before it draws again, so that the
-/// ages of the tasks move.
+/// After this long without a message the loop draws again, so that the ages of the tasks move.
 const TICK: Duration = Duration::from_secs(1);
 
-/// How long the UI has to end after a signal. It is more than the 2 s that
-/// crossterm waits for a terminal that does not tell what its keyboard can do.
+/// After a signal. It is more than the 2 s that crossterm waits for a terminal that does not tell
+/// what its keyboard can do.
 const LEAVE_WITHIN: Duration = Duration::from_secs(3);
 
-/// Everything that makes the UI do something.
 #[derive(Debug)]
 enum Message {
-    /// Something happened in the terminal.
     Terminal(Event),
-    /// The daemon told something about the project of the space with this number.
     Daemon(u64, Update),
-    /// What the daemon knows of the usage of each account, and the accounts, or `None` if it is
-    /// gone.
-    Usage(Option<(Vec<Usage>, AccountList)>),
-    /// The projects and the groups that there are now.
-    Projects(ProjectList),
-    /// Something that the details show was read.
+    /// `None` if the daemon of this machine is gone.
+    Usage(MachineId, Option<(Vec<Usage>, AccountList)>),
+    Projects(MachineId, ProjectList),
     Read(Read),
-    /// What the user asked for was done, or was refused.
     Answer(Answer),
-    /// The way to the agent of the session with this number is open.
     Attached(u64, Line),
-    /// Something came from the terminal of an agent.
     Session(session::Update),
-    /// The trial of the gates with this number can be stopped with this.
-    TrialStarted(u64, TrialStopper),
-    /// How it goes, or why nothing more comes from it.
-    Trial(u64, Result<TrialProgress, String>),
-    /// The file with the settings of the screen has changed to this, and what the old place has.
-    Settings(Look, OldPlace),
-    /// The process was asked to end.
+    Settings(Look),
     Leave,
-    /// A thread has ended.
     Ended(String),
 }
 
-/// Shows the tasks of every project of `list` on the terminal until the user leaves. The
-/// tasks go on running. `address` says where their daemon is, and `nook` has the settings of
-/// this machine.
+/// The tasks go on running after the user leaves. `address` says where their daemon is, and `nook`
+/// has the settings of this machine.
 ///
-/// It begins with the board of the project in whose repository the user is, or else with the
-/// one that was open last, of a project or a group, or else with that of the first
-/// project. `connection` is a connection to the daemon, which follows that project. The other
-/// projects connect on their own.
+/// It begins with the board of the project in whose repository the user is, or else with the one
+/// that was open last, or else with that of the first project.
 ///
-/// # Errors
-///
-/// Returns an error if the terminal cannot be used, or if a thread of the UI
-/// ends. The terminal is restored in every case.
+/// The terminal is restored in every case.
 pub fn run(
     nook: &NookDir,
     address: &Address,
@@ -209,48 +175,37 @@ pub fn run(
             std::process::exit(1);
         }
     });
-    let access = Access::new(address);
-    let (asks, asked) = mpsc::channel();
-    spawn("reader", &sender, {
-        let access = access.clone();
-        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
-    });
+    let mut machines = Machines::default();
+    let machine = machines.add(address.into(), list.home);
+    let access = Access::new(machine, address);
+    let accesses = Accesses::from([(machine, access.clone())]);
+    let readers = Readers::from([(machine, follow_machine(access.clone(), &sender))]);
     let (todo, work) = mpsc::channel();
     spawn("asker", &sender, {
-        let access = access.clone();
-        move |sender| asker::serve(&access, &work, &sender)
+        let accesses = accesses.clone();
+        move |sender| asker::serve(&accesses, &work, &sender)
     });
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(machine);
     for ListedProject { project, label } in list.projects {
-        spaces.insert(&project, label);
+        spaces.insert(machine, &project, label);
     }
-    spaces.take_groups(&list.groups);
+    spaces.take_groups(machine, &list.groups);
     let (here, unregistered) = match list.place {
         Place::Project(project) => (Some(project), None),
         Place::Unregistered(folder) => (None, Some(folder)),
         Place::Elsewhere => (None, None),
     };
     let saved = last::load(&shown_last);
-    spaces.begin(here.as_ref(), saved.as_ref());
-    let followers = Followers {
-        last: shown_last,
-        access: access.clone(),
-        sender: sender.clone(),
+    spaces.begin(machine, here.as_ref(), saved.as_ref());
+    let follower = Follower::new(access);
+    follower.fit(&spaces);
+    let on_machines = OnMachines {
+        last: BTreeMap::from([(machine, shown_last)]),
+        accesses: accesses.clone(),
+        followers: vec![follower.clone()],
     };
-    let mut connection = Some(connection);
-    for space in spaces.iter() {
-        // The given connection is for the shown project, and the others connect at
-        // once.
-        let first = connection.take_if(|_| space.number == spaces.shown().number);
-        followers.start(space.to_follow(), first);
-    }
-    spawn_to_end_for_good("usage", &sender, {
-        let access = access.clone();
-        move |sender| daemon::watch_usage(&access, &sender)
-    });
-    spawn_to_end_for_good("projects", &sender, {
-        let access = access.clone();
-        move |sender| daemon::watch_projects(&access, &sender)
+    spawn_to_end_for_good("daemon", &sender, move |sender| {
+        follower.run(connection, &sender);
     });
     // The settings belong to the person in front of the screen, so they are from this machine, also
     // if the daemon is on another one.
@@ -269,19 +224,16 @@ pub fn run(
             }
         });
         let long = Long {
-            sessions: Sessions::new(access.clone(), sender.clone()),
-            sign_ins: Sessions::new(access.clone(), sender.clone()),
-            trials: Trials::new(access, sender),
+            sessions: Sessions::new(accesses.clone(), sender.clone()),
+            sign_ins: Sessions::new(accesses, sender),
         };
-        let mut app = App::new(spaces, theme);
+        let mut app = App::new(spaces, machines, theme);
         // No card is chosen yet, so writing it again would lose whose card was chosen.
-        app.told_open = saved;
+        app.told_open = saved.map(|last| (machine, last));
         app.keyboard = keyboard;
-        app.home = list.home;
-        app.machine = address.into();
         app.zone = TimeZone::system();
         if let Some(folder) = unregistered {
-            app.started_in_unregistered(folder);
+            app.started_in_unregistered(machine, folder);
         }
         let in_tmux = notify::is_tmux(
             std::env::var_os("TMUX").as_deref(),
@@ -289,21 +241,45 @@ pub fn run(
         );
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
-        app.begin_with_settings(&look, ui_settings::old_place(nook));
-        event_loop(terminal, app, long, &receiver, (&asks, &todo), &followers)
+        app.begin_with_settings(&look);
+        event_loop(
+            terminal,
+            app,
+            long,
+            &receiver,
+            (&readers, &todo),
+            &on_machines,
+        )
     })
 }
 
-/// The connections that stay open while the user does something.
+type Readers = BTreeMap<MachineId, Sender<Option<Wanted>>>;
+
+/// Those that there are once for each machine. Returns what asks the reader.
+fn follow_machine(access: Access, sender: &Sender<Message>) -> Sender<Option<Wanted>> {
+    let (asks, asked) = mpsc::channel();
+    spawn("reader", sender, {
+        let access = access.clone();
+        move |sender| reader::serve(&access, &asked, &sender, reader::PAUSE)
+    });
+    spawn_to_end_for_good("usage", sender, {
+        let access = access.clone();
+        move |sender| daemon::watch_usage(&access, &sender)
+    });
+    spawn_to_end_for_good("projects", sender, move |sender| {
+        daemon::watch_projects(&access, &sender);
+    });
+    asks
+}
+
+/// They stay open while the user does something.
 struct Long {
     sessions: Sessions,
-    /// Of its own, because a conversation can be open behind a sign-in.
+    /// A conversation can be open behind a sign-in.
     sign_ins: Sessions,
-    trials: Trials,
 }
 
 impl Long {
-    /// Where the session with this number belongs.
     fn sessions_of(&mut self, number: u64) -> &mut Sessions {
         if self.sign_ins.has(number) {
             &mut self.sign_ins
@@ -313,26 +289,13 @@ impl Long {
     }
 }
 
-/// What starts the thread that follows the project of a space, at the start and for
-/// each project that is added later.
-struct Followers {
-    /// The file with what was open last.
-    last: PathBuf,
-    access: Access,
-    sender: Sender<Message>,
+struct OnMachines {
+    last: BTreeMap<MachineId, PathBuf>,
+    accesses: Accesses,
+    followers: Vec<Follower>,
 }
 
-impl Followers {
-    /// Follows the project of `space` on `first`, or on a connection of its own.
-    fn start(&self, space: ToFollow, first: Option<Connection>) {
-        let access = self.access.clone();
-        spawn_to_end_for_good("daemon", &self.sender, move |sender| {
-            daemon::follow(&access, &space, first, &sender);
-        });
-    }
-}
-
-/// Starts a thread that reports to `sender` when it ends, however it ends.
+/// It reports to `sender` however it ends.
 fn spawn(
     name: &'static str,
     sender: &Sender<Message>,
@@ -341,8 +304,7 @@ fn spawn(
     start(name, sender, false, work);
 }
 
-/// Starts a thread that may end for good, which is not a failure. It reports only
-/// that it panicked.
+/// That it ends is no failure. It reports only that it panicked.
 fn spawn_to_end_for_good(
     name: &'static str,
     sender: &Sender<Message>,
@@ -370,7 +332,7 @@ fn start(
 
 struct Ending {
     name: &'static str,
-    /// Whether the thread may end without a report. A panic is reported.
+    /// Without a report. A panic is always reported.
     may_end: bool,
     sender: Sender<Message>,
 }
@@ -392,8 +354,7 @@ impl Drop for Ending {
     }
 }
 
-/// How long the loop waits for a message before it goes on: a [`TICK`], or less if
-/// something has to happen earlier.
+/// A [`TICK`], or less if something has to happen earlier.
 fn patience(app: &App, now: Instant) -> Duration {
     let earlier = [
         app.notifier.time_left(now),
@@ -411,40 +372,56 @@ fn event_loop(
     mut app: App,
     mut long: Long,
     receiver: &Receiver<Message>,
-    (asks, todo): (&Sender<Option<Wanted>>, &Sender<Ask>),
-    followers: &Followers,
+    (readers, todo): (&Readers, &Sender<Ask>),
+    on_machines: &OnMachines,
 ) -> anyhow::Result<()> {
     let mut asked = None;
+    let mut pace = Pace::new(Instant::now());
+    // How long the next drawing still waits for more output of an agent.
+    let mut held = Duration::ZERO;
     loop {
         if !is_taken() {
             bail!("the terminal was given back because a thread panicked");
         }
-        app.waits = followers.access.waits.notable(Instant::now());
-        terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
-        app.settle_talk();
-        app.settle_sign_in();
-        app.settle_selection();
-        pass_on(&mut app, &mut long, todo, followers);
+        if held.is_zero() {
+            for access in on_machines.accesses.values() {
+                app.machines[access.id].waits = access.waits.notable(Instant::now());
+            }
+            terminal.draw(|frame| view::draw(&mut app, SystemTime::now(), frame))?;
+            pace.drawn(Instant::now());
+            app.settle_talk();
+            app.settle_sign_in();
+            app.settle_selection();
+            pass_on(&mut app, &mut long, todo, on_machines);
+        }
         // Everything that is waiting is taken in before the next drawing.
         let mut messages = Vec::new();
-        match receiver.recv_timeout(patience(&app, Instant::now())) {
+        let within = patience(&app, Instant::now());
+        let within = if held.is_zero() {
+            within
+        } else {
+            within.min(held)
+        };
+        match receiver.recv_timeout(within) {
             Ok(message) => messages.push(message),
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => bail!("every thread of the UI ended"),
         }
         messages.extend(receiver.try_iter());
+        held = pace.hold(&messages, Instant::now());
         app.clock = SystemTime::now();
         for message in messages {
             match message {
                 Message::Terminal(event) => app.event(event),
                 Message::Daemon(number, update) => app.daemon(number, update),
-                Message::Usage(Some((usage, accounts))) => {
-                    (app.usage, app.accounts) = (Some(usage), accounts);
+                Message::Usage(machine, Some((usage, accounts))) => {
+                    let on = &mut app.machines[machine];
+                    (on.usage, on.accounts) = (Some(usage), accounts);
                     // They can say the account of each run now, or not anymore.
                     app.settle_details();
                 }
-                Message::Usage(None) => app.usage = None,
-                Message::Projects(list) => app.projects_told(&list),
+                Message::Usage(machine, None) => app.machines[machine].usage = None,
+                Message::Projects(machine, list) => app.projects_told(machine, &list),
                 Message::Read(read) => app.read(read),
                 Message::Answer(answer) => app.answered(answer),
                 Message::Attached(number, line) => {
@@ -456,23 +433,21 @@ fn event_loop(
                         app.session(update);
                     }
                 }
-                Message::TrialStarted(number, stopper) => long.trials.started(number, stopper),
-                Message::Trial(number, got) => app.trial(number, got),
-                Message::Settings(look, old) => app.settings_changed(&look, old),
+                Message::Settings(look) => app.settings_changed(&look),
                 Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }
             if app.leave {
                 // What was typed before still reaches the agent.
-                pass_on(&mut app, &mut long, todo, followers);
-                if let Some((before, last)) = app.open_at_the_end() {
-                    last::replace(&followers.last, before, &last);
+                pass_on(&mut app, &mut long, todo, on_machines);
+                if let Some((machine, before, last)) = app.open_at_the_end() {
+                    last::replace(&on_machines.last[&machine], before, &last);
                 }
                 return Ok(());
             }
         }
         app.go_on_selecting();
-        pass_on(&mut app, &mut long, todo, followers);
+        pass_on(&mut app, &mut long, todo, on_machines);
         if let Some(bytes) = app.clipboard.take() {
             terminal.backend_mut().send(&bytes)?;
         }
@@ -481,9 +456,20 @@ fn event_loop(
         }
         let wanted = app.wanted();
         if wanted != asked {
-            let _ = asks.send(wanted.clone());
+            ask_to_read(readers, asked.as_ref(), wanted.as_ref());
             asked = wanted;
         }
+    }
+}
+
+/// If the one of `before` is another machine, nothing of that is wanted anymore.
+fn ask_to_read(readers: &Readers, before: Option<&Wanted>, wanted: Option<&Wanted>) {
+    let of = |it: Option<&Wanted>| it.map(|it| it.project.machine);
+    if let Some(machine) = of(before).filter(|_| of(before) != of(wanted)) {
+        let _ = readers[&machine].send(None);
+    }
+    if let Some(wanted) = wanted {
+        let _ = readers[&wanted.project.machine].send(Some(wanted.clone()));
     }
 }
 
@@ -491,13 +477,10 @@ fn event_loop(
 mod fixtures;
 #[cfg(test)]
 mod golden;
-#[cfg(test)]
-mod picture;
 
-/// Has the threads do what the app wants.
-fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Followers) {
-    if let Some(last) = app.newly_open() {
-        last::save(&followers.last, &last);
+fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, on_machines: &OnMachines) {
+    if let Some((machine, last)) = app.newly_open() {
+        last::save(&on_machines.last[&machine], &last);
     }
     for command in app.to_session.drain(..) {
         long.sessions.run(command);
@@ -505,11 +488,8 @@ fn pass_on(app: &mut App, long: &mut Long, todo: &Sender<Ask>, followers: &Follo
     for command in app.to_sign_in.drain(..) {
         long.sign_ins.run(command);
     }
-    for command in app.to_trial.drain(..) {
-        long.trials.run(command);
-    }
-    for space in app.to_follow.drain(..) {
-        followers.start(space, None);
+    for follower in &on_machines.followers {
+        follower.fit(&app.spaces);
     }
     for ask in app.asks.drain(..) {
         // A thread that has ended is reported as a message.

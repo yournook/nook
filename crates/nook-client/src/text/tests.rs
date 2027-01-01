@@ -1,46 +1,11 @@
 use std::time::{Duration, UNIX_EPOCH};
 
-use nook_core::activity::Activity;
-use nook_core::next_start::{NextStart, StartReason};
+use nook_protocol::activity::Activity;
+use nook_protocol::event::LeftProcess;
+use nook_protocol::next_start::{NextStart, StartReason};
 
-use nook_core::disk_use::{DiskUse, ProjectDiskUse};
-use nook_core::event::LeftProcess;
-
-use super::{
-    age, disk_use, everything, left_command, next_start, next_start_within, one_line,
-    project_disk_use, quiet,
-};
+use super::{age, everything, left_command, next_start, next_start_within, one_line, quiet};
 use crate::clock::tests::friday;
-
-#[test]
-fn what_the_disk_has_says_how_old_the_number_is() {
-    let now = UNIX_EPOCH + Duration::from_hours(9);
-    let ago = |minutes| now - Duration::from_mins(minutes);
-    let disk = DiskUse {
-        bytes: 6_100_000_000,
-        is_complete: true,
-        reclaimable_bytes: Some(5_800_000_000),
-        measured_at: ago(3),
-    };
-    let says = "6.1 GB, up to 5.8 GB can go, 3m ago";
-    assert_eq!(disk_use(&disk, now), says);
-
-    let mut project = ProjectDiskUse {
-        worktrees: 1,
-        incomplete: 1,
-        ..ProjectDiskUse::default()
-    };
-    let says = "1 worktree, not measured yet";
-    assert_eq!(project_disk_use(&project, now), says);
-    project.incomplete = 0;
-    project.bytes = 41_000_000_000;
-    project.oldest_measured_at = Some(ago(180));
-    let says = "41 GB in 1 worktree, 3h ago";
-    assert_eq!(project_disk_use(&project, now), says);
-    project.worktrees = 2;
-    let says = "41 GB in 2 worktrees, the oldest 3h ago";
-    assert_eq!(project_disk_use(&project, now), says);
-}
 
 #[test]
 fn a_process_that_nobody_can_tell_from_another_one_says_so() {

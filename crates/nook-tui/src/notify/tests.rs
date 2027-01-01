@@ -1,31 +1,32 @@
 use std::ffi::OsStr;
 use std::time::{Duration, Instant};
 
-use nook_core::activity::Activity;
-use nook_core::config::Notify;
-use nook_core::event::{Event, RecordedEvent, StateChanged};
-use nook_core::protocol::{Response, Snapshot, TaskActivity};
-use nook_core::pull_request::PullRequestState;
-use nook_core::retry_stop::RetryStop;
-use nook_core::task::{TaskId, TaskState};
-use ratatui::crossterm::event::Event as Input;
+use nook_protocol::activity::Activity;
+use nook_protocol::config::Notify;
+use nook_protocol::event::{Event, RecordedEvent, StateChanged};
+use nook_protocol::protocol::{Response, Snapshot, TaskActivity};
+use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::task::{TaskId, TaskState};
 
 use super::{GATHER, Notifier, is_tmux, why};
 use crate::app::{App, Update};
 use crate::fixtures::{self, *};
+use crate::machine::MachineId;
 use crate::theme::{Depth, Scheme, Theme};
 
-/// The numbers of the spaces of `api`, which is shown, and `web`.
+use ratatui::crossterm::event::Event as Input;
+
 const API: u64 = 1;
 const WEB: u64 = 2;
 
 const ONE: &str = "\x1b]9;nook: web · task 1 failed · Task number 1 · a gate did not pass: \
                    changed\x1b\\\x07";
 
-/// `api` and `web`, each with the running tasks 1 to 3.
+/// Each project has the running tasks 1 to 3.
 fn app() -> App {
     let mut app = App::new(
         spaces(&["api", "web"]),
+        machines(),
         Theme::new(Scheme::Plain, Depth::Exact),
     );
     snapshot(&mut app, API, TaskState::Running);
@@ -52,32 +53,9 @@ fn change(app: &mut App, number: u64, id: u64, change: StateChanged) {
 }
 
 fn to(state: TaskState) -> StateChanged {
-    StateChanged {
-        from: TaskState::Verifying,
-        to: state,
-        reason: "changed".to_owned(),
-        decision: None,
-        retry: None,
-        interrupted: false,
-        resumes: false,
-        or_anew: false,
-        conversation_gone: false,
-        agent_in_doubt: false,
-        back_from: None,
-        more_time: Vec::new(),
-        usage_limit: None,
-        unused: None,
-        failure: None,
-        auto_retry: false,
-        rule: None,
-        limit_step: None,
-        run_end: None,
-        stopped_by: None,
-        branch_unread: false,
-    }
+    changed_state(TaskState::Verifying, state)
 }
 
-/// Tells the app whether the agent of task 1 of the space `number` waits.
 fn waits(app: &mut App, number: u64, waits_for_user: bool) {
     let message = Response::Activity(TaskActivity {
         task: TaskId::new(1).unwrap(),
@@ -151,7 +129,7 @@ fn opening_a_conversation_keeps_what_is_told_about_other_tasks() {
     assert_eq!(sent(&mut app), ONE);
 }
 
-/// Everything that is sent from now on, until well after the tasks were gathered.
+/// Until well after the tasks were gathered.
 fn sent(app: &mut App) -> String {
     let start = Instant::now();
     let mut sent = Vec::new();
@@ -164,7 +142,7 @@ fn sent(app: &mut App) -> String {
 
 #[test]
 fn a_task_that_begins_to_need_the_user_is_told_once_with_its_project_and_reason() {
-    let unknown = "Nook does not know for sure what stopped it: changed";
+    let unknown = "nook does not know for sure what stopped it: changed";
     for (state, words, why) in [
         (TaskState::NeedsReview, "needs review", "changed"),
         (TaskState::Failed, "failed", "a gate did not pass: changed"),
@@ -213,7 +191,7 @@ fn a_merged_task_that_cannot_be_closed_is_told_once_the_second_try_failed() {
         tell_not_closed(&mut app, 2, &[(1, Some(why))]);
         let sent = sent(&mut app);
         assert_eq!(!sent.is_empty(), is_told, "{sent}");
-        let why = "the pull request was merged, but Nook cannot close the task and tries again: \
+        let why = "the pull request was merged, but nook cannot close the task and tries again: \
                    it is locked\x1b\\\x07";
         assert!(sent.is_empty() || sent.ends_with(why), "{sent}");
     }
@@ -259,7 +237,8 @@ fn a_task_that_needs_nobody_anymore_or_whose_project_is_gone_is_left_out() {
     assert_eq!(sent(&mut app), ONE);
 
     change(&mut app, WEB, 2, to(TaskState::Failed));
-    app.spaces.remove(&"web".parse().unwrap());
+    app.spaces
+        .fit(MachineId::FIRST, &[(project("api"), "api".to_owned())]);
     assert_eq!(sent(&mut app), "");
 }
 
@@ -295,93 +274,6 @@ fn a_fix_that_changed_nothing_is_told_and_the_end_of_a_conversation_is_not() {
         change(&mut app, WEB, 1, back);
         assert_eq!(sent(&mut app).is_empty(), interactive);
     }
-}
-
-/// What is sent when the retries of `web` were stopped, with `rest` after it.
-fn no_retries(rest: &str) -> String {
-    let why = "Nook stopped the automatic retries: 5 failed in a row, the last one in task 2";
-    format!("\x1b]9;nook: web · {why}{rest}\x1b\\\x07")
-}
-
-#[test]
-fn retries_that_are_stopped_are_told_once_and_not_to_a_ui_that_opens_later() {
-    // It hears first that they run, or that they were stopped before.
-    let mut app = app();
-    tell_retry_stop(&mut app, WEB, None);
-    assert_eq!(sent(&mut app), "");
-    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
-    assert_eq!(sent(&mut app), no_retries(""));
-    assert_eq!(sent(&mut app), "");
-
-    let mut later = self::app();
-    tell_retry_stop(&mut later, WEB, Some(retry_stop(2)));
-    assert_eq!(sent(&mut later), "");
-
-    // A daemon that was started again says the same once more, to both.
-    for app in [&mut app, &mut later] {
-        app.daemon(WEB, Update::Lost("gone".to_owned()));
-        snapshot(app, WEB, TaskState::Running);
-        tell_retry_stop(app, WEB, Some(retry_stop(2)));
-        assert_eq!(sent(app), "");
-        // The next stop is another one, also if it came while the daemon was gone.
-        let next = RetryStop {
-            at: now(),
-            ..retry_stop(2)
-        };
-        tell_retry_stop(app, WEB, Some(next));
-        assert_eq!(sent(app), no_retries(""));
-    }
-}
-
-#[test]
-fn retries_that_somebody_allowed_meanwhile_are_not_told() {
-    let mut app = app();
-    // Nor are those of another project that were stopped before.
-    tell_retry_stop(&mut app, API, Some(retry_stop(1)));
-    tell_retry_stop(&mut app, WEB, None);
-    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
-    tell_retry_stop(&mut app, WEB, None);
-    assert_eq!(sent(&mut app), "");
-    // The next ones are told again.
-    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
-    assert_eq!(sent(&mut app), no_retries(""));
-}
-
-#[test]
-fn stopped_retries_and_the_tasks_of_the_same_moment_are_one_notification() {
-    let mut app = app();
-    for number in [API, WEB] {
-        tell_retry_stop(&mut app, number, None);
-    }
-    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
-    change(&mut app, WEB, 2, to(TaskState::Failed));
-    assert_eq!(sent(&mut app), no_retries(" · 1 task needs you"));
-
-    tell_retry_stop(&mut app, WEB, None);
-    tell_retry_stop(&mut app, WEB, Some(retry_stop(2)));
-    change(&mut app, WEB, 1, to(TaskState::Failed));
-    change(&mut app, API, 1, to(TaskState::Failed));
-    assert_eq!(sent(&mut app), no_retries(" · 2 tasks need you"));
-
-    for number in [API, WEB] {
-        tell_retry_stop(&mut app, number, None);
-        tell_retry_stop(&mut app, number, Some(retry_stop(2)));
-    }
-    let two = "\x1b]9;nook: the automatic retries of 2 projects are stopped\x1b\\\x07";
-    assert_eq!(sent(&mut app), two);
-}
-
-#[test]
-fn a_task_that_the_user_looks_at_does_not_keep_the_stop_of_the_retries_from_being_told() {
-    let mut app = app();
-    tell_retry_stop(&mut app, API, None);
-    waits(&mut app, API, true);
-    tell_retry_stop(&mut app, API, Some(retry_stop(2)));
-    let start = Instant::now();
-    assert_eq!(app.notifier.due(&app.spaces, start, here()), None);
-    app.open_talk(TaskId::new(1).unwrap());
-    assert_eq!(app.notifier.time_left(start), Some(GATHER));
-    assert_eq!(sent(&mut app), no_retries("").replace("web", "api"));
 }
 
 #[test]

@@ -14,8 +14,6 @@ pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
     is_often_silent: true,
-    send_back: None,
-    tell_more: None,
 };
 
 #[derive(Debug, Deserialize)]
@@ -55,12 +53,10 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session,
         transcript: None,
-        text: None,
         said,
     })
 }
 
-/// The operation that `call` is about, in the common form.
 fn operation(call: Call) -> Result<Operation, String> {
     let tool = call.tool;
     let field = |name: &str| text_of(&call.input, name, &OpenCode, &tool);

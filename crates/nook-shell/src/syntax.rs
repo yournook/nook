@@ -1,6 +1,4 @@
-//! Reads the syntax of the shell and finds the simple commands in it.
-//!
-//! It does not check the grammar. It goes through the text once and follows where a
+//! This does not check the grammar of the shell. It goes through the text once and follows where a
 //! command can start. So it also finds the commands in a line that is not complete.
 
 use std::mem::{replace, take};
@@ -9,7 +7,6 @@ use std::str::Chars;
 use crate::programs::{self, Reader};
 use crate::{Part, Reason, Word, is_assignment};
 
-/// Adds everything that the script runs.
 pub fn read(script: &str, levels: usize, parts: &mut Vec<Part>) {
     let mut scanner = Scanner::new(script, levels);
     scanner.list(Vec::new());
@@ -18,11 +15,10 @@ pub fn read(script: &str, levels: usize, parts: &mut Vec<Part>) {
 
 struct Scanner<'a> {
     text: &'a str,
-    /// What is not read yet.
     rest: Chars<'a>,
     /// How many levels deeper it can go.
     levels: usize,
-    /// The here-documents that start after the next line break.
+    /// They start after the next line break.
     documents: Vec<Document<'a>>,
     /// Whether the parts already say that not all of the text is understood.
     is_broken: bool,
@@ -35,17 +31,14 @@ struct Document<'a> {
     end: Token<'a>,
     /// The tabs at the start of its lines do not count.
     has_tabs: bool,
-    /// What reads it as a script.
     reader: Option<Reader>,
 }
 
-/// A word, and how it is written.
 struct Token<'a> {
     written: &'a str,
     word: Word,
 }
 
-/// What was read of a word.
 #[derive(Default)]
 struct Piece {
     text: String,
@@ -55,18 +48,15 @@ struct Piece {
     is_unknown: bool,
 }
 
-/// A list of commands while it is read.
 struct List<'a> {
-    /// The words of the current command.
     words: Vec<Token<'a>>,
     /// The here-document that is the standard input of the current command.
     input: Option<usize>,
-    /// Whether a number is in front of the next redirection, as in `3<<EOF`.
+    /// As in `3<<EOF`.
     has_number: bool,
     open: Vec<Block>,
 }
 
-/// Something with an end of its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Block {
     Substitution,
@@ -77,7 +67,6 @@ enum Block {
     Case,
 }
 
-/// What a word means where a command can start.
 #[derive(Clone, Copy)]
 enum Keyword {
     /// A command follows.
@@ -114,16 +103,13 @@ const KEYWORDS: &[(&str, Keyword)] = &[
     ("time", Keyword::Time),
 ];
 
-/// What the name of a file or the end of a here-document follows. One that starts with
-/// another comes first, here and below.
+/// One that starts with another comes first, here and below.
 const REDIRECTIONS: &[&str] = &[
     "&>>", "&>", "<<<", "<<-", "<<", "<>", "<&", ">>", ">&", ">|", "<", ">",
 ];
 
-/// What ends a command.
 const OPERATORS: &[&str] = &["&&", "||", ";;&", ";;", ";&", ";", "|&", "|", "&", "\n"];
 
-/// What ends a word.
 const BETWEEN_WORDS: &str = " \t\n;&|<>()";
 
 impl<'a> Scanner<'a> {
@@ -138,21 +124,18 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// The parts of the text, all of which was read.
     fn into_parts(mut self) -> Vec<Part> {
         // Those that are named in the last line are empty.
         self.read_documents();
         self.parts
     }
 
-    /// Reads the text if it is next.
     fn eat(&mut self, expected: &str) -> bool {
         let rest = self.rest.as_str().strip_prefix(expected);
         self.rest = rest.map_or(self.rest.clone(), str::chars);
         rest.is_some()
     }
 
-    /// Reads the first of the texts that is next.
     fn eat_one(&mut self, of: &[&'static str]) -> Option<&'static str> {
         of.iter().copied().find(|expected| self.eat(expected))
     }
@@ -167,8 +150,7 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads something one level deeper, or gives up on the rest of the text if that is
-    /// too deep.
+    /// Gives up on the rest of the text if that is too deep.
     fn deeper(&mut self, read: impl FnOnce(&mut Self)) {
         if let Some(levels) = self.levels.checked_sub(1) {
             let before = replace(&mut self.levels, levels);
@@ -180,7 +162,7 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Skips what can be between words, and also line breaks if `lines` is set.
+    /// Also line breaks if `lines` is set.
     fn skip(&mut self, lines: bool) {
         loop {
             let mut rest = self.rest.as_str().trim_start_matches([' ', '\t']);
@@ -196,8 +178,7 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads commands up to the end of the text, or up to the end of a substitution if that
-    /// is what is open.
+    /// Up to the end of the text, or up to the end of a substitution if that is what is open.
     fn list(&mut self, open: Vec<Block>) {
         let mut list = List {
             words: Vec::new(),
@@ -244,7 +225,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Ends the current command, and adds what it runs.
     fn finish(&mut self, list: &mut List) {
         let words: Vec<Word> = take(&mut list.words)
             .into_iter()
@@ -334,7 +314,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what follows a `(` between commands.
     fn parenthesis(&mut self, list: &mut List) {
         if list.words.is_empty() {
             if self.eat("(") {
@@ -378,7 +357,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what belongs to a keyword.
     fn follow(&mut self, keyword: Keyword, token: Token<'a>, list: &mut List<'a>) {
         self.skip(false);
         match keyword {
@@ -455,7 +433,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads words that are no command.
     fn words(&mut self) {
         loop {
             self.skip(false);
@@ -465,7 +442,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads a word. `None` if none starts here.
     fn word(&mut self) -> Option<Token<'a>> {
         let before = self.rest.as_str();
         let mut piece = Piece::default();
@@ -508,7 +484,6 @@ impl<'a> Scanner<'a> {
         (!written.is_empty()).then_some(Token { written, word })
     }
 
-    /// Reads the rest of the values of an array, as in `x=(a b)`.
     fn array(&mut self) {
         self.skip(true);
         while self.word().is_some() {
@@ -519,7 +494,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads the rest of a text in single quotes.
     fn literal(&mut self, piece: &mut Piece) {
         let rest = self.rest.as_str();
         let (text, rest) = rest.split_once('\'').unwrap_or_else(|| {
@@ -530,15 +504,15 @@ impl<'a> Scanner<'a> {
         self.rest = rest.chars();
     }
 
-    /// Reads the rest of a text in double quotes, or a here-document, which has no `end`.
+    /// A here-document has no `end`.
     fn quoted(&mut self, end: Option<char>, piece: &mut Piece) {
         let before = replace(&mut piece.in_quotes, true);
         self.until(end, piece);
         piece.in_quotes = before;
     }
 
-    /// Reads up to `end` a text in which only expansions and quotes mean something, such as
-    /// the inside of double quotes, `${…}`, and `$((…))`.
+    /// Only expansions and quotes mean something here, such as inside of double quotes, `${…}`, and
+    /// `$((…))`.
     fn until(&mut self, end: Option<char>, piece: &mut Piece) {
         self.deeper(|scanner| {
             loop {
@@ -565,7 +539,6 @@ impl<'a> Scanner<'a> {
         });
     }
 
-    /// Takes a character that is no quote, and what it starts.
     fn expand(&mut self, char: char, piece: &mut Piece) {
         match char {
             '$' => self.dollar(piece),
@@ -574,7 +547,6 @@ impl<'a> Scanner<'a> {
         }
     }
 
-    /// Reads what follows a `$`.
     fn dollar(&mut self, piece: &mut Piece) {
         let is_name = |next: char| next.is_ascii_alphanumeric() || "_@*#?$!-".contains(next);
         if self.eat("((") {
@@ -612,7 +584,6 @@ impl<'a> Scanner<'a> {
         self.not_understood(Reason::Syntax);
     }
 
-    /// Reads the rest of a command in backquotes.
     fn backquotes(&mut self, piece: &mut Piece) {
         piece.is_unknown = true;
         let escapes = if piece.in_quotes { "$`\\\"" } else { "$`\\" };
@@ -639,8 +610,7 @@ impl<'a> Scanner<'a> {
     }
 }
 
-/// Whether the shell puts something else in place of a word with this text outside of
-/// quotes: a home directory, the names of files, or the texts in braces.
+/// The shell puts a home directory, the names of files, or the texts in braces in its place.
 fn is_pattern(bare: &str) -> bool {
     let between = |open, close| {
         let (_, rest) = bare.split_once(open)?;

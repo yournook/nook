@@ -1,51 +1,46 @@
-//! How tasks belong together: what a card says about those that it waits for and those that
-//! wait for it, and the way from the details of one task to those of another and back.
+//! How tasks belong together, and the way from the details of one task to those of another and
+//! back.
 
-use nook_core::dependency::BlockerStatus;
-use nook_core::event::IssueChange;
-use nook_core::issue::known::KnownIssueState;
-use nook_core::queue::Priority;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_protocol::dependency::BlockerStatus;
+use nook_protocol::event::IssueChange;
+use nook_protocol::issue::known::KnownIssueState;
+use nook_protocol::queue::Priority;
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
 use crate::details::{Details, Item, LeadsTo};
 use crate::reader::Reading;
 use crate::text::width;
 
-/// How many columns the reason of a task in the list keeps when something is said after it:
-/// `task 12 failed` fits.
+/// The columns that the reason of a task keeps when something is said after it: `task 12 failed`
+/// fits.
 const REASON_KEEPS: usize = 14;
 
 /// Where a task is, seen from the selected one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Side {
-    /// The selected one needs it.
     Before,
-    /// It needs the selected one.
     After,
 }
 
 impl Side {
-    /// The word that marks the task, so that color is not the only difference.
     pub(crate) fn word(self) -> &'static str {
         match self {
-            Self::Before => "before",
-            Self::After => "after",
+            Self::Before => "Before",
+            Self::After => "After",
         }
     }
 }
 
-/// What a card or a row of the list shows about other tasks.
+/// What is shown about other tasks.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct Relations {
     pub(crate) side: Option<Side>,
-    /// How many tasks it holds back.
     waiting: usize,
 }
 
 impl Relations {
-    /// Those of `task` while `selected` is the selected one.
     pub(crate) fn of(task: &Task, selected: Option<&Task>, live: &LiveTasks) -> Self {
         let side = selected.and_then(|selected| {
             if selected.needs().contains(&task.id) {
@@ -63,9 +58,7 @@ impl Relations {
         }
     }
 
-    /// What is different on GitHub since `task` started, its priority if it is to start and
-    /// that is not the usual one, and how many tasks wait for it: in full, and in fewer
-    /// words.
+    /// In full, and in fewer words.
     pub(crate) fn notes(self, task: &Task) -> Option<[String; 2]> {
         let priority = task.effective_priority();
         let has_word = task.state.is_pending() && priority != Priority::Normal;
@@ -90,8 +83,6 @@ impl Relations {
     }
 }
 
-/// How the issue of `task` is not anymore as it was when the task started, in full and in
-/// fewer words. The details have it in sentences.
 fn changed_issue(task: &Task) -> Option<[String; 2]> {
     if task.state.is_closed() {
         return None;
@@ -125,8 +116,7 @@ fn changed_issue(task: &Task) -> Option<[String; 2]> {
     ])
 }
 
-/// The reason that `fit` cuts to a width, with the `notes` after it, in at most `room`
-/// columns. The notes get shorter first, and go before the reason says too little.
+/// The notes get shorter first, and go before the reason says too little.
 pub(crate) fn with_notes(
     notes: Option<[String; 2]>,
     room: usize,
@@ -146,8 +136,7 @@ pub(crate) fn with_notes(
     format!("{} · {short}", fit(before))
 }
 
-/// Why a task in Waiting has not started, in the few words that a card has room for: first
-/// what does not go on by itself, such as `task 3 failed · after task 12, #5`.
+/// First what does not go on by itself, such as `task 3 failed · after task 12, #5`.
 pub(crate) fn why_it_waits(task: &Task) -> String {
     let holders = &task.held_back_by;
     let behind = { task.stuck_behind().iter() }.filter(|holder| !holders.contains(holder));
@@ -187,8 +176,7 @@ pub(crate) fn why_it_waits(task: &Task) -> String {
 }
 
 impl App {
-    /// Chooses the next reason that the user has not seen. The part that has the keys keeps them.
-    /// Returns whether there is one.
+    /// The part that has the keys keeps them. Returns whether there is such a reason.
     pub(crate) fn show_next_reason(&mut self) -> bool {
         let looked = &self.spaces.shown().looked;
         let next = { self.details.as_ref() }.and_then(|details| details.next_reason(looked));
@@ -201,28 +189,29 @@ impl App {
         true
     }
 
-    /// Opens the task, the issue, or the page that the chosen item of the details is about.
-    /// Returns whether it is about one.
+    /// Returns whether the chosen item opens something.
     pub(crate) fn follow_item(&mut self) -> bool {
+        if self.details.as_mut().is_some_and(Details::show_more) {
+            return true;
+        }
         let item = self.details.as_ref().and_then(Details::current);
         match item.and_then(Item::leads_to) {
             Some(LeadsTo::Task(id)) => self.open_related(id),
-            Some(LeadsTo::Issue(number)) => self.show_number(number),
             Some(LeadsTo::Page(url)) => self.open_if_on_github("the page", url),
             None => return false,
         }
         true
     }
 
-    /// Opens the details of `task` over the ones that are open.
     fn open_related(&mut self, task: TaskId) {
         let number = self.next_number();
-        let before = self.details.take();
-        let next = Details::new(Reading::new(task, number));
-        self.details = Some(next.after(before));
+        let Some(before) = self.details.take() else {
+            return;
+        };
+        let next = Details::new(before.project.clone(), Reading::new(task, number));
+        self.details = Some(next.after(Some(before)));
     }
 
-    /// Goes back to the details from which the open ones were opened, or closes them.
     pub(crate) fn leave_details(&mut self) {
         let number = self.next_number();
         let open = self.details.take();

@@ -1,0 +1,71 @@
+ app  ? Help                          6 need you  ●+2 elsewhere  4 of 4 running
+ ┏━ ◆  The lead of app ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                      Its program has ended ┃
+ ┃> make it a task                                                            ┃
+ ┃                                                                            ┃
+ ┃● I ran `nook run`, and task 24 is in the queue. Tell me if it              ┃
+ ┃  should be another.                                                        ┃
+ ┃                                                                            ┃
+ ┃────────────────────────────────────────────────────────────                ┃
+ ┃>                                                                           ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃  space More   i Start again   c Clear   q Back                  j k Scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   i Talk…   n New
+--- looks
+nbbbnoeocccconnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapndddndddddddddnnknkknknkkkkkkkn
+.ll.m..mmm.mmmm.mm.mmm.lllllllllllllllllllllllllllllllllllllllllllllllrurlrsrll.
+ol......................................................ttt.ttttttt.ttt.ttttt.lo
+.lf.iiii.ii.i.iiii............................................................l.
+.l............................................................................l.
+.lf...........................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.lhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh................l.
+.lg...........................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.l............................................................................l.
+.lqruuuuurrrrrrqrurrrrrrrrrrrrrqrurrrrrrrqrurrrrrrqqqqqqqqqqqqqqqqqjqjqjjjjjjql.
+.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.
+noeeeeeocccconoeeeeeocccconoeoccccconoeoccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #1c1c2b bold
+e #6b635b on #252536 bold
+f 5
+g 5 bold
+h 8
+i dim
+j dim on panel
+k hover on #1c1c2b
+l mauve
+m mauve bold
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on surface
+s on surface bold
+t yellow
+u yellow on surface bold

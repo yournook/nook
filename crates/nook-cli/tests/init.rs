@@ -1,5 +1,3 @@
-//! Tests of `nook init`.
-
 #[path = "common/cargo.rs"]
 mod cargo;
 mod common;
@@ -10,15 +8,14 @@ use std::process::Output;
 use crate::judgment::says_it_started;
 use cargo::{tools, write_small_crate};
 use common::{LONG, StopDaemon, fail, repo, succeed};
-use nook_core::config;
-use nook_core::paths::NookDir;
-use nook_core::project::{Project, Registry};
+use nook_core::records::config;
+use nook_core::repository::project::{Project, Registry};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, TempHome, Terminal, TerminalOptions, TestRepo, git, write_executable,
 };
 use serde_json::Value;
 
-/// `nook init` with `args`, in `dir`.
 fn init(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
     run_nook(home, dir, &[&["init"], args].concat())
 }
@@ -31,7 +28,6 @@ fn run_nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .expect("nook should run")
 }
 
-/// Every registered project, ordered by internal name.
 fn projects(home: &TempHome) -> Vec<Project> {
     Registry::load(&NookDir::new(home.nook_dir()))
         .expect("the registry should load")
@@ -39,7 +35,6 @@ fn projects(home: &TempHome) -> Vec<Project> {
         .collect()
 }
 
-/// The only registered project.
 #[track_caller]
 fn only_project(home: &TempHome) -> Project {
     let mut projects = projects(home);
@@ -51,7 +46,6 @@ fn registry_bytes(home: &TempHome) -> Vec<u8> {
     std::fs::read(home.nook_dir().join("projects.toml")).expect("the registry should be read")
 }
 
-/// Asserts that `name` is `base`, a `-`, and four lowercase letters or digits.
 #[track_caller]
 fn assert_internal_name(name: &str, base: &str) {
     let suffix = name
@@ -142,7 +136,6 @@ fn two_repositories_with_the_same_folder_name_get_data_directories_of_their_own(
         nook.worktrees(&projects[0].name),
         nook.worktrees(&projects[1].name)
     );
-    // Each repository finds its own project, and both are shown as `api`.
     let _stop = StopDaemon(&home);
     for repo in [&first, &second] {
         let output = run_nook(&home, repo.path(), &["status", "--json"]);
@@ -213,7 +206,6 @@ fn a_linked_worktree_registers_the_main_folder() {
     assert!(worktree.join("nook.toml").is_file());
 }
 
-/// The names of the gates that Nook reads from the `nook.toml` of `repo` once it is committed.
 fn gates_once_committed(home: &TempHome, repo: &TestRepo) -> Vec<String> {
     repo.commit("add nook.toml");
     let config = config::load(&NookDir::new(home.nook_dir()), repo.path(), "main")
@@ -228,7 +220,7 @@ fn gates_once_committed(home: &TempHome, repo: &TestRepo) -> Vec<String> {
 
 const NO_GATE: &str =
     "It has no gate, so a person has to look at every task until you write one.\n";
-const ONLY_THE_TOP: &str = "Nook looked only at the files in the top directory, not below it.\n";
+const ONLY_THE_TOP: &str = "nook looked only at the files in the top directory, not below it.\n";
 
 #[test]
 fn without_a_terminal_the_file_is_for_what_was_found() {
@@ -246,7 +238,7 @@ fn without_a_terminal_the_file_is_for_what_was_found() {
     let other = repo(&home, "other");
     other.write("api/Cargo.toml", "");
     let stdout = succeed(&init(&home, other.path(), &[]));
-    let about = format!("kind of project: none that Nook knows\n{ONLY_THE_TOP}{NO_GATE}");
+    let about = format!("kind of project: none that nook knows\n{ONLY_THE_TOP}{NO_GATE}");
     assert!(stdout.contains(&about), "{stdout}");
     assert_eq!(gates_once_committed(&home, &other), [""; 0]);
 }
@@ -257,14 +249,14 @@ fn a_preset_that_is_given_decides_in_place_of_what_was_found() {
     let rust = repo(&home, "rust");
     rust.write("Cargo.toml", "");
     let stdout = succeed(&init(&home, rust.path(), &["--preset", "none"]));
-    let about = format!("nook.toml\nkind of project: none that Nook knows\n{NO_GATE}Review it");
+    let about = format!("nook.toml\nkind of project: none that nook knows\n{NO_GATE}Review it");
     assert!(stdout.contains(&about), "{stdout}");
     assert_eq!(gates_once_committed(&home, &rust), [""; 0]);
 
     let other = repo(&home, "other");
     let both = ["--preset", "rust", "--preset", "none"];
     let stdout = succeed(&init(&home, other.path(), &both));
-    let kinds = "kind of project: Rust and none that Nook knows\nReview it";
+    let kinds = "kind of project: Rust and none that nook knows\nReview it";
     assert!(stdout.contains(kinds), "{stdout}");
     assert_eq!(
         gates_once_committed(&home, &other),
@@ -313,7 +305,7 @@ fn the_agent_that_is_given_is_the_one_in_the_file() {
     assert!(!other.path().join("nook.toml").exists());
 }
 
-/// `nook init` in `dir` on a terminal that is large enough for the whole file.
+/// The terminal is large enough for the whole file.
 fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
     let mut command = home.command(env!("CARGO_BIN_EXE_nook"));
     command.arg("init").current_dir(dir);
@@ -323,12 +315,6 @@ fn init_on_a_terminal(home: &TempHome, dir: &Path) -> Terminal {
         "nook.toml? [Y/n, or other kinds: rust, go, ruby, python, javascript, none]",
     );
     terminal
-}
-
-/// Leaves the question whether to try the gates of the new file without a yes.
-fn try_nothing(terminal: &Terminal) {
-    terminal.wait_for_text(LONG, "Try them? [y/N]");
-    terminal.send(b"\n");
 }
 
 #[test]
@@ -355,9 +341,6 @@ fn on_a_terminal_the_file_is_shown_and_written_only_after_a_yes() {
         assert!(!repo.path().join("nook.toml").exists());
 
         terminal.send(answer.as_bytes());
-        if is_created {
-            try_nothing(&terminal);
-        }
 
         assert!(terminal.wait_for_exit(LONG).success());
         only_project(&home);
@@ -427,9 +410,8 @@ fn on_a_terminal_another_kind_can_be_chosen() {
     terminal.send(b"cobol\n");
     terminal.wait_for_text(LONG, "unknown kind of project \"cobol\"");
     terminal.send(b"none, Rust\n");
-    terminal.wait_for_text(LONG, "kind of project: none that Nook knows and Rust");
+    terminal.wait_for_text(LONG, "kind of project: none that nook knows and Rust");
     terminal.send(b"y\n");
-    try_nothing(&terminal);
 
     assert!(terminal.wait_for_exit(LONG).success());
     assert_eq!(
@@ -447,7 +429,6 @@ fn on_a_terminal_an_answer_without_a_kind_keeps_what_was_found() {
 
     terminal.send(b",\n");
     terminal.send(b"y\n");
-    try_nothing(&terminal);
 
     assert!(terminal.wait_for_exit(LONG).success());
     assert_eq!(
@@ -484,14 +465,14 @@ fn the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written() {
              #[test]\nfn triples() {\n    assert_eq!(triple(2), 6);\n}\n",
         )
         .write_to(home.path());
-    // The file runs `claude`, so that is the name of the fake agent on the PATH.
+    // The file runs `claude`.
     let bin = home.path().join("bin");
     std::fs::create_dir(&bin).expect("the directory should be created");
     write_executable(
         &bin.join("claude"),
         &format!("#!/bin/sh\nexec '{}' \"$@\"\n", agent.path().display()),
     );
-    // The file turns the sandbox on, and on Linux, Nook looks for what it needs.
+    // On Linux, the sandbox of the file needs these.
     for program in ["bwrap", "socat"] {
         write_executable(&bin.join(program), "#!/bin/sh\n");
     }
@@ -555,7 +536,6 @@ fn an_agent_that_runs_claude_without_a_kind_is_told_what_to_add() {
                 commit it to the default branch\n";
     assert!(stdout.ends_with(hint), "{stdout}");
 
-    // The file is read as it is now, before the commit.
     repo.write_nook_toml(&format!("{agent}kind = \"claude-code\"\n"));
     let stdout = succeed(&init(&home, repo.path(), &[]));
     assert!(!stdout.contains("kind"), "{stdout}");
@@ -604,7 +584,6 @@ fn a_second_run_says_so_and_changes_nothing() {
         assert!(stdout.starts_with(&message), "{stdout}");
         assert_eq!(registry_bytes(&home), before);
     }
-    // From a subdirectory too.
     repo.write("src/lib.rs", "");
     let stdout = succeed(&init(&home, &repo.path().join("src"), &[]));
     assert!(stdout.starts_with(&message), "{stdout}");

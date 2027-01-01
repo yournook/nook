@@ -1,15 +1,11 @@
-use crate::fixtures::answers::Asked;
 use std::collections::BTreeSet;
 
-use nook_core::task::{TaskId, TaskState};
-use nook_core::ui_settings::Keys;
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
-use ratatui::layout::Rect;
+use nook_protocol::task::{TaskId, TaskState};
 
 use super::{Meaning, Topic};
 use crate::app::{App, Bottom};
-
 use crate::canvas::{THICK, THIN};
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::keys::fill;
 use crate::menu::tests::{Made, screens};
@@ -18,6 +14,10 @@ use crate::parts::control;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
+use crate::ui_settings::Keys;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use ratatui::layout::Rect;
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
@@ -38,7 +38,6 @@ fn talking(size: (u16, u16)) -> App {
     app
 }
 
-/// A kind of screen, the topic that fits it, and how to make it.
 type Kind = (&'static str, Topic, Box<dyn Fn() -> App>);
 
 fn kinds(size: (u16, u16)) -> Vec<Kind> {
@@ -92,7 +91,7 @@ fn it_opens_at_the_topic_of_the_screen_and_each_way_out_leaves_the_screen_as_it_
                 press(&mut app, KeyCode::Char('?'));
                 let shown = text(&render(&mut app, size.0, size.1));
                 assert_eq!(app.help, Some(topic), "{name}");
-                assert!(shown.contains("─ help ─"), "{name}: {shown}");
+                assert!(shown.contains("─ Help ─"), "{name}: {shown}");
                 let (frame, cross) = app.hits.window();
                 match way {
                     "esc" => press(&mut app, KeyCode::Esc),
@@ -212,7 +211,6 @@ fn nothing_that_it_says_is_cut_off() {
             app.keyboard = keyboard;
             app.help = Some(topic);
             let screen = text(&render(&mut app, size.0, size.1));
-            // What is at the right of the rule, in one line.
             let right = |line: &str| {
                 let inside = line.split('│').nth(2)?;
                 Some(inside.split_whitespace().collect::<Vec<_>>().join(" "))
@@ -226,19 +224,18 @@ fn nothing_that_it_says_is_cut_off() {
                 assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
             }
             assert!(rows.concat().contains(&topic.url()), "{size:?}: {screen}");
-            assert!(!screen.contains("a larger window"), "{size:?}: {screen}");
+            assert!(!screen.contains("A larger window"), "{size:?}: {screen}");
         }
     }
     let mut app = app(Scheme::Plain, vec![]);
     app.help = Some(Topic::Keys);
     let screen = text(&render(&mut app, 80, 18));
-    assert!(screen.contains("a larger window shows more"), "{screen}");
+    assert!(screen.contains("A larger window shows more"), "{screen}");
     for (width, height) in [(1, 1), (5, 3), (30, 8), (40, 24)] {
         render(&mut app, width, height);
     }
 }
 
-/// The words of every term, in a terminal with `keyboard`.
 fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
     let keys = Keys::default();
     let groups = topics.iter().flat_map(|topic| topic.page().groups);
@@ -249,7 +246,6 @@ fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
     words.map(str::to_owned).collect()
 }
 
-/// Every screen that has a key list or a mark of its own.
 fn every_screen(size: (u16, u16)) -> Vec<Made> {
     let mut all = screens(size);
     all.push((
@@ -361,8 +357,8 @@ fn every_mark_that_is_drawn_is_explained() {
     }
 }
 
-/// The headings of `page` as GitHub links to them. One that is a link has no text
-/// below it, because its section has moved to another page.
+/// As GitHub links to the headings. One that is a link has no text below it, because its section
+/// has moved to another page.
 fn anchors(page: &str) -> Vec<String> {
     let headings = page.lines().filter(|line| line.starts_with("##"));
     let headings = headings.filter(|line| !line.contains('['));
@@ -426,7 +422,7 @@ fn it_says_at_once_when_no_browser_could_be_opened_and_hides_nothing_for_it() {
 
     let screen = text(&render(&mut app, size.0, size.1));
     assert!(screen.contains("No browser could be opened."), "{screen}");
-    assert!(screen.contains("enter read more"), "{screen}");
+    assert!(screen.contains("enter Read more"), "{screen}");
     assert!(screen.contains('╰'), "the frame is whole: {screen}");
 }
 

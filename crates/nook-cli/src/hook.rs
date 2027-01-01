@@ -1,5 +1,5 @@
-//! `nook hook`: what an agent runs when it starts and before and after each of its operations,
-//! see [`nook_core::operation`].
+//! What an agent runs when it starts and before and after each of its operations, see
+//! [`nook_core::run::operation`].
 
 use std::fs;
 use std::io::{self, Read as _, Write as _};
@@ -14,10 +14,10 @@ use std::time::Duration;
 use anyhow::{Context, bail, ensure};
 use clap::Args;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::config::Kind;
-use nook_core::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
+use nook_core::records::config::Kind;
+use nook_core::run::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::NookDir;
 
 use crate::update::own_program;
 
@@ -30,13 +30,6 @@ pub struct HookArgs {
     /// this has to be over before.
     #[arg(long, default_value_t = 5000)]
     limit_ms: u64,
-    /// The agent is about to end. Nothing that goes wrong keeps it from that.
-    #[arg(long)]
-    at_end: bool,
-    /// A person has sent the agent a message, which it gets with a text of the daemon. Nothing that
-    /// goes wrong keeps the message from it.
-    #[arg(long)]
-    at_prompt: bool,
 }
 
 /// Tells the agent the answer of the daemon, or a refusal if there is none in time.
@@ -49,7 +42,7 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
     let hook = hook.with_context(|| format!("{} asks nothing", args.kind.title()))?;
     let (sender, answer) = mpsc::channel();
     // Until the message is read, it can be a question about an operation.
-    let asks = Arc::new(AtomicBool::new(!args.at_end && !args.at_prompt));
+    let asks = Arc::new(AtomicBool::new(true));
     let is_question = Arc::clone(&asks);
     // A thread of its own, because the agent may also leave the input open.
     let same_args = *args;
@@ -63,7 +56,7 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
         Err(error) if asks.load(Ordering::SeqCst) => {
             (hook.tell)(&Answer::Refuse(not_asked(&error)))
         }
-        Err(error) => return Err(error.context("could not tell Nook what the agent did")),
+        Err(error) => return Err(error.context("could not tell nook what the agent did")),
     };
     io::stdout().write_all(told.stdout.as_bytes())?;
     io::stderr().write_all(told.stderr.as_bytes())?;
@@ -77,7 +70,6 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
     io::stdin().read_to_end(&mut input)?;
     let message = (hook.read)(&input).map_err(anyhow::Error::msg)?;
     asks.store(matches!(message.said, Said::Asks { .. }), Ordering::SeqCst);
-    let ends = matches!(message.said, Said::Ends { .. });
     let secret = std::env::var(SECRET).with_context(|| format!("there is no {SECRET}"))?;
     let dir = std::env::var_os(DIR).with_context(|| format!("there is no {DIR}"))?;
     let nook = NookDir::new(dir);
@@ -88,15 +80,7 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         Attempt::OtherVersion { .. } => return ask_through(&nook.replaced_program(), args, &input),
     };
     match connection.request(&Request::HearAgent { secret, message })? {
-        Response::OperationAnswered(Answer::Refuse(refusal)) if ends => {
-            let send_back = hook.send_back.context("the agent cannot be sent back")?;
-            Ok(send_back(&refusal))
-        }
         Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
-        Response::PromptAnswered { text } => {
-            let tell_more = hook.tell_more.context("the agent cannot be told more")?;
-            Ok(tell_more(&text))
-        }
         other => Err(unexpected(other)),
     }
 }
@@ -112,8 +96,6 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     let mut child = Command::new(replaced)
         .args(["hook", args.kind.name(), "--limit-ms"])
         .arg(args.limit_ms.to_string())
-        .args(args.at_end.then_some("--at-end"))
-        .args(args.at_prompt.then_some("--at-prompt"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -131,10 +113,9 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     })
 }
 
-/// The refusal of an operation that Nook knows nothing about.
 fn not_asked(error: &anyhow::Error) -> Refusal {
     Refusal {
-        reason: format!("Nook could not be asked whether this is allowed: {error:#}."),
+        reason: format!("nook could not be asked whether this is allowed: {error:#}."),
         instead: "Every operation is refused until that works again. Do not look for a way \
                   around it. Stop, and say what happened."
             .to_owned(),

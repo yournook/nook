@@ -1,0 +1,59 @@
+//! What an interactive agent has changed so far, as clients see it.
+
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+use crate::protocol::base64_text;
+
+/// The shortest time between two computations.
+pub const INTERVAL: Duration = Duration::from_secs(1);
+
+/// A larger file is named, but its lines are not shown.
+pub const MAX_FILE: u64 = 1024 * 1024;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChangesSoFar {
+    /// The changed files, ordered by path. With a lot of changes, some are left out.
+    pub files: Vec<FileSoFar>,
+    /// How many files have changed, also those that are left out. Ignored files do
+    /// not count.
+    pub total: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileSoFar {
+    /// The path, relative to the root of the worktree. Git escapes special characters.
+    pub path: String,
+    /// A renamed file is a deleted and an added one.
+    pub change: Change,
+    pub content: Content,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Change {
+    Added,
+    Modified,
+    Deleted,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Content {
+    Lines {
+        added: u64,
+        deleted: u64,
+        /// The hunks, and before them a change of the mode.
+        #[serde(with = "base64_text")]
+        patch: Vec<u8>,
+    },
+    /// It is binary, or it was larger than [`MAX_FILE`].
+    Binary,
+    TooLarge {
+        bytes: u64,
+    },
+    /// It is a directory with a Git repository of its own.
+    Repository,
+    Unreadable,
+}

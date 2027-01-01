@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::{CHANGED, NO_PLAN, QUERY, reached_limit, read};
 use crate::{Limit, LimitKind, Report, Step};
 
-/// What `codex app-server` prints before the answer: that to the first request, and news.
+/// The answer to the first request, and news.
 const BEFORE: &str = "{\"id\":1,\"result\":{\"userAgent\":\"codex\"}}\n\
                       {\"method\":\"account/updated\",\"params\":{\"authMode\":\"chatgpt\"}}\n";
 
@@ -25,7 +25,6 @@ fn window(percent: &Value, minutes: &Value, resets_at: &Value) -> Value {
     json!({ "usedPercent": percent, "windowDurationMins": minutes, "resetsAt": resets_at })
 }
 
-/// The only limit of an answer with a window of this length.
 fn one(minutes: &Value) -> (LimitKind, String) {
     let window = window(&json!(1), minutes, &json!(null));
     let limit = with_limits(&json!({ "primary": window })).unwrap().limits;
@@ -205,7 +204,6 @@ fn a_changed_shape_is_never_read_as_a_number() {
     }
 }
 
-/// The line with which a turn ended with this error.
 fn ended(error: &Value) -> String {
     let payload = json!({ "type": "task_complete", "error": error });
     json!({ "type": "event_msg", "payload": payload }).to_string()
@@ -215,7 +213,6 @@ fn at_the_limit() -> String {
     ended(&json!({ "message": "You’ve hit it.", "codex_error_info": "usage_limit_exceeded" }))
 }
 
-/// The numbers in a transcript, with these shares and ends of the 5 hours and the week.
 fn counted(windows: [(f64, Value); 2]) -> String {
     let [primary, secondary] = windows;
     let window = |(percent, resets_at): (f64, Value), minutes: u32| json!({ "used_percent": percent, "window_minutes": minutes, "resets_at": resets_at });
@@ -231,8 +228,7 @@ fn counted(windows: [(f64, Value); 2]) -> String {
     json!({ "type": "event_msg", "payload": payload }).to_string()
 }
 
-/// The limit at which a turn with these lines stopped, and its end in seconds, or 0 if nobody
-/// knows that.
+/// The end is in seconds, or 0 if nobody knows it.
 fn stopped(lines: &[&str]) -> Option<(LimitKind, u64)> {
     let limit = reached_limit(lines.join("\n").as_bytes())?;
     assert_eq!(limit.agent.name(), "codex");
@@ -316,7 +312,6 @@ fn what_does_not_prove_a_limit_is_none() {
     ] {
         let ended = ended(&error);
         assert_eq!(stopped(&[&numbers, &ended]), None, "{error}");
-        // It ended in another way after the limit.
         assert_eq!(stopped(&[&numbers, &at_the_limit(), &ended]), None);
     }
     let other_event = at_the_limit().replace("task_complete", "a_new_event");

@@ -1,5 +1,3 @@
-//! Ruby projects, which have a `Gemfile`, and what Rails needs on top.
-
 use std::path::Path;
 
 use crate::changed_files::changed_files;
@@ -258,20 +256,16 @@ from config/database.yml. RAILS_ENV is there because Rails reads DATABASE_URL on
 environment that it runs in, and `bin/rails db:test:prepare` alone runs in development.";
 
 const SHARED: &str = "\
-The tests use a database server, and Nook does not know how to give each task a database of
+The tests use a database server, and nook does not know how to give each task a database of
 its own there. The tests of two tasks would disturb each other. If you put $NOOK_TASK_ID
 into the name of the database, you can delete this line.";
 
 type Variables = &'static [(&'static str, &'static str)];
 
-/// The database that the tests use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Database {
-    /// None, or a file in the worktree.
     None,
-    /// One on a server, which these variables give a name of its own for each task.
     OfTheTask(Variables),
-    /// One on a server, whose name is the same for all tasks.
     Shared,
 }
 
@@ -327,8 +321,8 @@ fn database(dir: &Path) -> Database {
     }
 }
 
-/// The database of the tests by the text of a `config/database.yml`. It can have ERB, so it is
-/// not read as YAML. What this does not understand is taken for shared, which is never wrong.
+/// The file can have ERB, so it is not read as YAML. What this does not understand is taken for
+/// shared, which is never wrong.
 fn database_in(text: &str) -> Database {
     let own = section(text, |line| line.starts_with("test:"));
     let inherited = own.iter().find_map(|line| line.strip_prefix("<<: *"));
@@ -366,12 +360,12 @@ fn section(text: &str, starts: impl Fn(&str) -> bool) -> Vec<&str> {
     lines.map(str::trim_start).collect()
 }
 
-/// Whether this is a Rails application, and not only a gem that extends Rails.
+/// A gem that only extends Rails is no application.
 fn is_rails(dir: &Path) -> bool {
     dir.join("bin/rails").is_file() && dir.join("config/application.rb").is_file()
 }
 
-/// Whether Rails has a database, so that it knows the task `db:test:prepare`.
+/// Only then Rails knows the task `db:test:prepare`.
 fn has_database(dir: &Path) -> bool {
     is_rails(dir) && dir.join("config/database.yml").is_file()
 }
@@ -393,13 +387,12 @@ fn has_own_database(dir: &Path) -> bool {
     matches!(database(dir), Database::OfTheTask(_))
 }
 
-/// Whether rspec-rails runs the specs of a Rails application, so that it knows `spec:prepare`.
+/// Only then Rails knows the task `spec:prepare`.
 fn has_rails_specs(dir: &Path) -> bool {
     is_rails(dir) && has_rspec(dir) && has_gem(dir, "rspec-rails")
 }
 
-/// Whether the project follows the style of Standard: it has its settings, or asks for it
-/// itself and not only through another gem.
+/// A project that has Standard only through another gem does not follow its style.
 fn uses_standard(dir: &Path) -> bool {
     if dir.join(".standard.yml").is_file() {
         return true;
@@ -423,7 +416,7 @@ fn uses_standard(dir: &Path) -> bool {
         })
 }
 
-/// Whether Bundler installs the gem `name` or one that extends it, such as `rspec-rails`.
+/// A gem that extends `name` counts too, such as `rspec-rails`.
 fn has_gem(dir: &Path, name: &str) -> bool {
     let is_it = |gem: &str| {
         let rest = gem.strip_prefix(name);

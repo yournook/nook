@@ -1,0 +1,296 @@
+pub(crate) mod half_made;
+mod merge;
+mod printed;
+mod program;
+mod version;
+
+use std::ffi::OsStr;
+use std::fmt;
+use std::fs::File;
+use std::os::unix::ffi::OsStrExt as _;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::thread::sleep;
+
+use crate::Error;
+use crate::system::environment::Environment;
+use crate::system::supervisor::git_group;
+
+pub(crate) use merge::{merge, merge_tree, merge_with};
+pub(crate) use printed::Printed;
+pub(crate) use version::ensure_new_enough;
+
+/// The only protocols with which git may fetch, whatever the settings say.
+pub(crate) const PROTOCOLS: &str = "GIT_ALLOW_PROTOCOL";
+
+pub(crate) const PATCH_SETTINGS: [&str; 4] = [
+    "-c",
+    "core.attributesFile=/dev/null",
+    "-c",
+    "diff.suppressBlankEmpty=false",
+];
+
+/// These would make git use another repository than the one of `-C`.
+const GIT_LOCATION_VARS: [&str; 7] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+];
+
+/// Does not depend on the settings of the user or the repository. A renamed file is a deleted and
+/// an added one.
+pub(crate) const PATCH_OPTIONS: [&str; 6] = [
+    "-r",
+    "--patch",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--ignore-submodules=none",
+];
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Hooks {
+    /// The agent may have written the hooks, and even `git status` runs one, `post-index-change`.
+    Off,
+    /// A push needs the hooks, for example for Git LFS.
+    On,
+}
+
+/// Every process of git that nook starts is made in [`Git::new`], which decides what it gets to
+/// see.
+#[derive(Debug)]
+pub(crate) struct Git {
+    command: Command,
+    set_up: usize,
+    input: Option<File>,
+    reads_worktrees: bool,
+}
+
+pub(crate) fn git(dir: &Path, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Git {
+    Git::new(Hooks::Off, None, dir).args(args)
+}
+
+/// Git fails where it would ask for a password.
+pub(crate) fn git_with_remote(
+    hooks: Hooks,
+    environment: &Environment,
+    dir: &Path,
+    args: impl IntoIterator<Item: AsRef<OsStr>>,
+) -> Command {
+    Git::new(hooks, Some(environment), dir)
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .command
+}
+
+impl Git {
+    /// Without an `environment`, git gets that of nook. Its messages are kept untranslated, because
+    /// callers recognize them.
+    pub(crate) fn new(hooks: Hooks, environment: Option<&Environment>, dir: &Path) -> Self {
+        // The tasks use the Git in the PATH, because a hook of the user can need what it sets.
+        let mut command = match (hooks, environment) {
+            (Hooks::Off, None) => Command::new(program::of_nook()),
+            _ => Command::new(program::GIT),
+        };
+        if let Some(environment) = environment {
+            environment.apply_alone(&mut command);
+        } else {
+            // The unit tests may run in a task of nook, whose options would hold for their
+            // repositories.
+            #[cfg(test)]
+            for name in [
+                crate::repository::no_push::COUNT,
+                crate::repository::no_push::SYSTEM,
+            ] {
+                command.env_remove(name);
+            }
+        }
+        for var in GIT_LOCATION_VARS {
+            command.env_remove(var);
+        }
+        command
+            .env("LC_ALL", "C")
+            // Objects are what their hash says, whatever `refs/replace` and `info/grafts` say.
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .env("GIT_GRAFT_FILE", "/dev/null")
+            .arg("-C")
+            .arg(dir);
+        let git = Self {
+            command,
+            set_up: 0,
+            input: None,
+            reads_worktrees: false,
+        };
+        let git = git.settings(&[
+            "advice.graftFileDeprecated=false",
+            // The commit graph is a cache that the agent can write.
+            "core.commitGraph=false",
+            // A program of the repository, which would run outside the process group of any task.
+            "core.fsmonitor=false",
+        ]);
+        match hooks {
+            Hooks::Off => git.settings(&["core.hooksPath=/dev/null"]),
+            Hooks::On => git,
+        }
+    }
+
+    /// Has to come before the arguments. Errors do not name the settings.
+    pub(crate) fn settings(mut self, settings: &[&str]) -> Self {
+        for setting in settings {
+            self.command.args(["-c", setting]);
+        }
+        self.set_up = self.command.get_args().len();
+        self
+    }
+
+    pub(crate) fn args(mut self, args: impl IntoIterator<Item: AsRef<OsStr>>) -> Self {
+        self.command.args(args);
+        self
+    }
+
+    pub(crate) fn env(mut self, name: &str, value: impl AsRef<OsStr>) -> Self {
+        self.command.env(name, value);
+        self
+    }
+
+    pub(crate) fn input(mut self, input: File) -> Self {
+        self.input = Some(input);
+        self
+    }
+
+    /// For a call that reads every worktree of the repository, as `git worktree` and `--all` do. It
+    /// is run again while one of them is [`half_made`], so it must have changed nothing if it
+    /// fails.
+    pub(crate) fn reads_worktrees(mut self) -> Self {
+        self.reads_worktrees = true;
+        self
+    }
+
+    /// The agent could change the attributes in the worktree. `commit` can also be a tree.
+    pub(crate) fn attributes_from(self, commit: &str) -> Self {
+        self.env("GIT_ATTR_SOURCE", commit)
+    }
+
+    pub(crate) fn failed(&self, detail: impl fmt::Display) -> Error {
+        let args = self.command.get_args().skip(self.set_up);
+        let args: Vec<_> = args.map(OsStr::to_string_lossy).collect();
+        Error::git(&args.join(" "), detail)
+    }
+
+    pub(crate) fn failure(&self, output: &Output) -> Error {
+        self.failed(String::from_utf8_lossy(&output.stderr).trim())
+    }
+
+    /// Fails only if git cannot be started.
+    pub(crate) fn output(&mut self) -> Result<Output, Error> {
+        let reads_worktrees = self.reads_worktrees;
+        let run = || {
+            let input = self.input.take().map_or_else(Stdio::null, Stdio::from);
+            let output = git_group::output(&mut self.command, input);
+            output.map_err(|error| self.failed(error))
+        };
+        half_made::until_whole(run, |wait| {
+            if reads_worktrees {
+                sleep(wait);
+            }
+            reads_worktrees
+        })
+    }
+
+    pub(crate) fn bytes(mut self) -> Result<Vec<u8>, Error> {
+        let output = self.output()?;
+        if output.status.success() {
+            Ok(output.stdout)
+        } else {
+            Err(self.failure(&output))
+        }
+    }
+
+    pub(crate) fn run(self) -> Result<(), Error> {
+        self.bytes().map(drop)
+    }
+
+    pub(crate) fn text(self) -> Result<String, Error> {
+        self.bytes()
+            .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+    }
+
+    pub(crate) fn path(self) -> Result<PathBuf, Error> {
+        let printed = self.bytes()?;
+        let path = printed.strip_suffix(b"\n").unwrap_or(&printed);
+        Ok(OsStr::from_bytes(path).into())
+    }
+
+    pub(crate) fn entries(self) -> Result<Vec<String>, Error> {
+        let text = self.text()?;
+        Ok(text.split_terminator('\0').map(str::to_owned).collect())
+    }
+
+    /// `None` for status 1, which the commands used here reserve for "not found".
+    pub(crate) fn find(mut self) -> Result<Option<Vec<u8>>, Error> {
+        let output = self.output()?;
+        match output.status.code() {
+            Some(0) => Ok(Some(output.stdout)),
+            Some(1) => Ok(None),
+            _ => Err(self.failure(&output)),
+        }
+    }
+
+    /// False for status 1. Another one is an error.
+    pub(crate) fn succeeds(self) -> Result<bool, Error> {
+        self.find().map(|found| found.is_some())
+    }
+
+    /// Empty output is "not found" too.
+    pub(crate) fn line(self) -> Result<Option<String>, Error> {
+        Ok(self
+            .find()?
+            .map(|bytes| String::from_utf8_lossy(&bytes).trim().to_owned())
+            .filter(|line| !line.is_empty()))
+    }
+
+    /// Git is stopped if it has more than `limit` bytes.
+    pub(crate) fn bytes_up_to(self, limit: usize) -> Result<Vec<u8>, Error> {
+        self.stream(limit as u64, "")?.into_bytes()
+    }
+}
+
+/// Names every untracked file, not only its directory. Each entry is a status and one path.
+pub(crate) const STATUS: [&str; 5] = [
+    "status",
+    "--porcelain",
+    "-z",
+    "--untracked-files=all",
+    "--no-renames",
+];
+
+pub(crate) fn untracked_path(record: &str) -> Option<&Path> {
+    record.strip_prefix("?? ").map(Path::new)
+}
+
+/// A path may contain control characters, even a newline.
+pub(crate) fn listed(entries: &[impl AsRef<str>]) -> String {
+    let lines = entries.iter();
+    let lines = lines.map(|entry| entry.as_ref().replace(char::is_control, "?"));
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// A URL can have a user and a password.
+pub(crate) fn without_logins(text: &str) -> String {
+    let mut parts = text.split("://");
+    let mut shown = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let is_end = |char: char| char.is_whitespace() || "/?#".contains(char);
+        let (host, rest) = part.split_at(part.find(is_end).unwrap_or(part.len()));
+        let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+        shown.extend(["://", host, rest]);
+    }
+    shown
+}
+
+#[cfg(test)]
+mod tests;

@@ -1,8 +1,5 @@
-//! Every integration test of this crate, in one binary.
-//!
-//! macOS checks each new executable on its first run, one at a time, at about
-//! 0.3 s each. With one binary per file, `cargo mutants` waited for about 40 of
-//! these checks for every mutant.
+//! Every integration test of this crate, in one binary, because macOS checks each new executable on
+//! its first run, at about 0.3 s each.
 
 #![allow(
     clippy::disallowed_methods,
@@ -23,14 +20,12 @@ mod daemon_shutdown;
 mod decisions;
 #[path = "../environment.rs"]
 mod environment;
+#[path = "../layers.rs"]
+mod layers;
 #[path = "../logs.rs"]
 mod logs;
 #[path = "../prepare.rs"]
 mod prepare;
-#[path = "../reach.rs"]
-mod reach;
-#[path = "../reach_compared.rs"]
-mod reach_compared;
 #[path = "../refs.rs"]
 mod refs;
 #[path = "../repository_config.rs"]

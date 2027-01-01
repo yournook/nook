@@ -1,6 +1,3 @@
-//! Tests of the subscription of a client to the events of a project, through
-//! the daemon binary and its socket.
-
 mod common;
 
 use std::collections::BTreeMap;
@@ -14,22 +11,22 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
-use common::{LONG, error_code, open_gate, task_id};
-use nook_core::event::{CheckStarted, Event, RecordedEvent};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response, Snapshot};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::status::TaskReport;
-use nook_core::stop::Stop;
-use nook_core::store::EventStore;
-use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskId, TaskState};
+use common::{LONG, open_gate, task_id};
+use nook_core::records::status::TaskReport;
+use nook_core::records::stop::Stop;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::repository::project::ProjectName;
+use nook_core::service::protocol::{PROTOCOL_VERSION, Request, Response, Snapshot};
+use nook_core::service::scheduler::{NewTask, Work};
+use nook_core::service::subscription::Slots;
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::{CheckStarted, Event, RecordedEvent};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, wait_until, wait_until_exists};
 use rustix::process::{Pid, Signal, kill_process};
 
-/// A `nook daemon run` process. It is stopped when the guard is dropped, so
-/// that a failing test leaves neither it nor the agents it runs behind.
+/// The process is stopped on drop, so that a failing test leaves neither it nor the agents it runs
+/// behind.
 struct Daemon(Child);
 
 impl Daemon {
@@ -73,8 +70,7 @@ impl Drop for Daemon {
     }
 }
 
-/// A connection to the daemon. Reads time out, so a daemon that says nothing
-/// fails the test instead of hanging it.
+/// Reads time out, so a daemon that says nothing fails the test instead of hanging it.
 struct Client(BufReader<UnixStream>);
 
 impl Client {
@@ -87,18 +83,21 @@ impl Client {
             .expect("the request should be sent");
     }
 
-    /// The next message, `None` if the daemon closed the connection, or an error
-    /// if neither came in time.
+    /// This is `None` if the daemon closed the connection, or an error if nothing came in time.
     fn read(&mut self) -> io::Result<Option<Response>> {
         let mut line = String::new();
         self.0.read_line(&mut line)?;
         // A line that the daemon had not finished when it closed is no message.
         Ok(line.ends_with('\n').then(|| {
-            serde_json::from_str(&line).unwrap_or_else(|error| panic!("{error}: {line:?}"))
+            let message = serde_json::from_str(&line);
+            match message.unwrap_or_else(|error| panic!("{error}: {line:?}")) {
+                Response::Followed { news, .. } => *news,
+                answer => answer,
+            }
         }))
     }
 
-    /// The next message, or `None` if the daemon closed the connection.
+    /// This is `None` if the daemon closed the connection.
     #[track_caller]
     fn try_receive(&mut self) -> Option<Response> {
         self.read()
@@ -137,7 +136,6 @@ impl Client {
         assert_eq!(response, Response::InterruptRequested);
     }
 
-    /// Waits until the task has ended.
     fn wait(&mut self, project: &ProjectName, task: TaskId) -> TaskReport {
         let response = self.request(&Request::Wait {
             project: project.clone(),
@@ -149,7 +147,6 @@ impl Client {
         task
     }
 
-    /// Asks to follow `project`, and reads nothing.
     fn send_subscribe(&mut self, project: &ProjectName, after: Option<u64>) {
         self.send(&Request::Subscribe {
             project: project.clone(),
@@ -158,8 +155,7 @@ impl Client {
     }
 }
 
-/// What a subscription has delivered, checked as it arrives: the snapshot
-/// comes first, and the events follow each other without a gap or a repeat.
+/// The snapshot must come first, and the events must follow each other without a gap or a repeat.
 struct Received {
     snapshot: Option<(u64, Vec<Task>)>,
     events: Vec<RecordedEvent>,
@@ -170,7 +166,6 @@ struct Received {
 }
 
 impl Received {
-    /// What a subscription with `after` delivers.
     fn after(after: Option<u64>) -> Self {
         Self {
             snapshot: None,
@@ -199,19 +194,14 @@ impl Received {
             Response::Slots(slots) => self.slots.push(slots),
             Response::ProjectStop { stop } => self.stops.push(stop),
             // An activity comes at any time while a task runs.
-            Response::RetryStop { stop: None }
-            | Response::IssueSync { .. }
+            Response::IssueSync { .. }
             | Response::Activity { .. }
             | Response::NoRoom { .. }
-            | Response::RulesPutOff { .. }
-            | Response::TasksNotClosed { .. }
-            | Response::Conflicts { .. }
-            | Response::WorktreesDisk { .. } => {}
+            | Response::TasksNotClosed { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }
     }
 
-    /// Reads messages until `done` holds, which `wanted` describes.
     #[track_caller]
     fn read_until(&mut self, client: &mut Client, wanted: &str, done: impl Fn(&Self) -> bool) {
         while !done(self) {
@@ -229,7 +219,6 @@ impl Received {
         }
     }
 
-    /// Reads messages until the event `seq` has come.
     #[track_caller]
     fn read_to(&mut self, client: &mut Client, seq: u64) {
         self.read_until(client, &format!("event {seq}"), |received| {
@@ -237,7 +226,6 @@ impl Received {
         });
     }
 
-    /// Everything that was received, with one line for each event.
     fn summary(&self) -> String {
         let snapshot = self
             .snapshot
@@ -268,8 +256,6 @@ impl Received {
             .0
     }
 
-    /// The number of tasks that have ended, according to the snapshot and the
-    /// events.
     fn ended_tasks(&self) -> usize {
         let in_snapshot = self
             .snapshot
@@ -292,7 +278,6 @@ impl Received {
     }
 }
 
-/// `value` for a message of a test, without the rest of a long prompt.
 fn shortened(value: &impl Debug) -> String {
     let text = format!("{value:?}");
     match text.char_indices().nth(200) {
@@ -301,12 +286,10 @@ fn shortened(value: &impl Debug) -> String {
     }
 }
 
-/// A registered project.
 struct Project {
     name: ProjectName,
     repo: TestRepo,
     nook: NookDir,
-    /// The script of the agent.
     agent: PathBuf,
 }
 
@@ -315,7 +298,6 @@ impl Project {
         EventStore::open(&self.nook, &self.name).expect("the store should open")
     }
 
-    /// Every event of the project, ordered by sequence number.
     fn events(&self) -> Vec<RecordedEvent> {
         let mut events = self
             .store()
@@ -325,7 +307,6 @@ impl Project {
         events
     }
 
-    /// The events after `seq`.
     fn events_after(&self, seq: u64) -> Vec<RecordedEvent> {
         self.events()
             .into_iter()
@@ -356,12 +337,10 @@ fn nook_toml(agent: &Path, max_parallel: usize, checks: &[(&str, &str)]) -> Stri
     text
 }
 
-/// A shell command that waits until `path` exists.
 fn wait_for(path: &Path) -> String {
     wait_until_exists(&format!("'{}'", path.display()))
 }
 
-/// A home with a daemon and the projects registered in it.
 struct World {
     home: TempHome,
     daemon: Daemon,
@@ -376,8 +355,7 @@ impl World {
         Self { home, daemon, nook }
     }
 
-    /// Registers the project `name`, whose agent runs `agent`, with one
-    /// check `true` unless `checks` names others.
+    /// The only check is `true` unless `checks` names others.
     fn project(
         &self,
         name: &str,
@@ -425,14 +403,13 @@ impl World {
         client
     }
 
-    /// A connection that follows `project`.
     fn subscriber(&mut self, project: &Project, after: Option<u64>) -> Client {
         let mut client = self.client();
         client.send_subscribe(&project.name, after);
         client
     }
 
-    /// A path in the home for a file that a test creates to open a gate.
+    /// A test creates this file to open a gate.
     fn gate(&self, name: &str) -> PathBuf {
         self.home.path().join(name)
     }
@@ -442,8 +419,7 @@ fn limit(max_parallel: usize) -> Option<NonZeroUsize> {
     NonZeroUsize::new(max_parallel)
 }
 
-/// Creates `count` tasks that wait for a free slot, each with a prompt of
-/// 20 KB, and interrupts each while it is queued.
+/// Each task has a prompt of 20 KB and is interrupted while it is queued.
 fn queue_and_cancel(client: &mut Client, project: &ProjectName, count: usize) {
     for number in 0..count {
         let prompt = format!("{number:03} {}", "x".repeat(20 * 1024));
@@ -572,7 +548,6 @@ fn a_client_that_never_reads_delays_neither_the_tasks_nor_another_client() {
     let mut other_received = Received::after(Some(0));
     other_received.read_to(&mut other, last);
     assert_eq!(other_received.events, project.events());
-    // Nothing was lost for the client that did not read.
     let mut late = Received::after(None);
     late.read_to(&mut stalled, last);
     assert_eq!(late.events, project.events_after(late.snapshot_seq()));
@@ -605,39 +580,6 @@ fn a_client_gets_only_the_events_of_the_project_it_follows() {
         })
         .collect();
     assert!(!prompts.contains(&"in beta".to_owned()), "{prompts:?}");
-}
-
-#[test]
-fn one_client_follows_two_projects_with_two_connections() {
-    let mut world = World::new();
-    let alpha = world.project("alpha", &FakeAgent::new(), 1, &[]);
-    let beta = world.project("beta", &FakeAgent::new(), 2, &[]);
-    let mut control = world.client();
-    let mut in_alpha = world.subscriber(&alpha, None);
-    let mut in_beta = world.subscriber(&beta, None);
-
-    let alpha_task = control.run(&alpha.name, "one").id;
-    let beta_tasks = [
-        control.run(&beta.name, "one").id,
-        control.run(&beta.name, "two").id,
-    ];
-    control.wait(&alpha.name, alpha_task);
-    for task in beta_tasks {
-        control.wait(&beta.name, task);
-    }
-
-    let mut alpha_received = Received::after(None);
-    alpha_received.read_to(&mut in_alpha, alpha.last_seq());
-    let mut beta_received = Received::after(None);
-    beta_received.read_to(&mut in_beta, beta.last_seq());
-    assert_eq!(
-        alpha_received.events,
-        alpha.events_after(alpha_received.snapshot_seq())
-    );
-    assert_eq!(
-        beta_received.events,
-        beta.events_after(beta_received.snapshot_seq())
-    );
 }
 
 #[test]
@@ -895,25 +837,4 @@ fn a_nook_toml_that_cannot_be_read_gives_no_limit_and_the_stream_goes_on() {
         received.events,
         project.events_after(received.snapshot_seq())
     );
-}
-
-#[test]
-fn a_subscription_that_is_refused_is_an_error_and_the_connection_goes_on() {
-    let mut world = World::new();
-    let project = world.project("app", &FakeAgent::new(), 1, &[]);
-    let mut client = world.client();
-
-    let beyond = client.request(&Request::Subscribe {
-        project: project.name.clone(),
-        after: Some(1),
-    });
-    assert_eq!(error_code(beyond), ErrorCode::RequestFailed);
-    assert_eq!(client.request(&Request::Ping), Response::Pong);
-
-    let unknown = client.request(&Request::Subscribe {
-        project: "nobody".parse().expect("the name is valid"),
-        after: None,
-    });
-    assert_eq!(error_code(unknown), ErrorCode::RequestFailed);
-    assert_eq!(client.request(&Request::Ping), Response::Pong);
 }

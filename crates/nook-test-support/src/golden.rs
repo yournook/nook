@@ -2,15 +2,8 @@ use std::path::Path;
 
 use similar::TextDiff;
 
-/// Asserts that `actual` is the content of the golden file at `path`.
-///
-/// With `UPDATE_GOLDEN=1` in the environment, writes `actual` to the file
-/// instead, creating parent directories.
-///
-/// # Panics
-///
-/// Panics with a unified diff if the file differs or is missing, or if it
-/// cannot be written.
+/// With `UPDATE_GOLDEN=1` in the environment, writes `actual` to the file instead, creating parent
+/// directories.
 #[track_caller]
 pub fn assert_golden(path: impl AsRef<Path>, actual: &str) {
     let path = path.as_ref();

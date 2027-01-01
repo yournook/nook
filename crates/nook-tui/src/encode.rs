@@ -1,14 +1,12 @@
 //! What a terminal sends to the program in it for a key, a paste, and the mouse.
 //!
-//! The terminal of the user reports keys to the UI in its own way, which can be
-//! another one than the agent expects. So each key is encoded again as an xterm
-//! does, which is what the terminal of the agent calls itself, in the modes that the
-//! agent has set.
+//! The terminal of the user reports keys in its own way, which can be another one than the agent
+//! expects. So each key is encoded again as an xterm does, which is what the terminal of the agent
+//! calls itself, in the modes that the agent has set.
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEventKind};
 use vt100::{MouseProtocolEncoding, MouseProtocolMode, Screen};
 
-/// The bytes for `key`, or none for a key that an xterm does not send.
 pub(crate) fn key(key: KeyEvent, screen: &Screen) -> Vec<u8> {
     let shift = key.modifiers.contains(KeyModifiers::SHIFT);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -29,8 +27,7 @@ pub(crate) fn key(key: KeyEvent, screen: &Screen) -> Vec<u8> {
                 None => simple(char.encode_utf8(&mut [0; 4]).as_bytes()),
             }
         }
-        // An xterm sends the same as without shift. Agents take this for a new line,
-        // which terminals are told to send for it.
+        // An xterm sends the same as without shift. Agents take this for a new line.
         KeyCode::Enter if shift => vec![0x1b, b'\r'],
         KeyCode::Enter => simple(b"\r"),
         KeyCode::Esc => simple(b"\x1b"),
@@ -61,8 +58,7 @@ pub(crate) fn key(key: KeyEvent, screen: &Screen) -> Vec<u8> {
     }
 }
 
-/// The control character of a key that is pressed with ctrl. The digits are those
-/// that a terminal has always had for the characters without a letter.
+/// The digits are those that a terminal has always had for the characters without a letter.
 fn control_byte(char: char) -> Option<u8> {
     Some(match char.to_ascii_lowercase() {
         letter @ 'a'..='z' => letter as u8 & 0x1f,
@@ -77,7 +73,6 @@ fn control_byte(char: char) -> Option<u8> {
     })
 }
 
-/// The number that stands for the modifiers in a sequence, or `None` without any.
 fn modifier_number(modifiers: KeyModifiers) -> Option<u8> {
     let number = [
         (KeyModifiers::SHIFT, 1),
@@ -91,8 +86,7 @@ fn modifier_number(modifiers: KeyModifiers) -> Option<u8> {
     (number > 0).then_some(number + 1)
 }
 
-/// A key whose sequence ends with a letter. `application` is whether it begins with
-/// `ESC O` as long as no modifier is pressed.
+/// `application` is whether it begins with `ESC O` as long as no modifier is pressed.
 fn letter(letter: u8, modifiers: KeyModifiers, application: bool) -> Vec<u8> {
     let end = char::from(letter);
     match modifier_number(modifiers) {
@@ -103,7 +97,6 @@ fn letter(letter: u8, modifiers: KeyModifiers, application: bool) -> Vec<u8> {
     .into_bytes()
 }
 
-/// A key whose sequence has a number.
 fn number(key: u8, modifiers: KeyModifiers) -> Vec<u8> {
     match modifier_number(modifiers) {
         Some(number) => format!("\x1b[{key};{number}~"),
@@ -112,8 +105,8 @@ fn number(key: u8, modifiers: KeyModifiers) -> Vec<u8> {
     .into_bytes()
 }
 
-/// The bytes for pasted `text`. A line ends as if `enter` was pressed. Other control
-/// characters are left out, so that the text cannot end the paste or press a key.
+/// A line ends as if `enter` was pressed. Other control characters are left out, so that the text
+/// cannot end the paste or press a key.
 pub(crate) fn paste(text: &str, screen: &Screen) -> Vec<u8> {
     let text = text.replace("\r\n", "\r").replace('\n', "\r");
     let mut text: String = text
@@ -126,8 +119,7 @@ pub(crate) fn paste(text: &str, screen: &Screen) -> Vec<u8> {
     text.into_bytes()
 }
 
-/// The bytes for what the mouse did at the cell (`x`, `y`) of the agent's screen,
-/// counted from 0, or `None` if the agent did not ask for it.
+/// The cell (`x`, `y`) is counted from 0. `None` if the agent did not ask for the mouse.
 pub(crate) fn mouse(
     kind: MouseEventKind,
     modifiers: KeyModifiers,

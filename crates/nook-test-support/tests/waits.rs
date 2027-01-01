@@ -1,19 +1,17 @@
-//! Reads the test code of the workspace and refuses shell scripts that wait in a way of
-//! their own. See "How a script waits" in the `README.md` of this crate.
+//! Refuses shell scripts in test code that wait in a way of their own. See "How a script waits" in
+//! the `README.md` of this crate.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 const HELPERS: &str = "use `wait_until_exists`, `wait_while_exists`, `wait_until_written`, \
                        `wait_while_larger`, `wait_for_window_size`, `wait_for_a_new_second`, \
-                       `keep_printing` or `run_until_stopped` of nook-test-support";
+                       `keep_printing`, `run_until_stopped` or `stay_after` of nook-test-support";
 
-/// The longest `sleep` in seconds that a script may run, because nothing ends it when the
-/// test is gone.
+/// In seconds, because nothing ends a `sleep` when the test is gone.
 const LONGEST_SLEEP: f64 = 5.0;
 
-/// The string literals in Rust code, each with its line. Escapes are replaced as far as a
-/// script needs it.
+/// Each with its line. Escapes are replaced as far as a script needs it.
 fn literals(code: &str) -> Vec<(usize, String)> {
     let chars: Vec<char> = code.chars().collect();
     let at = |index: usize| chars.get(index).copied().unwrap_or('\0');
@@ -92,7 +90,6 @@ fn literals(code: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// A word of a script without the quotes and commas around it.
 struct Word<'a> {
     text: &'a str,
     /// Whether a command can start here.
@@ -126,7 +123,6 @@ fn words(script: &str) -> Vec<Word<'_>> {
     words
 }
 
-/// What is wrong with how a script waits.
 fn problems(script: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut report = |from: usize, what: &str| {
@@ -189,28 +185,16 @@ fn problems(script: &str) -> Vec<String> {
         report(0, "goes on when the test is gone");
     }
 
-    // A loop of perl, such as `sleep 1 while 1`.
-    let mut offset = 0;
-    for statement in script.split_inclusive([';', '\n']) {
-        let mut parts = statement.split_whitespace();
-        let waits = parts.any(|word| ["sleep", "select"].contains(&word.trim_matches('\'')))
-            && parts.next().is_some_and(|word| {
-                word.starts_with("undef") || word.trim_matches(',').parse::<f64>().is_ok()
-            })
-            && parts.any(|word| ["while", "until"].contains(&word));
-        if waits && !statement.contains("kill") {
-            let indent = statement.len() - statement.trim_start().len();
-            report(
-                offset + indent,
-                "is a loop that goes on when the test is gone",
-            );
+    // No machine needs Perl for the tests, and a loop of it would not be seen here.
+    for word in &words {
+        if word.text == "perl" || word.text.ends_with("/perl") {
+            report(word.offset, "runs Perl");
         }
-        offset += statement.len();
     }
     found
 }
 
-/// The files in `directory` with test code. Programs are in `bin`.
+/// Programs are in `bin`.
 fn files(directory: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).expect("the directory should be read") {
         let path = entry.expect("the entry should be read").path();
@@ -248,7 +232,7 @@ fn no_script_of_a_test_waits_in_a_way_of_its_own() {
         let examples = [
             "nook-test-support/tests/waits.rs",
             "nook-shell",
-            "nook-core/src/during/git_step.rs",
+            "nook-core/src/run/git_step.rs",
         ];
         if { examples.iter() }.any(|part| path.starts_with(crates.join(part))) {
             continue;
@@ -274,7 +258,6 @@ fn no_script_of_a_test_waits_in_a_way_of_its_own() {
     );
 }
 
-/// The problems in all literals of `code`.
 fn problems_in(code: &str) -> Vec<String> {
     let literals = literals(code).into_iter();
     literals.flat_map(|(_, script)| problems(&script)).collect()
@@ -283,7 +266,6 @@ fn problems_in(code: &str) -> Vec<String> {
 #[test]
 fn loops_that_wait_are_found() {
     for (code, part) in [
-        // The one of #328.
         (
             r##"r#"until [ -e "$home/go" ]; do [ -d "$home" ] || exit 1; sleep 0.02; done"#"##,
             "`sleep` in each round",
@@ -308,13 +290,11 @@ fn loops_that_wait_are_found() {
             "goes on when",
         ),
         (r#""echo ready; exec sleep 600""#, "goes on when"),
-        (r#""perl -e 'exec \"sleep\", \"600\"' &""#, "goes on when"),
+        (r#""sh -c 'exec \"sleep\" \"600\"' &""#, "goes on when"),
         (r#"Command::new("sleep").arg("600")"#, "goes on when"),
-        (r#""perl -e 'sleep 1 while 1'""#, "goes on when"),
-        (
-            r##"r#"select undef, undef, undef, 0.01 until -e $go;"#"##,
-            "goes on when",
-        ),
+        (r#""perl -e 'sleep 1 while 1'""#, "runs Perl"),
+        (r#"Command::new("perl").arg(script)"#, "runs Perl"),
+        (r#""touch here; exec /usr/bin/perl a.pl &""#, "runs Perl"),
     ] {
         let found = problems_in(code);
         assert_eq!(found.len(), 1, "{code}: {found:?}");
@@ -330,7 +310,7 @@ fn what_does_not_wait_or_looks_for_the_test_is_accepted() {
         r#""while IFS= read -r line; do echo \"$line\"; done""#,
         r#""for part in a b; do touch $part; done""#,
         r#""sleep 0.2""#,
-        r#""perl -e 'sleep 1 while kill 0, {}'""#,
+        r#""'/a/nook-fakes' stay {} setsid &""#,
         r#""The agent runs for a while; do not sleep until it is done.""#,
         r#"let c = '"'; // while :; do sleep 1; done"#,
         r#"while x { sleep(d); } /* "sleep 600" */"#,

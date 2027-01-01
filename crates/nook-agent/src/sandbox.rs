@@ -1,5 +1,3 @@
-//! The sandbox that an agent brings along.
-
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
 use std::path::{Component, Path, PathBuf};
@@ -8,33 +6,31 @@ use serde::{Deserialize, Serialize};
 
 use crate::Kind;
 
-/// What a command could change to get out of the sandbox or to take over a login, below the
-/// home folder: the data of Nook, the settings of the agents with their hooks, the keys of SSH,
-/// and what macOS starts by itself.
+/// What a command could change below the home folder to get out of the sandbox or to take over a
+/// login.
 fn protected() -> impl Iterator<Item = &'static str> {
     let settings = Kind::all().map(|kind| kind.settings());
     { [".nook"].into_iter().chain(settings) }.chain([".ssh", "Library/LaunchAgents"])
 }
 
-/// A sandbox around the commands of an agent and what they start. The system itself limits
-/// where they can write and which hosts they can reach.
+/// The system itself limits where the commands of an agent, and what they start, can write and
+/// which hosts they can reach.
 ///
 /// It is stored with each task.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sandbox {
-    /// The hosts that stay reachable, each of which [`Sandbox::is_host`] takes.
+    /// [`Sandbox::is_host`] takes each of them.
     pub hosts: Vec<String>,
-    /// The directories that commands may write to in addition to those that the agent opens
-    /// itself, as in `nook.toml`. [`Sandbox::is_directory`] takes each of them.
+    /// In addition to those that the agent opens itself, as in `nook.toml`.
+    /// [`Sandbox::is_directory`] takes each of them.
     pub write: Vec<String>,
     /// Whether commands reach the servers on this machine and can start some themselves.
     pub localhost: bool,
 }
 
 impl Sandbox {
-    /// Whether `text` names a host, such as `crates.io`, or all below one, such as
-    /// `*.example.com`. An agent would take anything else for a host that does not exist, or
-    /// for all of them.
+    /// Such as `crates.io`, or `*.example.com` for all below one. An agent would take anything else
+    /// for a host that does not exist, or for all of them.
     #[must_use]
     pub fn is_host(text: &str) -> bool {
         let below = text.strip_prefix("*.");
@@ -47,8 +43,8 @@ impl Sandbox {
         below.is_none_or(|below| below.contains('.')) && labels.into_iter().all(is_label)
     }
 
-    /// Whether `text` is the path of a directory below `/` or `~/`. An agent could take a `*`
-    /// for more than one of them, and `..` hides which one it is.
+    /// Below `/` or `~/`. An agent could take a `*` for more than one directory, and `..` hides
+    /// which one it is.
     #[must_use]
     pub fn is_directory(text: &str) -> bool {
         let below = text.strip_prefix("~/").or_else(|| text.strip_prefix('/'));
@@ -60,7 +56,6 @@ impl Sandbox {
         })
     }
 
-    /// What it is, in a few words for people.
     #[must_use]
     pub fn describe(&self) -> String {
         let hosts = self.hosts.iter().map(String::as_str);
@@ -78,12 +73,7 @@ impl Sandbox {
         format!("a sandbox for its commands, which reach {reached}{written}")
     }
 
-    /// The absolute paths of the directories in [`Sandbox::write`], without links, for an agent
-    /// with the variables `environment`.
-    ///
-    /// # Errors
-    ///
-    /// Fails with a sentence for the user if one of them would undo the sandbox.
+    /// The absolute paths of [`Sandbox::write`], without links.
     pub(crate) fn writable(
         &self,
         environment: &BTreeMap<OsString, OsString>,
@@ -127,7 +117,7 @@ impl Sandbox {
     }
 }
 
-/// `path` without links. What does not exist yet stays as it is.
+/// What does not exist yet stays as it is.
 pub(crate) fn real(path: &Path) -> PathBuf {
     path.canonicalize()
         .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
@@ -136,14 +126,11 @@ pub(crate) fn real(path: &Path) -> PathBuf {
         })
 }
 
-/// Fails if one of `programs`, which a sandbox needs on the system `os`, is not in the `PATH` of
-/// `environment`. Each has its package, which has the same name on the distributions that the
-/// error names. An agent that `is_lead` is never without its sandbox.
+/// Each program has its package, which has the same name on the distributions that the error names.
 pub(crate) fn check_programs(
     os: &str,
     environment: &BTreeMap<OsString, OsString>,
     programs: &[(&str, &str)],
-    is_lead: bool,
 ) -> Result<(), String> {
     if os != "linux" {
         return Ok(());
@@ -159,14 +146,10 @@ pub(crate) fn check_programs(
         return Ok(());
     }
     let packages = missing.join(" ");
-    let without = if is_lead {
-        ""
-    } else {
-        ", or set sandbox = false in its [[agent]]"
-    };
     Err(format!(
         "its sandbox needs packages that are missing: {}. Run `sudo apt-get install {packages}` \
-         on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora{without}",
+         on Debian and Ubuntu, or `sudo dnf install {packages}` on Fedora, or set \
+         sandbox = false in its [[agent]]",
         missing.join(", ")
     ))
 }

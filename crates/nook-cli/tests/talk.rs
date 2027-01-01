@@ -1,73 +1,45 @@
-//! Tests of conversations with an interactive agent in the terminal UI, on a
-//! pseudo-terminal, against a real daemon and fake agents.
+//! Tests of conversations with an interactive agent in the terminal UI.
 
 mod common;
 
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
 
-use common::{LONG, StopDaemon};
-use nook_core::paths::NookDir;
-use nook_core::store::EventStore;
-use nook_core::task::{TaskId, TaskState};
+use common::LONG;
+use common::project::{FAKE, Project};
+use nook_core::records::task::TaskState;
 use nook_test_support::{
-    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, TestRepo, wait_until,
-    wait_until_exists, wait_with_traps, write_executable,
+    Modes, SettingsRecord, TempHome, Terminal, TerminalOptions, wait_until, wait_until_exists,
+    wait_with_traps, write_executable,
 };
 
 /// The rows and the columns of the terminal of the user.
 const SIZE: (u16, u16) = (40, 132);
 
-/// The registered project `app` with an interactive agent and one gate, which waits
-/// until the record `checked` is there. Nothing is pushed, because the repository has no
-/// remote, and the failure would take the place of the result on the screen.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
-    /// `script` is what the agent runs. `$records` in it is a directory outside of
-    /// the worktree.
+impl Project {
+    /// In `script`, `$records` is a directory outside of the worktree.
     fn new(script: &str) -> Self {
         let home = TempHome::new();
-        let agent = home.path().join("agent.sh");
         let records = home.path().join("records");
         fs::create_dir(&records).expect("the directory should be created");
         let records = records.display();
         let script = format!("#!/bin/sh\nset -eu\nrecords='{records}'\n{script}");
-        write_executable(&agent, &script);
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\ninteractive_args = [\"{{prompt}}\"]\n\
-             [[gate]]\nname = \"test\"\n\
-             command = \"{}; test -e added\"\n\
-             [pull_request]\nauto = false\n",
-            agent.display(),
+        write_executable(&home.path().join("agent.sh"), &script);
+        let settings = format!(
+            "{FAKE}interactive_args = [\"{{prompt}}\"]
+\
+             [[gate]]
+name = \"test\"
+command = \"{}; test -e added\"
+\
+             [pull_request]
+auto = false
+",
             wait_until_exists(&format!("{records}/checked"))
-        ));
-        repo.commit("initial commit");
-        home.register_project("app", repo.path());
-        Self { home, repo }
+        );
+        Self::create(home, &[], &settings)
     }
 
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    /// Starts the daemon.
-    fn daemon(&self) -> StopDaemon<'_> {
-        let output = self.command(&["daemon", "start"]).output();
-        let output = output.expect("nook should run");
-        assert!(output.status.success(), "{output:?}");
-        StopDaemon(&self.home)
-    }
-
-    /// Starts the terminal UI, and from there a task with a conversation.
     fn talk(&self) -> Terminal {
         let options = TerminalOptions::default().size(SIZE.0, SIZE.1);
         let options = options.env("COLORTERM", "truecolor");
@@ -76,30 +48,19 @@ impl Fixture {
         terminal
     }
 
-    fn state(&self) -> TaskState {
-        let nook = NookDir::new(self.home.nook_dir());
-        let project = "app".parse().expect("the name is valid");
-        let store = EventStore::open(&nook, &project).expect("the store should open");
-        let id = TaskId::new(1).expect("the ID is valid");
-        store.task(id).expect("the task should be read").state
-    }
-
     fn record(&self, name: &str) -> PathBuf {
-        self.home.path().join("records").join(name)
+        self.path("records").join(name)
     }
 
-    /// Writes the record `name`, for which something waits.
     fn release(&self, name: &str) {
         fs::write(self.record(name), "").expect("the file is written");
     }
 
-    /// The record `name`, once it is there.
     fn recorded(&self, name: &str) -> Vec<u8> {
         wait_until(LONG, || fs::read(self.record(name)))
     }
 }
 
-/// Starts a task with a conversation in the dialog for a new task.
 fn begin(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "No open tasks.");
     terminal.send(b"n");
@@ -107,7 +68,7 @@ fn begin(terminal: &Terminal) {
     terminal.send(b"\t\t ");
     terminal.wait_for_text(LONG, "[x] Talk with the agent");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "other keys go to the agent");
+    terminal.wait_for_text(LONG, "Other keys go to the agent");
 }
 
 #[test]
@@ -118,12 +79,12 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
          echo 'I have read it'\nread -r line\necho \"$line\" > added\n",
         wait_for("end")
     );
-    let fixture = Fixture::new(&script);
+    let fixture = Project::new(&script);
     fixture.release("checked");
-    let _stop = fixture.daemon();
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
     fixture.release("end");
-    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+    terminal.wait_for_text(LONG, "✓ Ready  Every check passed");
 
     terminal.send(b"i");
 
@@ -134,14 +95,13 @@ fn a_task_that_has_stopped_is_talked_about_again_with_i() {
     // before the second one is waited for.
     fs::remove_file(fixture.record("checked")).expect("the record is there");
     terminal.send(b"two\r");
-    terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
+    terminal.wait_for_text(LONG, "The gates run  Gate 1 of 1: test");
     fixture.release("checked");
-    terminal.wait_for_text(LONG, "✓ ready  every check passed");
+    terminal.wait_for_text(LONG, "✓ Ready  Every check passed");
     let show = ["show", "nook/1:added"];
     assert_eq!(fixture.repo.git(&show).trim(), "two");
 }
 
-/// An agent that waits for the record `name`, as a line of its script.
 fn wait_for(name: &str) -> String {
     wait_until_exists(&format!("\"$records/{name}\"")) + "\n"
 }
@@ -160,8 +120,8 @@ fn the_agent_draws_in_the_ui_and_gets_every_key_and_the_pasted_text() {
         wanted.len(),
         wait_for("end")
     );
-    let fixture = Fixture::new(&script);
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&script);
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
 
     terminal.wait_for_text(LONG, "red 検索");
@@ -189,17 +149,17 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
          echo \"$line\" > \"$records/part\"\nmv \"$records/part\" \"$records/line\"\n",
         wait_for("left")
     );
-    let fixture = Fixture::new(&script);
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&script);
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
     terminal.wait_for_text(LONG, "first from ");
-    terminal.wait_for_text(LONG, "your turn, 1 file changed");
+    terminal.wait_for_text(LONG, "Your turn, 1 file changed");
 
     terminal.send(b"\x07q");
     terminal.wait_for_text(LONG, "The agent of task 1 is still there.");
     terminal.send(b"q");
-    terminal.wait_for_text(LONG, "enter open");
-    assert_eq!(fixture.state(), TaskState::Running);
+    terminal.wait_for_text(LONG, "enter Open");
+    assert_eq!(fixture.task(1).state, TaskState::Running);
     fixture.release("left");
     terminal.send(b"it");
     terminal.wait_for_text(LONG, "second from ");
@@ -215,106 +175,21 @@ fn the_agent_goes_on_while_the_user_is_in_the_list_and_both_meet_again() {
 }
 
 #[test]
-fn the_agent_has_the_size_of_its_area_in_the_ui() {
+fn the_agent_has_the_size_of_its_area_and_d_switches_to_the_changes_on_a_narrow_screen() {
     let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\n";
+                  trap report WINCH\nreport\necho hello > added\n";
     let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
-    let fixture = Fixture::new(&format!("{script}{waits}\n"));
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&format!("{script}{waits}\n"));
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
 
     // Its area is 12 rows lower than the screen and has half of the columns.
     terminal.wait_for_text(LONG, "size 28 61");
     terminal.resize(30, 104);
     terminal.wait_for_text(LONG, "size 18 46");
-    // Below 100 columns the frame is larger, and the changes are not beside it.
+    // Below 100 columns the frame is larger, and the changes are not beside it. The agent gets
+    // this size once the UI has drawn the narrow screen.
     terminal.resize(24, 80);
-    terminal.wait_for_text(LONG, "size 14 74");
-    fixture.release("end");
-}
-
-#[test]
-fn each_change_of_the_agent_is_shown_without_a_key() {
-    let script = [
-        ("write", "echo hello > added; echo gone > short"),
-        ("change", "echo again >> added; echo '# more' >> nook.toml"),
-        ("commit", "git add --all; git commit -q -m one"),
-        ("delete", "rm short nook.toml"),
-    ]
-    .map(|(record, does)| format!("{}{does}\n", wait_for(record)))
-    .concat();
-    let fixture = Fixture::new(&format!("{script}{}", wait_for("end")));
-    let _stop = fixture.daemon();
-    let terminal = fixture.talk();
-    terminal.wait_for_text(LONG, "Nothing has changed yet.");
-
-    fixture.release("write");
-    terminal.wait_for_text(LONG, "changes so far  2 files");
-    terminal.wait_for_text(LONG, "A added  +1 -0");
-    terminal.wait_for_text(LONG, "+hello");
-    terminal.wait_for_text(LONG, "A short  +1 -0");
-
-    fixture.release("change");
-    terminal.wait_for_text(LONG, "A added  +2 -0");
-    terminal.wait_for_text(LONG, "+again");
-    terminal.wait_for_text(LONG, "M nook.toml  +1 -0");
-
-    // What is committed stays, and goes on from there.
-    fixture.release("commit");
-    wait_until(LONG, || {
-        let commits = fixture.repo.git(&["rev-list", "--count", "main..nook/1"]);
-        (commits.trim() == "1").then_some(()).ok_or(commits)
-    });
-    fixture.release("delete");
-    terminal.wait_for(LONG, |screen| {
-        let text = screen.contents();
-        let shown = [
-            "changes so far  2 files",
-            "A added  +2 -0",
-            "D nook.toml  +0 -",
-        ];
-        let is_there = shown.iter().all(|shown| text.contains(shown));
-        (is_there && !text.contains("short")).then_some(())
-    });
-    fixture.release("end");
-}
-
-#[test]
-fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() {
-    // Only the size of the file is set, because writing it can take longer than the test waits.
-    let script = "echo secret > ignored; mkdir out; echo secret > out/a\n\
-                  dd if=/dev/zero of=huge bs=1048576 count=0 seek=100 2> /dev/null\n\
-                  echo small > added\n\
-                  while read -r line; do echo \"got $line\"; done\n";
-    let fixture = Fixture::new(script);
-    fixture.repo.write(".gitignore", "ignored\nout/\n");
-    fixture.repo.commit("ignore files");
-    let _stop = fixture.daemon();
-    let terminal = fixture.talk();
-
-    terminal.wait_for_text(LONG, "A huge  not shown: too large with 100 MB");
-    terminal.wait_for_text(LONG, "+small");
-    terminal.wait_for_text(LONG, "Files that Git ignores are not shown.");
-    let screen = terminal.screen_text();
-    assert!(screen.contains("changes so far  2 files"), "{screen}");
-    assert!(
-        !screen.contains("ignored") && !screen.contains("out/"),
-        "{screen}"
-    );
-    terminal.send(b"a message\r");
-    terminal.wait_for_text(LONG, "got a message");
-}
-
-#[test]
-fn d_switches_to_the_changes_on_a_narrow_screen() {
-    let script = "report() { echo \"size $(stty size)\"; }\n\
-                  trap report WINCH\nreport\necho hello > added\n";
-    let waits = wait_with_traps(&wait_until_exists("\"$records/end\""));
-    let fixture = Fixture::new(&format!("{script}{waits}\n"));
-    let _stop = fixture.daemon();
-    let terminal = fixture.talk();
-    terminal.resize(24, 80);
-    // The agent gets this size once the UI has drawn the narrow screen.
     terminal.wait_for_text(LONG, "size 14 74");
     assert!(!terminal.screen_text().contains("+hello"));
 
@@ -331,11 +206,82 @@ fn d_switches_to_the_changes_on_a_narrow_screen() {
 }
 
 #[test]
+fn each_change_of_the_agent_is_shown_without_a_key() {
+    let script = [
+        ("write", "echo hello > added; echo gone > short"),
+        ("change", "echo again >> added; echo '# more' >> nook.toml"),
+        ("commit", "git add --all; git commit -q -m one"),
+        ("delete", "rm short nook.toml"),
+    ]
+    .map(|(record, does)| format!("{}{does}\n", wait_for(record)))
+    .concat();
+    let fixture = Project::new(&format!("{script}{}", wait_for("end")));
+    fixture.nook(&["daemon", "start"], 0);
+    let terminal = fixture.talk();
+    terminal.wait_for_text(LONG, "Nothing has changed yet.");
+
+    fixture.release("write");
+    terminal.wait_for_text(LONG, "Changes so far  2 files");
+    terminal.wait_for_text(LONG, "A added  +1 -0");
+    terminal.wait_for_text(LONG, "+hello");
+    terminal.wait_for_text(LONG, "A short  +1 -0");
+
+    fixture.release("change");
+    terminal.wait_for_text(LONG, "A added  +2 -0");
+    terminal.wait_for_text(LONG, "+again");
+    terminal.wait_for_text(LONG, "M nook.toml  +1 -0");
+
+    fixture.release("commit");
+    wait_until(LONG, || {
+        let commits = fixture.repo.git(&["rev-list", "--count", "main..nook/1"]);
+        (commits.trim() == "1").then_some(()).ok_or(commits)
+    });
+    fixture.release("delete");
+    terminal.wait_for(LONG, |screen| {
+        let text = screen.contents();
+        let shown = [
+            "Changes so far  2 files",
+            "A added  +2 -0",
+            "D nook.toml  +0 -",
+        ];
+        let is_there = shown.iter().all(|shown| text.contains(shown));
+        (is_there && !text.contains("short")).then_some(())
+    });
+    fixture.release("end");
+}
+
+#[test]
+fn a_huge_file_and_ignored_ones_do_not_stop_the_ui_which_says_what_is_missing() {
+    // Only the size of the file is set, because writing it can take longer than the test waits.
+    let script = "echo secret > ignored; mkdir out; echo secret > out/a\n\
+                  dd if=/dev/zero of=huge bs=1048576 count=0 seek=100 2> /dev/null\n\
+                  echo small > added\n\
+                  while read -r line; do echo \"got $line\"; done\n";
+    let fixture = Project::new(script);
+    fixture.repo.write(".gitignore", "ignored\nout/\n");
+    fixture.repo.commit("ignore files");
+    fixture.nook(&["daemon", "start"], 0);
+    let terminal = fixture.talk();
+
+    terminal.wait_for_text(LONG, "A huge  not shown: too large with 100 MB");
+    terminal.wait_for_text(LONG, "+small");
+    terminal.wait_for_text(LONG, "Files that Git ignores are not shown.");
+    let screen = terminal.screen_text();
+    assert!(screen.contains("Changes so far  2 files"), "{screen}");
+    assert!(
+        !screen.contains("ignored") && !screen.contains("out/"),
+        "{screen}"
+    );
+    terminal.send(b"a message\r");
+    terminal.wait_for_text(LONG, "got a message");
+}
+
+#[test]
 fn after_the_agent_exits_or_is_finished_the_checks_and_the_result_are_shown() {
     for by_key in [false, true] {
         let script = format!("echo a > added\necho ready\n{}", wait_for("exit"));
-        let fixture = Fixture::new(&script);
-        let _stop = fixture.daemon();
+        let fixture = Project::new(&script);
+        fixture.nook(&["daemon", "start"], 0);
         let terminal = fixture.talk();
         terminal.wait_for_text(LONG, "ready");
 
@@ -344,12 +290,12 @@ fn after_the_agent_exits_or_is_finished_the_checks_and_the_result_are_shown() {
         } else {
             fixture.release("exit");
         }
-        terminal.wait_for_text(LONG, "the gates run  gate 1 of 1: test");
-        terminal.wait_for_text(LONG, "the conversation has ended");
-        assert_eq!(fixture.state(), TaskState::Verifying);
+        terminal.wait_for_text(LONG, "The gates run  Gate 1 of 1: test");
+        terminal.wait_for_text(LONG, "The conversation has ended");
+        assert_eq!(fixture.task(1).state, TaskState::Verifying);
         fixture.release("checked");
-        terminal.wait_for_text(LONG, "✓ ready");
-        assert_eq!(fixture.state(), TaskState::Passed);
+        terminal.wait_for_text(LONG, "✓ Ready");
+        assert_eq!(fixture.task(1).state, TaskState::Passed);
     }
 }
 
@@ -359,9 +305,9 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
                   printf '\\033[?1049h\\033[?1003h\\033[?1006h\\033[?2004h\\033[?1h\\033[?25l'\n\
                   printf '\\033[2J\\033[Hbroken'\n\
                   read -r line\nkill -KILL $$\n";
-    let fixture = Fixture::new(script);
-    let _stop = fixture.daemon();
-    let settings = SettingsRecord::new(&fixture.home.path().join("settings"));
+    let fixture = Project::new(script);
+    fixture.nook(&["daemon", "start"], 0);
+    let settings = SettingsRecord::new(&fixture.path("settings"));
     let options = TerminalOptions::default().size(SIZE.0, SIZE.1);
     let mut terminal = Terminal::spawn(settings.wrap(&fixture.command(&[])), &options);
     begin(&terminal);
@@ -369,24 +315,23 @@ fn an_agent_that_is_killed_with_a_changed_terminal_leaves_that_of_the_user_intac
 
     // In its raw mode, only this ends a line.
     terminal.send(b"\x0a");
-    terminal.wait_for_text(LONG, "the conversation has ended");
-    terminal.wait_for_text(LONG, "! stopped");
+    terminal.wait_for_text(LONG, "The conversation has ended");
+    terminal.wait_for_text(LONG, "! Stopped");
     terminal.send(b"\x03\x03");
     terminal.wait_for_exit(LONG);
 
     assert_eq!(settings.exit_code(), 0);
     assert_eq!(settings.after(), settings.before());
     assert_eq!(terminal.modes(), Modes::PLAIN);
-    assert_eq!(fixture.state(), TaskState::Error);
+    assert_eq!(fixture.task(1).state, TaskState::Error);
 }
 
-/// What the mouse does at the cell (`x`, `y`) of the area of the agent.
+/// The cell (`x`, `y`) is in the area of the agent.
 fn mouse(button: u8, (x, y): (u16, u16), end: char) -> Vec<u8> {
     // The area begins in the cell (6, 6), and the terminal counts from 1.
     format!("\x1b[<{button};{};{}{end}", x + 7, y + 7).into_bytes()
 }
 
-/// How often `terminal` was told to write its clipboard.
 fn clipboard_writes(terminal: &Terminal) -> usize {
     let output = terminal.output();
     let writes = output.windows(5).filter(|bytes| *bytes == b"\x1b]52;");
@@ -403,8 +348,8 @@ fn printed(terminal: &Terminal, bytes: &str) -> bool {
 #[test]
 fn a_drag_over_the_agent_reaches_the_clipboard_of_the_terminal() {
     let script = format!("printf 'first row\\r\\nsecond 検索'\n{}", wait_for("end"));
-    let fixture = Fixture::new(&script);
-    let _stop = fixture.daemon();
+    let fixture = Project::new(&script);
+    fixture.nook(&["daemon", "start"], 0);
     let terminal = fixture.talk();
     terminal.wait_for_text(LONG, "second 検索");
 
@@ -435,12 +380,12 @@ fn an_agent_reaches_the_clipboard_after_the_mouse_unless_copying_is_turned_off()
              printf '\\033]52;c;eWVz\\007\\033]52;c;bm8=\\007done'\n{}",
             wait_for("end")
         );
-        let fixture = Fixture::new(&script);
+        let fixture = Project::new(&script);
         if !copies {
             let settings = fixture.home.nook_dir().join("ui.toml");
             fs::write(settings, "[clipboard]\ncopy = false\n").expect("the file is written");
         }
-        let _stop = fixture.daemon();
+        fixture.nook(&["daemon", "start"], 0);
         let terminal = fixture.talk();
         terminal.wait_for_text(LONG, "ready");
 

@@ -24,6 +24,7 @@ path = "tests/mutants.rs"
 [dependencies]
 nook-client.workspace = true
 nook-core.workspace = true
+nook-protocol.workspace = true
 nook-tui.workspace = true
 clap.workspace = true
 anyhow.workspace = true
@@ -37,7 +38,6 @@ tempfile.workspace = true
 vt100.workspace = true
 
 [dev-dependencies]
-nook-shell.workspace = true
 nook-test-support.workspace = true
 proptest.workspace = true
 rusqlite.workspace = true

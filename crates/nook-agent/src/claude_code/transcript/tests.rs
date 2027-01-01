@@ -11,7 +11,6 @@ fn read(lines: &[&str]) -> Option<ReachedLimit> {
     reached_limit(lines.join("\n").as_bytes())
 }
 
-/// The recorded line with `value` at `pointer`.
 fn with(pointer: &str, value: Value) -> String {
     let mut line: Value = serde_json::from_str(RECORDED).unwrap();
     *line.pointer_mut(pointer).unwrap() = value;

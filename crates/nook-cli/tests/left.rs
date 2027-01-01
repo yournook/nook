@@ -1,41 +1,33 @@
-//! Tests of what a step leaves running, through the binary and the daemon that it starts.
+//! Tests of what a step leaves running.
 
 mod common;
 
 use std::fs;
-use std::process::{Command, id};
 
-use common::{LONG, StopDaemon, is_alive, running_daemon};
+use common::project::Project;
+use common::{LONG, is_alive, running_daemon};
 use nook_test_support::{
-    TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of, stdout_of,
-    wait_until, wait_until_written, write_executable,
+    TempHome, Terminal, TerminalOptions, run_until_stopped, stay_after, wait_until,
+    wait_until_written, write_executable,
 };
 use rustix::process::Pid;
 use serde_json::{Value, json};
 
-/// The registered project `app`. Its agent runs `agent` and changes a file.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-}
-
-impl Fixture {
-    /// `settings` comes after the agent in `nook.toml`. In it and in `agent`, `LEAVE <name>`
-    /// leaves a process in a session of its own, with `left-by-<name>` in its command.
+impl Project {
+    /// In `agent` and `settings`, `LEAVE <name>` leaves a process in a session of its own, with
+    /// `left-by-<name>` in its command.
     fn new(agent: &str, settings: &str) -> Self {
         let home = TempHome::new();
         let leave = home.path().join("leave");
-        // The process that stays writes the file itself, so that it is there under its
-        // last command when the step ends. It ends when the file is gone, or with the test.
+        // The process that stays writes the file itself, so that it is there under its last command
+        // when the step ends.
         let script = format!(
             "#!/bin/sh\n\
-             perl -e 'use POSIX; setsid(); exec @ARGV' \
-             perl -e 'open(F, q(>), $ARGV[0]); print F $$; close F; \
-             sleep 1 while kill(0, {}) && -e $ARGV[0]' \
-             \"{}.$1\" \"left-by-$1\" &\n{}\n",
-            id(),
+             file=\"{}.$1\"\n\
+             {} &\n{}\n",
             leave.display(),
-            wait_until_written(&format!("\"{}.$1\"", leave.display()))
+            stay_after("setsid pid \"$file\" while \"$file\" name \"left-by-$1\""),
+            wait_until_written("\"$file\"")
         );
         write_executable(&leave, &script);
         let leave = leave.to_str().expect("the path is UTF-8");
@@ -43,32 +35,17 @@ impl Fixture {
         let agent = agent.replace("LEAVE", leave);
         write_executable(&program, &format!("#!/bin/sh\n{agent}\ntouch added\n"));
 
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        repo.write_nook_toml(&format!(
-            "[[agent]]\nname = \"fake\"\ncommand = \"{}\"\n{}",
+        let settings = format!(
+            "[[agent]]
+name = \"fake\"
+command = \"{}\"
+{}",
             program.display(),
             settings.replace("LEAVE", leave)
-        ));
-        repo.commit("add nook.toml");
-        home.register_project("app", repo.path());
-        Self { home, repo }
+        );
+        Self::create(home, &[], &settings)
     }
 
-    fn command(&self, args: &[&str]) -> Command {
-        let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
-        command.args(args).current_dir(self.repo.path());
-        command
-    }
-
-    /// What a command prints that succeeds. `nook run --wait` does if the task passed.
-    fn stdout(&self, args: &[&str]) -> String {
-        let output = self.command(args).output().expect("nook should run");
-        assert!(output.status.success(), "{}", stderr_of(&output));
-        stdout_of(&output)
-    }
-
-    /// The process that `LEAVE <name>` left.
     fn left_by(&self, name: &str) -> Left {
         let file = self.home.path().join(format!("leave.{name}"));
         let pid = fs::read_to_string(file).expect("the process wrote its ID");
@@ -76,29 +53,26 @@ impl Fixture {
     }
 
     fn left_running(&self) -> Value {
-        let json = self.stdout(&["status", "1", "--json"]);
-        let mut json: Value = serde_json::from_str(&json).expect("the output is JSON");
-        json["task"]["left_running"].take()
+        self.details(1)["left_running"].take()
     }
 }
 
-/// A process that Nook did not stop. It ends by itself when the home of the test is gone.
+/// The process ends by itself when the home of the test is gone.
 struct Left(Pid);
 
 #[test]
 fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
-    let fixture = Fixture::new(
+    let fixture = Project::new(
         "LEAVE agent",
         "[worktree]\nsetup = \"LEAVE setup\"\n\
          [[gate]]\nname = \"test\"\ncommand = \"LEAVE gate\"\n\
          [[gate]]\nname = \"lint\"\ncommand = \"true\"\n",
     );
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.stdout(&["run", "a prompt", "--wait"]);
+    fixture.prints(&["run", "a prompt", "--wait"]);
 
     let left = ["setup", "agent", "gate"].map(|name| fixture.left_by(name));
-    let text = fixture.stdout(&["status", "1"]);
+    let text = fixture.prints(&["status", "1"]);
     let json = fixture.left_running();
     let terminal = Terminal::spawn(
         fixture.command(&[]),
@@ -106,12 +80,14 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     );
     terminal.wait_for_text(LONG, "✓ 1 ");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "still ran afterwards");
     // Nothing more is added to the list after this.
-    terminal.wait_for_text(LONG, "Nook could not push the task");
-    // From the top past what was asked, the whole text, the reason, and both gates.
-    terminal.send(b"gjjjjj");
-    terminal.wait_for_text(LONG, "what test left running");
+    terminal.wait_for_text(LONG, "nook could not push the task");
+    // The last item opens what is seldom needed. The gate comes after what the agent did and where
+    // it started.
+    terminal.send(b"G\r");
+    terminal.wait_for_text(LONG, "Still ran afterwards");
+    terminal.send(b"jj");
+    terminal.wait_for_text(LONG, "What test left running");
     terminal.wait_for_text(LONG, &format!("{}  ", left[2].0.as_raw_nonzero()));
 
     assert!(text.starts_with("task 1 passed\n"), "{text}");
@@ -134,7 +110,7 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
         let command = step["processes"][0]["command"].as_str().expect("a text");
         let by = format!("left-by-{by}");
         assert!(
-            command.starts_with("perl -e ") && command.ends_with(&by),
+            command.contains("nook-fakes stay ") && command.ends_with(&by),
             "{command}"
         );
         let line = text.lines().find(|line| line.ends_with(&by));
@@ -144,18 +120,17 @@ fn what_each_step_leaves_running_is_named_and_goes_on_and_the_task_passes() {
     }
 }
 
-/// As when an agent starts the daemon by hand, with the `TMPDIR` of its task, which goes with the task.
+/// As when an agent starts the daemon by hand, with the `TMPDIR` of its task.
 #[test]
 fn what_a_step_leaves_is_named_also_once_the_temporary_files_of_who_started_the_daemon_are_gone() {
     let gate = "[[gate]]\nname = \"test\"\ncommand = \"LEAVE gate\"\n";
-    let fixture = Fixture::new("", gate);
-    let temporary = fixture.home.path().join("of-another-task");
+    let fixture = Project::new("", gate);
+    let temporary = fixture.path("of-another-task");
     fs::create_dir(&temporary).expect("the directory should be created");
     let mut daemon = fixture.command(&["daemon", "run"]);
     let daemon = daemon.env("TMPDIR", &temporary).spawn();
     let mut daemon = daemon.expect("nook should start");
     let started = daemon.id();
-    let _stop = StopDaemon(&fixture.home);
     // So that it does not count as alive once it has ended.
     std::thread::spawn(move || daemon.wait());
     wait_until(LONG, || {
@@ -165,7 +140,7 @@ fn what_a_step_leaves_is_named_also_once_the_temporary_files_of_who_started_the_
     });
     fs::remove_dir_all(&temporary).expect("it is there");
 
-    fixture.stdout(&["run", "a prompt", "--wait"]);
+    fixture.prints(&["run", "a prompt", "--wait"]);
 
     let left = fixture.left_by("gate").0.as_raw_nonzero().get();
     let json = fixture.left_running();
@@ -176,15 +151,14 @@ fn what_a_step_leaves_is_named_also_once_the_temporary_files_of_who_started_the_
 fn a_gate_that_leaves_nothing_is_not_mentioned() {
     // What stays in the process group of the gate is stopped, so it does not still run.
     let gate = format!("{} & true", run_until_stopped());
-    let fixture = Fixture::new(
+    let fixture = Project::new(
         "",
         &format!("[[gate]]\nname = \"test\"\ncommand = \"{gate}\"\n"),
     );
-    let _stop = StopDaemon(&fixture.home);
 
-    fixture.stdout(&["run", "a prompt", "--wait"]);
+    fixture.prints(&["run", "a prompt", "--wait"]);
 
-    let text = fixture.stdout(&["status", "1"]);
+    let text = fixture.prints(&["status", "1"]);
     assert!(text.starts_with("task 1 passed\n"), "{text}");
     assert!(!text.contains("still ran"), "{text}");
     assert_eq!(fixture.left_running(), json!([]));

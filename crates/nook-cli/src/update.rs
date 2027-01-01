@@ -1,9 +1,8 @@
-//! `nook self`: update nook, and go back to the version before.
+//! The new program is made ready next to the installed one and takes its place with a rename, so
+//! there is a whole nook at every moment, and a failure before leaves the old one.
 //!
-//! The new program is made ready next to the installed one and takes its place with a rename,
-//! so there is a whole nook at every moment, and a failure before leaves the old one. The one
-//! that was replaced last is kept in the data directory. [`rollback`] goes back to it, and the
-//! [hook](crate::hook) of an agent that its daemon still runs asks through it.
+//! The one that was replaced last is kept in the data directory. [`rollback`] goes back to it, and
+//! the [hook](crate::hook) of an agent that its daemon still runs asks through it.
 
 pub mod notice;
 mod release;
@@ -16,10 +15,10 @@ use std::process::{Command, Output, Stdio};
 use anyhow::{Context, bail, ensure};
 use clap::Subcommand;
 use nook_client::{self as client, Attempt, unexpected};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::store::ensure_readable;
-use nook_core::update::Version;
+use nook_core::records::store::ensure_readable;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::{self, NookDir};
+use nook_core::system::update::Version;
 use tempfile::TempPath;
 
 use self::release::Source;
@@ -130,12 +129,10 @@ fn replaceable_program() -> anyhow::Result<PathBuf> {
     Ok(program)
 }
 
-/// Whether an agent, a check, or a setup of a task runs this.
 fn is_in_task() -> bool {
     std::env::var_os("NOOK_TASK_ID").is_some()
 }
 
-/// The file of this program, also if it was started through a link.
 pub fn own_program() -> anyhow::Result<PathBuf> {
     std::env::current_exe()
         .and_then(fs::canonicalize)
@@ -170,9 +167,8 @@ fn stage(program: &Path, place: &Path) -> anyhow::Result<TempPath> {
     })
 }
 
-/// Puts `new` in the place of `program`, and keeps what was there.
 fn replace(nook: &NookDir, program: &Path, new: TempPath) -> anyhow::Result<()> {
-    nook.create()?;
+    paths::create(nook)?;
     let kept = nook.replaced_program();
     stage(program, &kept)?.persist(kept)?;
     new.persist(program)?;

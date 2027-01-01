@@ -1,0 +1,391 @@
+//! A person changes something while a project is stopped and an agent gets ready. The agent is not
+//! to blame for that.
+
+use std::cell::RefCell;
+use std::fs;
+use std::path::PathBuf;
+
+use nook_protocol::event::{Event, Retry, SessionReported, StateChanged, TaskCreated};
+use nook_test_support::{SilentFile, TempHome, write_executable};
+
+use super::fixture::{App, until};
+use super::restarted_checks_tests::{kill, restart};
+use crate::records::config::Failure;
+use crate::records::store::fixture::created;
+use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::transition::Trigger;
+use crate::system::lock::ProjectLock;
+
+const SESSION: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
+
+const ACCOUNT: &str = "[chosen]\nclaude-code = \"0000000a\"\n\
+                       [[account]]\nid = \"0000000a\"\nkind = \"claude-code\"\nname = \"work\"\n";
+/// The agent waits for this file in its last conversation.
+const AGENT: &str = "agent";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum At {
+    Account,
+    Snapshot,
+    Anew,
+}
+
+struct Fixture {
+    /// This is dropped first, so nothing waits for it longer than the test.
+    silent: RefCell<Option<SilentFile>>,
+    app: App,
+    id: TaskId,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        Self::with_task(false)
+    }
+
+    fn with_task(interactive: bool) -> Self {
+        let home = TempHome::new();
+        let at = |name: &str| format!("'{}'", home.path().join(name).display());
+        let agent = format!(
+            "#!/bin/sh\ncase \"$*\" in *--resume*)\necho > {}; cat {}\n\
+             echo 'No conversation found with session ID: {SESSION}' >&2\nexit 1;; esac\n\
+             echo x >> {}\n[ ! -e {} ]\n",
+            at("agent-waits"),
+            at(AGENT),
+            at("started"),
+            at("fails"),
+        );
+        write_executable(&home.path().join("agent.sh"), &agent);
+        // The path is relative, because that of the home must not be in a commit, see
+        // `TempHome::copy_of`.
+        let toml = "[retry]\nmax = 1\nwait = \"1h\"\n\
+             [[agent]]\nname = \"fake\"\nkind = \"claude-code\"\ncommand = \"../../../../agent.sh\"\n\
+             args = [\"--\", \"{prompt}\"]\ninteractive_args = [\"--\", \"{prompt}\"]\n\
+             [[gate]]\nname = \"test\"\ncommand = \"true\"\n";
+        let app = App::in_home(home, toml);
+        let mut store = app.open_store();
+        let task = store.create_task(|_| TaskCreated {
+            worktree: app.nook.worktrees(&app.project).join("nook-1"),
+            prompt: Some("Do it.".to_owned()),
+            interactive,
+            ..created("nook/1")
+        });
+        let id = task.unwrap().id;
+        let crashed = Trigger::DaemonCrashed;
+        let crashed = StateChanged::new(TaskState::Preparing, crashed, "test".to_owned());
+        store.change_state(id, crashed.unwrap()).unwrap();
+        let silent = RefCell::new(Some(SilentFile::new(app.home.path().join(AGENT))));
+        Self { silent, app, id }
+    }
+
+    fn go_on(&self) {
+        self.silent.take();
+    }
+
+    fn unlock_account<T>(&self, unfinished: &mut Option<T>) {
+        if let Some(unfinished) = unfinished.take() {
+            fs::write(self.app.nook.accounts_file(), ACCOUNT).unwrap();
+            drop(unfinished);
+        }
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.app.home.path().join(name)
+    }
+
+    fn has(&self, name: &str) -> bool {
+        self.at(name).exists()
+    }
+
+    async fn run_once(&self, fails: bool) -> Task {
+        if fails {
+            fs::write(self.at("fails"), "").unwrap();
+        }
+        self.retry().await;
+        let ended = self.app.end(self.id).await;
+        fs::remove_file(self.at("started")).unwrap();
+        let _ = fs::remove_file(self.at("fails"));
+        ended
+    }
+
+    async fn retry(&self) {
+        let retry = { &self.app.scheduler }.retry(self.app.project.clone(), self.id, None, None);
+        retry.await.unwrap();
+    }
+
+    fn had_a_conversation(&self) {
+        let record = self.at("record");
+        fs::write(&record, "{\"type\":\"user\"}\n").unwrap();
+        let session = SessionReported {
+            session: SESSION.to_owned(),
+            transcript: Some(record),
+        };
+        let mut store = self.app.open_store();
+        store.record_session(self.id, session).unwrap();
+    }
+
+    async fn retry_by_itself(&self) {
+        self.had_a_conversation();
+        let mut store = self.app.open_store();
+        let reason = "nook retried the task by itself".to_owned();
+        let retried = StateChanged::new(TaskState::Error, Trigger::AutoRetryAtLimit, reason);
+        let retried = StateChanged {
+            retry: Some(Retry {
+                prompt: None,
+                agent: "fake".to_owned(),
+                interactive: false,
+                fix: Vec::new(),
+            }),
+            resumes: true,
+            auto_retry: true,
+            ..retried.unwrap()
+        };
+        store.change_state(self.id, retried).unwrap();
+        let start = self.app.scheduler.start_project(self.app.project.clone());
+        start.await.unwrap();
+    }
+
+    /// Stops the project while the agent waits for what `at` says. The user talks to it if `talks`,
+    /// after an earlier run. Returns once the task waits for the start of its project.
+    async fn stop_at(&self, at: At, talks: bool) {
+        let (scheduler, project) = (&self.app.scheduler, &self.app.project);
+        if talks {
+            let ended = self.run_once(false).await;
+            assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+        } else if at == At::Anew {
+            let ended = self.run_once(true).await;
+            assert_eq!(ended.state, TaskState::Error, "{}", ended.reason);
+        }
+        let mut removal = None;
+        if at != At::Anew {
+            let id = "0000000a".to_owned().try_into().unwrap();
+            fs::create_dir_all(self.app.nook.account_home(id)).unwrap();
+            let file = format!("{ACCOUNT}unfinished = \"removing\"\n");
+            fs::write(self.app.nook.accounts_file(), file).unwrap();
+            removal = Some(scheduler.0.accounts.unfinished());
+        }
+        let followers = scheduler.0.accounts.followers();
+        if talks {
+            let talk = scheduler.start_conversation(project.clone(), self.id);
+            talk.await.unwrap();
+        } else if at == At::Anew {
+            self.retry_by_itself().await;
+        } else {
+            self.retry().await;
+        }
+        let mut lock = None;
+        if at == At::Anew {
+            until("the agent works", || self.has("agent-waits")).await;
+        } else {
+            let waits = || scheduler.0.accounts.followers() > followers;
+            until("the agent waits for its account", waits).await;
+            if at == At::Snapshot {
+                lock = Some(ProjectLock::acquire(&self.app.nook.project_lock(project)).unwrap());
+                self.unlock_account(&mut removal);
+                let has_account = || scheduler.0.accounts.users() > 0;
+                until("the agent has its account", has_account).await;
+            }
+        }
+        let stop = scheduler.stop_project(project.clone(), None, false);
+        stop.await.unwrap();
+
+        self.go_on();
+        self.unlock_account(&mut removal);
+        drop(lock);
+        let room = scheduler.supervisor().room();
+        until("the task waits", || !room.is_at_work()).await;
+        assert!(!self.has("started"), "{at:?} {talks}");
+        // Whoever sees that a task is Running can rely on what Nook compares it with later.
+        let has_begun = talks || at == At::Anew;
+        let state = if has_begun {
+            TaskState::Running
+        } else {
+            TaskState::Preparing
+        };
+        assert_eq!(self.task().state, state, "{at:?} {talks}");
+    }
+
+    fn change(&self) {
+        let repo = &self.app.repo;
+        repo.git(&["config", "core.hooksPath", "hooks"]);
+        repo.git(&["branch", "other"]);
+        fs::write(self.task().worktree.join("new"), "").unwrap();
+    }
+
+    fn task(&self) -> Task {
+        self.app.open_store().task(self.id).unwrap()
+    }
+
+    fn texts(&self) -> Vec<String> {
+        let events = self.app.open_store().events(self.id).unwrap().into_iter();
+        let texts = events.filter_map(|recorded| match recorded.event {
+            Event::AgentPrompted(prompted) => Some(prompted.prompt),
+            _ => None,
+        });
+        texts.collect()
+    }
+
+    fn went_back(&self) -> bool {
+        let events = self.app.open_store().events(self.id).unwrap().into_iter();
+        let mut changes = events.rev().filter_map(|recorded| match recorded.event {
+            Event::StateChanged(change) => Some(change),
+            _ => None,
+        });
+        changes.next().unwrap().back_from.is_some()
+    }
+
+    fn blamed_for(&self) -> Vec<String> {
+        let history = self.app.open_store().history(self.id).unwrap();
+        { history.runs.last().unwrap().ref_changes.iter() }
+            .flat_map(|found| found.changes.iter().map(|change| change.name.clone()))
+            .collect()
+    }
+}
+
+async fn starts_after_a_stop(at: At, talks: bool) {
+    let fixture = Fixture::new();
+    fixture.stop_at(at, talks).await;
+
+    fixture.change();
+    let start = { &fixture.app.scheduler }.start_project(fixture.app.project.clone());
+    start.await.unwrap();
+    let ended = fixture.app.end(fixture.id).await;
+
+    assert_eq!(fixture.blamed_for(), Vec::<String>::new(), "{at:?} {talks}");
+    assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+    assert_eq!(fixture.went_back(), talks, "{}", ended.reason);
+    let started = fs::read_to_string(fixture.at("started")).unwrap();
+    assert_eq!(started, "x\n", "{at:?} {talks}");
+    let history = fixture.app.open_store().history(fixture.id).unwrap();
+    let began = history.began_again();
+    let says = "its conversation could not go on, so the agent started a new one: ";
+    let is_said = began.iter().any(|why| why.starts_with(says));
+    assert_eq!(is_said, at == At::Anew, "{at:?} {talks}: {began:?}");
+}
+
+#[tokio::test]
+async fn a_conversation_that_waits_for_the_start_of_its_project_goes_back_if_it_is_stopped() {
+    let fixture = Fixture::new();
+    fixture.stop_at(At::Account, true).await;
+
+    let stop = { &fixture.app.scheduler }.interrupt(fixture.app.project.clone(), fixture.id);
+    stop.await.unwrap();
+    let ended = fixture.app.end(fixture.id).await;
+
+    assert_eq!(ended.state, TaskState::NeedsReview, "{}", ended.reason);
+    assert!(fixture.went_back(), "{}", ended.reason);
+    assert!(!fixture.has("started"));
+}
+
+#[tokio::test]
+async fn a_dropped_task_is_dropped_again_after_a_silent_conversation() {
+    let fixture = Fixture::with_task(true);
+    let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+    fixture.run_once(false).await;
+    let dropped = scheduler.drop_task(project.clone(), fixture.id, None).await;
+    dropped.unwrap();
+    fixture.retry().await;
+    let ended = fixture.app.end(fixture.id).await;
+
+    assert!(fixture.has("started"), "{}", ended.reason);
+    assert_eq!(ended.state, TaskState::Dropped, "{}", ended.reason);
+    assert!(!ended.worktree.exists(), "{}", ended.reason);
+}
+
+#[tokio::test]
+async fn an_agent_is_not_blamed_for_a_person_if_the_project_is_stopped_while_it_waits_for_its_account()
+ {
+    starts_after_a_stop(At::Account, false).await;
+    starts_after_a_stop(At::Account, true).await;
+}
+
+#[tokio::test]
+async fn an_agent_does_not_start_if_its_project_is_stopped_while_its_own_repository_is_looked_at() {
+    starts_after_a_stop(At::Snapshot, false).await;
+    starts_after_a_stop(At::Snapshot, true).await;
+}
+
+#[tokio::test]
+async fn an_agent_starts_in_a_new_conversation_only_after_the_start_of_its_project() {
+    starts_after_a_stop(At::Anew, false).await;
+}
+
+#[tokio::test]
+async fn what_the_user_wrote_stays_if_the_task_is_stopped_before_a_new_conversation_starts() {
+    let fixture = Fixture::new();
+    fixture.stop_at(At::Anew, false).await;
+
+    let stop = { &fixture.app.scheduler }.interrupt(fixture.app.project.clone(), fixture.id);
+    stop.await.unwrap();
+    let ended = fixture.app.end(fixture.id).await;
+
+    assert_eq!(ended.state, TaskState::Error);
+    assert_eq!(ended.reason, "the agent was interrupted by the user");
+    assert_eq!(ended.retries.failure(), None);
+    let history = fixture.app.open_store().history(fixture.id).unwrap();
+    assert_eq!(history.undelivered.prompts(), ["Do it."]);
+    assert!(!fixture.has("started"));
+}
+
+/// The task `is_stopped` before the next agent of the run starts, or not.
+#[tokio::test]
+async fn a_text_for_a_conversation_that_is_gone_reaches_the_next_agent_once_and_is_asked_once() {
+    const TEXT: &str = "Keep the old name.";
+    for is_stopped in [false, true] {
+        let fixture = Fixture::new();
+        let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+        fixture.run_once(true).await;
+        fixture.had_a_conversation();
+        let before = fixture.texts().len();
+        let resume = scheduler.resume(project.clone(), fixture.id, Some(TEXT.to_owned()), true);
+        resume.await.unwrap();
+        until("the agent works", || fixture.has("agent-waits")).await;
+        if is_stopped {
+            let stop = scheduler.stop_project(project.clone(), None, false);
+            stop.await.unwrap();
+        }
+        fixture.go_on();
+        if is_stopped {
+            let room = scheduler.supervisor().room();
+            until("the task waits", || !room.is_at_work()).await;
+            let stop = scheduler.interrupt(project.clone(), fixture.id);
+            stop.await.unwrap();
+            fixture.app.end(fixture.id).await;
+            let history = fixture.app.open_store().history(fixture.id).unwrap();
+            assert_eq!(history.undelivered.prompts(), ["Do it.", TEXT]);
+            scheduler.start_project(project.clone()).await.unwrap();
+            fixture.retry().await;
+        }
+        fixture.app.end(fixture.id).await;
+
+        let texts = fixture.texts().split_off(before);
+        let counts: Vec<_> = texts.iter().map(|it| it.matches(TEXT).count()).collect();
+        assert_eq!(counts, [1, 1], "{is_stopped}: {texts:?}");
+        assert!(texts[1].contains("Do it."), "{}", texts[1]);
+        assert_eq!(fs::read_to_string(fixture.at("started")).unwrap(), "x\n");
+        let history = fixture.app.open_store().history(fixture.id).unwrap();
+        assert_eq!(history.undelivered.prompts(), [""; 0]);
+        let asked: Vec<_> = history
+            .asked
+            .iter()
+            .map(|part| part.text.as_str())
+            .collect();
+        assert_eq!(asked, ["Do it.", TEXT], "{is_stopped}");
+    }
+}
+
+#[tokio::test]
+async fn what_a_person_changes_in_a_stopped_project_is_not_from_the_task_also_after_a_crash() {
+    for at in [At::Snapshot, At::Anew] {
+        let mut fixture = Fixture::new();
+        fixture.stop_at(at, false).await;
+
+        fixture.change();
+        kill(&fixture.app).await;
+        restart(&mut fixture.app).await;
+
+        assert_eq!(fixture.task().state, TaskState::Error, "{at:?}");
+        assert_eq!(fixture.blamed_for(), Vec::<String>::new(), "{at:?}");
+        let failure = (at == At::Anew).then_some(Failure::Agent);
+        assert_eq!(fixture.task().retries.failure(), failure, "{at:?}");
+    }
+}

@@ -1,12 +1,12 @@
- nook app       6 need you  4/4 running  1 queued  3 closed
+ app  ? Help                     6 need you  4 of 4 running
  Needs you 6
   ╭─ New task ─────────────────────────────────────── ✕ ─╮m
   │  Write it   From a GitHub issue               ctrl+t │m
   │                                                      │h
- ▌│ find  log                                            │h
+ ▌│ Find  log                                            │h
   │                                                      │m
-  │ [ ] #57   Support login with … feature               │h
- W│     #52   Login has no rate l… security      task 18 │
+  │ #57   Support login with a pa… feature               │h
+ W│ #52   Login has no rate limit  security      Task 18 │
   │                                                      │s
   │                                                      │m
   │                                                      │m
@@ -17,210 +17,57 @@
   │                                                      │h
   │                                                      │d
   │                                                      │
-  │  enter next   ctrl+s mark several   esc cancel   ↑ … │
+  │  enter Next   esc Cancel   ↑ ↓  Choose               │
   ╰──────────────────────────────────────────────────────╯
 
 
-  space keys   enter open   i talk…   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-14 on panel
-0:15-15 on yellow
-0:16-16 ink on yellow bold
-0:17-17 on yellow
-0:18-21 ink on yellow bold
-0:22-22 on yellow
-0:23-25 ink on yellow bold
-0:26-26 on yellow
-0:27-27 on panel
-0:28-30 dim on panel
-0:31-31 on panel
-0:32-38 dim on panel
-0:39-40 on panel
-0:41-41 dim on panel
-0:42-42 on panel
-0:43-48 dim on panel
-0:49-50 on panel
-0:51-51 dim on panel
-0:52-52 on panel
-0:53-58 dim on panel
-0:59-59 on panel
-1:1-5 yellow bold
-1:7-9 yellow bold
-1:11-11 dim
-2:2-3 blue on panel
-2:4-4 on panel
-2:5-7 blue on panel bold
-2:8-8 on panel
-2:9-12 blue on panel bold
-2:13-13 on panel
-2:14-52 blue on panel
-2:53-53 on surface
-2:54-54 on surface bold
-2:55-55 on surface
-2:56-57 blue on panel
-2:58-58 dim
-3:2-2 blue on panel
-3:3-3 on panel
-3:4-13 on surface
-3:14-14 on panel
-3:15-15 on blue
-3:16-19 ink on blue bold
-3:20-20 on blue
-3:21-21 ink on blue bold
-3:22-22 on blue
-3:23-28 ink on blue bold
-3:29-29 on blue
-3:30-34 ink on blue bold
-3:35-35 on blue
-3:36-49 on panel
-3:50-55 yellow on panel bold
-3:56-56 on panel
-3:57-57 blue on panel
-3:58-58 dim
-4:2-2 blue on panel
-4:3-56 on panel
-4:57-57 blue on panel
-4:58-58 dim
-5:0-0 on surface
-5:1-1 yellow on surface
-5:2-2 blue on panel
-5:3-3 on panel
-5:4-7 dim on panel
-5:8-8 on panel
-5:9-55 on surface
-5:56-56 on panel
-5:57-57 blue on panel
-5:58-58 dim on surface
-5:59-59 on surface
-6:2-2 blue on panel
-6:3-56 on panel
-6:57-57 blue on panel
-6:58-58 dim
-7:2-2 blue on panel
-7:3-3 on surface
-7:4-4 on surface bold
-7:5-5 on surface
-7:6-6 on surface bold
-7:7-7 on surface
-7:8-10 yellow on surface bold | underlined
-7:11-13 on surface
-7:14-20 on surface bold
-7:21-21 on surface
-7:22-26 on surface bold
-7:27-27 on surface
-7:28-31 on surface bold
-7:32-32 on surface
-7:33-33 on surface bold
-7:34-34 on surface
-7:35-41 cyan on surface
-7:42-56 on surface
-7:57-57 blue on panel
-7:58-58 dim
-8:1-1 blue bold
-8:2-2 blue on panel
-8:3-7 on panel
-8:8-10 yellow on panel underlined
-8:11-13 on panel
-8:14-18 dim on panel
-8:19-19 on panel
-8:20-22 dim on panel
-8:23-23 on panel
-8:24-25 dim on panel
-8:26-26 on panel
-8:27-30 dim on panel
-8:31-31 on panel
-8:32-33 dim on panel
-8:34-34 on panel
-8:35-42 cyan on panel
-8:43-48 on panel
-8:49-52 dim on panel
-8:53-53 on panel
-8:54-55 dim on panel
-8:56-56 on panel
-8:57-57 blue on panel
-9:2-2 blue on panel
-9:3-56 on panel
-9:57-57 blue on panel
-9:58-58 dim
-10:2-2 blue on panel
-10:3-56 on panel
-10:57-57 blue on panel
-10:58-58 dim
-11:2-2 blue on panel
-11:3-56 on panel
-11:57-57 blue on panel
-11:58-58 dim
-12:2-2 blue on panel
-12:3-56 on panel
-12:57-57 blue on panel
-12:58-58 dim
-13:1-1 dim bold
-13:2-2 blue on panel
-13:3-56 on panel
-13:57-57 blue on panel
-14:2-2 blue on panel
-14:3-56 on panel
-14:57-57 blue on panel
-14:58-58 dim
-15:1-1 green bold
-15:2-2 blue on panel
-15:3-56 on panel
-15:57-57 blue on panel
-16:2-2 blue on panel
-16:3-56 on panel
-16:57-57 blue on panel
-16:58-58 dim
-17:2-2 blue on panel
-17:3-56 on panel
-17:57-57 blue on panel
-17:58-58 dim
-18:2-2 blue on panel
-18:3-56 on panel
-18:57-57 blue on panel
-19:2-2 blue on panel
-19:3-3 on panel
-19:4-4 on blue
-19:5-9 ink on blue bold
-19:10-10 on blue
-19:11-14 ink on blue bold
-19:15-15 on blue
-19:16-16 on panel
-19:17-17 on surface
-19:18-23 yellow on surface bold
-19:24-37 on surface
-19:38-38 on panel
-19:39-39 on surface
-19:40-42 yellow on surface bold
-19:43-50 on surface
-19:51-52 on panel
-19:53-53 dim on panel
-19:54-54 on panel
-19:55-55 dim on panel
-19:56-56 on panel
-19:57-57 blue on panel
-20:2-57 blue on panel
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-35 on surface
-23:36-36 on panel
-23:37-37 on surface
-23:38-38 yellow on surface bold
-23:39-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-52 on surface
-23:53-59 on panel
+  space More   enter Open   i Talk…   n New
+--- looks
+nooonpwppppppnnnnnnnnnnnnnnnnnnnrlrllllrlllrnhnhhnhnhhhhhhhn
+.sssss.sss.f................................................
+..bbncccnccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbf.
+..bnppppppppppnmkkkkmkmkkkkkkmkkkkkmnnnnnnnnnnnnnnuuuuuunbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+pvbnhhhhnpppppppppppppppppppppppppppppppppppppppppppppppnbip
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bpwwwpppqqqqqqqpqqqqqpqqqqpqpqqqpeeeeeeepppppppppppppppbf.
+.abntttnnnhhhhhnhhhnhhnhhhhnhhhhhnnddddddddnnnnnnhhhhnhhnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+.gbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+.jbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnmkkkkkmkkkkmnpwwwppppppppnnhnhnnhhhhhhnnnnnnnnnnnnnnnb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+............................................................
+............................................................
+npwwwwwppppppnpwwwwwppppppnpwpppppppnpwpppppnnnnnnnnnnnnnnnn
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d cyan on panel
+e cyan on surface
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green bold
+k ink on blue bold
+l ink on yellow bold
+m on blue
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow bold
+t yellow on panel
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

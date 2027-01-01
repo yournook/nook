@@ -1,4 +1,4 @@
-//! `nook --host`: work with the daemon of another machine, over SSH.
+//! Working with the daemon of another machine, over SSH.
 
 use std::fs::File;
 use std::io::{self, IsTerminal, Read, Write};
@@ -12,20 +12,19 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 use nook_client::ssh::{EXIT_NO_DAEMON, Failure, Host};
+use nook_client::text::one_line;
 use nook_client::{self as client, Address, Attempt, Connection, Refusal};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskReport;
+use nook_core::records::status::TaskReport;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::paths::{self, NookDir};
 
 use crate::project::ProjectCommand;
 use crate::{Command, current_dir};
 
-/// How long to wait before a lost connection is tried again. Each try is a login on the other
-/// machine, and some machines lock out who tries too often.
+/// Each try is a login on the other machine, and some machines lock out who tries too often.
 const RETRY: Duration = Duration::from_secs(5);
 
-/// Where the daemon for `command` is. With the name of a `host`, this logs in there, which
-/// may ask the user something.
+/// With the name of a `host`, this logs in there, which may ask the user something.
 pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<Address> {
     let nook = NookDir::from_home()?;
     // `nook ui` is about this machine also with a host, so nobody has to log in there.
@@ -42,9 +41,8 @@ pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<
         Some(Command::Daemon { .. }) => "nook daemon",
         Some(Command::Itself { .. }) => "nook self",
         Some(Command::Hook(_)) => "nook hook",
-        Some(Command::LeadTools) => "nook lead-tools",
         _ => {
-            nook.create()
+            paths::create(&nook)
                 .with_context(|| format!("could not create {}", nook.root().display()))?;
             host.sign_in()?;
             return Ok(Address::Ssh(host));
@@ -53,8 +51,7 @@ pub fn address(host: Option<&str>, command: Option<&Command>) -> anyhow::Result<
     bail!("`{only_there}` does not work with --host; log in to {host} and run it there");
 }
 
-/// Connects to the daemon, which is started if none runs. If nook is not installed on the
-/// other machine, this offers to install it.
+/// If nook is not installed on the other machine, this offers to install it.
 pub fn connect(daemon: &Address) -> anyhow::Result<Connection> {
     let (error, host) = match (client::connect(daemon), daemon) {
         (Err(error), Address::Ssh(host)) => (error, host),
@@ -66,7 +63,7 @@ pub fn connect(daemon: &Address) -> anyhow::Result<Connection> {
     }
     // The standard output may go to a file.
     eprint!(
-        "Nook is not installed on {host}. Install it there into ~/.local/bin, with the \
+        "nook is not installed on {host}. Install it there into ~/.local/bin, with the \
          install.sh of its releases? [y/N] "
     );
     io::stderr().flush()?;
@@ -80,8 +77,7 @@ pub fn connect(daemon: &Address) -> anyhow::Result<Connection> {
     client::connect(daemon)
 }
 
-/// The current directory, as the daemon of `connection` can be asked about it. On another
-/// machine, a directory in the home of the user is the same one in their home there.
+/// On another machine, a directory in the home of the user is the same one in their home there.
 pub fn dir_there(daemon: &Address, connection: &mut Connection) -> anyhow::Result<PathBuf> {
     let dir = current_dir()?;
     if matches!(daemon, Address::Local(_)) {
@@ -101,9 +97,8 @@ fn in_home(dir: PathBuf, here: Option<&Path>, there: Option<&Path>) -> PathBuf {
     }
 }
 
-/// Sends `wait`, which is answered once a task has ended. If the connection to another
-/// machine breaks meanwhile, this connects again and goes on waiting, because the task goes
-/// on too.
+/// If the connection to another machine breaks, this connects again and goes on waiting, because
+/// the task goes on too.
 pub fn wait(
     daemon: &Address,
     mut connection: Connection,
@@ -128,18 +123,16 @@ pub fn wait(
     }
 }
 
-/// Waits before the next try, and says `why` there has to be one, unless that is what was
-/// `said` last.
 fn rest(why: String, said: &mut String) {
     if why != *said {
-        eprintln!("{why}; trying again");
+        eprintln!("{}; trying again", one_line(&why));
         *said = why;
     }
     thread::sleep(RETRY);
 }
 
-/// Sends `interrupt`, which stops the agent of a task. If another machine cannot be reached
-/// now, this says why and goes on trying, also while the connection of [`wait`] is fine.
+/// If another machine cannot be reached now, this says why and goes on trying, also while the
+/// connection of [`wait`] is fine.
 pub fn interrupt(daemon: &Address, interrupt: &Request) -> anyhow::Result<()> {
     let mut said = String::new();
     loop {
@@ -158,7 +151,6 @@ pub fn interrupt(daemon: &Address, interrupt: &Request) -> anyhow::Result<()> {
     }
 }
 
-/// How the user calls nook with `arguments` for the same daemon.
 pub fn command_for(daemon: &Address, arguments: &str) -> String {
     match daemon {
         Address::Local(_) => format!("nook {arguments}"),
@@ -166,8 +158,7 @@ pub fn command_for(daemon: &Address, arguments: &str) -> String {
     }
 }
 
-/// `text`, which Nook wrote, with each command that it names in backticks as [`command_for`]
-/// gives it.
+/// Each command that `text` names in backticks is as [`command_for`] gives it.
 pub fn commands_in(daemon: &Address, text: &str) -> String {
     match daemon {
         Address::Local(_) => text.to_owned(),
@@ -175,13 +166,11 @@ pub fn commands_in(daemon: &Address, text: &str) -> String {
     }
 }
 
-/// Joins the standard input and output to the socket of the daemon, for the `ssh` that a nook
-/// on another machine has started. It never starts a daemon, and says by the exit code that
-/// none runs.
+/// For the `ssh` that a nook on another machine has started. It never starts a daemon, and says by
+/// the exit code that none runs.
 ///
-/// The end of the input is the end of the other nook, or it has stopped a trial and reads on.
-/// So the daemon can still answer for as long as `linger`. Without a limit, a request that is
-/// answered hours later would keep the login open.
+/// After the end of the input, the daemon can still answer for as long as `linger`. Without a
+/// limit, a request that is answered hours later would keep the login open.
 pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
     let socket = NookDir::from_home()?.socket();
     let daemon = match UnixStream::connect(&socket) {
@@ -214,8 +203,6 @@ pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-/// Writes each piece that comes from `from` to `to` at once, until the end of either.
-///
 /// Not `io::copy`, which uses `splice` on Linux between a socket and a pipe. That waits for the
 /// next bytes of the socket while it holds the lock of the pipe, so `sshd` could not read the
 /// answer that is in the pipe already until the bridge ends.

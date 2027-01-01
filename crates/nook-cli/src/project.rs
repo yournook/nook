@@ -1,19 +1,14 @@
-//! `nook project`: manage the registered projects.
-
-mod history;
-
 use anyhow::Context;
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, Address, Connection};
-use nook_core::paths::NookDir;
-use nook_core::project::group::{GroupKey, ToGroup};
-use nook_core::project::{self, DisplayName, Project, Registry};
-use nook_core::protocol::{ProjectKey, Request, Response};
-use nook_core::stop::{HOW_TO_START, StoppedBy};
+use nook_core::records::stop::{HOW_TO_START, StoppedBy};
+use nook_core::repository::project::group::{GroupKey, ToGroup};
+use nook_core::repository::project::{self, DisplayName, Project, Registry};
+use nook_core::service::protocol::{ProjectKey, Request, Response};
+use nook_core::system::paths::NookDir;
 
-use self::history::HistoryArgs;
 use crate::group::say_it_is_gone;
 use crate::host;
 
@@ -50,12 +45,11 @@ pub enum ProjectCommand {
     /// The repository, its branches, the worktrees, and the tasks stay. Run
     /// `nook init` in the repository to get the project back with its tasks.
     ///
-    /// The conversation with its lead ends, and a later one is new. What it said
-    /// and changed is kept, and only the copy that it read is deleted.
+    /// The conversation with its lead ends, and a later one is new.
     ///
     /// It is refused while a task of the project is waiting, queued, active, or
-    /// being pushed, and while its lead is in the middle of an answer, which
-    /// `nook lead clear` ends.
+    /// being pushed, and while its lead does something, which `nook lead clear`
+    /// ends.
     Remove {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].
@@ -81,7 +75,7 @@ pub enum ProjectCommand {
     /// stop` ends the active tasks of every project, and the next command that needs the
     /// daemon starts it again, and the queued tasks with it.
     ///
-    /// Nook stops a project by itself if its Git settings, its hooks, or its default
+    /// nook stops a project by itself if its Git settings, its hooks, or its default
     /// branch changed while a task ran, because every later task would run with them.
     Stop {
         /// The name that is shown for the project, or its internal name if
@@ -98,26 +92,12 @@ pub enum ProjectCommand {
     /// Start a stopped project again. Its tasks go on in the order of the queue.
     ///
     /// Only a person can do this, no agent. `nook daemon start` is for the process of
-    /// Nook itself, and a stopped project stays stopped with it.
+    /// nook itself, and a stopped project stays stopped with it.
     Start {
         /// The name that is shown for the project, or its internal name if
         /// several have the same [default: the project of the current directory].
         project: Option<String>,
     },
-    /// Let Nook retry the tasks of a project by itself again.
-    ///
-    /// When 5 automatic retries of a project fail in a row, of any of its tasks, the cause is
-    /// probably none of the tasks, so Nook stops retrying them by itself. The project goes on,
-    /// and `nook task retry` still retries one task. Once what is broken works again, use this
-    /// command: the count begins anew, and each task that has retries left is retried.
-    ///
-    /// Only a person can do this, no agent.
-    AllowRetries {
-        /// The name that is shown for the project, or its internal name if
-        /// several have the same [default: the project of the current directory].
-        project: Option<String>,
-    },
-    History(HistoryArgs),
 }
 
 pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
@@ -128,8 +108,6 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
             now,
         } => stop(daemon, project, reason, now),
         ProjectCommand::Start { project } => start(daemon, project),
-        ProjectCommand::AllowRetries { project } => allow_retries(daemon, project),
-        ProjectCommand::History(args) => history::history(daemon, args),
         ProjectCommand::Rename { name } => rename(daemon, name),
         ProjectCommand::Join { group, project } => {
             let group = ToGroup::Existing(GroupKey::Name(group));
@@ -141,8 +119,6 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
     }
 }
 
-/// Renames the project of the current directory and prints the old and the
-/// new name.
 fn rename(daemon: &Address, name: DisplayName) -> anyhow::Result<()> {
     let (mut connection, old) = named_or_current(daemon, None)?;
     let request = Request::RenameProject {
@@ -177,7 +153,6 @@ fn named_or_current(
     Ok((connection, project))
 }
 
-/// Stops the project called `name`, or the one of the current directory.
 fn stop(
     daemon: &Address,
     name: Option<String>,
@@ -205,7 +180,6 @@ fn stop(
     Ok(())
 }
 
-/// Starts the project called `name`, or the one of the current directory.
 fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::StartProject {
@@ -222,26 +196,7 @@ fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Allows the automatic retries of the project called `name`, or of the one of the current
-/// directory.
-fn allow_retries(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
-    let (mut connection, project) = named_or_current(daemon, name)?;
-    let request = Request::AllowRetries {
-        project: project.name,
-    };
-    match connection.request(&request)? {
-        Response::RetryStop { stop: None } => {}
-        other => return Err(client::unexpected(other)),
-    }
-    println!(
-        "allowed the automatic retries of the project \"{}\"",
-        one_line(project.display_name.as_str())
-    );
-    Ok(())
-}
-
-/// Removes the project called `name`, or the one of the current directory, and
-/// says how to get it back.
+/// Says how to get the project back.
 fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::RemoveProject {
@@ -264,8 +219,6 @@ fn remove(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Moves the project called `name`, or the one of the current directory, into a group or out
-/// of its group.
 fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Result<()> {
     let (mut connection, project) = named_or_current(daemon, name)?;
     let request = Request::ArrangeProject {
@@ -291,8 +244,6 @@ fn move_to(daemon: &Address, name: Option<String>, to: ToGroup) -> anyhow::Resul
     Ok(())
 }
 
-/// Re-points the project called `name` to the repository of the current
-/// directory and prints the old and the new Git directory.
 fn relocate(name: &str) -> anyhow::Result<()> {
     let nook = NookDir::from_home()?;
     let dir = std::env::current_dir().context("could not find the current directory")?;

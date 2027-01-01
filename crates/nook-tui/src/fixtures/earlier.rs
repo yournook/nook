@@ -1,17 +1,17 @@
-//! Tasks that started from the changes of an earlier one.
-
-use nook_core::earlier::Earlier;
-use nook_core::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::earlier::Earlier;
+use nook_protocol::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::action::Action;
 use crate::app::{App, Bottom};
+use crate::text::sentence;
 use crate::theme::Scheme;
 
-/// The passed task `id`, which has the commit `c0de0001` of task 1. That one has `now`, and
-/// is `closed` if there is a state.
+use ratatui::crossterm::event::{Event, KeyCode};
+
+/// Has the commit `c0de0001` of task 1, which has `now` by now, and is `closed` if there is a
+/// state.
 fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
     Task {
         earlier: vec![Earlier {
@@ -24,12 +24,12 @@ fn later(id: u64, now: &str, closed: Option<TaskState>) -> Task {
     }
 }
 
-/// The task 3, whose earlier task has another commit by now.
+/// Its earlier task has another commit by now.
 pub(crate) fn behind() -> Task {
     later(3, "c0de0002", None)
 }
 
-/// The task 4, whose earlier task was merged with changes that conflict with its own.
+/// Its earlier task was merged with changes that conflict with its own.
 fn conflicting() -> Task {
     let built_on = BuiltOn {
         start: "c0de0003".to_owned(),
@@ -45,7 +45,6 @@ fn conflicting() -> Task {
             built_on,
             files: vec!["src/lib.rs".to_owned()],
             base: None,
-            taken_in: None,
             left_in: None,
             not_asked: None,
         })),
@@ -53,7 +52,7 @@ fn conflicting() -> Task {
     }
 }
 
-/// The task 5 in `state`, which has what task 1 has now. The base branch conflicts with it.
+/// Has what task 1 has now. The base branch conflicts with it.
 pub(crate) fn conflicting_with_base(state: TaskState) -> Task {
     let mut conflict = conflicting().update_conflict.unwrap();
     conflict.base = Some("main".into());
@@ -64,7 +63,6 @@ pub(crate) fn conflicting_with_base(state: TaskState) -> Task {
     }
 }
 
-/// The details of `overview` after `key`.
 fn details_after(scheme: Scheme, size: (u16, u16), overview: Task, key: Option<char>) -> App {
     let shown = results(&overview);
     let mut app = app(scheme, vec![overview]);
@@ -76,8 +74,6 @@ fn details_after(scheme: Scheme, size: (u16, u16), overview: Task, key: Option<c
     app
 }
 
-/// A task that waits for the merge of the earlier one, one whose earlier task changed, and
-/// one whose update conflicts, and what can be done with the second.
 pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let board = vec![later(2, "c0de0001", None), behind(), conflicting()];
     let mut early = details_after(scheme, size, behind(), Some('p'));
@@ -102,7 +98,7 @@ pub(crate) fn earlier_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn a_task_says_what_it_waits_for_and_that_an_earlier_one_changed() {
-    crate::golden::golden_screens(&crate::golden::TWO, earlier_screens);
+    crate::golden::golden_screens(earlier_screens);
 }
 
 #[test]
@@ -112,13 +108,14 @@ fn the_details_say_what_comes_next_for_a_later_task() {
             commit: "c0de".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update: true,
+            tries_again: false,
         }),
         ..later(2, "c0de0001", Some(TaskState::Merged))
     };
     for (task, next) in [
         (
             later(2, "c0de0001", None),
-            "next: a pull request, after the merge",
+            "Next: a pull request, after the merge",
         ),
         (behind(), "U brings the changes in and runs the gates again"),
         (failed, "U brings the changes in and runs the gates again"),
@@ -136,12 +133,15 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
     for (state, says) in [
         (
             TaskState::NeedsReview,
-            format!("undecided  1 reason, all looked at · {change}"),
+            format!("Undecided  1 reason, all looked at · {change}"),
         ),
-        (TaskState::Passed, format!("undecided  {change}")),
+        (
+            TaskState::Passed,
+            format!("Undecided  {}", sentence(change)),
+        ),
         (
             TaskState::Failed,
-            format!("failed  every gate passed · {change}"),
+            format!("Failed  Every gate passed · {change}"),
         ),
     ] {
         let conflict = "the last changes of main conflict in src/lib.rs";
@@ -157,7 +157,11 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
             let mut rows = screen.lines();
             let row = rows.find(|row| row.contains(&says));
             let row = row.unwrap_or_else(|| panic!("{state}: {says}\n{screen}"));
-            assert_eq!(row.matches(about).count(), 1, "{state}\n{screen}");
+            assert_eq!(
+                row.to_lowercase().matches(about).count(),
+                1,
+                "{state}\n{screen}"
+            );
         }
     }
 }

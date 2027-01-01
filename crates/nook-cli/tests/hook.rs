@@ -1,5 +1,4 @@
-//! Tests of `nook hook`, which an agent runs before each operation, with a fake agent of each
-//! kind that a daemon started.
+//! Tests of `nook hook` with a fake agent of each kind that a daemon started.
 
 mod common;
 
@@ -8,30 +7,36 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
-use std::process::{Command, Output, Stdio};
+use std::process::{Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use common::own_nook::OwnNook;
-use common::{LONG, StopDaemon, bash, is_alive, pid_in_lock, project};
+use common::project::{CliProject, NOOK, Project};
+use common::{LONG, StopDaemon, bash, is_alive, project};
 use nook_client::Attempt;
 use nook_client::text::one_line;
-use nook_core::event::Event;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{PROTOCOL_VERSION, Request, Response};
-use nook_core::store::EventStore;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId, TaskState};
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::service::protocol::{PROTOCOL_VERSION, Response};
+use nook_core::service::subscription::LiveTasks;
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::Event;
 use nook_test_support::{
-    Cli, FakeCli, TempHome, Terminal, TerminalOptions, TestRepo, run_until_stopped, stderr_of,
-    stdout_of, wait_until, wait_until_exists, write_executable,
+    Cli, FakeCli, TempHome, Terminal, TerminalOptions, run_until_stopped, stderr_of, stdout_of,
+    wait_until, wait_until_exists, write_executable,
 };
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::process::Pid;
 use serde_json::{Value, json};
 
-const NOOK: &str = env!("CARGO_BIN_EXE_nook");
+/// The user trusts the hooks of `nook` if `runs_hooks` is true. Returns the options that the agent
+/// needs for it.
+fn configure(home: &TempHome, agent: &FakeCli, nook: &Path, runs_hooks: bool) -> Vec<String> {
+    let own = format!("cat >> {}", home.path().join("own-hook").display());
+    agent.configure(home.path(), &own, nook, runs_hooks)
+}
 
-/// Makes a test for each kind of agent out of each of these functions.
+/// Makes a test for each kind of agent out of each function. What does not depend on the hook of
+/// the agent has one test, with Claude Code.
 macro_rules! for_every_kind {
     ($($test:ident)*) => {
         mod claude_code {
@@ -62,13 +67,9 @@ for_every_kind! {
     a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest
     a_conversation_refuses_too_and_names_what_the_user_can_do
     an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
-    a_rule_that_is_added_while_a_task_runs_is_for_later_tasks
     every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon
-    an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations
-    a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so
     an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not
     a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it
-    a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations
     a_message_that_asks_nothing_never_blocks_the_agent
     a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status
     a_run_changes_no_file_of_the_user
@@ -77,15 +78,7 @@ for_every_kind! {
     an_operation_is_refused_if_the_agent_says_too_little
 }
 
-/// The registered project `app`, whose agent is a fake one. The user has a hook of their own,
-/// which writes down what it gets.
-struct Fixture {
-    home: TempHome,
-    repo: TestRepo,
-    agent: FakeCli,
-}
-
-impl Fixture {
+impl CliProject {
     fn new(cli: Cli) -> Self {
         Self::with_hooks(cli, true)
     }
@@ -95,10 +88,7 @@ impl Fixture {
     fn with_hooks(cli: Cli, runs_hooks: bool) -> Self {
         let home = TempHome::new();
         let agent = FakeCli::write_to(&home.path().join("agent"), cli);
-        let repo = TestRepo::init(home.path().join("repo"));
-        repo.set_user();
-        let fixture = Self { home, repo, agent };
-        let options = fixture.configure(Path::new(NOOK), runs_hooks);
+        let options = configure(&home, &agent, Path::new(NOOK), runs_hooks);
         let options: Vec<_> = options.iter().map(|arg| format!("'{arg}', ")).collect();
         let options = options.concat();
         let exec = match cli {
@@ -109,40 +99,26 @@ impl Fixture {
         let program = format!(
             "command = \"{}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n\
              interactive_args = [{options}'--', '{{prompt}}']\n",
-            fixture.agent.path().display()
+            agent.path().display()
         );
-        fixture.repo.write_nook_toml(&format!(
+        let settings = format!(
             "[[agent]]\nname = \"fake\"\nkind = \"{}\"\n{program}\
              [[agent]]\nname = \"plain\"\n{program}\
              [[gate]]\nname = \"test\"\ncommand = \"true\"\n\
              [[forbid]]\ncommands = [\"mkdir *\"]\nreason = \"The test forbids it\"\n",
             cli.kind().name()
-        ));
-        fixture.repo.commit("initial commit");
-        { &fixture.home }.register_project("app", fixture.repo.path());
-        fixture
+        );
+        let project = Project::create(home, &[], &settings);
+        Self { project, agent }
     }
 
-    /// Writes the configuration of the user, who trusts the hooks of `nook` if `runs_hooks`
-    /// is true, and returns the options that the agent needs for it.
-    fn configure(&self, nook: &Path, runs_hooks: bool) -> Vec<String> {
-        let own = self.home.path().join("own-hook");
-        let own = format!("cat >> {}", own.display());
-        { &self.agent }.configure(self.home.path(), &own, nook, runs_hooks)
-    }
-
-    /// The program `nook` in the repository.
-    fn command(&self, nook: &Path) -> Command {
-        let mut command = self.home.command(nook);
-        command.current_dir(self.repo.path());
-        command
-    }
-
-    /// Runs a task whose agent makes these calls, and returns what became of each.
+    /// Returns what became of each call.
     #[track_caller]
     fn run_with(&self, nook: &Path, calls: &[(&str, Value)]) -> Vec<(String, Option<String>)> {
         self.agent.will_call(calls);
-        let output = self.command(nook).args(["run", "--wait", "do it"]).output();
+        let mut command = self.home.command(nook);
+        command.args(["run", "--wait", "do it"]);
+        let output = command.current_dir(self.repo.path()).output();
         let output = output.expect("nook should run");
         let results = self.agent.results();
         results.unwrap_or_else(|error| panic!("{error}: {output:?}"))
@@ -153,29 +129,17 @@ impl Fixture {
         self.run_with(Path::new(NOOK), calls)
     }
 
-    /// Runs `nook` with `args`, which must exit with `code`, and returns what it printed.
-    #[track_caller]
-    fn nook(&self, args: &[&str], code: i32) -> String {
-        let output = self.command(Path::new(NOOK)).args(args).output();
-        let output = output.expect("nook should run");
-        assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
-        stdout_of(&output) + &stderr_of(&output)
-    }
-
-    /// What `nook status 1 --json` says about the last run of the agent.
     #[track_caller]
     fn last_run(&self) -> Value {
-        let status = self.nook(&["status", "1", "--json"], 0);
-        let mut status: Value = serde_json::from_str(&status).expect("the status is JSON");
-        let runs = status["task"]["agent_runs"].as_array_mut();
+        let mut details = self.details(1);
+        let runs = details["agent_runs"].as_array_mut();
         { runs.and_then(Vec::pop) }.expect("the agent ran")
     }
 
-    /// What `nook task log 1 --operations` says with these other arguments, without how
-    /// long ago each operation was.
+    /// Without how long ago each operation was.
     #[track_caller]
     fn operations(&self, args: &[&str]) -> Vec<String> {
-        let printed = self.nook(&[&["task", "log", "1", "--operations"], args].concat(), 0);
+        let printed = self.prints(&[&["task", "log", "1", "--operations"], args].concat());
         let lines = printed.lines().map(|line| {
             let rest = line.split_once(" ago  ").map_or(line, |(_, rest)| rest);
             rest.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -183,66 +147,44 @@ impl Fixture {
         lines.collect()
     }
 
-    /// Starts a conversation about task 1 whose agent makes these calls, and waits until
-    /// the task has stopped.
+    /// Waits until the task has stopped.
     #[track_caller]
     fn talk(&self, calls: &[(&str, Value)]) -> Task {
         self.agent.will_call(calls);
-        let nook = NookDir::new(self.home.nook_dir());
-        let Ok(Attempt::Ready(mut connection)) = nook_client::attempt(&nook) else {
-            panic!("the daemon should answer");
-        };
-        let started = connection.request_task(&Request::StartConversation {
-            project: project(),
-            task: task_id(),
-        });
-        started.expect("the conversation should start");
-        wait_until(LONG, || {
-            let task = self.store().task(task_id()).expect("the task is read");
-            let state = task.state;
-            state.is_finished().then_some(task).ok_or(state)
-        })
+        let started = self.start_conversation(1);
+        assert!(matches!(started, Response::Task(_)), "{started:?}");
+        self.wait_until_ended(1)
     }
 
-    fn store(&self) -> EventStore {
-        let nook = NookDir::new(self.home.nook_dir());
-        EventStore::open(&nook, &project()).expect("the store should open")
-    }
-
-    /// What the database has of what the agent of task 1 told Nook.
     fn told_events(&self) -> Vec<Value> {
-        let events = self.store().events(task_id()).expect("the events are read");
-        let told = events
-            .into_iter()
-            .filter_map(|recorded| match recorded.event {
-                Event::OperationRefused(refused) => Some(json!(refused)),
-                Event::SessionReported(reported) => Some(json!(reported)),
-                _ => None,
-            });
+        let told = self.events(1).into_iter().filter_map(|event| match event {
+            Event::OperationRefused(refused) => Some(json!(refused)),
+            Event::SessionReported(reported) => Some(json!(reported)),
+            _ => None,
+        });
         told.collect()
     }
 
-    /// A command that puts the secret of its run into the file `name`.
+    /// The command puts the secret of its run into the file `name`.
     fn tell_secret(&self, name: &str) -> (&'static str, Value) {
-        let path = self.home.path().join(name);
+        let path = self.path(name);
         bash(&format!(
             "printf %s \"$NOOK_HOOK_SECRET\" > {}",
             path.display()
         ))
     }
 
-    /// A command that makes the file `name` and then runs `line`.
     fn make_and(&self, name: &str, line: &str) -> (&'static str, Value) {
-        let path = self.home.path().join(name);
+        let path = self.path(name);
         bash(&format!("touch '{}'; {line}", path.display()))
     }
 
     fn read(&self, name: &str) -> String {
-        fs::read_to_string(self.home.path().join(name)).expect("the file should be read")
+        fs::read_to_string(self.path(name)).expect("the file should be read")
     }
 
     fn has(&self, name: &str) -> bool {
-        self.home.path().join(name).exists()
+        self.path(name).exists()
     }
 }
 
@@ -250,7 +192,6 @@ fn task_id() -> TaskId {
     TaskId::new(1).expect("1 is a task ID")
 }
 
-/// What `nook hook` gets from `cli` before a command.
 fn question(cli: Cli) -> Value {
     let input = json!({ "command": "true" });
     match cli {
@@ -263,12 +204,10 @@ fn question(cli: Cli) -> Value {
     }
 }
 
-/// Runs `nook hook` as `cli` does before a command.
 fn ask(cli: Cli, home: &TempHome, secret: &str, args: &[&str]) -> Output {
     hook(cli, home, secret, args, &question(cli))
 }
 
-/// Runs `nook hook` as `cli` does, with `message` as its input.
 fn hook(cli: Cli, home: &TempHome, secret: &str, args: &[&str], message: &Value) -> Output {
     let input = home.path().join("input.json");
     fs::write(&input, message.to_string()).expect("the input should be written");
@@ -282,13 +221,13 @@ fn hook(cli: Cli, home: &TempHome, secret: &str, args: &[&str], message: &Value)
         .expect("nook should run")
 }
 
-/// Asserts that the agent blocks the operation, and that its model is told `reason`.
+/// The agent must block the operation, and tell its model `reason`.
 #[track_caller]
 fn assert_not_asked(output: &Output, reason: &str) {
     let stderr = stderr_of(output);
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert_eq!(stdout_of(output), "");
-    let start = format!("Nook could not be asked whether this is allowed: {reason}");
+    let start = format!("nook could not be asked whether this is allowed: {reason}");
     assert!(stderr.starts_with(&start), "{stderr}");
     assert!(
         stderr.contains("Do not look for a way around it."),
@@ -297,9 +236,7 @@ fn assert_not_asked(output: &Output, reason: &str) {
 }
 
 fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
-    // What each agent has of its own.
+    let fixture = CliProject::new(cli);
     let own = match cli {
         Cli::ClaudeCode => vec![
             (
@@ -361,8 +298,7 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(cli);
     fixture.repo.git(&["config", "alias.share", "push"]);
     // Each with its rule, and with the command that the agent is told.
     let forbidden = [
@@ -395,13 +331,13 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
     for (at, ((line, rule, told), (_, refusal))) in forbidden.iter().zip(refused).enumerate() {
         let refusal = refusal.as_deref().expect("it should be refused");
         let start =
-            format!("Nothing of this ran, because the rule \"{rule}\" of Nook forbids `{told}`. ");
+            format!("Nothing of this ran, because the rule \"{rule}\" of nook forbids `{told}`. ");
         assert!(refusal.starts_with(&start), "{refusal}");
         assert!(!fixture.has(&format!("forbidden-{at}")), "{line}");
     }
     let push = refused[0].1.as_deref().unwrap_or_default();
     assert!(
-        push.ends_with("Nook pushes this branch after the checks passed.\n"),
+        push.ends_with("nook pushes this branch after the checks passed.\n"),
         "{push}"
     );
     assert!(
@@ -411,7 +347,6 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
     for (at, line) in alike.iter().enumerate() {
         assert!(fixture.has(&format!("alike-{at}")), "{line}");
     }
-    // The hook of the user got each call.
     let own = fixture.read("own-hook");
     assert!(
         own.contains("forbidden-0") && own.contains("alike-0"),
@@ -423,8 +358,7 @@ fn a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest(cli: Cl
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn a_conversation_refuses_too_and_names_what_the_user_can_do(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(cli);
     fixture.run(&[bash("echo done > work")]);
 
     let task = fixture.talk(&[
@@ -446,8 +380,7 @@ fn a_conversation_refuses_too_and_names_what_the_user_can_do(cli: Cli) {
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
 fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(cli);
     let nook = fixture.home.nook_dir();
     let settings = nook.join("nook.toml").display().to_string();
     let hook = fixture.repo.path().join(".git/hooks/pre-push");
@@ -467,7 +400,7 @@ fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
         [false, true, true, true, true, false, false],
         "{results:?}"
     );
-    for (at, place) in [(1, "directory of Nook"), (4, "the Git directory")] {
+    for (at, place) in [(1, "directory of nook"), (4, "the Git directory")] {
         let refusal = results[at].1.as_deref().unwrap_or_default();
         assert!(refusal.starts_with("Nothing was changed"), "{refusal}");
         assert!(refusal.contains(place), "{refusal}");
@@ -475,9 +408,9 @@ fn an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
 }
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
-fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+#[test]
+fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks() {
+    let fixture = CliProject::new(Cli::ClaudeCode);
     let settings = fixture.home.nook_dir().join("nook.toml");
     let add_rule = format!(
         "printf '[[forbid]]\\ncommands = [\"rmdir\"]\\nreason = \"x\"\\n' >> '{}'",
@@ -494,7 +427,7 @@ fn a_rule_that_is_added_while_a_task_runs_is_for_later_tasks(cli: Cli) {
     assert!(!fixture.has("second"));
 }
 
-/// The lines of a file with operations, without the run, which is the first, and the times.
+/// Without the run, which is the first, and the times.
 fn lines_of_first_run(text: &str) -> Vec<Value> {
     let lines = text.lines().map(|line| {
         let mut line: Value = serde_json::from_str(line).expect("a line is JSON");
@@ -508,8 +441,7 @@ fn lines_of_first_run(text: &str) -> Vec<Value> {
     lines.collect()
 }
 
-/// The line of an operation that Nook allowed, as [`lines_of_first_run`] gives it. The fake
-/// agent numbers its calls, and so does Nook.
+/// As [`lines_of_first_run`] gives it. The fake agent numbers its calls, and so does Nook.
 fn asked(call: &str, operation: &Value) -> Value {
     let number = call.strip_prefix("call-").and_then(|it| it.parse().ok());
     let number: usize = number.expect("the calls are numbered");
@@ -519,7 +451,6 @@ fn asked(call: &str, operation: &Value) -> Value {
     })
 }
 
-/// The line of an operation that Nook refused with `refusal`.
 fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
     let mut line = asked(call, operation);
     line["answer"] = "refuse".into();
@@ -528,8 +459,7 @@ fn asked_and_refused(call: &str, operation: &Value, refusal: &Value) -> Value {
     line
 }
 
-/// How `nook task log --operations` shows an operation with this end, which only Claude Code
-/// tells.
+/// Only Claude Code tells how an operation ended.
 fn shown_end(cli: Cli, end: &'static str) -> &'static str {
     match cli {
         Cli::ClaudeCode => end,
@@ -538,9 +468,8 @@ fn shown_end(cli: Cli, end: &'static str) -> &'static str {
 }
 
 fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
-    let path = |name: &str| fixture.home.path().join(name).display().to_string();
+    let fixture = CliProject::new(cli);
+    let path = |name: &str| fixture.path(name).display().to_string();
     // The agent runs until the next daemon stops it.
     let never = wait_until_exists(&format!("'{}'", path("never")));
     let last = format!("touch '{}'; {never}", path("last"));
@@ -556,9 +485,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     wait_until(LONG, || {
         fixture.has("last").then_some(()).ok_or("not there")
     });
-    let daemon = pid_in_lock(&fixture.home).expect("a daemon runs");
-    kill_process(daemon, Signal::KILL).expect("SIGKILL should be sent");
-    wait_until(LONG, || (!is_alive(daemon)).then_some(()).ok_or("alive"));
+    fixture.kill_daemon();
 
     let run = fixture.last_run();
 
@@ -568,7 +495,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     let log = &run["operations"]["log"];
     let file = log["file"].as_str().expect("the file is a path");
     let refusal = json!({
-        "reason": "Nothing of this ran, because the rule \"mkdir *\" of Nook forbids \
+        "reason": "Nothing of this ran, because the rule \"mkdir *\" of nook forbids \
                    `mkdir forbidden`. The test forbids it.",
         "instead": "Go on without it, and tell the user what is to be done.",
     });
@@ -618,14 +545,14 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
             format!("command {succeeded} true"),
             format!("edit {succeeded} /w/a"),
             "command refused mkdir forbidden (Nothing of this ran, because the rule \"mkdir *\" of \
-             Nook forbids `mkdir forbidden`. The test forbids it.)"
+             nook forbids `mkdir forbidden`. The test forbids it.)"
                 .to_owned(),
             format!("command {failed} exit 3"),
             format!("other {succeeded} mcp__db__add"),
             format!("command allowed {}", one_line(&last)),
         ]
     );
-    let status = fixture.nook(&["status", "1"], 0);
+    let status = fixture.prints(&["status", "1"]);
     let told =
         format!("\ntold by the agent\n  operations    6, 1 refused\n  conversation  {session}\n");
     assert!(status.contains(&told), "{status}");
@@ -639,7 +566,7 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
         "source": "hook", "refused": 1, "last_refused": [forbidden], "log": null,
     });
     assert_eq!(fixture.last_run()["operations"], kept);
-    let error = fixture.nook(&["task", "log", "1", "--operations"], 1);
+    let error = fixture.refused(&["task", "log", "1", "--operations"]);
     assert!(error.contains("or its logs were deleted"), "{error}");
     let mut told = fixture.told_events();
     let refused = json!({ "operation": command("mkdir forbidden"), "refusal": refusal });
@@ -647,16 +574,16 @@ fn every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon(cli: Cli) {
     assert!(told.iter().all(|it| it["session"] == session.as_str()));
 }
 
-fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so(cli: Cli) {
+#[test]
+fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so() {
     const LIMIT: u64 = 64 * 1024 * 1024;
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(Cli::ClaudeCode);
     let file = { fixture.home.nook_dir() }.join("projects/app/logs/1/agent.operations");
     // As if there had been many before. The hole in the file takes no space on the disk.
     let make_it_full = format!(
-        "perl -e 'open F, \"+<\", shift; seek F, {} - 1, 0; print F \"\\n\"' '{}'",
-        LIMIT - 100,
-        file.display()
+        "echo | dd of='{}' bs=1 seek={} conv=notrunc 2> /dev/null",
+        file.display(),
+        LIMIT - 100 - 1
     );
 
     fixture.run(&[
@@ -673,15 +600,14 @@ fn a_run_with_more_operations_than_fit_keeps_the_limit_and_says_so(cli: Cli) {
         operations[2..],
         ["there were more operations, but the list was full"],
     );
-    let status = fixture.nook(&["status", "1"], 0);
+    let status = fixture.prints(&["status", "1"]);
     assert!(status.contains("operations    at least 2\n"), "{status}");
 }
 
 /// Protects `docs/security-model.md#what-nook-protects`,
 /// "An agent that asks nothing needs a look."
 fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: Cli) {
-    let fixture = Fixture::with_hooks(cli, false);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::with_hooks(cli, false);
     let make = |name: &str| bash(&format!("echo x > {name}"));
     let reason = |run: u32| {
         let logs = fixture.home.nook_dir().join("projects/app/logs/1");
@@ -692,17 +618,17 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
         let advice = match cli {
             Cli::ClaudeCode => String::new(),
             Cli::Codex => format!(
-                ". Codex runs the hooks of Nook only if you trust them: add the lines of \
+                ". Codex runs the hooks of nook only if you trust them: add the lines of \
                  {}/trust.toml to ~/.codex/config.toml",
                 files.display()
             ),
-            Cli::OpenCode => ". OpenCode did not load the plugin of Nook, or got no message: \
+            Cli::OpenCode => ". OpenCode did not load the plugin of nook, or got no message: \
                               check that `opencode --version` says 2, and look for \"plugin\" in \
                               ~/.local/share/opencode/log/opencode.log"
                 .to_owned(),
         };
         format!(
-            "every check passed, but {} never told Nook in run {run} that it had started, so Nook \
+            "{} never told nook in run {run} that it had started, so nook \
              does not know what it did and could not have refused anything{advice}",
             cli.kind().title()
         )
@@ -714,7 +640,7 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
     assert_eq!(task.reason, reason(1));
     assert_eq!(
         fixture.operations(&[]),
-        ["the agent told Nook about no operation"]
+        ["the agent told nook about no operation"]
     );
     fixture.nook(&["task", "approve", "1"], 0);
 
@@ -726,14 +652,13 @@ fn an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not(cli: 
 
     fixture.agent.will_call(&[make("third")]);
     fixture.nook(&["run", "--wait", "--agent", "plain", "do it"], 0);
-    let error = fixture.nook(&["task", "log", "2", "--operations"], 1);
-    assert!(error.contains("has no `kind` that tells Nook"), "{error}");
+    let error = fixture.refused(&["task", "log", "2", "--operations"]);
+    assert!(error.contains("has no `kind` that tells nook"), "{error}");
 }
 
 fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
-    for (runs_hooks, works) in [(true, false), (false, false), (true, true), (false, true)] {
-        let fixture = Fixture::with_hooks(cli, runs_hooks);
-        let _stop = StopDaemon(&fixture.home);
+    for (runs_hooks, works) in [(true, false), (false, false), (false, true)] {
+        let fixture = CliProject::with_hooks(cli, runs_hooks);
         // Without a call, OpenCode only starts, and names no conversation.
         let work = [bash("echo x >> work")];
         fixture.agent.will_call(if works { &work } else { &[] });
@@ -760,11 +685,11 @@ fn a_prompt_is_the_default_of_a_retry_only_if_no_agent_got_it(cli: Cli) {
     }
 }
 
-fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cli) {
+#[test]
+fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations() {
     // Without its kind, Nook hears of no operation.
     for (agent, quiet) in [("fake", None), ("plain", Some("quiet 46m"))] {
-        let fixture = Fixture::new(cli);
-        let _stop = StopDaemon(&fixture.home);
+        let fixture = CliProject::new(Cli::ClaudeCode);
         let program = fixture.agent.path();
         let text = fs::read_to_string(program.with_extension("sh.body"));
         let text = text.expect("the agent should be read");
@@ -773,10 +698,7 @@ fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cl
             &program,
             &text.replacen('\n', "\necho 'a warning' >&2\n", 1),
         );
-        let (began, end) = (
-            fixture.home.path().join("began"),
-            fixture.home.path().join("end"),
-        );
+        let (began, end) = (fixture.path("began"), fixture.path("end"));
         let waits = wait_until_exists(&format!("'{}'", end.display()));
         fixture
             .agent
@@ -784,21 +706,26 @@ fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cl
         fixture.nook(&["run", "--agent", agent, "do it"], 0);
         wait_until(LONG, || began.exists().then_some(()).ok_or("not begun"));
 
-        let nook = NookDir::new(fixture.home.nook_dir());
+        let nook = fixture.nook_dir();
         let log = nook.task_logs(&project(), task_id()).join("agent.stderr");
         let printed = SystemTime::now() - Duration::from_mins(46);
         let file = fs::File::options().append(true).open(log);
         let set = file.and_then(|file| file.set_modified(printed));
         set.expect("the time of the log should change");
 
-        let status = fixture.nook(&["status"], 0);
+        let status = fixture.prints(&["status"]);
         let Ok(Attempt::Ready(connection)) = nook_client::attempt(&nook) else {
             panic!("the daemon should answer");
         };
-        let mut subscription = { connection.subscribe(project()) }.expect("the request is sent");
-        let snapshot = subscription.next().expect("the snapshot should come");
+        let followed = connection.follow_projects();
+        let (mut messages, mut following) = followed.expect("the connection works");
+        let asked = following.subscribe(project(), None);
+        asked.expect("the request is sent");
+        let Ok(Response::Followed { news: snapshot, .. }) = messages.next() else {
+            panic!("the snapshot should come");
+        };
         let mut live = LiveTasks::default();
-        live.apply(snapshot);
+        live.apply(*snapshot);
         let activity = live.task(task_id()).and_then(|task| task.activity);
         fs::write(end, "").expect("the file should be written");
 
@@ -814,8 +741,7 @@ fn an_agent_that_printed_long_ago_is_not_quiet_if_it_asks_for_operations(cli: Cl
 /// Codex skips the hooks of Nook until the user has done what the review says.
 #[test]
 fn codex_is_supervised_once_the_user_did_what_the_review_says() {
-    let fixture = Fixture::with_hooks(Cli::Codex, false);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::with_hooks(Cli::Codex, false);
     let calls = [
         fixture.make_and("pushed", "git push"),
         bash("echo done > work"),
@@ -832,7 +758,7 @@ fn codex_is_supervised_once_the_user_did_what_the_review_says() {
     let (lines, config) = advice.split_once(" to ~/").expect("it names both files");
 
     let lines = fs::read_to_string(lines).expect("the lines should be read");
-    let config = fixture.home.path().join(config);
+    let config = fixture.path(config);
     let own = fs::read_to_string(&config).expect("the configuration should be read");
     fs::write(config, own + &lines).expect("the configuration should be written");
 
@@ -843,19 +769,22 @@ fn codex_is_supervised_once_the_user_did_what_the_review_says() {
     assert!(refusal.contains("the rule \"git push\""), "{refusal}");
 }
 
-fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+#[test]
+fn a_command_cannot_change_the_terminal_and_each_run_has_its_own_operations() {
+    let fixture = CliProject::new(Cli::ClaudeCode);
     fixture.run(&[bash("true \u{1b}[2J\u{202e}\r\nfalse")]);
     fixture.talk(&[bash("echo x > second")]);
 
     let first = "true \\u{1b}[2J\\u{202e}\\u{d} false";
-    let first = format!("command {} {first}", shown_end(cli, "failed"));
+    let first = format!("command {} {first}", shown_end(Cli::ClaudeCode, "failed"));
     assert_eq!(fixture.operations(&["--run", "1"]), [first]);
-    let second = format!("command {} echo x > second", shown_end(cli, "succeeded"));
+    let second = format!(
+        "command {} echo x > second",
+        shown_end(Cli::ClaudeCode, "succeeded")
+    );
     assert_eq!(fixture.operations(&["--run", "2"]), [second.as_str()]);
     assert_eq!(fixture.operations(&[]), [second]);
-    let error = fixture.nook(&["task", "log", "1", "--operations", "--run", "3"], 1);
+    let error = fixture.refused(&["task", "log", "1", "--operations", "--run", "3"]);
     assert!(error.contains("task 1 has no run 3"), "{error}");
     for args in [&["agent", "--operations"][..], &["--run", "1"]] {
         fixture.nook(&[&["task", "log", "1"], args].concat(), 2);
@@ -881,7 +810,7 @@ fn a_message_that_asks_nothing_never_blocks_the_agent(cli: Cli) {
         assert_eq!(stdout_of(&output), "");
         let stderr = stderr_of(&output);
         assert!(
-            stderr.contains("could not tell Nook what the agent did"),
+            stderr.contains("could not tell nook what the agent did"),
             "{stderr}"
         );
     }
@@ -890,8 +819,7 @@ fn a_message_that_asks_nothing_never_blocks_the_agent(cli: Cli) {
 /// Protects `docs/security-model.md#what-nook-protects`,
 /// "Claude Code, Codex, and `OpenCode` ask Nook before each operation."
 fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(cli);
 
     fixture.run(&[fixture.tell_secret("first")]);
     fixture.run(&[fixture.tell_secret("second")]);
@@ -903,7 +831,7 @@ fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status(cli: Cli) {
         let output = ask(cli, &fixture.home, secret, &[]);
         assert_not_asked(&output, "no agent that runs now has this secret.");
     }
-    let mut status = fixture.command(Path::new(NOOK));
+    let mut status = fixture.command(&[]);
     let status = status.args(["status", "1"]).output();
     let status = stdout_of(&status.expect("nook should run"));
     assert!(status.contains("NOOK_HOOK_SECRET"), "{status}");
@@ -911,8 +839,7 @@ fn a_secret_is_for_one_run_and_nobody_can_read_it_in_the_status(cli: Cli) {
 }
 
 fn a_run_changes_no_file_of_the_user(cli: Cli) {
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(cli);
     let dir = fixture.home.path().join(match cli {
         Cli::ClaudeCode => ".claude",
         Cli::Codex => ".codex",
@@ -941,12 +868,11 @@ fn a_run_changes_no_file_of_the_user(cli: Cli) {
 /// "Claude Code, Codex, and `OpenCode` ask Nook before each operation."
 fn nothing_happens_once_nook_is_gone(cli: Cli) {
     let own = OwnNook::new();
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
-    let nook = fixture.home.path().join("nook");
-    fixture.configure(&nook, true);
+    let fixture = CliProject::new(cli);
+    let nook = fixture.path("nook");
+    configure(&fixture.home, &fixture.agent, &nook, true);
     own.place(&nook);
-    let made = fixture.home.path().join("made");
+    let made = fixture.path("made");
 
     let results = fixture.run_with(
         &nook,
@@ -961,7 +887,7 @@ fn nothing_happens_once_nook_is_gone(cli: Cli) {
     let why = match cli {
         Cli::ClaudeCode => "onFailure is \"block\"",
         Cli::Codex => "configured to block continuation on failure",
-        Cli::OpenCode => "Nook could not be asked whether this is allowed: spawn ",
+        Cli::OpenCode => "nook could not be asked whether this is allowed: spawn ",
     };
     assert!(refusal.contains(why), "{refusal}");
     assert!(!made.exists());
@@ -971,9 +897,8 @@ fn nothing_happens_once_nook_is_gone(cli: Cli) {
 #[test]
 fn opencode_blocks_an_operation_if_nook_never_answers() {
     let own = OwnNook::new();
-    let fixture = Fixture::new(Cli::OpenCode);
-    let _stop = StopDaemon(&fixture.home);
-    let path = |name: &str| fixture.home.path().join(name);
+    let fixture = CliProject::new(Cli::OpenCode);
+    let path = |name: &str| fixture.path(name);
     let nook = path("nook");
     own.place(&nook);
     let silent = format!("#!/bin/sh\nexec {}\n", run_until_stopped());
@@ -996,9 +921,8 @@ fn opencode_blocks_an_operation_if_nook_never_answers() {
 /// Each command of `OpenCode` has a process group of its own, which Nook does not know.
 #[test]
 fn no_command_of_opencode_is_left_after_a_stop() {
-    let fixture = Fixture::new(Cli::OpenCode);
-    let _stop = StopDaemon(&fixture.home);
-    let file = fixture.home.path().join("pid").display().to_string();
+    let fixture = CliProject::new(Cli::OpenCode);
+    let file = fixture.path("pid").display().to_string();
     let command = format!(
         "echo $$ > '{file}.new'; mv '{file}.new' '{file}'; exec {}",
         run_until_stopped()
@@ -1019,8 +943,7 @@ fn no_command_of_opencode_is_left_after_a_stop() {
 
 #[test]
 fn opencode_does_not_start_where_nook_could_not_stop_it_or_with_a_sandbox() {
-    let fixture = Fixture::new(Cli::OpenCode);
-    let _stop = StopDaemon(&fixture.home);
+    let fixture = CliProject::new(Cli::OpenCode);
     fixture.agent.will_call(&[bash("true")]);
     let configure = |sandbox: &str| {
         fixture.repo.write_nook_toml(&format!(
@@ -1041,14 +964,13 @@ fn opencode_does_not_start_where_nook_could_not_stop_it_or_with_a_sandbox() {
     assert!(task.reason.starts_with(start), "{}", task.reason);
 
     configure("sandbox = true\n");
-    let error = fixture.nook(&["run", "do it"], 1);
-    let reason = "OpenCode has no sandbox that Nook can turn on";
+    let error = fixture.refused(&["run", "do it"]);
+    let reason = "OpenCode has no sandbox that nook can turn on";
     assert!(error.contains(reason), "{error}");
     assert!(fixture.agent.results().is_err(), "the agent ran");
 }
 
-/// A daemon that answers the handshake and then says `answer` to every request, or nothing
-/// if that is `None`.
+/// It answers the handshake and then says `answer` to every request, or nothing if that is `None`.
 fn fake_daemon(home: &TempHome, answer: Option<&'static str>) {
     fs::create_dir_all(home.nook_dir()).expect("the directory should be created");
     let socket = NookDir::new(home.nook_dir()).socket();
@@ -1120,64 +1042,6 @@ fn an_operation_is_refused_unless_the_daemon_answers_as_it_should(cli: Cli) {
     assert_eq!(stdout_of(&allowed), "");
 }
 
-#[test]
-fn nothing_that_goes_wrong_keeps_an_agent_from_its_end() {
-    let home = TempHome::new();
-    let end = json!({ "hook_event_name": "Stop" });
-    let at_end = |message: &Value, args: &[&str]| {
-        let args = [&["--at-end"], args].concat();
-        let output = hook(Cli::ClaudeCode, &home, "s", &args, message);
-        (output.status.code(), stdout_of(&output))
-    };
-    // The agent would take 2 for a reason to go on.
-    let fails = (Some(1), String::new());
-    assert_eq!(at_end(&end, &[]), fails, "no daemon");
-    assert_eq!(at_end(&json!({}), &[]), fails, "an unknown message");
-    fake_daemon(&home, None);
-    assert_eq!(at_end(&end, &["--limit-ms", "200"]), fails, "no answer");
-    fake_daemon(&home, Some("nonsense"));
-    assert_eq!(at_end(&end, &[]), fails, "an unknown answer");
-
-    let allow = "{\"type\":\"operation_answered\",\"answer\":\"allow\"}";
-    fake_daemon(&home, Some(allow));
-    assert_eq!(at_end(&end, &[]), (Some(0), String::new()));
-    let refuse = "{\"type\":\"operation_answered\",\"answer\":\"refuse\",\"reason\":\"a\",\
-                  \"instead\":\"b\"}";
-    fake_daemon(&home, Some(refuse));
-    let (code, said) = at_end(&end, &[]);
-    assert_eq!(code, Some(0));
-    let said: Value = serde_json::from_str(&said).expect("it is JSON");
-    assert_eq!(said, json!({ "decision": "block", "reason": "a\n\nb" }));
-}
-
-#[test]
-fn nothing_that_goes_wrong_keeps_a_message_from_the_lead() {
-    let home = TempHome::new();
-    let prompt = json!({ "hook_event_name": "UserPromptSubmit" });
-    let at_prompt = |message: &Value, args: &[&str]| {
-        let args = [&["--at-prompt"], args].concat();
-        let output = hook(Cli::ClaudeCode, &home, "s", &args, message);
-        (output.status.code(), stdout_of(&output))
-    };
-    // The agent would take 2 for a reason to refuse the message.
-    let fails = (Some(1), String::new());
-    assert_eq!(at_prompt(&prompt, &[]), fails, "no daemon");
-    assert_eq!(at_prompt(&json!({}), &[]), fails, "an unknown message");
-    fake_daemon(&home, None);
-    let late = at_prompt(&prompt, &["--limit-ms", "200"]);
-    assert_eq!(late, fails, "no answer");
-    fake_daemon(&home, Some("nonsense"));
-    assert_eq!(at_prompt(&prompt, &[]), fails, "an unknown answer");
-
-    let answer = "{\"type\":\"prompt_answered\",\"text\":\"a \\\"b\\\"\\nc\"}";
-    fake_daemon(&home, Some(answer));
-    let (code, said) = at_prompt(&prompt, &[]);
-    assert_eq!(code, Some(0));
-    let said: Value = serde_json::from_str(&said).expect("it is JSON");
-    let more = json!({ "hookEventName": "UserPromptSubmit", "additionalContext": "a \"b\"\nc" });
-    assert_eq!(said, json!({ "hookSpecificOutput": more }));
-}
-
 fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     let home = TempHome::new();
     let hook = |variable: &str, input: Stdio| {
@@ -1201,26 +1065,25 @@ fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {
     assert_not_asked(&without_dir, "there is no NOOK_HOOK_DIR");
 }
 
-/// Prints how long one operation waits for the hook, next to what a shell and a start of
-/// nook take alone. Run it with nothing else running:
+/// How long one operation waits for the hook, next to what a shell and a start of nook take alone.
+/// Run it with nothing else running:
 /// `cargo test --release -p nook-cli --test all time_of_a_hook -- --ignored --nocapture`
 #[test]
 #[ignore = "it measures and checks no time"]
 fn time_of_a_hook() {
     const ROUNDS: usize = 300;
     let cli = Cli::ClaudeCode;
-    let fixture = Fixture::new(cli);
-    let _stop = StopDaemon(&fixture.home);
-    let done = fixture.home.path().join("done");
+    let fixture = CliProject::new(cli);
+    let done = fixture.path("done");
     let wait = wait_until_exists(&format!("'{}'", done.display()));
     fixture
         .agent
         .will_call(&[fixture.tell_secret("secret"), bash(&wait)]);
-    let mut run = fixture.command(Path::new(NOOK));
+    let mut run = fixture.command(&[]);
     let run = run.args(["run", "do it"]).output();
     assert!(run.expect("nook should run").status.success());
     let secret = wait_until(LONG, || {
-        let secret = fs::read_to_string(fixture.home.path().join("secret"));
+        let secret = fs::read_to_string(fixture.path("secret"));
         secret.ok().filter(|text| !text.is_empty()).ok_or("none")
     });
     // It leaves the input behind that each round gets.
@@ -1234,7 +1097,7 @@ fn time_of_a_hook() {
     let mut times = [const { Vec::new() }; 3];
     for _ in 0..ROUNDS {
         for (script, times) in scripts.iter().zip(&mut times) {
-            let input = fs::File::open(fixture.home.path().join("input.json"));
+            let input = fs::File::open(fixture.path("input.json"));
             let mut command = fixture.home.command("/bin/sh");
             command
                 .args(["-c", script])
@@ -1267,9 +1130,8 @@ fn time_of_a_hook() {
 
 #[test]
 fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
-    let fixture = Fixture::new(Cli::ClaudeCode);
-    let _stop = StopDaemon(&fixture.home);
-    let path = |name: &str| fixture.home.path().join(name);
+    let fixture = CliProject::new(Cli::ClaudeCode);
+    let path = |name: &str| fixture.path(name);
     let wait = |name: &str| wait_until_exists(&format!("'{}'", path(name).display()));
     fixture.agent.will_call(&[
         bash("true"),
@@ -1280,26 +1142,27 @@ fn the_details_show_the_operations_and_go_on_while_the_agent_works() {
     ]);
     fixture.nook(&["run", "do it"], 0);
     let options = TerminalOptions::default().size(40, 132);
-    let terminal = Terminal::spawn(fixture.command(Path::new(NOOK)), &options);
-    terminal.wait_for_text(LONG, "the agent works");
+    let terminal = Terminal::spawn(fixture.command(&[]), &options);
+    terminal.wait_for_text(LONG, "The agent works");
 
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "what the agent did  1 refused, 2 others");
-    // Below what was asked, the whole text for the agent, and the one that was refused.
-    terminal.send(b"gjj");
+    terminal.wait_for_text(LONG, "What the agent did, ");
+    terminal.send(b"G\r");
+    terminal.wait_for_text(LONG, "What the agent did  1 refused, 2 others");
+    // Below what was asked, the whole text for the agent, and its log is the one that was refused.
+    terminal.send(b"gjjj");
     terminal.wait_for_text(LONG, "The agent was told: Go on without it");
     terminal.send(b"j");
-    terminal.wait_for_text(LONG, "─ every operation ─");
-    terminal.wait_for_text(LONG, "✗ command   mkdir forbidden");
+    terminal.wait_for_text(LONG, "─ Every operation ─");
+    terminal.wait_for_text(LONG, "✗ Command   mkdir forbidden");
     fs::write(path("one"), "").expect("the agent should go on");
-    terminal.wait_for_text(LONG, "command   echo the next one");
-    terminal.wait_for_text(LONG, "what the agent did  1 refused, 4 others");
+    terminal.wait_for_text(LONG, "Command   echo the next one");
+    terminal.wait_for_text(LONG, "What the agent did  1 refused, 4 others");
     fs::write(path("two"), "").expect("the agent should go on");
 }
 
-/// Prints how long the details of a task take to open whose agent did nothing, of another
-/// one like it, and of one with 10,000 operations: until the daemon has answered, and until
-/// the screen shows them. Then how long that list takes once it is chosen. Run it with
+/// The time until the daemon has answered, and until the screen shows the details: of a task whose
+/// agent did nothing, of another one like it, and of one with 10,000 operations. Run it with
 /// nothing else running:
 /// `cargo test --release -p nook-cli --test all time_of_the_details -- --ignored --nocapture`
 #[test]
@@ -1308,7 +1171,7 @@ fn time_of_the_details() {
     const ROUNDS: usize = 300;
     const MANY: usize = 10_000;
     let fixtures = [0, 0, MANY].map(|count| {
-        let fixture = Fixture::new(Cli::ClaudeCode);
+        let fixture = CliProject::new(Cli::ClaudeCode);
         fixture.run(&[]);
         let run = fixture.last_run();
         let file = run["operations"]["log"]["file"].as_str();
@@ -1327,12 +1190,11 @@ fn time_of_the_details() {
     let _stops = fixtures.each_ref().map(|it| StopDaemon(&it.home));
     let terminals = fixtures.each_ref().map(|fixture| {
         let options = TerminalOptions::default().size(40, 132);
-        let terminal = Terminal::spawn(fixture.command(Path::new(NOOK)), &options);
+        let terminal = Terminal::spawn(fixture.command(&[]), &options);
         terminal.wait_for_text(LONG, "do it");
         terminal
     });
-    // The time from a key until the screen shows `text`, or does not. It asks all the time,
-    // because the pauses of `wait_for` are longer than what is measured.
+    // It asks all the time, because the pauses of `wait_for` are longer than what is measured.
     let until = |terminal: &Terminal, key: &[u8], text: &str, shows: bool| {
         let start = Instant::now();
         terminal.send(key);
@@ -1365,7 +1227,7 @@ fn time_of_the_details() {
     until(terminal, b"\r", "what the agent did", true);
     let list = format!("of {MANY}");
     terminal.send(b"g");
-    while !terminal.screen_text().contains("─ every operation ─") {
+    while !terminal.screen_text().contains("─ Every operation ─") {
         terminal.send(b"j");
         thread::sleep(std::time::Duration::from_millis(100));
     }

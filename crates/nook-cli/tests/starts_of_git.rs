@@ -1,7 +1,8 @@
-//! How often Nook starts Git for a small task, from its start to its end.
+//! How often Nook starts Git for a small task. Each start takes some milliseconds, and more while
+//! several tasks run.
 //!
-//! Each start takes some milliseconds, and more while several tasks run. The limit is well above
-//! what is needed, so it fails only if something asks Git over and over again.
+//! The limit is well above what is needed, so it fails only if something asks Git over and over
+//! again.
 
 mod common;
 
@@ -16,8 +17,7 @@ use serde_json::Value;
 /// The most starts for two tasks that pass, of which one is dropped. They need about 140.
 const LIMIT: usize = 250;
 
-/// The questions that Git was asked, each with how often, as far as `trace` has them. What a Git
-/// starts itself does not count.
+/// What a Git starts itself does not count.
 fn questions(trace: &Path, home: &Path) -> BTreeMap<String, usize> {
     let mut questions = BTreeMap::new();
     for file in fs::read_dir(trace).expect("the trace should be there") {
@@ -53,7 +53,8 @@ fn a_small_task_does_not_ask_git_over_and_over_again() {
     // The Git of the tasks has only the variables of the login shell.
     let export = format!("export GIT_TRACE2_EVENT='{}'\n", trace.display());
     fs::write(home.path().join(".profile"), export).expect("the profile should be written");
-    let agent = FakeAgent::new().write("added", "x\n");
+    let agent = FakeAgent::new().write("one.rs", "#[test]\nfn one() {}\n");
+    let agent = agent.write("two.rs", "#[test]\nfn two() {}\n");
     let agent = agent.write_to(home.path());
     let repo = repo(&home, "repo");
     repo.set_user();
@@ -75,6 +76,23 @@ fn a_small_task_does_not_ask_git_over_and_over_again() {
 
     nook(&["run", "one", "--wait"]);
     nook(&["run", "two", "--wait"]);
+    let count_of = |beginning: &str| -> usize {
+        let questions = questions(&trace, home.path());
+        let of_them = questions.iter().filter(|it| it.0.starts_with(beginning));
+        of_them.map(|(_, count)| count).sum()
+    };
+    assert_eq!(
+        count_of("cat-file --batch"),
+        2,
+        "one for the files of a task"
+    );
+    let looks = count_of("status ");
+    for command in ["log", "diff"] {
+        nook(&["task", command, "2"]);
+    }
+    assert_eq!(count_of("status "), looks, "neither shows the worktree");
+    nook(&["status", "2"]);
+    assert!(count_of("status ") > looks, "this does");
     nook(&["task", "drop", "1"]);
 
     let questions = questions(&trace, home.path());

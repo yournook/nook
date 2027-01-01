@@ -27,7 +27,6 @@ fn the_gate_for_the_format_looks_only_at_the_go_files_of_the_task() {
     let (_, gate) = gates(&file)[0];
     let good = "package p\n";
     let bad = "package p\nfunc  F( ) {}\n";
-    // Each task writes a content to a file, or removes it.
     for (changes, passes, listed) in [
         (&[][..], true, ""),
         (&[("notes.txt", Some(bad))], true, ""),

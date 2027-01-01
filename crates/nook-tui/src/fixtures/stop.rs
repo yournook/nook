@@ -1,9 +1,5 @@
-//! A project that is stopped: at the top of its board, in the list of projects, and in the
-//! dialogs that stop and start it.
-
-use nook_core::protocol::Response;
-use nook_core::stop::{Stop, StoppedBy};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::protocol::Response;
+use nook_protocol::stop::{Stop, StoppedBy};
 
 use super::*;
 use crate::app::{App, Bottom, Update};
@@ -12,7 +8,8 @@ use crate::fixtures::answers::Asked;
 use crate::project_form::Change;
 use crate::theme::Scheme;
 
-/// Tells `app` whether the project with the number `number` is stopped.
+use ratatui::crossterm::event::{Event, KeyCode};
+
 fn tell_stop(app: &mut App, number: u64, stop: Option<Stop>) {
     app.daemon(number, Update::Message(Response::ProjectStop { stop }));
 }
@@ -30,8 +27,8 @@ fn stop(by: StoppedBy, reason: Option<&str>) -> Stop {
     }
 }
 
-/// The projects of the design, of which `app` is stopped by the user, and `api`, whose tasks
-/// need the user, and `docs`, which has none, by Nook.
+/// The user stopped `app`, and Nook stopped `api`, whose tasks need the user, and `docs`, which has
+/// none.
 fn stopped(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = managing(scheme);
     render(&mut app, size.0, size.1);
@@ -44,32 +41,27 @@ fn stopped(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// The stopped projects after `keys`.
 fn after_keys(scheme: Scheme, size: (u16, u16), keys: &str) -> App {
     let mut app = stopped(scheme, size);
     press_keys(&mut app, keys);
     app
 }
 
-pub(crate) fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
+fn stop_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let after = |keys| after_keys(scheme, size, keys);
-    let mut stops = managing(scheme);
-    press_keys(&mut stops, "\u{10}s");
     vec![
         ("stopped-board", after("")),
         ("stopped-list", after("\u{10}")),
         ("stopped-by-nook", after("\u{10}2\n")),
-        ("stop-project", stops),
         ("start-project", after("\u{10}js")),
     ]
 }
 
 #[test]
 fn a_stopped_project_says_why_and_how_to_start_it_on_its_board_and_in_the_list() {
-    crate::golden::golden_screens(&crate::golden::ALL, stop_screens);
+    crate::golden::golden_screens(stop_screens);
 }
 
-/// The row of `app` in 80 columns that has `needle`.
 #[track_caller]
 fn row_with(app: &mut App, needle: &str) -> String {
     let screen = text(&render(app, 80, 24));
@@ -82,7 +74,7 @@ fn row_with(app: &mut App, needle: &str) -> String {
 fn a_long_reason_leaves_room_for_the_keys_and_a_lost_connection_matters_more() {
     let mut app = stopped(Scheme::Plain, (80, 24));
     press_keys(&mut app, "\u{10}2\n");
-    let row = row_with(&mut app, "Nook stopped the project: while task 3");
+    let row = row_with(&mut app, "nook stopped the project: while task 3");
     let keys = " ctrl+p and then s starts it again.";
     assert!(row.ends_with(keys), "{row}");
     press_keys(&mut app, "\u{10}");
@@ -94,11 +86,9 @@ fn a_long_reason_leaves_room_for_the_keys_and_a_lost_connection_matters_more() {
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains("Connection lost"), "{screen}");
     assert!(!screen.contains("starts it again"), "{screen}");
-    // Both marks are after the name.
     assert!(screen.contains("api ! ■"), "{screen}");
 }
 
-/// What the dialog asked for with `enter`.
 #[track_caller]
 fn confirmed(app: &mut App) -> (u64, Work) {
     app.event(Event::Key(KeyCode::Enter.into()));

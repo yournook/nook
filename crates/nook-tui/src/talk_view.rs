@@ -1,56 +1,46 @@
-//! Drawing the conversation with an interactive agent and what it has changed, in place
-//! of the details of its task.
-
 use std::ops::Range;
 
 use nook_client::clock::Now;
-use nook_core::task::Task;
-use nook_core::ui_settings::{KeyAction, Window};
-use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
-use vt100::{Cell, Screen};
+use nook_protocol::task::Task;
 
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
-use crate::card::Standing;
+use crate::card::standing;
 use crate::details::Status;
 use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
 use crate::form::Known;
 use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
 use crate::parts::{Button, control};
-use crate::reach;
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, buttons_with, is_talking};
-use crate::text::width;
+use crate::talk::{self, END, Part, Phase, Talk, buttons_with};
+use crate::text::{sentence, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
+use crate::ui_settings::{KeyAction, Window};
 
-/// How much of the width the terminal takes if the changes are beside it.
+use ratatui::layout::Rect;
+use ratatui::style::{Color, Modifier, Style};
+use vt100::{Cell, Screen};
+
 const TERMINAL_PERCENT: u32 = 52;
 
-/// What was drawn of the conversation.
 pub(crate) struct Drawn {
-    /// The last row in the frame, with an empty one above it for a message.
     pub(crate) last: Rect,
     /// Where the cursor of the agent is, while the user types to it.
     pub(crate) cursor: Option<(u16, u16)>,
 }
 
-/// Draws the conversation of `app` over the faded `screen`. Draws nothing if there is
-/// no room or no conversation is open.
+/// Draws nothing if there is no room or no conversation is open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn> {
     let talk = app.talk.as_ref()?;
     let space = app.spaces.shown();
     let overview = space.live.task(talk.task)?;
     let frame = frame_in(screen, app.layout, &space.link)?;
-    let Standing { mark, hue, .. } = Standing::of(overview);
-    let (run, missing) = match app.known(talk.task) {
-        Known::Results(results) => (
-            Some(results.details.runs).filter(|&runs| runs > 1),
-            reach::missing(&results.details),
-        ),
-        Known::Reading | Known::Failed(_) => (None, None),
+    let (mark, hue) = standing(overview);
+    let run = match app.known(talk.task) {
+        Known::Results(results) => Some(results.details.runs).filter(|&runs| runs > 1),
+        Known::Reading | Known::Failed(_) => None,
     };
     let (status, status_hue, next) = status(app, overview, app.now());
     let head = Head {
@@ -58,7 +48,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
         project: app.names(space),
         place: ui.look.motion.symbol(mark).to_owned(),
         run,
-        missing,
         hue: match talk.phase {
             Phase::Ended => hue,
             _ => Hue::Mauve,
@@ -102,7 +91,6 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     Some(Drawn { last, cursor })
 }
 
-/// The places of the terminal and of the changes next to it.
 fn beside(area: Rect) -> (Rect, Rect) {
     let width = u32::from(area.width) * TERMINAL_PERCENT / 100;
     let mut changes = area;
@@ -111,19 +99,17 @@ fn beside(area: Rect) -> (Rect, Rect) {
     (terminal, changes)
 }
 
-/// What is said over the terminal, in which the key `types` begins to type.
 fn title_of(talk: &Talk, types: &str) -> String {
     let title = match talk.phase {
-        Phase::Waiting => "the agent has not started",
-        _ if talk.lost.is_some() => "no way to the agent, trying again",
-        Phase::Typing | Phase::Finishing => "the terminal of the agent",
-        Phase::Beside => return format!("the terminal of the agent, {types} to type"),
-        Phase::Ended => "the conversation has ended",
+        Phase::Waiting => "The agent has not started",
+        _ if talk.lost.is_some() => "No way to the agent, trying again",
+        Phase::Typing | Phase::Finishing => "The terminal of the agent",
+        Phase::Beside => return format!("The terminal of the agent, {types} to type"),
+        Phase::Ended => "The conversation has ended",
     };
     title.to_owned()
 }
 
-/// Draws the terminal of the agent. Returns where its cursor is, if the user types.
 fn draw_terminal(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -158,8 +144,7 @@ fn draw_terminal(
     Some(at).filter(|&at| is_shown && inside.contains(at.into()))
 }
 
-/// Draws what the agent has changed. `is_chosen` is whether the keys are for it while
-/// the user does not type.
+/// `is_chosen` is whether the keys are for it while the user does not type.
 fn draw_changes(
     ui: &mut Ui<'_>,
     area: Rect,
@@ -171,9 +156,9 @@ fn draw_changes(
     ui.hits.push((area, Does::Changes));
     let has_ended = talk.phase == Phase::Ended;
     let name = if has_ended {
-        "changes"
+        "Changes"
     } else {
-        "changes so far"
+        "Changes so far"
     };
     let title = match talk.changed() {
         None => name.to_owned(),
@@ -184,7 +169,7 @@ fn draw_changes(
     let line = pane_border(theme, has_the_keys, Hue::Blue);
     let inside = ui.titled(area, (&THIN, line), (&title, Hue::Blue));
     let said = match talk.changes_failure() {
-        Some(failure) => Some(failure.to_owned()),
+        Some(failure) => Some(sentence(failure)),
         None if talk.changes.total().is_none() => Some("Reading the changes…".to_owned()),
         None => None,
     };
@@ -203,9 +188,8 @@ fn draw_changes(
     ui.hint(area, &hint);
 }
 
-/// Where the conversation stands, in which color, and what the user can say about it.
 fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Button>) {
-    let next = "next: the gates";
+    let next = "Next: the gates";
     let keys = &app.settings.keys().on(Window::Talk);
     let of_task = || {
         let details = app.details.as_ref();
@@ -215,16 +199,16 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
     let talk = app.talk.as_ref();
     // The task is still Running until the changes are committed.
     let ends = talk.is_some_and(|talk| matches!(talk.phase, Phase::Finishing | Phase::Ended));
-    let ends = ends && is_talking(overview);
+    let ends = ends && overview.is_talking();
     let runs = |talk: &&Talk| ends || talk.is_open();
     let Some(talk) = talk.filter(runs) else {
         let status = of_task().unwrap_or(Status {
-            mark: Standing::of(overview).mark,
-            name: "",
+            mark: standing(overview).0,
+            name: String::new(),
             more: String::new(),
             next: String::new(),
         });
-        return (status, Standing::of(overview).hue, None);
+        return (status, standing(overview).1, None);
     };
     let is_decided = app.is_decided(overview);
     let button = |action, name: &'static str| {
@@ -232,34 +216,34 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
         Button::new(Press::Do(action), label, name)
     };
     let (mark, name, more, hue, button) = if ends {
-        let more = "its changes are committed, and then the gates run";
-        let name = "the session ends";
+        let more = "Its changes are committed, and then the gates run";
+        let name = "The session ends";
         (Mark::Runs, name, more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
         let button = button(KeyAction::Finish, END);
         let more = match talk.changed() {
-            Some(files) => changed(files),
+            Some(files) => sentence(&changed(files)),
             None => String::new(),
         };
         let mark = Mark::Still("✓");
-        (mark, "decided", more, Hue::Green, Some(button))
+        (mark, "Decided", more, Hue::Green, Some(button))
     } else {
-        let button = button(KeyAction::Decided, "it is decided");
+        let button = button(KeyAction::Decided, "It is decided");
         if talk.works(now.at) {
             let more = String::new();
-            (Mark::Runs, "working", more, Hue::Mauve, Some(button))
+            (Mark::Runs, "Working", more, Hue::Mauve, Some(button))
         } else {
             let more = match talk.changed() {
-                Some(files) => format!("your turn, {}", changed(files)),
-                None => "your turn".to_owned(),
+                Some(files) => format!("Your turn, {}", changed(files)),
+                None => "Your turn".to_owned(),
             };
             let mark = Mark::Still("?");
-            (mark, "undecided", more, Hue::Yellow, Some(button))
+            (mark, "Undecided", more, Hue::Yellow, Some(button))
         }
     };
     let status = Status {
         mark,
-        name,
+        name: name.to_owned(),
         more,
         next: next.to_owned(),
     };
@@ -274,35 +258,34 @@ fn changed(files: u64) -> String {
     }
 }
 
-/// What can be done now, and the keys that only move.
 fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![
-            Button::new(control('g'), "ctrl+g", "stop typing"),
+            Button::new(control('g'), "ctrl+g", "Stop typing"),
             Button::new(Press::Do(KeyAction::Finish), "type /exit", END),
         ];
         let others = match app.layout {
-            Layout::Columns => "other keys go to the agent",
+            Layout::Columns => "Other keys go to the agent",
             // 80 columns have no room for more.
-            Layout::List => "keys go to the agent",
+            Layout::List => "Keys go to the agent",
         };
         return (all, others.to_owned());
     }
     let keys = &app.settings.keys().on(Window::Talk);
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "keys")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
     if talk.is_some() {
         all.extend([
-            Button::of(keys, KeyAction::Talk, "type"),
+            Button::of(keys, KeyAction::Talk, "Type"),
             Button::of(keys, KeyAction::Finish, END),
         ]);
     }
-    all.push(Button::of(keys, KeyAction::Back, "back"));
+    all.push(Button::of(keys, KeyAction::Back, "Back"));
     let other = part.other().name();
     let scroll = match app.layout {
-        Layout::Columns if part == Part::Terminal => "scroll the terminal",
-        Layout::Columns => "scroll the changes",
-        Layout::List => "scroll",
+        Layout::Columns if part == Part::Terminal => "Scroll the terminal",
+        Layout::Columns => "Scroll the changes",
+        Layout::List => "Scroll",
     };
     let moves = moving(keys, [KeyAction::Down, KeyAction::Up], scroll);
     all.push(Button::of(keys, KeyAction::OtherPart, other));
@@ -311,8 +294,7 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     (all, moves)
 }
 
-/// Draws what the agent has on its `screen`. `marks` has the cells of each row that are
-/// selected, if any are.
+/// `marks` has the cells of each row that are selected.
 pub(crate) fn draw_screen(
     canvas: &mut Canvas<'_>,
     theme: Theme,
@@ -341,8 +323,8 @@ pub(crate) fn draw_screen(
     }
 }
 
-/// What to draw for `cell`, which is as wide as the agent expects. The parser and the
-/// UI can disagree about a cluster of several code points.
+/// As wide as the agent expects. The parser and the UI can disagree about a cluster of several code
+/// points.
 fn symbol(cell: &Cell) -> &str {
     let room = if cell.is_wide() { 2 } else { 1 };
     let whole = cell.contents();
@@ -354,8 +336,8 @@ fn symbol(cell: &Cell) -> &str {
     fits.unwrap_or(if room == 2 { "  " } else { " " })
 }
 
-/// The look that the agent gave to `cell`. Its usual colors are those of the UI, and
-/// the first 16 those of the terminal. Without colors, only the rest is left.
+/// The usual colors are those of the UI, and the first 16 those of the terminal. Without colors,
+/// only the rest of the look is left.
 fn style(theme: Theme, cell: &Cell) -> Style {
     let usual = theme.ground(Hue::Ground);
     let (mut fg, mut bg) = (usual.fg, usual.bg);

@@ -1,12 +1,10 @@
-//! Tasks that ran more than once.
-
-use nook_core::task::Task;
+use nook_protocol::task::Task;
 
 use super::*;
 
-/// The task 1, which failed 20 seconds ago because of the gate `test`. Nook retries it by itself
-/// up to twice, one minute after the first failure, and has done so `had` times. `twice` is the
-/// gate that also failed the time before.
+/// It failed 20 seconds ago because of the gate `test`. Nook retries it up to twice, one minute
+/// after the first failure, and has done so `had` times. `twice` is the gate that also failed the
+/// time before.
 pub(crate) fn failed_with_retries(had: u32, twice: Option<&str>) -> Task {
     let stop = |failure: Option<&str>, failed_twice: Option<&str>| {
         serde_json::json!({
@@ -31,8 +29,6 @@ pub(crate) fn failed_with_retries(had: u32, twice: Option<&str>) -> Task {
     }
 }
 
-/// The board of [`like_the_design`], where some tasks of every group ran more than once,
-/// with an issue and without one.
 pub(crate) fn like_the_design_and_run_again() -> Vec<Task> {
     let (mut tasks, _) = like_the_design();
     for (id, runs) in [

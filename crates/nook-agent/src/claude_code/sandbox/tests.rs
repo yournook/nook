@@ -11,7 +11,6 @@ use super::super::hook::start;
 use super::{open_temporary, turn_on};
 use crate::{Conversation, Sandbox, StartContext, Temporary};
 
-/// The settings `own` with `sandbox`, for an agent whose home does not exist.
 fn turned_on(own: &Value, sandbox: &Sandbox) -> Result<Value, String> {
     let mut settings = own.as_object().unwrap().clone();
     let environment = BTreeMap::from([("HOME".into(), "/no-home/me".into())]);
@@ -81,15 +80,12 @@ fn the_temporary_files_of_the_task_are_open_but_not_their_mark() {
                 ("PATH".into(), root.join("bin").into()),
             ]),
             conversation: Conversation::New("new"),
-            before_end: None,
-            is_lead: false,
             of_user: None,
             temporary: Some(Temporary {
                 dir: &root.join("link/app/7"),
                 mark: ".mark",
             }),
             worktree: "/w".as_ref(),
-            reads: &[],
             files: "/n/files".as_ref(),
             nook: "/nook".as_ref(),
         })

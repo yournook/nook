@@ -1,16 +1,14 @@
-//! `nook task log`: print what a step of a task printed, or what its agent did.
-
 use std::thread::sleep;
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, bail};
 use clap::{ArgGroup, Args};
 use nook_client::text::{age, one_line};
-use nook_core::operation::log::{LoggedOperation, LoggedOperations, read};
-use nook_core::operation::{Answer, OperationEnd};
-use nook_core::status::{AgentReport, OperationsLog, StepLog};
-use nook_core::task::TaskId;
-use nook_core::task_text::{Stream, TaskText};
+use nook_core::records::status::{AgentReport, OperationsLog, StepLog};
+use nook_core::records::task::TaskId;
+use nook_core::records::task_log::operations::{LoggedOperation, LoggedOperations, read};
+use nook_core::run::operation::{Answer, OperationEnd};
+use nook_core::service::task_text::{Stream, TaskText};
 
 use crate::Here;
 use crate::status::table;
@@ -28,8 +26,8 @@ const FOLLOW_INTERVAL: Duration = Duration::from_millis(200);
 /// because the log comes from the agent. Otherwise every byte is printed as
 /// it is, for example into a pager: `nook task log 1 agent | less`.
 ///
-/// With --operations, print what the agent told Nook that it was about to do:
-/// how long ago, what kind of operation, how it ended or that Nook refused it,
+/// With --operations, print what the agent told nook that it was about to do:
+/// how long ago, what kind of operation, how it ended or that nook refused it,
 /// and what it was about. Only an agent whose `kind` has hooks tells that. A
 /// command can have a secret in it. Control characters are always escaped.
 #[derive(Debug, Args)]
@@ -56,7 +54,6 @@ pub struct LogArgs {
     follow: bool,
 }
 
-/// Prints a log of the task, or without a step the steps that have one.
 pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     let LogArgs {
         task_id: id,
@@ -66,7 +63,7 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
         stderr,
         follow,
     } = args;
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let project = here.name();
     if operations {
         let (run, log) = choose_operations(id, details.runs, &details.agent_runs, run)?;
@@ -106,7 +103,7 @@ pub fn log(here: &mut Here, args: LogArgs) -> anyhow::Result<()> {
     if follow {
         // Asked before each copy, so that the last one gets everything.
         while here
-            .details(id)
+            .recorded(id)
             .with_context(|| format!("lost track of task {id}"))?
             .logs
             .iter()
@@ -146,15 +143,13 @@ fn choose_operations(
     let having: Vec<_> = having().map(|(run, _)| run.to_string()).collect();
     if having.is_empty() {
         bail!(
-            "{missing}: its agent has not started, has no `kind` that tells Nook what it does, \
+            "{missing}: its agent has not started, has no `kind` that tells nook what it does, \
              or its logs were deleted"
         );
     }
     bail!("{missing}; the runs with one are: {}", having.join(", "));
 }
 
-/// A row for each operation of `logged`: how long ago, what kind, what became of it, and
-/// what it was about, with the reason if Nook refused it.
 fn operations_text(logged: &LoggedOperations, now: SystemTime) -> String {
     let row = |logged: &LoggedOperation| {
         let (kind, about) = logged.operation.describe();
@@ -174,7 +169,7 @@ fn operations_text(logged: &LoggedOperations, now: SystemTime) -> String {
     let rows: Vec<_> = logged.operations.iter().map(row).collect();
     let mut text = table("", &rows);
     if rows.is_empty() {
-        text += "the agent told Nook about no operation\n";
+        text += "the agent told nook about no operation\n";
     }
     if logged.is_cut {
         text += "there were more operations, but the list was full\n";
@@ -245,13 +240,12 @@ fn find<'a>(logs: &'a [StepLog], step: &str, run: Option<u32>) -> Option<&'a Ste
         .or_else(|| in_run().find(has_id))
 }
 
-/// The name of the step, with its ID if that differs.
 fn label(log: &StepLog) -> String {
     let name = one_line(&log.name);
     if log.name == log.step {
         name
     } else {
-        format!("{name} ({})", log.step)
+        format!("{name} ({})", one_line(&log.step))
     }
 }
 

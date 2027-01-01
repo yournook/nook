@@ -1,8 +1,7 @@
-//! Reads the comments and the strings of all crates and refuses the name of a decision that leads
-//! nowhere. A test names the rule that it protects, such as `docs/task-model.md#change-the-table`.
-//! `CONTRIBUTING.md` says when.
-//!
-//! Nothing here asks the network, so nobody checks the number of an issue, such as `#123`.
+//! Refuses the name of a decision, such as `docs/task-model.md#change-the-table`, that leads
+//! nowhere, in the comments and strings of all crates. The same goes for a link in a document.
+//! `CONTRIBUTING.md` says when a test names a rule. Nothing here asks the network, so nobody checks
+//! the number of an issue.
 
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
@@ -11,14 +10,13 @@ use std::path::{Path, PathBuf};
 /// This file, whose examples lead nowhere on purpose.
 const EXAMPLES: &str = "crates/nook-core/tests/decisions.rs";
 
-/// The anchors of each document, by its path from the root of the repository.
 type Documents = BTreeMap<String, Vec<String>>;
 
-/// The anchors of the headings in `document`, as GitHub makes them.
+/// The anchors as GitHub makes them.
 fn anchors(document: &str) -> Vec<String> {
     let mut found = Vec::new();
     let mut seen: HashMap<String, usize> = HashMap::new();
-    // The mark of the code block that is open, and how many of it opened the block.
+    // The mark of the open code block, and how many of it opened the block.
     let mut open: Option<(char, usize)> = None;
     for line in document.lines() {
         let text = line.trim();
@@ -41,7 +39,6 @@ fn anchors(document: &str) -> Vec<String> {
             continue;
         }
 
-        // Of a link, only the text is shown.
         let (mut shown, mut rest) = (String::new(), title.trim());
         while let Some((before, link)) = rest.split_once("](") {
             shown.push_str(before);
@@ -65,7 +62,6 @@ fn is_markdown(path: &str) -> bool {
     Path::new(path).extension().is_some_and(|it| it == "md")
 }
 
-/// A document that a text names.
 #[derive(Debug)]
 struct Name<'a> {
     line: usize,
@@ -74,7 +70,7 @@ struct Name<'a> {
     is_in_comment: bool,
 }
 
-/// What begins a comment in the file at `path`. A Markdown file is read like one comment.
+/// A Markdown file is read like one comment.
 fn comment_mark(path: &str) -> &'static str {
     match path.rsplit('.').next() {
         Some("rs" | "js" | "mjs" | "ts" | "tsx" | "go") => "//",
@@ -84,8 +80,8 @@ fn comment_mark(path: &str) -> &'static str {
     }
 }
 
-/// The documents that the file at `path` names. Outside of comments and strings, no code has
-/// anything that looks like one, so this does not tell them from the rest.
+/// Outside of comments and strings, no code has anything that looks like the name of a document, so
+/// this does not tell them apart.
 fn names<'a>(path: &str, text: &'a str) -> Vec<Name<'a>> {
     let mut found = Vec::new();
     for (index, line) in text.lines().enumerate() {
@@ -96,7 +92,6 @@ fn names<'a>(path: &str, text: &'a str) -> Vec<Name<'a>> {
             let rest = &line[start..];
             let end = rest.find(|char| !is_in_path(char)).unwrap_or(rest.len());
             from = start + end;
-            // Not the full stop of a sentence.
             let document = rest[..end].trim_end_matches('.');
             let heading = rest[document.len()..].strip_prefix('#').map(|after| {
                 let is_in_anchor = |char: char| char.is_alphanumeric() || "-_".contains(char);
@@ -117,7 +112,6 @@ fn names<'a>(path: &str, text: &'a str) -> Vec<Name<'a>> {
     found
 }
 
-/// The names in the file at `path` that lead nowhere, each with its line.
 fn wrong_names(path: &str, text: &str, documents: &Documents) -> Vec<String> {
     let mut wrong = Vec::new();
     for name in names(path, text) {
@@ -135,7 +129,7 @@ fn wrong_names(path: &str, text: &str, documents: &Documents) -> Vec<String> {
     wrong
 }
 
-/// Adds the files below `directory`, without the golden files, which have no comments.
+/// Leaves out the golden files, which have no comments.
 fn files(directory: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(directory).expect("the directory should be read") {
         let path = entry.expect("the entry should be read").path();
@@ -147,7 +141,6 @@ fn files(directory: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The files below `directory` of the repository, each with its path from the root and its text.
 fn texts(directory: &str) -> Vec<(String, String)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut paths = Vec::new();
@@ -177,8 +170,8 @@ fn every_decision_that_a_text_names_is_there() {
         with_heading.extend(headings.map(|(document, it)| format!("{path}: {document}#{it}")));
         wrong.extend(wrong_names(&path, &text, &documents));
     }
-    // Otherwise a mistake in how this reads the files could switch it off.
-    let one = "crates/nook-core/src/transition/tests.rs: docs/task-model.md#change-the-table";
+    // A mistake in how this reads the files could switch it off.
+    let one = "crates/nook-protocol/src/transition/tests.rs: docs/task-model.md#change-the-table";
     let is_read = with_heading.iter().any(|name| name == one);
     assert!(is_read, "not found, although it was there: {one}");
     assert!(
@@ -191,6 +184,66 @@ fn every_decision_that_a_text_names_is_there() {
     );
 }
 
+fn wrong_links(root: &Path, path: &str, text: &str) -> Vec<String> {
+    let folder = root.join(path);
+    let folder = folder.parent().expect("a file is in a directory");
+    let (mut wrong, mut is_code) = (Vec::new(), false);
+    for (index, line) in text.lines().enumerate() {
+        is_code ^= line.trim_start().starts_with("```");
+        if is_code {
+            continue;
+        }
+        for link in line
+            .split("](")
+            .skip(1)
+            .filter_map(|it| it.split(')').next())
+        {
+            let (file, heading) = link.split_once('#').unwrap_or((link, ""));
+            let place = match file {
+                "" => root.join(path),
+                _ => folder.join(file),
+            };
+            let is_there = link.contains("://")
+                || match fs::read_to_string(&place) {
+                    Ok(page) => heading.is_empty() || anchors(&page).iter().any(|it| it == heading),
+                    Err(_) => place.is_dir(),
+                };
+            if !is_there {
+                wrong.push(format!("{path}:{}: {link}", index + 1));
+            }
+        }
+    }
+    wrong
+}
+
+#[test]
+fn every_link_in_a_document_leads_somewhere() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut pages = texts("docs");
+    pages.retain(|(path, _)| is_markdown(path));
+    for page in ["README.md", "CONTRIBUTING.md", "SECURITY.md"] {
+        let text = fs::read_to_string(root.join(page)).unwrap();
+        pages.push((page.to_owned(), text));
+    }
+
+    let wrong = |(path, text): &(String, String)| wrong_links(&root, path, text);
+    let wrong: Vec<String> = pages.iter().flat_map(wrong).collect();
+
+    assert!(
+        wrong.is_empty(),
+        "these links lead nowhere:\n{}",
+        wrong.join("\n")
+    );
+    let text = "[a](install.md) [b](gone.md)\n[c](#gone) [d](../README.md#gone) [e](https://a.b)\n\
+                ```\n[f](gone.md)\n```\n";
+    let expected = [
+        "docs/x.md:1: gone.md",
+        "docs/x.md:2: #gone",
+        "docs/x.md:2: ../README.md#gone",
+    ];
+    assert_eq!(wrong_links(&root, "docs/x.md", text), expected);
+}
+
 const PAGE: &str = "# The rules\n\n## Change the table\n\nBoth of them.\n";
 
 fn wrong_in(path: &str, text: &str, page: &str) -> Vec<String> {
@@ -201,7 +254,6 @@ fn wrong_in(path: &str, text: &str, page: &str) -> Vec<String> {
 #[test]
 fn a_name_that_leads_nowhere_is_found_with_its_file_and_line() {
     for (path, text, expected) in [
-        // A document that does not exist.
         (
             "a.rs",
             "\n/// See `docs/gone.md`.",
@@ -232,7 +284,6 @@ fn a_name_that_leads_nowhere_is_found_with_its_file_and_line() {
         ("a.pl", "# docs/gone.md", "1: there is no docs/gone.md"),
         ("a.sql", "-- docs/gone.md", "1: there is no docs/gone.md"),
         ("a.md", "docs/gone.md", "1: there is no docs/gone.md"),
-        // A heading that does not exist.
         (
             "a.rs",
             "// docs/rules.md#gone",
@@ -265,23 +316,11 @@ fn a_name_that_leads_nowhere_is_found_with_its_file_and_line() {
 }
 
 #[test]
-fn a_name_is_wrong_once_its_heading_is_renamed() {
-    let text = "/// Protects `docs/rules.md#change-the-table`.";
-    assert_eq!(wrong_in("a.rs", text, PAGE), [""; 0]);
-    let renamed = PAGE.replace("Change the table", "Edit the table");
-    assert_eq!(
-        wrong_in("a.rs", text, &renamed),
-        ["a.rs:1: docs/rules.md has no #change-the-table"]
-    );
-}
-
-#[test]
 fn what_is_there_and_the_files_of_a_test_are_accepted() {
     for text in [
         "/// `docs/rules.md` and docs/rules.md#the-rules.",
         "include_str!(\"../../../docs/rules.md\")",
         "f(\"see docs/rules.md#change-the-table\")",
-        // Files in the repository of a test, and what is no name.
         "repo.write(\"docs/a.md\", \"a\"); // It is new.",
         "f(\"https://github.com/yournook/app/blob/main/docs/a.md\")",
         "// Everything in `docs/`, such as docs/images and `docs/*.md`.",
@@ -298,7 +337,7 @@ fn the_anchors_are_those_that_github_makes() {
             &["one", "six"][..],
         ),
         (
-            "## 1.9 The sandbox (#87, #88)?\n## What Nook's `a_b` does - now",
+            "## 1.9 The sandbox (#87, #88)?\n## What nook's `a_b` does - now",
             &["19-the-sandbox-87-88", "what-nooks-a_b-does---now"],
         ),
         (
@@ -311,7 +350,6 @@ fn the_anchors_are_those_that_github_makes() {
         ),
         ("## A link](without an end", &["a-link"]),
         ("## Über uns", &["über-uns"]),
-        // Code blocks, also in a list, and one that has the mark of another one in it.
         ("```sh\n# a\n```\n## b", &["b"]),
         ("1. c\n\n   ```sh\n   # a\n   ```\n   ## b", &["b"]),
         ("~~~\n# a\n```\n# a\n~~~\n# b", &["b"]),

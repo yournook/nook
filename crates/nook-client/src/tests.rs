@@ -62,7 +62,11 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
     ] {
         let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
         let refusal = Response::error(ErrorCode::RequestFailed, "`nook project start`");
-        let mut line = serde_json::to_vec(&refusal).unwrap();
+        let followed = Response::Followed {
+            project: "app".parse().unwrap(),
+            news: Box::new(refusal),
+        };
+        let mut line = serde_json::to_vec(&followed).unwrap();
         line.push(b'\n');
         daemon.write_all(&line).unwrap();
         let connection = Connection {
@@ -72,9 +76,12 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
             version: String::new(),
         };
 
-        let mut subscription = connection.watch_usage().unwrap();
+        let (mut subscription, _following) = connection.follow_projects().unwrap();
 
-        let Response::Error { message, .. } = subscription.next().unwrap() else {
+        let Response::Followed { news, .. } = subscription.next().unwrap() else {
+            panic!("it is about the project");
+        };
+        let Response::Error { message, .. } = *news else {
             panic!("it is the refusal");
         };
         assert_eq!(message, expected);
@@ -86,13 +93,13 @@ fn a_message_of_a_subscription_names_the_commands_for_the_other_machine() {
 fn a_daemon_that_is_not_ready_in_time_is_told_from_none() {
     let home = nook_test_support::TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    std::fs::create_dir_all(nook.root()).unwrap();
     let socket = nook.socket().display().to_string();
     let none = format!("the daemon did not answer on {socket} within 10 seconds: it failed");
     assert_eq!(no_daemon_yet(&nook, ": it failed"), none);
 
-    let lock = nook_core::lock::ProjectLock::try_acquire(&nook.root().join("daemon.lock"));
-    let _held = lock.unwrap().expect("nobody else has it");
+    let held = std::fs::File::create(nook.daemon_lock()).unwrap();
+    held.lock().unwrap();
 
     let log = nook.daemon_log().display().to_string();
     let starts = format!(
@@ -114,7 +121,7 @@ fn a_daemon_that_is_not_ready_in_time_is_told_from_none() {
 fn a_daemon_that_answers_with_nonsense_is_not_one_that_still_starts() {
     let home = nook_test_support::TempHome::new();
     let nook = NookDir::new(home.nook_dir());
-    nook.create().unwrap();
+    std::fs::create_dir_all(nook.root()).unwrap();
     let socket = std::os::unix::net::UnixListener::bind(nook.socket()).unwrap();
     let daemon = std::thread::spawn(move || {
         let (mut client, _) = socket.accept().unwrap();

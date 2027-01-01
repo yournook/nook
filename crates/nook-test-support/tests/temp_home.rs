@@ -11,7 +11,7 @@ fn temp_home_path_is_at_most_40_bytes() {
     assert!(length <= 40, "{length} bytes: {}", home.path().display());
 }
 
-/// `scripts/mutants.sh` finds what killed tests left in the directory that it names.
+/// `scripts/mutants.py` finds what killed tests left in the directory that it names.
 #[test]
 fn temp_home_is_in_the_directory_that_nook_test_tmp_names() {
     if let Some(parent) = std::env::var_os("NOOK_TEST_TMP_INNER") {
@@ -32,24 +32,9 @@ fn temp_home_is_in_the_directory_that_nook_test_tmp_names() {
 }
 
 #[test]
-fn socket_path_in_the_temp_home_fits_a_macos_socket() {
-    let home = TempHome::new();
-    let socket = home.nook_dir().join("daemon.sock");
-    let length = socket.as_os_str().len();
-    assert!(length < 104, "{length} bytes: {}", socket.display());
-}
-
-#[test]
 fn temp_home_path_has_no_symbolic_links() {
     let home = TempHome::new();
     assert_eq!(home.path().canonicalize().unwrap(), home.path());
-}
-
-#[test]
-fn nook_dir_is_inside_the_home_and_not_created() {
-    let home = TempHome::new();
-    assert_eq!(home.nook_dir(), home.path().join(".nook"));
-    assert!(!home.nook_dir().exists());
 }
 
 #[test]

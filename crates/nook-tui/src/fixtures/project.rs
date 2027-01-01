@@ -1,25 +1,22 @@
-//! Apps with several projects or none, and the dialogs about a project.
-
 use std::path::PathBuf;
 
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::subscription::Slots;
-use nook_core::task::{Task, TaskState};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::subscription::Slots;
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::app::{App, Update};
+use crate::machine::MachineId;
 use crate::space::Spaces;
 use crate::theme::{Depth, Scheme, Theme};
 
-/// An app that follows several projects, `(name, label, tasks)` for each, in this
-/// order, with the first one shown. Each has its tasks as after a snapshot, and the
-/// [worktrees](eight_worktrees) of the pictures.
+/// `(name, label, tasks)` for each project, with the first one shown.
 pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)]) -> App {
-    let mut spaces = Spaces::new();
+    let mut spaces = Spaces::new(MachineId::FIRST);
     for (name, label, _) in projects {
-        spaces.insert(&project(name), (*label).to_owned());
+        spaces.insert(MachineId::FIRST, &project(name), (*label).to_owned());
     }
-    let mut app = App::new(spaces, Theme::new(scheme, Depth::Exact));
+    let mut app = App::new(spaces, machines(), Theme::new(scheme, Depth::Exact));
     for (number, (_, _, tasks)) in (1..).zip(projects) {
         let tasks = tasks.clone();
         app.daemon(
@@ -31,21 +28,17 @@ pub(crate) fn projects_app(scheme: Scheme, projects: &[(&str, &str, Vec<Task>)])
             used: 0,
         };
         app.daemon(number, Update::Message(Response::Slots(slots)));
-        let disk = Response::WorktreesDisk(eight_worktrees());
-        app.daemon(number, Update::Message(disk));
     }
     app
 }
 
-/// An app without a project.
 pub(crate) fn no_project(scheme: Scheme) -> App {
-    let spaces = Spaces::new();
-    App::new(spaces, Theme::new(scheme, Depth::Exact))
+    let spaces = Spaces::new(MachineId::FIRST);
+    App::new(spaces, machines(), Theme::new(scheme, Depth::Exact))
 }
 
-/// The projects of the pictures in `docs/terminal-ui-design.md`. `app` is shown.
-/// A task of `api` began to need the user while the board of `app` was open, so
-/// `api` has a mark.
+/// The projects of the pictures in `docs/terminal-ui-design.md`. A task of `api` began to need the
+/// user while the board of `app` was open, so `api` has a mark.
 pub(crate) fn four_projects(scheme: Scheme) -> App {
     let api = vec![
         task(1, TaskState::NeedsReview, "the task changed nothing", 600),
@@ -70,11 +63,8 @@ pub(crate) fn four_projects(scheme: Scheme) -> App {
     app
 }
 
-/// The home directory of the person in the tests of the dialogs about a project.
 pub(crate) const HOME: &str = "/home/dev";
 
-/// The Git repositories that the dialog that adds a project finds, in the order
-/// of the design.
 pub(crate) fn repositories() -> Vec<PathBuf> {
     let folders = [
         "shop/api",
@@ -89,16 +79,14 @@ pub(crate) fn repositories() -> Vec<PathBuf> {
         .to_vec()
 }
 
-/// The projects of the design, as a person who manages them has them: the home
-/// directory is known, so that paths are shown with `~`.
+/// The home directory is known, so that paths are shown with `~`.
 pub(crate) fn managing(scheme: Scheme) -> App {
     let mut app = four_projects(scheme);
-    app.home = Some(PathBuf::from(HOME));
+    app.here().home = Some(PathBuf::from(HOME));
     app
 }
 
-/// `count` projects with a task or two each, of which the `shown`th is shown. The
-/// third has a label in Japanese and the fifth one that is too long.
+/// The third project has a label in Japanese and the fifth one that is too long.
 pub(crate) fn many_projects(scheme: Scheme, count: usize, shown: usize) -> App {
     let names: Vec<String> = (1..=count)
         .map(|number| format!("project-{number}"))

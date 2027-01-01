@@ -1,66 +1,54 @@
 //! A field that the user types text in, in any language.
 //!
-//! The cursor and every edit go by grapheme cluster, which is what a person
-//! takes for one character: a letter of Thai with its vowel signs or a family
-//! emoji is one step, although it is several code points.
+//! The cursor and every edit go by grapheme cluster, which is what a person takes for one
+//! character: a letter of Thai with its vowel signs is one step, although it is several code
+//! points.
 
 use std::ops::Range;
 
-use nook_core::text::plain;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
-use unicode_segmentation::UnicodeSegmentation;
+use nook_protocol::text::plain;
 
 use crate::canvas::Canvas;
 use crate::text::{break_between_words, width};
 use crate::theme::{Hue, Theme};
 
-/// What a tab looks like in a field.
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
+use unicode_segmentation::UnicodeSegmentation;
+
 const TAB: &str = "    ";
 
-/// How much text a field takes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    /// One line. A line break in pasted text becomes a space.
     Line,
-    /// Any number of lines.
     Lines,
 }
 
-/// What a key means for the one who opened the field.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Typed {
-    /// The user goes on typing.
     Editing,
-    /// The text is complete.
     Send,
-    /// The user does not want the field.
     Close,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Field {
-    /// It has no control character but `\n` and `\t`, and neither in a field of
-    /// one line.
+    /// Has no control character but `\n` and `\t`, and neither in a field of one line.
     text: String,
-    /// The byte of `text` before which the next typed text goes. The code points
-    /// of a cluster come one by one, and the first ones can join what follows,
-    /// so after typing it can be inside a cluster. [`Field::cursor`] never is.
+    /// In bytes, where the next typed text goes. The code points of a cluster come one by one, and
+    /// the first ones can join what follows, so after typing it can be inside a cluster.
+    /// [`Field::cursor`] never is.
     at: usize,
     kind: Kind,
-    /// How many columns the rows had when the field was last drawn.
     columns: usize,
-    /// The first row that was shown.
     first: usize,
 }
 
 impl Field {
-    /// An empty field for one line.
     pub(crate) fn line() -> Self {
         Self::new(Kind::Line)
     }
 
-    /// An empty field for several lines.
     pub(crate) fn lines() -> Self {
         Self::new(Kind::Lines)
     }
@@ -79,7 +67,12 @@ impl Field {
         &self.text
     }
 
-    /// Does what a key asks for. Only `enter` alone sends.
+    pub(crate) fn with(mut self, text: &str) -> Self {
+        self.insert(text);
+        self
+    }
+
+    /// Only `enter` alone sends.
     pub(crate) fn key(&mut self, key: KeyEvent) -> Typed {
         let control = key.modifiers == KeyModifiers::CONTROL;
         let alt = key.modifiers == KeyModifiers::ALT;
@@ -123,8 +116,7 @@ impl Field {
         Typed::Editing
     }
 
-    /// Puts text in at the cursor, without what could control a terminal. It
-    /// never sends, whatever the text is.
+    /// Leaves out what could control a terminal. It never sends, whatever the text is.
     pub(crate) fn insert(&mut self, raw: &str) {
         let mut text = plain(raw);
         if self.kind == Kind::Line {
@@ -134,7 +126,7 @@ impl Field {
         self.at += text.len();
     }
 
-    /// Puts text in at the end, like [`Field::insert`], and leaves the cursor where it is.
+    /// Leaves the cursor where it is.
     pub(crate) fn append(&mut self, raw: &str) {
         let at = std::mem::replace(&mut self.at, self.text.len());
         self.insert(raw);
@@ -154,13 +146,11 @@ impl Field {
         self.at = self.boundary_from(start);
     }
 
-    /// Where the cursor is shown and moves from: between two clusters, or at an
-    /// end.
+    /// Where the cursor is shown and moves from. It is never inside a cluster.
     fn cursor(&self) -> usize {
         self.boundary_from(self.at)
     }
 
-    /// The first boundary of a cluster that is not before `at`.
     fn boundary_from(&self, at: usize) -> usize {
         self.text
             .grapheme_indices(true)
@@ -183,9 +173,8 @@ impl Field {
             .map_or(from, |cluster| from + cluster.len())
     }
 
-    /// The start of the word before `from`. The spaces between belong to
-    /// it. A word is what Unicode takes for one, which in a language without
-    /// spaces can be a single character.
+    /// The spaces after the word belong to it. A word is what Unicode takes for one, which in a
+    /// language without spaces can be a single character.
     fn word_before(&self, from: usize) -> usize {
         let start = self.text[..from]
             .split_word_bound_indices()
@@ -200,7 +189,6 @@ impl Field {
             .unwrap_or(0)
     }
 
-    /// The end of the word after `from`.
     fn word_after(&self, from: usize) -> usize {
         let end = self.text[from..]
             .split_word_bound_indices()
@@ -219,7 +207,7 @@ impl Field {
             .map_or(self.text.len(), |index| from + index)
     }
 
-    /// Moves the cursor one row up or down, as the rows were last drawn.
+    /// Goes by the rows as they were last drawn.
     fn vertically(&mut self, down: bool) {
         if self.kind == Kind::Line {
             return;
@@ -246,8 +234,7 @@ impl Field {
         self.at = at;
     }
 
-    /// The parts of the text that are each on one row of `columns` columns. They are
-    /// broken between words, and the spaces at a break hang after their row.
+    /// The rows are broken between words, and the spaces at a break hang after their row.
     fn rows(&self, columns: usize) -> Vec<Range<usize>> {
         let mut rows = Vec::new();
         let mut start = 0;
@@ -269,10 +256,9 @@ impl Field {
         rows
     }
 
-    /// The rows, and the row and the column of the cursor. After a full row it is where
-    /// the next one begins, because the next character goes there. If the line ends with
-    /// the full row, an empty one follows for the cursor. A field of one line has no row
-    /// below, so its cursor stays at the end.
+    /// The rows, and the row and the column of the cursor. After a full row it is where the next
+    /// one begins, because the next character goes there, also if that needs an empty row. A field
+    /// of one line has no row below, so its cursor stays at the end.
     fn layout(&self, columns: usize) -> (Vec<Range<usize>>, (usize, usize)) {
         let mut rows = self.rows(columns);
         let cursor = self.cursor();
@@ -291,14 +277,12 @@ impl Field {
         (rows, (row + 1, 0))
     }
 
-    /// How many rows [`Field::draw`] needs to show everything in an area of this width.
     pub(crate) fn height(&self, width: u16) -> usize {
         self.layout(columns_in(width)).0.len()
     }
 
-    /// Draws the field into `area`, scrolled to the cursor, and returns where
-    /// the cursor belongs. A field of one line that is too long for its row shows
-    /// the part that the cursor is in.
+    /// Returns where the cursor belongs. A field that is too large for `area` shows the part that
+    /// the cursor is in.
     pub(crate) fn draw(
         &mut self,
         canvas: &mut Canvas<'_>,
@@ -332,14 +316,12 @@ impl Field {
     }
 }
 
-/// How many columns of an area of this width have text. The last one is for the cursor
-/// after a full row in a field of one line.
+/// The last column is for the cursor after a full row in a field of one line.
 fn columns_in(width: u16) -> usize {
     usize::from(width.saturating_sub(1)).max(1)
 }
 
-/// How a part of the text is drawn. A character that changes the direction of
-/// the text is made visible, as everywhere.
+/// A character that changes the direction of the text is made visible, as everywhere.
 fn shown(text: &str) -> String {
     nook_client::text::lines(&text.replace('\t', TAB))
 }

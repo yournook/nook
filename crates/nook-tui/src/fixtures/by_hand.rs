@@ -1,11 +1,7 @@
-//! The commits that a person added to the branch of a task, on the card, in the details, and in the
-//! dialog that takes them over.
-
-use nook_core::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
-use nook_core::config::OnFail;
-use nook_core::protocol::Request;
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::by_hand::{ByHand, CommitBy, CommitLine, NewCommit, WorktreeNow};
+use nook_protocol::config::OnFail;
+use nook_protocol::protocol::Request;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::action::Action;
@@ -17,6 +13,7 @@ use crate::reader::Results;
 use crate::theme::Scheme;
 
 use CommitBy::{Agent, Person, Unknown};
+use ratatui::crossterm::event::{Event, KeyCode};
 
 const SUBJECTS: [&str; 6] = [
     "Keep the limit of the user",
@@ -35,7 +32,7 @@ fn line(number: usize) -> CommitLine {
     }
 }
 
-/// New commits by these, on a branch that does not have `lost` others anymore.
+/// The branch does not have `lost` other commits anymore.
 fn found(by: &[CommitBy], lost: usize) -> ByHand {
     let commits = by.iter().enumerate();
     ByHand {
@@ -53,7 +50,6 @@ fn found(by: &[CommitBy], lost: usize) -> ByHand {
     }
 }
 
-/// `overview` with that on its branch.
 fn with(overview: Task, found: ByHand) -> Task {
     Task {
         by_hand: Some(Box::new(found)),
@@ -65,7 +61,7 @@ pub(crate) fn with_new_commits(overview: Task) -> Task {
     with(overview, found(&[Person], 0))
 }
 
-/// A task that was stopped while a gate ran, as in the report.
+/// It was stopped while a gate ran.
 fn stopped() -> Task {
     Task {
         previous_state: Some(TaskState::Verifying),
@@ -78,8 +74,6 @@ fn stopped() -> Task {
     }
 }
 
-/// What is known about `overview`, whose run took over a commit before, with a file that is not
-/// committed if `is_dirty`.
 fn known(overview: &Task, is_dirty: bool) -> Results {
     let files = [("src/limit.rs", Some((12, 5)))];
     let messages = ["Add the limit", "Correct the limit"];
@@ -99,7 +93,6 @@ fn known(overview: &Task, is_dirty: bool) -> Results {
     results
 }
 
-/// The dialog of `c` about `overview`.
 fn dialog(scheme: Scheme, size: (u16, u16), overview: Task, is_dirty: bool) -> App {
     let results = known(&overview, is_dirty);
     let mut app = app(scheme, vec![overview]);
@@ -156,7 +149,7 @@ pub(crate) fn by_hand_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn new_commits_are_on_the_card_in_the_details_and_in_the_dialog() {
-    crate::golden::golden_screens(&crate::golden::TWO, by_hand_screens);
+    crate::golden::golden_screens(by_hand_screens);
 }
 
 const SIZE: (u16, u16) = (120, 34);
@@ -165,7 +158,6 @@ fn screen(app: &mut App) -> String {
     text(&render(app, SIZE.0, SIZE.1))
 }
 
-/// The commit that the last request says that the user saw, if one was sent.
 fn sent(app: &mut App) -> Option<String> {
     let (_, asked) = answers::asked(app.asks.pop()?);
     let Asked::Do(_, _, request) = asked else {
@@ -224,12 +216,11 @@ fn commits_of_which_nook_cannot_tell_who_made_them_are_named_so_and_need_one_ent
     let unknown = with(stopped(), found(&[Unknown], 0));
     let mut app = dialog(Scheme::Plain, SIZE, unknown, false);
     app.asks.clear();
-    assert!(screen(&mut app).contains("Nook cannot tell by whom:"));
+    assert!(screen(&mut app).contains("nook cannot tell by whom:"));
     enter(&mut app);
     assert!(sent(&mut app).is_some());
 }
 
-/// Whether `c` is offered for `overview`, and what it opens.
 fn of_c(overview: &Task) -> (bool, Option<Action>) {
     let offered = Action::offered(overview).contains(&Action::Recheck);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -245,19 +236,13 @@ fn of_c(overview: &Task) -> (bool, Option<Action>) {
 #[test]
 fn a_task_that_passed_or_was_rejected_is_checked_again_only_with_new_commits() {
     let passed = task(12, TaskState::Passed, "every check passed", 60);
-    let with_checks = with_status(12, cut_off_on_github(1), 60);
     let mut rejected = task(12, TaskState::Failed, "wrong", 60);
     rejected.previous_state = Some(TaskState::NeedsReview);
     assert!(rejected.rejection().is_some());
-    for (overview, before) in [
-        (passed, None),
-        (with_checks, Some(Action::RerunCi)),
-        (rejected, None),
-    ] {
-        assert_eq!(of_c(&overview), (false, before));
+    for overview in [passed, rejected] {
+        assert_eq!(of_c(&overview), (false, None));
         let new = with(overview, found(&[Person], 0));
         assert_eq!(of_c(&new), (true, Some(Action::Recheck)));
-        assert!(!Action::offered(&new).contains(&Action::RerunCi));
     }
 }
 
@@ -309,13 +294,13 @@ fn a_commit_of_the_base_branch_is_not_said_to_be_by_the_agent() {
         give_results(&mut app, results);
         screen(&mut app)
     };
-    let others = "not by hand";
+    let others = "Not by hand";
     let [marked, of_all] = [details(true, true), details(true, false)];
-    assert!(marked.contains(others) && marked.contains("by you"));
+    assert!(marked.contains(others) && marked.contains("By you"));
     assert_eq!(of_all.matches(others).count(), 2, "{of_all}");
     let [own, nothing] = [details(false, true), details(false, false)];
-    assert!(own.contains("by the agent") && !own.contains(others));
-    assert!(!nothing.contains("by the agent"), "{nothing}");
+    assert!(own.contains("By the agent") && !own.contains(others));
+    assert!(!nothing.contains("By the agent"), "{nothing}");
 }
 
 #[test]
@@ -329,7 +314,7 @@ fn a_task_that_starts_by_itself_all_the_same_says_that_and_that_there_are_commit
     give_results(&mut app, known(&overview, false));
     let details = screen(&mut app);
     assert!(details.contains("1 newer commit"), "{details}");
-    assert!(details.contains("next: the agent, by itself"), "{details}");
+    assert!(details.contains("Next: the agent, by itself"), "{details}");
     assert!(
         !details.contains("runs the gates on the new commits"),
         "{details}"
@@ -394,9 +379,9 @@ fn a_new_commit_and_the_worktree_have_a_heading_over_their_text() {
         press_keys(&mut app, "k");
     }
     for heading in [
-        "the worktree when you opened this",
-        "commit 1f3c5a7 ",
-        "commit 0f3c5a7 ",
+        "The worktree when you opened this",
+        "Commit 1f3c5a7 ",
+        "Commit 0f3c5a7 ",
     ] {
         let is_there = shown.iter().any(|screen| screen.contains(heading));
         assert!(is_there, "{heading}: {}", shown.join("\n"));

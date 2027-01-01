@@ -1,5 +1,3 @@
-//! Drawing the help.
-
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
@@ -12,28 +10,22 @@ use crate::text::wrap_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
-/// How large the help is on a screen with room for it. With long keys it can be higher.
+/// On a screen with room for it. With long keys it can be higher.
 const SIZE: (u16, u16) = (100, 22);
 
-/// How wide the list of the topics is, with the border at its left.
 const LIST_WIDTH: u16 = 25;
 
-/// The columns of the help that are not for its text: the list, the border at the right, and what
-/// is empty beside the text.
+/// The list, the border at the right, and what is empty beside the text.
 const BESIDE_TEXT: u16 = LIST_WIDTH + 4;
 
-/// The rows of the help that are not for its text or its link: the border, the row of buttons, and
-/// the three empty ones.
+/// The border, the row of buttons, and the three empty ones.
 const AROUND_TEXT: usize = 6;
 
-/// Where the text of a row begins, after its term.
 const TEXT_AT: u16 = 12;
 
-/// The rows on the screen that the help leaves free: the first one, the one for a
-/// message, and the last one.
+/// The first one, the one for a message, and the last one.
 const FREE_ROWS: u16 = 3;
 
-/// Draws the help in the middle of `screen`, if it is open.
 pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let Some(topic) = app.help else {
         return;
@@ -49,7 +41,7 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let height = wanted.min(screen.height.saturating_sub(FREE_ROWS));
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    let mut inside = ui.dialog(screen, frame, ("help", Hue::Blue));
+    let mut inside = ui.dialog(screen, frame, ("Help", Hue::Blue));
     let mut rule = inside;
     rule.take_left(LIST_WIDTH - 1);
     for row in rule.rows() {
@@ -58,11 +50,11 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
 
     let mut foot = inside.take_bottom(1).inset();
     let all = [
-        Button::new(KeyCode::Enter, "enter", "read more").filled(Hue::Blue),
-        Button::new(KeyCode::Esc, "esc", "close"),
+        Button::new(KeyCode::Enter, "enter", "Read more").filled(Hue::Blue),
+        Button::new(KeyCode::Esc, "esc", "Close"),
     ];
     let used = ui.buttons(foot, &all);
-    let hint = "j k  topic";
+    let hint = "j k  Topic";
     if used + columns(hint) < foot.width {
         foot.take_left(used + 1);
         ui.put(foot, hint, theme.fg(Hue::Dim));
@@ -73,7 +65,6 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     topics(&mut ui, inside.take_left(LIST_WIDTH - 2), topic);
     inside.take_left(3);
     inside.take_right(1);
-    // The link is above the buttons, and an empty row is around it.
     inside.take_bottom(1);
     let link = inside.take_bottom(u16::try_from(url.len()).unwrap_or(0));
     ui.page_link(link, &url);
@@ -84,12 +75,11 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
         ui.canvas.put(text_at, row.y, text, theme.fg(Hue::Text));
     }
     if meanings.len() > usize::from(inside.height) {
-        ui.hint(frame, "a larger window shows more");
+        ui.hint(frame, "A larger window shows more");
     }
 }
 
-/// `url`, which is ASCII, in rows of `room` columns. The first one ends before a part of
-/// the address, if the rest then fits.
+/// The `url` is ASCII. The first row ends before a part of the address, if the rest then fits.
 fn in_two(url: &str, room: usize) -> Vec<&str> {
     let Some(first) = url.get(..=room) else {
         return vec![url];
@@ -99,7 +89,6 @@ fn in_two(url: &str, room: usize) -> Vec<&str> {
     vec![first, rest]
 }
 
-/// The topics, with the one that is shown marked.
 fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
     for (topic, row) in Topic::ALL.into_iter().zip(area.rows()) {
         ui.row_ground(row, topic == shown);
@@ -113,8 +102,7 @@ fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
     }
 }
 
-/// What the words, the marks, and the keys of `topic` mean, in rows whose text has `room` columns.
-/// Each row has the term with its color, or none, and the text.
+/// Each row has the term with its color, or none, and the text, which has `room` columns.
 fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> {
     let keys = &app.keys();
     let mut rows = Vec::new();
@@ -128,7 +116,7 @@ fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> 
             if columns(&term) >= TEXT_AT {
                 rows.push((std::mem::take(&mut term), meaning.hue, String::new()));
             }
-            let text = app.machine.commands_in(&fill(keys, meaning.text));
+            let text = app.machine().commands_in(&fill(keys, meaning.text));
             for line in wrap_words(&text, room, SIZE.1.into()) {
                 rows.push((std::mem::take(&mut term), meaning.hue, line));
             }

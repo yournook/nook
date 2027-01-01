@@ -1,7 +1,5 @@
-//! Python projects, and what Django and `FastAPI` need on top.
-//!
-//! The command of a gate is fixed text, so each way to install packages has gates of its own,
-//! as in `javascript.rs`.
+//! The command of a gate is fixed text, so each way to install packages has gates of its own, as in
+//! `javascript.rs`.
 
 use std::path::{Path, PathBuf};
 
@@ -306,19 +304,17 @@ pytest-django adds the value of TOX_PARALLEL_ENV to the name of the test databas
 task has its own.";
 
 const SHARED: &str = "\
-The project has a driver for a database server, and Nook does not know how to give the tests
+The project has a driver for a database server, and nook does not know how to give the tests
 of each task a database of their own there. Those of two tasks would disturb each other. If
 you put $NOOK_TASK_ID into the name of the database, or if the tests need no server, you can
 delete this line.";
 
-/// What installs the packages of a project and runs its programs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Manager {
     Uv,
     Poetry,
     Pdm,
     Pipenv,
-    /// pip, in an environment in `.venv`.
     Pip,
 }
 
@@ -330,8 +326,7 @@ const LOCK_FILES: [(&str, Manager); 4] = [
     ("Pipfile.lock", Pipenv),
 ];
 
-/// The files with requirements for development, see [`requirements`]. The first one that
-/// exists counts, and it usually includes what the project needs to run.
+/// The first one that exists counts, and it usually includes what the project needs to run.
 const DEVELOPMENT: [&str; 8] = [
     "requirements/local.txt",
     "requirements/dev.txt",
@@ -358,7 +353,6 @@ const DRIVERS: [&str; 11] = [
     "pymysql",
 ];
 
-/// Those of the drivers that talk to PostgreSQL.
 const POSTGRES: [&str; 5] = [
     "asyncpg",
     "pg8000",
@@ -373,7 +367,6 @@ const URL_READERS: [&str; 2] = ["dj-database-url", "django-environ"];
 /// Packages with which the tests start a server of their own.
 const OWN_SERVERS: [&str; 2] = ["pytest-postgresql", "testcontainers"];
 
-// Where a `pyproject.toml` names packages.
 const DEPENDENCIES: &[&str] = &["project", "dependencies"];
 const EXTRAS: &[&str] = &["project", "optional-dependencies"];
 const GROUPS: &[&str] = &["dependency-groups"];
@@ -457,7 +450,7 @@ impl Packages {
         self.names.iter().any(|it| it == name)
     }
 
-    /// Whether they have pytest or an extension, which brings it.
+    /// An extension of pytest brings it.
     fn have_pytest(&self) -> bool {
         self.names.iter().any(|name| is_pytest(name))
     }
@@ -494,7 +487,6 @@ fn manager(dir: &Path) -> Option<Manager> {
     }
 }
 
-/// Whether `manager` installs the packages of the project, and they are as `are` says.
 fn installs(dir: &Path, manager: Manager, are: impl Fn(&Packages) -> bool) -> bool {
     self::manager(dir) == Some(manager) && are(&Packages::of(dir, manager))
 }
@@ -505,8 +497,8 @@ fn development_file(dir: &Path) -> Option<&'static str> {
         .find(|file| dir.join(file).is_file())
 }
 
-/// Whether pip installs `requirements.txt` by name. A file for development that includes no
-/// other one has only what it adds, so it does not stand in for this one.
+/// A file for development that includes no other one has only what it adds, so it does not stand in
+/// for `requirements.txt`.
 fn installs_the_base_file(dir: &Path) -> bool {
     let includes_one = |file| {
         let text = std::fs::read_to_string(dir.join(file)).unwrap_or_default();
@@ -525,8 +517,7 @@ fn included(line: &str) -> Option<&str> {
     rest.split_whitespace().next()
 }
 
-/// Adds the names of the packages in `file` and in those that it includes to `names`. `read`
-/// has the files that are done, because two can include each other.
+/// The files that are done are in `read`, because two can include each other.
 fn requirements(file: &Path, read: &mut Vec<PathBuf>, names: &mut Vec<String>) {
     if read.iter().any(|done| done == file) {
         return;
@@ -542,12 +533,10 @@ fn requirements(file: &Path, read: &mut Vec<PathBuf>, names: &mut Vec<String>) {
     }
 }
 
-/// Whether the project uses pytest: it has it, or it has settings for it.
 fn runs_pytest(dir: &Path, manager: Manager) -> bool {
     Packages::of(dir, manager).have_pytest() || has_pytest_settings(dir)
 }
 
-/// The packages of a project whose tests talk to a database server that they do not start.
 fn tested_on_a_server(dir: &Path) -> Option<Packages> {
     let manager = manager(dir)?;
     let packages = Packages::of(dir, manager);
@@ -568,7 +557,6 @@ fn has_pytest_settings(dir: &Path) -> bool {
         || at(&pyproject(dir), &["tool"]).get("pytest").is_some()
 }
 
-/// Whether the settings of the project read `DATABASE_URL`.
 fn reads_url(dir: &Path, packages: &Packages) -> bool {
     if URL_READERS.iter().any(|name| packages.has(name)) {
         return true;
@@ -582,7 +570,6 @@ fn reads_url(dir: &Path, packages: &Packages) -> bool {
     top.into_iter().chain(below).any(|path| mentions_url(&path))
 }
 
-/// Whether the Python file `path`, or one in the directory `path`, names `DATABASE_URL`.
 fn mentions_url(path: &Path) -> bool {
     if path.is_dir() {
         let files = std::fs::read_dir(path).into_iter().flatten().flatten();
@@ -594,8 +581,8 @@ fn mentions_url(path: &Path) -> bool {
         && std::fs::read_to_string(path).is_ok_and(|text| text.contains("DATABASE_URL"))
 }
 
-/// Whether pip installs the project itself. One with a `requirements.txt` can have a
-/// `pyproject.toml` only for the settings of its programs.
+/// A project with a `requirements.txt` can have a `pyproject.toml` only for the settings of its
+/// programs.
 fn is_installed_by_pip(dir: &Path) -> bool {
     let pyproject = pyproject(dir);
     let is_package = pyproject.contains_key("build-system")
@@ -618,7 +605,7 @@ fn has_manage_py(dir: &Path) -> bool {
     dir.join("manage.py").is_file()
 }
 
-/// Whether the settings of mypy say which files it checks. An argument would replace them.
+/// An argument would replace the files that the settings of mypy name.
 fn mypy_knows_its_files(dir: &Path) -> bool {
     const FILES: [&str; 3] = ["files", "packages", "modules"];
     let settings = at(&pyproject(dir), &["tool", "mypy"]);
@@ -634,7 +621,6 @@ fn mypy_knows_its_files(dir: &Path) -> bool {
     in_an_ini || FILES.iter().any(|key| settings.get(key).is_some())
 }
 
-/// The `pyproject.toml`, or an empty table if it is missing or no TOML.
 fn pyproject(dir: &Path) -> Table {
     table(&dir.join("pyproject.toml"))
 }
@@ -644,20 +630,18 @@ fn table(file: &Path) -> Table {
     text.parse().unwrap_or_default()
 }
 
-/// What is at `path` in `table`, or an empty table if nothing is.
 fn at(table: &Table, path: &[&str]) -> Value {
     let start = Value::Table(table.clone());
     let found = path.iter().try_fold(&start, |value, key| value.get(key));
     found.cloned().unwrap_or_else(|| Value::Table(Table::new()))
 }
 
-/// The keys of a table and what they stand for.
 fn entries(table: Option<&Value>) -> Vec<(&String, &Value)> {
     let table = table.and_then(Value::as_table);
     table.into_iter().flatten().collect()
 }
 
-/// The names of the packages in a list of requirements, or in a table that has them as keys.
+/// A table of packages has the names as keys.
 fn names(packages: &Value) -> Vec<String> {
     match packages {
         Value::Array(list) => list.iter().filter_map(Value::as_str).map(name_of).collect(),

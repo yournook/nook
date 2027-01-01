@@ -1,25 +1,25 @@
 //! The line that says that there is a newer version, at most once a day.
 //!
-//! A command only reads the last answer. If that one is old, it starts a process that asks for
-//! the next one and that nobody waits for, so a later command tells it.
+//! A command only reads the last answer. If that is old, it starts a process that asks for the next
+//! one and that nobody waits for.
 
 use std::io::{self, IsTerminal as _, Write as _};
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
-use nook_core::config::home_settings;
-use nook_core::paths::NookDir;
-use nook_core::update::{Version, keep_answer, look};
+use nook_core::records::config::home_settings;
+use nook_core::system::paths::NookDir;
+use nook_core::system::update::{Version, keep_answer, look};
 use rustix::process::{getpgrp, getpid};
 
 use super::release::Source;
 use super::{is_from_homebrew, is_in_task, own_program};
 
-/// The environment variable that turns this off, if it is not empty.
+/// Turns this off, if it is not empty.
 const NO_UPDATE_CHECK: &str = "NOOK_NO_UPDATE_CHECK";
 
-/// Tells the user of a newer version after a command, if a person has typed that command.
+/// Only if a person has typed the command.
 pub fn show() {
     if is_wanted() {
         // What goes wrong here is not about the command, which has done its work.
@@ -71,7 +71,6 @@ fn look_and_tell() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Asks for the newest version, and keeps the answer for [`show`].
 pub fn ask(nook: &NookDir) -> anyhow::Result<()> {
     let newest = Source::from_environment()?.newest()?;
     Ok(keep_answer(nook, newest)?)

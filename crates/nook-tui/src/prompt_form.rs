@@ -1,29 +1,28 @@
 //! The dialog with what a person writes for a task that no agent works on yet.
 //!
-//! It changes what a task is asked that has not started, or adds to what a task is told when Nook
-//! starts it again by itself. It sends what the person saw, so that the daemon refuses the text if
-//! the task has gone on since. The text then stays in the dialog.
+//! It sends what the person saw, so that the daemon refuses the text if the task has gone on since.
+//! The text then stays in the dialog.
 
 use nook_client::clock::Now;
 use nook_client::text::{age, at};
-use nook_core::next_start::StartReason;
-use nook_core::project::ProjectName;
-use nook_core::prompt::{Expected, NewPrompt, PromptEdit};
-use nook_core::protocol::Request;
-use nook_core::status::TaskReport;
-use nook_core::task::{Task, TaskId};
-use nook_core::text::plain;
-use nook_core::ui_settings::Keys;
-use ratatui::style::Style;
+use nook_protocol::next_start::StartReason;
+use nook_protocol::project::ProjectName;
+use nook_protocol::prompt::{Expected, NewPrompt, PromptEdit};
+use nook_protocol::protocol::Request;
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::{Task, TaskId};
+use nook_protocol::text::plain;
 
 use crate::action::Action;
-use crate::form::{Form, what_it_waits_for};
+use crate::form::Form;
+use crate::form::said::what_it_waits_for;
 use crate::keys::fill;
-use crate::retry_stop::is_held;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
+use crate::ui_settings::Keys;
 
-/// What the dialog for `overview` sends as what the person saw, if there is one for it.
+use ratatui::style::Style;
+
 pub(crate) fn seen(overview: &Task) -> Option<Expected> {
     Some(match overview.prompt_edit()? {
         PromptEdit::Change => Expected::Unstarted(overview.prompt.clone()),
@@ -31,7 +30,6 @@ pub(crate) fn seen(overview: &Task) -> Option<Expected> {
     })
 }
 
-/// What is in the field when the dialog opens: the text to change, or nothing.
 pub(crate) fn first(overview: &Task) -> String {
     match seen(overview) {
         Some(Expected::Unstarted(Some(prompt))) => prompt,
@@ -39,47 +37,36 @@ pub(crate) fn first(overview: &Task) -> String {
     }
 }
 
-/// The word on its button.
 pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
     match edit {
-        Some(PromptEdit::Add) => "add",
-        Some(PromptEdit::Change) | None => "edit",
+        Some(PromptEdit::Add) => "Add",
+        Some(PromptEdit::Change) | None => "Edit",
     }
 }
 
-/// What it does, in the list of the keys.
 pub(crate) fn about(overview: &Task) -> &'static str {
     match overview.prompt_edit() {
-        Some(PromptEdit::Add) if overview.resumes_after_limit() => "add to what it is told",
-        Some(PromptEdit::Add) => "tell the next retry more",
-        Some(PromptEdit::Change) | None => "change what it is asked",
+        Some(PromptEdit::Add) if overview.resumes_after_limit() => "Add to what it is told",
+        Some(PromptEdit::Add) => "Tell the next retry more",
+        Some(PromptEdit::Change) | None => "Change what it is asked",
     }
 }
 
-/// Why there is no dialog for `overview`, and what the person can do instead.
 pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     let (id, state) = (overview.id, overview.state);
-    if overview.never_ran() {
-        format!("Task {id} has no agent that could be asked something.")
-    } else if state.is_pending() {
-        let by = if overview.is_queued_by_a_comment() {
-            "a comment on its pull request"
-        } else {
-            "you"
-        };
-        format!("Task {id} is {state} for the run that {by} asked for, so its text stays.")
+    if state.is_pending() {
+        format!("Task {id} is {state} for the run that you asked for, so its text stays.")
     } else if state.is_active() {
         format!("Task {id} has started already, so what it is asked stays.")
     } else if Action::Resume.is_possible(overview) {
         let resumes = fill(keys, "<resume> resumes it with what you write.");
-        format!("Nook does not start task {id} again by itself. {resumes}")
+        format!("nook does not start task {id} again by itself. {resumes}")
     } else {
         format!("Task {id} is {state}, so no agent gets another text.")
     }
 }
 
-/// The dialog has the text of a task that has not started, and not one for a run that Nook starts
-/// by itself.
+/// Whether it has the text of a task that has not started, not of a run that Nook starts by itself.
 fn changes(form: &Form) -> bool {
     matches!(form.expects, Some(Expected::Unstarted(_)))
 }
@@ -95,12 +82,10 @@ pub(crate) fn title(form: &Form, overview: &Task) -> String {
     }
 }
 
-/// The word on the button that sends the text.
 pub(crate) fn main_verb(form: &Form) -> &'static str {
-    if changes(form) { "change" } else { "add" }
+    if changes(form) { "Change" } else { "Add" }
 }
 
-/// What will happen with the text, in rows of `room` columns.
 pub(crate) fn says(
     form: &Form,
     overview: &Task,
@@ -166,21 +151,18 @@ pub(crate) fn says(
             };
             let next = next.map_or_else(String::new, |next| format!("{}{once}", at(next.at, now)));
             [
-                format!("Nook resumes the task by itself{next}. Its agent then gets your text."),
+                format!("nook resumes the task by itself{next}. Its agent then gets your text."),
                 fill(
                     keys,
                     "The task does not resume earlier. <resume> does that.",
                 ),
             ]
         } else {
-            let next = if is_held(overview) {
-                " once the automatic retries of the project are allowed again".to_owned()
-            } else {
-                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)))
-            };
+            let next =
+                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)));
             [
                 format!(
-                    "Nook retries the task by itself{next}. Its agent then gets your text once, \
+                    "nook retries the task by itself{next}. Its agent then gets your text once, \
                      after what you asked before."
                 ),
                 "The retry does not start earlier, and it is no extra one.".to_owned(),
@@ -201,7 +183,6 @@ pub(crate) fn says(
     shown
 }
 
-/// What `form` asks the daemon for, or what is missing.
 pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let text = form.text.text().to_owned();
     if changes(form) && !form.has_text() {
@@ -212,7 +193,6 @@ pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     Ok(Request::EditPrompt { project, task, new })
 }
 
-/// What is said once `task` has the text.
 pub(crate) fn said(task: &TaskReport) -> String {
     let id = task.id;
     match (task.took_text(), task.state) {
@@ -221,7 +201,7 @@ pub(crate) fn said(task: &TaskReport) -> String {
             format!("Changed what task {id} is asked. It still waits for {for_what}.")
         }
         (PromptEdit::Add, _) if task.started_by_nook() == Some(StartReason::LimitOver) => {
-            format!("The agent of task {id} gets your text when Nook resumes it.")
+            format!("The agent of task {id} gets your text when nook resumes it.")
         }
         (PromptEdit::Add, _) => format!("The next automatic retry of task {id} gets your text."),
     }

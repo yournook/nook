@@ -1,8 +1,8 @@
- nook app  ? help                   5 need you  5/4 running  1 queued  3 closed
- ┏━ ⠋  Add rate limiting to the login endpo… ━━ task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
- ┃ ⠋ agent ─ · gates ─ · you ─ · PR                           next: the gates ┃
- ┃ ✓ decided  3 files changed                          f end talk, run gates  ┃
- ┃╭─ the terminal of the agent, i to type ───────────────────────────────────╮┃
+ app  ? Help                                         5 need you  5 of 4 running
+ ┏━ ⠋  Add rate limiting to the login endpo… ━━ Task 18 · run 2 · 4s ━ ? ━ ✕ ━┓
+ ┃ ⠋ Agent ─ · Gates ─ · You ─ · PR                           Next: the gates ┃
+ ┃ ✓ Decided  3 files changed                          f End talk, run gates  ┃
+ ┃╭─ The terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
  ┃│                                                                          │┃
  ┃│● Done. The limit is 5, as the spec says. I restored                      │┃
@@ -19,243 +19,55 @@
  ┃│                                                                          │┃
  ┃╰──────────────────────────────────────────────────────────────────────────╯┃
  ┃                                                                            ┃
- ┃  space keys   i type   f end talk, run gates   q back   d changes          ┃
+ ┃  space More   i Type   f End talk, run gates   q Back   d changes          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
-  space keys   enter open   i talk…   s stop   n new   o task
---- styles
-0:0-0 on #1c1c2b
-0:1-4 #5b4e74 on #1c1c2b bold
-0:5-5 on #1c1c2b
-0:6-8 #5b5e73 on #1c1c2b bold
-0:9-9 on #1c1c2b
-0:10-10 on #252536
-0:11-11 #6b635b on #252536 bold
-0:12-12 on #252536
-0:13-16 #5b5e73 on #252536
-0:17-17 on #252536
-0:18-34 on #1c1c2b
-0:35-35 on #6b635b
-0:36-36 #191927 on #6b635b bold
-0:37-37 on #6b635b
-0:38-41 #191927 on #6b635b bold
-0:42-42 on #6b635b
-0:43-45 #191927 on #6b635b bold
-0:46-46 on #6b635b
-0:47-47 on #1c1c2b
-0:48-50 hover on #1c1c2b
-0:51-51 on #1c1c2b
-0:52-58 hover on #1c1c2b
-0:59-60 on #1c1c2b
-0:61-61 hover on #1c1c2b
-0:62-62 on #1c1c2b
-0:63-68 hover on #1c1c2b
-0:69-70 on #1c1c2b
-0:71-71 hover on #1c1c2b
-0:72-72 on #1c1c2b
-0:73-78 hover on #1c1c2b
-0:79-79 on #1c1c2b
-1:1-2 mauve
-1:4-4 mauve bold
-1:7-9 mauve bold
-1:11-14 mauve bold
-1:16-23 mauve bold
-1:25-26 mauve bold
-1:28-30 mauve bold
-1:32-36 mauve bold
-1:38-43 mauve bold
-1:45-46 mauve
-1:48-51 dim
-1:53-54 dim
-1:56-56 dim
-1:58-60 dim
-1:62-62 dim
-1:64-64 dim
-1:66-67 dim
-1:69-69 mauve
-1:70-70 on surface
-1:71-71 yellow on surface bold
-1:72-72 on surface
-1:73-73 mauve
-1:74-74 on surface
-1:75-75 on surface bold
-1:76-76 on surface
-1:77-78 mauve
-2:1-1 mauve
-2:3-3 blue bold
-2:5-9 blue bold
-2:11-11 line
-2:13-13 dim
-2:15-19 dim
-2:21-21 line
-2:23-23 dim
-2:25-27 dim
-2:29-29 line
-2:31-31 dim
-2:33-34 dim
-2:62-66 dim
-2:68-70 dim
-2:72-76 dim
-2:78-78 mauve
-3:1-1 mauve
-3:2-2 on panel
-3:3-3 green on panel bold
-3:4-4 on panel
-3:5-11 green on panel bold
-3:12-53 on panel
-3:54-54 on surface
-3:55-55 yellow on surface bold
-3:56-76 on surface
-3:77-77 on panel
-3:78-78 mauve
-4:1-1 mauve
-4:2-3 line
-4:5-7 mauve bold
-4:9-16 mauve bold
-4:18-19 mauve bold
-4:21-23 mauve bold
-4:25-30 mauve bold
-4:32-32 mauve bold
-4:34-35 mauve bold
-4:37-40 mauve bold
-4:42-77 line
-4:78-78 mauve
-5:1-1 mauve
-5:2-2 line
-5:3-3 5
-5:5-8 dim
-5:10-12 dim
-5:14-18 dim
-5:20-21 dim
-5:23-23 dim
-5:25-33 dim
-5:35-36 dim
-5:38-40 dim
-5:42-45 dim
-5:47-51 dim
-5:77-77 line
-5:78-78 mauve
-6:1-1 mauve
-6:2-2 line
-6:77-77 line
-6:78-78 mauve
-7:1-1 mauve
-7:2-2 line
-7:3-3 5
-7:77-77 line
-7:78-78 mauve
-8:1-1 mauve
-8:2-2 line
-8:77-77 line
-8:78-78 mauve
-9:1-1 mauve
-9:2-2 line
-9:31-32 2
-9:34-35 1
-9:77-77 line
-9:78-78 mauve
-10:1-1 mauve
-10:2-2 line
-10:77-77 line
-10:78-78 mauve
-11:1-1 mauve
-11:2-2 line
-11:77-77 line
-11:78-78 mauve
-12:0-0 on #252536
-12:1-1 mauve
-12:2-2 line
-12:77-77 line
-12:78-78 mauve
-12:79-79 on #252536
-13:1-1 mauve
-13:2-2 line
-13:3-62 8
-13:77-77 line
-13:78-78 mauve
-14:1-1 mauve
-14:2-2 line
-14:3-3 5 bold
-14:77-77 line
-14:78-78 mauve
-15:1-1 mauve
-15:2-2 line
-15:77-77 line
-15:78-78 mauve
-16:1-1 mauve
-16:2-2 line
-16:77-77 line
-16:78-78 mauve
-17:1-1 mauve
-17:2-2 line
-17:77-77 line
-17:78-78 mauve
-18:1-1 mauve
-18:2-2 line
-18:77-77 line
-18:78-78 mauve
-19:1-1 mauve
-19:2-77 line
-19:78-78 mauve
-20:1-1 mauve
-20:78-78 mauve
-21:1-1 mauve
-21:2-2 on panel
-21:3-3 on surface
-21:4-8 yellow on surface bold
-21:9-14 on surface
-21:15-15 on panel
-21:16-16 on surface
-21:17-17 yellow on surface bold
-21:18-23 on surface
-21:24-24 on panel
-21:25-25 on surface
-21:26-26 yellow on surface bold
-21:27-47 on surface
-21:48-48 on panel
-21:49-49 on surface
-21:50-50 yellow on surface bold
-21:51-56 on surface
-21:57-57 on panel
-21:58-58 on surface
-21:59-59 yellow on surface bold
-21:60-68 on surface
-21:69-77 on panel
-21:78-78 mauve
-22:1-78 mauve
-23:0-0 on #1c1c2b
-23:1-1 on #252536
-23:2-6 #6b635b on #252536 bold
-23:7-7 on #252536
-23:8-11 #5b5e73 on #252536
-23:12-12 on #252536
-23:13-13 on #1c1c2b
-23:14-14 on #252536
-23:15-19 #6b635b on #252536 bold
-23:20-20 on #252536
-23:21-24 #5b5e73 on #252536
-23:25-25 on #252536
-23:26-26 on #1c1c2b
-23:27-27 on #252536
-23:28-28 #6b635b on #252536 bold
-23:29-29 on #252536
-23:30-34 #5b5e73 on #252536
-23:35-35 on #252536
-23:36-36 on #1c1c2b
-23:37-37 on #252536
-23:38-38 #6b635b on #252536 bold
-23:39-39 on #252536
-23:40-43 #5b5e73 on #252536
-23:44-44 on #252536
-23:45-45 on #1c1c2b
-23:46-46 on #252536
-23:47-47 #6b635b on #252536 bold
-23:48-48 on #252536
-23:49-51 #5b5e73 on #252536
-23:52-52 on #252536
-23:53-53 on #1c1c2b
-23:54-54 on #252536
-23:55-55 #6b635b on #252536 bold
-23:56-56 on #252536
-23:57-60 #5b5e73 on #252536
-23:61-61 on #252536
-23:62-79 on #1c1c2b
+  space More   enter Open   i Talk…   s Stop   n New
+--- looks
+qbbbqrdrccccrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqsasaaaasaaasqmqmmqmqmmmmmmmq
+.oo.p..ppp.pppp.pppppppp.pp.ppp.ppppp.pppppp.oo.kkkk.kk.k.kkk.k.k.kk.ouwuouvuoo.
+.o.j.jjjjj.n.k.kkkkk.n.k.kkk.n.k.kk...........................kkkkk.kkk.kkkkk.o.
+.otltlllllllttttttttttttttttttttttttttttttttttttttttttuwuuuuuuuuuuuuuuuuuuuuuto.
+.onn.ppp.pppppppp.pp.ppp.pppppp.p.pp.pppp.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnno.
+.ong.kkkk.kkk.kkkkk.kk.k.kkkkkkkkk.kk.kkk.kkkk.kkkkk.........................no.
+.on..........................................................................no.
+.ong.........................................................................no.
+.on..........................................................................no.
+.on............................ff.ee.........................................no.
+.on..........................................................................no.
+.on..........................................................................no.
+ron..........................................................................nor
+.oniiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii..............no.
+.onh.........................................................................no.
+.on..........................................................................no.
+.on..........................................................................no.
+.on..........................................................................no.
+.on..........................................................................no.
+.onnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnno.
+.o............................................................................o.
+.otuwwwwwuuuuuutuwuuuuuutuwuuuuuuuuuuuuuuuuuuuuutuwuuuuuutuwuuuuuuuuuttttttttto.
+.oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.
+qrdddddrccccrqrdddddrccccrqrdrcccccrqrdrccccrqrdrcccrqqqqqqqqqqqqqqqqqqqqqqqqqqq
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e 1
+f 2
+g 5
+h 5 bold
+i 8
+j blue bold
+k dim
+l green on panel bold
+m hover on #1c1c2b
+n line
+o mauve
+p mauve bold
+q on #1c1c2b
+r on #252536
+s on #6b635b
+t on panel
+u on surface
+v on surface bold
+w yellow on surface bold

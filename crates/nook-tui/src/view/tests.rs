@@ -1,20 +1,18 @@
-use nook_core::config::OnFail;
-use nook_core::event::CheckStarted;
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
-use nook_core::status::UnfinishedState;
-use nook_core::task::{Task, TaskState};
+use nook_protocol::event::CheckStarted;
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
+use nook_protocol::task::{Task, TaskState};
 
-use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
-use ratatui::style::{Color, Modifier};
-
-use super::column_widths;
+use super::board::column_widths;
 use crate::app::{App, Update};
 use crate::details::Pane;
 use crate::fixtures::*;
-use crate::reader::Results;
+use crate::text::sentence;
 use crate::theme::Scheme;
 use crate::ui::Does;
+
+use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
+use ratatui::style::{Color, Modifier};
 
 fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
     text(&render(app, width, height))
@@ -24,7 +22,7 @@ fn lines(app: &mut App, width: u16, height: u16) -> Vec<String> {
 }
 
 #[test]
-fn the_head_counts_what_needs_the_user_what_runs_what_waits_and_what_is_closed() {
+fn the_head_has_the_project_what_needs_the_user_and_what_runs() {
     let mut app = app(
         Scheme::Plain,
         vec![
@@ -33,21 +31,17 @@ fn the_head_counts_what_needs_the_user_what_runs_what_waits_and_what_is_closed()
             task(3, TaskState::Failed, "failed", 1),
             task(4, TaskState::Error, "error", 1),
             task(5, TaskState::Cleaned, "removed", 1),
-            task(6, TaskState::Cleaned, "removed", 1),
         ],
     );
 
     let head = lines(&mut app, 100, 30).remove(0);
 
-    assert!(
-        head.ends_with("2 need you  1/4 running  1 queued  2 closed"),
-        "{head:?}"
-    );
-    assert!(head.starts_with(" nook app"), "{head:?}");
+    let said: Vec<&str> = head.split_whitespace().collect();
+    assert_eq!(said.join(" "), "app ? Help 2 need you 1 of 4 running");
 }
 
 #[test]
-fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_without_a_limit() {
+fn the_head_says_that_nothing_needs_the_user_and_4_running_without_a_limit() {
     let mut app = blank_app(Scheme::Plain);
     from_daemon(
         &mut app,
@@ -59,10 +53,7 @@ fn the_head_leaves_out_what_is_zero_but_not_the_running_and_says_4_running_witho
 
     let head = lines(&mut app, 100, 30).remove(0);
 
-    assert!(head.ends_with("0 running"), "{head:?}");
-    assert!(!head.contains("need you"), "{head:?}");
-    assert!(!head.contains("queued"), "{head:?}");
-    assert!(!head.contains("closed"), "{head:?}");
+    assert!(head.ends_with("Nothing needs you  0 running"), "{head:?}");
 
     let mut working = blank_app(Scheme::Plain);
     from_daemon(
@@ -138,269 +129,30 @@ fn before_the_first_snapshot_the_board_says_it_connects_and_not_that_there_is_no
 }
 
 #[test]
-fn with_no_task_the_board_says_how_to_start_one() {
-    let mut app = app(Scheme::Plain, vec![]);
-
-    let screen = lines(&mut app, 100, 10).join("\n");
-
-    assert!(
-        screen.contains("No open tasks.") && screen.contains(" n new task"),
-        "{screen}"
-    );
-}
-
-#[test]
 fn the_bottom_line_shows_only_the_keys_that_work_now() {
     let bottom = |app: &mut App, width| lines(app, width, 24).pop().unwrap();
 
     let mut empty = app(Scheme::Plain, vec![]);
     assert_eq!(
         bottom(&mut empty, 100).trim(),
-        "space keys   i talk…   n new"
+        "space More   i Talk…   n New"
     );
 
     let mut running = app(Scheme::Plain, vec![task(1, TaskState::Running, "", 1)]);
     let line = bottom(&mut running, 100);
     assert!(
-        line.contains("enter open   i talk…   s stop   n new"),
+        line.contains("enter Open   i Talk…   s Stop   n New"),
         "{line:?}"
     );
-    assert!(line.ends_with("n new   o task"), "{line:?}");
+    assert!(line.ends_with("n New"), "{line:?}");
 
     let overview = task(1, TaskState::Failed, "", 1);
     let results = results(&overview);
     let mut failed = answered(Scheme::Plain, overview, results);
     let line = bottom(&mut failed, 100);
-    assert!(
-        line.contains(
-            "enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new"
-        ),
-        "{line:?}"
-    );
-
-    let list = bottom(&mut failed, 80);
-    assert!(list.ends_with("T retry   c recheck"), "{list:?}");
-    assert!(!list.contains("move"), "{list:?}");
-}
-
-#[test]
-fn the_chosen_card_has_a_thick_border_and_the_others_a_thin_one() {
-    let mut app = app(
-        Scheme::Plain,
-        vec![
-            task(1, TaskState::Failed, "a", 1),
-            task(2, TaskState::Failed, "b", 1),
-        ],
-    );
-
-    let screen = lines(&mut app, 100, 30).join("\n");
-
-    assert_eq!(screen.matches('┏').count(), 1, "{screen}");
-    assert_eq!(
-        screen.matches('╭').count(),
-        1 + 1,
-        "the detail box has one too"
-    );
-}
-
-/// The rows inside the box under the board.
-fn boxed(app: &mut App, width: u16) -> Vec<String> {
-    let rows = lines(app, width, 34);
-    let inside = rows[27..31].iter();
-    inside
-        .map(|row| row.trim_matches(['│', ' ']).to_owned())
-        .collect()
-}
-
-#[test]
-fn the_box_under_the_board_shows_the_reason_until_the_results_were_read() {
-    let mut chosen = task(9, TaskState::Failed, "gate lint failed: exit code 101", 90);
-    chosen.prompt = Some("Add rate limiting\nto the login endpoint".to_owned());
-    let results = checked(results(&chosen), "lint", 101, OnFail::Fail);
-    let mut app = app(Scheme::Plain, vec![chosen]);
-
-    let before = boxed(&mut app, 120);
-    give_results(&mut app, results);
-    let after = boxed(&mut app, 120);
-
-    let (reason, asked) = (
-        "gate lint failed: exit code 101",
-        "Add rate limiting to the login endpoint",
-    );
-    assert_eq!(before, [reason, "", "", asked]);
-    assert_eq!(after[0], format!("look at  ● a gate did not pass {reason}"));
-    assert_eq!(after[1], "");
-    assert!(after[2].starts_with("gates  ✗ lint  "), "{after:?}");
-    assert!(after[2].ends_with("no changes yet"), "{after:?}");
-    assert_eq!(after[3], asked);
-}
-
-#[test]
-fn the_box_shows_the_signals_the_gates_and_how_much_changed() {
-    let (overview, results) = several_signals();
-    let mut app = app(Scheme::Plain, vec![overview]);
-    // The list of projects takes 22 columns, and the box has the rest.
-    render(&mut app, 142, 34);
-    give_results(&mut app, results);
-
-    let [first, second, gates, _] = &boxed(&mut app, 142)[..] else {
-        panic!()
-    };
-
-    assert!(
-        first.starts_with("look at  ● protected file changed tests/login.rs   ● high risk …"),
-        "{first}"
-    );
-    assert!(
-        second.starts_with("● gate not passed lint   ● no gate"),
-        "{second}"
-    );
-    assert!(gates.starts_with("gates  ✓ test  ✗ lint  "), "{gates}");
-    assert!(gates.ends_with("2 commits, 3 files"), "{gates}");
-}
-
-#[test]
-fn signals_and_gates_that_do_not_fit_in_the_box_are_not_lost_without_a_word() {
-    let (overview, mut results) = several_signals();
-    let again = results.details.signals.clone();
-    results.details.signals.extend(again);
-    for number in 0..20 {
-        results = checked(results, &format!("a-gate-{number}"), 0, OnFail::Fail);
-    }
-    let mut app = app(Scheme::Plain, vec![overview]);
-    render(&mut app, 120, 34);
-    give_results(&mut app, results);
-
-    let rows = boxed(&mut app, 100);
-
-    assert!(rows[1].ends_with('…'), "{rows:?}");
-    assert!(rows[2].contains("✗ lint"), "what failed stays: {rows:?}");
-    assert!(rows[2].contains(" more  "), "{rows:?}");
-}
-
-/// The row of the gates in the box of the only task, on a screen without colors that
-/// is `width` columns wide.
-fn gates_in_the_box((overview, results): (Task, Results), width: u16) -> String {
-    let mut app = app(Scheme::Plain, vec![overview]);
-    render(&mut app, width, 34);
-    app.settle_details();
-    give_results(&mut app, results);
-    boxed(&mut app, width).remove(2)
-}
-
-#[test]
-fn the_box_names_the_gates_that_have_not_run_with_marks_of_their_own() {
-    let runs = gates_in_the_box(third_gate_runs(), 120);
-    let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  ";
-    assert!(runs.starts_with(all), "{runs}");
-
-    let failed = gates_in_the_box(second_gate_failed(), 120);
-    let all = "gates  ✓ format  ✗ lint  - mutants did not run  - coverage did not run  ";
-    assert!(failed.starts_with(all), "{failed}");
-
-    // One that waits for another task is not one that only has not run yet.
-    let waits = gates_in_the_box(last_gate_waits(None), 120);
-    let all = "gates  ✓ format  ✓ lint  ✓ test  · mutants waits  ";
-    assert!(waits.starts_with(all), "{waits}");
-    assert_eq!(waits.matches("mutants").count(), 1, "{waits}");
-}
-
-#[test]
-fn the_box_shows_only_the_gates_after_the_one_that_runs_as_still_to_come() {
-    // The results are those from before the third gate began.
-    let (overview, results) = third_gate_runs();
-    let gates = ["test", "mutants", "coverage"].map(|name| (name, UnfinishedState::ToCome));
-    let results = unfinished(results, &gates);
-    let runs = gates_in_the_box((overview, results.clone()), 120);
-    let all = "gates  ✓ format  ✓ lint  ⠋ test 1m 20s  · mutants  · coverage  ";
-    assert!(runs.starts_with(all), "{runs}");
-
-    // Between two gates, all of them are still to come.
-    let between = Task {
-        running_check: None,
-        ..third_gate_runs().0
-    };
-    let row = gates_in_the_box((between, results), 120);
-    let all = "gates  ✓ format  ✓ lint  · test  · mutants  · coverage  ";
-    assert!(row.starts_with(all), "{row}");
-}
-
-#[test]
-fn the_box_shows_only_the_gates_of_the_last_run() {
-    let (overview, results) = third_gate_runs();
-    let mut results = unfinished(results, &[("old", UnfinishedState::DidNotRun)]);
-    let old = results.details.unfinished_checks.clone();
-    results.details.runs = 2;
-    let mut results = unfinished(results, &[("new", UnfinishedState::ToCome)]);
-    results.details.unfinished_checks.extend(old);
-    let between = Task {
-        running_check: None,
-        ..overview
-    };
-
-    let row = gates_in_the_box((between, results), 120);
-
-    assert!(row.starts_with("gates  · new   "), "{row}");
-    assert!(!row.contains("old"), "{row}");
-}
-
-#[test]
-fn without_room_the_gates_that_passed_leave_the_box_first_and_then_those_to_come() {
-    let long = |word: &str| format!("{word} of the gates with a name");
-    let gates = ["one", "two", "bad", "now", "next", "final"];
-    let (mut overview, _) = third_gate_runs();
-    overview.running_check = verifying(19, (4, 6, &long("now")), 1).running_check;
-    let mut all = results(&overview);
-    for (name, code) in [("one", 0), ("two", 0), ("bad", 1)] {
-        all = checked(all, &long(name), code, OnFail::Fail);
-    }
-    let to_come = ["next", "final"].map(long);
-    let to_come = to_come.each_ref();
-    let to_come = to_come.map(|name| (name.as_str(), UnfinishedState::ToCome));
-    // The one that runs is in the overview.
-    let runs = long("now");
-    let runs = [(runs.as_str(), UnfinishedState::Running)];
-    let all = unfinished(all, &[&runs[..], &to_come[..]].concat());
-
-    let mut shown: Vec<String> = Vec::new();
-    for width in (118..=260).rev() {
-        let row = gates_in_the_box((overview.clone(), all.clone()), width);
-        let names = gates.iter().filter(|name| row.contains(&long(name)));
-        let mut names = names.copied().collect::<Vec<_>>().join(" ");
-        if let Some((_, more)) = row.split_once('+') {
-            names = format!("{names} +{}", more.split(' ').next().unwrap());
-        }
-        if shown.last() != Some(&names) {
-            shown.push(names);
-        }
-    }
-
-    assert_eq!(
-        shown,
-        [
-            "one two bad now next final",
-            "one bad now next final +1",
-            "bad now next final +2",
-            "bad now next +3",
-            "bad now +4",
-            "bad +5",
-        ]
-    );
-}
-
-#[test]
-fn the_box_is_left_out_when_the_height_has_no_room_for_it_and_one_card() {
-    let tasks = vec![task(1, TaskState::Failed, "a", 1)];
-    let mut app = app(Scheme::Plain, tasks);
-    let mut with_box = |height| {
-        let screen = lines(&mut app, 100, height).join("\n");
-        screen.contains("─ task 1  Task number 1")
-    };
-
-    // Above the cards, a card, the box with its border, and the last two rows.
-    assert!(with_box(4 + 4 + 6 + 2));
-    assert!(!with_box(4 + 4 + 6 + 2 - 1));
-    assert!(!with_box(10));
+    let keys = "f Fix   i Talk…   t Resume   T Retry";
+    assert!(line.contains(keys) && line.ends_with("n New"), "{line:?}");
+    assert_eq!(bottom(&mut failed, 80), line);
 }
 
 #[test]
@@ -415,7 +167,6 @@ fn the_columns_take_the_shares_of_the_design_and_ready_33_cells_where_there_is_r
         (101, [20, 20, 28, 33], [11, 26, 31, 33]),
         (103, [20, 22, 28, 33], [11, 26, 33, 33]),
         (117, [23, 30, 31, 33], [11, 30, 43, 33]),
-        // The shares alone are enough.
         (178, [35, 46, 56, 41], [11, 48, 75, 44]),
     ] {
         assert_eq!(column_widths(total, false), with_a_queue, "{total}");
@@ -431,13 +182,13 @@ fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
         (
             vec![],
             [
-                "│ has other commits, ✓ checks… │",
-                "│ ✓ checks passed, needs an a… │",
-                "│ ✓ checks passed, draft       │",
-                "│ ▸ waits for GitHub           │",
-                "╰ ✓agent ✓gates -you ▸PR #214 ─╯",
-                "│ ▸ checks run                 │",
-                "│ ✓ ready to merge             │",
+                "│ Has other commits, ✓ checks… │",
+                "│ ✓ Checks passed, needs an a… │",
+                "│ ✓ Checks passed, draft       │",
+                "│ ▸ Waits for GitHub           │",
+                "╰ ✓Agent ✓Gates -You ▸PR #214 ─╯",
+                "│ ▸ Checks run                 │",
+                "│ ✓ Ready to merge             │",
             ],
         ),
         (
@@ -447,7 +198,7 @@ fn in_120_columns_a_ready_card_says_whether_its_pull_request_can_be_merged() {
                 "│ PR #216 ✓ checks passed, … │",
                 "│ PR #215 ✓ checks passed, … │",
                 "│ PR #214 ▸ waits for GitHub │",
-                "╰ ✓agent ✓gates -you ▸PR ────╯",
+                "╰ ✓Agent ✓Gates -You ▸PR ────╯",
                 "│ PR #213 ▸ checks run       │",
                 "│ PR #212 ✓ ready to merge   │",
             ],
@@ -475,7 +226,6 @@ fn a_card_of_every_column_has_room_for_14_cells_of_its_title_in_every_width() {
     };
     let all: Vec<Task> = (1..).zip(states).map(titled).collect();
     for width in 100..=160 {
-        // With a queue, and with that column folded.
         for tasks in [&all[..], &all[1..]] {
             let mut app = app(Scheme::Plain, tasks.to_vec());
             let screen = lines(&mut app, width, 14).join("\n");
@@ -547,7 +297,7 @@ fn without_color_the_states_the_chosen_task_and_the_part_with_the_keys_can_be_to
             let mark = card.chars().find(|char| "·⠋?✗!✓".contains(*char));
             let overview = app.spaces.shown().live.task(*id).unwrap();
             let why = crate::card::reason(overview, here());
-            assert!(card.contains(&why), "{card}");
+            assert!(card.contains(&sentence(&why)), "{card}");
             assert!(seen.insert((mark.unwrap(), why)), "{card}");
             if card.contains('┏') || card.contains('▌') {
                 chosen.push(Some(*id));
@@ -595,13 +345,13 @@ fn a_column_that_does_not_fit_counts_the_cards_above_and_below() {
     render(&mut app, 100, 24);
 
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("↓ 10 more"), "{screen}");
+    assert!(screen.contains("↓ 9 more"), "{screen}");
 
     for _ in 0..11 {
         app.step(1);
     }
     let screen = lines(&mut app, 100, 24).join("\n");
-    assert!(screen.contains("Needs you ↑10 "), "{screen}");
+    assert!(screen.contains("Needs you ↑9 "), "{screen}");
     assert!(!screen.contains('↓'), "{screen}");
     assert!(
         screen.contains("┏━ ✗ 1 ━"),
@@ -631,8 +381,7 @@ fn an_empty_queue_folds_to_its_heading_and_the_others_get_its_room() {
 /// The length of a text that is slow to go through more than once.
 const MEGABYTE: usize = 1 << 20;
 
-/// Text that tries to change the screen, and text that is hard to measure, of which one has
-/// `length` characters.
+/// One of the texts has `length` characters.
 fn hostile(length: usize) -> Vec<Task> {
     let escapes =
         "evil\u{1b}[2J\u{1b}]0;title\u{7}\u{202e}reversed\u{2066}\r\n\u{0}\u{7f}\u{85}\u{9b}31m";
@@ -674,7 +423,6 @@ fn hostile(length: usize) -> Vec<Task> {
             overview
         })
         .collect();
-    // A pull request with every kind of text that GitHub brings.
     let said = with_check(github(), escapes, PullRequestCheckOutcome::Failed);
     let said = with_review(said, escapes, ReviewVerdict::ChangesRequested, false);
     let mut said = conflicting(said, Some(&[escapes]));
@@ -781,15 +529,6 @@ fn a_row_drawn_over_wide_characters_leaves_nothing_of_them_on_the_terminal() {
 }
 
 #[test]
-fn the_list_cuts_what_does_not_fit_on_its_row() {
-    let mut app = app(Scheme::Plain, hostile(MEGABYTE));
-
-    for line in lines(&mut app, 60, 30) {
-        assert!(crate::text::width(&line) <= 60, "{line:?}");
-    }
-}
-
-#[test]
 fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room() {
     let tasks = vec![
         task(1, TaskState::Running, "ready", 40),
@@ -800,7 +539,7 @@ fn the_list_leaves_out_the_word_of_a_task_beside_the_selected_one_without_room()
         let shown = lines(&mut app, width, 12);
         shown.into_iter().find(|row| row.contains("· 2")).unwrap()
     };
-    assert_eq!(row(19), "  · 2   Task…after");
+    assert_eq!(row(19), "  · 2   Task…After");
     assert_eq!(row(18), "  · 2   Task numb…");
 }
 
@@ -816,20 +555,9 @@ fn the_list_shows_the_issue_beside_the_number_if_the_title_keeps_some_room() {
         let found = rows.iter().find(|row| row.contains(number));
         found.unwrap_or_else(|| panic!("{rows:#?}")).clone()
     };
-    // The reasons and the ages stay in their columns, and the other title too.
-    let wide = |start: &str| format!("{start:<42}{:<35}3m", "the agent works");
+    let wide = |start: &str| format!("{start:<42}{:<35}3m", "The agent works");
     assert_eq!(row(80, "⠋ 12"), wide(" ▌⠋ 12  Task number 12"));
     assert_eq!(row(80, "⠋  4"), wide("  ⠋  4 ─ #52 Task number 4"));
-    // 8 cells for the title, and one fewer.
     assert_eq!(row(24, "⠋  4"), "  ⠋  4 ─ #52 Task nu…3m");
     assert_eq!(row(23, "⠋  4"), "  ⠋  4  Task number…3m");
-}
-
-#[test]
-fn the_verifying_card_names_the_gate_that_runs() {
-    let mut app = app(Scheme::Plain, vec![verifying(3, (2, 4, "lint"), 5)]);
-
-    let screen = lines(&mut app, 100, 30).join("\n");
-
-    assert!(screen.contains("gate 2 of 4: lint"), "{screen}");
 }

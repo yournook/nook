@@ -33,7 +33,6 @@ fn escape_sequences_and_control_characters_are_removed_and_line_breaks_kept() {
             "one\ntwo\nthree\nfour\nfive",
         ),
         ("\tindented", "\tindented"),
-        // What has no end takes no text with it.
         ("\u{1b}]no end", "no end"),
         ("\u{1b}]no end\nkept \u{7}too", "no end\nkept too"),
         // Nor does it reach into the next one, so that many of them take no longer.

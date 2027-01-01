@@ -1,16 +1,13 @@
-//! Writing text into the buffer of a frame, clipped to an area.
-
 use std::num::NonZeroU16;
 
 use ratatui::buffer::{Buffer, Cell, CellDiffOption};
 use ratatui::layout::Rect;
-use ratatui::style::{Modifier, Style};
+use ratatui::style::Style;
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::text;
 use crate::theme::Theme;
 
-/// The corners and lines of a frame.
 pub(crate) struct Border {
     pub(crate) top_left: &'static str,
     pub(crate) top_right: &'static str,
@@ -38,16 +35,14 @@ pub(crate) const THICK: Border = Border {
     vertical: "┃",
 };
 
-/// Empties `cell` for something in `style`. The background stays, unless `style` has one.
+/// The background stays, unless `style` has one.
 fn empty(cell: &mut Cell, style: Style) {
     let ground = cell.bg;
     cell.reset();
     cell.set_bg(ground).set_style(style);
 }
 
-/// A buffer that can be written to only inside `clip`, which lies inside it.
-/// Nothing that is drawn can reach outside, so no size of terminal can make a
-/// drawing panic.
+/// Nothing can be drawn outside of `clip`, so no size of terminal can make a drawing panic.
 pub(crate) struct Canvas<'a> {
     buffer: &'a mut Buffer,
     clip: Rect,
@@ -59,7 +54,6 @@ impl<'a> Canvas<'a> {
         Self { buffer, clip }
     }
 
-    /// A canvas of the same buffer that is also clipped to `area`.
     pub(crate) fn within(&mut self, area: Rect) -> Canvas<'_> {
         Canvas {
             clip: self.clip.intersection(area),
@@ -67,9 +61,8 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Writes `text`, which has no line break, from the cell (`x`, `y`) on, as
-    /// far as it lies inside the clip. The background stays, unless `style` has
-    /// one. Returns the columns that it took.
+    /// `text` has no line break. The background stays, unless `style` has one. Returns the columns
+    /// that it took.
     pub(crate) fn put(&mut self, x: u16, y: u16, text: &str, style: Style) -> u16 {
         if y < self.clip.top() || y >= self.clip.bottom() {
             return 0;
@@ -104,22 +97,8 @@ impl<'a> Canvas<'a> {
         column.saturating_sub(x)
     }
 
-    /// Underlines what is in `area`, and makes it bold if `is_bold`. Returns the part of
-    /// `area` that can be drawn on.
-    pub(crate) fn underline(&mut self, area: Rect, is_bold: bool) -> Rect {
-        let area = self.clip.intersection(area);
-        for position in area.positions() {
-            let modifier = &mut self.buffer[position].modifier;
-            modifier.insert(Modifier::UNDERLINED);
-            if is_bold {
-                modifier.insert(Modifier::BOLD);
-            }
-        }
-        area
-    }
-
-    /// Writes `symbol`, which is one column wide, into `count` cells from (`x`, `y`) on. Most
-    /// cells of a drawing are written here, so the symbol is not measured for each.
+    /// `symbol` is one column wide. Most cells of a drawing are written here, so it is not measured
+    /// for each.
     pub(crate) fn repeat(&mut self, x: u16, y: u16, symbol: &str, count: u16, style: Style) {
         let row = self.clip.intersection(Rect::new(x, y, count, 1));
         if row.is_empty() {
@@ -133,7 +112,6 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Draws a frame along the edge of `area`.
     pub(crate) fn frame(&mut self, area: Rect, border: &Border, style: Style) {
         if area.width < 2 || area.height < 2 {
             return;
@@ -153,14 +131,13 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// Fades everything that was drawn, so that `kept` percent of the colors stay.
+    /// `kept` is the percentage of the colors that stays.
     pub(crate) fn fade(&mut self, theme: Theme, kept: u32) {
         for position in self.clip.positions() {
             theme.fade(&mut self.buffer[position], kept);
         }
     }
 
-    /// Whether a cell shows `symbol`.
     pub(crate) fn shows(&self, symbol: &str) -> bool {
         let mut positions = self.clip.positions();
         positions.any(|position| self.buffer[position].symbol() == symbol)
@@ -171,8 +148,7 @@ impl<'a> Canvas<'a> {
         theme.fit(&mut self.buffer.content);
     }
 
-    /// Empties `area`, with the characters that reach into it from the left, and
-    /// gives it a background.
+    /// Also empties the characters that reach into `area` from the left.
     pub(crate) fn fill(&mut self, area: Rect, ground: Style) {
         let area = self.clip.intersection(area);
         if area.is_empty() {

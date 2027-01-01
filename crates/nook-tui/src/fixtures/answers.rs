@@ -1,20 +1,17 @@
-//! What the asking thread answers.
-
 use std::path::PathBuf;
 
-use nook_core::fix::FixPlan;
-use nook_core::issue::OpenIssues;
-use nook_core::issue::plan::PlannedIssue;
-use nook_core::note_issue::IssueDraft;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::pull_request::{MergePlan, Plan};
-use nook_core::status::TaskDetails;
-use nook_core::task::{TaskId, TaskState};
+use nook_protocol::fix::FixPlan;
+use nook_protocol::issue::OpenIssues;
+use nook_protocol::note_issue::IssueDraft;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::pull_request::{MergePlan, Plan};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
 use crate::asker::{Answer, Ask, Got, Offer, Then, Want, Work};
 use crate::form::Purpose;
+use crate::machine::{MachineId, ProjectKey};
 use crate::project_form::{Change, Changed};
 
 type Answered<T> = Result<T, String>;
@@ -23,10 +20,9 @@ fn answer(then: Then, got: Answered<Got>) -> Answer {
     Answer { then, got }
 }
 
-/// What the dialog `form` had sent to the daemon for `purpose`.
 pub(crate) fn done(
     form: u64,
-    project: ProjectName,
+    project: ProjectKey,
     purpose: Purpose,
     result: Answered<Box<Response>>,
 ) -> Answer {
@@ -36,6 +32,16 @@ pub(crate) fn done(
         purpose,
     };
     answer(then, result.map(|response| Got::Response(*response)))
+}
+
+#[track_caller]
+pub(crate) fn now_is(app: &mut App, now: Task) {
+    let (form, asked) = asked(app.asks.pop().unwrap());
+    let Asked::Do(project, purpose, _) = asked else {
+        panic!("{asked:?}");
+    };
+    let response = Box::new(Response::Task(now.into()));
+    app.answered(done(form, project, purpose, Ok(response)));
 }
 
 pub(crate) fn plan(form: u64, plan: Answered<Box<Plan>>) -> Answer {
@@ -80,13 +86,6 @@ pub(crate) fn issues(form: u64, issues: Answered<OpenIssues>) -> Answer {
     )
 }
 
-pub(crate) fn issues_planned(form: u64, issues: Answered<Vec<PlannedIssue>>) -> Answer {
-    answer(
-        Then::Plan { form },
-        issues.map(|issues| Got::Response(Response::IssuesPlanned { issues })),
-    )
-}
-
 pub(crate) fn agents(form: u64, agents: Answered<Vec<String>>) -> Answer {
     answer(Then::Agents { form }, agents.map(Got::Agents))
 }
@@ -95,9 +94,8 @@ pub(crate) fn repositories(form: u64, found: Answered<Vec<PathBuf>>) -> Answer {
     answer(Then::Repositories { form }, found.map(Got::Repositories))
 }
 
-/// The `nook.toml` that the user can have for the repository that `form` adds.
 pub(crate) fn offered(form: u64, offer: Offer) -> Answer {
-    let change = Change::Add;
+    let change = Change::Add(MachineId::FIRST);
     answer(Then::Project { form, change }, Ok(Got::Offer(offer)))
 }
 
@@ -105,19 +103,17 @@ pub(crate) fn project_changed(form: u64, change: Change, result: Answered<Change
     answer(Then::Project { form, change }, result.map(Got::Projects))
 }
 
-/// Whether a conversation about `task` began.
-pub(crate) fn started(project: ProjectName, task: TaskId, result: Answered<()>) -> Answer {
+pub(crate) fn started(project: ProjectKey, task: TaskId, result: Answered<()>) -> Answer {
     started_for(project, task, result.map(|()| "why"))
 }
 
-/// The same, with the reason why it began.
-pub(crate) fn started_for(project: ProjectName, task: TaskId, reason: Answered<&str>) -> Answer {
+pub(crate) fn started_for(project: ProjectKey, task: TaskId, reason: Answered<&str>) -> Answer {
     let report = |reason| super::task(task.get(), TaskState::Running, reason, 1).into();
     let got = reason.map(|reason| Got::Response(Response::Task(report(reason))));
     answer(Then::Started { project, task }, got)
 }
 
-/// Of something that shows by itself that it worked: what went wrong.
+/// For something that shows by itself that it worked.
 pub(crate) fn tried(result: Answered<()>) -> Answer {
     answer(Then::Tried, result.map(|()| Got::Nothing))
 }
@@ -125,53 +121,43 @@ pub(crate) fn tried(result: Answered<()>) -> Answer {
 /// What a dialog asks for, whatever way it is asked.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Asked {
-    /// The names of the agents.
     Agents,
-    /// What a pull request of the task would be.
-    PullRequest(ProjectName, TaskId),
-    Merge(ProjectName, TaskId),
-    Fix(ProjectName, TaskId),
-    /// Whether the task can be resumed.
-    Resume(ProjectName, TaskId),
-    /// What an issue from the note of a run would say.
-    Issue(ProjectName, TaskId, Option<u32>),
-    /// The open issues.
+    PullRequest(ProjectKey, TaskId),
+    Merge(ProjectKey, TaskId),
+    Fix(ProjectKey, TaskId),
+    Resume(ProjectKey, TaskId),
+    Issue(ProjectKey, TaskId, Option<u32>),
     Issues,
-    /// What a task of each of these issues would be.
-    Several(Vec<u64>),
     Repositories,
-    /// That the daemon does it.
-    Do(ProjectName, Purpose, Box<Request>),
-    /// That the projects are changed.
+    Do(ProjectKey, Purpose, Box<Request>),
     Project(Work),
     Open(String),
-    /// What no dialog asks for.
     Other,
 }
 
-/// What each of `asks` asks for, and the number of the dialog that asks.
 pub(crate) fn all(asks: &[Ask]) -> Vec<(u64, Asked)> {
     asks.iter().map(|ask| asked(ask.clone())).collect()
 }
 
-/// What `ask` asks for, and the number of the dialog that asks.
 pub(crate) fn of(ask: &Ask) -> (u64, Asked) {
     asked(ask.clone())
 }
 
-/// What `ask` asks for, and the number of the dialog that asks.
 pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     match (then, want) {
         (Then::Agents { form }, _) => (form, Asked::Agents),
-        (Then::Plan { form }, Want::Daemon(request)) => match *request {
-            Request::PlanPullRequest { project, task } => (form, Asked::PullRequest(project, task)),
-            Request::PlanMerge { project, task } => (form, Asked::Merge(project, task)),
-            Request::PlanFix { project, task, .. } => (form, Asked::Fix(project, task)),
-            Request::ShowTask { project, task } => (form, Asked::Resume(project, task)),
-            Request::DraftIssue { project, task, run } => (form, Asked::Issue(project, task, run)),
-            Request::PlanIssues { numbers, .. } => (form, Asked::Several(numbers)),
-            other => panic!("no plan is asked for with {other:?}"),
-        },
+        (Then::Plan { form }, Want::Daemon(machine, request)) => {
+            let of = |name| ProjectKey { machine, name };
+            let about = match *request {
+                Request::PlanPullRequest { project, task } => Asked::PullRequest(of(project), task),
+                Request::PlanMerge { project, task } => Asked::Merge(of(project), task),
+                Request::PlanFix { project, task, .. } => Asked::Fix(of(project), task),
+                Request::ShowTask { project, task, .. } => Asked::Resume(of(project), task),
+                Request::DraftIssue { project, task, run } => Asked::Issue(of(project), task, run),
+                other => panic!("no plan is asked for with {other:?}"),
+            };
+            (form, about)
+        }
         (Then::Issues { form }, _) => (form, Asked::Issues),
         (Then::Repositories { form }, _) => (form, Asked::Repositories),
         (
@@ -180,7 +166,7 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
                 project,
                 purpose,
             },
-            Want::Daemon(request),
+            Want::Daemon(_, request),
         ) => (form, Asked::Do(project, purpose, request)),
         (Then::Project { form, .. }, Want::Projects(work)) => (form, Asked::Project(work)),
         (_, Want::Open(url)) => (0, Asked::Open(url)),
@@ -188,7 +174,6 @@ pub(crate) fn asked(Ask { want, then }: Ask) -> (u64, Asked) {
     }
 }
 
-/// That what the dialog `form` asked for is not there or was not done.
 #[track_caller]
 pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
     let why = why.to_owned();
@@ -200,7 +185,6 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
         Asked::Resume(..) => resume(form, Err(why)),
         Asked::Issue(..) => issue_draft(form, Err(why)),
         Asked::Issues => issues(form, Err(why)),
-        Asked::Several(_) => issues_planned(form, Err(why)),
         Asked::Repositories => repositories(form, Err(why)),
         Asked::Do(project, purpose, _) => done(form, project, purpose, Err(why)),
         Asked::Project(work) => project_changed(form, work.change(), Err(why)),
@@ -208,7 +192,6 @@ pub(crate) fn refused(form: u64, asked: Asked, why: &str) -> Answer {
     }
 }
 
-/// That what the dialog `form` asked for is there, or was done, as in the pictures.
 pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
     let agents = ["claude", "codex", "tests"].map(str::to_owned);
     match asked {
@@ -225,7 +208,6 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
             issue_draft(form, Ok(Box::new(draft)))
         }
         Asked::Issues => issues(form, Ok(super::issues())),
-        Asked::Several(numbers) => issues_planned(form, Ok(super::planned(&numbers))),
         Asked::Repositories => repositories(form, Ok(super::repositories())),
         Asked::Do(project, purpose, _) => {
             let id = purpose.task().map_or(1, TaskId::get);
@@ -234,8 +216,12 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         }
         Asked::Project(work) => {
             let spaces = app.spaces.iter();
-            let projects =
-                spaces.map(|space| (super::project(space.project.as_str()), space.label.clone()));
+            let projects = spaces.map(|space| {
+                (
+                    super::project(space.project.name.as_str()),
+                    space.label.clone(),
+                )
+            });
             let changed = Changed {
                 projects: projects.collect(),
                 ..Changed::default()
@@ -246,7 +232,6 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
     }
 }
 
-/// Answers what was asked last with an error.
 #[track_caller]
 pub(crate) fn refuse_last(app: &mut App, why: &str) {
     let (form, asked) = asked(app.asks.pop().expect("nothing was asked"));

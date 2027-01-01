@@ -1,0 +1,171 @@
+//! Every gate is named. The ends of the outputs share a limit: what a short one does not need goes
+//! to the longer ones. So one gate that prints a lot does not hide another.
+
+use std::path::Path;
+
+use nook_protocol::event::CheckOutcome;
+use nook_protocol::text::last_bytes;
+
+use crate::records::conversation::{self, how_it_ended};
+use crate::records::note::end_of;
+use crate::records::status::TaskDetails;
+use crate::run::resume::record;
+
+pub(super) const OUTPUT_LIMIT: usize = 4096;
+
+/// How many bytes of output the agent gets, with the quoting and what introduces it.
+const TOTAL_LIMIT: usize = 32 * 1024;
+
+const LEFT_OUT: &str = "\n\nThere was no room for more of the output. All of it is in the files \
+                        that are named above.";
+
+const GAP: &str = "\n\n";
+
+/// Those of the last run of the checks. There is at least one.
+#[derive(Debug)]
+pub(super) struct FailedGates(Vec<FailedGate>);
+
+#[derive(Debug)]
+struct FailedGate {
+    line: String,
+    outputs: Vec<Output>,
+}
+
+#[derive(Debug)]
+struct Output {
+    name: &'static str,
+    quoted: String,
+    /// The file has more before it.
+    is_cut: bool,
+}
+
+impl FailedGates {
+    /// `None` if every gate passed.
+    pub(super) fn read(details: &TaskDetails) -> Option<Self> {
+        let run = details.checked_run();
+        let checks = details.checks.iter().filter(|check| check.run == run);
+        let failed = checks.filter(|check| check.result.outcome != CheckOutcome::Passed);
+        let gates: Vec<_> = failed
+            .map(|check| {
+                let log = details.logs.iter().find(|log| log.step == check.step);
+                let files = log.map(|log| [log.stdout.as_path(), &log.stderr]);
+                FailedGate::read(&check.result.name, &how_it_ended(&check.result), files)
+            })
+            .collect();
+        (!gates.is_empty()).then_some(Self(gates))
+    }
+
+    /// In at most `room` bytes if the names alone fit.
+    pub(super) fn text(&self, room: usize) -> String {
+        let lines: Vec<&str> = self.0.iter().map(|gate| gate.line.as_str()).collect();
+        let room = TOTAL_LIMIT.min(room.saturating_sub(lines.join(GAP).len()));
+        let sizes: Vec<usize> = self.0.iter().map(FailedGate::size).collect();
+        let is_whole = sizes.iter().sum::<usize>() <= room;
+        let shares = if is_whole {
+            sizes
+        } else {
+            share(&sizes, room.saturating_sub(LEFT_OUT.len()))
+        };
+        let gates = self.0.iter().zip(shares);
+        let gates: Vec<String> = gates.map(|(gate, room)| gate.text(room)).collect();
+        gates.join(GAP) + if is_whole { "" } else { LEFT_OUT }
+    }
+}
+
+impl FailedGate {
+    fn read(name: &str, ended: &str, files: Option<[&Path; 2]>) -> Self {
+        let line = conversation::gate(name, ended, files);
+        let named = files.map(|[stdout, stderr]| [("output", stdout), ("error output", stderr)]);
+        let mut outputs = Vec::new();
+        for (name, path) in named.into_iter().flatten() {
+            // Reading a pipe in place of the file would not end.
+            if !record::open(path).is_ok_and(|file| file.is_some()) {
+                continue;
+            }
+            // The agent is told where it is, also if it cannot be read.
+            let (end, is_cut) = end_of(path, OUTPUT_LIMIT).unwrap_or_default();
+            if !end.trim().is_empty() {
+                outputs.push(Output {
+                    name,
+                    quoted: conversation::quote(end.trim_end()),
+                    is_cut,
+                });
+            }
+        }
+        Self { line, outputs }
+    }
+
+    fn size(&self) -> usize {
+        self.outputs.iter().map(|output| output.whole().len()).sum()
+    }
+
+    /// `room` is for the outputs, in bytes.
+    fn text(&self, room: usize) -> String {
+        let sizes: Vec<usize> = self.outputs.iter().map(|it| it.whole().len()).collect();
+        let outputs = self.outputs.iter().zip(share(&sizes, room));
+        let outputs = outputs.map(|(output, room)| output.text(room));
+        self.line.clone() + &outputs.collect::<String>()
+    }
+}
+
+impl Output {
+    fn heading(&self, is_cut: bool) -> String {
+        let which = if is_cut { "The end of its" } else { "Its" };
+        format!("\n\n{which} {}:\n\n", self.name)
+    }
+
+    fn whole(&self) -> String {
+        self.heading(self.is_cut) + &self.quoted
+    }
+
+    /// As much of its end as fits into `room` bytes, or nothing.
+    fn text(&self, room: usize) -> String {
+        let whole = self.whole();
+        if whole.len() <= room {
+            return whole;
+        }
+        let heading = self.heading(true);
+        let end = end_of_quote(&self.quoted, room.saturating_sub(heading.len()));
+        if end.is_empty() {
+            return end;
+        }
+        heading + &end
+    }
+}
+
+/// [`conversation::quote`] made `quoted`. The first line can be the end of one, and is marked as a
+/// quote too.
+fn end_of_quote(quoted: &str, room: usize) -> String {
+    const MARK: &str = "> ";
+    // The first line has no line break before it.
+    let mut left = room + 1;
+    let mut lines = Vec::new();
+    for line in quoted.lines().rev() {
+        if let Some(rest) = left.checked_sub(line.len() + 1) {
+            left = rest;
+            lines.push(line.to_owned());
+            continue;
+        }
+        let (end, _) = last_bytes(line, left.saturating_sub(MARK.len() + 1));
+        if !end.is_empty() {
+            lines.push(format!("{MARK}{end}"));
+        }
+        break;
+    }
+    lines.reverse();
+    lines.join("\n")
+}
+
+fn share(wants: &[usize], mut room: usize) -> Vec<usize> {
+    let mut smallest_first: Vec<usize> = (0..wants.len()).collect();
+    smallest_first.sort_by_key(|&index| wants[index]);
+    let mut shares = vec![0; wants.len()];
+    for (index, waiting) in smallest_first.into_iter().zip((1..=wants.len()).rev()) {
+        shares[index] = wants[index].min(room / waiting);
+        room -= shares[index];
+    }
+    shares
+}
+
+#[cfg(test)]
+mod tests;

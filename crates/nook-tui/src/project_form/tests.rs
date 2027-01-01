@@ -1,23 +1,23 @@
-use crate::fixtures::answers::Asked;
-use crate::ui::Does;
 use std::path::{Path, PathBuf};
 
-use nook_core::init::NookToml;
-use nook_core::project::{DisplayName, Project};
-use nook_core::protocol::{Response, Snapshot};
-use nook_core::task::TaskState;
-use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+use nook_protocol::init::NookToml;
+use nook_protocol::project::{DisplayName, Project};
+use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::task::TaskState;
 
 use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
 use crate::app::{App, Bottom, Update};
-use crate::asker::{Ask, File, Then, Work};
+use crate::asker::{Ask, File, Work};
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
+use crate::ui::Does;
 
-/// That the repository in `folder` is added once its `nook.toml` was shown.
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
+
 fn wanted(folder: PathBuf) -> Work {
-    Work::Add(folder, File::Show(None))
+    Work::Add(MachineId::FIRST, folder, File::Show(None))
 }
 
 fn erase(app: &mut App, count: usize) {
@@ -27,15 +27,14 @@ fn erase(app: &mut App, count: usize) {
 }
 
 fn shown(app: &App) -> &str {
-    app.spaces.shown().project.as_str()
+    app.spaces.shown().project.name.as_str()
 }
 
 fn form(app: &App) -> &ProjectForm {
     app.project_form.as_ref().expect("a dialog is open")
 }
 
-/// The list has the keys and `n` opened the dialog that adds a project, which
-/// found the repositories of the design.
+/// The dialog found the repositories of the design.
 fn adding() -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, "\u{10}n");
@@ -46,13 +45,9 @@ fn adding() -> App {
     app
 }
 
-/// The list has the keys on the shown project, and `key` opened its dialog.
 fn about(key: char) -> App {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, &format!("\u{10}{key}"));
-    // `may_form` has the tests of what this dialog asks about the lead.
-    app.asks
-        .retain(|ask| !matches!(ask.then, Then::LeadMay { .. }));
     app
 }
 
@@ -68,7 +63,6 @@ fn rows(app: &App) -> Vec<String> {
         .collect()
 }
 
-/// What the thread was asked to do.
 fn work(app: &mut App) -> Work {
     let asks = std::mem::take(&mut app.asks);
     match <[Ask; 1]>::try_from(asks).map(|[ask]| answers::asked(ask)) {
@@ -78,16 +72,15 @@ fn work(app: &mut App) -> Work {
     }
 }
 
-/// The projects of the app as the registry would list them, each with its label, but
-/// not the project `without`. An empty `without` leaves none out.
+/// As the registry would list them. An empty `without` leaves none out.
 fn listed(app: &App, without: &str) -> Vec<(Project, String)> {
     let all = app.spaces.iter();
-    let all = all.filter(|space| space.project.as_str() != without);
+    let all = all.filter(|space| space.project.name.as_str() != without);
     all.map(|space| {
         let display_name = space.label.parse::<DisplayName>().unwrap();
         let project = Project {
             display_name,
-            ..project(space.project.as_str())
+            ..project(space.project.name.as_str())
         };
         (project, space.label.clone())
     })
@@ -155,7 +148,7 @@ fn the_choice_moves_with_the_arrows_and_stops_at_the_ends() {
     assert_eq!(form(&app).at(6), 5);
     press(&mut app, KeyCode::Enter);
 
-    let Work::Add(path, _) = work(&mut app) else {
+    let Work::Add(_, path, _) = work(&mut app) else {
         panic!("a repository was not added");
     };
     assert_eq!(path, Path::new(HOME).join("work/price-importer"));
@@ -226,7 +219,6 @@ fn a_relative_path_is_not_offered_and_enter_says_how_a_path_begins() {
         screen.contains(&format!("Nothing found. {PATH_HINT}")),
         "{screen}"
     );
-    // Writing again takes the error away.
     type_keys(&mut app, "/");
     assert_eq!(form(&app).error, None);
 }
@@ -291,7 +283,7 @@ fn the_arrows_move_in_the_name_while_it_has_the_keys() {
     assert_eq!(written(&app), format!("{before}x{last}"));
 }
 
-/// The lines that the dialog can do without leave it only while there is no room for them.
+/// Lines leave the dialog only while there is no room for them.
 #[test]
 fn the_dialog_of_a_project_has_the_whole_height_until_all_of_it_fits() {
     let rows = |height| {
@@ -450,7 +442,7 @@ fn a_click_on_a_repository_adds_it_and_the_wheel_moves_the_choice() {
 
     click(&mut app, (area.x + 2, area.y));
 
-    let Work::Add(path, _) = work(&mut app) else {
+    let Work::Add(_, path, _) = work(&mut app) else {
         panic!("a repository was not added");
     };
     assert_eq!(path, Path::new(HOME).join("src/billing"));
@@ -552,7 +544,6 @@ fn the_project_from_before_that_is_removed_makes_escape_act_like_enter() {
     let mut app = managing(Scheme::Plain);
     type_keys(&mut app, "\u{10}j");
     assert_eq!(app.choosing, Some(Entry::Project(name("app"))));
-    // The dialog is open and the project from before is removed meanwhile.
     type_keys(&mut app, "D");
     press(&mut app, KeyCode::Enter);
     app.asks.clear();
@@ -590,22 +581,6 @@ fn the_last_project_that_is_removed_leaves_the_screen_without_a_project() {
     assert!(app.project_form.is_none(), "there is nothing to change");
     press(&mut app, KeyCode::Char('n'));
     assert!(app.project_form.is_some());
-}
-
-#[test]
-fn what_was_open_for_a_project_that_is_removed_is_gone() {
-    let mut app = managing(Scheme::Plain);
-    render(&mut app, 132, 40);
-    type_keys(&mut app, "\u{10}D");
-    press(&mut app, KeyCode::Enter);
-    app.asks.clear();
-    app.bottom = Bottom::Keys;
-
-    removed(&mut app, "app");
-
-    assert!(app.details.is_none() && app.talk.is_none() && app.closed.is_none());
-    assert!(app.form.is_none());
-    assert_eq!(app.search, None);
 }
 
 #[test]
@@ -702,7 +677,7 @@ fn a_name_that_is_changed_shows_in_the_list_and_the_labels_of_the_others_follow(
 
 fn added(how: How, nook_toml: Result<NookToml, String>) -> Added {
     Added {
-        project: name("shop"),
+        project: name("shop").name,
         how,
         nook_toml,
         kind_hints: Vec::new(),
@@ -717,7 +692,7 @@ fn adds(app: &mut App, added: Added) {
         added: Some(added),
         ..Changed::default()
     };
-    answer(app, Change::Add, Ok(done));
+    answer(app, Change::Add(MachineId::FIRST), Ok(done));
 }
 
 #[test]
@@ -736,10 +711,8 @@ fn a_project_that_is_added_shows_its_board_with_the_keys_and_says_to_review_nook
     assert_eq!(
         said(&app),
         "Added shop. Review nook.toml and commit it to the default branch. \
-         Nook reads it only from there."
+         nook reads it only from there."
     );
-    assert_eq!(app.to_follow.len(), 1, "its board is followed");
-    assert_eq!(app.to_follow[0].project, name("shop"));
 }
 
 #[test]
@@ -789,7 +762,7 @@ fn a_project_that_was_in_the_list_is_shown_and_not_added_twice() {
     let done = Changed {
         projects: listed(&app, ""),
         added: Some(Added {
-            project: name("docs"),
+            project: name("docs").name,
             how: How::Already,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -797,12 +770,11 @@ fn a_project_that_was_in_the_list_is_shown_and_not_added_twice() {
         ..Changed::default()
     };
 
-    answer(&mut app, Change::Add, Ok(done));
+    answer(&mut app, Change::Add(MachineId::FIRST), Ok(done));
 
     assert_eq!(shown(&app), "docs");
     assert!(!app.list_has_keys());
     assert_eq!(said(&app), "docs is already in the list.");
-    assert!(app.to_follow.is_empty());
     assert_eq!(app.spaces.iter().count(), 4);
 }
 
@@ -839,13 +811,16 @@ fn a_project_that_is_added_after_its_dialog_was_closed_is_told_and_the_keys_stay
         ..Changed::default()
     };
 
-    app.answered(answers::project_changed(number, Change::Add, Ok(done)));
+    app.answered(answers::project_changed(
+        number,
+        Change::Add(MachineId::FIRST),
+        Ok(done),
+    ));
 
     assert_eq!(shown(&app), "app");
     assert!(app.list_has_keys());
     assert_eq!(said(&app), "Added shop.");
     assert_eq!(app.spaces.iter().count(), 5);
-    assert_eq!(app.to_follow.len(), 1);
 }
 
 #[test]
@@ -880,7 +855,7 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
     let done = Changed {
         projects,
         added: Some(Added {
-            project: name("docs"),
+            project: name("docs").name,
             how: How::Again,
             nook_toml: Ok(NookToml::NotNeeded),
             kind_hints: Vec::new(),
@@ -889,7 +864,7 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
     };
     type_keys(&mut app, "\u{10}n");
     app.asks.clear();
-    answer(&mut app, Change::Add, Ok(done));
+    answer(&mut app, Change::Add(MachineId::FIRST), Ok(done));
     let new = app.spaces.by_project(&name("docs")).unwrap().number;
     assert_ne!(new, old);
 
@@ -923,7 +898,10 @@ fn what_the_thread_of_a_removed_project_says_late_changes_nothing_even_if_the_pr
 #[test]
 fn the_keys_that_add_the_repository_are_seen_in_80_columns_after_a_long_name() {
     let mut app = managing(Scheme::Plain);
-    app.started_in_unregistered(Path::new(HOME).join("a-long-name-".repeat(20)));
+    app.started_in_unregistered(
+        MachineId::FIRST,
+        Path::new(HOME).join("a-long-name-".repeat(20)),
+    );
 
     let screen = text(&render(&mut app, 80, 24));
 

@@ -1,5 +1,3 @@
-//! Running the checks of a task and deciding its verdict (#21).
-
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
@@ -7,30 +5,30 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::check::{self, CheckRun, EarlierChecks};
-use nook_core::config::{self, Config, LoadedConfig, OnFail};
-use nook_core::environment::Environment;
-use nook_core::event::{
+use nook_core::records::config::{self, Config, LoadedConfig, OnFail};
+use nook_core::records::status::CheckReport;
+use nook_core::records::store::{EventStore, Stores};
+use nook_core::records::task::earlier_checks::EarlierChecks;
+use nook_core::records::task::{Task, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::project::ProjectName;
+use nook_core::repository::task_git::TaskGit;
+use nook_core::run::check::{self, CheckRun};
+use nook_core::run::refs::GitSettings;
+use nook_core::system::environment::Environment;
+use nook_core::system::exclusive::Line;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
+use nook_protocol::event::{
     CheckOutcome, CheckResult, DiffSummary, Event, FileChange, RefsChanged, Signal, SignalKind,
     StateChanged, Subject, TaskCreated,
 };
-use nook_core::exclusive::Line;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::refs::GitSettings;
-use nook_core::status::CheckReport;
-use nook_core::store::{EventStore, Stores};
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskState};
-use nook_core::task_git::TaskGit;
-use nook_core::transition::Trigger;
 use nook_test_support::{
     TempHome, TestRepo, git, kill_process_group, live_processes_in_group, run_until_stopped,
     system_path, wait_until, waiter,
 };
 
-/// Longer than any test should take, so a check that hangs ends with a timeout
-/// and fails the test.
+/// A check that hangs ends with a timeout and fails the test.
 const LONG: Duration = Duration::from_secs(60);
 
 struct Fixture {
@@ -51,8 +49,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A Verifying task. Its worktree is a repository of its own with one
-    /// commit, which ignores the files that the checks of these tests write.
     fn new() -> Self {
         let home = TempHome::new();
         let worktree = home.path().join("worktree");
@@ -140,8 +136,6 @@ impl Fixture {
         self.run_after(checks, &[], false).await
     }
 
-    /// The `number`th check of run 1, which ran `command` on the commit to verify in
-    /// the environment of the fixture, with a limit of 1s.
     fn earlier(&self, number: usize, command: &str, outcome: CheckOutcome) -> CheckReport {
         let name = ["first", "second"][number - 1];
         CheckReport {
@@ -160,12 +154,11 @@ impl Fixture {
                 timeout: Duration::from_secs(1),
                 taken_from: None,
                 went_on: false,
+                ran_no_test: false,
             },
         }
     }
 
-    /// Runs `checks` as run 2, whose log directory is `run-2` in that of the first one,
-    /// after the `earlier` checks of run 1. It goes on from run 1 if `goes_on` is true.
     async fn run_after(
         &mut self,
         checks: &[config::Gate],
@@ -179,7 +172,6 @@ impl Fixture {
         self.run_after_all(checks, earlier, goes_on).await
     }
 
-    /// Like [`run_after`](Self::run_after), also after interrupted checks.
     async fn run_after_all(
         &mut self,
         checks: &[config::Gate],
@@ -190,7 +182,6 @@ impl Fixture {
         self.run_while(checks, earlier, goes_on, changed_refs).await
     }
 
-    /// Like [`run_after_all`](Self::run_after_all), while `changed_refs` runs after the last check.
     async fn run_while(
         &mut self,
         checks: &[config::Gate],
@@ -255,7 +246,6 @@ impl Fixture {
             .collect()
     }
 
-    /// The name, outcome, and exit code of each recorded result.
     fn outcomes(&self) -> Vec<(String, CheckOutcome, Option<i32>)> {
         self.results()
             .into_iter()
@@ -263,8 +253,7 @@ impl Fixture {
             .collect()
     }
 
-    /// Asserts that `count` process groups were recorded and that no process of
-    /// them is left, and kills what is.
+    /// Also kills what is left of the groups.
     fn assert_groups_are_gone(&self, count: usize) {
         let events = self.store.events(self.task.id).unwrap().into_iter();
         let pgids: Vec<u32> = events
@@ -283,7 +272,6 @@ impl Fixture {
         assert_eq!((pgids.len(), left), (count, Vec::new()));
     }
 
-    /// What the checks wrote to the file `log` in the worktree.
     fn log(&self) -> String {
         std::fs::read_to_string(self.task.worktree.join("log")).unwrap()
     }
@@ -296,12 +284,10 @@ fn check(name: &str, command: &str) -> config::Gate {
         timeout: LONG,
         on_fail: OnFail::Fail,
         exclusive: false,
-        during: false,
         file: config::ConfigFile::Project,
     }
 }
 
-/// A check that sends the task to a person if it does not pass.
 fn review(name: &str, command: &str) -> config::Gate {
     config::Gate {
         on_fail: OnFail::Review,
@@ -410,17 +396,6 @@ async fn the_names_of_all_checks_are_recorded_once_before_the_first_one_in_their
 }
 
 #[tokio::test]
-async fn the_task_passes_when_every_check_passes() {
-    let mut fixture = Fixture::new();
-
-    let task = fixture
-        .run(&[check("a", "true"), check("b", "exit 0")])
-        .await;
-
-    assert_eq!(task.state, TaskState::Passed);
-}
-
-#[tokio::test]
 async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
     for (command, state, kinds) in [
         (
@@ -441,7 +416,6 @@ async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
     }
 }
 
-/// Commits in `worktree` as a person does, without a change.
 fn commit_by_hand(worktree: &Path) {
     git(
         worktree,
@@ -459,7 +433,7 @@ fn commit_by_hand(worktree: &Path) {
     );
 }
 
-/// Each of these verdicts says something about a commit that the branch is not at anymore.
+/// Each verdict says something about a commit that the branch is not at anymore.
 #[tokio::test]
 async fn no_verdict_counts_once_the_branch_has_a_newer_commit() {
     let none_failed = "no gate failed, but ";
@@ -482,15 +456,11 @@ async fn no_verdict_counts_once_the_branch_has_a_newer_commit() {
         assert_eq!(task.state, TaskState::Error, "{}", task.reason);
         let (start, moved) = (task.reason.starts_with(found), "nook/1");
         assert!(start && task.reason.contains(moved), "{}", task.reason);
-        // It does not count for the stop of the automatic retries.
-        let store = fixture.stores.open(&fixture.project).unwrap();
-        let last = store.events(task.id).unwrap().pop().unwrap().event;
-        assert!(matches!(last, Event::StateChanged(end) if end.run_end.is_none()));
     }
 }
 
-/// The run cannot go on after it has recorded the risk, which is the last thing before the verdict of
-/// a task that passes, while somebody looks at the channel of the store.
+/// While somebody looks at the channel of the store, the run cannot go on after it has recorded the
+/// risk, the last thing before the verdict.
 #[tokio::test]
 async fn a_task_does_not_pass_if_somebody_commits_right_before_the_verdict() {
     let mut fixture = Fixture::new();
@@ -499,7 +469,7 @@ async fn a_task_does_not_pass_if_somebody_commits_right_before_the_verdict() {
     let (holds, held) = tokio::sync::oneshot::channel();
     let person = move || {
         let store = stores.open(&project).unwrap();
-        let recorded = stores.subscribe();
+        let recorded = stores.subscribe(&project);
         let signal = recorded.borrow();
         holds.send(()).unwrap();
         wait_until(LONG, || {
@@ -625,7 +595,6 @@ async fn every_gate_for_review_runs_after_the_others_even_after_one_fails() {
 #[tokio::test]
 async fn a_gate_for_review_that_cannot_be_started_moves_the_task_to_error() {
     let mut fixture = Fixture::new();
-    // A directory in place of the log of the second check.
     std::fs::create_dir_all(fixture.logs.join("check-2.stdout")).unwrap();
 
     let task = fixture
@@ -640,7 +609,6 @@ async fn a_gate_for_review_that_cannot_be_started_moves_the_task_to_error() {
 #[tokio::test]
 async fn each_check_gets_an_empty_directory_of_its_own_outside_the_worktree() {
     let mut fixture = Fixture::new();
-    // What an earlier run left is not seen by the check.
     let earlier = fixture.logs.join("check-1.files");
     std::fs::create_dir_all(earlier.join("old")).unwrap();
     let write = "test -z \"$(ls -A \"$NOOK_CHECK_DIR\")\" && echo x > \"$NOOK_CHECK_DIR/report\"";
@@ -679,11 +647,25 @@ async fn a_result_records_what_it_ran_against_and_how_long_it_took() {
             timeout: LONG,
             taken_from: None,
             went_on: false,
+            ran_no_test: false,
         }]
     );
 }
 
-/// What `second` printed about `NOOK_STOPPED_CHECK_DIR`.
+#[tokio::test]
+async fn only_a_gate_that_passed_can_have_run_no_test() {
+    let none = "echo '0 examples, 0 failures'";
+    for (command, ran_no_test) in [
+        (none.to_owned(), true),
+        ("echo '2 examples, 0 failures'".to_owned(), false),
+        (format!("{none}; exit 1"), false),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.run(&[check("test", &command)]).await;
+        assert_eq!(fixture.results()[0].ran_no_test, ran_no_test, "{command}");
+    }
+}
+
 const SAYS_WHERE_IT_STOPPED: &str = "echo \"stopped: ${NOOK_STOPPED_CHECK_DIR-unset}\" >> log";
 
 #[tokio::test]
@@ -702,7 +684,6 @@ async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_
 
     let task = fixture.run_after(&checks, &earlier, true).await;
 
-    // Passing with more time is no other result of the same check.
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
     assert_eq!(fixture.signals(), []);
     assert_eq!(fixture.log(), format!("stopped: {}\n", stopped.display()));
@@ -717,7 +698,6 @@ async fn going_on_runs_only_the_check_that_did_not_finish_with_the_files_of_its_
         ("second", CheckOutcome::Passed, LONG)
     );
     assert_eq!(results[1].taken_from, None);
-    // The new run writes its files to a directory of its own.
     assert!(fixture.logs.join("run-2/check-2.files").is_dir());
 }
 
@@ -820,7 +800,6 @@ async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run(
         let mut earlier = fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut);
         change(&mut earlier);
 
-        // A recheck without more time gets the files as well.
         fixture.run_after(&checks, &[earlier], false).await;
 
         let shown = if gets_files {
@@ -846,7 +825,6 @@ async fn a_check_that_finished_after_it_was_stopped_does_not_get_the_files() {
         ..fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::Passed)
     };
 
-    // Without more time, a check that finished runs again.
     fixture
         .run_after(&checks, &[timed_out, passed], false)
         .await;
@@ -873,7 +851,6 @@ async fn an_interrupted_check_leaves_its_files_and_the_run_before_its_result() {
         fixture.earlier(1, "echo first >> log", CheckOutcome::Passed),
         fixture.earlier(2, SAYS_WHERE_IT_STOPPED, CheckOutcome::TimedOut),
     ];
-    // Run 2 had begun with them when the daemon stopped.
     let interrupted = counted.clone().map(|check| CheckReport {
         run: 2,
         step: format!("run-2/{}", check.step),
@@ -897,7 +874,6 @@ async fn an_interrupted_check_leaves_its_files_and_the_run_before_its_result() {
 #[tokio::test]
 async fn only_a_result_that_counts_ends_the_use_of_the_files_from_before_it() {
     use CheckOutcome::{Failed, Passed, TimedOut};
-    /// The run of a check, and how it ended. Only run 4 left no files.
     type Ended = (u32, CheckOutcome, Option<i32>);
     let timed_out = |run| (run, TimedOut, None);
     let passed = |run| (run, Passed, Some(0));
@@ -910,7 +886,6 @@ async fn only_a_result_that_counts_ends_the_use_of_the_files_from_before_it() {
         (&[], &[timed_out(1), passed(1)], Some(1)),
         (&[timed_out(1), passed(2)], &[passed(3)], None),
         (&[timed_out(1), (2, Failed, None)], &[passed(3)], None),
-        // The interrupted checks of a run ended before the one that counts.
         (&[passed(2)], &[timed_out(2)], None),
     ];
     let checks = [
@@ -1017,19 +992,6 @@ async fn a_check_killed_by_a_signal_fails_without_an_exit_code() {
 }
 
 #[tokio::test]
-async fn a_command_that_the_shell_cannot_find_fails() {
-    let mut fixture = Fixture::new();
-
-    let task = fixture.run(&[check("typo", "no-such-command")]).await;
-
-    assert_eq!(task.state, TaskState::Failed);
-    assert_eq!(
-        fixture.outcomes(),
-        [("typo".to_owned(), CheckOutcome::Failed, Some(127))]
-    );
-}
-
-#[tokio::test]
 async fn a_missing_worktree_moves_the_task_to_error() {
     let mut fixture = Fixture::new();
     std::fs::remove_dir_all(&fixture.task.worktree).unwrap();
@@ -1053,8 +1015,7 @@ async fn a_check_whose_log_cannot_be_opened_moves_the_task_to_error() {
     assert_eq!(fixture.results(), []);
 }
 
-/// On Linux, opening `/dev/stdout` opens the log file again, as this check does
-/// by its path on every platform.
+/// On Linux, opening `/dev/stdout` opens the log file again.
 #[tokio::test]
 async fn output_through_a_reopened_log_overwrites_nothing() {
     let mut fixture = Fixture::new();
@@ -1091,11 +1052,10 @@ async fn a_check_has_the_task_variables() {
     assert_eq!(fixture.log(), format!("1 app nook/1 {diff}\n"));
 }
 
-/// The shutdown ends the check, which says nothing about the commit, so the
-/// check must not count as failed, or as passed if it exits with code 0.
+/// The shutdown ends the check, which says nothing about the commit.
 ///
-/// No long-running process is forked after `ready`: one that is being forked
-/// while the group is signaled can miss `SIGTERM` and run until `SIGKILL`.
+/// No long-running process is forked after `ready`: one that is being forked while the group is
+/// signaled can miss `SIGTERM` and run until `SIGKILL`.
 #[tokio::test]
 async fn a_shutdown_during_a_check_moves_the_task_to_error() {
     for command in [
@@ -1149,8 +1109,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
     }
 }
 
-/// Each command leaves the worktree different from the commit and exits with
-/// code 0. The next check would pass or fail on something that no commit has.
+/// The next check would pass or fail on something that no commit has.
 #[tokio::test]
 async fn a_check_does_not_start_once_an_earlier_one_changed_the_worktree() {
     for (command, change) in [

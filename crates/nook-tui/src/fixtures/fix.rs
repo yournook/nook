@@ -1,12 +1,9 @@
-//! What would be fixed of a task.
-
-use nook_core::fix::{Fault, FaultReport, FixPlan};
-use nook_core::pull_request::Problem;
-use nook_core::task::TaskState;
+use nook_protocol::fix::{Fault, FaultReport, FixPlan};
+use nook_protocol::pull_request::Problem;
+use nook_protocol::task::TaskState;
 
 use crate::app::App;
 
-/// What would be fixed of the chosen task, as the daemon finds it.
 pub(crate) fn fix_plan(app: &App) -> FixPlan {
     let overview = app
         .current()
@@ -40,11 +37,7 @@ pub(crate) fn fix_plan(app: &App) -> FixPlan {
                 let line = "test login_locks_after_5_attempts ... FAILED";
                 report(Fault::CheckFailed { name }, &[line])
             }
-            Problem::ChecksCutOff(names, times) => {
-                let name = names.join(", ");
-                report(Fault::CheckCutOff { name, times }, &[])
-            }
-            Problem::Merged => continue,
+            Problem::Merged | Problem::TakenOutOfQueue(_) => continue,
         });
     }
     let task = overview.id;

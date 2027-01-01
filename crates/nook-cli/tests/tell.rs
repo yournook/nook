@@ -1,5 +1,4 @@
-//! Tests of the commands that write the registry without the daemon: a terminal UI that is open
-//! hears of it.
+//! A terminal UI that is open hears of the commands that write the registry without the daemon.
 
 mod common;
 
@@ -12,8 +11,8 @@ use std::thread;
 
 use common::{LONG, StopDaemon, repo, running_daemon, succeed};
 use nook_client::{Attempt, attempt};
-use nook_core::paths::NookDir;
-use nook_core::protocol::Response;
+use nook_core::service::protocol::Response;
+use nook_core::system::paths::{self, NookDir};
 use nook_test_support::TempHome;
 
 fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
@@ -24,7 +23,6 @@ fn nook(home: &TempHome, dir: &Path, args: &[&str]) -> Output {
         .expect("nook should run")
 }
 
-/// The folders of the projects, as a terminal UI hears of them: now, and after each change.
 fn follow(home: &TempHome) -> Receiver<Vec<String>> {
     let Attempt::Ready(connection) = attempt(NookDir::new(home.nook_dir())).unwrap() else {
         panic!("the daemon should run");
@@ -45,7 +43,6 @@ fn follow(home: &TempHome) -> Receiver<Vec<String>> {
     heard
 }
 
-/// Waits until the projects have exactly these folders.
 #[track_caller]
 fn hears(heard: &Receiver<Vec<String>>, folders: &[&str]) {
     loop {
@@ -110,7 +107,7 @@ fn without_a_daemon_these_commands_start_none() {
 fn an_older_daemon_gets_no_handshake_and_its_refusal_does_not_matter() {
     let home = TempHome::new();
     let app = repo(&home, "app");
-    NookDir::new(home.nook_dir()).create().unwrap();
+    paths::create(&NookDir::new(home.nook_dir())).unwrap();
     let older = UnixListener::bind(NookDir::new(home.nook_dir()).socket()).unwrap();
     let (sender, lines) = mpsc::channel();
     thread::spawn(move || {
@@ -136,7 +133,7 @@ fn an_older_daemon_gets_no_handshake_and_its_refusal_does_not_matter() {
 fn a_daemon_that_does_not_answer_does_not_hold_these_commands_up() {
     let home = TempHome::new();
     let app = repo(&home, "app");
-    NookDir::new(home.nook_dir()).create().unwrap();
+    paths::create(&NookDir::new(home.nook_dir())).unwrap();
     // It takes no connection, so nothing is ever answered.
     let silent = UnixListener::bind(NookDir::new(home.nook_dir()).socket()).unwrap();
     for args in [&["init"][..], &["project", "relocate", "app"]] {

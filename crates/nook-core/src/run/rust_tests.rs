@@ -1,0 +1,420 @@
+//! The tests are found in the tokens of the file and not in its syntax tree. The arguments of a
+//! macro such as `proptest!` have no syntax tree, syntax that is newer than this program does not
+//! matter, and a parser calls itself for nested code, so a file that an agent wrote could exhaust
+//! the stack and end the daemon.
+//!
+//! A function is one test, however many attributes such as `#[tokio::test]` or `#[test_case]` it
+//! has, and the [`cases`] that it runs with are in it. These count as its assertions:
+//!
+//! - A macro whose name starts with `assert`, `debug_assert`, or `prop_assert`.
+//! - `panic!` and `unreachable!`, which fail the test from a branch.
+//! - A call of a function or method whose name starts with `assert`.
+//! - What a function of quickcheck returns, because quickcheck checks it.
+//!
+//! `unwrap`, `expect`, and `?` do not count. Tests use them mostly to prepare something, so tidying
+//! up a test would often be a signal.
+
+mod cases;
+
+use std::borrow::Cow;
+
+pub use nook_test_reader::{Test as RustTest, TestFile as RustFile};
+use proc_macro2::{Delimiter, Group, Span, TokenStream, TokenTree};
+
+/// The functions here that call themselves must not exhaust the stack.
+const MAX_DEPTH: usize = 128;
+
+/// In bytes, for all tests of a file. Each test has a copy of those around it, so a small file
+/// could otherwise fill the memory.
+const MAX_CONDITIONS: usize = 16 * 1024 * 1024;
+
+const ASSERTION_MACROS: [&str; 3] = ["assert", "debug_assert", "prop_assert"];
+const FAILING_MACROS: [&str; 2] = ["panic", "unreachable"];
+
+pub(crate) fn is_rust(path: &str) -> bool {
+    let extension = path.rsplit_once('.').map(|(_, extension)| extension);
+    extension.is_some_and(|extension| extension.eq_ignore_ascii_case("rs"))
+}
+
+/// In the order of the file.
+pub(crate) fn tests_in(source: &str) -> Result<Vec<RustTest>, String> {
+    let source = without_shebang(source);
+    let tests = match source.parse::<TokenStream>() {
+        Ok(tokens) if is_too_deep(&tokens) => Err("its brackets are nested too deeply".to_owned()),
+        Ok(tokens) => {
+            let mut tests = Vec::new();
+            let mut left = MAX_CONDITIONS;
+            find(tokens, "", &[], false, &mut left, &mut tests).map(|()| tests)
+        }
+        Err(error) => {
+            let line = error.span().start().line;
+            Err(format!("it is not valid Rust near line {line}"))
+        }
+    };
+    // The text of every parsed file is kept for its spans until this is called.
+    proc_macro2::extra::invalidate_current_thread_spans();
+    tests
+}
+
+/// Keeps the line break of the line that it leaves out, so that the line numbers stay the same.
+fn without_shebang(source: &str) -> &str {
+    let source = source.trim_start_matches('\u{feff}');
+    match source.strip_prefix("#!") {
+        Some(rest) if !rest.trim_start().starts_with('[') => {
+            &source[source.find('\n').unwrap_or(source.len())..]
+        }
+        _ => source,
+    }
+}
+
+fn is_too_deep(tokens: &TokenStream) -> bool {
+    let mut open = vec![tokens.clone().into_iter()];
+    while let Some(innermost) = open.last_mut() {
+        match innermost.next() {
+            Some(TokenTree::Group(_)) if open.len() > MAX_DEPTH => return true,
+            Some(TokenTree::Group(group)) => open.push(group.stream().into_iter()),
+            Some(_) => {}
+            None => drop(open.pop()),
+        }
+    }
+    false
+}
+
+/// Macros are searched like any other code. `in_quickcheck` is whether `tokens` are the arguments
+/// of `quickcheck!`, which makes a test of every function. `left` is how many bytes the conditions
+/// of further tests may take.
+fn find(
+    tokens: TokenStream,
+    module: &str,
+    conditions: &[String],
+    in_quickcheck: bool,
+    left: &mut usize,
+    tests: &mut Vec<RustTest>,
+) -> Result<(), String> {
+    let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    let conditions = both(conditions, &conditions_of(&inner_attributes(&tokens)));
+    let mut attributes = Vec::new();
+    let mut next = 0;
+    while let Some(token) = tokens.get(next) {
+        next += 1;
+        match token {
+            TokenTree::Punct(punct) if punct.as_char() == '#' => {
+                let is_inner = is_punct(tokens.get(next), '!');
+                let at = next + usize::from(is_inner);
+                if let Some(group) = group(tokens.get(at), Delimiter::Bracket) {
+                    if !is_inner {
+                        read_attribute(group.stream(), None, &mut attributes);
+                    }
+                    next = at + 1;
+                }
+            }
+            TokenTree::Punct(punct) if matches!(punct.as_char(), ';' | ',') => attributes.clear(),
+            TokenTree::Ident(keyword) if keyword == "mod" => {
+                if let (Some(TokenTree::Ident(name)), Some(body)) = (
+                    tokens.get(next),
+                    group(tokens.get(next + 1), Delimiter::Brace),
+                ) {
+                    let conditions = both(&conditions, &conditions_of(&attributes));
+                    let module = format!("{module}{name}::");
+                    find(body.stream(), &module, &conditions, false, left, tests)?;
+                    attributes.clear();
+                    next += 2;
+                }
+            }
+            TokenTree::Ident(keyword) if keyword == "fn" => {
+                // `$name` in the definition of a macro.
+                let variable = is_punct(tokens.get(next), '$');
+                let at = next + usize::from(variable);
+                let Some(TokenTree::Ident(name)) = tokens.get(at) else {
+                    continue;
+                };
+                let mut attributes = std::mem::take(&mut attributes);
+                if in_quickcheck {
+                    attributes.push(Attribute::quickcheck());
+                }
+                if !attributes.iter().any(Attribute::makes_a_test) {
+                    continue;
+                }
+                let rest = &tokens[at + 1..];
+                let is_end = |token: &TokenTree| {
+                    group(Some(token), Delimiter::Brace).is_some() || is_punct(Some(token), ';')
+                };
+                let Some(end) = rest.iter().position(is_end) else {
+                    continue;
+                };
+                if let Some(body) = group(rest.get(end), Delimiter::Brace) {
+                    let body: Vec<TokenTree> = body.stream().into_iter().collect();
+                    attributes.extend(inner_attributes(&body));
+                }
+                let signature = &rest[..end];
+                let cases = cases::take_cases(&mut attributes, signature);
+                let conditions = both(&conditions, &conditions_of_test(&attributes));
+                let of_cases = cases.iter().flat_map(|case| &case.conditions);
+                let size = |text: &String| size_of::<String>() + text.len();
+                *left = left
+                    .checked_sub(conditions.iter().chain(of_cases).map(size).sum())
+                    .ok_or("its tests have too many conditions")?;
+                let is_checked =
+                    attributes.iter().any(|a| a.name == "quickcheck") && returns(signature);
+                let code: TokenStream = rest[..=end].iter().cloned().collect();
+                let dollar = if variable { "$" } else { "" };
+                tests.push(RustTest {
+                    name: format!("{module}{dollar}{name}"),
+                    line: line_of(name.span()),
+                    is_ignored: attributes.iter().any(Attribute::ignores),
+                    conditions: conditions.into_owned(),
+                    markers: Vec::new(),
+                    should_panic: attributes.iter().any(|a| a.name == "should_panic"),
+                    assertions: assertions(code.clone()) + usize::from(is_checked),
+                    code: code.to_string(),
+                    cases,
+                });
+                next = at + 1 + end + 1;
+            }
+            TokenTree::Group(group) => {
+                let conditions = both(&conditions, &conditions_of(&attributes));
+                let in_quickcheck = matches!(
+                    &tokens[..next - 1],
+                    [.., TokenTree::Ident(name), mark]
+                        if name == "quickcheck" && is_punct(Some(mark), '!')
+                );
+                let inside = group.stream();
+                find(inside, module, &conditions, in_quickcheck, left, tests)?;
+                if group.delimiter() == Delimiter::Brace {
+                    attributes.clear();
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// `outer` is not copied for every bracket of a file.
+fn both<'a>(outer: &'a [String], own: &[String]) -> Cow<'a, [String]> {
+    if own.is_empty() {
+        Cow::Borrowed(outer)
+    } else {
+        Cow::Owned([outer, own].concat())
+    }
+}
+
+struct Attribute {
+    /// The last part of its path, but `case` in `#[case::label]`.
+    name: String,
+    label: Option<String>,
+    span: Span,
+    arguments: TokenStream,
+    /// The condition of the `cfg_attr` that it is in.
+    condition: Option<String>,
+}
+
+impl Attribute {
+    fn quickcheck() -> Self {
+        Self {
+            name: "quickcheck".to_owned(),
+            label: None,
+            span: Span::call_site(),
+            arguments: TokenStream::new(),
+            condition: None,
+        }
+    }
+
+    fn makes_a_test(&self) -> bool {
+        self.name.ends_with("test") || self.name == "quickcheck" || self.makes_a_case()
+    }
+
+    /// test-case has `case` as another name of `test_case`.
+    fn makes_a_case(&self) -> bool {
+        matches!(&*self.name, "case" | "test_case" | "test_matrix")
+    }
+
+    fn ignores(&self) -> bool {
+        self.name == "ignore" && self.condition.is_none()
+    }
+}
+
+/// Adds, instead of a `cfg_attr`, the attributes in it. `condition` is that of the `cfg_attr`
+/// around it.
+fn read_attribute(tokens: TokenStream, condition: Option<&str>, attributes: &mut Vec<Attribute>) {
+    let mut name: Option<String> = None;
+    let mut label = None;
+    let mut span = Span::call_site();
+    let mut arguments = TokenStream::new();
+    for token in tokens {
+        match token {
+            TokenTree::Ident(part) => {
+                span = part.span();
+                let part = part.to_string().trim_start_matches("r#").to_owned();
+                if name.as_deref() == Some("case") {
+                    label = Some(part);
+                } else {
+                    name = Some(part);
+                }
+            }
+            TokenTree::Punct(punct) if punct.as_char() == ':' => {}
+            TokenTree::Group(group) if name.as_deref() == Some("cfg_attr") => {
+                let mut parts = parts(group.stream()).into_iter();
+                let own = parts.next().map_or_else(String::new, |part| text(&part));
+                let both = condition.map_or_else(|| own.clone(), |outer| format!("{outer}, {own}"));
+                for part in parts {
+                    read_attribute(part.into_iter().collect(), Some(&both), attributes);
+                }
+                return;
+            }
+            TokenTree::Group(group) => {
+                arguments = group.stream();
+                break;
+            }
+            _ => break,
+        }
+    }
+    attributes.extend(name.map(|name| Attribute {
+        name,
+        label,
+        span,
+        arguments,
+        condition: condition.map(str::to_owned),
+    }));
+}
+
+/// Attributes such as `#![cfg(unix)]`, which belong to what `tokens` are in.
+fn inner_attributes(tokens: &[TokenTree]) -> Vec<Attribute> {
+    let mut attributes = Vec::new();
+    for [hash, mark, content] in tokens.as_chunks::<3>().0 {
+        match group(Some(content), Delimiter::Bracket) {
+            Some(content) if is_punct(Some(hash), '#') && is_punct(Some(mark), '!') => {
+                read_attribute(content.stream(), None, &mut attributes);
+            }
+            _ => break,
+        }
+    }
+    attributes
+}
+
+fn conditions_of(attributes: &[Attribute]) -> Vec<String> {
+    let mut conditions = Vec::new();
+    for attribute in attributes.iter().filter(|a| a.name == "cfg") {
+        match &attribute.condition {
+            None => add_conditions(attribute.arguments.clone(), &mut conditions),
+            Some(condition) => {
+                let arguments: Vec<_> = attribute.arguments.clone().into_iter().collect();
+                conditions.push(format!("cfg_attr({condition}, cfg({}))", text(&arguments)));
+            }
+        }
+    }
+    conditions
+}
+
+fn conditions_of_test(attributes: &[Attribute]) -> Vec<String> {
+    let mut conditions = conditions_of(attributes);
+    conditions.extend(ignored_under(attributes));
+    // It is a test if one of these holds.
+    let test: Option<Vec<&str>> = { attributes.iter() }
+        .filter(|a| a.makes_a_test())
+        .map(|a| a.condition.as_deref())
+        .collect();
+    conditions.extend(test.map(|any| format!("cfg_attr({}, test)", any.join(" or "))));
+    conditions
+}
+
+fn ignored_under(attributes: &[Attribute]) -> Vec<String> {
+    { attributes.iter().filter(|a| a.name == "ignore") }
+        .filter_map(|a| a.condition.as_ref())
+        .map(|condition| format!("cfg_attr({condition}, ignore)"))
+        .collect()
+}
+
+/// The conditions have commas between them and all have to hold.
+fn add_conditions(tokens: TokenStream, conditions: &mut Vec<String>) {
+    for part in parts(tokens) {
+        match part.as_slice() {
+            [TokenTree::Ident(name), TokenTree::Group(group)] if name == "all" => {
+                add_conditions(group.stream(), conditions);
+            }
+            [TokenTree::Ident(name)] if name == "test" => {}
+            _ => conditions.push(text(&part)),
+        }
+    }
+}
+
+/// Line breaks, a comma at the end, and the order in `all` or `any` make no difference.
+fn text(condition: &[TokenTree]) -> String {
+    match condition {
+        [TokenTree::Ident(name), TokenTree::Group(group)] => {
+            let mut parts: Vec<_> = parts(group.stream())
+                .iter()
+                .map(|part| text(part))
+                .collect();
+            parts.sort();
+            format!("{name}({})", parts.join(", "))
+        }
+        _ => code_of(condition),
+    }
+}
+
+fn code_of(tokens: &[TokenTree]) -> String {
+    tokens.iter().cloned().collect::<TokenStream>().to_string()
+}
+
+/// From 1.
+fn line_of(span: Span) -> u32 {
+    u32::try_from(span.start().line).unwrap_or(u32::MAX)
+}
+
+fn returns(signature: &[TokenTree]) -> bool {
+    let is_arrow = |two: &[TokenTree]| is_punct(two.first(), '-') && is_punct(two.get(1), '>');
+    signature.windows(2).any(is_arrow)
+}
+
+fn parts(tokens: TokenStream) -> Vec<Vec<TokenTree>> {
+    let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    { tokens.split(|token| is_punct(Some(token), ',')) }
+        .filter(|part| !part.is_empty())
+        .map(<[TokenTree]>::to_vec)
+        .collect()
+}
+
+fn assertions(tokens: TokenStream) -> usize {
+    let tokens: Vec<TokenTree> = tokens.into_iter().collect();
+    let mut count = 0;
+    for (index, token) in tokens.iter().enumerate() {
+        match token {
+            TokenTree::Group(group) => count += assertions(group.stream()),
+            TokenTree::Ident(name) => {
+                let name = name.to_string();
+                let after = |distance| tokens.get(index + distance);
+                let is_macro =
+                    is_punct(after(1), '!') && matches!(after(2), Some(TokenTree::Group(_)));
+                let is_defined = index.checked_sub(1).is_some_and(
+                    |before| matches!(&tokens[before], TokenTree::Ident(word) if word == "fn"),
+                );
+                // With `::<` for a function with type arguments.
+                let is_call = !is_defined
+                    && (group(after(1), Delimiter::Parenthesis).is_some()
+                        || is_punct(after(1), ':') && is_punct(after(3), '<'));
+                let asserts = is_macro
+                    && (ASSERTION_MACROS.iter().any(|start| name.starts_with(start))
+                        || FAILING_MACROS.contains(&&*name))
+                    || is_call && name.starts_with("assert");
+                count += usize::from(asserts);
+            }
+            _ => {}
+        }
+    }
+    count
+}
+
+fn is_punct(token: Option<&TokenTree>, wanted: char) -> bool {
+    matches!(token, Some(TokenTree::Punct(punct)) if punct.as_char() == wanted)
+}
+
+fn group(token: Option<&TokenTree>, delimiter: Delimiter) -> Option<&Group> {
+    match token {
+        Some(TokenTree::Group(group)) if group.delimiter() == delimiter => Some(group),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests;

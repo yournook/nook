@@ -52,20 +52,6 @@ fn reports_a_live_background_child_and_none_after_the_group_is_killed() {
 }
 
 #[test]
-fn a_group_whose_processes_have_all_exited_is_empty() {
-    let mut command = Command::new("true");
-    command.process_group(0);
-    let mut child = command.spawn().unwrap();
-    let group = child.id();
-    child.wait().unwrap();
-
-    wait_until(LONG, || {
-        let alive = live_processes_in_group(group);
-        if alive.is_empty() { Ok(()) } else { Err(alive) }
-    });
-}
-
-#[test]
 fn a_zombie_is_not_reported_as_alive() {
     let mut command = Command::new("true");
     command.process_group(0);

@@ -1,7 +1,5 @@
-//! The concurrency limit and the queue (#19), and the verdict of a whole task
-//! (#21), with shell scripts as fake agents, and what a retry takes from the
-//! earlier run (#171). Order and overlap are read from the sequence numbers of the
-//! events.
+//! The concurrency limit and the queue, the verdict of a whole task, and what a retry takes from
+//! the earlier run. Order and overlap are read from the sequence numbers of the events.
 
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
@@ -9,29 +7,28 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nook_core::Error;
-use nook_core::environment::Environment;
-use nook_core::event::{
+use nook_core::records::hold::Limits;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::project::ProjectName;
+use nook_core::run::terminal::TerminalSize;
+use nook_core::run::worktree::{self, Outcome};
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
+use nook_protocol::event::{
     BuiltOn, CheckOutcome, CheckResult, CommitRecorded, Event, RecordedEvent, StateChanged,
     TaskCreated, Verdict,
 };
-use nook_core::hold::Limits;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::terminal::TerminalSize;
-use nook_core::transition::Trigger;
-use nook_core::worktree::{self, Outcome};
 use nook_test_support::{
-    FakeAgent, Step, TempHome, TestRepo, system_path, waiter, write_executable,
+    FakeAgent, Step, TempHome, TestRepo, system_path, wait_until_exists, waiter, write_executable,
 };
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// The project `app`, whose agents wait until the gate opens and then exit
-/// with code 1.
+/// The agents wait until the gate opens and then exit with code 1.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -94,7 +91,6 @@ impl Fixture {
             .collect()
     }
 
-    /// Makes the agent write the file `added` and succeed, and lets Git commit it.
     fn let_agent_succeed(&self) {
         self.repo.set_user();
         let _ = FakeAgent::new()
@@ -102,7 +98,6 @@ impl Fixture {
             .write_to(self.home.path());
     }
 
-    /// Lets the agent also run interactively.
     fn let_user_talk(&self) {
         let path = self.repo.path().join("nook.toml");
         let text = std::fs::read_to_string(path).unwrap();
@@ -111,9 +106,8 @@ impl Fixture {
             .commit("let the user talk to the agent");
     }
 
-    /// Task 1 for `agent`, Preparing and with a worktree, as a daemon leaves it that is
-    /// killed right after it created the worktree: only where its branch was about to start is
-    /// recorded.
+    /// Task 1 as a daemon leaves it that is killed right after it created the worktree: Preparing,
+    /// and only where its branch was about to start is recorded.
     fn cut_short(&mut self, agent: &str) -> Task {
         let nook = NookDir::new(self.home.nook_dir());
         let directory = nook.worktrees(&self.project).join("nook-1");
@@ -145,14 +139,12 @@ impl Fixture {
         }
     }
 
-    /// Retries the task and waits for its end.
     async fn retry(&self, id: TaskId) -> Task {
         let retried = self.scheduler.retry(self.project.clone(), id, None, None);
         retried.await.unwrap();
         self.scheduler.wait(&self.project, id).await.unwrap()
     }
 
-    /// The base commit and the paths of the last recorded diff of the task.
     fn last_diff(&self, id: TaskId) -> (String, Vec<String>) {
         let mut events = self.store.events(id).unwrap().into_iter().rev();
         let summary = events
@@ -174,7 +166,6 @@ impl Fixture {
         tasks.into_iter().map(|task| task.state).collect()
     }
 
-    /// Waits until the states of all tasks, in ID order, are `expected`.
     async fn wait_for(&self, expected: &[TaskState]) {
         let wait = async {
             while self.states() != expected {
@@ -189,8 +180,6 @@ impl Fixture {
         );
     }
 
-    /// The order in which tasks became active, and the largest number that
-    /// were active at once.
     fn history(&self) -> (Vec<u64>, usize) {
         let mut events: Vec<RecordedEvent> = Vec::new();
         for task in self.store.tasks().unwrap() {
@@ -221,7 +210,7 @@ impl Fixture {
 }
 
 impl Drop for Fixture {
-    /// Lets agents that still wait exit, even when the test panics.
+    /// Agents that still wait exit, also when the test panics.
     fn drop(&mut self) {
         let _ = std::fs::write(self.home.path().join("gate"), "");
     }
@@ -257,6 +246,36 @@ async fn with_two_slots_five_tasks_start_in_request_order_two_at_a_time() {
     fixture.wait_for(&[Error; 5]).await;
 
     assert_eq!(fixture.history(), (vec![1, 2, 3, 4, 5], 2));
+}
+
+/// In a large repository, Git writes the files of a worktree for seconds.
+#[tokio::test]
+async fn an_agent_does_not_wait_for_the_worktree_of_another_task() {
+    use TaskState::{Error, Preparing, Running};
+    let fixture = Fixture::new(2);
+    let file = |name| format!("'{}'", fixture.home.path().join(name).display());
+    let (second, gate) = (file("second"), file("gate"));
+    // Task 1 has its worktree by then, and still has to look at the refs.
+    let setup = wait_until_exists(&second);
+    let nook_toml = fixture.repo.path().join("nook.toml");
+    let text = std::fs::read_to_string(nook_toml).unwrap();
+    let text = format!("{text}[worktree]\nsetup = \"\"\"{setup}\"\"\"\n");
+    fixture.repo.write_nook_toml(&text).commit("add a setup");
+    let waits = wait_until_exists(&gate);
+    let hook = format!("case \"$PWD\" in */nook-2) touch {second}; {waits};; esac");
+    let hooks = fixture.home.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let post_checkout = hooks.join("post-checkout");
+    write_executable(&post_checkout, &format!("#!/bin/sh\n{hook}\n"));
+    let args = ["config", "core.hooksPath", hooks.to_str().unwrap()];
+    fixture.repo.git(&args);
+
+    fixture.request().await;
+    fixture.request().await;
+
+    fixture.wait_for(&[Running, Preparing]).await;
+    fixture.open_gate();
+    fixture.wait_for(&[Error; 2]).await;
 }
 
 #[tokio::test]
@@ -304,8 +323,7 @@ async fn a_raised_limit_applies_to_the_tasks_that_already_wait() {
     assert_eq!(fixture.history(), (vec![1, 2, 3, 4], 3));
 }
 
-/// A queued task has waited longer than the user who asks for a recheck, so it takes
-/// the slot that a raised limit gives.
+/// The queued task has waited longer than the user who asks for a recheck.
 #[tokio::test]
 async fn a_queued_task_takes_a_free_slot_before_a_recheck() {
     use TaskState::{Error, Failed, Preparing, Queued, Running};
@@ -418,8 +436,8 @@ async fn a_failing_check_fails_the_task_whatever_the_agent_says() {
     assert_eq!(results[0].outcome, CheckOutcome::Failed);
 }
 
-/// The worktree starts at `develop` and the configuration comes from `main`, so
-/// that the two recorded commits differ.
+/// The worktree starts at `develop` and the configuration comes from `main`, so the two recorded
+/// commits differ.
 #[tokio::test]
 async fn the_same_checks_on_the_same_input_record_the_same_input() {
     let fixture = Fixture::new(1);
@@ -639,7 +657,6 @@ async fn a_project_is_only_removed_once_every_task_has_ended() {
     assert_eq!(fixture.states(), [Failed; 2]);
 }
 
-/// It can have a task that is active.
 #[tokio::test]
 async fn a_project_whose_tasks_cannot_be_looked_up_is_not_removed() {
     let fixture = Fixture::new(1);
@@ -647,7 +664,6 @@ async fn a_project_whose_tasks_cannot_be_looked_up_is_not_removed() {
     let database = nook.database(&fixture.project);
     let aside = database.with_extension("aside");
     std::fs::rename(&database, &aside).unwrap();
-    // Also root cannot follow a link to itself.
     std::os::unix::fs::symlink(&database, &database).unwrap();
     let remove = || fixture.scheduler.remove_project(fixture.project.clone());
 
@@ -656,13 +672,12 @@ async fn a_project_whose_tasks_cannot_be_looked_up_is_not_removed() {
     let error = std::error::Error::source(&error).expect("it says why");
     let error = error.to_string();
     assert!(error.contains(database.to_str().unwrap()), "{error}");
-    // It is still there, and goes once it is certain that no task of it is active.
+    // The project goes once it is certain that no task of it is active.
     std::fs::rename(&aside, &database).unwrap();
     remove().await.unwrap();
 }
 
-/// The agents never end by themselves here, so a request and a removal that
-/// both succeed would leave a task running in a project that is gone.
+/// If a request and a removal both succeeded, a task would run in a project that is gone.
 #[tokio::test]
 async fn a_project_is_not_removed_while_a_task_is_being_created() {
     for delay in 0..10 {
@@ -689,7 +704,6 @@ async fn a_project_is_not_removed_while_a_task_is_being_created() {
     }
 }
 
-/// The agent chooses the name, and the error is printed on a terminal.
 #[tokio::test]
 async fn a_refused_drop_does_not_print_control_characters_in_the_name_of_a_file() {
     let fixture = Fixture::new(1);
@@ -719,7 +733,55 @@ async fn a_refused_drop_does_not_print_control_characters_in_the_name_of_a_file(
     );
 }
 
-/// Interrupting it would end it as Cleaned and leave its worktree behind.
+/// A refused drop changes nothing, also not the branch. Protects
+/// `docs/security-model.md#what-nook-protects`, "Work that no branch has keeps the worktree."
+#[tokio::test]
+async fn a_task_with_work_that_would_be_lost_or_a_locked_worktree_is_not_dropped() {
+    let fixture = Fixture::new(1);
+    fixture.let_agent_succeed();
+    let task = fixture.request().await;
+    let id = task.id;
+    let ended = fixture.scheduler.wait(&fixture.project, id).await.unwrap();
+    let git = |args: &[&str]| nook_test_support::git(&task.worktree, args);
+    let tip = || git(&["rev-parse", &task.branch]);
+    let before = tip();
+    let write = |name: &str| std::fs::write(task.worktree.join(name), "x").unwrap();
+    let drop_task = async || {
+        let dropped = fixture
+            .scheduler
+            .drop_task(fixture.project.clone(), id, None);
+        dropped.await.map_err(|error| error.to_string())
+    };
+    let assert_refused = async |why: &str| {
+        write("uncommitted");
+        let error = drop_task().await.unwrap_err();
+        assert!(error.contains(why), "{error}");
+        assert_eq!(tip(), before);
+        assert_eq!(fixture.store.task(id).unwrap().state, ended.state);
+    };
+
+    git(&["worktree", "lock", "."]);
+    assert_refused("it is locked").await;
+    git(&["worktree", "unlock", "."]);
+
+    write("staged");
+    git(&["add", "staged"]);
+    std::fs::remove_file(task.worktree.join("staged")).unwrap();
+    assert_refused("changes are only staged there").await;
+    git(&["restore", "--staged", "staged"]);
+
+    git(&["switch", "-q", "--detach"]);
+    git(&["commit", "-q", "--allow-empty", "-m", "left"]);
+    git(&["switch", "-q", &task.branch]);
+    assert_refused("was made there without a branch").await;
+    git(&["branch", "kept", "HEAD@{1}"]);
+
+    drop_task().await.unwrap();
+    assert!(!task.worktree.exists());
+    assert_ne!(fixture.repo.git(&["rev-parse", &task.branch]), before);
+}
+
+/// An interruption would end it as Cleaned and leave its worktree.
 #[tokio::test]
 async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption() {
     use TaskState::{Error as Failed, Queued, Running};
@@ -746,7 +808,6 @@ async fn a_task_that_is_queued_for_a_retry_is_not_cancelled_by_an_interruption()
     assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
     assert!(!first.worktree.exists());
 
-    // An agent that still waits would outlive the test.
     fixture.open_gate();
     fixture.wait_for(&[TaskState::Cleaned, Failed]).await;
 }
@@ -779,12 +840,11 @@ async fn a_retry_that_names_no_agent_runs_the_one_of_the_task() {
     assert_eq!(agents, ["other"]);
 }
 
-/// The worktree is not prepared again, so the copy is still there and must not be
-/// committed.
+/// The worktree is not prepared again, so the copy is still there and must not be committed.
 ///
-/// The first run ends in a failed check and not in a failed agent. A run records
-/// Failed after it has compared the refs and the Git settings for the last time, but
-/// the Error of an agent before that, so it could take the changes below for its own.
+/// The first run ends in a failed check, because Failed is recorded after the last comparison of
+/// the refs and the Git settings. The Error of an agent comes before it, so that run could take the
+/// changes below for its own.
 #[tokio::test]
 async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
     let fixture = Fixture::new(1);
@@ -796,7 +856,6 @@ async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
         .repo
         .write_nook_toml(&format!("{text}[worktree]\ncopy = [\".env\"]\n"))
         .commit("copy a file");
-    // Not committed, so Git does not ignore the copy.
     fixture.repo.write(".env", "A=1\n");
     let _ = FakeAgent::new().write_to(fixture.home.path());
     let task = fixture.request().await;
@@ -814,9 +873,8 @@ async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
     assert_eq!(fixture.last_diff(task.id).1, ["added"]);
 }
 
-/// The daemon was killed after it had created the worktree and before it recorded that.
-///
-/// The base branch is not taken in, or the diff would start at its newest commit.
+/// The daemon was killed before it recorded the worktree. If the base branch were taken in, the
+/// diff would start at its newest commit.
 #[tokio::test]
 async fn a_retry_uses_a_worktree_whose_base_commit_was_not_recorded() {
     let mut fixture = Fixture::new(1);
@@ -839,10 +897,10 @@ async fn a_retry_uses_a_worktree_whose_base_commit_was_not_recorded() {
     assert_eq!(fixture.last_diff(id), (base_commit, paths));
 }
 
-/// Taken for a task without a worktree, it would be started and not refused.
+/// The task would be started if it were taken for one without a worktree.
 ///
-/// A run whose preparation fails never looks at the refs, so removing the worktree
-/// right after its Error does not disturb it.
+/// A run whose preparation fails never looks at the refs, so removing the worktree right after its
+/// Error does not disturb it.
 #[tokio::test]
 async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
     let fixture = Fixture::new(1);
@@ -883,7 +941,7 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
     );
     assert_eq!(fixture.store.events(id).unwrap(), events);
 
-    // It is not gone if it is on a disk that is away.
+    // A worktree on a disk that is away is not gone.
     std::os::unix::fs::symlink("nowhere", &task.worktree).unwrap();
     let retried = fixture
         .scheduler
@@ -894,7 +952,7 @@ async fn a_retry_is_refused_if_a_worktree_that_was_never_ready_is_gone() {
     assert_eq!(fixture.store.events(id).unwrap(), events);
 }
 
-/// Nothing else ends meanwhile, so only the end of this task can wake up who waits.
+/// Only the end of this task can wake up who waits.
 #[tokio::test]
 async fn who_waits_for_a_queued_task_learns_that_it_was_closed() {
     use TaskState::{Cleaned, Dropped, Queued, Running};
@@ -969,7 +1027,6 @@ async fn a_recheck_is_refused_if_the_worktree_is_only_partly_there() {
             continue;
         }
 
-        // It is not gone if it is on a disk that is away.
         std::os::unix::fs::symlink("nowhere", &task.worktree).unwrap();
         let project = fixture.project.clone();
         let rechecked = fixture.scheduler.recheck(project, id, Vec::new()).await;
@@ -1020,7 +1077,6 @@ async fn a_client_that_attaches_to_a_waiting_task_waits_for_its_session() {
 async fn a_task_starts_once_the_one_that_it_needs_is_approved() {
     use TaskState::{NeedsReview, Passed, Waiting};
     let fixture = Fixture::new(1);
-    // It changes nothing, so a person has to look.
     let _ = FakeAgent::new().write_to(fixture.home.path());
     let first = fixture.request().await.id;
     let after = |after| {

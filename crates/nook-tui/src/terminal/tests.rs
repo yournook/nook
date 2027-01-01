@@ -1,17 +1,15 @@
-//! The tests that need a real terminal run this test binary again on a
-//! pseudo-terminal, with the name of one of the `child_*` tests, which do
-//! nothing in a normal run.
+//! The tests that need a real terminal run this test binary again on a pseudo-terminal, with one of
+//! the `child_*` tests, which do nothing in a normal run.
 
 use std::process::Command;
 use std::time::Duration;
 
 use nook_test_support::{Modes, SettingsRecord, TempHome, Terminal, TerminalOptions};
 
-use super::{CATCHES, catching, is_taken, with_terminal};
+use super::with_terminal;
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// What `with_terminal` is made to do in the child.
 const CASE: &str = "NOOK_TUI_TERMINAL_CASE";
 
 fn case() -> Option<String> {
@@ -27,11 +25,6 @@ fn child_runs_with_terminal() {
             "return" => Ok(()),
             "error" => anyhow::bail!("the helper fails"),
             "panic" => panic!("the helper panics"),
-            "caught" => {
-                assert_eq!(catching(|| -> u8 { panic!("nobody sees it") }), None);
-                assert!(is_taken());
-                panic!("the next one")
-            }
             other => panic!("no case {other}"),
         }
     });
@@ -41,8 +34,7 @@ fn child_runs_with_terminal() {
     }
 }
 
-/// Runs the case in a terminal and returns what it showed, with the
-/// settings before and after.
+/// Returns what it showed, with the settings before and after.
 fn run(case: &str) -> (Terminal, SettingsRecord, TempHome) {
     run_on(case, &TerminalOptions::default())
 }
@@ -67,7 +59,6 @@ fn the_terminal_is_given_back_when_the_work_returns() {
     assert_eq!(record.exit_code(), 0);
     assert_eq!(record.before(), record.after());
     assert_eq!(terminal.modes(), Modes::PLAIN);
-    // What was drawn on the alternate screen is gone.
     assert!(!terminal.screen_text().contains("inside"));
 }
 
@@ -93,18 +84,6 @@ fn the_terminal_is_given_back_before_the_message_of_a_panic_is_printed() {
     assert!(!screen.contains("inside"), "{screen}");
 }
 
-#[test]
-fn a_panic_that_is_caught_leaves_the_terminal_and_says_nothing() {
-    let (terminal, record, _home) = run("caught");
-
-    assert_eq!(record.exit_code(), 101);
-    assert_eq!(terminal.modes(), Modes::PLAIN);
-    let screen = terminal.screen_text();
-    assert!(screen.contains("the next one"), "{screen}");
-    assert!(!screen.contains("nobody sees it"), "{screen}");
-}
-
-/// How often `sequence` is in what the program printed.
 fn times(terminal: &Terminal, sequence: &str) -> usize {
     let output = String::from_utf8_lossy(&terminal.output()).into_owned();
     output.matches(sequence).count()
@@ -115,8 +94,6 @@ fn the_terminal_is_given_back_once_whatever_the_way_out() {
     for case in ["return", "error", "panic"] {
         let (terminal, _record, _home) = run(case);
 
-        // Leaving the alternate screen twice would move the cursor to where
-        // it was saved, over the message that follows.
         assert_eq!(times(&terminal, "\x1b[?1049h"), 1, "{case}: entered");
         assert_eq!(times(&terminal, "\x1b[?1049l"), 1, "{case}: left");
         assert_eq!(times(&terminal, "\x1b[?25h"), 1, "{case}: cursor shown");
@@ -141,17 +118,4 @@ fn exact_keys_are_turned_on_only_where_the_terminal_has_them_and_off_on_every_wa
     let dumb = TerminalOptions::default().env("TERM", "dumb");
     let (terminal, _record, _home) = run_on("return", &dumb);
     assert_eq!(times(&terminal, "\x1b[?u"), 0, "a dumb one is not asked");
-}
-
-#[test]
-fn a_panic_that_is_caught_is_no_work_and_the_next_one_counts_again() {
-    assert_eq!(catching(|| 1), Some(1));
-    assert_eq!(catching(|| -> u8 { panic!("on purpose") }), None);
-    assert!(!CATCHES.get());
-    // One in another is still caught.
-    let inner = catching(|| {
-        catching(|| ());
-        CATCHES.get()
-    });
-    assert_eq!(inner, Some(true));
 }

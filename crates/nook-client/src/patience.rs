@@ -1,8 +1,6 @@
-//! How long a client waits for the daemon.
-//!
-//! The daemon or the network can hang without a word, for example when a laptop has slept
-//! while `ssh` was connected. So every request has a limit, except for those that wait for
-//! something without an end.
+//! The daemon or the network can hang without a word, for example when a laptop has slept while
+//! `ssh` was connected. So every request has a limit, except for those that wait for something
+//! without an end.
 
 use std::error::Error;
 use std::fmt;
@@ -10,7 +8,7 @@ use std::io::{self, BufRead as _, BufReader};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
-use nook_core::protocol::{Request, Response};
+use nook_protocol::protocol::{Request, Response};
 
 use crate::{is_late, parse, send};
 
@@ -31,11 +29,9 @@ const LONG: Duration = Duration::from_mins(30);
 pub(crate) struct Patience(Option<Duration>);
 
 impl Patience {
-    /// Between two pieces of a text. The daemon reads each of them only when the one before
-    /// was taken.
+    /// The daemon reads each piece of a text only when the one before was taken.
     pub(crate) const BETWEEN_PIECES: Self = Self(Some(SHORT));
 
-    /// How long the daemon may need for the answer to `request`.
     pub(crate) fn for_answer(request: &Request) -> Self {
         Self(match request {
             // They are answered once a task has ended, or go on until the client leaves.
@@ -46,17 +42,16 @@ impl Patience {
             | Request::Attach { .. }
             | Request::AttachLead { .. }
             | Request::Subscribe { .. }
+            | Request::Unsubscribe { .. }
             | Request::WatchUsage
             | Request::AddAccount { .. }
             | Request::WatchProjects
-            | Request::TryGates { .. }
             // The user sets the limit of the teardown, up to days.
             | Request::CleanTask { .. }
             | Request::DropTask { .. }
             // The agent decides how long it waits.
             | Request::HearAgent { .. } => None,
             Request::Run(_)
-            | Request::RunAll { .. }
             | Request::DecideTask { .. }
             | Request::RecheckTask { .. }
             | Request::UpdateTask { .. }
@@ -67,7 +62,6 @@ impl Patience {
             | Request::ListIssues { .. }
             | Request::ReadIssue { .. }
             | Request::SyncIssues { .. }
-            | Request::PlanIssues { .. }
             | Request::PlanAgreement { .. }
             | Request::AgreeToIssue { .. }
             | Request::StartConversation { .. }
@@ -76,7 +70,6 @@ impl Patience {
             | Request::PlanMerge { .. }
             | Request::MergePullRequest { .. }
             | Request::ClosePullRequest { .. }
-            | Request::RerunCi { .. }
             | Request::DraftIssue { .. }
             | Request::OpenIssue { .. }
             | Request::RefreshUsage
@@ -88,23 +81,7 @@ impl Patience {
             | Request::RemoveProject { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
-            | Request::AllowRetries { .. }
-            // These wait until nobody else looks at the copy of the repository, which can be large.
             | Request::StartLead { .. }
-            | Request::ShowLead { .. }
-            | Request::ListLeads
-            | Request::ListLeadTasks { .. }
-            | Request::AddLeadTask { .. }
-            | Request::DraftLeadPlan { .. }
-            | Request::ReadLeadIssues { .. }
-            | Request::SuggestLeadTasks { .. }
-            | Request::ReadStoppedTasks { .. }
-            | Request::TakeSmallStep { .. }
-            | Request::ShowLeadSuggestions { .. }
-            | Request::ShowLeadPlan { .. }
-            | Request::LetLead { .. }
-            | Request::AddLeadPlan { .. }
-            | Request::TurnDownLeadPlan { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping
@@ -113,15 +90,12 @@ impl Patience {
             | Request::ListTasks { .. }
             | Request::ShowTask { .. }
             | Request::ReadText { .. }
-            | Request::ReadLeadLog { .. }
             | Request::CountOperations { .. }
             | Request::ListCommits { .. }
             | Request::ShowHistory { .. }
-            | Request::ShowProjectHistory { .. }
             | Request::ChangeTask { .. }
             | Request::EditPrompt { .. }
             | Request::DeclineResume { .. }
-            | Request::PlanBehind { .. }
             | Request::ListProjects { .. }
             | Request::FindProject { .. }
             | Request::RenameProject { .. }
@@ -138,19 +112,17 @@ impl Patience {
         })
     }
 
-    /// Sends `request` and waits for the answer for as long as `goes_on` says yes.
     pub(crate) fn exchange(
         self,
         reader: &mut BufReader<UnixStream>,
         request: &Request,
         goes_on: impl FnMut() -> bool,
     ) -> io::Result<Response> {
-        send(reader, request)?;
+        send(reader.get_mut(), request)?;
         self.receive(reader, goes_on)
     }
 
-    /// Waits for the next response for as long as `goes_on` says yes. It fails with
-    /// [`io::ErrorKind::TimedOut`] if nothing comes for too long.
+    /// Fails with [`io::ErrorKind::TimedOut`] if nothing comes for too long.
     pub(crate) fn receive(
         self,
         reader: &mut BufReader<UnixStream>,
@@ -188,7 +160,6 @@ impl Patience {
 pub struct NotWanted;
 
 impl NotWanted {
-    /// Whether `error` comes from that.
     #[must_use]
     pub fn is_reason_of(error: &anyhow::Error) -> bool {
         error.chain().any(|cause| {

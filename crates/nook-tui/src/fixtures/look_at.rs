@@ -1,14 +1,12 @@
-//! Tasks that need a person, with why they do and what helps as the core says it.
-
 use std::sync::LazyLock;
 
-use nook_core::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
-use nook_core::event::{CheckOutcome, SignalKind};
-use nook_core::protocol::{Response, TaskNotClosed};
-use nook_core::pull_request::PullRequestState;
-use nook_core::status::TaskDetails;
-use nook_core::task::{NotClosed, Task, TaskState};
-use nook_core::usage::LimitKind;
+use nook_protocol::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
+use nook_protocol::event::{CheckOutcome, SignalKind};
+use nook_protocol::protocol::{Response, TaskNotClosed};
+use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::{NotClosed, Task, TaskState};
+use nook_protocol::usage::LimitKind;
 
 use super::*;
 use crate::app::{App, Update};
@@ -19,7 +17,7 @@ use crate::then::By;
 pub(crate) struct Way {
     pub(crate) task: Task,
     pub(crate) details: TaskDetails,
-    /// That Nook cannot close it although it was merged, which has a message of its own.
+    /// Nook cannot close it although it was merged.
     not_closed: Option<TaskNotClosed>,
 }
 
@@ -29,7 +27,7 @@ impl Way {
     }
 }
 
-/// Every way that the core knows, from a file that a test of the core writes.
+/// From a file that a test of the core writes.
 pub(crate) fn ways() -> &'static [Way] {
     static WAYS: LazyLock<Vec<Way>> = LazyLock::new(|| {
         let file = concat!(
@@ -53,8 +51,7 @@ pub(crate) fn ways() -> &'static [Way] {
     &WAYS
 }
 
-/// Gives `details` why `overview` needs a person and what helps, as the core says it for a task
-/// with the same causes, unless they say it already.
+/// Does nothing if the details say already why the task needs a person.
 pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
     let mut causes = overview.causes();
     if causes.is_empty() || details.task.needs_you.is_some() {
@@ -65,31 +62,29 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
         cause.kind = known(cause.kind, details);
         cause.look_at = places(cause.kind, details);
         let is_it = |it: &&Cause| it.kind == cause.kind;
-        // The best one has it as its first cause, runs CI again first if this one does, has no
-        // gate that needs more time, and has the most that this one accepts.
+        // The best one has it as its first cause, has no gate that needs more time, and has the
+        // most that this one accepts.
         let alike = ways().iter().filter_map(|way| {
             let like_it = way.needs_you().causes.iter().find(is_it)?;
             let is_first = way.needs_you().causes[0].kind == cause.kind;
-            let runs_ci = way.task.runs_ci_again_first() == overview.runs_ci_again_first();
             let actions = &way.needs_you().actions;
             let is_slow = actions.iter().any(|it| it.kind == ActionKind::MoreTime);
             let by = actions.iter().map(|it| By::of(it.kind));
-            let accepted = by.filter(|by| *by != By::Hand && by.now(overview, None).is_some());
+            let accepted = by.filter(|by| *by != By::Hand && by.now(overview).is_some());
             let most = std::cmp::Reverse(accepted.count());
-            // The same keeps both from being closed.
             let fails = matches!(overview.not_closed, Some(NotClosed::Fails(_)));
             let other_fails = way.not_closed.as_ref().is_some_and(|it| !it.by_merge);
             let is_same = fails == other_fails && way.task.state == overview.state;
             // What a fix does is said for all causes together.
             let others = way.needs_you().causes.len();
-            let rank = (!is_first, !runs_ci, is_slow, !is_same, most, others);
+            let rank = (!is_first, is_slow, !is_same, most, others);
             Some((rank, way, like_it.text.clone()))
         });
         let (_, way, text) = { alike.min_by_key(|(rank, ..)| *rank) }.expect("a way with it");
         cause.text = text;
         for action in &way.needs_you().actions {
             let is_there = actions.iter().any(|it| it.kind == action.kind);
-            if !is_there && By::of(action.kind).now(overview, None).is_some() {
+            if !is_there && By::of(action.kind).now(overview).is_some() {
                 let id = overview.id.to_string();
                 let words = |command: &String| {
                     let words = command.split(' ');
@@ -112,7 +107,6 @@ pub(crate) fn with_needs(overview: &Task, details: &mut TaskDetails) {
     details.task.needs_you = Some(Box::new(NeedsYou { causes, actions }));
 }
 
-/// What only the details say about a cause.
 fn known(kind: CauseKind, details: &TaskDetails) -> CauseKind {
     let has = |kind| details.signals.iter().any(|signal| signal.kind == kind);
     let ran_out = |check: &CheckReport| check.result.outcome == CheckOutcome::TimedOut;
@@ -156,14 +150,12 @@ fn places(kind: CauseKind, details: &TaskDetails) -> Vec<Place> {
     }
 }
 
-/// The details of `overview` with these results, after they were read.
 pub(crate) fn details_of(scheme: Scheme, overview: Task, results: Results) -> App {
     let mut app = app(scheme, vec![overview]);
     open(&mut app, results, &named);
     app
 }
 
-/// The details of a way.
 pub(crate) fn details_of_way(way: &Way) -> App {
     let results = Results {
         details: Box::new(way.details.clone()),
@@ -180,7 +172,6 @@ pub(crate) fn details_of_way(way: &Way) -> App {
     app
 }
 
-/// The task of the design with its six reasons.
 pub(crate) fn six_reasons(scheme: Scheme) -> App {
     let (tasks, results) = like_the_design();
     let id = results.details.task.id;
@@ -190,7 +181,6 @@ pub(crate) fn six_reasons(scheme: Scheme) -> App {
     app
 }
 
-/// Goes through every reason with `enter`, and answers what is read for each.
 pub(crate) fn look_at_all(app: &mut App, size: (u16, u16)) {
     press_keys(app, "l");
     for _ in 0..6 {
@@ -234,7 +224,6 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
     let mut all_seen = six_reasons(scheme);
     look_at_all(&mut all_seen, size);
     vec![
-        ("look-at-some-seen", six_reasons(scheme)),
         ("look-at-all-seen", all_seen),
         ("look-at-failed-gate", failed_gate(scheme)),
         ("look-at-limit", at_a_limit(scheme)),
@@ -244,11 +233,21 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
 
 #[test]
 fn what_to_look_at_and_what_then_is_in_the_details() {
-    crate::golden::golden_screens(&crate::golden::ALL, look_at_screens);
+    crate::golden::golden_screens(look_at_screens);
     // One row less has no row of buttons.
-    for size in [(120, 25), (120, 26), (80, 25), (80, 26)] {
-        crate::golden::golden_of("look-at-some-seen", &["dark", "light"], size, || {
-            six_reasons(Scheme::Dark)
-        });
-    }
+    let sizes = [(80, 25), (80, 26)];
+    crate::golden::golden_of("look-at-some-seen", &sizes, |_| six_reasons(Scheme::Dark));
+}
+
+pub(crate) fn behind_the_details(mut app: App) -> App {
+    press_keys(&mut app, "q");
+    app.settle_details();
+    app
+}
+
+pub(crate) fn answered(scheme: Scheme, overview: Task, results: Results) -> App {
+    let mut app = app(scheme, vec![overview]);
+    app.settle_details();
+    give_results(&mut app, results);
+    app
 }

@@ -1,10 +1,10 @@
- n╭─ Check task 12 as its branch is now? ──────────────────────────────── ✕ ─╮g
+ a╭─ Check task 12 as its branch is now? ──────────────────────────────── ✕ ─╮g
  N│ Task number 12                                                           │
  ▌│                                                                          │m
   │ By you:                                                                  │
   │   2f3c5a7 Say what is wrong in one line (Ada)                            │
   │   3f3c5a7 Take the test back in (Ada)                                    │
-  │ Nook cannot tell by whom:                                                │
+  │ nook cannot tell by whom:                                                │
   │   4f3c5a7 Name the file in the error (Ada)                               │
   │   5f3c5a7 Remove what nobody calls (Ada)                                 │
   │   and 2 older                                                            │
@@ -19,264 +19,46 @@
   │ Not committed, so the gates cannot start: src/limit.rs, notes.txt        │
   │                                                                          │
   │                                                                          │
-  │  enter recheck   esc cancel                                              │
+  │  enter Recheck   esc Cancel                                              │
   ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   t resume   i talk…   T retry   c recheck   D drop
---- styles
-0:0-0 on panel
-0:1-1 mauve on panel bold
-0:2-3 blue on panel
-0:4-4 on panel
-0:5-9 blue on panel bold
-0:10-10 on panel
-0:11-14 blue on panel bold
-0:15-15 on panel
-0:16-17 blue on panel bold
-0:18-18 on panel
-0:19-20 blue on panel bold
-0:21-21 on panel
-0:22-24 blue on panel bold
-0:25-25 on panel
-0:26-31 blue on panel bold
-0:32-32 on panel
-0:33-34 blue on panel bold
-0:35-35 on panel
-0:36-39 blue on panel bold
-0:40-40 on panel
-0:41-72 blue on panel
-0:73-73 on surface
-0:74-74 on surface bold
-0:75-75 on surface
-0:76-77 blue on panel
-0:78-78 dim on panel
-0:79-79 on panel
-1:1-1 yellow bold
-1:2-2 blue on panel
-1:3-3 on panel
-1:4-7 on panel bold
-1:8-8 on panel
-1:9-14 on panel bold
-1:15-15 on panel
-1:16-17 on panel bold
-1:18-76 on panel
-1:77-77 blue on panel
-2:0-0 on surface
-2:1-1 red on surface
-2:2-2 blue on panel
-2:3-76 on panel
-2:77-77 blue on panel
-2:78-78 dim on surface
-2:79-79 on surface
-3:2-2 blue on panel
-3:3-76 on panel
-3:77-77 blue on panel
-4:2-2 blue on panel
-4:3-76 on panel
-4:77-77 blue on panel
-5:2-2 blue on panel
-5:3-76 on panel
-5:77-77 blue on panel
-6:2-2 blue on panel
-6:3-76 on panel
-6:77-77 blue on panel
-7:2-2 blue on panel
-7:3-76 on panel
-7:77-77 blue on panel
-8:2-2 blue on panel
-8:3-76 on panel
-8:77-77 blue on panel
-9:2-2 blue on panel
-9:3-76 on panel
-9:77-77 blue on panel
-10:2-2 blue on panel
-10:3-3 on panel
-10:4-6 red on panel
-10:7-7 on panel
-10:8-9 red on panel
-10:10-10 on panel
-10:11-13 red on panel
-10:14-14 on panel
-10:15-20 red on panel
-10:21-21 on panel
-10:22-29 red on panel
-10:30-30 on panel
-10:31-32 red on panel
-10:33-33 on panel
-10:34-36 red on panel
-10:37-37 on panel
-10:38-41 red on panel
-10:42-42 on panel
-10:43-47 red on panel
-10:48-48 on panel
-10:49-53 red on panel
-10:54-76 on panel
-10:77-77 blue on panel
-11:2-2 blue on panel
-11:3-5 on panel
-11:6-12 red on panel
-11:13-13 on panel
-11:14-16 red on panel
-11:17-17 on panel
-11:18-21 red on panel
-11:22-22 on panel
-11:23-24 red on panel
-11:25-25 on panel
-11:26-30 red on panel
-11:31-31 on panel
-11:32-33 red on panel
-11:34-34 on panel
-11:35-37 red on panel
-11:38-38 on panel
-11:39-42 red on panel
-11:43-43 on panel
-11:44-48 red on panel
-11:49-76 on panel
-11:77-77 blue on panel
-12:2-2 blue on panel
-12:3-5 on panel
-12:6-12 red on panel
-12:13-13 on panel
-12:14-17 red on panel
-12:18-18 on panel
-12:19-21 red on panel
-12:22-22 on panel
-12:23-26 red on panel
-12:27-27 on panel
-12:28-31 red on panel
-12:32-32 on panel
-12:33-34 red on panel
-12:35-35 on panel
-12:36-40 red on panel
-12:41-76 on panel
-12:77-77 blue on panel
-13:2-2 blue on panel
-13:3-5 on panel
-13:6-12 red on panel
-13:13-13 on panel
-13:14-17 red on panel
-13:18-18 on panel
-13:19-21 red on panel
-13:22-22 on panel
-13:23-26 red on panel
-13:27-27 on panel
-13:28-29 red on panel
-13:30-30 on panel
-13:31-33 red on panel
-13:34-34 on panel
-13:35-39 red on panel
-13:40-40 on panel
-13:41-45 red on panel
-13:46-76 on panel
-13:77-77 blue on panel
-14:2-2 blue on panel
-14:3-5 on panel
-14:6-8 red on panel
-14:9-9 on panel
-14:10-14 red on panel
-14:15-15 on panel
-14:16-19 red on panel
-14:20-76 on panel
-14:77-77 blue on panel
-15:2-2 blue on panel
-15:3-76 on panel
-15:77-77 blue on panel
-16:2-2 blue on panel
-16:3-76 on panel
-16:77-77 blue on panel
-17:2-2 blue on panel
-17:3-3 on panel
-17:4-5 dim on panel
-17:6-6 on panel
-17:7-14 dim on panel
-17:15-15 on panel
-17:16-17 dim on panel
-17:18-18 on panel
-17:19-19 dim on panel
-17:20-20 on panel
-17:21-29 dim on panel
-17:30-30 on panel
-17:31-34 dim on panel
-17:35-35 on panel
-17:36-41 dim on panel
-17:42-42 on panel
-17:43-46 dim on panel
-17:47-47 on panel
-17:48-50 dim on panel
-17:51-51 on panel
-17:52-56 dim on panel
-17:57-57 on panel
-17:58-60 dim on panel
-17:61-61 on panel
-17:62-66 dim on panel
-17:67-76 on panel
-17:77-77 blue on panel
-18:2-2 blue on panel
-18:3-3 on panel
-18:4-6 red on panel
-18:7-7 on panel
-18:8-17 red on panel
-18:18-18 on panel
-18:19-20 red on panel
-18:21-21 on panel
-18:22-24 red on panel
-18:25-25 on panel
-18:26-30 red on panel
-18:31-31 on panel
-18:32-37 red on panel
-18:38-38 on panel
-18:39-44 red on panel
-18:45-45 on panel
-18:46-58 red on panel
-18:59-59 on panel
-18:60-68 red on panel
-18:69-76 on panel
-18:77-77 blue on panel
-19:2-2 blue on panel
-19:3-76 on panel
-19:77-77 blue on panel
-20:2-2 blue on panel
-20:3-76 on panel
-20:77-77 blue on panel
-21:2-2 blue on panel
-21:3-3 on panel
-21:4-4 on blue
-21:5-9 ink on blue bold
-21:10-10 on blue
-21:11-17 ink on blue bold
-21:18-18 on blue
-21:19-19 on panel
-21:20-20 on surface
-21:21-23 yellow on surface bold
-21:24-31 on surface
-21:32-76 on panel
-21:77-77 blue on panel
-22:2-77 blue on panel
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-36 on surface
-23:37-37 on panel
-23:38-38 on surface
-23:39-39 yellow on surface bold
-23:40-46 on surface
-23:47-47 on panel
-23:48-48 on surface
-23:49-49 yellow on surface bold
-23:50-56 on surface
-23:57-57 on panel
-23:58-58 on surface
-23:59-59 yellow on surface bold
-23:60-68 on surface
-23:69-69 on panel
-23:70-70 on surface
-23:71-71 yellow on surface bold
-23:72-77 on surface
-23:78-79 on panel
+  space More   enter Open   t Resume   i Talk…   T Retry   n New
+--- looks
+ghaagbbbbbgbbbbgbbgbbgbbbgbbbbbbgbbgbbbbgaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaijiaacg
+.maghhhhghhhhhhghhggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+ilaggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggadi
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agkkkgkkgkkkgkkkkkkgkkkkkkkkgkkgkkkgkkkkgkkkkkgkkkkkggggggggggggggggggggggga..
+..agggkkkkkkkgkkkgkkkkgkkgkkkkkgkkgkkkgkkkkgkkkkkgggggggggggggggggggggggggggga..
+..agggkkkkkkkgkkkkgkkkgkkkkgkkkkgkkgkkkkkgggggggggggggggggggggggggggggggggggga..
+..agggkkkkkkkgkkkkgkkkgkkkkgkkgkkkgkkkkkgkkkkkggggggggggggggggggggggggggggggga..
+..agggkkkgkkkkkgkkkkggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agccgccccccccgccgcgcccccccccgccccgccccccgccccgcccgcccccgcccgcccccgggggggggga..
+..agkkkgkkkkkkkkkkgkkgkkkgkkkkkgkkkkkkgkkkkkkgkkkkkkkkkkkkkgkkkkkkkkkgggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggga..
+..agfeeeeefeeeeeeefginnniiiiiiiiggggggggggggggggggggggggggggggggggggggggggggga..
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+ginnnnniiiiiiginnnnniiiiiiginiiiiiiiiginiiiiiiiginiiiiiiiginiiiiiggggggggggggggg
+
+a blue on panel
+b blue on panel bold
+c dim on panel
+d dim on surface
+e ink on blue bold
+f on blue
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k red on panel
+l red on surface
+m yellow bold
+n yellow on surface bold

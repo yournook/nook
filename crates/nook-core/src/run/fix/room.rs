@@ -1,0 +1,93 @@
+//! What the user asked for can be as long as
+//! [`LONGEST_TEXT`](crate::records::prompt::LONGEST_TEXT), and any number of checks, files, and
+//! gates can be wrong. A fix is never refused because of them: what matters most is told in full,
+//! and the rest is only named.
+
+use super::{Fault, part};
+use crate::run::retry::opening::TEXT_LIMIT;
+
+/// How many bytes nook can say at least, however much the user asked for.
+pub(super) const OWN: usize = 4 * 1024 + 512;
+
+/// How many bytes nook can say about the faults at least. The rest of [`OWN`] is enough for what is
+/// there already, so the user can still add to a planned fix.
+const FAULTS: usize = 3 * 1024;
+
+const NAMES: usize = 1024;
+
+/// The rest of [`NAMES`] is for what is around the names.
+const NAMES_ALONE: usize = 600;
+
+/// The files of one conflict get one part of this many, so that how to solve both conflicts that a
+/// task can have fits beside [`NAMES`].
+const FILES_SHARE: usize = 8;
+
+/// How long a text can be that has `there` bytes before nook says anything about the faults,
+/// without logs and comments.
+pub(super) fn limit(there: usize) -> usize {
+    TEXT_LIMIT.max(there + FAULTS)
+}
+
+pub(super) fn of_files(there: usize) -> usize {
+    (limit(there) - there) / FILES_SHARE
+}
+
+pub(super) fn listed(items: &[String], room: usize) -> Vec<String> {
+    let mut left = room;
+    let fitting = items.iter().take_while(|item| {
+        let rest = left.checked_sub("\n- ".len() + item.len());
+        left = rest.unwrap_or_default();
+        rest.is_some()
+    });
+    let mut kept: Vec<String> = fitting.cloned().collect();
+    let more = items.len() - kept.len();
+    if more > 0 {
+        kept.push(format!("{more} more, for which there is no room here"));
+    }
+    kept
+}
+
+/// Which parts are told in full, each with the bytes that it takes. All of them and [`named`] get
+/// `room` bytes.
+pub(super) fn that_fit(parts: &[(&Fault, usize)], room: usize) -> Vec<bool> {
+    if parts.iter().map(|(_, size)| size).sum::<usize>() <= room {
+        return vec![true; parts.len()];
+    }
+    let mut order: Vec<usize> = (0..parts.len()).collect();
+    order.sort_by_key(|&at| rank(parts[at].0));
+    let mut left = room.saturating_sub(NAMES);
+    let mut fits = vec![false; parts.len()];
+    for at in order {
+        if let Some(rest) = left.checked_sub(parts[at].1) {
+            left = rest;
+            fits[at] = true;
+        }
+    }
+    fits
+}
+
+pub(super) fn named(faults: &[String]) -> String {
+    let body = format!(
+        "There is no room here to say more about these, so find out yourself why. The pull request \
+         shows its checks.\n\n- {}",
+        listed(faults, NAMES_ALONE).join("\n- ")
+    );
+    part("What else is wrong", &body)
+}
+
+/// The faults with the lowest rank come first. How to merge is only in the text, and what people
+/// want only there and on GitHub. A gate can be run.
+fn rank(fault: &Fault) -> u8 {
+    match fault {
+        Fault::EarlierConflict { .. }
+        | Fault::BaseConflict { .. }
+        | Fault::Conflict { .. }
+        | Fault::ChangesRequested { .. }
+        | Fault::Closed => 0,
+        Fault::GateNotPassed { .. } => 1,
+        Fault::CheckFailed { .. } => 2,
+    }
+}
+
+#[cfg(test)]
+mod tests;

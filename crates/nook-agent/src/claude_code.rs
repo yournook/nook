@@ -1,11 +1,10 @@
-//! Claude Code of Anthropic. `docs/agent-behavior.md` describes how it behaves.
+//! Claude Code of Anthropic, see `docs/agent-behavior.md`.
 //!
-//! It uses only the last `--settings`, so [`Adapter::start`] merges the settings that Nook
-//! adds with those that the user has in `args`.
+//! It uses only the last `--settings`, so [`Adapter::start`] merges those of Nook with those that
+//! the user has in `args`.
 
 mod hook;
 mod lead;
-mod reads;
 mod resume;
 mod sandbox;
 mod transcript;
@@ -16,7 +15,7 @@ use serde_json::Value;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
-    Adapter, AsLead, CheckRead, Hook, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
+    Adapter, Hook, LeadContext, LeadStart, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
     Sandbox, Start, StartContext, UsageQuery,
 };
 
@@ -123,10 +122,6 @@ impl Adapter for ClaudeCode {
         true
     }
 
-    fn reads_others(&self) -> Option<CheckRead> {
-        Some(reads::check)
-    }
-
     fn usage(&self) -> Option<UsageQuery> {
         Some(UsageQuery {
             args: &USAGE_ARGS,
@@ -145,8 +140,8 @@ impl Adapter for ClaudeCode {
         Some(resume::RESUME)
     }
 
-    fn lead(&self) -> Option<AsLead> {
-        Some(lead::LEAD)
+    fn lead(&self, context: &LeadContext<'_>) -> Result<LeadStart, String> {
+        lead::start(context)
     }
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
@@ -154,7 +149,6 @@ impl Adapter for ClaudeCode {
     }
 }
 
-/// The `limits` of a report.
 #[derive(Debug, Deserialize)]
 struct Row {
     kind: String,
@@ -181,8 +175,8 @@ struct Credits {
     is_enabled: bool,
 }
 
-/// The report in `output`, which has a JSON value in each line, or why there is none. The
-/// shape of the answer is experimental, so there is none if anything is not as expected.
+/// `output` has a JSON value in each line. The shape of the answer is experimental, so there is no
+/// report if anything is not as expected.
 fn read(output: &[u8]) -> Result<Report, String> {
     let mut has_answered = false;
     for line in output.split(|&byte| byte == b'\n') {
@@ -221,7 +215,6 @@ fn report_of(report: &Value) -> Result<Report, String> {
     })
 }
 
-/// The limit of a row, or `None` if its share is not one.
 fn limit_of(row: Row) -> Option<Limit> {
     let percent = whole_percent(row.percent)?;
     let (kind, name) = match row.kind.as_str() {

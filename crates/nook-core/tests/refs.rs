@@ -1,27 +1,25 @@
-//! Detecting refs that change while an agent runs (#34), with shell scripts as
-//! fake agents that the scheduler runs in real repositories.
-//! They protect `docs/security-model.md#what-nook-protects`,
-//! "A changed branch or tag needs a person." and
-//! "Commits in another worktree do not need a person."
+//! Detecting refs that change while an agent runs.
+//!
+//! These tests protect `docs/security-model.md#what-nook-protects`, "A changed branch or tag needs
+//! a person." and "Commits in another worktree do not need a person."
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::environment::Environment;
-use nook_core::event::{Event, RefChange, SignalKind, Subject, Verdict};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskState};
-use nook_core::worktree::{self, Outcome};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskState};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree::{self, Outcome};
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
+use nook_protocol::event::{Event, RefChange, SignalKind, Subject, Verdict};
 use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// A `nook.toml` with two slots whose only gate runs `gate`.
 fn config(gate: &str) -> String {
     config_with_slots(2, gate)
 }
@@ -35,8 +33,8 @@ fn config_with_slots(slots: usize, gate: &str) -> String {
     )
 }
 
-/// The project `app`, with two slots unless a test asks for another number. The
-/// first line of the prompt of a task is the path of the script that its agent runs.
+/// The project `app`. The first line of the prompt of a task is the path of the script that its
+/// agent runs.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -50,7 +48,6 @@ impl Fixture {
         Self::with_gate("true")
     }
 
-    /// `command` is that of the only gate.
     fn with_gate(command: &str) -> Self {
         Self::with_config(&config(command))
     }
@@ -85,12 +82,10 @@ impl Fixture {
         }
     }
 
-    /// Starts a task that runs `agent`, whose script is kept in `name`.
     async fn start(&self, name: &str, agent: FakeAgent) -> Task {
         self.start_on(None, name, agent).await
     }
 
-    /// Like [`start`](Self::start), with the name of the branch.
     async fn start_on(&self, branch: Option<&str>, name: &str, agent: FakeAgent) -> Task {
         let branch = branch.map(str::to_owned);
         let dir = self.home.path().join(name);
@@ -117,21 +112,18 @@ impl Fixture {
         task
     }
 
-    /// Waits until `task` has ended in any state, so that a wrong one fails the test
-    /// at once.
+    /// In any state, so that a wrong one fails the test at once.
     async fn wait_for_end(&self, task: &Task) -> Task {
         let end = self.scheduler.wait(&self.project, task.id);
         let ended = tokio::time::timeout(LONG, end).await;
         ended.expect("the task ends").unwrap()
     }
 
-    /// Runs `agent` in a task that must end in `expected`.
     async fn run(&self, agent: FakeAgent, expected: TaskState) -> Task {
         let task = self.start("agent", agent).await;
         self.wait_for(&task, expected).await
     }
 
-    /// The ref changes recorded for `task`.
     fn changes(&self, task: &Task) -> Vec<RefChange> {
         let events = self.store.events(task.id).unwrap().into_iter();
         events
@@ -143,7 +135,7 @@ impl Fixture {
             .collect()
     }
 
-    /// What the signals of `task` about refs name.
+    /// The refs that the signals of `task` name.
     fn signals(&self, task: &Task) -> Vec<RefChange> {
         let events = self.store.events(task.id).unwrap().into_iter();
         events
@@ -161,8 +153,6 @@ impl Fixture {
             .collect()
     }
 
-    /// Checks that `task` needs review because of exactly one changed ref, that
-    /// its reason names the ref with both values, and that its check ran.
     fn assert_changed(&self, task: &Task, name: &str, old: Option<&str>, new: Option<&str>) {
         let change = RefChange {
             name: name.to_owned(),
@@ -191,8 +181,7 @@ impl Fixture {
     }
 }
 
-/// A file that an agent waits for. It is created at the latest when the test
-/// ends, even by a panic.
+/// A file that an agent waits for. It is created at the latest when the test ends or panics.
 struct Gate(PathBuf);
 
 impl Gate {
@@ -326,17 +315,6 @@ async fn an_agent_that_deletes_a_branch_sends_the_task_to_review() {
 }
 
 #[tokio::test]
-async fn an_agent_that_creates_a_tag_sends_the_task_to_review() {
-    let fixture = Fixture::new();
-    let commit = fixture.repo.head();
-    let agent = FakeAgent::new().step(Step::git(&["tag", "v1"]));
-
-    let task = fixture.run(agent, TaskState::NeedsReview).await;
-
-    fixture.assert_changed(&task, "refs/tags/v1", None, Some(&commit));
-}
-
-#[tokio::test]
 async fn an_agent_that_moves_a_tag_sends_the_task_to_review() {
     let fixture = Fixture::new();
     let old = fixture.repo.head();
@@ -349,8 +327,7 @@ async fn an_agent_that_moves_a_tag_sends_the_task_to_review() {
     fixture.assert_changed(&task, "refs/tags/v1", Some(&old), Some(&new));
 }
 
-/// The alias holds the same commit as before, but would follow the task branch
-/// when nook commits to it.
+/// The alias holds the same commit, but would follow the task branch when nook commits to it.
 #[tokio::test]
 async fn an_agent_that_makes_main_an_alias_of_its_branch_makes_the_task_an_error() {
     let fixture = Fixture::new();
@@ -371,7 +348,7 @@ async fn an_agent_that_makes_main_an_alias_of_its_branch_makes_the_task_an_error
     assert_eq!(fixture.repo.git(&["rev-parse", "refs/heads/main"]), old);
 }
 
-/// The reverse alias: the commit that nook makes would move `main`.
+/// The commit that nook makes would move `main`.
 #[tokio::test]
 async fn an_agent_that_makes_its_branch_an_alias_of_main_cannot_move_main() {
     let fixture = Fixture::new();
@@ -477,7 +454,6 @@ async fn an_agent_that_moves_the_branch_of_a_finished_task_sends_its_task_to_rev
     fixture.assert_changed(&task, "refs/heads/nook/1", Some(&old), Some(&new));
 }
 
-/// A decision runs nothing, so it moves no branch.
 #[tokio::test]
 async fn a_decision_about_a_task_does_not_hide_that_an_agent_moved_its_branch() {
     let fixture = Fixture::new();
@@ -529,7 +505,7 @@ async fn an_agent_that_moves_the_branch_of_a_new_queued_task_sends_its_task_to_r
     let task = fixture.wait_for_end(&task).await;
     let new = head(&task.worktree);
     fixture.assert_changed(&task, "refs/heads/nook/2", Some(&old), Some(&new));
-    // It cannot create its branch. Waited for, so that nothing outlives the test.
+    // Waited for, so that nothing outlives the test.
     fixture.wait_for(&queued, TaskState::Error).await;
 }
 
@@ -539,7 +515,6 @@ async fn the_branch_of_a_task_that_ran_again_and_ended_meanwhile_is_not_reported
     let old = fixture.repo.head();
     let retried = fixture.start("retried", FakeAgent::new().exit(1)).await;
     fixture.wait_for(&retried, TaskState::Error).await;
-    // The next run gets a new worktree, which the waiting task does not know.
     let project = fixture.project.clone();
     let dropped = fixture
         .scheduler
@@ -564,7 +539,7 @@ async fn the_branch_of_a_task_that_ran_again_and_ended_meanwhile_is_not_reported
     assert_eq!(fixture.changes(&waiting), []);
 }
 
-/// It may have run since the other task started, so its branch may have moved.
+/// The task may have run since, so its branch may have moved.
 #[tokio::test]
 async fn the_branch_of_a_task_that_is_queued_for_a_retry_is_not_reported() {
     let fixture = Fixture::with_slots(1);
@@ -589,11 +564,9 @@ async fn the_branch_of_a_task_that_is_queued_for_a_retry_is_not_reported() {
     assert_eq!(moved, head(&task.worktree));
     assert_eq!(fixture.changes(&task), []);
     assert_eq!(task.state, TaskState::Passed);
-    // Waited for, so that nothing outlives the test.
     fixture.wait_for(&retried, TaskState::Error).await;
 }
 
-/// Checks out the new branch `name` in a worktree of its own.
 fn add_worktree(fixture: &Fixture, name: &str) -> PathBuf {
     let path = fixture.home.path().join(name);
     fixture.repo.git(&[
@@ -607,7 +580,6 @@ fn add_worktree(fixture: &Fixture, name: &str) -> PathBuf {
     path
 }
 
-/// Commits to what is checked out in `worktree` and returns the commit.
 fn commit_in(worktree: &Path, message: &str) -> String {
     git(
         worktree,

@@ -1,0 +1,49 @@
+//! The newest thing that nook needs of Git is `GIT_ATTR_SOURCE`, from 2.41, and an older one
+//! ignores it without a word. The limit is the Git of Ubuntu 24.04, because CI can run the tests
+//! with that one.
+//!
+//! A Git that is too old is refused where a person asks for something, and never when the daemon
+//! starts or goes on by itself.
+
+use std::path::Path;
+
+use super::{Git, Hooks};
+use crate::Error;
+use crate::system::environment::Environment;
+
+/// The job "Oldest Git" in `.github/workflows/ci.yml` and `docs/install.md` name it too.
+const OLDEST: (u32, u32) = (2, 43);
+
+/// `None` is the environment of nook itself.
+pub(crate) fn ensure_new_enough(environment: Option<&Environment>) -> Result<(), Error> {
+    let git = Git::new(Hooks::Off, environment, Path::new("/"));
+    let said = git.args(["version"]).text()?;
+    let Some(version) = too_old(&said) else {
+        return Ok(());
+    };
+    let (major, minor) = OLDEST;
+    let what_to_do = if environment.is_some() {
+        "it is the one that the tasks find, in the PATH of your login shell or in that under [env] \
+         in a nook.toml; put a newer one there, and run `nook daemon stop` once no task is active, \
+         because the daemon asks the login shell only when it starts"
+    } else {
+        "install a newer one, and if `git --version` shows that already, run `nook daemon stop` \
+         once no task is active, because the daemon keeps the PATH that it started with"
+    };
+    Err(Error::other(format!(
+        "Git {version} is too old for nook, which needs {major}.{minor} or later; {what_to_do}"
+    )))
+}
+
+/// A version that nook cannot read is not taken for old.
+fn too_old(said: &str) -> Option<&str> {
+    let version = said.trim().strip_prefix("git version ")?;
+    let mut numbers = version.split('.').map(str::parse);
+    let (Ok(major), Ok(minor)) = (numbers.next()?, numbers.next()?) else {
+        return None;
+    };
+    ((major, minor) < OLDEST).then_some(version)
+}
+
+#[cfg(test)]
+mod tests;

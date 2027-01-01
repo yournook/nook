@@ -1,9 +1,6 @@
-//! Talking to an interactive agent: the terminal of the user shows the one that
-//! the daemon runs the agent on.
-//!
-//! What the agent prints never goes to the user's terminal as it is. It is the
-//! recording of the whole session, with questions to the terminal that were
-//! answered long ago. It goes to a `vt100` parser, and the screen of that is drawn.
+//! What the agent prints never goes to the user's terminal as it is. It is the recording of the
+//! whole session, with questions to the terminal that were answered long ago. It goes to a `vt100`
+//! parser, and the screen of that is drawn.
 
 use std::fmt::Write as _;
 use std::io::{self, IsTerminal, Read, Write};
@@ -16,11 +13,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, bail, ensure};
 use nook_client::text::one_line;
 use nook_client::{self as client, Attempt, Connection, SessionWriter, Subscription, unexpected};
-use nook_core::account::{AccountName, AccountReport};
-use nook_core::config::Kind;
-use nook_core::protocol::{ErrorCode, Response};
-use nook_core::task::TaskId;
-use nook_core::terminal::TerminalSize;
+use nook_core::records::config::Kind;
+use nook_core::records::task::TaskId;
+use nook_core::run::account::{AccountName, AccountReport};
+use nook_core::run::terminal::TerminalSize;
+use nook_core::service::protocol::{ErrorCode, Response};
 use rustix::termios::{OptionalActions, Termios, tcgetattr, tcgetwinsize, tcsetattr};
 use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
 use signal_hook::iterator::Signals;
@@ -31,10 +28,9 @@ use crate::{Here, host};
 /// How long the screen may stay as it is while more output keeps arriving.
 const REDRAW: Duration = Duration::from_millis(50);
 
-/// The key `ctrl+g`, the only one that does not go to the agent.
+/// `ctrl+g`, the only key that does not go to the agent.
 const PREFIX: u8 = 0x07;
 
-/// Fails if the user cannot see or type in a session here.
 pub fn ensure_terminal() -> anyhow::Result<()> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
@@ -43,7 +39,6 @@ pub fn ensure_terminal() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Lets the user sign in to the new account `name` of the agents of `kind`, and returns it.
 pub fn sign_in(
     connection: Connection,
     kind: Kind,
@@ -53,7 +48,7 @@ pub fn sign_in(
         "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
         kind.title()
     );
-    match show(connection.sign_in(kind, name, window_size())?)? {
+    match show(connection.sign_in(kind, name, window_size())?, false)? {
         Left::Ended(last) => match *last {
             Response::AccountAdded(account) => Ok(account),
             other => Err(unexpected(other)),
@@ -62,8 +57,6 @@ pub fn sign_in(
     }
 }
 
-/// Shows the session of the task `id` until it ends or the user leaves, and says
-/// how the task goes on.
 pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     let project = here.name();
     let again = host::command_for(&here.daemon, &format!("task attach {id}"));
@@ -73,12 +66,12 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          `{again}` comes back to it"
     );
     let session = here.connection.attach(project.clone(), id, window_size())?;
-    match show(session)? {
+    match show(session, false)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
             Attempt::Ready(mut connection) => {
-                let task = connection.task_details(project, id)?.task;
+                let task = connection.recorded_details(project, id)?.task;
                 println!(
                     "the session has ended; task {id} is {}: {}",
                     task.state,
@@ -91,16 +84,17 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How [`show`] ended.
 pub enum Left {
-    /// With the last message, which is about how it ended.
     Ended(Box<Response>),
     Detached,
 }
 
-/// Shows the session until it ends or the user leaves. If the agent ended a sign-in without a
-/// login, its last screen stays on the terminal, because only the agent has said why.
-pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Result<Left> {
+/// If the agent ended a sign-in without a login, its last screen stays on the terminal, because
+/// only the agent has said why. So it does after every end if it `stays`.
+pub fn show(
+    (mut session, writer): (Subscription, SessionWriter),
+    stays: bool,
+) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
     let size = match session.next().context("lost the daemon")? {
         Response::SessionResized(size) => size,
@@ -121,6 +115,9 @@ pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Res
             }
             Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
+                if stays {
+                    display.leaves = text_of(display.parser.screen());
+                }
                 return Ok(Left::Ended(Box::new(last)));
             }
             Ok(other) => {
@@ -145,8 +142,7 @@ pub fn show((mut session, writer): (Subscription, SessionWriter)) -> anyhow::Res
     }
 }
 
-/// Passes a change of the window size on, and leaves the session when the process
-/// is asked to end, so that the terminal is given back.
+/// Leaves the session when the process is asked to end, so that the terminal is given back.
 fn follow_signals(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) -> anyhow::Result<()> {
     let mut signals =
         Signals::new([SIGWINCH, SIGTERM, SIGHUP]).context("could not listen for signals")?;
@@ -166,7 +162,6 @@ fn follow_signals(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) -> an
     Ok(())
 }
 
-/// Sends what the user types.
 fn follow_keys(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) {
     let (writer, detached) = (Arc::clone(writer), Arc::clone(detached));
     thread::spawn(move || {
@@ -195,10 +190,8 @@ fn detach(writer: &SessionWriter, detached: &AtomicBool) {
     writer.detach();
 }
 
-/// Tells the keys for the agent from those for nook.
 #[derive(Default)]
 struct Keys {
-    /// Whether the last key was [`PREFIX`].
     after_prefix: bool,
 }
 
@@ -230,7 +223,7 @@ impl Keys {
     }
 }
 
-/// The size of the user's terminal, or the usual one if it does not tell.
+/// The usual size if the terminal does not tell.
 pub fn window_size() -> TerminalSize {
     let (rows, cols) = tcgetwinsize(io::stdout()).map_or((0, 0), |size| (size.ws_row, size.ws_col));
     TerminalSize {
@@ -243,12 +236,10 @@ fn blank(rows: NonZeroU16, cols: NonZeroU16) -> Parser {
     Parser::new(rows, cols, 0)
 }
 
-/// The user's terminal while it shows a session: in raw mode and on the alternate
-/// screen. Both are undone when the value is dropped.
+/// In raw mode and on the alternate screen. Both are undone when the value is dropped.
 struct Display {
     /// The terminal of the agent.
     parser: Parser,
-    /// What the user's terminal shows, and the size that it had then.
     shown: Option<(Screen, TerminalSize)>,
     settings: Termios,
     /// What is written to the user's own screen at the end, for a terminal in raw mode.
@@ -274,8 +265,8 @@ impl Display {
         Ok(display)
     }
 
-    /// Draws what has changed. If another client made the terminal of the agent
-    /// larger than the window, the rest is cut off.
+    /// If another client made the terminal of the agent larger than the window, the rest is cut
+    /// off.
     fn draw(&mut self) -> io::Result<()> {
         let window = window_size();
         let mut screen = self.parser.screen().clone();
@@ -327,7 +318,7 @@ impl Drop for Display {
     }
 }
 
-/// What `screen` shows, without the empty rows below it, for a terminal in raw mode.
+/// Without the empty rows below it, for a terminal in raw mode.
 fn text_of(screen: &Screen) -> String {
     let contents = screen.contents();
     contents.lines().flat_map(|row| [row, "\r\n"]).collect()

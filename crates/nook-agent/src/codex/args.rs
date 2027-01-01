@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 use crate::options::{WithValue, take};
 use crate::{Arg, StartContext};
 
-/// Overrides a key of the configuration for one run.
 pub(super) const CONFIG: WithValue = WithValue {
     short: Some("-c"),
     long: "--config",
@@ -27,12 +26,10 @@ const EXEC: &str = "exec";
 /// whether the hooks of this run get there.
 pub(super) const NO_DAEMON: &str = "--no-daemon";
 
-/// The arguments for `key=value`, where `value` is TOML.
 pub(super) fn config(key: &str, value: &str) -> [String; 2] {
     ["-c".to_owned(), format!("{key}={value}")]
 }
 
-/// The keys of the configuration that `args` override.
 pub(super) fn overridden(args: &[String]) -> Result<Vec<String>, String> {
     let overrides = take(&mut args.to_vec(), &CONFIG)?;
     let keys = overrides.iter().map(|text| {
@@ -42,8 +39,7 @@ pub(super) fn overridden(args: &[String]) -> Result<Vec<String>, String> {
     Ok(keys.collect())
 }
 
-/// The arguments `user` with `added` where Codex takes them as options: after `exec`, or in
-/// front of everything in a conversation.
+/// Codex takes options after `exec`, or in front of everything in a conversation.
 pub(super) fn put_in(user: Vec<String>, mut added: Vec<String>) -> Vec<Arg> {
     let mut options = user.iter().take_while(|&arg| arg != "--");
     let at = if let Some(exec) = options.clone().position(|arg| arg == EXEC) {
@@ -59,15 +55,14 @@ pub(super) fn put_in(user: Vec<String>, mut added: Vec<String>) -> Vec<Arg> {
     args
 }
 
-/// The directory with the configuration of the user. It starts with `~` if `environment` does
-/// not name one.
+/// With the configuration of the user. It starts with `~` if `environment` does not name one.
 pub(super) fn home(environment: &BTreeMap<OsString, OsString>) -> PathBuf {
     let named = environment.get(OsStr::new("CODEX_HOME"));
     let named = named.filter(|dir| !dir.is_empty());
     named.map_or_else(|| PathBuf::from("~/.codex"), PathBuf::from)
 }
 
-/// The same directory as a path that can be opened, or `None` if there is no `HOME` to find it.
+/// As a path that can be opened, or `None` if there is no `HOME` to find it.
 pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
     let home = home(context.environment);
     let home = match home.strip_prefix("~") {
@@ -78,7 +73,6 @@ pub(super) fn absolute_home(context: &StartContext<'_>) -> Option<PathBuf> {
     Some(context.worktree.join(home))
 }
 
-/// The settings in the file at `path`, or `None` if it is not there.
 pub(super) fn read_settings(path: &Path) -> Result<Option<toml::Table>, String> {
     let shown = path.display();
     let text = match fs::read_to_string(path) {

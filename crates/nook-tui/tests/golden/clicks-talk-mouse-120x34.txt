@@ -31,7 +31,7 @@ aaaa............................................................................
 aaaa..cccccccccccccccccccc.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.........................................................aaaa
 aaaa................................................................................................................aaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaafffffffffffffffffffffffffffffa
 
 a click: bottom Message("The agent of task 20 is still there. i goes on talking."); no talk; tells the session 1
   wheel: 
@@ -42,4 +42,6 @@ c click: talk with 20, Beside
 d click: tells the session 1
   wheel: tells the session 1
 e click: asks for ["Changes", "Finish"]; talk with 20, Finishing
+  wheel: 
+f click: usage true; asks for ["Changes", "RefreshUsage"]
   wheel: 

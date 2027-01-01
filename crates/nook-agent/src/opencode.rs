@@ -19,13 +19,13 @@ const PLUGIN: &str = include_str!("opencode/plugin.js");
 /// `OpenCode` loads a plugin only from a directory, in which it looks for this name.
 const PLUGIN_FILE: &str = "index.js";
 
-/// Settings as JSON, which `OpenCode` adds to those in the files of the user and the project.
+/// `OpenCode` adds them to those in the files of the user and the project.
 const SETTINGS: &str = "OPENCODE_CONFIG_CONTENT";
 
 /// Without it, an agent without a provider sends its prompt to a hosted model.
 const NO_FREE_MODELS: &str = "OPENCODE_DISABLE_FREE_MODELS";
 
-const IF_UNHEARD: &str = "OpenCode did not load the plugin of Nook, or got no message: check \
+const IF_UNHEARD: &str = "OpenCode did not load the plugin of nook, or got no message: check \
                           that `opencode --version` says 2, and look for \"plugin\" in \
                           ~/.local/share/opencode/log/opencode.log";
 
@@ -86,12 +86,10 @@ fn text(path: &Path) -> Result<&str, String> {
         .ok_or_else(|| format!("the path {} is not UTF-8", path.display()))
 }
 
-/// `path` as a string in JavaScript.
 fn quoted(path: &Path) -> Result<String, String> {
     Ok(Value::from(text(path)?).to_string())
 }
 
-/// What the plugin does with the variable of the database for commands, in JavaScript.
 fn database(context: &StartContext<'_>) -> Result<String, String> {
     let Some(of_user) = context.of_user else {
         return Ok("undefined".to_owned());
@@ -104,8 +102,8 @@ fn database(context: &StartContext<'_>) -> Result<String, String> {
     }
 }
 
-/// The settings that the user has in [`SETTINGS`], with the plugin of Nook after theirs. Those
-/// in files stay as they are, because `OpenCode` adds the lists together.
+/// The plugin of Nook goes after those of the user. Files stay as they are, because `OpenCode` adds
+/// the lists together.
 fn settings(context: &StartContext<'_>) -> Result<String, String> {
     let mut settings = match context.environment.get(OsStr::new(SETTINGS)) {
         None => Map::new(),
@@ -113,7 +111,7 @@ fn settings(context: &StartContext<'_>) -> Result<String, String> {
             .to_str()
             .and_then(|own| serde_json::from_str(own).ok())
             .ok_or_else(|| {
-                format!("{SETTINGS} is not a JSON object, so Nook cannot add its plugin to it")
+                format!("{SETTINGS} is not a JSON object, so nook cannot add its plugin to it")
             })?,
     };
     if settings.contains_key("plugin") {

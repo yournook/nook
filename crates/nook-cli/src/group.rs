@@ -1,11 +1,9 @@
-//! `nook group`: put projects together in groups.
-
 use clap::Subcommand;
 use nook_client::text::one_line;
 use nook_client::{self as client, Address, Connection};
-use nook_core::project::ProjectName;
-use nook_core::project::group::{GroupKey, GroupName, ProjectGroup};
-use nook_core::protocol::{ChangedGroup, ListedProject, ProjectKey, Request, Response};
+use nook_core::repository::project::ProjectName;
+use nook_core::repository::project::group::{GroupKey, GroupName, ProjectGroup};
+use nook_core::service::protocol::{ChangedGroup, ListedProject, ProjectKey, Request, Response};
 
 use crate::host;
 
@@ -121,7 +119,6 @@ fn change(connection: &mut Connection, request: &Request) -> anyhow::Result<Chan
     }
 }
 
-/// What a person reads for the projects of `group`.
 fn names(connection: &mut Connection, group: &ProjectGroup) -> anyhow::Result<String> {
     let list = connection.projects(None)?;
     Ok(labels(&list.projects, &group.projects))

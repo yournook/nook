@@ -1,25 +1,22 @@
-//! The sync with the issues of GitHub: at the top of the board, on the cards, and in the
-//! dialog with the issues that wait for a person.
-
-use nook_core::event::IssueChange;
-use nook_core::issue::Issue;
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
-use nook_core::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
-use nook_core::protocol::Request;
-use nook_core::subscription::LiveTasks;
-use nook_core::ui_settings::KeyAction;
-use ratatui::buffer::Cell;
-use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::event::IssueChange;
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
+use nook_protocol::issue::known::{IssueRef, IssueSync, KnownIssueState, LeftOut};
+use nook_protocol::protocol::Request;
+use nook_protocol::subscription::LiveTasks;
 
 use super::*;
 use crate::app::Bottom;
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::relations::Relations;
+use crate::ui_settings::KeyAction;
+
+use ratatui::buffer::Cell;
+use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};
 
 const WIDE: (u16, u16) = (120, 34);
 const NARROW: (u16, u16) = (80, 24);
 
-/// Tells the app how far the issues of the shown project are read.
 pub(crate) fn tell_sync(app: &mut App, issues: Option<IssueSync>) {
     from_daemon(app, Update::Message(Response::IssueSync { issues }));
 }
@@ -53,7 +50,7 @@ fn sync(left_out: Vec<LeftOut>, circles: &[&str]) -> IssueSync {
     }
 }
 
-/// The issues were read, and none gets a task because of `why`.
+/// None of the issues gets a task because of `why`.
 fn no_tasks(why: &str) -> IssueSync {
     IssueSync {
         no_tasks: Some(why.to_owned()),
@@ -61,7 +58,7 @@ fn no_tasks(why: &str) -> IssueSync {
     }
 }
 
-/// Two issues and a circle wait for a person. The issue in the circle is not counted again.
+/// The issue in the circle is not counted again.
 pub(crate) fn sync_of_three() -> IssueSync {
     let issues = vec![
         left_out(53, "Let me log in with my phone number", true),
@@ -93,7 +90,7 @@ pub(crate) fn plan_of(body: &str, agreement: Agreement) -> AgreementPlan {
     }
 }
 
-/// The text of [`TEXT`], to which the user agreed when it said something else.
+/// The user agreed to [`TEXT`] when it said something else.
 fn changed_plan() -> AgreementPlan {
     let before = TEXT.replace("10 minutes", "a day");
     AgreementPlan {
@@ -102,8 +99,7 @@ fn changed_plan() -> AgreementPlan {
     }
 }
 
-/// The board of the design, where Nook made two of the tasks because of a label and the
-/// issue of one was closed since.
+/// Nook made two of the tasks because of a label, and the issue of one was closed since.
 pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
     let mut tasks = like_the_design().0;
     for id in [12, 18] {
@@ -120,12 +116,11 @@ pub(crate) fn synced(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// The only thing that the app asks the daemon for.
 #[track_caller]
 fn asked(app: &mut App) -> (Request, Then) {
     assert_eq!(app.asks.len(), 1, "{:?}", app.asks);
     let Ask { want, then } = app.asks.remove(0);
-    let Want::Daemon(request) = want else {
+    let Want::Daemon(_, request) = want else {
         panic!("the daemon was not asked");
     };
     (*request, then)
@@ -136,7 +131,6 @@ fn respond(app: &mut App, then: Then, got: Result<Response, &str>) {
     app.answered(Answer { then, got });
 }
 
-/// Answers what was asked for with this plan.
 #[track_caller]
 pub(crate) fn give_plan(app: &mut App, plan: AgreementPlan) {
     let (request, then) = asked(app);
@@ -144,19 +138,16 @@ pub(crate) fn give_plan(app: &mut App, plan: AgreementPlan) {
     respond(app, then, Ok(Response::AgreementPlan(Box::new(plan))));
 }
 
-/// The dialog with the text of `plan`, as it was just drawn.
 fn reading(plan: AgreementPlan, size: (u16, u16)) -> App {
     with_plan(Scheme::Plain, size, plan)
 }
 
-/// The list of what waits.
 pub(crate) fn sync_list(scheme: Scheme, size: (u16, u16)) -> App {
     let mut app = synced(scheme, size);
     type_keys(&mut app, "A");
     app
 }
 
-/// The text of an issue that waits.
 pub(crate) fn sync_text(scheme: Scheme, size: (u16, u16)) -> App {
     with_plan(scheme, size, plan_of(TEXT, Agreement::Missing))
 }
@@ -192,19 +183,17 @@ pub(crate) fn sync_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
 
 #[test]
 fn the_board_the_list_and_the_text_look_as_they_are_drawn_here() {
-    crate::golden::golden_screens(&crate::golden::ALL, sync_screens);
+    crate::golden::golden_screens(sync_screens);
 }
 
-/// Tells how far the issues of the project with the space `number` are read, of which `waiting`
-/// wait for a person.
+/// `number` is that of the space of the project.
 fn tell_waiting(app: &mut App, number: u64, waiting: Option<u64>) {
     let waiting = waiting.map(|count| (1..=count).map(|at| left_out(52 + at, "A", true)));
     let issues = waiting.map(|waiting| sync(waiting.collect(), &[]));
     app.daemon(number, Update::Message(Response::IssueSync { issues }));
 }
 
-/// The board of the group with `app`, `api`, and `web`, whose issues Nook does not read, or in
-/// which so many wait.
+/// How many issues wait in `app`, `api`, and `web`, or `None` if Nook does not read them.
 fn group_with(all: [Option<u64>; 3]) -> App {
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![]), ("web", vec![])]);
     for (number, waiting) in (1..).zip(all) {
@@ -219,22 +208,17 @@ fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
         (
             [Some(0), Some(0), Some(1)],
             true,
-            "? 1 issue waits for you in web · all read 40s ago",
+            "? 1 issue waits for you in web",
         ),
         (
             [Some(1), Some(0), Some(1)],
             true,
-            "? 1 issue waits for you in app · all read 40s ago",
+            "? 1 issue waits for you in app",
         ),
         (
             [Some(0), Some(0), None],
             true,
-            "! issues in api last read 40s ago: no gh",
-        ),
-        (
-            [None, Some(0), Some(0)],
-            false,
-            "issues in api read 40s ago",
+            "! Issues in api last read 40s ago: no gh",
         ),
         (
             [None, None, Some(3)],
@@ -257,22 +241,22 @@ fn the_board_of_a_group_says_first_in_which_project_an_issue_waits() {
     let issues = Some(no_tasks("Git is too old"));
     app.daemon(2, Update::Message(Response::IssueSync { issues }));
     let shown = screen(&mut app, WIDE);
-    let says = "! issues in api read 40s ago, but none gets a task: Git is too old";
+    let says = "! No issue in api gets a task: Git is too old";
     assert!(shown.contains(says), "{shown}");
     let shown = screen(&mut group_with([None, None, None]), WIDE);
-    assert!(!shown.contains("S read now"), "{shown}");
+    assert!(!shown.contains("S Read now"), "{shown}");
 }
 
 #[test]
 fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() {
     let mut app = group_with([Some(0), None, Some(1)]);
     type_keys(&mut app, "S");
-    let project = name("web");
+    let project = name("web").name;
     assert_eq!(asked(&mut app).0, Request::SyncIssues { project });
 
     type_keys(&mut app, "A");
     let shown = screen(&mut app, WIDE);
-    assert!(shown.contains("waits for you on GitHub · web"), "{shown}");
+    assert!(shown.contains("Waits for you on GitHub · web"), "{shown}");
     // It stays with its project, also if another one has more to say meanwhile.
     tell_waiting(&mut app, 1, Some(1));
     tell_waiting(&mut app, 3, Some(0));
@@ -280,15 +264,14 @@ fn the_keys_of_the_issues_are_for_the_project_that_the_board_of_a_group_names() 
     tell_waiting(&mut app, 3, Some(1));
     type_keys(&mut app, "\n");
     let expected = Request::PlanAgreement {
-        project: name("web"),
+        project: name("web").name,
         number: 53,
     };
     assert_eq!(asked(&mut app).0, expected);
     let shown = screen(&mut app, WIDE);
-    assert!(shown.contains("issue #53 · web"), "{shown}");
+    assert!(shown.contains("Issue #53 · web"), "{shown}");
 }
 
-/// The second row of the board of no task, where `issues` are read so far.
 fn second_row(issues: IssueSync, width: u16) -> String {
     let mut app = app(Scheme::Plain, vec![]);
     tell_sync(&mut app, Some(issues));
@@ -297,7 +280,7 @@ fn second_row(issues: IssueSync, width: u16) -> String {
 }
 
 #[test]
-fn the_board_says_when_the_issues_were_read_or_why_not_and_how_many_wait() {
+fn the_board_says_how_many_issues_wait_and_what_is_wrong_and_otherwise_nothing() {
     let one = || vec![left_out(53, "A", true)];
     let quiet = |last_read, problem: Option<&str>| IssueSync {
         last_read,
@@ -305,69 +288,61 @@ fn the_board_says_when_the_issues_were_read_or_why_not_and_how_many_wait() {
         ..sync(vec![], &[])
     };
     let read = sync(vec![], &[]).last_read;
-    for (issues, says) in [
-        (quiet(read, None), "issues read 40s ago"),
-        (quiet(None, None), "issues not read yet"),
-        (quiet(None, Some("no gh")), "! issues not read: no gh"),
+    let also = |problem: &str| IssueSync {
+        problem: Some(problem.to_owned()),
+        ..sync(one(), &[])
+    };
+    for (issues, says, key) in [
+        (quiet(None, Some("no gh")), "! Issues not read: no gh", "S"),
         (
             quiet(read, Some("no\ngh")),
-            "! issues last read 40s ago: no gh",
+            "! Issues last read 40s ago: no gh",
+            "S",
         ),
-        (
-            no_tasks("old\nGit"),
-            "! issues read 40s ago, but none gets a task: old Git",
-        ),
+        (no_tasks("old\nGit"), "! No issue gets a task: old Git", "S"),
         (
             IssueSync {
                 problem: Some("no gh".to_owned()),
                 ..no_tasks("old Git")
             },
-            "! issues last read 40s ago: no gh",
+            "! Issues last read 40s ago: no gh",
+            "S",
         ),
-        (
-            sync(one(), &[]),
-            "? 1 issue waits for you · all read 40s ago",
-        ),
+        (sync(one(), &[]), "? 1 issue waits for you", "A"),
         (
             sync(vec![], &["#1 needs #1"]),
-            "? 1 issue waits for you · all read 40s ago",
+            "? 1 issue waits for you",
+            "A",
         ),
+        (sync_of_three(), "? 3 issues wait for you", "A"),
         (
-            sync_of_three(),
-            "? 3 issues wait for you · all read 40s ago",
-        ),
-        // What waits without a person is not counted.
-        (
-            sync(vec![left_out(7, "A", false)], &[]),
-            "issues read 40s ago",
+            also("no gh"),
+            "? 1 issue waits for you  ! Issues last read 40s ago: no gh",
+            "A",
         ),
     ] {
         let row = second_row(issues, 80);
-        let (said, keys) = row.split_once("   ").unwrap();
+        let (said, button) = row.split_once("   ").unwrap();
         assert_eq!(said, says);
-        let has_look = says.starts_with('?');
-        let expected = if has_look {
-            "A look   S read now"
-        } else {
-            "S read now"
-        };
-        assert_eq!(keys.trim(), expected);
+        let name = if key == "A" { "Look" } else { "Read now" };
+        assert_eq!(button.trim(), format!("{key} {name}"));
+    }
+    // What waits without a person is no news, and neither is that the issues were read.
+    for issues in [
+        quiet(read, None),
+        quiet(None, None),
+        sync(vec![left_out(7, "A", false)], &[]),
+    ] {
+        assert_eq!(second_row(issues, 80), "");
     }
 }
 
 #[test]
-fn the_keys_go_before_what_waits_is_cut() {
-    // The text has 23 columns, the keys with the cell between them have 22, and one cell is
-    // before the keys and at each side of the row.
-    let waits = "? 3 issues wait for you";
+fn the_key_goes_before_what_waits_is_cut() {
+    // The text has 23 columns, the key 8, and one cell is between them and at each side.
     let at = |width| second_row(sync_of_three(), width);
-    let all = at(48);
-    assert!(
-        all.starts_with(waits) && all.ends_with("S read now"),
-        "{all}"
-    );
-    let few = at(47);
-    assert!(few.starts_with(waits) && !few.contains("read now"), "{few}");
+    assert_eq!(at(34), "? 3 issues wait for you  A Look");
+    assert_eq!(at(33), "? 3 issues wait for you");
 }
 
 #[test]
@@ -381,7 +356,6 @@ fn nothing_is_said_while_the_setting_is_off_and_a_lost_connection_matters_more()
         tell_sync(&mut app, Some(sync_of_three()));
         let with_line = screen(&mut app, size);
         assert!(with_line.contains("3 issues wait for you"), "{with_line}");
-        // The list begins below the line, and nothing of it is covered.
         assert!(with_line.contains("Needs you"), "{with_line}");
         from_daemon(&mut app, Update::Lost("gone".to_owned()));
         let lost = screen(&mut app, size);
@@ -413,7 +387,7 @@ fn the_line_has_keys_only_where_they_work() {
         type_keys(&mut app, keys);
         let shown = screen(&mut app, WIDE);
         assert!(shown.contains("3 issues wait for you"), "{keys}: {shown}");
-        assert_eq!(shown.contains("S read now"), has_keys, "{keys}: {shown}");
+        assert_eq!(shown.contains("A Look"), has_keys, "{keys}: {shown}");
     }
 }
 
@@ -445,13 +419,12 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
         (synced_with(failed, vec![]), wrong("no answer")),
         (Err("no daemon"), wrong("no daemon")),
     ] {
-        // From the board, and from the list of what waits.
         for keys in ["S", "AS"] {
             let mut app = synced(Scheme::Plain, NARROW);
             type_keys(&mut app, keys);
             assert!(screen(&mut app, NARROW).contains("Reading the issues…"));
             let (request, then) = asked(&mut app);
-            let project = app.spaces.shown().project.clone();
+            let project = app.spaces.shown().project.name.clone();
             assert_eq!(request, Request::SyncIssues { project });
             respond(&mut app, then, got.clone());
             assert_eq!(app.bottom, says);
@@ -459,7 +432,6 @@ fn s_reads_the_issues_now_and_says_what_came_of_it() {
     }
 }
 
-/// The row of the list that is chosen, or nothing if the list is not open.
 fn chosen(app: &mut App) -> String {
     let screen = screen(app, NARROW);
     let rows = screen.lines().filter_map(|row| row.split_once("│▌"));
@@ -474,7 +446,7 @@ fn the_list_has_each_issue_and_each_circle_and_says_why_they_wait() {
     let mut app = synced(Scheme::Plain, NARROW);
     type_keys(&mut app, "A");
     let first = "#53 Let me log in with my phone number";
-    let circle = "? in a circle: #7 needs #9 needs #7";
+    let circle = "? In a circle: #7 needs #9 needs #7";
     assert_eq!(chosen(&mut app), first);
     let shown = screen(&mut app, NARROW);
     let why = "mallory, who wrote it, is no member of the repository ";
@@ -492,7 +464,6 @@ fn the_list_has_each_issue_and_each_circle_and_says_why_they_wait() {
         type_keys(&mut app, keys);
         assert_eq!(chosen(&mut app), row, "{keys}");
     }
-    // A circle has no text to agree to.
     let shown = screen(&mut app, NARROW);
     assert!(shown.contains("Remove one of these blockers"), "{shown}");
     assert!(!shown.contains("read it"), "{shown}");
@@ -511,7 +482,6 @@ fn the_list_has_each_issue_and_each_circle_and_says_why_they_wait() {
         press(&mut app, code);
         assert_eq!(chosen(&mut app), row, "{code:?}");
     }
-    // The chosen one can be gone by the next time.
     tell_sync(&mut app, Some(sync(vec![left_out(53, "Mine", true)], &[])));
     assert_eq!(chosen(&mut app), "#53 Mine");
     tell_sync(&mut app, Some(sync(vec![], &[])));
@@ -535,7 +505,6 @@ fn a_long_list_scrolls_and_says_where_it_is() {
     assert!(shown.contains(" 20 of 20 "), "{shown}");
     assert!(shown.contains("#7 Some") && !shown.contains("#6 Some"));
 
-    // One that fits says nothing.
     let some = (1..=14).map(|number| left_out(number, "Some issue", true));
     tell_sync(&mut app, Some(sync(some.collect(), &[])));
     let shown = screen(&mut app, NARROW);
@@ -548,11 +517,11 @@ fn an_issue_shows_its_author_and_its_whole_text_and_agreeing_sends_that_text() {
     type_keys(&mut app, "A\n");
     let shown = screen(&mut app, NARROW);
     assert!(shown.contains("Reading it on GitHub"), "{shown}");
-    assert!(!shown.contains("a agree"), "{shown}");
+    assert!(!shown.contains("a Agree"), "{shown}");
     // Nothing can be agreed to before it is there.
     type_keys(&mut app, "aO");
     let (request, then) = asked(&mut app);
-    let project = app.spaces.shown().project.clone();
+    let project = app.spaces.shown().project.name.clone();
     let expected = Request::PlanAgreement {
         project: project.clone(),
         number: 53,
@@ -567,15 +536,15 @@ fn an_issue_shows_its_author_and_its_whole_text_and_agreeing_sends_that_text() {
 
     let shown = screen(&mut app, NARROW);
     for says in [
-        "issue #53",
+        "Issue #53",
         "mallory wrote it, and is no member of the repository.",
         "An agent would do what this text says, on your computer.",
         "│ Let me log in with my phone number",
         "│ Send a code to the phone number of the account.",
         "│ It should end after 10 minutes.",
         "https://github.com/yournook/app/issues/53",
-        "a agree",
-        "esc leave it out",
+        "a Agree",
+        "esc Leave it out",
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
@@ -591,7 +560,6 @@ fn an_issue_shows_its_author_and_its_whole_text_and_agreeing_sends_that_text() {
     respond(&mut app, then, Ok(Response::AgreementRecorded));
     let said = "Agreed to the text of issue #53. Its task follows.";
     assert_eq!(app.bottom, Bottom::done(said));
-    // Others wait, so their list is there again.
     assert!(chosen(&mut app).starts_with("#53"));
 }
 
@@ -657,7 +625,6 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     let (request, then) = asked(&mut app);
     assert!(matches!(request, Request::AgreeToIssue { .. }));
 
-    // After the dialog was closed, the board says it.
     type_keys(&mut app, "\u{1b}\u{1b}");
     assert!(app.agree.is_none());
     respond(&mut app, then.clone(), Err("no daemon"));
@@ -671,7 +638,6 @@ fn an_agreement_that_failed_says_why_and_can_be_tried_again() {
     assert!(is_open, "the answer is about another dialog");
 }
 
-/// The cell where `words` begin on the screen of 80 columns.
 fn cell_of(app: &mut App, words: &str) -> Cell {
     let drawn = render(app, NARROW.0, NARROW.1);
     let rows = text(&drawn);
@@ -685,7 +651,7 @@ fn cell_of(app: &mut App, words: &str) -> Cell {
 #[test]
 fn the_button_to_agree_stands_out_only_while_it_does_something() {
     let mut app = sync_text(Scheme::Dark, NARROW);
-    let button = |app: &mut App| cell_of(app, "a agree").bg;
+    let button = |app: &mut App| cell_of(app, "a Agree").bg;
     let stands_out = button(&mut app);
     type_keys(&mut app, "a");
     let (_, then) = asked(&mut app);
@@ -698,7 +664,7 @@ fn the_button_to_agree_stands_out_only_while_it_does_something() {
 fn the_dialog_has_another_color_if_there_is_nothing_to_agree_to() {
     let title = |agreement| {
         let mut app = with_plan(Scheme::Dark, NARROW, plan_of(TEXT, agreement));
-        cell_of(&mut app, "issue #53").fg
+        cell_of(&mut app, "Issue #53").fg
     };
     let waits = title(Agreement::Missing);
     assert_eq!(title(Agreement::Outdated), waits);
@@ -717,16 +683,15 @@ fn a_text_that_could_not_be_read_says_why_and_enter_tries_again() {
     respond(&mut app, then, Err("no answer\u{1b}[2J"));
     let shown = screen(&mut app, NARROW);
     assert!(shown.contains("No answer"), "{shown}");
-    assert!(shown.contains("enter try again"), "{shown}");
+    assert!(shown.contains("enter Try again"), "{shown}");
     type_keys(&mut app, "a");
     assert!(app.asks.is_empty());
     type_keys(&mut app, "\n");
     assert_eq!(app.asks.len(), 1);
     let (again, then) = asked(&mut app);
     assert_eq!(first, again);
-    // An answer of another kind is an error too.
     respond(&mut app, then, Ok(Response::AgreementRecorded));
-    assert!(screen(&mut app, NARROW).contains("enter try again"));
+    assert!(screen(&mut app, NARROW).contains("enter Try again"));
 }
 
 #[test]
@@ -767,7 +732,6 @@ fn a_text_that_changed_since_the_agreement_shows_what_changed_and_then_all_of_it
         at("│ It should end after 10 minutes."),
     ];
     assert!(rows.is_sorted(), "{rows:?}\n{shown}");
-    // What stayed is only in the whole text.
     assert_eq!(shown.matches("I lost my password").count(), 1);
     assert_eq!(shown.matches("Send a code").count(), 1);
     type_keys(&mut app, "a");
@@ -802,8 +766,8 @@ fn a_text_that_needs_no_agreement_says_so_and_cannot_be_agreed_to() {
         assert!(shown.contains(says), "{shown}");
         let is_member = shown.contains("mallory wrote it, and is a member");
         assert_eq!(is_member, agreement == Agreement::NotNeeded, "{shown}");
-        assert!(shown.contains("esc back"), "{shown}");
-        assert!(!shown.contains("a agree"), "{shown}");
+        assert!(shown.contains("esc Back"), "{shown}");
+        assert!(!shown.contains("a Agree"), "{shown}");
         type_keys(&mut app, "a");
         assert!(app.asks.is_empty());
     }
@@ -892,10 +856,9 @@ fn esc_takes_back_the_question_whether_to_leave_and_closes_the_list_of_keys() {
     assert!(app.menu.is_none() && !matches!(app.bottom, Bottom::Leave(_)));
 }
 
-/// The first row of the text in the dialog.
 fn first_row(app: &mut App) -> String {
     let screen = screen(app, NARROW);
-    let title = screen.lines().position(|row| row.contains(" issue #53 "));
+    let title = screen.lines().position(|row| row.contains(" Issue #53 "));
     let row = screen.lines().nth(title.unwrap() + 1).unwrap();
     let (_, row) = row.split_once("│ ").unwrap();
     let row = row.trim_start_matches("│ ").split("  ").next();
@@ -936,7 +899,6 @@ fn a_long_text_scrolls_with_the_keys_and_the_wheel() {
         app.event(Event::Key(control(key)));
         assert_eq!(first_row(&mut app), says, "ctrl+{key}");
     }
-    // Without `ctrl`, they do nothing.
     type_keys(&mut app, "d");
     assert_eq!(first_row(&mut app), author);
     type_keys(&mut app, "ju");
@@ -996,17 +958,14 @@ fn a_click_opens_an_issue_and_the_page_of_the_text() {
 
 #[test]
 fn a_card_says_that_nook_made_its_task_and_what_changed_on_github() {
-    // The card of task 18 has no room for the word, but what is said below the board has.
-    let below = "│ sync #52  Add rate limiting";
-    for (size, label) in [
-        (WIDE, "12 ─ sync #47 ─"),
-        (WIDE, below),
-        (NARROW, "18 ─ sync #52 Add"),
-    ] {
+    for (size, label) in [(WIDE, "12 ─ Sync #47 ─"), (NARROW, "18 ─ Sync #52 Add")] {
         let mut app = synced(Scheme::Plain, size);
         let shown = screen(&mut app, size);
         assert!(shown.contains(label), "{shown}");
-        assert!(shown.contains("issue: closed"), "{shown}");
+        assert!(
+            shown.contains("· issue: closed") || shown.contains("Issue: closed"),
+            "{shown}"
+        );
     }
     let change = |change: IssueChange| {
         let task = Task {

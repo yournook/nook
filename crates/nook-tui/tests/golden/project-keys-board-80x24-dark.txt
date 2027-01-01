@@ -1,324 +1,66 @@
- nook app  ? help    6 need you  ●+2 elsewhere  4/4 running  1 queued  3 closed
+ app  ? Help                          6 need you  ●+2 elsewhere  4 of 4 running
  Needs you 6
- ▌? 18 ─ #52 Add rate limiting to the lo… every check passed, but Specs ar… 12m
-╭─ what you can do here ───────────────────────────────────────────────────╮50m
-│ task 18                             go                                   │ 1h
-│  enter     open                      i         talk to an agent or a l…  │ 2h
-│  o         what was asked            tab       next that needs you       │25m
-│  O         issue #52 on GitHub       shift+tab the one before            │ 1h
-│  P         show issue #52            n         new task                  │
-│ move                                 /         find a task               │ 0s
-│  j k       card                      :         type a command            │21m
-│  gg G      first, last card          ?         what it all means         │ 8m
-│  ctrl+d/u  3 cards down, up          v         closed tasks              │ 1m
-│  0-9       a task by its number      ctrl+p    projects                  │
-│                                      h         projects too              │ 1m
-│                                      b         hide or show the list     │
-│                                      ctrl+j/k  next, previous project    │ 5h
-│                                      ctrl+1-9  a project by its number   │ 1d
-│                                      u         usage of your plan        │
-│                                      q q       leave nook                │
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+╭─ What you can do here ───────────────────────────────────────────────────╮50m
+│ Task 18                             Go                                   │ 1h
+│  enter     Open                      i         Talk to an agent or a l…  │ 2h
+│  o         What was asked            tab       Next that needs you       │25m
+│  O         Issue #52 on GitHub       shift+tab The one before            │ 1h
+│ Move                                 n         New task                  │
+│  j k       Card                      /         Find a task               │ 0s
+│  gg G      First, last card          :         Type a command            │21m
+│  ctrl+d/u  3 cards down, up          ?         What it all means         │ 8m
+│  0-9       A task by its number      v         Closed tasks              │ 1m
+│                                      ctrl+p    Projects                  │
+│                                      h         Projects too              │ 1m
+│                                      b         Hide or show the list     │
+│                                      ctrl+j/k  Next, previous project    │ 5h
+│                                      ctrl+1-9  A project by its number   │ 1d
+│                                      u         Usage of your plan        │
+│                                      q q       Leave nook                │
 │                                                                          │
-│  press a key, or ↑ ↓ and enter    esc  close                             │
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-19 on panel
-0:20-20 on yellow
-0:21-21 ink on yellow bold
-0:22-22 on yellow
-0:23-26 ink on yellow bold
-0:27-27 on yellow
-0:28-30 ink on yellow bold
-0:31-31 on yellow
-0:32-32 on panel
-0:33-35 yellow on panel bold
-0:36-36 on panel
-0:37-45 yellow on panel bold
-0:46-47 on panel
-0:48-50 dim on panel
-0:51-51 on panel
-0:52-58 dim on panel
-0:59-60 on panel
-0:61-61 dim on panel
-0:62-62 on panel
-0:63-68 dim on panel
-0:69-70 on panel
-0:71-71 dim on panel
-0:72-72 on panel
-0:73-78 dim on panel
-0:79-79 on panel
-1:1-5 yellow bold
-1:7-9 yellow bold
-1:11-11 dim
-2:0-0 on surface
-2:1-1 yellow on surface
-2:2-2 yellow on surface bold
-2:3-3 on surface
-2:4-5 dim on surface
-2:6-6 on surface
-2:7-7 line on surface
-2:8-8 on surface
-2:9-11 dim on surface underlined
-2:12-12 on surface
-2:13-15 on surface bold
-2:16-16 on surface
-2:17-20 on surface bold
-2:21-21 on surface
-2:22-29 on surface bold
-2:30-30 on surface
-2:31-32 on surface bold
-2:33-33 on surface
-2:34-36 on surface bold
-2:37-37 on surface
-2:38-40 on surface bold
-2:41-41 on surface
-2:42-46 yellow on surface
-2:47-47 on surface
-2:48-52 yellow on surface
-2:53-53 on surface
-2:54-60 yellow on surface
-2:61-61 on surface
-2:62-64 yellow on surface
-2:65-65 on surface
-2:66-70 yellow on surface
-2:71-71 on surface
-2:72-74 yellow on surface
-2:75-75 on surface
-2:76-78 dim on surface
-2:79-79 on surface
-3:0-1 yellow on panel
-3:2-2 on panel
-3:3-6 yellow on panel bold
-3:7-7 on panel
-3:8-10 yellow on panel bold
-3:11-11 on panel
-3:12-14 yellow on panel bold
-3:15-15 on panel
-3:16-17 yellow on panel bold
-3:18-18 on panel
-3:19-22 yellow on panel bold
-3:23-23 on panel
-3:24-75 yellow on panel
-3:76-78 dim
-4:0-0 yellow on panel
-4:1-1 on panel
-4:2-5 blue on panel bold
-4:6-6 on panel
-4:7-8 blue on panel bold
-4:9-37 on panel
-4:38-39 blue on panel bold
-4:40-74 on panel
-4:75-75 yellow on panel
-4:77-78 dim
-5:0-0 yellow on panel
-5:1-1 on panel
-5:2-2 on surface
-5:3-7 yellow on surface bold
-5:8-12 on surface
-5:13-16 on surface bold
-5:17-36 on surface
-5:37-38 on panel
-5:39-39 yellow on panel bold
-5:40-74 on panel
-5:75-75 yellow on panel
-5:77-78 dim
-6:0-0 yellow on panel
-6:1-2 on panel
-6:3-3 yellow on panel bold
-6:4-38 on panel
-6:39-41 yellow on panel bold
-6:42-74 on panel
-6:75-75 yellow on panel
-6:76-78 dim
-7:0-0 yellow on panel
-7:1-2 on panel
-7:3-3 yellow on panel bold
-7:4-38 on panel
-7:39-47 yellow on panel bold
-7:48-74 on panel
-7:75-75 yellow on panel
-7:77-78 dim
-8:0-0 yellow on panel
-8:1-2 on panel
-8:3-3 yellow on panel bold
-8:4-38 on panel
-8:39-39 yellow on panel bold
-8:40-74 on panel
-8:75-75 yellow on panel
-9:0-0 yellow on panel
-9:1-1 on panel
-9:2-5 blue on panel bold
-9:6-38 on panel
-9:39-39 yellow on panel bold
-9:40-74 on panel
-9:75-75 yellow on panel
-9:77-78 dim
-10:0-0 yellow on panel
-10:1-2 on panel
-10:3-3 yellow on panel bold
-10:4-4 on panel
-10:5-5 yellow on panel bold
-10:6-12 on panel
-10:13-16 dim on panel
-10:17-38 on panel
-10:39-39 yellow on panel bold
-10:40-74 on panel
-10:75-75 yellow on panel
-10:76-78 dim
-11:0-0 yellow on panel
-11:1-2 on panel
-11:3-4 yellow on panel bold
-11:5-5 on panel
-11:6-6 yellow on panel bold
-11:7-12 on panel
-11:13-18 dim on panel
-11:19-19 on panel
-11:20-23 dim on panel
-11:24-24 on panel
-11:25-28 dim on panel
-11:29-38 on panel
-11:39-39 yellow on panel bold
-11:40-74 on panel
-11:75-75 yellow on panel
-11:77-78 dim
-12:0-0 yellow on panel
-12:1-2 on panel
-12:3-10 yellow on panel bold
-12:11-12 on panel
-12:13-13 dim on panel
-12:14-14 on panel
-12:15-19 dim on panel
-12:20-20 on panel
-12:21-25 dim on panel
-12:26-26 on panel
-12:27-28 dim on panel
-12:29-38 on panel
-12:39-39 yellow on panel bold
-12:40-74 on panel
-12:75-75 yellow on panel
-12:77-78 dim
-13:0-0 yellow on panel
-13:1-2 on panel
-13:3-5 yellow on panel bold
-13:6-12 on panel
-13:13-13 dim on panel
-13:14-14 on panel
-13:15-18 dim on panel
-13:19-19 on panel
-13:20-21 dim on panel
-13:22-22 on panel
-13:23-25 dim on panel
-13:26-26 on panel
-13:27-32 dim on panel
-13:33-38 on panel
-13:39-44 yellow on panel bold
-13:45-74 on panel
-13:75-75 yellow on panel
-14:0-0 yellow on panel
-14:1-38 on panel
-14:39-39 yellow on panel bold
-14:40-74 on panel
-14:75-75 yellow on panel
-14:77-78 dim
-15:0-0 yellow on panel
-15:1-38 on panel
-15:39-39 yellow on panel bold
-15:40-74 on panel
-15:75-75 yellow on panel
-16:0-0 yellow on panel
-16:1-38 on panel
-16:39-46 yellow on panel bold
-16:47-48 on panel
-16:49-53 dim on panel
-16:54-54 on panel
-16:55-62 dim on panel
-16:63-63 on panel
-16:64-70 dim on panel
-16:71-74 on panel
-16:75-75 yellow on panel
-16:77-78 dim
-17:0-0 yellow on panel
-17:1-38 on panel
-17:39-46 yellow on panel bold
-17:47-48 on panel
-17:49-49 dim on panel
-17:50-50 on panel
-17:51-57 dim on panel
-17:58-58 on panel
-17:59-60 dim on panel
-17:61-61 on panel
-17:62-64 dim on panel
-17:65-65 on panel
-17:66-71 dim on panel
-17:72-74 on panel
-17:75-75 yellow on panel
-17:77-78 dim
-18:0-0 yellow on panel
-18:1-38 on panel
-18:39-39 yellow on panel bold
-18:40-74 on panel
-18:75-75 yellow on panel
-19:0-0 yellow on panel
-19:1-38 on panel
-19:39-39 yellow on panel bold
-19:40-40 on panel
-19:41-41 yellow on panel bold
-19:42-74 on panel
-19:75-75 yellow on panel
-20:0-0 yellow on panel
-20:1-74 on panel
-20:75-75 yellow on panel
-21:0-0 yellow on panel
-21:1-2 on panel
-21:3-7 dim on panel
-21:8-8 on panel
-21:9-9 dim on panel
-21:10-10 on panel
-21:11-14 dim on panel
-21:15-15 on panel
-21:16-17 dim on panel
-21:18-18 on panel
-21:19-19 dim on panel
-21:20-20 on panel
-21:21-21 dim on panel
-21:22-22 on panel
-21:23-25 dim on panel
-21:26-26 on panel
-21:27-31 dim on panel
-21:32-35 on panel
-21:36-38 dim on panel
-21:39-40 on panel
-21:41-45 dim on panel
-21:46-74 on panel
-21:75-75 yellow on panel
-22:0-75 yellow on panel
-23:0-0 on panel
-23:1-1 on surface
-23:2-6 yellow on surface bold
-23:7-12 on surface
-23:13-13 on panel
-23:14-14 on surface
-23:15-19 yellow on surface bold
-23:20-25 on surface
-23:26-26 on panel
-23:27-27 on surface
-23:28-28 yellow on surface bold
-23:29-35 on surface
-23:36-36 on panel
-23:37-37 on surface
-23:38-38 yellow on surface bold
-23:39-43 on surface
-23:44-44 on panel
-23:45-45 on surface
-23:46-46 yellow on surface bold
-23:47-52 on surface
-23:53-79 on panel
+  space More   enter Open   i Talk…   n New
+--- looks
+ghhhgipiiiiiiggggggggggggggggggggggggkekeeeekeeekgnnngnnnnnnnnnggcgccgcgcccccccg
+.lllll.lll.b....................................................................
+iopiddifidddijjjijjjjijjjjjjjjijjijjjijjjioooooioooiooooooooiooiooooooiooiiidddi
+mmgnnnngnnngnnngnngnnnngmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbbb.
+mgaaaagaagggggggggggggggggggggggggggggaagggggggggggggggggggggggggggggggggggm.bb.
+mgipppppiiiiijjjjiiiiiiiiiiiiiiiiiiiiggngggggggggggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggnnngggggggggggggggggggggggggggggggggmbbb.
+mggngggggggggggggggggggggggggggggggggggnnnnnnnnngggggggggggggggggggggggggggm.bb.
+mgaaaagggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggngngggggggccccggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggnngnggggggccccccgccccgccccggggggggggngggggggggggggggggggggggggggggggggggmbbb.
+mggnnnnnnnnggcgcccccgcccccgccggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggnnngggggggcgccccgccgcccgccccccggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggggggggggggggggggggggggggggggggggggggnnnnnnggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggnnnnnnnnggcccccgccccccccgcccccccggggm.bb.
+mggggggggggggggggggggggggggggggggggggggnnnnnnnnggcgcccccccgccgcccgccccccgggm.bb.
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggngngggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggm....
+mggcccccgcgccccgccgcgcgcccgcccccggggcccggcccccgggggggggggggggggggggggggggggm....
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm....
+gipppppiiiiiigipppppiiiiiigipiiiiiiigipiiiiigggggggggggggggggggggggggggggggggggg
+
+a blue on panel bold
+b dim
+c dim on panel
+d dim on surface
+e ink on yellow bold
+f line on surface
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l yellow bold
+m yellow on panel
+n yellow on panel bold
+o yellow on surface
+p yellow on surface bold

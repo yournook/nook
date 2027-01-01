@@ -13,8 +13,8 @@ instance {project : Project} {dependencies : List Nat} {talks : Bool} {before : 
     {after : State} : Decidable (project.mayEnter dependencies talks before after) := by
   unfold Project.mayEnter; infer_instance
 
-instance {project : Project} {entry : Entry} {event : Event} {after : State} :
-    Decidable (project.mayRetry entry event after) := by
+instance {project : Project} {entry : Entry} {event : Event} :
+    Decidable (project.mayRetry entry event) := by
   unfold Project.mayRetry; infer_instance
 
 /-! ## Rule 1: the limit of the automatic retries -/
@@ -80,7 +80,7 @@ theorem retriesOf_step {before after : Project} {event : ProjectEvent}
     split <;> simp_all
   | gateStarts _ => obtain ⟨_, _, _, _, rfl⟩ := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
   | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
-  | stop | resume | setLimit _ | stopRetries | allowRetries =>
+  | stop | resume | setLimit _ =>
     obtain rfl := happens; exact ⟨Nat.le_refl _, Nat.le_refl _⟩
 
 /-- The project counts nothing but automatic retries, and leaves out only those that gave way to
@@ -122,7 +122,7 @@ theorem retry_is_below_limit {limit : Nat} {events : List ProjectEvent} {before 
     simp only [ProjectEvent.retries, Bool.and_eq_true, decide_eq_true_eq] at retries
     obtain ⟨rfl, automatic⟩ := retries
     obtain ⟨_, _, there, _, _, may, _⟩ := happens
-    simpa [Project.retriesOf, Project.retryLimitOf, there] using (may.1 automatic).2.2.2
+    simpa [Project.retriesOf, Project.retryLimitOf, there] using (may automatic).2.2
   | _ => simp [ProjectEvent.retries] at retries
 
 theorem retryLimitOf_step {before after : Project} {event : ProjectEvent} {id : Nat}
@@ -182,7 +182,7 @@ theorem retries_within_limit {limit most : Nat} {events : List ProjectEvent} {pr
           simp only [ProjectEvent.retries, Bool.and_eq_true, decide_eq_true_eq] at retries
           obtain ⟨rfl, automatic⟩ := retries
           obtain ⟨_, _, there, _, _, may, _⟩ := first
-          have below := (may.1 automatic).2.2.2
+          have below := (may automatic).2.2
           simp only [Project.retryLimitOf, there, Option.elim_some] at allowed
           simp only [Project.retriesOf, there, Option.elim_some, Bool.toNat_true]
           omega
@@ -218,7 +218,7 @@ theorem failed_task_is_retried : ∃ failed again once,
   case refine_14 =>
     rintro after ⟨entry, _, is, _, _, may, _⟩
     obtain rfl := Option.some.inj is
-    exact absurd (may.1 rfl).2.2.2 (by decide)
+    exact absurd (may rfl).2.2 (by decide)
   all_goals decide
 
 /-- An automatic retry that waits in the queue gives way to the commits of a person: the task is
@@ -286,7 +286,7 @@ theorem reviewed_and_passed_wait_for_person {before after : Project} {event : Pr
         simp_all [step, next, Trigger.isByPerson]
   · rw [was] at none; contradiction
 
-/-! ## Rules 3 and 4: automatic retries that do not start -/
+/-! ## Rule 3: no automatic retry in a stopped project -/
 
 /-- Whether an automatic retry of the task `id` starts: Nook decides on one, also if it then waits
 in the queue, or one that waited is prepared. -/
@@ -298,23 +298,22 @@ def retryStarts (before : Project) (event : ProjectEvent) (after : Project) (id 
 
 theorem no_retry_step {before after : Project} {event : ProjectEvent} {id : Nat}
     (happens : Step before event after)
-    (halted : before.stopped = true ∨ before.retriesStopped = true) :
+    (stopped : before.stopped = true) :
     ¬ retryStarts before event after id := by
   rintro (retries | ⟨entry, is, automatic, prepares, new⟩)
   · cases event with
     | task changed change =>
       simp only [ProjectEvent.retries, Bool.and_eq_true] at retries
       obtain ⟨_, _, _, _, _, may, _⟩ := happens
-      have ⟨runs, allowed, _⟩ := may.1 retries.2
-      rcases halted with halted | halted <;> simp_all
+      have ⟨runs, _⟩ := may retries.2
+      simp_all
     | _ => simp [ProjectEvent.retries] at retries
   · rcases entry_before happens is with
       ⟨old, there, same, _⟩ | ⟨old, change, task, _, _, _, enter, retry, rfl⟩
         | ⟨_, _, _, _, _, _, _, first, _⟩
     · exact new old there (same ▸ prepares)
     · have runs := enter.2.1 (.inl prepares)
-      have allowed := retry.2 automatic prepares
-      rcases halted with halted | halted <;> simp_all
+      simp_all
     · rw [first] at automatic; contradiction
 
 /-- As long as no person starts a stopped project again, no automatic retry starts in it. -/
@@ -322,53 +321,9 @@ theorem no_retry_while_stopped {before between after : Project} {earlier : List 
     {event : ProjectEvent} (stopped : before.stopped = true)
     (happen : Steps before earlier between) (nobody : .resume ∉ earlier)
     (happens : Step between event after) (id : Nat) : ¬ retryStarts between event after id :=
-  no_retry_step happens (.inl (nothing_starts_while_stopped happen stopped nobody).1)
+  no_retry_step happens (nothing_starts_while_stopped happen stopped nobody).1
 
-theorem retriesStopped_step {before after : Project} {event : ProjectEvent}
-    (happens : Step before event after) (stopped : before.retriesStopped = true)
-    (other : event ≠ .allowRetries) : after.retriesStopped = true := by
-  cases event <;> simp only [Step] at happens <;> grind [Project.put]
-
-/-- As long as no person allows the automatic retries of a project again, none starts, also none
-that already waited in the queue. Starting the project again does not allow them. -/
-theorem no_retry_until_allowed {before between after : Project} {earlier : List ProjectEvent}
-    {event : ProjectEvent} (stopped : before.retriesStopped = true)
-    (happen : Steps before earlier between) (nobody : .allowRetries ∉ earlier)
-    (happens : Step between event after) (id : Nat) : ¬ retryStarts between event after id := by
-  refine no_retry_step happens (.inr ?_)
-  clear happens
-  induction earlier generalizing before with
-  | nil => obtain rfl := happen; exact stopped
-  | cons first earlier rest =>
-    obtain ⟨_, now, others⟩ := happen
-    simp only [List.mem_cons, not_or] at nobody
-    exact rest (retriesStopped_step now stopped (Ne.symm nobody.1)) others nobody.2
-
-/-- An automatic retry that waits in the queue does not start while the retries are stopped, also
-if a slot is free, and starts once a person allows them again. -/
-theorem queued_retry_waits_for_person : ∃ queued halted allowed after,
-    Steps (.empty 1) (failedOnce ++ [.task 0 (.trigger .autoRetryAtLimit)]) queued
-    ∧ Step queued .stopRetries halted
-    ∧ (∀ after, ¬ Step halted (.task 0 (.trigger .slotFreed)) after)
-    ∧ Step halted .allowRetries allowed
-    ∧ Step allowed (.task 0 (.trigger .slotFreed)) after
-    ∧ retryStarts allowed (.task 0 (.trigger .slotFreed)) after 0 := by
-  refine ⟨_, _, _, _, ⟨_, ⟨_, rfl, by simp, ?_, rfl⟩, _, ⟨_, rfl, rfl⟩,
-      _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩,
-      _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, _, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, rfl⟩,
-    rfl, ?_, rfl, ⟨_, _, rfl, rfl, ?_, ?_, rfl⟩, .inr ⟨_, rfl, rfl, rfl, ?_⟩⟩
-  case refine_10 =>
-    rintro after ⟨entry, task, is, moves, _, may, _⟩
-    obtain rfl := Option.some.inj is
-    obtain rfl := Option.some.inj moves
-    exact absurd (may.2 rfl rfl) (by decide)
-  case refine_13 =>
-    intro old is
-    obtain rfl := Option.some.inj is
-    decide
-  all_goals decide
-
-/-! ## Rule 6: a resumed task needs a verdict -/
+/-! ## Rule 5: a resumed task needs a verdict -/
 
 /-- A task that was resumed is Passed later only if its gates passed or a person approved it in
 between. That is so from whichever state it was resumed, and also if it was Passed then and nothing
@@ -426,7 +381,7 @@ theorem gone_conversation_asks {before after later : Project} {id : Nat} {event 
       obtain ⟨rfl, automatic⟩ := retries
       obtain ⟨entry, _, found, _, _, may, _⟩ := happens
       obtain rfl := Option.some.inj (is.symm.trans found)
-      have := (may.1 automatic).2.2.1
+      have := (may automatic).2.1
       simp [Entry.move] at this
     | _ => simp [ProjectEvent.retries] at retries
 

@@ -1,0 +1,176 @@
+//! A client may be on another machine, so it cannot read the list, or look at a repository, itself.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::Scheduler;
+use crate::Error;
+use crate::records::config::{self, Kind};
+use crate::repository::project::protocol::{
+    AddedProject, ListedProject, Place, ProjectKey, ProjectList, ProposedFile,
+};
+use crate::repository::project::{self, DisplayName, Project, ProjectName, Registry};
+use crate::repository::repositories;
+use crate::service::init::{self, Draft, Initialized, Preset};
+use crate::system::error::describe;
+use crate::system::paths::NookDir;
+
+impl Scheduler {
+    pub(crate) async fn projects(&self, dir: Option<PathBuf>) -> Result<ProjectList, Error> {
+        self.blocking(move |this| {
+            let registry = Registry::load(&this.0.nook)?;
+            let projects = registry.in_order_added().into_iter();
+            Ok(ProjectList {
+                projects: projects.map(|it| listed(&registry, it)).collect(),
+                groups: registry.groups(),
+                place: dir.map_or(Place::Elsewhere, |dir| place(&registry, &dir)),
+                home: home(&this.0.nook).map(Path::to_owned),
+            })
+        })
+        .await
+    }
+
+    pub(crate) async fn find_project(&self, key: ProjectKey) -> Result<ListedProject, Error> {
+        self.blocking(move |this| {
+            let registry = Registry::load(&this.0.nook)?;
+            let project = match key {
+                ProjectKey::Dir(dir) => registry.resolve(&dir)?,
+                ProjectKey::Name(name) => registry.find(&name)?,
+            };
+            Ok(listed(&registry, project))
+        })
+        .await
+    }
+
+    pub(crate) async fn rename_project(
+        &self,
+        project: ProjectName,
+        name: DisplayName,
+    ) -> Result<ListedProject, Error> {
+        self.blocking(move |this| {
+            let project = project::rename(&this.0.nook, &project, name)?;
+            this.projects_changed();
+            Ok(listed(&Registry::load(&this.0.nook)?, project))
+        })
+        .await
+    }
+
+    pub(crate) async fn agents(&self, project: ProjectName) -> Result<Vec<String>, Error> {
+        self.blocking(move |this| {
+            let (_, loaded) = config::load_project(&this.0.nook, &project)?;
+            let agents = loaded.config.agents.into_iter();
+            Ok(agents.map(|agent| agent.name).collect())
+        })
+        .await
+    }
+
+    /// The repository in the folder `first` comes first, unless it is registered.
+    pub(crate) async fn repositories(&self, first: Option<PathBuf>) -> Result<Vec<PathBuf>, Error> {
+        self.blocking(move |this| {
+            let home = home(&this.0.nook);
+            let home = home.ok_or_else(|| Error::other("the home directory is not known"))?;
+            let registry = Registry::load(&this.0.nook)?;
+            let registered: Vec<_> = registry.projects().map(|it| it.git_dir).collect();
+            let mut found = repositories::find(home, &registered);
+            if let Some(first) = first
+                && let Err(Error::ProjectNotRegistered { repository }) = registry.resolve(&first)
+            {
+                // The folder may be another worktree of a repository that was found.
+                found.retain(|folder| {
+                    let git_dir = fs::canonicalize(folder.join(".git"));
+                    !git_dir.is_ok_and(|git_dir| git_dir == repository)
+                });
+                found.insert(0, first);
+            }
+            // No other one can be registered, or be sent.
+            found.retain(|folder| folder.to_str().is_some());
+            Ok(found)
+        })
+        .await
+    }
+
+    /// `None` if the repository needs no `nook.toml`. Without `presets`, it is for the kinds of
+    /// project that Nook finds. Changes nothing.
+    ///
+    /// Fails if `presets` are given and no file is needed, because the user has not agreed to go
+    /// without one.
+    pub(crate) async fn propose_project(
+        &self,
+        dir: PathBuf,
+        presets: Option<Vec<String>>,
+    ) -> Result<Option<ProposedFile>, Error> {
+        self.blocking(move |this| {
+            let Some(proposal) = init::propose(&this.0.nook, &dir)? else {
+                return match presets {
+                    Some(_) => Err(Error::other(
+                        "a nook.toml is not needed anymore; add the project again",
+                    )),
+                    None => Ok(None),
+                };
+            };
+            let presets = match presets {
+                Some(names) => {
+                    let wanted = names.iter().map(|name| Preset::named(name));
+                    let wanted = wanted.collect::<Result<_, _>>();
+                    wanted.map_err(|unknown| Error::other(unknown.to_string()))?
+                }
+                None => proposal.found.clone(),
+            };
+            Ok(Some(ProposedFile {
+                path: proposal.path(),
+                draft: proposal.draft(&presets, Kind::of_template()),
+                presets: presets.iter().map(|it| it.name.to_owned()).collect(),
+            }))
+        })
+        .await
+    }
+
+    /// Writes `nook_toml` only if the repository has none and needs one.
+    pub(crate) async fn add_project(
+        &self,
+        dir: PathBuf,
+        nook_toml: Option<Draft>,
+    ) -> Result<AddedProject, Error> {
+        self.blocking(move |this| {
+            let Initialized {
+                registration,
+                nook_toml,
+                kind_hints,
+            } = init::init(&this.0.nook, &dir, None, |_| Ok(nook_toml))?;
+            this.projects_changed();
+            let (project, how) = registration.into_parts();
+            Ok(AddedProject {
+                project: project.name,
+                how,
+                nook_toml: nook_toml.map_err(|error| describe(&error)),
+                kind_hints,
+            })
+        })
+        .await
+    }
+}
+
+fn home(nook: &NookDir) -> Option<&Path> {
+    nook.root().parent()
+}
+
+pub(super) fn listed(registry: &Registry, project: Project) -> ListedProject {
+    ListedProject {
+        label: registry.label(&project),
+        project,
+    }
+}
+
+/// A repository that git cannot read is like a directory without one.
+fn place(registry: &Registry, dir: &Path) -> Place {
+    match registry.resolve(dir) {
+        Ok(project) => Place::Project(project.name),
+        Err(Error::ProjectNotRegistered { .. }) => {
+            project::worktree_root(dir).map_or(Place::Elsewhere, Place::Unregistered)
+        }
+        Err(_) => Place::Elsewhere,
+    }
+}
+
+#[cfg(test)]
+mod tests;

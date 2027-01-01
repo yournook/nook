@@ -1,18 +1,15 @@
-//! Pull requests, and what GitHub says about them.
-
 use std::path::PathBuf;
 use std::time::Duration;
 
-use nook_core::config::OnFail;
-use nook_core::event::{Event as Recorded, PullRequest, RecordedEvent};
-use nook_core::protocol::Response;
-use nook_core::pull_request::{
-    Comment, Conflict, MergeMethod, MergePlan, MergeTarget, Mergeability, Plan, PullRequestCheck,
-    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable, Review,
-    ReviewVerdict, Rules, Target,
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{Event as Recorded, PullRequest, RecordedEvent};
+use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::{
+    Comment, Conflict, MergeMethod, MergePlan, MergeQueue, MergeTarget, Mergeability, Plan,
+    PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+    PullRequestUnreachable, Review, ReviewVerdict, Rules, Target,
 };
-use nook_core::task::{Task, TaskId, TaskState};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
 use crate::app::{App, Update};
@@ -20,7 +17,9 @@ use crate::fixtures::answers::Asked;
 use crate::reader::Results;
 use crate::theme::Scheme;
 
-/// The pull request 40 of task `id`, which has the commit of [`task`].
+use ratatui::crossterm::event::{Event, KeyCode};
+
+/// It has the commit of [`task`].
 pub(crate) fn pull_request(id: u64) -> PullRequest {
     PullRequest {
         number: 40,
@@ -30,8 +29,7 @@ pub(crate) fn pull_request(id: u64) -> PullRequest {
     }
 }
 
-/// What GitHub says of pull request 40 when nothing is wrong with it: open, on the
-/// commit of [`task`], into `main`, and no check, review, or comment yet.
+/// Nothing is wrong with it, and it has no check, review, or comment yet.
 pub(crate) fn github() -> PullRequestStatus {
     PullRequestStatus {
         state: PullRequestState::Open,
@@ -44,14 +42,13 @@ pub(crate) fn github() -> PullRequestStatus {
         comments: Vec::new(),
         has_more: false,
         is_draft: false,
-        auto_merge: None,
         rules: Rules::Met,
         checks_registered: true,
+        merge_queue: MergeQueue::NoQueue,
     }
 }
 
-/// What GitHub says of pull request 40 after somebody else pushed a commit to it, whose
-/// check passed and which was approved.
+/// Somebody else pushed a commit to it, whose check passed and which was approved.
 pub(crate) fn other_commits() -> PullRequestStatus {
     let theirs = PullRequestStatus {
         commit: "f00d".to_owned(),
@@ -61,7 +58,18 @@ pub(crate) fn other_commits() -> PullRequestStatus {
     with_review(passed, "mika", ReviewVerdict::Approved, false)
 }
 
-/// `status` with a check of this `outcome`.
+/// GitHub threw that commit out of the merge queue.
+pub(crate) fn taken_out() -> PullRequestStatus {
+    PullRequestStatus {
+        merge_queue: MergeQueue::TakenOut {
+            id: "1".to_owned(),
+            commit: "c0de".to_owned(),
+            reason: Some("failed checks".to_owned()),
+        },
+        ..with_check(github(), "test", PullRequestCheckOutcome::Passed)
+    }
+}
+
 pub(crate) fn with_check(
     mut status: PullRequestStatus,
     name: &str,
@@ -69,19 +77,14 @@ pub(crate) fn with_check(
 ) -> PullRequestStatus {
     status.checks.push(PullRequestCheck {
         name: name.to_owned(),
-        alike: None,
-        source: None,
         outcome,
-        kept: false,
         url: None,
         job: None,
         log: None,
-        job_end: None,
     });
     status
 }
 
-/// `status` with the log of the check `name`.
 pub(crate) fn with_log(mut status: PullRequestStatus, name: &str) -> PullRequestStatus {
     for check in status.checks.iter_mut().filter(|check| check.name == name) {
         check.log = Some(PathBuf::from(format!("/logs/pull-request/{name}.log")));
@@ -89,7 +92,6 @@ pub(crate) fn with_log(mut status: PullRequestStatus, name: &str) -> PullRequest
     status
 }
 
-/// `status` with the review of `author`.
 pub(crate) fn with_review(
     mut status: PullRequestStatus,
     author: &str,
@@ -105,7 +107,7 @@ pub(crate) fn with_review(
     status
 }
 
-/// `status` with a comment of `author`, on the line of a file if `place` is given.
+/// The comment is on the line of a file if `place` is given.
 pub(crate) fn with_comment(
     mut status: PullRequestStatus,
     author: &str,
@@ -122,8 +124,6 @@ pub(crate) fn with_comment(
     status
 }
 
-/// `status` of a pull request that conflicts with its base, in these files if they
-/// are known.
 pub(crate) fn conflicting(
     mut status: PullRequestStatus,
     files: Option<&[&str]>,
@@ -135,7 +135,6 @@ pub(crate) fn conflicting(
     status
 }
 
-/// `status` of a pull request in `state`.
 pub(crate) fn in_state(
     mut status: PullRequestStatus,
     state: PullRequestState,
@@ -144,7 +143,6 @@ pub(crate) fn in_state(
     status
 }
 
-/// A Passed task with pull request 40, about which GitHub said `status` last.
 pub(crate) fn with_status(id: u64, status: PullRequestStatus, seconds: u64) -> Task {
     Task {
         previous_state: Some(TaskState::Verifying),
@@ -154,14 +152,13 @@ pub(crate) fn with_status(id: u64, status: PullRequestStatus, seconds: u64) -> T
     }
 }
 
-/// Tells the app that GitHub said `status` of the pull request of task `id`, as an
-/// event of the subscription does.
+/// As an event of the subscription does.
 pub(crate) fn observe(app: &mut App, id: u64, status: PullRequestStatus) {
     let event = Recorded::PullRequestObserved(Box::new(status));
     happened(app, id, event);
 }
 
-/// Tells the app that GitHub has not answered for `seconds`, the last time at `now`.
+/// GitHub gave its last answer `seconds` before `now`.
 pub(crate) fn lose_github(app: &mut App, id: u64, seconds: u64) {
     let last_answer = now() - Duration::from_secs(seconds);
     let detail = "gh: could not resolve host".to_owned();
@@ -172,7 +169,6 @@ pub(crate) fn lose_github(app: &mut App, id: u64, seconds: u64) {
     happened(app, id, event);
 }
 
-/// Tells the app that `event` was recorded for task `id`.
 pub(crate) fn happened(app: &mut App, id: u64, event: Recorded) {
     let recorded = RecordedEvent {
         seq: 100,
@@ -183,7 +179,7 @@ pub(crate) fn happened(app: &mut App, id: u64, event: Recorded) {
     from_daemon(app, Update::Message(Response::Event(Box::new(recorded))));
 }
 
-/// `overview` after GitHub has not answered for `seconds`, the last time at `now`.
+/// GitHub gave its last answer `seconds` before `now`.
 pub(crate) fn unreachable_for(mut overview: Task, seconds: u64) -> Task {
     overview.pull_request_unreachable = Some(PullRequestUnreachable {
         last_answer: now() - Duration::from_secs(seconds),
@@ -192,8 +188,7 @@ pub(crate) fn unreachable_for(mut overview: Task, seconds: u64) -> Task {
     overview
 }
 
-/// What the daemon would do for the pull request of task `id`, into the open one
-/// with the number `open` if there is one.
+/// `open` is the number of the open pull request, if there is one.
 pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
     Box::new(Plan {
         target: Target {
@@ -208,14 +203,13 @@ pub(crate) fn plan(id: u64, open: Option<u64>) -> Box<Plan> {
         from_base: 0,
         title: "Use the new logger in the mailer".to_owned(),
         body: "Use the new logger in the mailer.\n\nKeep the messages as they are.\n\n\
-               Checked by Nook:\n\n\
+               Checked by nook:\n\n\
                - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
                - approved: nothing needed a person\n"
             .to_owned(),
     })
 }
 
-/// What a merge of pull request 40 would be, with every method.
 pub(crate) fn merge_plan() -> Box<MergePlan> {
     Box::new(MergePlan {
         target: MergeTarget {
@@ -223,6 +217,7 @@ pub(crate) fn merge_plan() -> Box<MergePlan> {
             number: 40,
             base: "main".to_owned(),
             commit: "c0de".to_owned(),
+            into_queue: false,
         },
         title: "Use the new logger in the mailer".to_owned(),
         checks: 3,
@@ -231,7 +226,6 @@ pub(crate) fn merge_plan() -> Box<MergePlan> {
     })
 }
 
-/// The dialog for the pull request of a task that was retried with another prompt.
 pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
     let (tasks, _) = like_the_design();
     let mut app = app(scheme, tasks);
@@ -243,7 +237,7 @@ pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
         panic!("the daemon was not asked");
     };
     let mut plan = plan(task.get(), None);
-    plan.body = "Checked by Nook:\n\n\
+    plan.body = "Checked by nook:\n\n\
                  - gates: ✓ format ✓ lint ✓ test ✓ mutation\n\
                  - approved: nothing needed a person\n\
                  - runs: 2\n\n\
@@ -258,8 +252,7 @@ pub(crate) fn pull_request_of_a_retry(scheme: Scheme, size: (u16, u16)) -> App {
     app
 }
 
-/// What GitHub says when mika asks for changes, with the comments of the picture
-/// `pull-request-details` of the design. The checks passed.
+/// As in the picture `pull-request-details` of the design. The checks passed.
 pub(crate) fn mika_asks_for_changes() -> PullRequestStatus {
     use PullRequestCheckOutcome::Passed;
     let status = with_check(with_check(github(), "build", Passed), "test", Passed);
@@ -272,26 +265,23 @@ pub(crate) fn mika_asks_for_changes() -> PullRequestStatus {
     with_comment(status, "mika", help, "Please add a line to the help text.")
 }
 
-/// What GitHub says when a check failed and its log was fetched, and another runs.
 pub(crate) fn test_fails_on_github() -> PullRequestStatus {
     use PullRequestCheckOutcome::{Failed, Passed, Running};
     let status = with_check(with_check(github(), "build", Passed), "test", Failed);
     with_log(with_check(status, "lint", Running), "test")
 }
 
-/// What GitHub says when `main` changed the files of the task, and the checks passed.
 fn main_moved_on() -> PullRequestStatus {
     use PullRequestCheckOutcome::Passed;
     let status = with_check(with_check(github(), "build", Passed), "test", Passed);
     conflicting(status, Some(&["src/export.ts", "src/main.ts"]))
 }
 
-/// What GitHub says when a check failed and `main` changed a file of the task.
 pub(crate) fn failed_and_in_conflict() -> PullRequestStatus {
     conflicting(test_fails_on_github(), Some(&["src/export.ts"]))
 }
 
-/// Gives `overview`, which passed, the pull request 40 of the pictures with `status`.
+/// Only for a task that passed.
 fn with_github(overview: &mut Task, status: PullRequestStatus) {
     let title = title_of(overview);
     overview.state = TaskState::Passed;
@@ -308,8 +298,7 @@ fn title_of(overview: &Task) -> String {
     prompt.lines().next().unwrap_or_default().to_owned()
 }
 
-/// The tasks of [`like_the_design`], and the results of task 12, which passed, and
-/// whose pull request has the `status` of GitHub, as in the picture
+/// Task 12 passed, and its pull request has this `status`, as in the picture
 /// `pull-request-details`.
 fn like_the_design_with_a_review(status: PullRequestStatus) -> (Vec<Task>, Results) {
     let (mut tasks, _) = like_the_design();
@@ -329,7 +318,6 @@ fn like_the_design_with_a_review(status: PullRequestStatus) -> (Vec<Task>, Resul
     (tasks, results)
 }
 
-/// The details of task 12 of [`like_the_design_with_a_review`], open over its board.
 pub(crate) fn review_details(scheme: Scheme, size: (u16, u16), status: PullRequestStatus) -> App {
     let (tasks, results) = like_the_design_with_a_review(status);
     let mut app = app(scheme, tasks);
@@ -340,8 +328,6 @@ pub(crate) fn review_details(scheme: Scheme, size: (u16, u16), status: PullReque
     app
 }
 
-/// The screens of [`review_details`], by the name of the picture: what GitHub says, what
-/// would be fixed, and what the pull request says when its number is clicked.
 pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let details = |status| review_details(scheme, size, status);
     let after = |mut app: App, keys| {
@@ -350,7 +336,6 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
     };
     let fix = || after(details(failed_and_in_conflict()), "f");
     let closed = in_state(github(), PullRequestState::Closed);
-    let clicked = after(details(mika_asks_for_changes()), "P");
     vec![
         ("fix-pull-request", fix()),
         ("fix-edit", after(fix(), "e")),
@@ -359,7 +344,6 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
             "details-pull-request-other-commits",
             details(other_commits()),
         ),
-        ("show-pull-request-changes", clicked),
         (
             "details-pull-request-changes",
             details(mika_asks_for_changes()),
@@ -369,11 +353,12 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
             details(test_fails_on_github()),
         ),
         ("details-pull-request-conflict", details(main_moved_on())),
+        ("details-pull-request-taken-out", details(taken_out())),
     ]
 }
 
-/// Tasks whose pull requests need nothing of the user, one for each way that GitHub can
-/// be about them, and one that works again and has the pull request of an earlier run.
+/// One for each way that GitHub can be about a pull request that needs nothing of the user, and one
+/// that works again and has the pull request of an earlier run.
 pub(crate) fn ready_pull_requests() -> Vec<Task> {
     use PullRequestCheckOutcome::{Passed, Running};
     let ready = |id, prompt: &str, number, status| Task {
@@ -427,8 +412,7 @@ pub(crate) fn ready_pull_requests() -> Vec<Task> {
     ]
 }
 
-/// The tasks of [`like_the_design`], where some have a pull request that needs the
-/// user and one that does not, and another was merged.
+/// Some have a pull request that needs the user, some one that does not, and another was merged.
 pub(crate) fn like_the_design_with_pull_requests() -> Vec<Task> {
     use PullRequestCheckOutcome::{Passed, Running};
     let (mut tasks, _) = like_the_design();

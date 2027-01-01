@@ -1,14 +1,14 @@
-use crate::fixtures::answers::Asked;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::{Task, TaskState};
-use nook_core::worktree::{DropOutcome, Ended};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Rect;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::{Task, TaskState};
+use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::layout::Rect;
 
 const SIZES: [(u16, u16); 2] = [(120, 34), (80, 24)];
 
@@ -24,7 +24,6 @@ fn dropped(number: u64, seconds: u64) -> Task {
     }
 }
 
-/// Two open tasks, and three closed ones that were closed in the order 4, 5, 3.
 fn board(size: (u16, u16)) -> App {
     let tasks = vec![
         task(1, TaskState::Failed, "why", 5),
@@ -51,14 +50,13 @@ fn v_lists_the_closed_tasks_with_the_last_one_first() {
         let before = app.spaces.shown().selected;
         press_keys(&mut app, "v");
         let shown = screen(&mut app, size);
-        assert!(shown.contains("closed  3 tasks"), "{shown}");
+        assert!(shown.contains("Closed  3 tasks"), "{shown}");
         let mut seen = Vec::new();
         for _ in 0..4 {
             seen.push(app.chosen().unwrap().get());
             press_keys(&mut app, "j");
         }
         assert_eq!(seen, [3, 5, 4, 4]);
-        // The key that opened the list closes it too.
         let mut again = app.clone();
         press_keys(&mut again, "v");
         press_keys(&mut app, "q");
@@ -79,7 +77,7 @@ fn a_task_opened_from_the_list_goes_back_to_the_list() {
             press(&mut app, KeyCode::Enter);
             open_chosen(&mut app);
             let details = screen(&mut app, size);
-            assert!(!details.contains("closed  3 tasks"), "{details}");
+            assert!(!details.contains("Closed  3 tasks"), "{details}");
             assert!(details.contains("not needed"), "{details}");
 
             match way_back {
@@ -93,19 +91,17 @@ fn a_task_opened_from_the_list_goes_back_to_the_list() {
 
             assert!(app.details.is_none(), "{way_back}");
             let shown = screen(&mut app, size);
-            assert!(shown.contains("closed  3 tasks"), "{way_back}: {shown}");
+            assert!(shown.contains("Closed  3 tasks"), "{way_back}: {shown}");
             assert_eq!(app.chosen(), Some(id(5)));
         }
     }
 }
 
 #[test]
-fn a_click_on_the_count_opens_the_list_and_one_outside_closes_it() {
+fn a_click_on_a_task_chooses_it_and_one_outside_closes_the_list() {
     for size in SIZES {
         let mut app = board(size);
-        let count = app.hits.button(KeyCode::Char('v')).unwrap();
-        click_on(&mut app, count);
-        assert!(app.closed.is_some());
+        press_keys(&mut app, "v");
         render(&mut app, size.0, size.1);
         let row = app.hits.tasks()[2];
         click_on(&mut app, row.0);
@@ -173,14 +169,12 @@ fn a_search_finds_only_closed_tasks_while_the_list_is_open() {
     press(&mut app, KeyCode::Enter);
     assert_eq!(app.chosen(), Some(id(4)));
 
-    // The first esc ends the search, and the next one closes the list.
     press(&mut app, KeyCode::Esc);
     assert!(app.search.is_none() && app.closed.is_some());
     press(&mut app, KeyCode::Esc);
     assert!(app.closed.is_none());
 }
 
-/// What the daemon was asked to do, with how to answer.
 fn confirm(app: &mut App) -> (u64, crate::form::Purpose, Request) {
     press(app, KeyCode::Enter);
     match app.asks.pop().map(answers::asked) {
@@ -231,7 +225,7 @@ fn a_cleaned_task_cannot_run_again() {
 #[test]
 fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
     let failure = "the teardown exited with code 1, see its log".to_owned();
-    let left = "Nook could not delete /w/file: Operation not permitted".to_owned();
+    let left = "nook could not delete /w/file: Operation not permitted".to_owned();
     let cases = [
         ("", None, None, Some(left)),
         ("too slow", Some("too slow".to_owned()), Some(failure), None),
@@ -276,7 +270,7 @@ fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
         assert!(said.contains("commit 0123456789ab."), "{said}");
         let but = "But the teardown exited with code 1, see its log.";
         assert_eq!(said.contains(but), teardown_failure.is_some(), "{said}");
-        let but = "But Nook could not delete /w/file: Operation not permitted.";
+        let but = "But nook could not delete /w/file: Operation not permitted.";
         assert_eq!(said.contains(but), left.is_some(), "{said}");
     }
 }
@@ -298,11 +292,26 @@ fn a_merged_task_is_in_the_list_with_its_pull_request() {
         press_keys(&mut app, "v");
         let shown = screen(&mut app, size);
 
-        assert!(shown.contains("closed  1 task"), "{shown}");
+        assert!(shown.contains("Closed  1 task"), "{shown}");
         let row = shown.lines().find(|line| line.contains("Add a dark mode"));
         let row = row.unwrap().split('┃').nth(1).unwrap().trim();
         assert!(row.starts_with("▌✓ 9  Add a dark mode"), "{row}");
-        assert!(row.contains("merged   PR #38"), "{row}");
+        assert!(row.contains("Merged   PR #38"), "{row}");
         assert!(row.ends_with("2d"), "{row}");
     }
+}
+
+#[test]
+fn a_list_with_nothing_in_it_offers_no_key_to_move() {
+    let mut app = app(Scheme::Plain, vec![]);
+    render(&mut app, 120, 34);
+    press_keys(&mut app, "v");
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("No task is closed yet."), "{shown}");
+
+    press_keys(&mut app, " ");
+    let menu = screen(&mut app, (160, 60));
+
+    assert!(app.is_covered(), "{menu}");
+    assert!(!menu.contains("by half of the list"), "{menu}");
 }

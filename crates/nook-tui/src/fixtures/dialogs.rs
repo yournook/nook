@@ -1,30 +1,27 @@
-//! Every dialog in every way it can be: with and without what it asked for, refused,
-//! and with a text of the user.
+//! Every dialog in every way it can be.
 
-use nook_core::issue::OpenIssues;
-use nook_core::pull_request::ReviewVerdict;
-use nook_core::task::TaskId;
+use nook_protocol::issue::OpenIssues;
+use nook_protocol::pull_request::ReviewVerdict;
+use nook_protocol::task::TaskId;
 
 use super::*;
 use crate::app::App;
 use crate::theme::Scheme;
 
-/// The size of a screen, and the app on it.
 type Size = (u16, u16);
 type Make = Box<dyn Fn(Size) -> App>;
 
-/// Why the daemon refused, with what to do at the end.
+/// With what to do at the end.
 pub(crate) const REFUSED: &str = "the task was changed by another client while this dialog was open, so nothing \
      was done; close it with esc, look at the task again in its details, and then \
      decide whether you still want to do this, because the answer may be another one";
 
-/// Why there is no plan, with what to do at the end.
+/// With what to do at the end.
 const NO_PLAN: &str = "the branch nook/11 cannot be pushed, because the repository has no remote that \
      git may push to; add one with `git remote add origin <url>`, or choose one with \
      `git config remote.pushDefault <name>`, log in with `gh auth login` if it is on \
      GitHub, and then open this dialog again";
 
-/// The board with task `id` chosen.
 fn chosen(id: u64) -> impl Fn(Size) -> App + Copy {
     move |size| {
         let (tasks, _) = like_the_design();
@@ -36,7 +33,6 @@ fn chosen(id: u64) -> impl Fn(Size) -> App + Copy {
     }
 }
 
-/// The details of a task that waits for a review.
 fn review(size: Size) -> App {
     let mut app = chosen(12)(size);
     let (_, results) = like_the_design();
@@ -46,7 +42,6 @@ fn review(size: Size) -> App {
     app
 }
 
-/// The details of a task with a gate that did not finish.
 fn failed(size: Size) -> App {
     let (overview, results) = did_not_finish();
     let mut app = app(Scheme::Dark, vec![overview]);
@@ -56,13 +51,11 @@ fn failed(size: Size) -> App {
     app
 }
 
-/// The details of a task whose pull request can be merged.
 fn ready(size: Size) -> App {
     let status = with_review(github(), "mika", ReviewVerdict::Approved, false);
     review_details(Scheme::Dark, size, status)
 }
 
-/// The details of a task that has a note.
 fn noted(size: Size) -> App {
     let (overview, results) = with_a_note();
     let mut app = app(Scheme::Dark, vec![overview]);
@@ -72,7 +65,6 @@ fn noted(size: Size) -> App {
     app
 }
 
-/// The projects, with the keys in their list.
 fn projects(size: Size) -> App {
     let mut app = managing(Scheme::Dark);
     render(&mut app, size.0, size.1);
@@ -80,7 +72,7 @@ fn projects(size: Size) -> App {
     app
 }
 
-/// The dialog after each of the `steps`, each of which is drawn before the next.
+/// Each of the `steps` is drawn before the next.
 fn after(make: impl Fn(Size) -> App + 'static, steps: &'static [&'static str]) -> Make {
     Box::new(move |size| {
         let mut app = make(size);
@@ -94,7 +86,7 @@ fn after(make: impl Fn(Size) -> App + 'static, steps: &'static [&'static str]) -
     })
 }
 
-/// The dialog that `key` opens, before what it asked for is there.
+/// Before what the dialog asked for is there.
 fn asking(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     Box::new(move |size| {
         let mut app = make(size);
@@ -104,7 +96,6 @@ fn asking(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     })
 }
 
-/// The same when it cannot be had.
 fn without(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     let open = asking(make, key);
     Box::new(move |size| {
@@ -114,7 +105,7 @@ fn without(make: impl Fn(Size) -> App + 'static, key: &'static str) -> Make {
     })
 }
 
-/// The dialog of a resume after `keys`, of a task whose conversation is gone.
+/// For a task whose conversation is gone.
 fn gone(make: impl Fn(Size) -> App + 'static, keys: &'static str) -> Make {
     let open = asking(make, keys);
     Box::new(move |size| {
@@ -159,7 +150,7 @@ fn no_issues(size: Size) -> App {
     app
 }
 
-/// A merge of which the repository allows one way only.
+/// The repository allows one way to merge only.
 fn one_method(size: Size) -> App {
     let mut app = ready(size);
     type_keys(&mut app, "m");
@@ -170,25 +161,22 @@ fn one_method(size: Size) -> App {
     app
 }
 
-/// The change of a task whose earlier one was dropped.
 fn given_up(size: Size) -> App {
     let mut app = after_keys(Scheme::Dark, size, 6, &["C"]);
     app.asks.clear();
     app
 }
 
-/// A task that Nook retries by itself.
 fn retried(size: Size) -> App {
     with_text(Scheme::Dark, size, waits_for_retry(), "")
 }
 
-/// A task that Nook resumes by itself once its usage limit is over.
 fn at_its_limit(size: Size) -> App {
     let waits = resumes_after(Duration::from_hours(3));
     with_text(Scheme::Dark, size, waits, "")
 }
 
-/// A push of commits into the pull request that is open.
+/// The pull request is open.
 fn push(size: Size) -> App {
     let mut app = chosen(11)(size);
     type_keys(&mut app, "p");
@@ -197,7 +185,6 @@ fn push(size: Size) -> App {
     app
 }
 
-/// Every dialog by its name.
 pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
     vec![
         ("approve", after(review, &["a"])),
@@ -284,7 +271,6 @@ pub(crate) fn dialogs() -> Vec<(&'static str, Make)> {
     ]
 }
 
-/// Every dialog that sends something, after the daemon refused it.
 pub(crate) fn refused_dialogs() -> Vec<(&'static str, Make)> {
     let sends = [
         "approve",

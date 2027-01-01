@@ -1,11 +1,8 @@
-//! The environment that agents and checks run with (#17).
+//! The environment that agents and checks run with. These tests start both without their runners,
+//! but with [`Environment::apply`] as those do.
 //!
-//! These tests need no task, so they start a check without the check runner
-//! (`nook_core::check`), but give it its environment as that runner does, with
-//! [`Environment::apply`]. They start an agent the same way. Both runners have
-//! tests of their own, in `check.rs` and `agent.rs`. The first two tests run
-//! this very test binary again as the daemon, as `daemon_shutdown.rs` does, so
-//! that the daemon starts with a `PATH` and a `SHELL` of the test's choosing.
+//! The first two tests run this test binary again as the daemon, as `daemon_shutdown.rs` does, so
+//! that it starts with a `PATH` and a `SHELL` of the test's choosing.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -15,12 +12,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as StdCommand, Stdio};
 use std::time::{Duration, Instant};
 
-use nook_core::config::{Config, ConfigFile, Settings};
-use nook_core::daemon::Daemon;
-use nook_core::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::task::TaskId;
+use nook_core::records::config::{self, ConfigFile, Settings};
+use nook_core::records::task::TaskId;
+use nook_core::repository::project::ProjectName;
+use nook_core::service::daemon::Daemon;
+use nook_core::system::environment::{CheckVariables, Environment, TASK_VARIABLES, TaskVariables};
+use nook_core::system::paths::NookDir;
 use nook_test_support::{
     FakeAgent, Step, TempHome, live_processes_in_group, run_until_stopped, wait_until,
     write_executable,
@@ -32,8 +29,8 @@ const OUT_VAR: &str = "NOOK_ENV_FIXTURE_OUT";
 const TASK_VAR: &str = "NOOK_ENV_FIXTURE_TASK";
 const DEADLINE: Duration = Duration::from_secs(30);
 
-/// A stand-in login shell: started as `shell -l -c command`, it exports the
-/// profile's variables and runs the command with what it inherited.
+/// Started as `shell -l -c command`, it runs the command with the variables of the profile and what
+/// it inherited.
 const PROFILE: &str = "#!/bin/sh\n\
     echo 'Welcome from the profile'\n\
     export NOOK_TEST_PROFILE=loaded\n\
@@ -46,11 +43,8 @@ fn stand_in_shell(dir: &Path, script: &str) -> PathBuf {
     path
 }
 
-/// The daemon side. It does nothing unless a test starts it with
-/// `NOOK_ENV_FIXTURE_OUT`, which is why it is ignored. It starts a daemon in
-/// `$HOME/.nook`, runs `env | sort` as a check of task `NOOK_ENV_FIXTURE_TASK`
-/// in `$HOME/worktree`, and writes the output, or the error of starting the
-/// daemon, to the file `NOOK_ENV_FIXTURE_OUT`.
+/// Does nothing unless a test starts it with `NOOK_ENV_FIXTURE_OUT`, the file for the output of
+/// `env | sort` in a check, or for the error of starting the daemon.
 #[test]
 #[ignore = "runs only as the daemon process of the tests in this file"]
 fn daemon_fixture() {
@@ -84,7 +78,7 @@ fn daemon_fixture() {
         daemon.environment().apply(
             &mut check,
             &TaskVariables {
-                id: TaskId::new(task),
+                id: TaskId::new(task).unwrap(),
                 worktree: &worktree,
                 project: &project,
                 branch: &format!("nook/{task}"),
@@ -102,8 +96,6 @@ fn daemon_fixture() {
     });
 }
 
-/// Runs the fixture as a daemon started with `path` and `shell`, and returns
-/// what it wrote.
 fn run_daemon(home: &TempHome, path: &str, shell: &Path, task: u64) -> String {
     let out = home.path().join(format!("out-{task}"));
     let status = StdCommand::new(std::env::current_exe().expect("the test binary has a path"))
@@ -189,11 +181,11 @@ async fn an_env_override_wins_over_the_login_shell() {
     let shell = stand_in_shell(home.path(), PROFILE);
     let settings =
         Settings::parse(ConfigFile::Project, "[env]\nSHARED = \"from-config\"\n").unwrap();
-    let config = Config::merge(Settings::default(), settings);
+    let config = config::merge(Settings::default(), settings);
     let login = Environment::from_shell(&shell, DEADLINE).await.unwrap();
     let project: ProjectName = "demo".parse().unwrap();
     let task = TaskVariables {
-        id: TaskId::new(1),
+        id: TaskId::new(1).unwrap(),
         worktree: home.path(),
         project: &project,
         branch: "nook/1",
@@ -224,11 +216,9 @@ async fn a_value_can_have_the_number_and_the_project_of_the_task_and_nothing_els
     for (id, expected) in [
         (1, "nook-1-demo $NOOK_BRANCH $HOME"),
         (12, "nook-12-demo $NOOK_BRANCH $HOME"),
-        // No task has this number. It is that of a trial.
-        (0, "nook-0-demo $NOOK_BRANCH $HOME"),
     ] {
         let task = TaskVariables {
-            id: TaskId::new(id),
+            id: TaskId::new(id).unwrap(),
             worktree: home.path(),
             project: &project,
             branch: "nook/1",
@@ -261,7 +251,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     let dir = home.path().join("run-2/check-1.files");
     let stopped = home.path().join("check-1.files");
     let task = TaskVariables {
-        id: TaskId::new(42),
+        id: TaskId::new(42).unwrap(),
         worktree: &worktree,
         project: &project,
         branch: "feature/login",
@@ -324,8 +314,7 @@ async fn checks_and_agents_see_the_task_variables_and_only_checks_their_own() {
     assert_eq!(task_variables(goes_on), expected);
 }
 
-/// The clock stands still until the script runs, so the time that the script
-/// takes to start does not count.
+/// The clock stands still until the script runs, so its start does not count.
 #[tokio::test(start_paused = true)]
 async fn a_login_shell_that_hangs_is_stopped_after_the_timeout() {
     let home = TempHome::new();

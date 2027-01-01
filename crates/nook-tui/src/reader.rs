@@ -1,43 +1,38 @@
-//! The thread that reads what the details of a task show: the results, the logs, and the
-//! commits and patches. All of it comes from the daemon, which may be on another machine.
+//! The thread that reads what the details of a task show. Each machine has its own, so that one
+//! that does not answer holds up nothing of another.
 //!
-//! The UI says what it wants, as one [`Wanted`] that replaces the one before. So
-//! a user who moves fast makes the thread skip what nobody sees anymore.
+//! Each [`Wanted`] replaces the one before, so that the thread skips what nobody sees anymore.
 
 use std::cell::RefCell;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime};
 
 use nook_client::{Connection, NotWanted, Refusal, unexpected};
-use nook_core::commits::TaskCommit;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskDetails;
-use nook_core::task::TaskId;
-use nook_core::task_text::{Stream, TaskText};
-use nook_core::timeline::Timeline;
+use nook_protocol::commits::TaskCommit;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::status::TaskDetails;
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{Stream, TaskText};
+use nook_protocol::timeline::Timeline;
 
 use crate::Message;
 use crate::daemon::Access;
 use crate::details::operations;
+use crate::machine::ProjectKey;
 use crate::patch;
 
-/// How often a log is looked at while its step runs. No test looks at how often that is.
 const FOLLOW_INTERVAL: Duration = Duration::from_millis(if cfg!(test) { 10 } else { 200 });
 
 /// How long to wait after a failure. A busy daemon goes on soon, but one that refuses the same
-/// request every time, for as long as the details are open, must hardly notice it. When a
-/// lost daemon is back, its snapshot makes the UI want something else, so nobody waits.
+/// request every time must hardly notice it.
 pub(crate) const PAUSE: Duration = Duration::from_secs(3);
 
-/// What the UI wants to have read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Wanted {
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
-    /// Another number than before if the results have to be read again.
+    /// Another number if the results have to be read again.
     pub(crate) revision: u64,
-    /// Another number than before if `source` has to be read from its beginning.
     pub(crate) reading: u64,
     pub(crate) source: Option<Source>,
     /// Whether `source` is a log that still grows.
@@ -46,10 +41,8 @@ pub(crate) struct Wanted {
     pub(crate) counts: Option<u32>,
 }
 
-/// Where a text comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Source {
-    /// What a task changed in one file, between these two commits.
     File {
         base: String,
         commit: String,
@@ -59,31 +52,26 @@ pub(crate) enum Source {
         base: String,
         commit: TaskCommit,
     },
-    /// The standard output and the standard error of the step with this ID.
     Log {
         step: String,
     },
-    /// The operations of the agent of one run.
     Operations {
         run: u32,
     },
-    /// Every stop and start of the task.
     History,
 }
 
-/// What was read.
 #[derive(Debug)]
 pub(crate) enum Read {
     Results {
-        project: ProjectName,
+        project: ProjectKey,
         task: TaskId,
-        /// The one of the [`Wanted`] that asked for it.
         revision: u64,
         results: Result<Box<Results>, String>,
     },
     Text {
         reading: u64,
-        /// The only text, or the standard output and the standard error.
+        /// One text, or the standard output and the standard error.
         text: Result<[Piece; 2], String>,
     },
     /// All of [`Source::History`], each time.
@@ -91,37 +79,31 @@ pub(crate) enum Read {
         reading: u64,
         history: Result<Timeline, String>,
     },
-    /// How many operations the agent of a run has done now, and whether there were more.
     Counted(Counted),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Counted {
-    pub(crate) project: ProjectName,
+    pub(crate) project: ProjectKey,
     pub(crate) task: TaskId,
     pub(crate) run: u32,
     pub(crate) count: (usize, bool),
 }
 
-/// Everything about the result of a task except for long texts.
 #[derive(Debug, Clone)]
 pub(crate) struct Results {
     pub(crate) details: Box<TaskDetails>,
-    /// The commits, the oldest first, or why they cannot be read.
+    /// The oldest first.
     pub(crate) commits: Result<Vec<TaskCommit>, String>,
     pub(crate) running_gate: Option<RunningGate>,
 }
 
-/// The results of a task that a part of the screen shows. They are read again after each
-/// event of the task, and meanwhile the ones from before stay.
+/// The results from before stay while they are read again.
 #[derive(Debug, Clone)]
 pub(crate) struct Reading {
     pub(crate) task: TaskId,
-    /// Another number when they have to be read again.
     pub(crate) revision: u64,
-    /// What was read last, if anything was.
     pub(crate) results: Option<Results>,
-    /// Why the results could not be read the last time.
     pub(crate) failure: Option<String>,
     /// Whether the last event of the task is in what was read last.
     is_current: bool,
@@ -130,7 +112,7 @@ pub(crate) struct Reading {
 }
 
 impl Reading {
-    /// The results of `task`, which have to be read. `number` is used for nothing else.
+    /// `number` is used for nothing else.
     pub(crate) fn new(task: TaskId, number: u64) -> Self {
         Self {
             task,
@@ -142,24 +124,20 @@ impl Reading {
         }
     }
 
-    /// Whether an answer is still to come.
     pub(crate) fn is_asked(&self) -> bool {
         self.answered != Some(self.revision)
     }
 
-    /// Something happened to the task, so its results have to be read again.
     pub(crate) fn outdated(&mut self, number: u64) {
         self.revision = number;
         self.is_current = false;
     }
 
-    /// Has the results read again, although nothing happened to the task. The ones from before hold
-    /// meanwhile.
+    /// Nothing happened to the task, so the results from before hold meanwhile.
     pub(crate) fn read_again(&mut self, number: u64) {
         self.revision = number;
     }
 
-    /// Takes in what was read for `revision`.
     pub(crate) fn take(&mut self, revision: u64, results: Result<Box<Results>, String>) {
         self.is_current = revision == self.revision;
         self.answered = Some(revision);
@@ -169,8 +147,7 @@ impl Reading {
         }
     }
 
-    /// The results, or why there are none, if they were read since the last event of the
-    /// task.
+    /// `None` if something happened to the task since they were read.
     pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
         match (&self.failure, &self.results) {
             _ if !self.is_current => None,
@@ -180,17 +157,14 @@ impl Reading {
     }
 }
 
-/// The gate that runs, if it is known when it began.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct RunningGate {
-    /// The step of its log.
     pub(crate) step: String,
     pub(crate) name: String,
     pub(crate) since: SystemTime,
 }
 
 impl RunningGate {
-    /// The gate among the steps of a task that has not ended.
     fn find(details: &TaskDetails) -> Option<Self> {
         let mut logs = details.logs.iter();
         let log = logs.rfind(|log| !log.ended && log.is_gate())?;
@@ -202,7 +176,6 @@ impl RunningGate {
     }
 }
 
-/// The next bytes of a text.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Piece {
     /// Whether the text begins again, because its file was replaced.
@@ -210,8 +183,7 @@ pub(crate) struct Piece {
     pub(crate) bytes: Vec<u8>,
 }
 
-/// Reads what `wanted` asks for until the UI is gone. What failed is asked for again after
-/// `pause`, whatever the reason was, or as soon as something else is wanted.
+/// What failed is asked for again after `pause`, or as soon as something else is wanted.
 pub(crate) fn serve(
     access: &Access,
     wanted: &Receiver<Option<Wanted>>,
@@ -251,16 +223,14 @@ pub(crate) fn serve(
     }
 }
 
-/// What the UI has asked for while a text was on its way.
 struct Orders<'a> {
     wanted: &'a Receiver<Option<Wanted>>,
-    /// All of it, of which [`serve`] takes the last next.
+    /// [`serve`] takes the last of them next.
     newer: RefCell<Vec<Option<Wanted>>>,
 }
 
 impl Orders<'_> {
-    /// Whether the text that `of` asks for is still wanted. An event of the task changes
-    /// what else is wanted, and does not make a long text begin again.
+    /// An event of the task changes what else is wanted, and does not make a long text begin again.
     fn still_want(&self, of: &Wanted) -> bool {
         let mut newer = self.newer.borrow_mut();
         newer.extend(self.wanted.try_iter());
@@ -277,10 +247,10 @@ fn describe(error: anyhow::Error) -> String {
     format!("{error:#}")
 }
 
-/// What is wanted now, and when each part of it is asked for next, if it is at all.
+/// What is wanted now, and when each part of it is asked for next.
 ///
-/// Every [`Wanted`] begins a new one. So nothing that is known of another task, run, or text
-/// is taken for this one, except for what [`Job::after`] names.
+/// Every [`Wanted`] begins a new one, so that nothing of another task, run, or text is taken for
+/// this one, except for what [`Job::after`] names.
 struct Job {
     wanted: Wanted,
     results: Option<Instant>,
@@ -288,7 +258,7 @@ struct Job {
     text: Option<Instant>,
     /// The number of operations that the UI knows.
     counted: Option<(usize, bool)>,
-    /// How much of each text the UI has, if it shows them.
+    /// How much of each text the UI has.
     shown: Option<[u64; 2]>,
 }
 
@@ -320,7 +290,6 @@ impl Job {
         job
     }
 
-    /// When something is asked for next.
     fn next(&self) -> Option<Instant> {
         let parts = [self.results, self.count, self.text];
         parts.into_iter().flatten().min()
@@ -345,7 +314,6 @@ impl Job {
         let count = reader.count(&self.wanted, run);
         let wait = count.as_ref().map_or(pause, |_| FOLLOW_INTERVAL);
         self.count = Some(later(wait));
-        // A list that is gone says nothing new.
         let count = count.ok().filter(|count| self.counted != Some(*count))?;
         self.counted = Some(count);
         Some(Read::Counted(Counted {
@@ -388,8 +356,7 @@ impl Job {
         })
     }
 
-    /// Reads the history once for each [`Wanted`], so again after each event of the task. A failure
-    /// is told also if a history is shown, because that can lack the last entries.
+    /// A failure is told also if a history is shown, because that can lack the last entries.
     fn read_history(&mut self, reader: &mut Reader<'_>, pause: Duration) -> Option<Read> {
         let history = reader.history(&self.wanted);
         if history.as_ref().is_err_and(NotWanted::is_reason_of) {
@@ -403,7 +370,6 @@ impl Job {
     }
 }
 
-/// The time when `wait` is over.
 fn later(wait: Duration) -> Instant {
     Instant::now() + wait
 }
@@ -414,17 +380,13 @@ fn is_due(at: &Instant) -> bool {
 
 struct Reader<'a> {
     access: &'a Access,
-    /// Where it looks whether a text is still wanted.
     orders: Option<&'a Orders<'a>>,
-    /// The connection of the last request, which the next one uses too.
     connection: Option<Connection>,
-    /// The details that were read last, of which project and task, and for which revision.
-    /// They stay for that revision, because a dialog takes what has the same one for what the
-    /// user has seen.
-    details: Option<(ProjectName, TaskId, u64, TaskDetails)>,
-    /// The last commits that were listed, of which project, with the two ends they
-    /// lie between.
-    commits: Option<(ProjectName, [String; 2], Vec<TaskCommit>)>,
+    /// Of which project, task, and revision. They stay for that revision, because a dialog takes
+    /// what has the same one for what the user has seen.
+    details: Option<(ProjectKey, TaskId, u64, TaskDetails)>,
+    /// Of which project, with the two ends they lie between.
+    commits: Option<(ProjectKey, [String; 2], Vec<TaskCommit>)>,
 }
 
 impl<'a> Reader<'a> {
@@ -438,9 +400,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    /// Asks the daemon with `ask`. If the connection from before has ended since, it asks once
-    /// more on a new one, but not if the daemon refused it or the answer is not wanted anymore.
-    /// Nothing that is asked here changes anything.
+    /// If the connection from before has ended since, it asks once more on a new one. Nothing that
+    /// is asked here changes anything.
     fn ask<T>(&mut self, ask: impl Fn(&mut Connection) -> anyhow::Result<T>) -> anyhow::Result<T> {
         let _waiting = self.access.waits.begin(Instant::now());
         if let Some(mut kept) = self.connection.take() {
@@ -482,12 +443,11 @@ impl<'a> Reader<'a> {
         {
             return Ok(details.clone());
         }
-        let details = self.ask(|daemon| daemon.task_details(of.project.clone(), of.task))?;
+        let details = self.ask(|daemon| daemon.task_details(of.project.name.clone(), of.task))?;
         self.details = Some((of.project.clone(), of.task, of.revision, details.clone()));
         Ok(details)
     }
 
-    /// The commits of the task, which lie between `ends`.
     fn commits(&mut self, of: &Wanted, ends: [String; 2]) -> anyhow::Result<Vec<TaskCommit>> {
         if let Some((project, known, commits)) = &self.commits
             && *project == of.project
@@ -496,7 +456,7 @@ impl<'a> Reader<'a> {
             return Ok(commits.clone());
         }
         let request = Request::ListCommits {
-            project: of.project.clone(),
+            project: of.project.name.clone(),
             task: of.task,
         };
         let commits = self.ask(|daemon| match daemon.request(&request)? {
@@ -509,7 +469,7 @@ impl<'a> Reader<'a> {
 
     fn count(&mut self, of: &Wanted, run: u32) -> anyhow::Result<(usize, bool)> {
         let request = Request::CountOperations {
-            project: of.project.clone(),
+            project: of.project.name.clone(),
             task: of.task,
             run,
         };
@@ -522,7 +482,7 @@ impl<'a> Reader<'a> {
     fn history(&mut self, of: &Wanted) -> anyhow::Result<Timeline> {
         let orders = self.orders;
         let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
-        self.ask(|daemon| daemon.task_history(of.project.clone(), of.task, still_wanted))
+        self.ask(|daemon| daemon.task_history(of.project.name.clone(), of.task, still_wanted))
     }
 
     fn file(&mut self, of: &Wanted, path: &str) -> anyhow::Result<[Piece; 2]> {
@@ -537,7 +497,7 @@ impl<'a> Reader<'a> {
         Ok(whole(patch::commit(commit, &patch.bytes)))
     }
 
-    /// What comes after `offsets` in the two outputs of `step`, and moves `offsets` there.
+    /// Moves `offsets` to the end of what it read.
     fn log(
         &mut self,
         of: &Wanted,
@@ -557,8 +517,6 @@ impl<'a> Reader<'a> {
         Ok([read(Stream::Stdout, stdout)?, read(Stream::Stderr, stderr)?])
     }
 
-    /// A row for each operation that comes after `offset` in the list of `run`, and moves
-    /// `offset` there.
     fn operations(
         &mut self,
         of: &Wanted,
@@ -576,7 +534,6 @@ impl<'a> Reader<'a> {
         Ok([piece, Piece::default()])
     }
 
-    /// Reads `text`, which begins at `offset`, and moves `offset` to its end.
     fn more(&mut self, of: &Wanted, text: &TaskText, offset: &mut u64) -> anyhow::Result<Piece> {
         let piece = self.text(of, text)?;
         if piece.restarts {
@@ -590,7 +547,7 @@ impl<'a> Reader<'a> {
         let orders = self.orders;
         let still_wanted = || orders.is_none_or(|orders| orders.still_want(of));
         let (restarts, bytes) = self.ask(|daemon| {
-            daemon.whole_text(of.project.clone(), of.task, text.clone(), still_wanted)
+            daemon.whole_text(of.project.name.clone(), of.task, text.clone(), still_wanted)
         })?;
         Ok(Piece { restarts, bytes })
     }

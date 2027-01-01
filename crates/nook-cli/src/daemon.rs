@@ -1,19 +1,18 @@
-//! `nook daemon`: manage the nook daemon.
-
 use std::process::ExitCode;
 use std::thread;
 use std::time::Duration;
 
 use anyhow::Context;
-use clap::Subcommand;
 use nook_client as client;
-use nook_core::daemon::{Daemon, Ended};
-use nook_core::logging::{self, LogSink};
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
+use nook_core::service::daemon::{Daemon, Ended};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::system::logging::{self, LogSink};
+use nook_core::system::paths::{self, NookDir};
 use rustix::process::{Pid, Signal, getpid, kill_process, setsid, test_kill_process};
 
 use crate::host;
+
+use clap::Subcommand;
 
 #[derive(Debug, Clone, Copy, Subcommand)]
 pub enum DaemonCommand {
@@ -90,8 +89,7 @@ const ROOM_FILE: &str = "NOOK_ROOM_FILE";
 /// How often the daemon checks whether the process of [`STOP_WITH_PID`] is there.
 const STOP_WITH_INTERVAL: Duration = Duration::from_millis(500);
 
-/// Sends this process `SIGTERM` once the process that [`STOP_WITH_PID`] names is
-/// gone. Does nothing if the variable is not set.
+/// @109-109c
 fn stop_with_test() -> anyhow::Result<()> {
     let Some(value) = std::env::var_os(STOP_WITH_PID) else {
         return Ok(());
@@ -111,7 +109,6 @@ fn stop_with_test() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// How often to ask GitHub, if [`FOLLOW_EVERY`] says it.
 fn follow_interval() -> anyhow::Result<Option<Duration>> {
     let Some(value) = std::env::var_os(FOLLOW_EVERY) else {
         return Ok(None);
@@ -140,8 +137,7 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     let program = std::env::current_exe().context("could not find the nook executable")?;
     let follow_interval = follow_interval()?;
     let nook = NookDir::from_home()?;
-    nook.create()
-        .with_context(|| format!("could not create {}", nook.root().display()))?;
+    paths::create(&nook).with_context(|| format!("could not create {}", nook.root().display()))?;
     logging::init(LogSink::File(nook.daemon_log()))?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

@@ -1,0 +1,98 @@
+//! Which commit the changes of a task are compared with: the one that its branch started at, until
+//! the branch merges its base branch. What others changed there must not count.
+//!
+//! Nothing that the agent says or leaves in the repository decides which part of a merge is from
+//! the base branch, only the hashes that GitHub named, so a change of the agent is always counted.
+//! The exception is the commits of earlier tasks that the task needs, which nook recorded itself.
+
+use std::path::Path;
+
+use crate::Error;
+use crate::repository::git::{Git, git, merge_tree};
+use crate::repository::task_git::TaskGit;
+
+/// The commits that GitHub named while the task had a pull request.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Bases(Vec<String>);
+
+impl Bases {
+    pub(crate) fn add(&mut self, named: Option<String>) {
+        self.0
+            .extend(named.filter(|commit| !self.0.contains(commit)));
+    }
+
+    pub(crate) fn named(&self) -> &[String] {
+        &self.0
+    }
+
+    pub(crate) fn on_github(&self, repo: &Path) -> Result<Vec<String>, Error> {
+        there(repo, &self.0)
+    }
+
+    /// `start` is where the task branch started. A merge that is not committed yet counts.
+    pub(crate) fn merged(&self, git: &TaskGit, start: &str) -> Result<String, Error> {
+        if self.0.is_empty() {
+            return Ok(start.to_owned());
+        }
+        let heads = heads(git)?;
+        let mut newest = start.to_owned();
+        for named in &self.0 {
+            if !git.git(["cat-file", "-e", named]).succeeds()? {
+                continue;
+            }
+            let Some(common) = git.git(["merge-base", named]).args(&heads).line()? else {
+                continue;
+            };
+            let is_newer = ["merge-base", "--is-ancestor", &newest, &common];
+            if git.git(is_newer).succeeds()?
+                || has_changes_of(|| git.git([""; 0]), &common, &newest)?
+            {
+                newest = common;
+            }
+        }
+        Ok(newest)
+    }
+}
+
+/// The parents that the next commit would have.
+pub(crate) fn heads(git: &TaskGit) -> Result<Vec<&'static str>, Error> {
+    let mut heads = vec!["HEAD"];
+    let merging = ["rev-parse", "--verify", "--quiet", "MERGE_HEAD^{commit}"];
+    if git.git(merging).succeeds()? {
+        heads.push("MERGE_HEAD");
+    }
+    Ok(heads)
+}
+
+/// Whether a merge of `other` into `commit` would change nothing, as after a squash or a rebase of
+/// `other`.
+pub(crate) fn has_changes_of(
+    git: impl Fn() -> Git,
+    commit: &str,
+    other: &str,
+) -> Result<bool, Error> {
+    let git = || git().attributes_from(commit);
+    let tree = format!("{commit}^{{tree}}");
+    let tree = git().args(["rev-parse", "--verify", &tree]).line()?;
+    let merged = merge_tree(git, &["--no-messages"], [commit, other])?;
+    let made = String::from_utf8_lossy(&merged.stdout);
+    Ok(merged.status.success() && tree.is_some_and(|tree| tree == made.trim()))
+}
+
+pub(crate) fn there(repo: &Path, commits: &[String]) -> Result<Vec<String>, Error> {
+    let mut found = Vec::new();
+    for commit in commits {
+        if has_commit(repo, commit)? {
+            found.push(commit.clone());
+        }
+    }
+    Ok(found)
+}
+
+pub(crate) fn has_commit(repo: &Path, commit: &str) -> Result<bool, Error> {
+    git(repo, ["cat-file", "-e", commit]).succeeds()
+}
+
+pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {
+    git(repo, ["merge-base", "--is-ancestor", ancestor, commit]).succeeds()
+}

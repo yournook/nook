@@ -1,27 +1,19 @@
-//! Reading a long text of a task, which comes from the daemon in pieces.
-
-use std::fmt;
 use std::io::{self, BufRead as _, BufReader, Read};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 
 use anyhow::Context;
-use nook_core::project::ProjectName;
-use nook_core::protocol::{Request, Response};
-use nook_core::task::TaskId;
-use nook_core::task_text::{TaskText, TextPiece};
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::task::TaskId;
+use nook_protocol::task_text::{TaskText, TextPiece};
 
 use crate::patience::{NotWanted, Patience};
 use crate::{Connection, Refusal, has_hung_up, unexpected};
 
 impl Connection {
-    /// Reads `text` of the task `id` of `project`. The connection can be used again after the
-    /// end of the text. It is closed if the reader is dropped before that.
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::request`] and the error that the daemon answers
-    /// with, for example that there is no such text.
+    /// The connection can be used again after the end of the text. It is closed if the reader is
+    /// dropped before that.
     pub fn read_text(
         &mut self,
         project: ProjectName,
@@ -46,7 +38,6 @@ impl Connection {
         self.read_pieces(&request, goes_on)
     }
 
-    /// Reads the text with which the daemon answers `request`, as long as `goes_on` says yes.
     pub(crate) fn read_pieces<'a>(
         &'a mut self,
         request: &Request,
@@ -59,18 +50,13 @@ impl Connection {
                 piece,
                 taken: 0,
                 read: 0,
-                goes_on: GoesOn(goes_on),
+                goes_on,
             }),
             other => Err(unexpected(other)),
         }
     }
 
-    /// The whole rest of a text, and whether it begins again, see [`TextReader::restarts`].
-    ///
-    /// # Errors
-    ///
-    /// Returns the errors of [`Connection::read_text`], and fails if the text breaks off, or
-    /// if `goes_on` says no before all of it is here. The connection is of no use then.
+    /// The rest of a text, and whether it begins again, see [`TextReader::restarts`].
     pub fn whole_text(
         &mut self,
         project: ProjectName,
@@ -86,39 +72,27 @@ impl Connection {
     }
 }
 
-/// A text that comes from the daemon. Only one piece of it is in memory. A read fails if the
-/// daemon could not read on, or is gone before the end.
-#[derive(Debug)]
+/// Only one piece of the text is in memory. A read fails if the daemon could not read on, or is
+/// gone before the end.
 pub struct TextReader<'a> {
     daemon: &'a mut BufReader<UnixStream>,
     /// Whether the text begins again, because it is shorter now than what was read of it
     /// before.
     pub restarts: bool,
     piece: TextPiece,
-    /// How much of `piece` was read.
     taken: usize,
-    /// How many bytes of the text were read so far.
     pub read: u64,
-    goes_on: GoesOn<'a>,
-}
-
-/// Says whether the text is still wanted.
-struct GoesOn<'a>(Box<dyn FnMut() -> bool + 'a>);
-
-impl fmt::Debug for GoesOn<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("GoesOn")
-    }
+    goes_on: Box<dyn FnMut() -> bool + 'a>,
 }
 
 impl Read for TextReader<'_> {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         while self.taken == self.piece.bytes.len() && !self.piece.is_last {
             // Pieces that come one right after the other leave no time to look in between.
-            if !(self.goes_on.0)() {
+            if !(self.goes_on)() {
                 return Err(io::Error::other(NotWanted));
             }
-            let next = Patience::BETWEEN_PIECES.receive(self.daemon, &mut self.goes_on.0);
+            let next = Patience::BETWEEN_PIECES.receive(self.daemon, &mut self.goes_on);
             self.piece = match next {
                 Ok(Response::TaskText(piece)) => piece,
                 Ok(other) => return Err(io::Error::other(Refusal::from(other))),

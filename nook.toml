@@ -36,13 +36,13 @@ timeout = "10m"
 # One at a time over all tasks. Several at once took about 20 minutes each on 10 cores, and one alone 8.
 [[gate]]
 name = "test"
-command = "scripts/test-with-unwritable-home.sh --exclude nook-platform-experiments"
+command = "scripts/test-with-unwritable-home.sh"
 timeout = "30m"
 exclusive = true
 
 [[gate]]
 name = "doctest"
-command = "scripts/test-with-unwritable-home.sh --doc --exclude nook-platform-experiments"
+command = "scripts/test-with-unwritable-home.sh --doc"
 timeout = "10m"
 
 # A gate that fails often names what the agent can correct without a person.
@@ -72,26 +72,26 @@ level = "high"
 reason = "Dependency or lint change"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/transition.rs"]
+paths = ["crates/nook-protocol/src/transition.rs"]
 level = "high"
 reason = "The transition table decides which states a task can reach"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/store.rs", "crates/nook-core/src/store/schema.sql", "crates/nook-core/src/task/fold.rs"]
+paths = ["crates/nook-core/src/records/store.rs", "crates/nook-core/src/records/store/schema.sql", "crates/nook-protocol/src/task/fold.rs"]
 level = "high"
 reason = "Reads the databases that people already have"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/supervisor.rs", "crates/nook-core/src/recovery.rs", "crates/nook-client/src/lib.rs"]
+paths = ["crates/nook-core/src/system/supervisor.rs", "crates/nook-core/src/run/recovery.rs", "crates/nook-client/src/lib.rs"]
 level = "high"
 reason = "Stops processes"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/worktree/clean.rs", "crates/nook-core/src/worktree/drop_task.rs", "crates/nook-core/src/prepared.rs"]
+paths = ["crates/nook-core/src/run/worktree/clean.rs", "crates/nook-core/src/run/worktree/drop_task.rs", "crates/nook-core/src/repository/prepared.rs"]
 level = "high"
 reason = "Deletes worktrees"
 
 [[risk.rule]]
-paths = ["crates/nook-core/src/task_log.rs"]
+paths = ["crates/nook-core/src/records/task_log.rs"]
 level = "high"
 reason = "Deletes the logs of tasks"

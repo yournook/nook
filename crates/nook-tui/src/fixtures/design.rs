@@ -1,14 +1,12 @@
-//! What the pictures of the design show.
-
-use nook_core::config::OnFail;
-use nook_core::event::{SignalKind, Subject};
-use nook_core::task::{Task, TaskState};
+use nook_protocol::config::OnFail;
+use nook_protocol::event::{SignalKind, Subject};
+use nook_protocol::task::{Task, TaskState};
 
 use super::*;
 use crate::reader::{Results, Source};
 
-/// Tasks like those in the pictures of `docs/terminal-ui-design.md`, so that the
-/// two can be compared, and the results of task 18 among them.
+/// Tasks like those in the pictures of `docs/terminal-ui-design.md`, so that the two can be
+/// compared.
 pub(crate) fn like_the_design() -> (Vec<Task>, Results) {
     let tasks = tasks_like_the_design();
     let chosen = tasks.iter().find(|task| task.id.get() == 18);
@@ -54,15 +52,15 @@ fn closed_like_the_design() -> Vec<Task> {
 fn tasks_like_the_design() -> Vec<Task> {
     use TaskState::{Error, Failed, NeedsReview, Passed, Preparing, Queued, Running};
     let (spec, risk, lint) = (
-        "every check passed, but Specs are approved by humans",
-        "every check passed, but high risk: deletes data",
-        "every check passed, but lint: passed before, exit code 1 now",
+        "Specs are approved by humans, and 4 more: Tests are not deleted",
+        "high risk: deletes data",
+        "lint: passed before, exit code 1 now",
     );
     let login = "Add rate limiting to the login endpoint\n\n\
                  An attacker can try passwords as fast as the server answers.";
     let api = "Regenerate the API client from the schema";
     let config = "Fix the crash when the config file is empty";
-    // With the minutes since the state began.
+    // Minutes since the state began first.
     let rows = [
         (
             10,
@@ -217,7 +215,6 @@ fn results_like_the_design(chosen: &Task) -> Results {
     results
 }
 
-/// The texts of the results of [`like_the_design`].
 pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
     let text = match source {
         Source::File { .. } => {

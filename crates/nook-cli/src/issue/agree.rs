@@ -1,12 +1,10 @@
-//! `nook issue agree`: read the text of an issue that somebody else wrote, and agree to it.
-
 use std::io;
 
 use clap::Args;
 use nook_client::text::{everything, one_line};
 use nook_client::{self as client, Address};
-use nook_core::issue::agreement::{Agreement, AgreementPlan};
-use nook_core::protocol::{Request, Response};
+use nook_core::records::issue::agreement::{Agreement, AgreementPlan};
+use nook_core::service::protocol::{Request, Response};
 
 use crate::{Here, host, terminal};
 
@@ -60,7 +58,7 @@ fn agreed_to(daemon: &Address, number: u64) -> String {
     let sync = host::command_for(daemon, "issue sync");
     format!(
         "Agreed to this text of issue #{number}. If the issue has the label, it gets a task when \
-         Nook reads the issues next, or now with `{sync}`.\n"
+         nook reads the issues next, or now with `{sync}`.\n"
     )
 }
 

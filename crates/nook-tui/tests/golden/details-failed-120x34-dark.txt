@@ -1,474 +1,105 @@
- nook app  ? help                                                           4 need you  3/4 running  1 queued  1 closed
+ app  ? Help                                                                                 4 need you  3 of 4 running
                      │
-  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ task 21 · 25m ━ ? ━ ✕ ━┓ 1
-    ┃ ✓ agent ─ ✗ gates ─ ? you ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
-▌ 1 ┃ ✗ failed  test: exit code 101                                                                 tab next task  ┃ ─╮
-▌   ┃╭─ task ─────────────────────────────────────╮ ╭─ log of lint, standard output ──────────────────────────────╮┃  │
-    ┃│ asked                                      │ │ a gate did not pass: test: exit code 101                    │┃  │
+  Pr┏━ 2 of 4  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 25m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                   f gives the agent what is wrong, with the end of the logs ┃──
+▌ 1 ┃ ✗ Failed  test: exit code 101                                                                 tab Next task  ┃ ─╮
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Log of lint, standard output ──────────────────────────────╮┃  │
+    ┃│ Asked                                      │ │ A gate did not pass: test: exit code 101                    │┃  │
     ┃│   Task number 21                    claude │ │ the output in /logs/check-1.stdout                          │┃──╯
-    ┃│ look at  ━━  1 of 1                        │ │                                                             │┃
-    ┃│ ▸ a gate did not pass  test: exit code 101 │ │                                                             │┃
-    ┃│   log of lint                              │ │                                                             │┃
-    ┃│   log of test                              │ │                                                             │┃
-    ┃│ gates                                      │ │                                                             │┃
+    ┃│ Look at  ━━  1 of 1                        │ │                                                             │┃
+    ┃│ ▸ A gate did not pass  test: exit code 101 │ │                                                             │┃
+    ┃│   Log of lint                              │ │                                                             │┃
+    ┃│   Log of test                              │ │                                                             │┃
+    ┃│ Gates                                      │ │                                                             │┃
     ┃│   ✗ lint  exit code 1                 2.3s │ │                                                             │┃
     ┃│   ✗ test  exit code 101               2.3s │ │                                                             │┃
-    ┃│ commits  1                                 │ │                                                             │┃
+    ┃│ Commits  1                                 │ │                                                             │┃
     ┃│   ccccccc Sort the results                 │ │                                                             │┃
-    ┃│ changes  1 file                            │ │                                                             │┃
+    ┃│ Changes  1 file                            │ │                                                             │┃
     ┃│   src/search.rs                     +12 -4 │ │                                                             │┃
-    ┃│ logs                                       │ │                                                             │┃
-    ┃│   setup                                    │ │                                                             │┃
-    ┃│   agent                                    │ │                                                             │┃
+    ┃│ More                                       │ │                                                             │┃
+    ┃│   Logs                                     │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
     ┃│                                            │ │                                                             │┃
-    ┃╰────────────────────────────────────────────╯ ╰─ all looked at  then  f fix ────────────────────────────────╯┃x ─╮
-    ┃  then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃   │
-    ┃                                                                                                              ┃   │
-    ┃                                                                                                              ┃e  │
-    ┃  space keys   q close   tab next   c recheck   e stderr   o task   D drop   j k reason  ctrl+d ctrl+u scroll ┃   │
-    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛───╯
-  + add a project    │
-  space keys   enter open   f fix   i talk…   t resume   T retry   c recheck   D drop   n new   o task
---- styles
-0:0-0 on #1c1c2b
-0:1-4 #5b4e74 on #1c1c2b bold
-0:5-5 on #1c1c2b
-0:6-8 #5b5e73 on #1c1c2b bold
-0:9-9 on #1c1c2b
-0:10-10 on #252536
-0:11-11 #6b635b on #252536 bold
-0:12-12 on #252536
-0:13-16 #5b5e73 on #252536
-0:17-17 on #252536
-0:18-74 on #1c1c2b
-0:75-75 on #6b635b
-0:76-76 #191927 on #6b635b bold
-0:77-77 on #6b635b
-0:78-81 #191927 on #6b635b bold
-0:82-82 on #6b635b
-0:83-85 #191927 on #6b635b bold
-0:86-86 on #6b635b
-0:87-87 on #1c1c2b
-0:88-90 hover on #1c1c2b
-0:91-91 on #1c1c2b
-0:92-98 hover on #1c1c2b
-0:99-100 on #1c1c2b
-0:101-101 hover on #1c1c2b
-0:102-102 on #1c1c2b
-0:103-108 hover on #1c1c2b
-0:109-110 on #1c1c2b
-0:111-111 hover on #1c1c2b
-0:112-112 on #1c1c2b
-0:113-118 hover on #1c1c2b
-0:119-119 on #1c1c2b
-1:21-21 #323345
-2:2-3 #5b4e74 bold
-2:4-5 red
-2:7-7 red bold
-2:9-10 red bold
-2:12-12 red bold
-2:15-18 red bold
-2:20-25 red bold
-2:27-28 red bold
-2:30-90 red
-2:92-95 dim
-2:97-98 dim
-2:100-100 dim
-2:102-104 dim
-2:106-106 red
-2:107-107 on surface
-2:108-108 yellow on surface bold
-2:109-109 on surface
-2:110-110 red
-2:111-111 on surface
-2:112-112 on surface bold
-2:113-113 on surface
-2:114-115 red
-2:117-117 #4e6356 bold
-3:4-4 red
-3:6-6 green
-3:8-12 green
-3:14-14 line
-3:16-16 red bold
-3:18-22 red bold
-3:24-24 line
-3:26-26 yellow bold
-3:28-30 yellow bold
-3:32-32 line
-3:34-34 dim
-3:36-37 dim
-3:57-57 dim
-3:59-63 dim
-3:65-67 dim
-3:69-73 dim
-3:75-78 dim
-3:80-81 dim
-3:83-88 dim
-3:90-93 dim
-3:95-97 dim
-3:99-101 dim
-3:103-104 dim
-3:106-108 dim
-3:110-113 dim
-3:115-115 red
-3:116-117 #4e6356
-4:0-0 hover on #252536
-4:1-1 on #252536
-4:2-2 hover on #252536
-4:3-3 on #252536
-4:4-4 red
-4:5-5 on panel
-4:6-6 red on panel bold
-4:7-7 on panel
-4:8-13 red on panel bold
-4:14-98 on panel
-4:99-99 on surface
-4:100-102 yellow on surface bold
-4:103-113 on surface
-4:114-114 on panel
-4:115-115 red
-4:117-118 #323345
-5:0-0 hover on #252536
-5:1-2 on #252536
-5:3-3 on #6b635b
-5:4-6 red
-5:8-11 red bold
-5:13-50 red
-5:52-53 line
-5:55-57 blue bold
-5:59-60 blue bold
-5:62-66 blue bold
-5:68-75 blue bold
-5:77-82 blue bold
-5:84-114 line
-5:115-115 red
-5:118-118 #323345
-6:4-5 red
-6:7-11 blue bold
-6:50-50 red
-6:52-52 line
-6:53-53 on note
-6:54-54 yellow on note bold
-6:55-55 on note
-6:56-59 yellow on note bold
-6:60-60 on note
-6:61-63 yellow on note bold
-6:64-64 on note
-6:65-67 yellow on note bold
-6:68-68 on note
-6:69-73 yellow on note bold
-6:74-74 on note
-6:75-79 yellow on note bold
-6:80-80 on note
-6:81-84 yellow on note bold
-6:85-85 on note
-6:86-89 yellow on note bold
-6:90-90 on note
-6:91-93 yellow on note bold
-6:94-113 on note
-6:114-114 line
-6:115-115 red
-6:118-118 #323345
-7:4-5 red
-7:43-48 dim
-7:50-50 red
-7:52-52 line
-7:114-114 line
-7:115-115 red
-7:116-118 #323345
-8:4-5 red
-8:7-10 yellow bold
-8:12-13 yellow bold
-8:16-17 yellow
-8:20-20 dim
-8:22-23 dim
-8:25-25 dim
-8:50-50 red
-8:52-52 line
-8:114-114 line
-8:115-115 red
-9:4-5 red
-9:6-6 on surface
-9:7-7 yellow on surface
-9:8-8 on surface
-9:9-9 yellow on surface bold
-9:10-10 on surface
-9:11-14 yellow on surface bold
-9:15-15 on surface
-9:16-18 yellow on surface bold
-9:19-19 on surface
-9:20-22 yellow on surface bold
-9:23-23 on surface
-9:24-27 yellow on surface bold
-9:28-29 on surface
-9:30-34 dim on surface
-9:35-35 on surface
-9:36-39 dim on surface
-9:40-40 on surface
-9:41-44 dim on surface
-9:45-45 on surface
-9:46-48 dim on surface
-9:49-49 on surface
-9:50-50 red
-9:52-52 line
-9:114-114 line
-9:115-115 red
-10:4-5 red
-10:6-49 on surface
-10:50-50 red
-10:52-52 line
-10:114-114 line
-10:115-115 red
-11:4-5 red
-11:50-50 red
-11:52-52 line
-11:114-114 line
-11:115-115 red
-12:4-5 red
-12:7-11 blue bold
-12:50-50 red
-12:52-52 line
-12:114-114 line
-12:115-115 red
-13:4-5 red
-13:9-9 red bold
-13:11-14 red
-13:17-20 red
-13:22-25 red
-13:27-27 red
-13:45-48 dim
-13:50-50 red
-13:52-52 line
-13:114-114 line
-13:115-115 red
-14:4-5 red
-14:9-9 red bold
-14:11-14 red
-14:17-20 red
-14:22-25 red
-14:27-29 red
-14:45-48 dim
-14:50-50 red
-14:52-52 line
-14:114-114 line
-14:115-115 red
-15:4-5 red
-15:7-13 blue bold
-15:16-16 blue bold
-15:50-50 red
-15:52-52 line
-15:114-114 line
-15:115-115 red
-16:4-5 red
-16:50-50 red
-16:52-52 line
-16:114-114 line
-16:115-115 red
-17:4-5 red
-17:7-13 blue bold
-17:16-16 blue bold
-17:18-21 blue bold
-17:50-50 red
-17:52-52 line
-17:114-114 line
-17:115-115 red
-18:4-5 red
-18:43-45 dim
-18:47-48 dim
-18:50-50 red
-18:52-52 line
-18:114-114 line
-18:115-115 red
-19:4-5 red
-19:7-10 blue bold
-19:50-50 red
-19:52-52 line
-19:114-114 line
-19:115-115 red
-20:4-5 red
-20:50-50 red
-20:52-52 line
-20:114-114 line
-20:115-115 red
-21:4-5 red
-21:50-50 red
-21:52-52 line
-21:114-114 line
-21:115-115 red
-22:4-5 red
-22:50-50 red
-22:52-52 line
-22:114-114 line
-22:115-115 red
-23:4-5 red
-23:50-50 red
-23:52-52 line
-23:114-114 line
-23:115-115 red
-24:4-5 red
-24:50-50 red
-24:52-52 line
-24:114-114 line
-24:115-115 red
-25:4-5 red
-25:50-50 red
-25:52-52 line
-25:114-114 line
-25:115-115 red
-26:4-50 red
-26:52-53 line
-26:55-57 dim
-26:59-64 dim
-26:66-67 dim
-26:70-73 bold
-26:76-76 yellow bold
-26:82-114 line
-26:115-115 red
-26:116-116 #5b5e73 on #1c1c2b
-26:117-117 on #1c1c2b
-26:118-119 #694459 on #1c1c2b
-27:4-4 red
-27:7-10 bold
-27:12-12 on blue
-27:13-13 ink on blue bold
-27:14-14 on blue
-27:15-17 ink on blue bold
-27:18-18 on blue
-27:21-22 dim
-27:25-25 on surface
-27:26-26 yellow on surface bold
-27:27-45 on surface
-27:48-48 on surface
-27:49-49 yellow on surface bold
-27:50-57 on surface
-27:60-60 on surface
-27:61-61 yellow on surface bold
-27:62-68 on surface
-27:115-115 red
-27:116-118 on #1c1c2b
-27:119-119 #694459 on #1c1c2b
-28:4-4 red
-28:115-115 red
-28:116-118 on #1c1c2b
-28:119-119 #694459 on #1c1c2b
-29:4-4 red
-29:115-115 red
-29:116-116 hover on #1c1c2b
-29:117-118 on #1c1c2b
-29:119-119 #694459 on #1c1c2b
-30:4-4 red
-30:5-5 on panel
-30:6-6 on surface
-30:7-11 yellow on surface bold
-30:12-17 on surface
-30:18-18 on panel
-30:19-19 on surface
-30:20-20 yellow on surface bold
-30:21-27 on surface
-30:28-28 on panel
-30:29-29 on surface
-30:30-32 yellow on surface bold
-30:33-38 on surface
-30:39-39 on panel
-30:40-40 on surface
-30:41-41 yellow on surface bold
-30:42-50 on surface
-30:51-51 on panel
-30:52-52 on surface
-30:53-53 yellow on surface bold
-30:54-61 on surface
-30:62-62 on panel
-30:63-63 on surface
-30:64-64 yellow on surface bold
-30:65-70 on surface
-30:71-71 on panel
-30:72-72 on surface
-30:73-73 yellow on surface bold
-30:74-79 on surface
-30:80-81 on panel
-30:82-82 dim on panel
-30:83-83 on panel
-30:84-84 dim on panel
-30:85-85 on panel
-30:86-91 dim on panel
-30:92-93 on panel
-30:94-99 dim on panel
-30:100-100 on panel
-30:101-106 dim on panel
-30:107-107 on panel
-30:108-113 dim on panel
-30:114-114 on panel
-30:115-115 red
-30:116-118 on #1c1c2b
-30:119-119 #694459 on #1c1c2b
-31:4-115 red
-31:116-119 #694459 on #1c1c2b
-32:2-2 hover
-32:4-6 hover
-32:8-8 hover
-32:10-16 hover
-32:21-21 #323345
-33:0-0 on #1c1c2b
-33:1-1 on #252536
-33:2-6 #6b635b on #252536 bold
-33:7-7 on #252536
-33:8-11 #5b5e73 on #252536
-33:12-12 on #252536
-33:13-13 on #1c1c2b
-33:14-14 on #252536
-33:15-19 #6b635b on #252536 bold
-33:20-20 on #252536
-33:21-24 #5b5e73 on #252536
-33:25-25 on #252536
-33:26-26 on #1c1c2b
-33:27-27 on #252536
-33:28-28 #6b635b on #252536 bold
-33:29-29 on #252536
-33:30-32 #5b5e73 on #252536
-33:33-33 on #252536
-33:34-34 on #1c1c2b
-33:35-35 on #252536
-33:36-36 #6b635b on #252536 bold
-33:37-37 on #252536
-33:38-42 #5b5e73 on #252536
-33:43-43 on #252536
-33:44-44 on #1c1c2b
-33:45-45 on #252536
-33:46-46 #6b635b on #252536 bold
-33:47-47 on #252536
-33:48-53 #5b5e73 on #252536
-33:54-54 on #252536
-33:55-55 on #1c1c2b
-33:56-56 on #252536
-33:57-57 #6b635b on #252536 bold
-33:58-58 on #252536
-33:59-63 #5b5e73 on #252536
-33:64-64 on #252536
-33:65-65 on #1c1c2b
-33:66-66 on #252536
-33:67-67 #6b635b on #252536 bold
-33:68-68 on #252536
-33:69-75 #5b5e73 on #252536
-33:76-76 on #252536
-33:77-77 on #1c1c2b
-33:78-78 on #252536
-33:79-79 #6b635b on #252536 bold
-33:80-80 on #252536
-33:81-84 #5b5e73 on #252536
-33:85-85 on #252536
-33:86-86 on #1c1c2b
-33:87-87 on #252536
-33:88-88 #6b635b on #252536 bold
-33:89-89 on #252536
-33:90-92 #5b5e73 on #252536
-33:93-93 on #252536
-33:94-94 on #1c1c2b
-33:95-95 on #252536
-33:96-96 #6b635b on #252536 bold
-33:97-97 on #252536
-33:98-101 #5b5e73 on #252536
-33:102-102 on #252536
-33:103-119 on #1c1c2b
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─ All looked at  Then  f Fix ────────────────────────────────╯┃
+    ┃  Then  f Fix   or   i Talk to the agent    t Resume    T Retry                                               ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃  space More   q Close   tab Next   c Recheck   e stderr   o Task   D Drop   j k Reason  ctrl+d ctrl+u Scroll ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + Add a project    │
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
+--- looks
+tffftuhuggggutttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttvavaaaavaaavtptpptptpppppppt
+.....................b..................................................................................................
+..eeBB.C.CC.C..CCCC.CCCCCC.CC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.kkkk.kk.k.kkk.BzIzBzAzBB.d..
+....B.n.nnnnn.s.C.CCCCC.s.F.FFF.s.k.kk...................k.kkkkk.kkk.kkkkk.kkkk.kk.kkkkkk.kkkk.kkk.kkk.kk.kkk.kkkk.Bcc..
+ququByDyDDDDDDyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyzIIIzzzzzzzzzzzyB.bb.
+quuvBBB.CCCC.BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.iii.ii.iiiii.iiiiiiii.iiiiii.sssssssssssssssssssssssssssssssB..b.
+....BB.iiiii......................................B.sxGxGGGGxGGGxGGGxGGGGGxGGGGGxGGGGxGGGGxGGGxxxxxxxxxxxxxxxxxxxxsB..b.
+....BB.....................................kkkkkk.B.s.............................................................sBbbb.
+....BB.FFFF.FF..EE..k.kk.k........................B.s.............................................................sB....
+....BBzHzIzIIIIzIIIzIIIzIIIIzzmmmmmzmmmmzmmmmzmmmzB.s.............................................................sB....
+....BBzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzB.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB.iiiii......................................B.s.............................................................sB....
+....BB...C.BBBB..BBBB.BBBB.B.................kkkk.B.s.............................................................sB....
+....BB...C.BBBB..BBBB.BBBB.BBB...............kkkk.B.s.............................................................sB....
+....BB.iiiiiii..i.................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB.iiiiiii..i.iiii............................B.s.............................................................sB....
+....BB.....................................kkk.kk.B.s.............................................................sB....
+....BB.iiii.......................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BB............................................B.s.............................................................sB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.ss.kkk.kkkkkk.kk..jjjj..F.....sssssssssssssssssssssssssssssssssB....
+....B..jjjj.wrwrrrw..kk..zIzzzzzzzzzzzzzzzzzzz..zIzzzzzzzz..zIzzzzzzz..............................................B....
+....B..............................................................................................................B....
+....B..............................................................................................................B....
+....ByzIIIIIzzzzzzyzIzzzzzzzyzIIIzzzzzzyzIzzzzzzzzzyzIzzzzzzzzyzIzzzzzzyzIzzzzzzyylylyllllllyyllllllyllllllyllllllyB....
+....BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB....
+..o.ooo.o.ooooooo....b..................................................................................................
+tuhhhhhuggggutuhhhhhuggggutuhugggutuhugggggutuhuggggggutuhugggggutuhuggguttttttttttttttttttttttttttttttttttttttttttttttt
+
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j bold
+k dim
+l dim on panel
+m dim on surface
+n green
+o hover
+p hover on #1c1c2b
+q hover on #252536
+r ink on blue bold
+s line
+t on #1c1c2b
+u on #252536
+v on #6b635b
+w on blue
+x on note
+y on panel
+z on surface
+A on surface bold
+B red
+C red bold
+D red on panel bold
+E yellow
+F yellow bold
+G yellow on note bold
+H yellow on surface
+I yellow on surface bold

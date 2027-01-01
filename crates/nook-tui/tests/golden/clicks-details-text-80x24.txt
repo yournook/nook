@@ -4,24 +4,24 @@ a..............................................................................a
 a..............................................................................a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.cdddeeeddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
+a.cddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
-a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
-a.cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
+a.ceeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeec.a
 a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
 a..............................................................................a
+a..ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff..a
 a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
-a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
-a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
-a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
-a..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh..a
-a...iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.................a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a..gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg..a
+a...hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.................a
 a..............................................................................a
-a.........jjjjjjjjj..kkkkkkkk..llllllllllll.mmmmmmmm.nnnnnnnnnn.oooooooo.......a
+a.........iiiiiiiii..jjjjjjjj..kkkkkkkkkkkk.llllllll.mmmmmmmmmm.nnnnnnnn.......a
 a..............................................................................a
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaooooooooooooooooooa
 
 a click: no details
   wheel: 
@@ -31,25 +31,25 @@ c click: pane List
   wheel: item Some(2); text from None
 d click: pane List; item Some(0); text from Some((0, 0))
   wheel: item Some(2); text from None
-e click: number Some(Asked(TaskId(18), 52))
+e click: pane List; item Some(2); text from None
   wheel: item Some(2); text from None
-f click: pane List; item Some(2); text from None
-  wheel: item Some(2); text from None
-g click: selects Some(Note)
+f click: selects Some(Note)
   wheel: 
-h click: selects Some(Text)
+g click: selects Some(Text)
   wheel: 
-i click: item Some(2); text from None
+h click: item Some(2); text from None
   wheel: 
-j click: form Some(Act(Approve, TaskId(18)))
+i click: form Some(Act(Approve, TaskId(18)))
   wheel: 
-k click: form Some(Act(Reject, TaskId(18)))
+j click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-l click: menu Some(0)
+k click: menu Some(0)
   wheel: 
-m click: pane List
+l click: pane List
   wheel: 
-n click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
+m click: chosen Some(TaskId(16)); details of 16; pane List; item None; text from None
   wheel: 
-o click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+n click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+  wheel: 
+o click: usage true; asks for ["RefreshUsage"]
   wheel: 

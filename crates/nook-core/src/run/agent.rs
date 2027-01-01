@@ -1,0 +1,1108 @@
+//! The exit code of an agent decides only whether the task goes on to Verifying. However it ends,
+//! its whole process group is stopped before the task leaves Running, because a process that it
+//! left could otherwise change the worktree while it is committed and checked.
+//!
+//! Only the adapter can tell from the conversation whether a limit of the plan stopped the agent.
+//! An agent that writes something wrong there changes the words, ends its own run ([`at_limit`]),
+//! and lets nook resume the task once ([`crate::records::limit_wait`]).
+
+use std::path::Path;
+use std::pin::{Pin, pin};
+use std::time::Duration;
+
+use nook_agent::{Arg, ReachedLimit, Start, StartContext, Temporary};
+use nook_protocol::event::{
+    AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged,
+    SessionReported, StateChanged, Unused,
+};
+use nook_shell::Rules;
+use tokio::process::Command;
+use tokio::task::spawn_blocking;
+use tokio::time::timeout;
+
+use crate::Error;
+use crate::records::activity::Watch;
+use crate::records::config::{self, Failure, PROMPT};
+use crate::records::note;
+use crate::records::stop;
+use crate::records::store::EventStore;
+use crate::records::task::conversations::{Conversation, without_question};
+use crate::records::task::undelivered::is_in_doubt;
+use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task_log;
+use crate::records::transition::Trigger;
+use crate::records::transition::out_of_sight;
+use crate::repository::project::ProjectName;
+use crate::run::account::{Accounts, Home, InUse, Wanted};
+use crate::run::by_hand::left::{self, Looking};
+use crate::run::interruption::lasting;
+use crate::run::operation::{self, Asking, Guard, Hooks, RefWatch};
+use crate::run::refs;
+use crate::run::resume::in_the_way::stopped_by_account;
+use crate::run::resume::{self, printed};
+use crate::run::step::{self, End, Ended, StepCommand, Surroundings};
+use crate::run::terminal::Host;
+use crate::system::environment::Environment;
+use crate::system::error::{describe, describe_exit};
+use crate::system::supervisor::{Role, Supervisor};
+use crate::system::task_dir;
+
+pub use at_limit::LOOK;
+
+mod at_limit;
+pub(crate) mod event;
+
+pub(crate) const STEP: &str = "the agent";
+
+#[derive(Debug, Clone)]
+pub struct AgentRun<'a> {
+    pub task: &'a Task,
+    pub project: &'a ProjectName,
+    pub repo: &'a Path,
+    pub agent: &'a config::Agent,
+    /// The agent gets it inside its own [`prompt`](config::Agent::prompt), but as it is if the task
+    /// is already Running or has a `conversation`. Without it, the arguments that contain
+    /// `{prompt}` are left out.
+    pub prompt: Option<&'a str>,
+    /// If it is gone, the task is Failed, and its reason asks whether to retry it, unless there is
+    /// a text `if_gone`.
+    pub conversation: Option<&'a Conversation>,
+    /// What the agent gets instead of the `prompt` in a new conversation.
+    pub if_gone: Option<&'a str>,
+    /// Recorded with the text that the agent gets instead.
+    pub anew_because: Option<String>,
+    /// With the project's `[env]` applied and the values of the task. [`run`] gets it with the
+    /// options that keep Git from pushing.
+    pub environment: &'a Environment,
+    pub accounts: &'a Accounts,
+    pub logs: &'a Path,
+    pub hooks: &'a Hooks,
+    pub refs: &'a RefWatch,
+    pub watch: &'a Watch,
+    /// [`LOOK`], but for a test.
+    pub look: Duration,
+}
+
+impl<'a> AgentRun<'a> {
+    fn surroundings<'b>(&self, environment: &'b Environment) -> Surroundings<'b>
+    where
+        'a: 'b,
+    {
+        Surroundings {
+            task: self.task,
+            project: self.project,
+            environment,
+            logs: self.logs,
+            check: None,
+        }
+    }
+
+    /// Returns whether it may.
+    pub(crate) fn start_anew(&mut self, reason: &str) -> bool {
+        let Some(prompt) = self.if_gone.take() else {
+            return false;
+        };
+        tracing::info!(task = %self.task.id, reason, "the agent starts a new conversation");
+        (self.conversation, self.prompt) = (None, Some(prompt));
+        self.anew_because = Some(reason.to_owned());
+        true
+    }
+
+    /// `complete` adds what nook tells the agent whatever the task is.
+    fn text(&self, complete: fn(&str) -> String) -> Option<String> {
+        let prompt = self.prompt?;
+        let is_whole = self.task.state == TaskState::Running || self.conversation.is_some();
+        Some(if is_whole {
+            complete(prompt)
+        } else {
+            complete(&self.agent.prompt_for(prompt))
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct Given<'a> {
+    args: &'a [String],
+    prompt: Option<String>,
+    account: Option<InUse>,
+    guard: Option<Guard>,
+}
+
+#[derive(Debug)]
+pub struct Ready<'a> {
+    pub run: AgentRun<'a>,
+    pub given: Result<Given<'a>, Error>,
+}
+
+#[derive(Debug)]
+pub enum Ran {
+    Over {
+        task: Box<Task>,
+        /// Whether what the agent changed was recorded before the end was. If it is compared again,
+        /// what a person changes from then on counts as changed by the agent.
+        is_compared: bool,
+    },
+    /// The conversation is gone, as this says, and the agent is to start in a new one. The task is
+    /// still Running.
+    Anew(String),
+}
+
+struct ToStart<'h, 'a> {
+    command: StepCommand<'h>,
+    asking: Option<Asking<'a>>,
+    prompt: Option<String>,
+}
+
+/// The returned task is Verifying or Error. A failure of the agent is not an error here.
+///
+/// The future `unchanged` is awaited once the agent has exited with code 0 and no process of it is
+/// left. If the agent changed nothing and that needs no check, it gives what happens to the task
+/// instead. A task that would be Passed again goes on to Verifying if the agent left a note or was
+/// not heard. If the agent was asked to solve a conflict before the gates, it is awaited after a
+/// failure or a timeout instead, and says whether everything is committed, so that the gates can
+/// run all the same.
+///
+/// The future `changed` is awaited if the agent failed without a sign of work. It says whether
+/// something is known to be not as it was before the start. If not, what the agent was told counts
+/// as not delivered, so that the next one gets it.
+///
+/// If the conversation is gone, the task is Failed, or with [`AgentRun::if_gone`] this returns
+/// [`Ran::Anew`]. `changed_refs` is recorded before that, because the next agent is compared with
+/// what is there then. If a Git setting changed, no other agent starts, and the task moves to
+/// Error.
+///
+/// Another run would hide a changed Git setting, so `changed_refs` is also awaited and recorded
+/// before a [`Failure`] or a wait for a limit. If it fails or `cancel` completes first, neither is
+/// recorded. So wherever there is one of them, the settings were compared. Until then, how the
+/// agent ended is kept for the [`recovery`](crate::run::recovery) after a crash. If the event store
+/// fails meanwhile, the caller has to [record](crate::run::recovery::record_kept_end) what is kept
+/// once the store works.
+///
+/// The arguments and the whole text that replaces `{prompt}` are recorded before the start.
+pub async fn run(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    ready: Ready<'_>,
+    cancel: impl Future<Output = ()>,
+    changed: impl Future<Output = bool>,
+    unchanged: impl Future<Output = Option<Trigger>>,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+) -> Result<Ran, Error> {
+    let mut cancel = pin!(lasting(cancel));
+    let mut unchanged = pin!(unchanged);
+    let Ready { run, given } = ready;
+    let (id, timeout) = (run.task.id, run.agent.timeout);
+    let solves = store.history(id)?.solves();
+    let to_start = match given {
+        Ok(given) => to_start(store, &run, given, None).await,
+        Err(error) => Err(error),
+    };
+    // The limit at which the agent stopped without an end of its process.
+    let mut left_at = None;
+    let (ended, asking, prompt) = match to_start {
+        Ok(ToStart {
+            command,
+            asking,
+            prompt,
+        }) => {
+            let is_over = async {
+                tokio::select! {
+                    // Whoever stops the task does not want it resumed.
+                    biased;
+                    () = cancel.as_mut() => {}
+                    limit = at_limit::has_nothing_to_do(&run, asking.as_ref()) => {
+                        left_at = Some(limit);
+                    }
+                }
+            };
+            // In a box, because each of those around it would hold a copy.
+            let working = Box::pin(step::run(supervisor, store, id, command, timeout, is_over));
+            let ended = printed::follow(asking.as_ref(), run.logs, working).await;
+            (ended, asking, prompt)
+        }
+        Err(error) => (Err(error), None, None),
+    };
+    // Whoever sees in the log that the agent is gone can commit from now on.
+    let left = left::look(store, run.repo, id);
+    let lost = lost(&run, asking.as_ref(), &ended, false).await;
+    let unheard = unheard(&run, asking.as_ref(), &ended);
+    let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
+    drop(asking);
+    if let Some(reason) = lost {
+        // Another run in the same conversation would do no better.
+        let mut cause = Cause::of(&ended, None);
+        cause.failure = None;
+        let (gone, reason) = without_conversation(solves, unchanged, reason).await;
+        let ends = end(gone, reason.clone(), cause)?;
+        // Otherwise the task does not end, because another agent starts in it.
+        keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
+        let gone = (gone, reason, cause);
+        return leave(store, &run, gone, changed_refs, cancel).await;
+    }
+    let note = { ended.as_ref().ok() }.and_then(|_| read_note(&run, prompt.as_deref()));
+    let has_note = note.is_some();
+    let is_unheard = unheard.is_some();
+    let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
+    let is_gone = is_over || ended.is_err();
+    let mut cause = Cause::of(&ended, limit);
+    let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    let ends = end(trigger, reason.clone(), cause)?;
+    if let Err(error) = record_said(store, id, unheard, note) {
+        // Nobody records anymore whether the agent was heard.
+        keep_and_record(store, id, Some(&out_of_sight(ends, run.logs)), left).await;
+        return Err(error);
+    }
+    keep_and_record(store, id, Some(&ends), left).await;
+    let needs_a_look = has_note || is_unheard;
+    let mut is_compared = false;
+    let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
+    // The gates were about to run before the agent began, and still can.
+    let may_go_on = solves && did_fail && is_gone && !supervisor.is_stopping();
+    if may_go_on && let Some(instead) = unchanged.as_mut().await {
+        trigger = instead;
+        reason.push_str(", and left nothing that is not committed");
+        (cause.failure, cause.waits) = (None, false);
+        // The end that is kept says that the task ends.
+        store.keep_end(id, &end(trigger, reason.clone(), cause)?);
+    }
+    if cause.failure.is_some() || cause.waits {
+        let end = (&mut trigger, &mut reason, &mut cause);
+        is_compared = compare_refs(store, run.task, changed_refs, cancel, end).await?;
+    }
+    let mut unused = did_nothing(&run, trigger).filter(|_| is_over && !has_note);
+    if unused.is_some() && changed.await {
+        unused = None;
+    }
+    if trigger == Trigger::AgentSucceeded
+        && !solves
+        && let Some(instead) = unchanged.await
+        // A task that is Passed again would hide it.
+        && !(needs_a_look && instead == Trigger::NothingChanged)
+    {
+        (trigger, reason) = (instead, "the agent changed nothing".to_owned());
+    }
+    let ended = finish(store, id, trigger, reason, cause, unused)?;
+    Ok(over(ended, is_compared))
+}
+
+/// The end is kept first: the disk of the repository can take a while, and the next daemon has to
+/// know the end if this one stops then.
+async fn keep_and_record(
+    store: &mut EventStore,
+    id: TaskId,
+    ended: Option<&StateChanged>,
+    left: Looking,
+) {
+    if let Some(ended) = ended {
+        store.keep_end(id, ended);
+    }
+    left.record(store).await;
+}
+
+fn record_said(
+    store: &mut EventStore,
+    id: TaskId,
+    unheard: Option<AgentUnheard>,
+    note: Option<AgentNote>,
+) -> Result<(), Error> {
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
+    }
+    if let Some(note) = note {
+        store.record_note(id, note)?;
+    }
+    Ok(())
+}
+
+/// If the agent `solves` a conflict before the gates, nobody has to answer the question in
+/// `reason`: the gates run if `unchanged` says so.
+async fn without_conversation(
+    solves: bool,
+    unchanged: impl Future<Output = Option<Trigger>>,
+    reason: String,
+) -> (Trigger, String) {
+    if solves {
+        let why = without_question(&reason).to_owned();
+        return (unchanged.await.unwrap_or(Trigger::AgentFailed), why);
+    }
+    (Trigger::ConversationGone, reason)
+}
+
+fn over(task: Task, is_compared: bool) -> Ran {
+    let task = Box::new(task);
+    Ran::Over { task, is_compared }
+}
+
+/// Without a text for a new conversation, `gone` happens to the task. With one, the task stays
+/// Running until the next agent starts, which can be days later, and the recovery treats it like
+/// any other Running task.
+async fn leave(
+    store: &mut EventStore,
+    run: &AgentRun<'_>,
+    (gone, reason, cause): (Trigger, String, Cause),
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+) -> Result<Ran, Error> {
+    let id = run.task.id;
+    if run.if_gone.is_none() {
+        // If the gates run then, the text of the user is for the next agent.
+        let unused = (gone == Trigger::SolvingFailed).then_some(Unused::NotStarted);
+        return Ok(over(finish(store, id, gone, reason, cause, unused)?, false));
+    }
+    store.record_conversation_left(id, reason.clone())?;
+    let compared = note_refs(store, run.task, changed_refs, cancel).await;
+    let is_compared = compared.is_ok();
+    let (trigger, why) = match compared {
+        Ok(None) => {
+            // What a person changes from now on, before the next one starts, is not from an agent.
+            store.forget_refs_read(id)?;
+            return Ok(Ran::Anew(reason));
+        }
+        Ok(Some(why)) => (Trigger::AgentFailed, why),
+        Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
+        Err(error) => (Trigger::AgentFailed, refs::why_not_compared(&error)),
+    };
+    let ended = finish(store, id, trigger, why, cause, None)?;
+    Ok(over(ended, is_compared))
+}
+
+/// Has to run before `task` ends in a way after which nook may go on by itself. If comparing is not
+/// possible, the end is changed so that nook does not. Returns whether it was compared.
+async fn compare_refs(
+    store: &mut EventStore,
+    task: &Task,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+    (trigger, reason, cause): (&mut Trigger, &mut String, &mut Cause),
+) -> Result<bool, Error> {
+    let error = match note_refs(store, task, changed_refs, cancel).await {
+        Ok(_) => return Ok(true),
+        // The settings are compared again once this error is over.
+        Err(error @ Error::EventStore { .. }) => return Err(error),
+        Err(error) => error,
+    };
+    (cause.failure, cause.waits) = (None, false);
+    if matches!(error, Error::Interrupted { .. }) {
+        *trigger = Trigger::Interrupted;
+        reason.push_str("; the user stopped the task");
+    } else {
+        *reason = format!("{reason}; {}", refs::why_not_compared(&error));
+    }
+    Ok(false)
+}
+
+/// Why the task cannot go on, if so.
+async fn note_refs(
+    store: &mut EventStore,
+    task: &Task,
+    changed_refs: impl Future<Output = Result<RefsChanged, Error>>,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+) -> Result<Option<String>, Error> {
+    let changed = tokio::select! {
+        biased;
+        () = cancel => return Err(Error::Interrupted { step: STEP.to_owned() }),
+        changed = changed_refs => changed?,
+    };
+    let stopped = refs::why_stopped(task, &changed);
+    refs::note(store, task.id, changed)?;
+    Ok(stopped)
+}
+
+/// The agent goes on while there is no client. A client can also finish it, which is a success
+/// whatever the agent exits with.
+///
+/// Both `untouched` and `unchanged` are awaited once no process of the agent is left. If the user
+/// sent the agent no message, `untouched` says whether everything is as it was before the
+/// conversation, and the task goes back to its end if it had one. Otherwise `unchanged` gives a
+/// trigger, if there is nothing to check. Either is what happens to the task, however the agent
+/// ended. If the agent was not heard, a task that would be Passed again goes on to Verifying.
+///
+/// The `timeout` of the agent counts only the time without input and output. The session ends for
+/// the clients after the task has left Running.
+///
+/// The user saw how the agent ended, so no [`Failure`] is recorded, and no note is read.
+pub(crate) async fn converse<L: Future<Output = Left>>(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    ready: Ready<'_>,
+    mut host: Host,
+    cancel: impl Future<Output = ()>,
+    untouched: impl FnOnce() -> L,
+    unchanged: impl Future<Output = Option<Trigger>>,
+) -> Result<Talked, Error> {
+    let mut cancel = pin!(cancel);
+    let mut cancel = pin!(lasting(cancel.as_mut()));
+    let Ready { run, given } = ready;
+    let (id, timeout) = (run.task.id, run.agent.timeout);
+    host.watch.begin_session(run.prompt.is_some());
+    let to_start = match given {
+        Ok(given) => to_start(store, &run, given, Some(&mut host)).await,
+        Err(error) => Err(error),
+    };
+    let (ended, asking) = match to_start {
+        Ok(ToStart {
+            command, asking, ..
+        }) => {
+            // It can wait for its user for days.
+            let _rests = supervisor.room().rest();
+            let ended = step::run(supervisor, store, id, command, timeout, cancel.as_mut()).await;
+            (ended, asking)
+        }
+        Err(error) => (Err(error), None),
+    };
+    // No end of a conversation is kept: nothing follows by itself after a crash.
+    left::note(store, run.repo, id).await;
+    let unheard = unheard(&run, asking.as_ref(), &ended);
+    let lost = lost(&run, asking.as_ref(), &ended, true).await;
+    drop(asking);
+    let has_message = host.watch.end_session();
+    if let Some(reason) = lost {
+        let (gone, cause) = (Trigger::ConversationGone, Cause::default());
+        return finish(store, id, gone, reason, cause, None).map(Talked::over);
+    }
+    let is_unheard = unheard.is_some();
+    if let Some(unheard) = unheard {
+        store.record_agent_unheard(id, unheard)?;
+    }
+    let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
+    let not_started = ended.is_err();
+    let waited = format!("{timeout:?} without input or output");
+    let (mut trigger, mut reason) = outcome(ended, None, &waited);
+    let mut unused = None;
+    if is_over && !has_message {
+        let left = untouched().await;
+        if !matches!(left, Left::Changes) {
+            unused = did_nothing(&run, trigger);
+        }
+        if let Left::Back(stop) = left {
+            tracing::info!(task = %id, reason, "nothing happened in the conversation");
+            let task = match { *stop }.map(StateChanged::back_to) {
+                Ok(back) if not_started => store.change_state(id, back.without_agent(&reason)),
+                Ok(back) => store.change_state(id, back.with_unused(unused)),
+                Err(error) => {
+                    let mut says = describe(&error);
+                    if not_started {
+                        says = format!("{says}; its agent did not start: {reason}");
+                    }
+                    let (failed, cause) = (Trigger::AgentFailed, Cause::default());
+                    finish(store, id, failed, says, cause, unused)
+                }
+            };
+            return task.map(Talked::over);
+        }
+    }
+    let mut is_checked_anyway = false;
+    if is_over && let Some(instead) = unchanged.await {
+        // A task that is Passed again would hide it.
+        is_checked_anyway = instead == Trigger::NothingChanged && is_unheard;
+        reason = format!("nothing changed in the conversation: {reason}");
+        trigger = instead;
+    }
+    if is_checked_anyway {
+        trigger = Trigger::AgentSucceeded;
+    }
+    let task = finish(store, id, trigger, reason, Cause::default(), unused)?;
+    Ok(Talked {
+        task,
+        is_checked_anyway,
+    })
+}
+
+#[derive(Debug)]
+pub(crate) struct Talked {
+    pub(crate) task: Task,
+    /// The checks run also if nothing changed in the conversation, because a person has to look at
+    /// something. A stop of the user was not for these checks then.
+    pub(crate) is_checked_anyway: bool,
+}
+
+impl Talked {
+    fn over(task: Task) -> Self {
+        Self {
+            task,
+            is_checked_anyway: false,
+        }
+    }
+}
+
+/// What a conversation left in which the user wrote nothing.
+#[derive(Debug)]
+pub(crate) enum Left {
+    Changes,
+    /// Nothing that nook knows of, but the task does not go back to where it was.
+    NothingKnown,
+    /// Nothing, and the task goes back to this change, which had ended it before the conversation.
+    Back(Box<Result<StateChanged, Error>>),
+}
+
+struct Found<'a> {
+    args: &'a [String],
+    prompt: Option<String>,
+    taken: Option<AccountTaken>,
+    opened: Result<(Option<InUse>, Option<Guard>), Error>,
+}
+
+/// Everything that can take long is done here, such as the wait for the start of a stopped project
+/// and for an account. So [`run`] and [`converse`] start the agent at once.
+///
+/// Only then `look` takes the snapshots with which the caller compares what the agent leaves. A
+/// person may change them while this waits, and the agent would be blamed for that. The task gets
+/// to Running last, so whoever sees that it is can rely on the snapshots. If the project was
+/// stopped by then, all of it is done again after the next start.
+///
+/// Returns also what `look` returned, or `None` if the agent cannot go on in its conversation. The
+/// task is then Failed.
+pub async fn get_ready<'a, T, L: Future<Output = Result<T, Error>>>(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &mut AgentRun<'a>,
+    talks: bool,
+    cancel: impl Future<Output = ()>,
+    look: impl Fn() -> L,
+) -> Result<Option<(Result<Given<'a>, Error>, T)>, Error> {
+    let mut cancel = pin!(cancel);
+    // It is asked again after it has completed, if the project was stopped too.
+    let mut cancel = pin!(lasting(cancel.as_mut()));
+    let id = run.task.id;
+    let is_running = store.task(id)?.state == TaskState::Running;
+    loop {
+        let started = stop::wait_until_started(supervisor, store, STEP, cancel.as_mut()).await;
+        let found = match started {
+            Err(error) if is_running => Err(error),
+            started => {
+                started?;
+                if !is_running && is_gone(store, run, talks).await? {
+                    return Ok(None);
+                }
+                // In a box, because each of those around it would hold a copy.
+                Box::pin(find(supervisor, store, run, talks, cancel.as_mut())).await
+            }
+        };
+        let seen = match look().await {
+            Ok(seen) => seen,
+            // A stop that came before counts, and not what goes wrong after it.
+            Err(error) => {
+                return unless_stopped(supervisor, cancel, async { Err(error) }).await;
+            }
+        };
+        let may_start = if is_running {
+            let can_start = found.as_ref().is_ok_and(|found| found.opened.is_ok());
+            !can_start || store.stop()?.is_none()
+        } else {
+            begin(store, id)?
+        };
+        if may_start {
+            let given = found.and_then(|found| record(store, run, found));
+            return Ok(Some((given, seen)));
+        }
+        // What changes from now on is not from the agent, also if the daemon stops meanwhile.
+        store.forget_refs_read(id)?;
+    }
+}
+
+/// Whether the agent can neither go on in its conversation nor start in a new one. The task is then
+/// Failed.
+async fn is_gone(
+    store: &mut EventStore,
+    run: &mut AgentRun<'_>,
+    talks: bool,
+) -> Result<bool, Error> {
+    if let Some(conversation) = run.conversation
+        && let Some(reason) = resume::is_gone(
+            conversation,
+            run.agent,
+            run.accounts,
+            run.environment,
+            talks,
+        )
+        .await
+        && !run.start_anew(&reason)
+    {
+        let gone = StateChanged::new(TaskState::Preparing, Trigger::ConversationGone, reason)?;
+        store.change_state(run.task.id, gone)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn begin(store: &mut EventStore, id: TaskId) -> Result<bool, Error> {
+    let ready = "the worktree is ready".to_owned();
+    let ready = StateChanged::new(TaskState::Preparing, Trigger::PreparationSucceeded, ready)?;
+    match store.change_state(id, ready) {
+        Ok(_) => Ok(true),
+        Err(Error::ProjectStopped { .. }) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+async fn find<'a>(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &AgentRun<'a>,
+    talks: bool,
+    mut cancel: Pin<&mut impl Future<Output = ()>>,
+) -> Result<Found<'a>, Error> {
+    let (task, agent) = (run.task, run.agent);
+    let (args, complete): (&[String], fn(&str) -> String) = if talks {
+        // The settings can have changed while the task waited.
+        agent.check_interactive(run.prompt.is_some())?;
+        (agent.interactive_args()?, str::to_owned)
+    } else {
+        (&agent.args, note::with_form)
+    };
+    let rules = store.history(task.id)?.forbidden();
+    let (taken, account) = take_account(supervisor, run, cancel.as_mut()).await;
+    let opened = async {
+        let account = account?;
+        if let Some(account) = &account {
+            let dir = &task.worktree;
+            let checked = account.check(&agent.command, args, run.environment, dir);
+            unless_stopped(supervisor, cancel.as_mut(), checked).await?;
+        }
+        if agent.kind.is_none_or(|kind| kind.hook().is_none()) {
+            return Ok((account, None));
+        }
+        let home = account.as_ref().and_then(|account| account.home.clone());
+        let made = guard(rules, run, talks, home, LOOK_LIMIT);
+        let guard = unless_stopped(supervisor, cancel.as_mut(), made).await?;
+        Ok((account, Some(guard)))
+    };
+    let opened = opened.await;
+    Ok(Found {
+        args,
+        prompt: run.text(complete),
+        taken,
+        opened,
+    })
+}
+
+/// What the agent was to get is recorded also if it cannot start.
+fn record<'a>(
+    store: &mut EventStore,
+    run: &AgentRun<'_>,
+    found: Found<'a>,
+) -> Result<Given<'a>, Error> {
+    let Found {
+        args,
+        prompt,
+        taken,
+        opened,
+    } = found;
+    let id = run.task.id;
+    if let Some(prompt) = prompt.clone() {
+        let prompted = AgentPrompted {
+            agent: run.agent.name.clone(),
+            prompt,
+            anew_because: run.anew_because.clone(),
+        };
+        store.record_agent_prompt(id, prompted)?;
+    }
+    record_account(store, id, taken)?;
+    let (account, guard) = opened?;
+    Ok(Given {
+        args,
+        prompt,
+        account,
+        guard,
+    })
+}
+
+/// Only if that is new for the last run of the task `id`.
+fn record_account(
+    store: &mut EventStore,
+    id: TaskId,
+    taken: Option<AccountTaken>,
+) -> Result<(), Error> {
+    if let Some(AccountTaken { account }) = taken
+        && store.history(id)?.account() != account.as_ref()
+    {
+        store.record_account(id, account)?;
+    }
+    Ok(())
+}
+
+async fn unless_stopped<T>(
+    supervisor: &Supervisor,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+    work: impl Future<Output = Result<T, Error>>,
+) -> Result<T, Error> {
+    tokio::select! {
+        biased;
+        () = cancel => Err(Error::Interrupted { step: STEP.to_owned() }),
+        () = supervisor.stopping() => Err(Error::daemon_stopping()),
+        done = work => done,
+    }
+}
+
+/// Returns the reason if the agent failed by itself before it said anything through `asking`, or
+/// did not start because its account was removed or a variable decides about the login.
+async fn lost(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+    talks: bool,
+) -> Option<String> {
+    let conversation = run.conversation?;
+    let status = match ended {
+        Ok(Ended {
+            end: Ok(End::Exited(status)),
+            // A process that is left matters more.
+            stopped: Ok(()),
+            ..
+        }) => status,
+        // Somebody who stopped the task wants no new conversation.
+        Ok(_) | Err(Error::Interrupted { .. }) => return None,
+        Err(_) => {
+            let (accounts, environment) = (run.accounts, run.environment);
+            let stopped = stopped_by_account(conversation, run.agent, accounts, environment, talks);
+            return stopped.await;
+        }
+    };
+    if status.success() || asking?.is_heard() {
+        return None;
+    }
+    let (accounts, environment) = (run.accounts, run.environment);
+    resume::was_lost(
+        conversation,
+        run.agent,
+        accounts,
+        environment,
+        talks,
+        run.logs,
+        0,
+    )
+    .await
+}
+
+/// An agent that did not start had nothing to say.
+fn unheard(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+) -> Option<AgentUnheard> {
+    let asking = asking.filter(|asking| ended.is_ok() && !asking.is_heard())?;
+    Some(AgentUnheard {
+        agent: run.agent.kind?.title().to_owned(),
+        advice: asking.if_unheard.clone(),
+    })
+}
+
+/// Only for a kind whose hook often cannot tell. If an agent of another kind was not heard, that
+/// alone says that it did not begin, see [`unheard`].
+fn did_nothing(run: &AgentRun<'_>, trigger: Trigger) -> Option<Unused> {
+    let hook = run.agent.kind?.hook()?;
+    let shows_nothing = trigger != Trigger::AgentSucceeded && is_in_doubt(run.logs);
+    (hook.is_often_silent && shows_nothing).then_some(Unused::DidNothing)
+}
+
+/// `None` if it is not sure that the agent stopped at a limit.
+async fn reached_limit(
+    run: &AgentRun<'_>,
+    asking: Option<&Asking<'_>>,
+    ended: &Result<Ended, Error>,
+) -> Option<ReachedLimit> {
+    let Ok(End::Exited(status)) = &ended.as_ref().ok()?.end else {
+        return None;
+    };
+    if status.success() {
+        return None;
+    }
+    let read = at_limit::in_record(run, asking).await;
+    read.unwrap_or_else(|error| {
+        tracing::warn!(task = %run.task.id, %error, "could not look for a limit");
+        None
+    })
+}
+
+fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
+    let path = task_log::agent_stdout(run.logs);
+    note::read(&path, prompt.unwrap_or_default(), run.agent.kind).unwrap_or_else(|error| {
+        tracing::error!(path = %path.display(), %error, "could not look for a note");
+        None
+    })
+}
+
+/// `waited` says how long an agent that timed out ran.
+fn outcome(
+    ended: Result<Ended, Error>,
+    limit: Option<ReachedLimit>,
+    waited: &str,
+) -> (Trigger, String) {
+    match ended {
+        Ok(ended) => judge(ended, limit, waited),
+        Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
+        Err(error) => (Trigger::AgentFailed, describe(&error)),
+    }
+}
+
+/// A failure is only what the agent itself did, so that another run of it may do better. While a
+/// process of it is left, no other run may start.
+fn failure(ended: &Result<Ended, Error>, limit: Option<ReachedLimit>) -> Option<Failure> {
+    let ended = ended.as_ref().ok()?;
+    if ended.daemon_stopping || limit.is_some() || ended.stopped.is_err() {
+        return None;
+    }
+    match &ended.end {
+        Ok(End::Exited(status)) if !status.success() => Some(Failure::Agent),
+        Ok(End::TimedOut) => Some(Failure::Timeout),
+        _ => None,
+    }
+}
+
+/// Why the agent stopped, as far as nook can go on by itself after it.
+#[derive(Debug, Clone, Copy, Default)]
+struct Cause {
+    failure: Option<Failure>,
+    limit: Option<ReachedLimit>,
+    /// Whether nook may resume the task once the `limit` is over.
+    waits: bool,
+    /// Also if that could not be recorded.
+    has_run: bool,
+}
+
+impl Cause {
+    /// While a process of the agent is left, no other run may start. If the daemon stops, nobody
+    /// knows yet whether one is left. The task waits for the limit all the same, because nook
+    /// [looks for them](crate::run::recovery::ensure_over) before it starts an agent.
+    fn of(ended: &Result<Ended, Error>, limit: Option<ReachedLimit>) -> Self {
+        let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
+        Self {
+            failure: failure(ended, limit),
+            limit,
+            waits: limit.is_some() && is_over,
+            has_run: ended.is_ok(),
+        }
+    }
+}
+
+/// `unused` says why nothing came of what the agent was told.
+fn finish(
+    store: &mut EventStore,
+    id: TaskId,
+    trigger: Trigger,
+    reason: String,
+    cause: Cause,
+    unused: Option<Unused>,
+) -> Result<Task, Error> {
+    tracing::info!(task = %id, %trigger, reason, "the agent ended");
+    let change = end(trigger, reason, cause)?.with_unused(unused);
+    let change = store.end_of_start(id, change, cause.has_run)?;
+    store.change_state(id, change)
+}
+
+fn end(trigger: Trigger, reason: String, cause: Cause) -> Result<StateChanged, Error> {
+    let change = StateChanged::new(TaskState::Running, trigger, reason)?;
+    let change = change.with_usage_limit(cause.limit);
+    Ok(change
+        .with_failure(cause.failure)
+        .waiting_for_limit(cause.waits))
+}
+
+/// An agent without a kind gets an account too if its command is known, or it would use the login
+/// that the user has just switched away from.
+///
+/// The first value is to be recorded also if the agent cannot have the account.
+async fn take_account(
+    supervisor: &Supervisor,
+    run: &AgentRun<'_>,
+    cancel: impl Future<Output = ()>,
+) -> (Option<AccountTaken>, Result<Option<InUse>, Error>) {
+    let kind = run.agent.probable_kind();
+    let Some(kind) = kind.filter(|kind| kind.login().is_some()) else {
+        return (None, Ok(None));
+    };
+    let wanted = run.conversation.map_or(Wanted::Chosen, Wanted::Of);
+    let account = tokio::select! {
+        // An account that need not be waited for wins.
+        biased;
+        account = run.accounts.begin(kind, wanted, run.environment) => account,
+        () = cancel => Err(Error::Interrupted { step: STEP.to_owned() }),
+        () = supervisor.stopping() => Err(Error::daemon_stopping()),
+    };
+    let used = match &account {
+        Ok(account) => Some(account.used.clone()),
+        // The run then says which account it needed, if known.
+        Err(_) => run.accounts.needed(kind, wanted).map(Some),
+    };
+    let taken = used.map(|account| AccountTaken { account });
+    (taken, account.map(Some))
+}
+
+async fn to_start<'h, 'a>(
+    store: &mut EventStore,
+    run: &AgentRun<'a>,
+    given: Given<'_>,
+    host: Option<&'h mut Host>,
+) -> Result<ToStart<'h, 'a>, Error> {
+    let Given {
+        args,
+        prompt,
+        account,
+        guard,
+    } = given;
+    let new = operation::new_uuid()
+        .map_err(|error| Error::failed("could not make an ID for the conversation", error))?;
+    let environment = match &account {
+        Some(account) => run.environment.with_overrides(&account.variables),
+        None => run.environment.clone(),
+    };
+    let conversation = match run.conversation {
+        Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
+        None => nook_agent::Conversation::New(&new),
+    };
+    let mut start = match run.agent.kind {
+        Some(kind) => {
+            kind.start(&StartContext {
+                args,
+                sandbox: run.agent.sandbox.as_ref(),
+                environment: environment.variables(),
+                of_user: account.as_ref().and_then(InUse::of_user),
+                temporary: environment.temporary().map(|dir| Temporary {
+                    dir,
+                    mark: task_dir::MARK,
+                }),
+                worktree: &run.task.worktree,
+                files: &task_log::agent_files(run.logs),
+                nook: run.hooks.program()?,
+                conversation,
+            })
+        }
+        .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
+        None => Start::unchanged(args),
+    };
+    let mut asking = if let Some(guard) = guard {
+        let (refs, watch) = (run.refs.clone(), run.watch.clone());
+        let asking = { run.hooks }.begin(run.project, run.task, run.logs, guard, refs, watch)?;
+        Some(asking)
+    } else {
+        None
+    };
+    if let Some(asking) = &mut asking {
+        start.env.extend(asking.variables());
+        asking.if_unheard = start.if_unheard.take();
+        asking.printed = start.printed.take();
+        if let Some(conversation) = run.conversation {
+            asking.mark = resume::mark(conversation).await;
+        }
+    }
+    if let Some(session) = start.session.take() {
+        let known = SessionReported {
+            session,
+            transcript: { run.conversation }.and_then(|it| it.transcript.clone()),
+        };
+        store.record_session(run.task.id, known.clone())?;
+        if let Some(asking) = &asking {
+            asking.starts_in(known);
+        }
+    }
+    let added = AgentExtended::of(&start, run.agent.sandbox.clone());
+    if !added.is_empty() {
+        store.record_agent_extended(run.task.id, added)?;
+    }
+    if !start.files.is_empty() {
+        task_log::write_agent_files(run.logs, &start.files)?;
+    }
+    let mut command = Command::new(&run.agent.command);
+    command.args(
+        start
+            .args
+            .into_iter()
+            .filter_map(|arg| match (arg, prompt.as_deref()) {
+                (Arg::Nook(arg), _) => Some(arg),
+                (Arg::User(arg), Some(prompt)) => Some(arg.replace(PROMPT, prompt)),
+                (Arg::User(arg), None) => (!arg.contains(PROMPT)).then_some(arg),
+            }),
+    );
+    let environment = environment.with_overrides(&start.env);
+    let mut command = run
+        .surroundings(&environment)
+        .apply(command, "agent", host)?;
+    command.agent = Some(Role::Task);
+    command.account = account;
+    Ok(ToStart {
+        command,
+        asking,
+        prompt,
+    })
+}
+
+/// A network disk that is gone may never answer.
+const LOOK_LIMIT: Duration = Duration::from_secs(60);
+
+/// `home` is that of the account.
+async fn guard(
+    rules: Rules,
+    run: &AgentRun<'_>,
+    talks: bool,
+    home: Option<Home>,
+    limit: Duration,
+) -> Result<Guard, Error> {
+    let nook = run.hooks.dir().to_owned();
+    let (worktree, environment) = (run.task.worktree.clone(), run.environment.clone());
+    let made = spawn_blocking(move || {
+        let mut guard = Guard::new(rules, &nook, &worktree, &environment, talks)?;
+        if let Some(home) = home {
+            guard.open(&home);
+        }
+        Ok(guard)
+    });
+    match timeout(limit, made).await {
+        Ok(made) => made.expect("asking Git does not panic"),
+        Err(_) => Err(Error::other(format!(
+            "it took longer than {limit:?} to look at the settings of Git and at the directories \
+             that the agent must not change; is one of them on a disk that does not answer?"
+        ))),
+    }
+}
+
+fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, String) {
+    let (trigger, reason) = match ended.end {
+        // It can exit with code 0 because the daemon told it to end.
+        Ok(End::Exited(status)) if status.success() && ended.daemon_stopping => (
+            Trigger::AgentFailed,
+            "the daemon stopped while the agent ran".to_owned(),
+        ),
+        // The board says when the limit ends.
+        Ok(End::Exited(_)) if limit.is_some() => (Trigger::AgentFailed, "usage limit".to_owned()),
+        // Nobody else stops an agent whose limit is known, see `at_limit`. The next run reads this.
+        Ok(End::Interrupted) if limit.is_some() => (
+            Trigger::AgentFailed,
+            "usage limit; nook stopped the agent and what it still ran".to_owned(),
+        ),
+        Ok(End::Exited(status)) => (
+            if status.success() {
+                Trigger::AgentSucceeded
+            } else {
+                Trigger::AgentFailed
+            },
+            format!("the agent {}", describe_exit(status)),
+        ),
+        Ok(End::Interrupted) => (
+            Trigger::Interrupted,
+            "the agent was interrupted by the user".to_owned(),
+        ),
+        Ok(End::Finished) => (
+            Trigger::AgentSucceeded,
+            "the user finished the conversation".to_owned(),
+        ),
+        Ok(End::TimedOut) => (
+            Trigger::AgentTimedOut,
+            format!("the agent timed out after {waited}"),
+        ),
+        Err(error) => (Trigger::AgentFailed, describe(&error)),
+    };
+    match ended.stopped {
+        Ok(()) => (trigger, reason),
+        Err(error) => {
+            // A surviving process could still change what the checks verify.
+            let trigger = match trigger {
+                Trigger::AgentSucceeded => Trigger::AgentFailed,
+                other => other,
+            };
+            (trigger, format!("{reason}; {}", describe(&error)))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

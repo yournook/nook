@@ -29,27 +29,27 @@ b click: form None
   wheel: 
 c click: asks for ["Issues"]; cursor (10, 5); row 1 Needs you 6 [Needs you]; row 2 ╭─ New task ─────────────────────────────────────── ✕ ─╮m [╭─ New task ─────────────────────────────────────── ✕ ─╮]
   wheel: 
-d click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent claude │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
+d click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent claude │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
   wheel: 
-e click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent codex │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  codex │]
-f click: cursor (0, 0); row 13 Q│ agent      claude   codex   tests                    │ [Q│agent tests │]; row 21 │  enter start   esc cancel   ← → another agent  tab … │ [│ enter start esc│]
-  wheel: row 13 Q│ agent      claude   codex   tests                    │ [Q│ claude  tests │]
-g click: cursor (0, 0); row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]; row 21 │  enter start   esc cancel   space changes it  tab n… │ [│ enter start esc│]
+e click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent codex │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
+  wheel: row 13 Q│ Agent      claude   codex   tests                    │ [Q│ claude  codex │]
+f click: cursor (0, 0); row 13 Q│ Agent      claude   codex   tests                    │ [Q│Agent tests │]; row 21 │  enter Start   esc Cancel   ← → Another agent  tab … │ [│ enter Start esc│]
+  wheel: row 13 Q│ Agent      claude   codex   tests                    │ [Q│ claude  tests │]
+g click: cursor (0, 0); row 14 │ [x] Talk with the agent instead of letting it work … │m [│[x] Talk with the agent instead of letting it work …│]; row 21 │  enter Start   esc Cancel   space Changes it  tab N… │ [│ enter Start esc│]
   wheel: 
-h click: cursor (15, 15); row 15 R│ branch     nook/<id>, unless you name one            │ [R│branch│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+h click: cursor (15, 15); row 15 R│ Branch     nook/<id>, unless you name one            │ [R│Branch│]; row 21 │  enter Start   esc Cancel   tab Next                 │ [│ enter Start esc│]
   wheel: 
-i click: cursor (15, 16); row 16 │ scope      any file, or patterns: src/** docs/*.md   │h [│scope│]; row 21 │  enter start   esc cancel   tab next                 │ [│ enter start esc│]
+i click: cursor (15, 16); row 16 │ Scope      Any file, or patterns: src/** docs/*.md   │h [│Scope│]; row 21 │  enter Start   esc Cancel   tab Next                 │ [│ enter Start esc│]
   wheel: 
-j click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority normal │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
+j click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority normal │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
   wheel: 
-k click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority low │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
-  wheel: row 17 │ priority   low   normal   urgent                     │d [│ low  normal │]
-l click: cursor (0, 0); row 17 │ priority   low   normal   urgent                     │d [│priority urgent │]; row 21 │  enter start   esc cancel   ← → another one  tab ne… │ [│ enter start esc│]
-  wheel: row 17 │ priority   low   normal   urgent                     │d [│ normal  urgent │]
+k click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority low │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
+  wheel: row 17 │ Priority   low   normal   urgent                     │d [│ low  normal │]
+l click: cursor (0, 0); row 17 │ Priority   low   normal   urgent                     │d [│Priority urgent │]; row 21 │  enter Start   esc Cancel   ← → Another one  tab Ne… │ [│ enter Start esc│]
+  wheel: row 17 │ Priority   low   normal   urgent                     │d [│ normal  urgent │]
 m click: cursor (10, 3); row 1 Needs you 6 [Needs you]; row 2 ╭─ The new task starts after ────────────────────── ✕ ─╮m [╭─ The new task starts after ────────────────────── ✕ ─╮]
   wheel: 
 n click: asks for ["Do"]; cursor (0, 0); row 21 │ Asking the daemon…                                   │ [│Asking the daemon…│]
   wheel: 
 o click: form None
-  wheel: row 21 │  enter start   esc cancel   ctrl+j new line  tab ne… │ [│ enter start esccancel│]
+  wheel: row 21 │  enter Start   esc Cancel   ctrl+j New line  tab Ne… │ [│ enter Start escCancel│]

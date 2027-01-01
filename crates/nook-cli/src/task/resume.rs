@@ -1,12 +1,11 @@
-//! `nook task resume`: the agent of a task goes on in the conversation that it had.
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::Request;
+use nook_protocol::dependency;
+
+use crate::Here;
 
 use clap::Args;
 use clap::builder::NonEmptyStringValueParser;
-use nook_core::dependency;
-use nook_core::protocol::Request;
-use nook_core::task::{TaskId, TaskState};
-
-use crate::Here;
 
 /// Let the agent of a task go on where it stopped, in the same conversation.
 ///
@@ -16,7 +15,7 @@ use crate::Here;
 /// after both every check runs again.
 ///
 /// A task that failed, ended in an error, needs review, passed, or was dropped can be resumed.
-/// This works with Claude Code, and with Codex if Nook knows the conversation. It is refused,
+/// This works with Claude Code, and with Codex if nook knows the conversation. It is refused,
 /// and nothing changes, if the agent cannot go on. The error says why, and `nook status` says it
 /// before. With `--or-retry`, the task is then retried instead.
 ///
@@ -44,7 +43,6 @@ pub struct ResumeArgs {
     or_retry: bool,
 }
 
-/// Resumes the task, or retries it if the user wants that, and says where it is now.
 pub fn resume(here: &mut Here, args: ResumeArgs) -> anyhow::Result<()> {
     let id = args.task_id;
     let task = here.connection.request_task(&Request::ResumeTask {
@@ -55,7 +53,7 @@ pub fn resume(here: &mut Here, args: ResumeArgs) -> anyhow::Result<()> {
     })?;
     let is_resumed = if args.or_retry {
         // The daemon has taken it, so it is no failure if it cannot be asked now.
-        let runs = here.details(id).ok().map(|details| details.agent_runs);
+        let runs = here.recorded(id).ok().map(|details| details.agent_runs);
         runs.and_then(|runs| Some(runs.last()?.resumed))
     } else {
         Some(true)

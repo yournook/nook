@@ -1,5 +1,3 @@
-//! `nook account`: manage the accounts of the agents.
-
 use std::fmt::Write as _;
 use std::io;
 
@@ -7,9 +5,11 @@ use anyhow::{Context, anyhow};
 use clap::{Args, Subcommand};
 use nook_client::Address;
 use nook_client::text::one_line;
-use nook_core::account::{AccountKey, AccountList, AccountName, AccountReport, Override, Script};
-use nook_core::config::Kind;
-use nook_core::protocol::Request;
+use nook_core::records::config::Kind;
+use nook_core::run::account::{
+    AccountKey, AccountList, AccountName, AccountReport, Override, Script,
+};
+use nook_core::service::protocol::Request;
 use serde::Serialize;
 
 use crate::status::{JSON_VERSION, table};
@@ -19,7 +19,7 @@ use crate::{host, session, terminal};
 pub enum AccountCommand {
     /// List the accounts, with a * at those that new agents use.
     ///
-    /// The account `default` is the login that the agent has without Nook.
+    /// The account `default` is the login that the agent has without nook.
     List {
         /// Print JSON, in the shape that docs/status-json/accounts.md describes.
         #[arg(long)]
@@ -157,13 +157,11 @@ impl Which {
     }
 }
 
-/// How a sentence names `account`.
 fn titled(account: &AccountReport) -> String {
     let title = account.key.kind.title();
     format!("the account \"{}\" of {title}", account.name)
 }
 
-/// Asks whether to remove `account`.
 fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<bool> {
     terminal::print(&removal(account, without_sign_out))?;
     let mut answer = String::new();
@@ -171,18 +169,17 @@ fn agrees(account: &AccountReport, without_sign_out: bool) -> anyhow::Result<boo
     Ok(matches!(answer.trim().to_lowercase().as_str(), "y" | "yes"))
 }
 
-/// What removing `account` does, and the question whether to do it.
 fn removal(account: &AccountReport, without_sign_out: bool) -> String {
     let kind = account.key.kind;
     let signs_out = if kind.login().is_some_and(|login| login.sign_out.is_none()) {
-        "Nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
+        "nook deletes its logins and conversations, but cannot sign out, so the logins may stay \
          valid at the providers."
     } else if without_sign_out {
         "Its login may stay valid, because nobody signs out."
     } else if account.is_left_over {
-        "Its login may stay valid if Nook cannot sign out of it."
+        "Its login may stay valid if nook cannot sign out of it."
     } else {
-        "Nook signs out of it."
+        "nook signs out of it."
     };
     let is_chosen = if account.is_chosen {
         " New agents use \"default\" then."
@@ -243,7 +240,6 @@ fn listed(list: &AccountList) -> String {
     text + &doubted(Kind::all().flat_map(|kind| list.doubts(kind)))
 }
 
-/// What `--json` prints.
 #[derive(Debug, Serialize)]
 struct Output<'a> {
     version: u32,

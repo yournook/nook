@@ -1,5 +1,3 @@
-//! Rules that projects in several languages need.
-
 use crate::Rule;
 
 pub(crate) const MIGRATIONS: Rule = Rule {

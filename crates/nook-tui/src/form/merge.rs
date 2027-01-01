@@ -1,0 +1,163 @@
+use nook_client::text::one_line;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::{Request, Response};
+use nook_protocol::pull_request::{MergeMethod, MergePlan, reviews_said};
+use nook_protocol::task::{TaskId, TaskState};
+
+use super::{Form, Purpose};
+use crate::action::Action;
+use crate::app::{App, Bottom};
+use crate::form_view::chips;
+use crate::form_view::says::{MISSING_ROWS, Says};
+use crate::machine::ProjectKey;
+use crate::preview::Preview;
+use crate::text::{fit, sentence, wrap_words};
+use crate::theme::{Hue, Theme};
+use crate::ui::{Does, Ui};
+
+use ratatui::layout::Rect;
+use ratatui::style::Style;
+
+#[derive(Debug, Default)]
+#[cfg_attr(test, derive(Clone))]
+pub(crate) struct ForMerge {
+    pub(crate) plan: Preview<MergePlan>,
+    pub(crate) chosen: Option<MergeMethod>,
+}
+
+impl ForMerge {
+    pub(crate) fn methods(&self) -> &[MergeMethod] {
+        self.plan.plan().map_or(&[], |plan| &plan.methods)
+    }
+
+    pub(crate) fn at(&self) -> usize {
+        let mut methods = self.methods().iter();
+        let chosen = methods.position(|method| Some(*method) == self.chosen);
+        chosen.unwrap_or(0)
+    }
+
+    pub(super) fn turn(&mut self, forward: bool) {
+        let count = self.methods().len();
+        let by = if forward { 1 } else { count.saturating_sub(1) };
+        let next = (self.at() + by).checked_rem(count);
+        self.chosen = next.map(|at| self.methods()[at]);
+    }
+}
+
+impl App {
+    pub(super) fn said_of_queue(
+        &self,
+        project: &ProjectKey,
+        purpose: Purpose,
+        response: &Response,
+    ) -> Option<Bottom> {
+        let (Purpose::Act(Action::Merge, _), Response::Task(task)) = (purpose, response) else {
+            return None;
+        };
+        let status = self.told(project, task)?.pull_request_status?;
+        let goes_there = status.has_merge_queue() && task.state != TaskState::Merged;
+        goes_there.then(|| {
+            Bottom::Message(format!(
+                "Put the pull request of task {} into the merge queue. nook closes the task once \
+                 GitHub has merged it.",
+                task.id
+            ))
+        })
+    }
+}
+
+pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
+    let plan = form.merge.plan.seen();
+    let plan = plan.ok_or("GitHub has just answered. Look at it first.")?;
+    let method = plan.methods.get(form.merge.at()).copied();
+    if method.is_none() && !plan.target.into_queue {
+        return Err("The repository allows no merge.".to_owned());
+    }
+    Ok(Request::MergePullRequest {
+        project,
+        task,
+        target: plan.target.clone(),
+        method,
+    })
+}
+
+pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let mut says = Says {
+        title: format!("Merge the pull request of task {task}?"),
+        ..Says::default()
+    };
+    let plan = match &form.merge.plan.said {
+        None => {
+            says.before.push(("Asking GitHub…".to_owned(), dim));
+            return says;
+        }
+        Some(Err(why)) => {
+            let lines = wrap_words(why, room, MISSING_ROWS).into_iter();
+            says.before
+                .extend(lines.map(|line| (line, theme.bold(Hue::Red))));
+            says.before.push(("Nothing was merged.".to_owned(), dim));
+            return says;
+        }
+        Some(Ok(plan)) => plan,
+    };
+    let target = &plan.target;
+    says.title = if target.into_queue {
+        format!("Put pull request #{} into the merge queue?", target.number)
+    } else {
+        format!("Merge pull request #{}?", target.number)
+    };
+    let mut line = |line: &str, style: Style| says.before.push((fit(line, room), style));
+    line(&one_line(&plan.title), theme.bold(Hue::Text));
+    line("", text);
+    let commit = target.commit.get(..12).unwrap_or(&target.commit);
+    let queue = if target.into_queue {
+        "the merge queue of "
+    } else {
+        ""
+    };
+    line(
+        &format!("Into    {queue}{} of {}", target.base, target.repository),
+        text,
+    );
+    line(&format!("Commit  {commit}"), text);
+    line(&format!("Checks  {}", plan.checks_said()), text);
+    let reviews = sentence(&one_line(&reviews_said(&plan.reviews)));
+    line(&format!("Review  {reviews}"), text);
+    if let [only] = plan.methods[..] {
+        line(&format!("How     {}", method_name(only)), text);
+    }
+    line("", text);
+    if target.into_queue {
+        line("GitHub merges it once it has passed there, as the", text);
+        line("settings of the queue say.", text);
+    }
+    line("A merge cannot be undone.", theme.bold(Hue::Text));
+    line(
+        &format!("nook then closes task {task}. It removes the worktree"),
+        text,
+    );
+    line("and deletes the branch here. The logs are kept.", text);
+    if plan.methods.len() > 1 {
+        line("", text);
+    }
+    says
+}
+
+fn method_name(method: MergeMethod) -> &'static str {
+    match method {
+        MergeMethod::Merge => "merge commit",
+        MergeMethod::Squash => "squash",
+        MergeMethod::Rebase => "rebase",
+    }
+}
+
+pub(crate) fn methods(form: &Form, ui: &mut Ui<'_>, area: Rect) {
+    let methods = form.merge.methods();
+    let names: Vec<&str> = methods.iter().map(|&method| method_name(method)).collect();
+    let does = |at: usize| Does::Method(methods[at]);
+    chips(ui, area, &names, Some(form.merge.at()), does);
+}
+
+#[cfg(test)]
+mod tests;

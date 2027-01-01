@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::{fmt, io};
 
-use nook_core::protocol::Response;
+use nook_protocol::protocol::Response;
 
 /// The error for a response that is not the answer to the request.
 #[must_use]
@@ -11,14 +11,13 @@ pub fn unexpected(response: Response) -> anyhow::Error {
     Refusal::from(response).into()
 }
 
-/// What the daemon said instead of the answer to a request.
 #[derive(Debug)]
 pub struct Refusal(String);
 
 impl Refusal {
-    /// Whether the daemon has answered, and `error` is about that. Then another connection
-    /// does not help, unlike after a lost one. That also holds for an answer that cannot be
-    /// understood, which a daemon of another version gives.
+    /// Whether the daemon has answered, and `error` is about that. Then another connection does not
+    /// help. That also holds for an answer that cannot be understood, which a daemon of another
+    /// version gives.
     #[must_use]
     pub fn is_reason_of(error: &anyhow::Error) -> bool {
         error.chain().any(|cause| {

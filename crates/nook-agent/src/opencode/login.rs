@@ -1,5 +1,4 @@
-//! How `OpenCode` 2 keeps several logins apart. Section 4.10 of `docs/agent-behavior.md` says what
-//! is known about that, and what nobody has tried.
+//! How `OpenCode` 2 keeps several logins apart, see section 4.10 of `docs/agent-behavior.md`.
 
 use crate::{DataDir, Login};
 
@@ -39,7 +38,7 @@ pub(super) fn check_args(args: &[String]) -> Result<(), String> {
     }
     Err(format!(
         "`{STANDALONE}` is missing in its args: without it, a server in the background can run its \
-         tools, where Nook can neither refuse nor stop them, and with another login. Add \
+         tools, where nook can neither refuse nor stop them, and with another login. Add \
          \"{STANDALONE}\" to its args and its interactive_args"
     ))
 }

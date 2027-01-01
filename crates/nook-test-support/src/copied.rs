@@ -1,5 +1,5 @@
-//! Homes that many tests begin with. One test of a binary fills a home, and the others get a
-//! copy of its files, see `shared.rs` for where they are kept.
+//! One test of a binary fills a home, and the others get a copy of its files, see `shared.rs` for
+//! where they are kept.
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, Permissions};
@@ -13,8 +13,8 @@ use crate::git::git;
 use crate::home::TempHome;
 use crate::shared::once;
 
-/// How a `.git` is called while it is kept. It is below `target/`, and Nook does not remove build
-/// output with a repository in it.
+/// A `.git` kept below `target/` has another name, because Nook does not remove build output with a
+/// repository in it.
 const GIT: (&str, &str) = (".git", "kept.git");
 
 /// How the file of a database of `SQLite` begins.
@@ -23,9 +23,7 @@ const DATABASE: &[u8] = b"SQLite format 3\0";
 /// The home that a [copy](TempHome::copy_of) was made from.
 #[derive(Debug)]
 pub struct Original {
-    /// Where it was.
     pub path: PathBuf,
-    /// How long ago it was filled.
     pub age: Duration,
 }
 
@@ -34,22 +32,18 @@ impl TempHome {
     /// of this binary did so before with the same `begins`, which has to name everything that the
     /// files depend on.
     ///
-    /// The path of the original is replaced by that of the copy in the contents of files and in
-    /// the targets of links, and every file is as new as the copy. Git has looked at the files of
-    /// each repository since then. The caller has to do the rest:
+    /// The path of the original is replaced by that of the copy in the contents of files and in the
+    /// targets of links. The caller has to do the rest:
     ///
-    /// - A database of `SQLite` is copied as it is, because a page can end within the path.
-    ///   Nothing may have it open when `fill` returns.
+    /// - A database of `SQLite` is copied as it is, because a page can end within the path. Nothing
+    ///   may have it open when `fill` returns.
     /// - Git compresses its objects, so the path must not be in a commit.
     /// - Nothing may run in the home when `fill` returns. Git itself starts a process there after a
-    ///   commit, a fetch, or a push, but not in the repositories that this crate makes, nor if
-    ///   [`git`] runs the command. Turn it off in a clone or a submodule where others do that.
+    ///   commit, a fetch, or a push, but not if [`git`] runs the command. Turn it off in a clone or
+    ///   a submodule where others do that.
     ///
-    /// # Panics
-    ///
-    /// Panics if a file cannot be copied, or is neither a file, a directory, nor a link, and if an
-    /// index in the home is out of date. If that is right for a home, `fill` has to refresh the
-    /// index, and to say there why that is no fault of Nook.
+    /// If an index is out of date for a good reason, `fill` has to refresh it, and to say there why
+    /// that is no fault of Nook.
     #[track_caller]
     pub fn copy_of(begins: &[&str], fill: impl FnOnce() -> Self) -> (Self, Original) {
         let mut hasher = DefaultHasher::new();
@@ -101,8 +95,7 @@ fn since_1970() -> Duration {
     now.expect("it is after 1970")
 }
 
-/// Copies what is in `from` to `to`, with the `name` of each entry and the `text` of each file and
-/// each link. The files are written and not cloned, so that they are new.
+/// The files are written and not cloned, so that they are new.
 #[track_caller]
 fn copy(
     from: &Path,
@@ -138,7 +131,6 @@ fn copy(
     }
 }
 
-/// Calls `act` with the directory of each repository, worktree, and submodule in `dir`.
 #[track_caller]
 fn for_each_checkout(dir: &Path, act: &dyn Fn(&Path)) {
     for entry in fs::read_dir(dir).expect("the directory should be read") {
@@ -157,15 +149,13 @@ fn for_each_checkout(dir: &Path, act: &dyn Fn(&Path)) {
     }
 }
 
-/// Lets Git look again at the files of the checkout `dir`, because its index has the inodes of the
-/// original. What differs from the index stays a change.
+/// The index has the inodes of the original. What differs from the index stays a change.
 fn refresh(dir: &Path) {
     git(dir, &["update-index", "-q", "--refresh"]);
 }
 
-/// Checks that Git takes no file of the checkout `dir` for changed that is not. Every copy is
-/// [refreshed](refresh), so no test that begins with one could notice that Nook left an index out
-/// of date. A submodule is a checkout of its own.
+/// Every copy is [refreshed](refresh), so no test that begins with one could notice that Nook left
+/// an index out of date. A submodule is a checkout of its own.
 #[track_caller]
 fn assert_index_is_new(dir: &Path) {
     let args = ["diff-files", "--name-only", "--ignore-submodules=all"];
@@ -180,7 +170,6 @@ fn assert_index_is_new(dir: &Path) {
     );
 }
 
-/// `text` with `to` in every place of `from`.
 fn replace(text: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     let mut rest = text;
     let mut replaced = Vec::new();

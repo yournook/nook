@@ -1,5 +1,3 @@
-//! The text of a new `nook.toml`.
-
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -37,20 +35,16 @@ const MAX_PARALLEL: &str = "# max_parallel = 3";
 const ENV: &str = r#"# [env]
 # RUST_BACKTRACE = "1""#;
 
-/// A `nook.toml` that is not written yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Draft {
-    /// The whole content.
     pub text: String,
-    /// Whether it has a gate. Without one, a person has to look at every task.
+    /// Without a gate, a person has to look at every task.
     pub has_gate: bool,
-    /// The files that each worktree gets a copy of. They often have secrets, which the agent
-    /// can then read.
+    /// These files often have secrets, which the agent can then read.
     pub copied: Vec<String>,
 }
 
 impl Draft {
-    /// Says which files each worktree gets a copy of, or nothing if there are none.
     #[must_use]
     pub fn copies(&self) -> Option<String> {
         let files = self.copied.join(", ");
@@ -63,22 +57,17 @@ impl Draft {
     }
 }
 
-/// What an agent needs so that it can run the gates of a project itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Needs {
-    /// How the commands start, which can have any further arguments.
     pub commands: Vec<&'static str>,
-    /// The directories outside of the worktree that they write to.
+    /// These directories are outside of the worktree.
     pub write: Vec<&'static str>,
     /// Whether they need a server on this machine.
     pub localhost: bool,
 }
 
-/// The `nook.toml` for the project with the top directory `dir`, which is of all the kinds
-/// `presets`. It has only what applies to that project.
-///
-/// `is_tracked` tells whether Git has a file. `agent` gives the text of an `[[agent]]` that has
-/// what it needs.
+/// The file has only what applies to the project in `dir`. `is_tracked` tells whether Git has a
+/// file. `agent` gives the text of an `[[agent]]` that has what it needs.
 #[must_use]
 pub fn draft(
     dir: &Path,
@@ -168,7 +157,6 @@ pub fn draft(
     }
 }
 
-/// The lines for `max_parallel` and for `[env]`.
 fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
     let mut alone = Vec::new();
     let mut env = Vec::new();
@@ -200,13 +188,11 @@ fn parallel(dir: &Path, presets: &[&'static Preset]) -> (String, String) {
     (max_parallel, env)
 }
 
-/// The lines of `[env]` that set `pairs`.
 fn assignments(pairs: &[(&str, &str)]) -> impl Iterator<Item = String> {
     let pairs = pairs.iter();
     pairs.map(|(name, value)| format!("{name} = {value:?}"))
 }
 
-/// The gates that apply, each with a name that no other one has.
 fn gates(dir: &Path, presets: &[&'static Preset]) -> Vec<(String, &'static Gate)> {
     let gates = presets.iter().flat_map(|preset| {
         let gates = preset.gates.iter().filter(|gate| (gate.applies)(dir));
@@ -233,7 +219,6 @@ fn gate((name, gate): &(String, &Gate)) -> String {
     )
 }
 
-/// The value for `command`. One of several lines is written as it is, so that it can be read.
 fn command(command: &str) -> String {
     if command.contains('\n') {
         format!("'''\n{command}'''")
@@ -246,7 +231,6 @@ fn rule(table: &str, paths: &[&str], reason: &str) -> String {
     format!("[[{table}]]\npaths = {paths:?}\nreason = {reason:?}")
 }
 
-/// `parts` with an empty line between them, or `example` if there is none.
 fn or_example<T: Into<String>>(parts: impl IntoIterator<Item = T>, example: &str) -> String {
     let parts: Vec<String> = parts.into_iter().map(Into::into).collect();
     if parts.is_empty() {
@@ -262,7 +246,6 @@ fn commented(text: &str) -> String {
     lines.join("\n")
 }
 
-/// `items` in their order, each only once.
 fn distinct<T: PartialEq>(items: impl Iterator<Item = T>) -> Vec<T> {
     let mut distinct = Vec::new();
     for item in items {

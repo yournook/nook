@@ -1,0 +1,45 @@
+use std::fs::{self, DirBuilder, File, OpenOptions};
+use std::io::{self, Write as _};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// A directory that exists keeps its mode.
+pub(crate) fn create_dir(dir: &Path) -> io::Result<()> {
+    DirBuilder::new().recursive(true).mode(0o700).create(dir)
+}
+
+pub(crate) fn create_parent(path: &Path) -> io::Result<()> {
+    path.parent().map_or(Ok(()), create_dir)
+}
+
+/// A file that exists keeps its mode.
+pub(crate) fn file() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.create(true).mode(0o600);
+    options
+}
+
+/// Writes through another file and a rename, so whoever reads `path`, also after a crash, finds all
+/// of the old or all of the new contents.
+pub(crate) fn replace(path: &Path, contents: &[u8]) -> io::Result<()> {
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    let partial = path.with_added_extension(format!("{write}.partial"));
+    let mut file = file().write(true).truncate(true).open(&partial)?;
+    let written = { file.write_all(contents) }
+        .and_then(|()| file.sync_all())
+        .and_then(|()| fs::rename(&partial, path));
+    if let Err(error) = written {
+        // On a full disk, each attempt would leave another file.
+        let _ = fs::remove_file(&partial);
+        return Err(error);
+    }
+    // Without this, a crash could undo the rename.
+    path.parent()
+        .map_or(Ok(()), |dir| File::open(dir)?.sync_all())
+}
+
+#[cfg(test)]
+mod tests;

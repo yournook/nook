@@ -21,6 +21,7 @@ jiff = { workspace = true, features = ["serde"] }
 nix.workspace = true
 nook-agent.workspace = true
 nook-presets.workspace = true
+nook-protocol.workspace = true
 nook-shell.workspace = true
 nook-test-reader.workspace = true
 proc-macro2.workspace = true
@@ -31,15 +32,13 @@ serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 strum.workspace = true
-tempfile.workspace = true
-thiserror.workspace = true
 tokio.workspace = true
 toml.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-unicode-normalization.workspace = true
 
 [dev-dependencies]
+nook-protocol = { workspace = true, features = ["samples"] }
 nook-test-support.workspace = true
 proptest.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -1,7 +1,7 @@
 [[agent]]
 name = "codex"
-# Which agent this is, so that Nook can refuse what is forbidden before it happens. Any
-# other agent works without this key. Codex runs the hook that Nook needs for this only
+# Which agent this is, so that nook can refuse what is forbidden before it happens. Any
+# other agent works without this key. Codex runs the hook that nook needs for this only
 # once you trust it. Until then, every task needs a review, which says what to do.
 kind = "codex"
 command = "codex"
@@ -10,7 +10,7 @@ command = "codex"
 # reach only the hosts named here, such as "crates.io". A host is open for everything:
 # with "github.com", a script can push. So install dependencies with `setup` below,
 # which runs before the agent and outside of the sandbox. The gates run outside of it
-# too, with whatever code the agent wrote. For Codex, Nook cannot open the servers on
+# too, with whatever code the agent wrote. For Codex, nook cannot open the servers on
 # this machine. A test that needs a database or starts a server fails when the agent
 # runs it, and still works as a gate.
 sandbox = true
@@ -31,5 +31,5 @@ interactive_args = ["--sandbox", "workspace-write", "--", "{prompt}"]
 timeout = "1h"
 # A text around {task}, which stands for what you wrote. The whole text replaces
 # {prompt} in the arguments. Without this key, it is only what you wrote. After it,
-# Nook tells an agent that you do not talk to how to leave a note for you.
+# nook tells an agent that you do not talk to how to leave a note for you.
 # prompt = "{task} Add a test for every change in behavior."

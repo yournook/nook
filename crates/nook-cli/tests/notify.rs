@@ -1,8 +1,7 @@
-//! Tests of what the terminal UI sends to the terminal when a task needs the user, on
-//! a pseudo-terminal, against a real daemon and fake agents.
+//! Tests of what the terminal UI sends to the terminal when a task needs the user.
 //!
-//! That nothing is sent for something is shown by a later task that is told about: what
-//! was sent until then is compared as a whole.
+//! That nothing is sent for something is shown by a later task that is told about: what was sent
+//! until then is compared as a whole.
 
 mod common;
 
@@ -14,8 +13,7 @@ use nook_test_support::{
     FakeAgent, Step, TempHome, Terminal, TerminalOptions, TestRepo, git, stderr_of, wait_until,
 };
 
-/// The registered projects `app`, whose board is shown, and `other`. Each has an agent
-/// for every way in which a task can end.
+/// The board of `app` is shown. Each project has an agent for every way in which a task can end.
 struct Fixture {
     home: TempHome,
     app: PathBuf,
@@ -74,12 +72,10 @@ impl Fixture {
         assert!(output.status.success(), "{}", stderr_of(&output));
     }
 
-    /// Runs a task with `agent` to its end, whatever that is.
     fn run(&self, repo: &Path, agent: &str) {
         self.output(repo, &["run", "fix it", "--agent", agent, "--wait"]);
     }
 
-    /// The board of `app`, once it follows both projects.
     fn board(&self, options: &TerminalOptions) -> Terminal {
         let mut command = self.home.command(env!("CARGO_BIN_EXE_nook"));
         command.current_dir(&self.app);
@@ -88,7 +84,6 @@ impl Fixture {
         terminal
     }
 
-    /// Runs a task in each project that passes, and waits until the list counts them.
     fn wait_until_both_are_followed(&self, terminal: &Terminal) {
         let ready = |screen: &str| screen.matches('✓').count();
         let before = ready(&terminal.screen_text());
@@ -133,7 +128,6 @@ fn wait_until_sent(terminal: &Terminal, expected: &str) {
     assert_eq!(sent(terminal), expected);
 }
 
-/// The bytes for task `id` of `other`, which ended with `state` for `reason`.
 fn about(id: u64, state: &str, reason: &str) -> String {
     format!("\x1b]9;nook: other · task {id} {state} · fix it · {reason}\x1b\\\x07")
 }
@@ -148,7 +142,7 @@ fn a_task_of_a_project_that_is_not_shown_is_told_once_when_it_needs_the_user() {
     let mut expected = String::new();
     let base = git(&fixture.other, &["rev-parse", "HEAD"]);
     let nothing_changed = format!(
-        "every check passed, but nothing changed compared to the base commit {}",
+        "nothing changed compared to the base commit {}",
         base.trim()
     );
 
@@ -192,37 +186,18 @@ fn a_task_that_the_user_stops_or_rejects_is_not_told() {
 }
 
 #[test]
-fn tasks_that_waited_before_the_ui_or_the_daemon_started_are_not_told() {
-    let fixture = Fixture::new();
-    let _stop = fixture.daemon();
-    fixture.run(&fixture.other, "changes-nothing");
-    let terminal = fixture.board(&TerminalOptions::default());
-
-    fixture.nook(&fixture.app, &["daemon", "stop"]);
-    terminal.wait_for_text(LONG, "Connection lost");
-    // This starts a daemon, and the task waits before or after the UI is back.
-    fixture.nook(&fixture.app, &["daemon", "start"]);
-    terminal.wait_for(LONG, |screen| {
-        (!screen.contents().contains("Connection lost")).then_some(())
-    });
-    terminal.send(b"\x102\r");
-    terminal.wait_for(LONG, |screen| {
-        let text = screen.contents();
-        (text.contains("nook other") && !text.contains("Connection lost")).then_some(())
-    });
-
-    fixture.run(&fixture.other, "breaks-the-gate");
-    wait_until_sent(&terminal, &about(3, "failed", GATE_FAILED));
-}
-
-#[test]
 fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();
-    let settings = fixture.home.nook_dir().join("nook.toml");
+    let settings = fixture.home.nook_dir().join("ui.toml");
     let in_tmux = TerminalOptions::default().env("TMUX", "/tmp/tmux-1/default,1,0");
     std::fs::write(&settings, "[notify]\nsound = false\n").unwrap();
     let silent = fixture.board(&in_tmux);
+    fixture.run(&fixture.other, "breaks-the-gate");
+    let text = format!("nook: other · task 2 failed · fix it · {GATE_FAILED}");
+    let wrapped = format!("\x1bPtmux;\x1b\x1b]9;{text}\x1b\x1b\\\x1b\\");
+    wait_until_sent(&silent, &wrapped);
+
     std::fs::write(&settings, "[notify]\ndesktop = true\n").unwrap();
     let focused = fixture.board(&TerminalOptions::default());
     // The key after the report shows that the report was taken in.
@@ -230,10 +205,6 @@ fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
     focused.wait_for_text(LONG, "Press q again");
 
     fixture.run(&fixture.other, "breaks-the-gate");
-
-    let text = format!("nook: other · task 3 failed · fix it · {GATE_FAILED}");
-    let wrapped = format!("\x1bPtmux;\x1b\x1b]9;{text}\x1b\x1b\\\x1b\\");
-    wait_until_sent(&silent, &wrapped);
     wait_until_sent(&focused, "\x07");
 }
 
@@ -241,7 +212,7 @@ fn the_settings_the_focus_and_tmux_reach_what_is_sent() {
 fn settings_that_cannot_be_read_do_not_keep_the_board_from_opening() {
     let fixture = Fixture::new();
     let _stop = fixture.daemon();
-    let settings = fixture.home.nook_dir().join("nook.toml");
+    let settings = fixture.home.nook_dir().join("ui.toml");
     std::fs::write(settings, "[notify]\nsound = 1\n").unwrap();
     let mut command = fixture.home.command(env!("CARGO_BIN_EXE_nook"));
     command.current_dir(&fixture.app);

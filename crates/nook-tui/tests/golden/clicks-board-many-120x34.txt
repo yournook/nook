@@ -1,101 +1,99 @@
-......aaa.bbbbbbbb............................................................................................ccccccccc.
-dddddddddddddddddddddd..................................................................................................
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgllllllllllllllllllllllllllllllh
-ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgllllllllllllllllllllllllllllllh
-ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgllmmmmmmllllllllllllllllllllllh
-ddddddddddddddddddddddiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkgllllllllllllllllllllllllllllllh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddnnnnnnnnnnnnnnnnnneooooooooooooooooooofpppppppppppppppppppppppppppgqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh
-ddddddddddddddddddddddnnnnnnnnnnnnnnnnnneooooooooooooooooooofpppppppppppppppppppppppppppgqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh
-ddddddddddddddddddddddnnnnnnnnnnnnnnnnnneooooooooooooooooooofpppppppppppppppppppppppppppgqqrrrrrrqqqqqqqqqqqqqqqqqqqqqqh
-ddddddddddddddddddddddnnnnnnnnnnnnnnnnnneooooooooooooooooooofpppppppppppppppppppppppppppgqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddssssssssssssssssssetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuugvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvh
-ddddddddddddddddddddddssssssssssssssssssetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuugvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvh
-ddddddddddddddddddddddssssssssssssssssssetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuugvvwwwwwwvvvvvvvvvvvvvvvvvvvvvvh
-ddddddddddddddddddddddssssssssssssssssssetttttttttttttttttttfuuuuuuuuuuuuuuuuuuuuuuuuuuugvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddxxxxxxxxxxxxxxxxxxeyyyyyyyyyyyyyyyyyyyfzzzzzzzzzzzzzzzzzzzzzzzzzzzgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh
-ddddddddddddddddddddddxxxxxxxxxxxxxxxxxxeyyyyyyyyyyyyyyyyyyyfzzzzzzzzzzzzzzzzzzzzzzzzzzzgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh
-ddddddddddddddddddddddxxxxxxxxxxxxxxxxxxeyyyyyyyyyyyyyyyyyyyfzzzzzzzzzzzzzzzzzzzzzzzzzzzgAABBBBBBAAAAAAAAAAAAAAAAAAAAAAh
-ddddddddddddddddddddddxxxxxxxxxxxxxxxxxxeyyyyyyyyyyyyyyyyyyyfzzzzzzzzzzzzzzzzzzzzzzzzzzzgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-ddddddddddddddddddddddeeeeeeeeeeeeeeeeeeeffffffffffffffffffffgggggggggggggggggggggggggggghhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-dddddddddddddddddddddd..................................................................................................
-dddddddddddddddddddddd..................................................................................................
-dddddddddddddddddddddd..................................................................................................
-dddddddddddddddddddddd..................................................................................................
-dddddddddddddddddddddd..................................................................................................
-dddddddddddddddddddddd..................................................................................................
-CCCCCCCCCCCCCCCCCCCCCd..................................................................................................
-.DDDDDDDDDDDD.EEEEEEEEEEEE.FFFFFFFFF.GGGGGGG.EEEEEEEE...................................................................
+.aaa.bbbbbbbb...........................................................................................................
+cccccccccccccccccccccc..................................................................................................
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+cccccccccccccccccccccchhhhhhhhhhhhhhhhhhdiiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkg
+cccccccccccccccccccccchhhhhhhhhhhhhhhhhhdiiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkg
+cccccccccccccccccccccchhhhhhhhhhhhhhhhhhdiiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkg
+cccccccccccccccccccccchhhhhhhhhhhhhhhhhhdiiiiiiiiiiiiiiiiiiiejjjjjjjjjjjjjjjjjjjjjjjjjjjfkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+cccccccccccccccccccccclllllllllllllllllldmmmmmmmmmmmmmmmmmmmennnnnnnnnnnnnnnnnnnnnnnnnnnfoooooooooooooooooooooooooooooog
+cccccccccccccccccccccclllllllllllllllllldmmmmmmmmmmmmmmmmmmmennnnnnnnnnnnnnnnnnnnnnnnnnnfoooooooooooooooooooooooooooooog
+cccccccccccccccccccccclllllllllllllllllldmmmmmmmmmmmmmmmmmmmennnnnnnnnnnnnnnnnnnnnnnnnnnfoooooooooooooooooooooooooooooog
+cccccccccccccccccccccclllllllllllllllllldmmmmmmmmmmmmmmmmmmmennnnnnnnnnnnnnnnnnnnnnnnnnnfoooooooooooooooooooooooooooooog
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccppppppppppppppppppdqqqqqqqqqqqqqqqqqqqerrrrrrrrrrrrrrrrrrrrrrrrrrrfssssssssssssssssssssssssssssssg
+ccccccccccccccccccccccppppppppppppppppppdqqqqqqqqqqqqqqqqqqqerrrrrrrrrrrrrrrrrrrrrrrrrrrfssssssssssssssssssssssssssssssg
+ccccccccccccccccccccccppppppppppppppppppdqqqqqqqqqqqqqqqqqqqerrrrrrrrrrrrrrrrrrrrrrrrrrrfssssssssssssssssssssssssssssssg
+ccccccccccccccccccccccppppppppppppppppppdqqqqqqqqqqqqqqqqqqqerrrrrrrrrrrrrrrrrrrrrrrrrrrfssssssssssssssssssssssssssssssg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccttttttttttttttttttduuuuuuuuuuuuuuuuuuuevvvvvvvvvvvvvvvvvvvvvvvvvvvfwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwg
+ccccccccccccccccccccccttttttttttttttttttduuuuuuuuuuuuuuuuuuuevvvvvvvvvvvvvvvvvvvvvvvvvvvfwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwg
+ccccccccccccccccccccccttttttttttttttttttduuuuuuuuuuuuuuuuuuuevvvvvvvvvvvvvvvvvvvvvvvvvvvfwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwg
+ccccccccccccccccccccccttttttttttttttttttduuuuuuuuuuuuuuuuuuuevvvvvvvvvvvvvvvvvvvvvvvvvvvfwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccxxxxxxxxxxxxxxxxxxdyyyyyyyyyyyyyyyyyyyezzzzzzzzzzzzzzzzzzzzzzzzzzzfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg
+ccccccccccccccccccccccxxxxxxxxxxxxxxxxxxdyyyyyyyyyyyyyyyyyyyezzzzzzzzzzzzzzzzzzzzzzzzzzzfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg
+ccccccccccccccccccccccxxxxxxxxxxxxxxxxxxdyyyyyyyyyyyyyyyyyyyezzzzzzzzzzzzzzzzzzzzzzzzzzzfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg
+ccccccccccccccccccccccxxxxxxxxxxxxxxxxxxdyyyyyyyyyyyyyyyyyyyezzzzzzzzzzzzzzzzzzzzzzzzzzzfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+ccccccccccccccccccccccdddddddddddddddddddeeeeeeeeeeeeeeeeeeeeffffffffffffffffffffffffffffggggggggggggggggggggggggggggggg
+BBBBBBBBBBBBBBBBBBBBBc..................................................................................................
+.CCCCCCCCCCCC.DDDDDDDDDDDD.EEEEEEEEE.FFFFFFF............................................................................
 
 a click: projects have keys: true
   wheel: 
 b click: help Some(Columns)
   wheel: 
-c click: asks for ["Kept"]; closed, chosen Some(TaskId(4))
-  wheel: 
-d click: 
+c click: 
   wheel: projects have keys: true
+d click: 
+  wheel: chosen Some(TaskId(3))
 e click: 
-  wheel: chosen Some(TaskId(3))
+  wheel: chosen Some(TaskId(96))
 f click: 
-  wheel: chosen Some(TaskId(96))
+  wheel: chosen Some(TaskId(50))
 g click: 
-  wheel: chosen Some(TaskId(50))
-h click: 
   wheel: chosen Some(TaskId(97))
-i click: chosen Some(TaskId(3))
+h click: chosen Some(TaskId(3))
   wheel: chosen Some(TaskId(3))
-j click: chosen Some(TaskId(96))
+i click: chosen Some(TaskId(96))
   wheel: chosen Some(TaskId(96))
-k click: chosen Some(TaskId(70))
+j click: chosen Some(TaskId(75))
   wheel: chosen Some(TaskId(50))
-l click: chosen Some(TaskId(97))
+k click: chosen Some(TaskId(97))
   wheel: chosen Some(TaskId(97))
-m click: number Some(PullRequest(TaskId(97), 40))
-  wheel: chosen Some(TaskId(97))
-n click: chosen Some(TaskId(8))
+l click: chosen Some(TaskId(8))
   wheel: chosen Some(TaskId(3))
-o click: chosen Some(TaskId(91))
+m click: chosen Some(TaskId(91))
   wheel: chosen Some(TaskId(96))
-p click: chosen Some(TaskId(65))
+n click: chosen Some(TaskId(70))
   wheel: chosen Some(TaskId(50))
-q click: chosen Some(TaskId(92))
+o click: chosen Some(TaskId(92))
   wheel: chosen Some(TaskId(97))
-r click: number Some(PullRequest(TaskId(92), 40))
-  wheel: chosen Some(TaskId(97))
-s click: chosen Some(TaskId(13))
+p click: chosen Some(TaskId(13))
   wheel: chosen Some(TaskId(3))
-t click: chosen Some(TaskId(86))
+q click: chosen Some(TaskId(86))
   wheel: chosen Some(TaskId(96))
-u click: chosen Some(TaskId(60))
+r click: chosen Some(TaskId(65))
   wheel: chosen Some(TaskId(50))
-v click: chosen Some(TaskId(87))
+s click: chosen Some(TaskId(87))
   wheel: chosen Some(TaskId(97))
-w click: number Some(PullRequest(TaskId(87), 40))
-  wheel: chosen Some(TaskId(97))
-x click: chosen Some(TaskId(18))
+t click: chosen Some(TaskId(18))
   wheel: chosen Some(TaskId(3))
-y click: chosen Some(TaskId(81))
+u click: chosen Some(TaskId(81))
+  wheel: chosen Some(TaskId(96))
+v click: chosen Some(TaskId(60))
+  wheel: chosen Some(TaskId(50))
+w click: chosen Some(TaskId(82))
+  wheel: chosen Some(TaskId(97))
+x click: chosen Some(TaskId(23))
+  wheel: chosen Some(TaskId(3))
+y click: chosen Some(TaskId(76))
   wheel: chosen Some(TaskId(96))
 z click: details of 55; pane List; item None; text from None
   wheel: chosen Some(TaskId(50))
-A click: chosen Some(TaskId(82))
+A click: chosen Some(TaskId(77))
   wheel: chosen Some(TaskId(97))
-B click: number Some(PullRequest(TaskId(82), 40))
-  wheel: chosen Some(TaskId(97))
-C click: project form true; asks for ["Repositories"]
+B click: project form true; asks for ["Repositories"]
   wheel: projects have keys: true
-D click: menu Some(0)
+C click: menu Some(0)
   wheel: 
-E click: details of 55; pane List; item None; text from None
+D click: details of 55; pane List; item None; text from None
   wheel: 
-F click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(55) }), row: None, shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")), group: None }), leaves: false })
+E click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(55) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(55) }), project: Some(ProjectName("app")) }), leaves: false })
   wheel: 
-G click: form Some(New); asks for ["Agents"]
+F click: form Some(New); asks for ["Agents"]
   wheel: 

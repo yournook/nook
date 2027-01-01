@@ -1,12 +1,10 @@
-//! Tests of what `nook daemon run` does on startup with the tasks that an
-//! earlier daemon left active or queued, and what it leaves when it stops.
-//! Those of the active tasks protect `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
+//! Tests of what `nook daemon run` does on startup with the tasks that an earlier daemon left, and
+//! what it leaves when it stops. Those of the active tasks protect
+//! `docs/resume.md#after-the-daemon-stopped-unexpectedly`.
 //!
-//! The tests write the tasks into the event store themselves, so that each is in
-//! exactly the state the test needs. The crash test runs
-//! this very test binary as the daemon that starts an agent and is killed: the
-//! `crashing_daemon_fixture` test below starts a daemon, moves a task to
-//! Running, starts a fake agent for it, and runs until it is killed.
+//! The tests write the tasks into the event store themselves, so that each is in exactly the state
+//! the test needs. The crash test runs this very test binary as the daemon that is killed, with
+//! `crashing_daemon_fixture`.
 
 mod common;
 
@@ -19,15 +17,16 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 
 use common::{LONG, project};
-use nook_core::daemon::Daemon;
-use nook_core::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
-use nook_core::lock::ProjectLock;
-use nook_core::paths::NookDir;
-use nook_core::protocol::PROTOCOL_VERSION;
-use nook_core::recovery::{REASON, boot_id};
-use nook_core::store::EventStore;
-use nook_core::task::{StoppedBy, Task, TaskState};
-use nook_core::transition::Trigger;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{StoppedBy, Task, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::run::recovery::REASON;
+use nook_core::service::daemon::Daemon;
+use nook_core::service::protocol::PROTOCOL_VERSION;
+use nook_core::system::boot::boot_id;
+use nook_core::system::lock::ProjectLock;
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, git, kill_process_group,
     live_processes_in_group, wait_until, wait_until_exists,
@@ -38,14 +37,12 @@ const HOME_VAR: &str = "NOOK_RECOVERY_FIXTURE_HOME";
 const AGENT_VAR: &str = "NOOK_RECOVERY_FIXTURE_AGENT";
 const FIXTURE: &str = "recovery::crashing_daemon_fixture";
 
-/// Registers a repository under `home` as the project `app`.
 fn register_project(home: &TempHome) -> NookDir {
     let repo = TestRepo::init(home.path().join("repo"));
     home.register_project("app", repo.path());
     NookDir::new(home.nook_dir())
 }
 
-/// Creates a task with `start` and applies `triggers` to it in order.
 fn create_task(store: &mut EventStore, start: Trigger, triggers: &[Trigger]) -> Task {
     let mut task = store
         .create_task(|id| {
@@ -68,8 +65,7 @@ fn create_task(store: &mut EventStore, start: Trigger, triggers: &[Trigger]) -> 
     task
 }
 
-/// A process killed when the guard is dropped, so a failing test leaves
-/// nothing behind, with the process group of a fake agent it may have left.
+/// A failing test leaves neither the process nor the group of a fake agent behind.
 struct Cleanup {
     process: Child,
     pgid: Option<u32>,
@@ -95,8 +91,7 @@ impl Drop for Cleanup {
     }
 }
 
-/// Starts `nook daemon run` on `home` and waits until its socket accepts. The
-/// daemon binds the socket after recovery, so recovery is over then.
+/// The daemon binds the socket after recovery, so recovery is over once the socket accepts.
 fn start_daemon(home: &TempHome) -> Cleanup {
     let mut daemon = Cleanup::new(home.start_daemon(env!("CARGO_BIN_EXE_nook")));
     let socket = home.nook_dir().join("daemon.sock");
@@ -156,8 +151,8 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
     );
     drop(store);
 
-    // The repository has no commit and so no default branch. The limit is then
-    // unknown, and the queued task stays queued.
+    // The repository has no commit and so no default branch. Without the limit, the queued task
+    // stays queued.
     let _daemon = start_daemon(&home);
 
     let after = EventStore::open(&nook, &project())
@@ -169,7 +164,6 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
         .zip(&after)
         .map(|(task, found)| match task.state {
             TaskState::Preparing | TaskState::Running | TaskState::Verifying => {
-                // The state began when the daemon recorded the error.
                 assert!(found.state_since >= task.state_since);
                 let reason = if task.state == TaskState::Verifying {
                     format!("{REASON}; task {} has no recorded commit", task.id)
@@ -213,8 +207,7 @@ fn started(id: u32) -> String {
     words.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The daemon side of the crash test. It does nothing unless the real test
-/// starts it with `NOOK_RECOVERY_FIXTURE_HOME`, which is why it is ignored.
+/// The daemon side of the crash test. It is ignored because only the real test starts it.
 #[test]
 #[ignore = "runs only as the daemon process of `a_killed_daemon_leaves_its_running_task_to_the_next_one`"]
 fn crashing_daemon_fixture() {
@@ -246,11 +239,8 @@ fn crashing_daemon_fixture() {
                 ProcessGroupStarted {
                     pgid,
                     boot_id: boot_id().expect("the boot ID should be read"),
-                    beside: None,
                     leader_started: Some(started(pgid)),
-                    beside_started: None,
                     mark: None,
-                    beside_mark: None,
                 },
             )
             .expect("the group should be recorded");
@@ -287,8 +277,8 @@ fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
     let stdout = fixture.stdout.take().expect("stdout is piped");
     let mut cleanup = Cleanup::new(fixture);
 
-    // Read the group ID on a thread, so a fixture that hangs before printing
-    // fails the test after a deadline instead of blocking it.
+    // A fixture that hangs before printing must fail the test after a deadline instead of blocking
+    // it.
     let (sender, receiver) = mpsc::channel();
     std::thread::spawn(move || {
         for line in BufReader::new(stdout).lines().map_while(Result::ok) {
@@ -333,8 +323,6 @@ fn a_killed_daemon_leaves_its_running_task_to_the_next_one() {
     assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
 }
 
-/// Commits a `nook.toml` with one slot and `agent`, and leaves `count` queued
-/// tasks in the event store.
 fn queue_tasks(home: &TempHome, agent: &FakeAgent, count: usize) -> EventStore {
     let nook = register_project(home);
     let script = agent.write_to(home.path());
@@ -378,36 +366,6 @@ fn wait_for_states(store: &EventStore, expected: &[TaskState]) {
     });
 }
 
-/// Protects `docs/task-model.md#which-task-is-next`.
-#[test]
-fn queued_tasks_start_in_request_order_when_the_daemon_starts() {
-    let home = TempHome::new();
-    let store = queue_tasks(&home, &FakeAgent::new().write("ran", ""), 3);
-
-    let _daemon = start_daemon(&home);
-    wait_for_states(&store, &[TaskState::Passed; 3]);
-
-    let mut started = Vec::new();
-    for task in store.tasks().expect("the tasks should be read") {
-        assert!(
-            task.worktree.join("ran").exists(),
-            "the agent of task {} should have run: {}",
-            task.id,
-            task.reason
-        );
-        for recorded in store.events(task.id).expect("the events should be read") {
-            if let Event::StateChanged(change) = recorded.event
-                && change.from == TaskState::Queued
-            {
-                started.push((recorded.seq, task.id.get()));
-            }
-        }
-    }
-    started.sort_unstable();
-    let order: Vec<u64> = started.into_iter().map(|(_, id)| id).collect();
-    assert_eq!(order, [1, 2, 3]);
-}
-
 #[test]
 fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     let home = TempHome::new();
@@ -425,8 +383,7 @@ fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
 }
 
-/// What the daemon answers to a client of the version `protocol`. It answers nobody before it has
-/// started the queued tasks for the first time.
+/// The daemon answers nobody before it has started the queued tasks for the first time.
 fn greet(home: &TempHome, protocol: u32) -> String {
     let mut client =
         UnixStream::connect(home.nook_dir().join("daemon.sock")).expect("the daemon should accept");
@@ -469,7 +426,6 @@ fn queued_tasks_start_once_the_disk_is_back_that_was_away_when_the_daemon_starte
     wait_for_states(&store, &[TaskState::Passed]);
 }
 
-/// Stops the daemon like `nook daemon stop`, and waits until it has ended.
 fn stop_in_order(daemon: &mut Cleanup) {
     let pid = Pid::from_raw(daemon.process.id().cast_signed()).expect("the pid is valid");
     kill_process(pid, Signal::TERM).expect("SIGTERM should be sent");

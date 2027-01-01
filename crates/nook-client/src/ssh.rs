@@ -1,12 +1,9 @@
-//! The way to the daemon of another machine.
+//! On the other machine, `ssh` runs `nook daemon bridge`, which joins its standard input and output
+//! to the socket of that daemon. The daemon opens no port, and OpenSSH does the authentication and
+//! the encryption.
 //!
-//! `ssh` runs `nook daemon bridge` there, which joins its standard input and output to the
-//! socket of that daemon. The daemon opens no port, and OpenSSH does the authentication and
-//! the encryption, with the settings and the keys of the user.
-//!
-//! [`Host::sign_in`] is the only step that may ask the user something. It leaves an SSH
-//! connection behind that every later one goes through, also those of the next command
-//! within [`KEEP`]. So a passphrase is typed once, and a request costs no new login.
+//! Only [`Host::sign_in`] may ask the user something. It leaves an SSH connection behind that every
+//! later one goes through, also those of the next command within [`KEEP`].
 
 use std::io::{self, BufReader, Read as _};
 use std::os::fd::OwnedFd;
@@ -18,9 +15,9 @@ use std::time::{Duration, Instant};
 use std::{fmt, thread};
 
 use anyhow::{Context, bail, ensure};
-use nook_core::VERSION;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_protocol::VERSION;
+use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 
 use crate::{Attempt, Connection, START_TIMEOUT, exchange, handshake, has_hung_up};
 
@@ -43,15 +40,12 @@ const MAX_SOCKET_PATH: usize = 104;
 /// What `ssh` puts in place of `%C`, and what it appends while it creates the socket.
 const HASH_AND_SUFFIX: usize = 40 + 17;
 
-/// The most that is kept of what `ssh` prints as the reason of a failure.
+/// The most bytes that are kept of what `ssh` prints.
 const MAX_REASON: u64 = 4096;
 
-/// Where a daemon is.
 #[derive(Debug, Clone)]
 pub enum Address {
-    /// On this machine, with this data directory.
     Local(NookDir),
-    /// On another machine.
     Ssh(Host),
 }
 
@@ -87,10 +81,8 @@ pub struct Host {
     control: Option<String>,
 }
 
-/// Why nothing can be asked of a machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failure {
-    /// `ssh` finds no nook there.
     NotInstalled(Host),
     /// The nook there does not know the bridge.
     TooOld(Host),
@@ -118,8 +110,8 @@ impl fmt::Display for Failure {
 impl std::error::Error for Failure {}
 
 impl Failure {
-    /// Whether `error` is a failure that stays however often it is tried again, until a person
-    /// has done something about it. A network can come back by itself.
+    /// Whether the failure stays until a person has done something about it. A network can come
+    /// back by itself.
     #[must_use]
     pub fn stays(error: &anyhow::Error) -> bool {
         let failure = error.downcast_ref();
@@ -133,8 +125,8 @@ impl fmt::Display for Host {
     }
 }
 
-/// How the shell of the user there finds nook. A shell that `ssh` starts for a command does
-/// not read the files that put these directories into the `PATH` of a terminal.
+/// A shell that `ssh` starts for a command does not read the files that put these directories into
+/// the `PATH` of a terminal.
 fn script(command: &str) -> String {
     format!(
         "sh -c 'PATH=\"$PATH:$HOME/.local/bin:/usr/local/bin:/opt/homebrew/bin:\
@@ -143,11 +135,6 @@ fn script(command: &str) -> String {
 }
 
 impl Host {
-    /// The machine that `ssh` knows as `name`. What is needed to reach it is in `nook`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if `ssh` would take the name for an option, or if it is none.
     pub fn new(name: &str, nook: &NookDir) -> anyhow::Result<Self> {
         let is_name = !name.is_empty()
             && !name.starts_with('-')
@@ -159,7 +146,6 @@ impl Host {
         })
     }
 
-    /// `ssh` with the options that every use has.
     fn ssh(&self) -> Command {
         let mut ssh = Command::new("ssh");
         ssh.arg("-T");
@@ -182,10 +168,6 @@ impl Host {
     }
 
     /// Logs in. `ssh` may ask for a passphrase or whether the machine is the right one.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if `ssh` cannot be started or cannot log in. It has said why then.
     pub fn sign_in(&self) -> anyhow::Result<()> {
         let status = self
             .ssh()
@@ -201,12 +183,6 @@ impl Host {
         Ok(())
     }
 
-    /// Runs the `install.sh` of the releases there, for the version of this nook. It says on
-    /// the standard error what it does.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the script fails.
     pub fn install(&self) -> anyhow::Result<()> {
         let install = format!(
             "curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh \
@@ -225,8 +201,7 @@ impl Host {
         Ok(())
     }
 
-    /// Has the nook there make sure that a daemon of its version runs. It never stops one
-    /// that has active tasks.
+    /// This never stops a daemon that has active tasks.
     fn start_daemon(&self) -> anyhow::Result<()> {
         let output = self
             .ssh()
@@ -247,9 +222,9 @@ impl Host {
         Ok(())
     }
 
-    /// Does what [`crate::attempt_within`] does, but never makes a daemon stop: the first
-    /// hello has a version that no daemon stops for, and the real one follows only if the
-    /// versions are the same.
+    /// Unlike [`crate::attempt_within`], this never makes a daemon stop: the first hello has a
+    /// version that no daemon stops for, and the real one follows only if the versions are the
+    /// same.
     pub(crate) fn attempt(&self, limit: Duration) -> anyhow::Result<Attempt> {
         let deadline = Instant::now() + limit;
         let (stream, ssh) = self.bridge()?;
@@ -298,7 +273,6 @@ impl Host {
         })
     }
 
-    /// What the end of `ssh` before the first answer means.
     fn why_it_ended(&self, ssh: &Receiver<Ended>, deadline: Instant) -> anyhow::Result<Attempt> {
         let left = deadline.saturating_duration_since(Instant::now());
         let Ok(Ended { status, said }) = ssh.recv_timeout(left) else {
@@ -317,9 +291,7 @@ impl Host {
         .into())
     }
 
-    /// Starts `ssh` with the bridge. It ends when the stream is closed, after it has passed
-    /// on what was written before.
-    ///
+    /// The bridge ends when the stream is closed, after it has passed on what was written before.
     /// It never asks the user anything, and Ctrl-C in their terminal does not reach it.
     fn bridge(&self) -> anyhow::Result<(UnixStream, Receiver<Ended>)> {
         let (ours, theirs) = UnixStream::pair().context("could not open a pair of sockets")?;
@@ -351,7 +323,6 @@ impl Host {
         Ok((ours, end))
     }
 
-    /// Connects to the daemon there, and has the nook there start one if none runs.
     pub(crate) fn connect(&self) -> anyhow::Result<Connection> {
         let mut has_started = false;
         loop {
@@ -403,13 +374,12 @@ impl Host {
     }
 }
 
-/// How `ssh` ended, and what it printed to its standard error.
 struct Ended {
     status: io::Result<ExitStatus>,
     said: String,
 }
 
-/// Reads all that `stderr` gives, so that its writer never waits, and sends the beginning.
+/// Reads all that `stderr` gives, so that its writer never waits.
 fn read_reason(mut stderr: ChildStderr) -> Receiver<String> {
     let (sender, said) = mpsc::channel();
     thread::spawn(move || {
@@ -422,8 +392,8 @@ fn read_reason(mut stderr: ChildStderr) -> Receiver<String> {
     said
 }
 
-/// The socket in `nook` through which the connections to one machine share a login, or
-/// `None` if `ssh` cannot have one there.
+/// The connections to one machine share a login through this socket. It is `None` if `ssh` cannot
+/// have one there.
 fn control_path(nook: &NookDir) -> Option<String> {
     let path = nook.ssh_control().into_os_string().into_string().ok()?;
     // `ssh` gives the others a meaning.

@@ -1,23 +1,21 @@
-//! What `nook task history` prints of a history. They protect
-//! `docs/task-history.md#what-the-command-shows`.
+//! These protect `docs/task-history.md#what-the-command-shows`.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::history::of_task;
-use nook_core::task::TaskId;
-use nook_core::timeline::{Entry, Timeline, What};
+use nook_core::records::task::TaskId;
+use nook_core::records::timeline::{Entry, Timeline, What};
 
-use crate::history::{joined, room};
+use super::{joined, room};
 
 static UTC: TimeZone = TimeZone::UTC;
 
-/// What the command prints in a terminal of `width`.
 fn text(id: TaskId, history: &Timeline, now: Now<'_>, width: Option<usize>) -> String {
     joined(&of_task(id, history, now, room(width)))
 }
 
-/// 2027-01-15 in UTC, at this time of day.
+/// On 2027-01-15 in UTC.
 fn at(hour: u64, minute: u64) -> SystemTime {
     UNIX_EPOCH + Duration::from_mins((20_833 * 24 + hour) * 60 + minute)
 }
@@ -33,7 +31,6 @@ fn entry(at: SystemTime, what: What, reason: Option<&str>, told: Option<&str>) -
     }
 }
 
-/// The text of `entries` on 2027-01-15, in a terminal of `width`.
 fn shown(entries: Vec<Entry>, width: Option<usize>) -> String {
     let history = Timeline {
         stops: 0,

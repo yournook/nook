@@ -17,5 +17,8 @@ similar.workspace = true
 tempfile.workspace = true
 vt100.workspace = true
 
+[build-dependencies]
+nook-fakes.workspace = true
+
 [lints]
 workspace = true

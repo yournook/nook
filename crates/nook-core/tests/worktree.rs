@@ -1,20 +1,18 @@
-//! Creating the branch and worktree of a task, against real repositories.
-
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use nook_core::Error;
-use nook_core::branch::{BranchName, default_branch};
-use nook_core::config::{self};
-use nook_core::event::{StateChanged, TaskCreated};
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::store::EventStore;
-use nook_core::task::{Task, TaskId, TaskState};
-use nook_core::transition::Trigger;
-use nook_core::worktree;
+use nook_core::records::config::{self};
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::transition::Trigger;
+use nook_core::repository::branch::{self, BranchName, default_branch};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree;
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::{StateChanged, TaskCreated};
 use nook_test_support::{TempHome, TestRepo, git, worktree_paths};
 
 const MINIMAL: &str = r#"
@@ -36,7 +34,6 @@ struct Fixture {
 }
 
 impl Fixture {
-    /// A repository whose `main` has a valid `nook.toml` plus `extra_config`.
     fn new(extra_config: &str) -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("work/repo"));
@@ -78,14 +75,13 @@ impl Fixture {
     }
 
     fn branch(&self, name: &str) -> BranchName {
-        BranchName::parse(self.repo.path(), name).unwrap()
+        branch::parse(self.repo.path(), name).unwrap()
     }
 
     fn worktree_dir(&self, dir_name: &str) -> PathBuf {
         self.nook.worktrees(&self.project).join(dir_name)
     }
 
-    /// The branches and the worktrees, as git lists them.
     fn refs_and_worktrees(&self) -> (String, String) {
         (
             self.repo.git(&["for-each-ref", "refs/heads"]),
@@ -94,10 +90,8 @@ impl Fixture {
     }
 }
 
-/// Set in the environment of the child of the test below.
 const CHILD: &str = "NOOK_USER_OPTIONS_CHILD";
 
-/// Only the unit tests of `nook-core` leave these options out.
 #[test]
 fn options_that_the_user_gives_to_git_in_variables_count() {
     if std::env::var_os(CHILD).is_some() {
@@ -204,7 +198,7 @@ fn a_directory_shared_by_two_branches_fails_in_create_and_leaves_git_alone() {
     let base = fixture.base();
     let first = fixture.task(&fixture.branch("feature-login")).unwrap();
     worktree::create(&fixture.lock(), fixture.repo.path(), &first, &base).unwrap();
-    // A cleaned task frees its name in the store while its directory may remain.
+    // A cleaned task frees its name, while its directory may remain.
     for (from, trigger) in [
         (TaskState::Preparing, Trigger::PreparationFailed),
         (TaskState::Error, Trigger::Clean),
@@ -343,7 +337,7 @@ fn a_missing_base_branch_creates_nothing() {
     assert!(!task.worktree.exists());
 }
 
-/// The lock of the project is nook's own file, so it is not kept there.
+/// The lock of the project is nook's own file.
 #[test]
 fn nook_adds_no_file_of_its_own_to_the_git_directory() {
     let mut fixture = Fixture::new("");
@@ -361,4 +355,28 @@ fn nook_adds_no_file_of_its_own_to_the_git_directory() {
     let added: Vec<OsString> = entries().difference(&before).cloned().collect();
     assert_eq!(added, ["worktrees"]);
     assert!(fixture.lock().exists());
+}
+
+#[test]
+fn a_hook_is_told_the_same_as_by_a_worktree_that_a_person_makes() {
+    let mut fixture = Fixture::new("");
+    let told = fixture.home.path().join("told");
+    let hooks = fixture.home.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    let script = format!("#!/bin/sh\necho \"$(ls) $*\" >> {told:?}\n");
+    nook_test_support::write_executable(&hooks.join("post-checkout"), &script);
+    let hooks = ["config", "core.hooksPath", hooks.to_str().unwrap()];
+    fixture.repo.git(&hooks);
+    let task = fixture.task(&fixture.branch("nook/1")).unwrap();
+    let by_hand = fixture.home.path().join("by-hand");
+    let add = ["worktree", "add", "-q", "-b", "mine"];
+    fixture
+        .repo
+        .git(&[&add[..], &[by_hand.to_str().unwrap()]].concat());
+
+    worktree::create(&fixture.lock(), fixture.repo.path(), &task, "main").unwrap();
+
+    let told = std::fs::read_to_string(told).unwrap();
+    let (by_hand, by_nook) = told.trim_end().split_once('\n').unwrap();
+    assert_eq!(by_nook, by_hand);
 }

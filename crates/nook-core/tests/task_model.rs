@@ -1,5 +1,5 @@
-//! The scripts in `formal/`, with which CI checks the proofs about the states of a task.
-//! They run here with a fake `curl` and a fake `lake`, so no test needs Lean.
+//! The scripts in `formal/`, with which CI checks the proofs about the states of a task. A fake
+//! `curl` and a fake `lake` are used, so no test needs Lean.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -7,9 +7,8 @@ use std::process::Output;
 
 use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_executable};
 
-const TABLE_IN_RUST: &str = "crates/nook-core/src/transition.rs";
+const TABLE_IN_RUST: &str = "crates/nook-protocol/src/transition.rs";
 
-/// A repository with the scripts, and the fake programs that they find first.
 struct Fixture {
     home: TempHome,
     repo: TestRepo,
@@ -32,7 +31,6 @@ impl Fixture {
         Self { home, repo }
     }
 
-    /// The program `name` runs the shell script `text`.
     fn fake(&self, name: &str, text: &str) {
         let program = self.home.path().join("bin").join(name);
         write_executable(&program, &format!("#!/bin/sh\n{text}\n"));
@@ -51,8 +49,8 @@ impl Fixture {
         command.output().expect("bash should run")
     }
 
-    /// Whether the script for CI downloads anything if it compares with `base`. A download
-    /// fails, so the script then has to fail too.
+    /// Whether the script for CI downloads anything if it compares with `base`. A download fails,
+    /// so the script has to fail too.
     fn installs_lean(&self, base: &str) -> bool {
         let _ = fs::remove_file(self.record());
         let output = self.run("formal/ci.sh", &[base]);
@@ -70,7 +68,7 @@ fn ci_installs_lean_only_if_the_lean_files_or_the_table_in_rust_changed() {
 
     for (path, installs) in [
         ("README.md", false),
-        ("crates/nook-core/src/task.rs", false),
+        ("crates/nook-protocol/src/task.rs", false),
         (TABLE_IN_RUST, true),
         ("formal/table.txt", true),
         ("formal/Nook/Rules.lean", true),

@@ -1,18 +1,15 @@
-//! What `take_apart` finds in command lines.
-
 use nook_shell::{Part, Word, take_apart};
 use proptest::prelude::*;
 use proptest::sample::select;
 
-/// A command line, and the parts that it has: each command as its words in brackets, with
-/// a `?` in front of a word that is not known, and other parts as `Reason(text)`.
+/// Each command is its words in brackets, with a `?` in front of a word that is not known. Other
+/// parts are `Reason(text)`.
 macro_rules! cases {
     ($($line:literal => $parts:literal,)*) => { &[$(($line, $parts)),*] };
 }
 
-/// Every form that `take_apart` knows. A new way to write a command is a new line here.
+/// A new way to write a command is a new line here.
 const CASES: &[(&str, &str)] = cases! {
-    // Lists and pipes.
     "" => "",
     "git push" => "[git][push]",
     "  git \t push  " => "[git][push]",
@@ -23,7 +20,6 @@ const CASES: &[(&str, &str)] = cases! {
     "git \\\n  push \\\n\t--force" => "[git][push][--force]",
     "gi\\\nt pu\"\\\nsh\"" => "[git][push]",
 
-    // Quotes, escapes, and comments.
     "echo \"git push\"" => "[echo][git push]",
     "echo 'a && b; $(c) `d` \\' e" => "[echo][a && b; $(c) `d` \\][e]",
     "'git' \"pu\"sh g\\it \\$x a\\ b ''" => "[git][push][git][$x][a b][]",
@@ -35,7 +31,6 @@ const CASES: &[(&str, &str)] = cases! {
     "echo a$ \"$\" $'a b' \"$'c'\"" => "[echo][a$][$][?$'a b'][$'c']",
     "echo a\\" => "[echo][a\\]",
 
-    // Words that are not known before.
     "git $X \"${Y:-a b}\" -$1 $? $$ \"$@\" $*" => "[git][?$X][?\"${Y:-a b}\"][?-$1][?$?][?$$][?\"$@\"][?$*]",
     "echo $'\\x41' $'it\\'s' $\"a\"" => "[echo][?$'\\x41'][?$'it\\'s'][?$\"a\"]",
     "rm *.rs a? [ab] ~/x '*' \"?\" \\* HEAD~1" => "[rm][?*.rs][?a?][?[ab]][?~/x][*][?][*][HEAD~1]",
@@ -46,7 +41,6 @@ const CASES: &[(&str, &str)] = cases! {
     "$(which git) push" => "[which][git] ProgramName($(which git) push)",
     "./bin/* a" => "ProgramName(./bin/* a)",
 
-    // Variables and redirections.
     "X=1 Y+='a b' z[0]=2 git push" => "[git][push]",
     "_a_1=1 b; =1 c" => "[b] [=1][c]",
     "X=1" => "",
@@ -62,7 +56,6 @@ const CASES: &[(&str, &str)] = cases! {
     "a > $(b) <<< \"$(c)\"" => "[b] [c] [a]",
     "a <(b) > >(c x)" => "[b] [c][x] [a][?<(b)]",
 
-    // Substitutions.
     "echo $(git push) x" => "[git][push] [echo][?$(git push)][x]",
     "echo \"a $(git push \"b)\") c\"" => "[git][push][b)] [echo][?\"a $(git push \"b)\") c\"]",
     "echo $(a $(b; c) | d)" => "[b] [c] [a][?$(b; c)] [d] [echo][?$(a $(b; c) | d)]",
@@ -77,7 +70,6 @@ const CASES: &[(&str, &str)] = cases! {
     "echo $(case x in a) b;; (c) d; esac) e" => "[b] [d] [echo][?$(case x in a) b;; (c) d; esac)][e]",
     "echo $(a # )\n)" => "[a] [echo][?$(a # )\n)]",
 
-    // Subshells, groups, loops, and conditions.
     "(cd app; git push) > x" => "[cd][app] [git][push]",
     "((a); (b))" => "Syntax(((a); (b))) [b]",
     "( (a); (b)); c" => "[a] [b] [c]",
@@ -103,7 +95,6 @@ const CASES: &[(&str, &str)] = cases! {
     "echo if then { ! case [[ time" => "[echo][if][then][{][!][case][[[][time]",
     "'if' a; \\time b" => "[if][a] [time][b] [b]",
 
-    // Here-documents.
     "cat <<EOF\ngit push\nEOF\nls" => "[cat] [ls]",
     "cat <<EOF && a\n$(git push) `b` \"$(c)\" it's $'\nEOF\nls" => "[cat] [a] [git][push] [b] [c] [ls]",
     "cat <<'EOF'\n$(git push)\nEOF\nls" => "[cat] [ls]",
@@ -114,7 +105,6 @@ const CASES: &[(&str, &str)] = cases! {
     "cat <<EOF\nls" => "[cat]",
     "git commit -m \"$(cat <<'EOF'\nit's `a`)\nEOF\n)\" && git push" => "[cat] [git][commit][-m][?\"$(cat <<'EOF'\nit's `a`)\nEOF\n)\"] [git][push]",
 
-    // Shells.
     "sh -c \"git push\"" => "[sh][-c][git push] [git][push]",
     "/bin/bash -lc 'cd a && git push' b c" => "[/bin/bash][-lc][cd a && git push][b][c] [cd][a] [git][push]",
     "bash -euo pipefail --norc -c 'a'" => "[bash][-euo][pipefail][--norc][-c][a] [a]",
@@ -145,7 +135,6 @@ const CASES: &[(&str, &str)] = cases! {
     "trap 'a' EXIT; alias a=b" => "[trap][a][EXIT] Script(trap a EXIT) [alias][a=b] Script(alias a=b)",
     "source a; . b" => "[source][a] ScriptFile(source a) [.][b] ScriptFile(. b)",
 
-    // Programs that run another command.
     "env X=1 a.b=2 git push" => "[env][X=1][a.b=2][git][push] [git][push]",
     "env - -i -uX --unset Y -- Z=$A git push" => "[env][-][-i][-uX][--unset][Y][--][?Z=$A][git][push] [git][push]",
     "env" => "[env]",
@@ -184,7 +173,6 @@ const CASES: &[(&str, &str)] = cases! {
     "find . -exec sh -c 'git push' {} \\;" => "[find][.][-exec][sh][-c][git push][{}][;] [sh][-c][git push][?{}] [git][push]",
     "find . -name a" => "[find][.][-name][a]",
 
-    // Programs that run code in their arguments, or on another machine.
     "python -c 'a b'" => "[python][-c][a b] Script(python -c a b)",
     "/usr/bin/python3 -W ignore -Bc a --help" => "[/usr/bin/python3][-W][ignore][-Bc][a][--help] Script(/usr/bin/python3 -W ignore -Bc a --help)",
     "python3 a.py -c b; python3 -m pytest -c b; python3" => "[python3][a.py][-c][b] [python3][-m][pytest][-c][b] [python3]",
@@ -202,7 +190,6 @@ const CASES: &[(&str, &str)] = cases! {
     "ssh -p 22 host a b; ssh host 'a; b'" => "[ssh][-p][22][host][a][b] Script(ssh -p 22 host a b) [ssh][host][a; b] Script(ssh host a; b)",
     "ssh host; ssh -N -L 1:a:2 host; ssh -V a b" => "[ssh][host] [ssh][-N][-L][1:a:2][host] [ssh][-V][a][b]",
 
-    // What is not complete. The commands in it are found all the same.
     "git push; echo 'a" => "[git][push] Syntax(git push; echo 'a) [echo][a]",
     "git push \"a" => "Syntax(git push \"a) [git][push][a]",
     "git push $'a" => "Syntax(git push $'a) [git][push][?$'a]",
@@ -225,7 +212,6 @@ const CASES: &[(&str, &str)] = cases! {
     "git push >" => "Syntax(git push >) [git][push]",
 };
 
-/// The parts as `CASES` has them.
 fn shown(line: &str) -> String {
     let word = |word: &Word| match word {
         Word::Known(text) => format!("[{text}]"),
@@ -271,7 +257,6 @@ fn in_single_quotes(text: &str) -> String {
 /// Lines longer than any that a person or an agent writes.
 const LONG: usize = 50_000;
 
-/// What means something to the shell or to `take_apart`.
 const FRAGMENTS: &[&str] = &[
     " ",
     "\n",
@@ -344,8 +329,8 @@ const FRAGMENTS: &[&str] = &[
     "$'",
 ];
 
-/// Nothing here measures the time, because that depends on the machine. The test takes
-/// seconds, and would take minutes if the time grew with the square of the length.
+/// Nothing here measures the time, because that depends on the machine. The test would take minutes
+/// if the time grew with the square of the length.
 #[test]
 fn a_long_line_is_taken_apart() {
     for first in FRAGMENTS {
@@ -370,8 +355,12 @@ fn what_is_nested_too_deeply_is_said_to_be_unknown() {
         ("sh <<'E'\n", ""),
     ] {
         let line = |depth| format!("{}git push{}", open.repeat(depth), close.repeat(depth));
-        let deep = take_apart(&line(10_000));
-        let count = |text: &str| shown(&line(10_000)).matches(text).count();
+        // The usual stack of a thread, which a function that calls itself would exhaust.
+        let thread = std::thread::Builder::new().stack_size(2 << 20);
+        let text = line(10_000);
+        let read = thread.spawn(move || (take_apart(&text), shown(&text)));
+        let (deep, said) = read.unwrap().join().unwrap();
+        let count = |text: &str| said.matches(text).count();
         assert!(deep.iter().any(is_unknown), "{open}");
         assert_eq!(count("TooDeep("), 1, "{open}");
         assert_eq!(count("Syntax("), 0, "{open}");
@@ -390,7 +379,6 @@ fn what_is_nested_too_deeply_is_said_to_be_unknown() {
 proptest! {
     #![proptest_config(ProptestConfig { failure_persistence: None, ..ProptestConfig::default() })]
 
-    /// The test ends, so `take_apart` returned, and without a panic.
     #[test]
     fn any_text_is_taken_apart(text in any::<String>()) {
         let _ = take_apart(&text);
@@ -422,7 +410,6 @@ proptest! {
         prop_assert_eq!(take_apart(&lines.join(separator)), expected);
     }
 
-    /// However a command is wrapped, it is found, and nothing is said to be unknown.
     #[test]
     fn a_command_is_found_in_what_is_around_it(around in prop::collection::vec(0..12, 0..6)) {
         let line = around.iter().fold("git push".to_owned(), |line, form| match form {

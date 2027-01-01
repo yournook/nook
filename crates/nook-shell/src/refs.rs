@@ -1,11 +1,8 @@
-//! Decides whether a command line may create, move, or delete a branch or a tag.
-
 use std::collections::{BTreeMap, VecDeque};
 
 use crate::{Part, Reason, Word, git, name_of, take_apart};
 
-/// The commands of Git that change no tag, and no branch but the one that is checked out where
-/// they run.
+/// They change no tag, and no branch but the one that is checked out where they run.
 const HARMLESS: &[&str] = &[
     "add",
     "apply",
@@ -49,7 +46,7 @@ const HARMLESS: &[&str] = &[
     "whatchanged",
 ];
 
-/// The commands that are harmless if they have no other arguments than these.
+/// If they have no other arguments than these.
 const HARMLESS_WITH: &[(&str, &[&str])] = &[
     (
         "branch",
@@ -64,27 +61,25 @@ const HARMLESS_WITH: &[(&str, &[&str])] = &[
     ("worktree", &["list", "--porcelain"]),
 ];
 
-/// The commands that are harmless if all their arguments are known and are none of these.
+/// If all their arguments are known and are none of these.
 const HARMLESS_WITHOUT: &[(&str, &[&str])] = &[("reflog", &["expire", "delete", "drop", "write"])];
 
-/// Other programs that change branches, apart from those whose name starts with `git`.
+/// Apart from those whose name starts with `git`.
 const PROGRAMS: &[&str] = &["hub", "jj"];
 
-/// The commands of `gh` that change local branches.
+/// Those that change local branches.
 const GH: &[&str] = &["checkout", "co", "develop", "merge", "sync"];
 
-/// The programs that run a script which was put together only when they start.
+/// They run a script which was put together only when they start.
 const SHELLS: &[&str] = &["eval", "sh", "bash", "dash", "ksh", "zsh"];
 
-/// How many aliases of Git are looked up for one line, because they can name each other.
 const LOOKUPS: usize = 100;
 
-/// Whether `line` runs something that can change another branch than the one that is checked
-/// out, or a tag. `aliases` are those of Git, as for [`Rules::check`](crate::Rules::check).
+/// Whether `line` can change another branch than the one that is checked out, or a tag. The
+/// `aliases` are as for [`Rules::check`](crate::Rules::check).
 ///
-/// If that is not clear, it can. But a program or a script in a file is only known by its name,
-/// so what `make` or `./release.sh` does is not seen. Code in a here-document can if it names
-/// Git or a ref.
+/// If that is not clear, it can. But a program or a script in a file is only known by its name, so
+/// what `make` or `./release.sh` does is not seen.
 #[must_use]
 pub fn may_change_refs(line: &str, aliases: &BTreeMap<String, String>) -> bool {
     if names_ref_file(line) {
@@ -138,7 +133,6 @@ impl git::Command<'_> {
         if name == "commit" && self.names_place() {
             return false;
         }
-        // Whether every argument is known, and is in the entry of `list` or is not.
         let all = |list: &[(&str, &[&str])], are_in: bool| {
             let found = list.iter().find(|(other, _)| other == name);
             found.is_some_and(|(_, words)| {
@@ -154,8 +148,8 @@ impl git::Command<'_> {
     }
 }
 
-/// Whether `text` may name a file of Git that is a branch or a tag, which any program can
-/// write. `src/refs/mod.rs` is none, and `refs/$X` can be one.
+/// Any program can write the files of Git for branches and tags. `src/refs/mod.rs` is none, and
+/// `refs/$X` can be one.
 fn names_ref_file(text: &str) -> bool {
     let is_kind = |after: &str| {
         let mut names = after.split(|char: char| !char.is_ascii_alphanumeric());
@@ -165,14 +159,13 @@ fn names_ref_file(text: &str) -> bool {
     text.contains(".git/") || text.split("refs/").skip(1).any(is_kind)
 }
 
-/// Whether `git` is a word of `code`, as in `["git", "pull"]`, and not in `digits` or `GitHub`.
-/// Its case does not matter, as for [`name_of`].
+/// As in `["git", "pull"]`, and not in `digits` or `GitHub`. The case does not matter, as for
+/// [`name_of`].
 fn names_git(code: &str) -> bool {
     let mut words = code.split(|char: char| char != '_' && !char.is_alphanumeric());
     words.any(|word| word.eq_ignore_ascii_case("git"))
 }
 
-/// Whether a part that cannot be known may change a branch.
 fn is_suspect(reason: Reason, text: &str) -> bool {
     let program = text.split(' ').next().unwrap_or_default();
     match reason {
@@ -184,7 +177,6 @@ fn is_suspect(reason: Reason, text: &str) -> bool {
     }
 }
 
-/// Whether the words call another program than Git that changes branches.
 fn is_other_program(words: &[Word]) -> bool {
     let Some((program, arguments)) = words.split_first() else {
         return false;

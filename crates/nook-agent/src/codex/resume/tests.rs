@@ -21,17 +21,13 @@ fn start(args: &[&str], conversation: Conversation<'_>) -> Result<Start, String>
         of_user: None,
         temporary: None,
         worktree: "/w".as_ref(),
-        reads: &[],
         files: "/n/files".as_ref(),
         nook: "/nook".as_ref(),
         conversation,
-        before_end: None,
-        is_lead: false,
     })
 }
 
-/// The arguments with which an agent with `args` goes on, without the hooks. What Nook added
-/// has a `+` in front.
+/// Without the hooks. What Nook added has a `+` in front.
 fn resumed(args: &[&str]) -> Vec<String> {
     let start = start(args, Conversation::Resumed(ID)).unwrap();
     assert_eq!(start.session.as_deref(), Some(ID));
@@ -136,11 +132,9 @@ fn the_id_is_in_the_first_line_that_codex_prints_as_json() {
     }
 }
 
-/// A directory that goes with the test.
 struct Records(PathBuf);
 
 impl Records {
-    /// Makes the file `name` in the directory of `day`.
     fn add(&self, day: &str, name: &str) -> PathBuf {
         let dir = self.0.join(day);
         fs::create_dir_all(&dir).unwrap();

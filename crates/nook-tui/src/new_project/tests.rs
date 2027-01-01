@@ -1,40 +1,32 @@
 use std::path::Path;
 
-use nook_core::event::LeftProcess;
-use nook_core::init::{HOW_TO_COMMIT, NookToml};
-use nook_core::protocol::{TrialProgress, TrialStep};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
+use nook_protocol::init::{HOW_TO_COMMIT, NookToml};
 
 use crate::app::{App, Bottom};
 use crate::asker::{File, Work};
 use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::theme::Scheme;
-use crate::trial::Command;
 use crate::ui::Does;
 
-/// How the sentence begins that is said about a file without a gate.
-const HAS_NO_GATE: &str = "It has no gate, so a person";
+use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
-/// What happens to a trial before the user agreed to one.
-const NOTHING: [Command; 0] = [];
+const HAS_NO_GATE: &str = "It has no gate, so a person";
 
 fn screen(app: &mut App) -> String {
     text(&render(app, 120, 34))
 }
 
-/// The number of the dialog that has asked last, and what is to happen to the file.
 fn asked(app: &mut App) -> (u64, File) {
     let (form, asked) = answers::asked(app.asks.pop().expect("nothing was asked"));
     assert!(app.asks.is_empty(), "more was asked: {:?}", app.asks);
-    let Asked::Project(Work::Add(folder, file)) = asked else {
+    let Asked::Project(Work::Add(_, folder, file)) = asked else {
         panic!("{asked:?}");
     };
     assert_eq!(folder, Path::new(HOME).join("shop/api"));
     (form, file)
 }
 
-/// The names of the kinds whose file was asked for, which then comes.
 fn shows_other_kinds(app: &mut App) -> Vec<&'static str> {
     let (form, File::Show(Some(presets))) = asked(app) else {
         panic!("no other file was asked for");
@@ -56,10 +48,10 @@ fn the_file_for_the_recognized_kind_is_shown_and_enter_creates_just_that_one() {
     let shown = screen(&mut app);
     for part in [
         "~/shop/api/nook.toml",
-        "Nook recognized Rust",
+        "nook recognized Rust",
         "[x] rust  [ ] go",
         "name = \"rust-test\"",
-        "choose kinds",
+        "Choose kinds",
     ] {
         assert!(shown.contains(part), "{part}: {shown}");
     }
@@ -69,7 +61,7 @@ fn the_file_for_the_recognized_kind_is_shown_and_enter_creates_just_that_one() {
     assert_eq!(file, File::Write(offer(&["rust"]).draft));
     let shown = screen(&mut app);
     assert!(shown.contains("Adding the project…"), "{shown}");
-    assert!(!shown.contains("choose kinds"), "it is too late: {shown}");
+    assert!(!shown.contains("Choose kinds"), "it is too late: {shown}");
     press(&mut app, KeyCode::Enter);
     type_keys(&mut app, "n ");
     assert!(app.asks.is_empty(), "it is asked for only once");
@@ -87,7 +79,7 @@ fn the_user_can_choose_another_kind_and_several_of_them() {
     let shown = screen(&mut app);
     assert!(shown.contains("[ ] rust  [x] go"), "{shown}");
     assert!(shown.contains("go-test"), "{shown}");
-    assert!(shown.contains("Nook recognized Rust"), "{shown}");
+    assert!(shown.contains("nook recognized Rust"), "{shown}");
     type_keys(&mut app, "lllllll ");
     assert_eq!(shows_other_kinds(&mut app), ["go", "javascript"]);
     press(&mut app, KeyCode::Left);
@@ -161,10 +153,9 @@ fn the_file_can_be_left_out_and_the_message_says_how_to_create_one() {
     app.answered(answer);
 
     assert!(!is_open(&app));
-    assert_eq!(app.spaces.shown().project.as_str(), "shop");
+    assert_eq!(app.spaces.shown().project.name.as_str(), "shop");
     let said = "Added shop. It has no nook.toml. `nook init` creates one.";
     assert_eq!(app.bottom, Bottom::Message(said.to_owned()));
-    assert_eq!(app.to_trial, NOTHING);
 }
 
 #[test]
@@ -200,7 +191,7 @@ fn a_refusal_is_said_in_the_dialog_and_it_can_be_tried_again() {
     let (form, file) = asked(&mut app);
     let refused = answers::refused(
         form,
-        Asked::Project(Work::Add("/".into(), file.clone())),
+        Asked::Project(Work::Add(MachineId::FIRST, "/".into(), file.clone())),
         "the disk is full",
     );
 
@@ -231,49 +222,23 @@ fn a_dialog_that_was_closed_while_the_project_is_added_does_not_open_again() {
 }
 
 #[test]
-fn the_trial_starts_only_with_y_after_the_dialog_said_that_it_runs_commands() {
-    let mut app = created(Scheme::Plain, &["rust"]);
-    let shown = screen(&mut app);
-    for part in ["Added shop.", "runs these commands", "rust-test"] {
-        assert!(shown.contains(part), "{part}: {shown}");
-    }
-    assert_eq!(app.spaces.shown().project.as_str(), "shop");
-
-    press(&mut app, KeyCode::Enter);
-    let control = KeyEvent::new(KeyCode::Char('y'), KeyModifiers::CONTROL);
-    app.event(Event::Key(control));
-    app.event(Event::Paste("y".to_owned()));
-    assert_eq!(app.to_trial, NOTHING);
-
-    type_keys(&mut app, "y");
-
-    let number = app.new_project.as_ref().unwrap().number;
-    let folder = Path::new(HOME).join("shop/api");
-    assert_eq!(app.to_trial, [Command::Start { number, folder }]);
-    assert!(screen(&mut app).contains("Starting the trial…"));
-}
-
-#[test]
-fn a_trial_that_is_declined_runs_nothing_and_the_dialog_says_how_to_commit() {
-    for decline in [KeyCode::Char('n'), KeyCode::Esc] {
+fn once_the_file_is_written_the_dialog_says_how_to_commit_it() {
+    for close in [KeyCode::Enter, KeyCode::Esc] {
         let mut app = created(Scheme::Plain, &["rust"]);
 
-        press(&mut app, decline);
-
+        assert_eq!(app.spaces.shown().project.name.as_str(), "shop");
         let shown = screen(&mut app);
-        for part in ["Added shop.", "nook init --try", "default branch"] {
+        for part in ["Added shop.", "default branch", HOW_TO_COMMIT] {
             assert!(shown.contains(part), "{part}: {shown}");
         }
-        assert!(shown.contains(HOW_TO_COMMIT), "{shown}");
         assert!(!shown.contains(HAS_NO_GATE), "{shown}");
-        assert!(app.to_trial.is_empty() && app.asks.is_empty());
-        press(&mut app, KeyCode::Enter);
+        press(&mut app, close);
         assert!(!is_open(&app));
     }
 }
 
 #[test]
-fn a_file_without_a_gate_is_not_tried() {
+fn a_file_without_a_gate_says_so_before_and_after_it_is_written() {
     let mut app = choosing(Scheme::Plain, &["none"]);
     let shown = screen(&mut app);
     assert!(shown.contains("recognized no known kind"), "{shown}");
@@ -284,172 +249,24 @@ fn a_file_without_a_gate_is_not_tried() {
     let shown = screen(&mut app);
     assert!(shown.contains(HAS_NO_GATE), "{shown}");
     assert!(shown.contains(HOW_TO_COMMIT), "{shown}");
-    type_keys(&mut app, "y");
-    assert_eq!(app.to_trial, NOTHING);
-    assert!(is_open(&app));
-    press(&mut app, KeyCode::Esc);
-    assert!(!is_open(&app));
 }
 
 #[test]
-fn a_trial_shows_each_step_once_and_the_output_of_a_gate_that_did_not_pass() {
-    let mut app = trying(Scheme::Plain);
-    let step = TrialStep::Setup;
-    tells(&mut app, TrialProgress::Started { step });
-    assert!(screen(&mut app).contains("the setup runs"));
-    tells(&mut app, ended(TrialStep::Setup, None));
-    let failed = ended(gate("test"), Some("1 failed\u{1b}[2J\n"));
-    tells(&mut app, failed);
-    press(&mut app, KeyCode::Enter);
-    assert!(is_open(&app), "it still runs");
+fn a_click_beside_the_dialog_or_on_its_cross_closes_it() {
+    for is_beside in [true, false] {
+        let mut app = created(Scheme::Plain, &["rust"]);
+        render(&mut app, 120, 34);
+        let (_, cross) = app.hits.window();
+        let place = if is_beside {
+            (0, 33)
+        } else {
+            (cross.x, cross.y)
+        };
 
-    let left = LeftProcess {
-        pid: 4242,
-        command: "java".to_owned(),
-        started: None,
-    };
-    let over = TrialProgress::Over {
-        is_stopped: false,
-        left: vec![left],
-    };
-    tells(&mut app, over);
+        click(&mut app, place);
 
-    let shown = screen(&mut app);
-    for part in [
-        "the setup passed (2.3s)",
-        "the gate \"test\" did not pass: exited with code 101 (2.3s)",
-        "  1 failed\\u{1b}[2J",
-        "its process group: 4242 java",
-        "What does not pass now fails in every task",
-        HOW_TO_COMMIT,
-    ] {
-        assert!(shown.contains(part), "{part}: {shown}");
+        assert!(!is_open(&app));
     }
-    assert!(!shown.contains("the setup runs"), "{shown}");
-    press(&mut app, KeyCode::Enter);
-    assert!(!is_open(&app));
-    assert!(app.to_trial.is_empty(), "there is nothing to stop");
-}
-
-#[test]
-fn a_trial_that_passed_says_so() {
-    let mut app = trying(Scheme::Plain);
-    tells(&mut app, ended(gate("test"), None));
-    tells(&mut app, over(false));
-
-    assert!(screen(&mut app).contains("Everything passed."));
-    press(&mut app, KeyCode::Esc);
-    assert!(!is_open(&app));
-}
-
-#[test]
-fn a_trial_can_be_stopped_and_the_dialog_waits_until_it_is_over() {
-    for stop in [KeyCode::Esc, KeyCode::Char('s')] {
-        let mut app = trying(Scheme::Plain);
-
-        press(&mut app, stop);
-        assert_eq!(app.to_trial, [Command::Stop]);
-        assert!(screen(&mut app).contains("Stopping the trial…"));
-        type_keys(&mut app, "s");
-        assert_eq!(app.to_trial.len(), 1, "it is stopped once");
-        tells(&mut app, over(true));
-
-        let shown = screen(&mut app);
-        assert!(shown.contains("The trial was stopped."), "{shown}");
-        assert!(shown.contains(HOW_TO_COMMIT), "{shown}");
-    }
-}
-
-#[test]
-fn the_dialog_can_be_closed_before_a_stopped_trial_is_over() {
-    let mut app = trying(Scheme::Plain);
-    let number = app.new_project.as_ref().unwrap().number;
-    press(&mut app, KeyCode::Esc);
-
-    press(&mut app, KeyCode::Esc);
-
-    assert!(!is_open(&app));
-    app.trial(number, Ok(over(true)));
-    assert!(!is_open(&app));
-}
-
-#[test]
-fn a_click_beside_the_dialog_does_not_stop_a_trial_but_the_cross_does() {
-    let mut app = trying(Scheme::Plain);
-    render(&mut app, 120, 34);
-    let (_, cross) = app.hits.window();
-
-    click(&mut app, (0, 33));
-    assert_eq!(app.to_trial, NOTHING);
-    click(&mut app, (cross.x, cross.y));
-    assert_eq!(app.to_trial, [Command::Stop]);
-    click(&mut app, (0, 33));
-    assert!(is_open(&app), "it is not over");
-    tells(&mut app, over(true));
-    click(&mut app, (0, 33));
-    assert!(!is_open(&app));
-}
-
-#[test]
-fn a_trial_that_was_refused_or_lost_says_why_and_another_one_changes_nothing() {
-    let mut app = trying(Scheme::Plain);
-    let number = app.new_project.as_ref().unwrap().number;
-    app.trial(number + 1, Err("another one".to_owned()));
-    assert!(screen(&mut app).contains("Starting the trial…"));
-
-    app.trial(number, Err("the daemon does not run".to_owned()));
-
-    let shown = screen(&mut app);
-    for part in [
-        "The daemon does not run",
-        "tries the gates again",
-        HOW_TO_COMMIT,
-    ] {
-        assert!(shown.contains(part), "{part}: {shown}");
-    }
-    press(&mut app, KeyCode::Enter);
-    assert!(!is_open(&app));
-}
-
-/// The first and the last of the numbered lines that are on the screen.
-fn lines_shown(app: &mut App) -> (usize, usize) {
-    let shown = text(&render(app, 80, 24));
-    let numbers = shown.split("line ").skip(1);
-    let numbers = numbers.map(|rest| rest.split_whitespace().next().unwrap());
-    let numbers: Vec<usize> = numbers.map(|it| it.parse().unwrap()).collect();
-    (numbers[0], *numbers.last().unwrap())
-}
-
-#[test]
-fn a_long_text_scrolls_and_that_of_a_trial_follows_its_end_until_the_user_scrolls() {
-    let mut app = trying(Scheme::Plain);
-    let lines = |count| ended(gate("test"), Some(&numbered("line", count)));
-    tells(&mut app, lines(90));
-    let (first, last) = lines_shown(&mut app);
-    assert_eq!(last, 90);
-
-    press(&mut app, KeyCode::Up);
-    assert_eq!(lines_shown(&mut app), (first - 1, 89));
-    type_keys(&mut app, "k");
-    assert_eq!(lines_shown(&mut app), (first - 2, 88));
-    tells(&mut app, lines(95));
-    assert_eq!(lines_shown(&mut app), (first - 2, 88), "it stays");
-    press(&mut app, KeyCode::PageUp);
-    assert_eq!(lines_shown(&mut app), (first - 12, 78));
-    mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
-    assert_eq!(lines_shown(&mut app), (first - 15, 75));
-    mouse(&mut app, MouseEventKind::ScrollDown, (40, 12));
-    press(&mut app, KeyCode::PageDown);
-    press(&mut app, KeyCode::Down);
-    type_keys(&mut app, "j");
-    assert_eq!(lines_shown(&mut app), (first, 90));
-
-    for _ in 0..3 {
-        press(&mut app, KeyCode::PageDown);
-    }
-    assert_eq!(lines_shown(&mut app).1, 95);
-    tells(&mut app, lines(99));
-    assert_eq!(lines_shown(&mut app).1, 99, "it follows again");
 }
 
 #[test]
@@ -463,33 +280,43 @@ fn the_file_for_other_kinds_is_shown_from_its_beginning() {
     type_keys(&mut app, " ");
     shows_other_kinds(&mut app);
     assert!(begins(&mut app));
+}
 
-    press(&mut app, KeyCode::PageDown);
-    assert!(!begins(&mut app));
-    press(&mut app, KeyCode::Char('l'));
-    type_keys(&mut app, " ");
-    shows_other_kinds(&mut app);
-    press(&mut app, KeyCode::PageDown);
-    press(&mut app, KeyCode::Enter);
-    let (form, _) = asked(&mut app);
-    let answer = was_added(&app, form, NookToml::Created("/nook.toml".into()));
-    app.answered(answer);
-    assert!(begins(&mut app), "also when it is offered to be tried");
+/// The rows of the file above and below those that are shown.
+fn hidden(app: &mut App) -> (usize, usize) {
+    let screen = text(&render(app, 80, 24));
+    let (_, rest) = screen.split_once("↑ ").expect(&screen);
+    let (above, rest) = rest.split_once("  ↓ ").expect(&screen);
+    let (below, _) = rest.split_once(" more").expect(&screen);
+    (above.parse().unwrap(), below.parse().unwrap())
 }
 
 #[test]
-fn a_file_that_does_not_fit_says_how_many_rows_are_above_and_below() {
-    let mut app = choosing(Scheme::Plain, &["rust"]);
-    let mut hidden = || {
-        let screen = text(&render(&mut app, 80, 24));
-        press(&mut app, KeyCode::Down);
-        let (_, rest) = screen.split_once("↑ ").expect(&screen);
-        let (above, rest) = rest.split_once("  ↓ ").expect(&screen);
-        let (below, _) = rest.split_once(" more").expect(&screen);
-        [above, below].map(|rows| rows.parse::<usize>().unwrap())
-    };
-    let [above, below] = hidden();
-    assert!(above == 0 && below > 2, "{below}");
-    assert_eq!(hidden(), [1, below - 1]);
-    assert_eq!(hidden(), [2, below - 2]);
+fn a_file_that_does_not_fit_scrolls_and_says_how_many_rows_are_above_and_below() {
+    let mut app = choosing(Scheme::Plain, &["rust", "go", "javascript"]);
+    let (above, all) = hidden(&mut app);
+    assert!(above == 0 && all > 14, "{all}");
+    for (key, first) in [
+        (KeyCode::Down, 1),
+        (KeyCode::Char('j'), 2),
+        (KeyCode::PageDown, 12),
+        (KeyCode::Up, 11),
+        (KeyCode::Char('k'), 10),
+        (KeyCode::PageUp, 0),
+        (KeyCode::Up, 0),
+    ] {
+        press(&mut app, key);
+        assert_eq!(hidden(&mut app), (first, all - first), "{key:?}");
+    }
+    mouse(&mut app, MouseEventKind::ScrollDown, (40, 12));
+    assert_eq!(hidden(&mut app), (3, all - 3));
+    mouse(&mut app, MouseEventKind::ScrollUp, (40, 12));
+    assert_eq!(hidden(&mut app), (0, all));
+
+    for _ in 0..all {
+        press(&mut app, KeyCode::PageDown);
+    }
+    let _ = hidden(&mut app);
+    press(&mut app, KeyCode::Up);
+    assert_eq!(hidden(&mut app), (all - 1, 1), "it stops at the end");
 }

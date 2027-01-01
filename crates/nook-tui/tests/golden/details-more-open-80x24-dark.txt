@@ -1,0 +1,74 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Task number 21 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 21 · 25m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                           ┃
+ ┃ ✗ Failed  test: exit code 101                                              ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│   ✗ test  exit code 101                                             2.3s │┃
+ ┃│ Commits  1                                                               │┃
+ ┃│   ccccccc Sort the results                                               │┃
+ ┃│ Changes  1 file                                                          │┃
+ ┃│   src/search.rs                                                   +12 -4 │┃
+ ┃│ What the agent said                                                      │┃
+ ┃│ ▸ Last message                                                           │┃
+ ┃╰───────────────────────────────────────────────────────── ↑ 6  ↓ 11 more ─╯┃
+ ┃╭─ Last message ───────────────────────────────────────────────────────────╮┃
+ ┃│ The newest result comes first now.                                       │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃╰─ All looked at  Then  f Fix ─────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  Then  f Fix   space More   q Close   i Talk   t Resume   T Retry          ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   f Fix   i Talk…   t Resume   T Retry   n New
+--- looks
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.ss.t.tt.t..tttt.tttttt.tt.sssssssssssssssssssssssssss.hhhh.hh.h.hhh.sqxqsqrqss.
+ms.i.iiiii.k.t.ttttt.k.v.vvv.k.h.hh...........................................sm
+.sououuuuuuooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooos.
+.sss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+.ss...t.ssss..ssss.ssss.sss.............................................hhhh.ss.
+.ss.eeeeeee..e...............................................................ss.
+.ss..........................................................................ss.
+.ss.eeeeeee..e.eeee..........................................................ss.
+.ss...................................................................hhh.hh.ss.
+.ss.eeee.eee.eeeee.eeee......................................................ss.
+.ssqfqrrrrqrrrrrrrqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
+.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.h.h..h.hh.hhhh.sss.
+.skk.eeee.eeeeeee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.sk..........................................................................ks.
+.skk.hhh.hhhhhh.hh..gggg..v.....kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkks.
+.s............................................................................s.
+.sooppppoowooooooqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqoqxqqqqqqqqoqxqqqqqqqooooooooos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+lmdddddmccccmlmdddddmccccmlmdmcccmlmdmcccccmlmdmccccccmlmdmcccccmlmdmcccmlllllll
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g bold
+h dim
+i green
+j hover on #1c1c2b
+k line
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s red
+t red bold
+u red on panel bold
+v yellow bold
+w yellow on panel bold
+x yellow on surface bold

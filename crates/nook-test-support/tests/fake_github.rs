@@ -41,7 +41,6 @@ impl Fixture {
         self.home.path().join("github").join(name)
     }
 
-    /// Lets `gh`, a command that runs it, send `request` with `method` to `path`.
     fn send(&self, mut gh: Command, method: &str, path: &str, request: &Value) -> Output {
         let input = self.home.path().join("input");
         fs::write(&input, request.to_string()).unwrap();
@@ -58,8 +57,7 @@ impl Fixture {
         assert!(output.status.success(), "{output:?}");
     }
 
-    /// Like [`Fixture::sent`], but `gh` ends in the middle of the first file that is larger
-    /// than a block, if there is one.
+    /// `gh` ends in the middle of the first file that is larger than a block, if there is one.
     fn send_with_small_files(&self, method: &str, path: &str, request: &Value) -> Output {
         let gh = with_small_files(&self.file("bin/gh"), 1);
         self.send(gh, method, path, request)
@@ -71,8 +69,7 @@ impl Fixture {
         assert!(!output.status.success(), "no write failed: {output:?}");
     }
 
-    /// Checks that `change` replaces the files `names`: who has opened one before still
-    /// reads all of the old text.
+    /// Who has opened one of the files `names` before still reads all of the old text.
     #[track_caller]
     fn assert_replaces(&self, names: &[&str], change: impl FnOnce(&FakeGitHub)) {
         let open = |name: &&str| {
@@ -97,7 +94,6 @@ fn pull_request(body: &str) -> Value {
     json!({ "base": "main", "body": body, "draft": false, "head": "work", "title": "t" })
 }
 
-/// Larger than a block.
 fn long() -> String {
     "long ".repeat(1000)
 }
@@ -139,8 +135,8 @@ fn a_comment_or_a_merge_is_there_only_once_it_is_whole() {
 #[test]
 fn github_lists_a_pull_request_only_once_it_is_whole() {
     let mut cut = 0;
-    // What GitHub says about the pull request is a bit longer than such a request. So for
-    // one of the two sizes of a block, the request still fits and the other file does not.
+    // What GitHub says about the pull request is a bit longer than such a request. So for one of
+    // the two sizes of a block, only the request still fits.
     for block in [512, 1024] {
         let fixture = Fixture::new();
         let request = |title: &str| json!({ "head": "work", "title": title });
@@ -198,7 +194,7 @@ fn a_test_replaces_a_file_that_gh_may_be_reading() {
     });
 }
 
-/// It remembers for two commits whether they conflict, and says it anew for each other commit.
+/// GitHub remembers for two commits whether they conflict.
 #[test]
 fn whether_there_is_a_conflict_follows_every_commit_of_both_branches() {
     let fixture = Fixture::new();
@@ -206,7 +202,6 @@ fn whether_there_is_a_conflict_follows_every_commit_of_both_branches() {
     assert_eq!(github.open("work"), 1);
     let repo = TestRepo::at(fixture.home.path().join("repo"));
     let remote = github.repository();
-    // Moves `branch` on GitHub to a commit on top of the first one with this `code`.
     let moves = |branch: &str, code: &str| {
         repo.git(&["checkout", "-q", "--detach", &fixture.head]);
         repo.write("code", code);
@@ -301,16 +296,14 @@ fn the_programs_of_a_copied_github_are_those_of_the_test_that_has_it() {
 fn nothing_waits_for_github_once_the_test_is_over() {
     let Fixture { home, github, .. } = Fixture::new();
     github.hang(true);
-    github.hang_jobs(true);
     github.hold_pushes(true);
-    assert!(!github.a_job_hangs(), "nobody has asked yet");
     fs::write(github.held("late"), "").unwrap();
-    let waits_for = ["hangs", "hangs-jobs", "holds-pushes", "held-late"];
+    let waits_for = ["hangs", "holds-pushes", "held-late"];
     let there = || waits_for.map(|name| home.path().join("github").join(name).exists());
-    assert_eq!(there(), [true; 4]);
+    assert_eq!(there(), [true; 3]);
 
     drop(github);
-    assert_eq!(there(), [false; 4]);
+    assert_eq!(there(), [false; 3]);
 }
 
 /// Tests name the job of a check by this number.

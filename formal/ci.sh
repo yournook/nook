@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 # It also fails if there is no such commit, for example after a force push. Then the
 # proofs are checked too.
-if git diff --quiet "$1" HEAD -- formal crates/nook-core/src/transition.rs; then
+if git diff --quiet "$1" HEAD -- formal crates/nook-protocol/src/transition.rs; then
     echo "Neither formal/ nor the table in Rust changed, so there is nothing to check"
     exit 0
 fi

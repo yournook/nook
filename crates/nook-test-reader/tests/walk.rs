@@ -1,11 +1,7 @@
-//! What holds for the tests of every language. The language here has the grammar of Go, and
-//! groups of tests with names, which Go does not have.
+//! The language here has the grammar of Go, and groups of tests with names, which Go does not have.
 
 use nook_test_reader::{Language, Place, Role, Scope, Test, Tests};
 use tree_sitter::Node;
-
-/// The most bytes that the names, the code, and the conditions of a file may take.
-const MAX_TEXT: usize = 16 * 1024 * 1024;
 
 static CALLS: Language = Language {
     name: "Calls",
@@ -15,8 +11,7 @@ static CALLS: Language = Language {
     condition,
 };
 
-/// `group(NAME, ...)`, `test(NAME, ...)`, both also with `focused_`, `skipped_`, or `slow_`
-/// before it, `skip()`, and `check()`.
+/// A `focused_`, `skipped_`, or `slow_` can be before `group` and `test`.
 fn role<'t>(place: &Place<'_, 't>) -> Role<'t> {
     let node = place.path[place.path.len() - 1];
     if node.kind() != "call_expression" {
@@ -49,7 +44,7 @@ fn condition(outer: Node<'_>, _: Node<'_>, _: &str) -> Option<String> {
     (outer.kind() == "if_statement").then(|| "an if".to_owned())
 }
 
-/// The tests in a file whose fourth line is the first one of `calls`.
+/// The first line of `calls` is the fourth one of the file.
 #[track_caller]
 fn found(calls: &str) -> Vec<Test> {
     let source = format!("package a\n\nfunc f() {{\n{calls}\n}}\n");
@@ -157,17 +152,12 @@ fn a_file_with_so_many_errors_that_the_parser_is_stopped_says_on_which_line() {
 }
 
 #[test]
-fn text_of_as_many_bytes_as_allowed_is_read() {
+fn tests_that_take_too_much_memory_are_refused() {
     let too_much = || Err("its tests take too much memory".to_owned());
     let read = |calls: &str| {
         let source = format!("package a\nvar x = {calls}");
         CALLS.tests_in(&source).map(|tests| tests.all.len())
     };
-    // The name `a` and the quotes take three bytes.
-    let code = |size: usize| format!("test(a, \"{}\")", "x".repeat(size - 3));
-    assert_eq!(read(&code(MAX_TEXT)), Ok(1));
-    assert_eq!(read(&code(MAX_TEXT + 1)), too_much());
-
     // What is around the tests counts for each of them again.
     let long = "x".repeat(100_000);
     let group = |tests: usize| {

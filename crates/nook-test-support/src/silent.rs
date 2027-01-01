@@ -13,23 +13,18 @@ use rustix::fs::OFlags;
 use crate::TestRepo;
 use crate::process::output;
 
-/// How often the readers are let go on. With the pauses, that takes about 20 seconds.
 const TRIES: usize = 100;
 
 /// How late somebody can open it who found it before it was answered.
 const LATE: Duration = Duration::from_secs(5);
 
-/// A file that keeps whoever reads it waiting, until this is dropped. It is empty then, so nothing
-/// that a test started waits longer than the test, also if the test fails.
+/// It is empty when this is dropped, so nothing that a test started waits longer than the test,
+/// also if the test fails.
 #[derive(Debug)]
 pub struct SilentFile(PathBuf);
 
 impl SilentFile {
-    /// Makes the file at `path`, where nothing may be yet.
-    ///
-    /// # Panics
-    ///
-    /// Panics if that fails.
+    /// Nothing may be at `path` yet.
     #[must_use]
     pub fn new(path: PathBuf) -> Self {
         let made = output(Command::new("mkfifo").arg(&path).stdin(Stdio::null()));
@@ -42,9 +37,9 @@ impl SilentFile {
         &self.0
     }
 
-    /// Gives the clone of `repo` a filter with which Git reads its file `file` through this one, once
-    /// there is something at [`slow`](Self::slow). Until then, the filter changes nothing. Git has
-    /// begun to wait when there is something at [`asked`](Self::asked).
+    /// Git reads `file` in the clone of `repo` through this one, once there is something at
+    /// [`slow`](Self::slow). It has begun to wait when there is something at
+    /// [`asked`](Self::asked).
     pub fn hold_up(&self, repo: &TestRepo) {
         let filter = format!(
             "if [ -e '{}' ]; then touch '{}'; cat '{}'; else cat; fi",
@@ -75,9 +70,9 @@ impl SilentFile {
         fs::hard_link(&self.0, &pipe)?;
         fs::write(&empty, "")?;
         fs::rename(&empty, &self.0)?;
-        // Somebody who opens the other end for a moment lets the readers go on. But on a Mac, only
-        // one of several does, and one that is slow can miss it. Without a reader, this end cannot
-        // be opened like this.
+        // On a Mac, only one of several readers goes on when somebody opens the other end for a
+        // moment, and a slow one can miss it. Without a reader, this end cannot be opened like
+        // this.
         let mut writes = File::options();
         writes
             .write(true)
@@ -85,9 +80,8 @@ impl SilentFile {
         let mut moment = Duration::from_millis(1);
         for _ in 0..TRIES {
             let Ok(opened) = writes.open(&pipe) else {
-                // On a busy machine, somebody can have found this one before the rename, and open it
-                // only now. They go on as soon as nobody has the other end open any more, which is
-                // also so if the test ends before that.
+                // On a busy machine, somebody can have found this one before the rename, and open
+                // it only now. They go on as soon as nobody has the other end open any more.
                 let late = File::options().read(true).write(true).open(&pipe)?;
                 thread::spawn(move || {
                     sleep(LATE);

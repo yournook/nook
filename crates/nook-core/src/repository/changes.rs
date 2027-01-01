@@ -1,0 +1,335 @@
+//! What an interactive agent has changed since the conversation started, while it runs.
+//!
+//! If the agent merges the base branch, the worktree is compared with the merged commit, see
+//! [`crate::repository::bases`]. Nothing in the worktree, its index, the branch, or the objects of
+//! the repository is touched: nook has files of its own below the data directory.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, ErrorKind, Read as _};
+use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use rustix::fs::OFlags;
+
+use crate::Error;
+use crate::repository::bases::Bases;
+use crate::repository::commits::{FILE_HEADER, name_in_header};
+use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::task_git::{Differing, TaskGit};
+use crate::system::error::describe;
+
+pub use nook_protocol::changes::*;
+
+/// After a computation, this many times its duration pass before the next one.
+const REST: u32 = 4;
+
+const MAX_PATCH: usize = 2 * 1024 * 1024;
+
+const MAX_FILES: usize = 500;
+
+const MAX_PATHS: usize = 64 * 1024;
+
+/// How far Git looks for a zero byte, which makes a file binary.
+const BINARY_WITHIN: usize = 8000;
+
+/// `None` until the agent is about to start.
+pub(crate) type Shared = Arc<Mutex<Option<Changes>>>;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Compared {
+    Untouched,
+    Changed,
+    Unknown,
+}
+
+#[derive(Debug)]
+pub(crate) struct Changes {
+    git: TaskGit,
+    /// The commit that was checked out at the start if the files could not be kept.
+    start: String,
+    is_kept: bool,
+    head_at_start: String,
+    base_commit: String,
+    bases: Bases,
+    merged_at_start: String,
+    left_out: LeftOut,
+    computed: u64,
+    /// The computation that found something else than the one before.
+    changed_at: u64,
+    latest: Result<ChangesSoFar, String>,
+    rests_until: Option<Instant>,
+}
+
+impl Changes {
+    /// No agent may run. `objects` is a directory that nothing else uses.
+    pub(crate) fn open(
+        mut git: TaskGit,
+        base_commit: String,
+        bases: Bases,
+        left_out: LeftOut,
+        objects: PathBuf,
+    ) -> Result<Self, Error> {
+        let head = git.head()?;
+        let kept = git.keep_files(objects, &left_out, None);
+        let is_kept = kept.is_ok();
+        let start = kept.unwrap_or_else(|error| {
+            let error = describe(&error);
+            tracing::warn!(error, "could not keep the files from before the agent");
+            head.clone()
+        });
+        Ok(Self {
+            is_kept,
+            merged_at_start: bases.merged(&git, &base_commit)?,
+            git,
+            start,
+            head_at_start: head,
+            base_commit,
+            bases,
+            left_out,
+            computed: 0,
+            changed_at: 0,
+            latest: Ok(ChangesSoFar::default()),
+            rests_until: None,
+        })
+    }
+
+    /// The number of the last computation, and what it found unless that is the same as at the
+    /// computation `known`.
+    pub(crate) fn since(
+        &mut self,
+        known: Option<u64>,
+    ) -> Result<(u64, Option<ChangesSoFar>), Error> {
+        let began = Instant::now();
+        if self.rests_until.is_none_or(|until| began >= until) {
+            let found = self.compute().map_err(|error| describe(&error));
+            self.rests_until = Some(Instant::now() + rest_after(began.elapsed()));
+            self.computed += 1;
+            if self.computed == 1 || found != self.latest {
+                self.changed_at = self.computed;
+                self.latest = found;
+            }
+        }
+        match &self.latest {
+            Err(detail) => Err(Error::other(format!(
+                "could not read the changes: {detail}"
+            ))),
+            Ok(_) if known.is_some_and(|known| known >= self.changed_at) => {
+                Ok((self.computed, None))
+            }
+            Ok(latest) => Ok((self.computed, Some(latest.clone()))),
+        }
+    }
+
+    /// Ignored files do not count. What was in a submodule at the start is not known.
+    pub(crate) fn compare(&self, branch: &str) -> Result<Compared, Error> {
+        if !self.git.is_on_branch(branch)? || self.git.head()? != self.head_at_start {
+            return Ok(Compared::Changed);
+        }
+        let Differing { tracked, new } = self.differing(&self.start)?;
+        let is_same = tracked.is_empty() && new.is_empty();
+        Ok(match (is_same, self.is_kept) {
+            (false, true) => Compared::Changed,
+            (false, false) => Compared::Unknown,
+            (true, _) if self.git.has_submodules()? => Compared::Unknown,
+            (true, _) => Compared::Untouched,
+        })
+    }
+
+    fn differing(&self, start: &str) -> Result<Differing, Error> {
+        self.git.read(start)?;
+        let mut differing = self.git.paths_that_differ(start)?;
+        let left_out = self.left_out.paths_in(self.git.worktree());
+        let new = &mut differing.new;
+        new.retain(|path| !is_below(&left_out, Path::new(path)));
+        Ok(differing)
+    }
+
+    fn compute(&self) -> Result<ChangesSoFar, Error> {
+        let merged = self.bases.merged(&self.git, &self.base_commit)?;
+        let start = if merged == self.merged_at_start {
+            &self.start
+        } else {
+            &merged
+        };
+        let Differing { tracked, new } = self.differing(start)?;
+        let mut total = tracked.len() + new.len();
+
+        let mut files = Vec::new();
+        let mut asked = Vec::new();
+        let mut room = MAX_PATHS;
+        for path in tracked.iter().take(MAX_FILES) {
+            let size = fs::symlink_metadata(self.git.worktree().join(path))
+                .map_or(0, |metadata| metadata.len());
+            if size > MAX_FILE {
+                files.push(FileSoFar {
+                    path: path.clone(),
+                    change: Change::Modified,
+                    content: Content::TooLarge { bytes: size },
+                });
+            } else if let Some(left) = room.checked_sub(path.len()) {
+                room = left;
+                asked.push(path.as_str());
+            }
+        }
+        let patch = self
+            .git
+            .patch_of_tracked(start, &asked, MAX_FILE, MAX_PATCH + 1)?;
+        let is_cut = patch.len() > MAX_PATCH;
+        let mut room = MAX_PATCH.saturating_sub(patch.len());
+        let mut patched = files_in(&patch);
+        if is_cut {
+            patched.pop();
+        }
+        files.extend(patched);
+
+        for path in &new {
+            if files.len() >= MAX_FILES || room == 0 {
+                break;
+            }
+            let Some(content) = content_of_new(self.git.worktree(), path) else {
+                total -= 1;
+                continue;
+            };
+            if let Content::Lines { patch, .. } = &content {
+                match room.checked_sub(patch.len()) {
+                    Some(left) => room = left,
+                    None => break,
+                }
+            }
+            files.push(FileSoFar {
+                path: path.clone(),
+                change: Change::Added,
+                content,
+            });
+        }
+        files.sort_by(|one, other| one.path.cmp(&other.path));
+        Ok(ChangesSoFar {
+            files,
+            total: total as u64,
+        })
+    }
+}
+
+fn rest_after(took: Duration) -> Duration {
+    INTERVAL.max(took * REST)
+}
+
+fn files_in(whole: &[u8]) -> Vec<FileSoFar> {
+    let mut files: Vec<FileSoFar> = Vec::new();
+    let mut in_header = false;
+    for line in whole.split_inclusive(|&byte| byte == b'\n') {
+        if let Some(names) = line.strip_prefix(FILE_HEADER) {
+            in_header = true;
+            let name = name_in_header(names.trim_ascii_end());
+            files.push(FileSoFar {
+                path: String::from_utf8_lossy(name).into_owned(),
+                change: Change::Modified,
+                content: Content::Lines {
+                    added: 0,
+                    deleted: 0,
+                    patch: Vec::new(),
+                },
+            });
+            continue;
+        }
+        let Some(file) = files.last_mut() else {
+            continue;
+        };
+        in_header &= !line.starts_with(b"@@");
+        if in_header {
+            if line.starts_with(b"new file mode ") {
+                file.change = Change::Added;
+            } else if line.starts_with(b"deleted file mode ") {
+                file.change = Change::Deleted;
+            } else if line.starts_with(b"Binary files ") {
+                file.content = Content::Binary;
+            }
+        }
+        let is_shown =
+            !in_header || line.starts_with(b"old mode ") || line.starts_with(b"new mode ");
+        if let Content::Lines {
+            added,
+            deleted,
+            patch,
+        } = &mut file.content
+            && is_shown
+        {
+            patch.extend_from_slice(line);
+            *added += u64::from(line.starts_with(b"+"));
+            *deleted += u64::from(line.starts_with(b"-"));
+        }
+    }
+    files
+}
+
+/// `None` if the file is not there. Git would first need it in an index.
+fn content_of_new(worktree: &Path, path: &str) -> Option<Content> {
+    if path.ends_with('/') {
+        return Some(Content::Repository);
+    }
+    let path = worktree.join(path);
+    let read = || -> io::Result<Content> {
+        if fs::symlink_metadata(&path)?.is_symlink() {
+            return Ok(lines_of_new(fs::read_link(&path)?.as_os_str().as_bytes()));
+        }
+        // The agent can put something else in its place meanwhile.
+        let flags = OFlags::NOFOLLOW | OFlags::NONBLOCK;
+        let file = OpenOptions::new()
+            .read(true)
+            .custom_flags(flags.bits().cast_signed())
+            .open(&path)?;
+        read_new(&file)
+    };
+    match read() {
+        Ok(content) => Some(content),
+        Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+            None
+        }
+        Err(_) => Some(Content::Unreadable),
+    }
+}
+
+fn read_new(file: &File) -> io::Result<Content> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Ok(Content::Unreadable);
+    }
+    if metadata.len() > MAX_FILE {
+        let bytes = metadata.len();
+        return Ok(Content::TooLarge { bytes });
+    }
+    let mut bytes = Vec::new();
+    file.take(MAX_FILE).read_to_end(&mut bytes)?;
+    if bytes.iter().take(BINARY_WITHIN).any(|&byte| byte == 0) {
+        return Ok(Content::Binary);
+    }
+    Ok(lines_of_new(&bytes))
+}
+
+fn lines_of_new(bytes: &[u8]) -> Content {
+    let mut patch = Vec::new();
+    let mut added = 0;
+    for line in bytes.split_inclusive(|&byte| byte == b'\n') {
+        patch.push(b'+');
+        patch.extend_from_slice(line);
+        added += 1;
+    }
+    if added > 0 {
+        if !bytes.ends_with(b"\n") {
+            patch.extend_from_slice(b"\n\\ No newline at end of file\n");
+        }
+        let header = format!("@@ -0,0 +1,{added} @@\n");
+        patch.splice(0..0, header.into_bytes());
+    }
+    Content::Lines {
+        added,
+        deleted: 0,
+        patch,
+    }
+}
+
+#[cfg(test)]
+mod tests;

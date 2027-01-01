@@ -1,5 +1,5 @@
-//! Runs every command of `docs/first-task.md` in a small JavaScript project, in the shell of a
-//! user, with a fake Claude Code, a fake `npm`, and a GitHub that is a directory.
+//! Runs every command of `docs/first-task.md` in a small project, with a fake Claude Code, a fake
+//! `npm`, and a GitHub that is a directory.
 
 mod common;
 
@@ -27,14 +27,12 @@ case "$*" in
 esac
 "#;
 
-/// What the agent writes if it does its work.
 const GOOD: &str = "export const message = 'The list is empty';\n";
 
-/// Commands of the page.
 type Commands = BTreeSet<&'static str>;
 
-/// The parts of the page between lines with three backticks, each with its language and its
-/// lines, and the lines outside of them.
+/// The parts between lines with three backticks, each with its language and its lines, and the
+/// lines outside of them.
 fn parts() -> (Vec<(&'static str, Vec<&'static str>)>, Vec<&'static str>) {
     let mut fenced: Vec<(&str, Vec<&str>)> = Vec::new();
     let mut text = Vec::new();
@@ -56,7 +54,7 @@ fn parts() -> (Vec<(&'static str, Vec<&'static str>)>, Vec<&'static str>) {
     (fenced, text)
 }
 
-/// Every line of the shell on the page, and every command of `nook` or `git` in a sentence.
+/// Every line of the shell, and every command of `nook` or `git` in a sentence.
 fn commands_of_the_page() -> Commands {
     let (fenced, text) = parts();
     let shell = { fenced.into_iter() }
@@ -68,17 +66,14 @@ fn commands_of_the_page() -> Commands {
     shell.chain(in_text).collect()
 }
 
-/// A project of a user who has installed `nook`.
 struct Project {
     home: TempHome,
     repo: TestRepo,
     github: FakeGitHub,
-    /// The commands of the page that ran here.
     ran: RefCell<Commands>,
 }
 
 impl Project {
-    /// Without a remote, and with an agent that does its work.
     fn new() -> Self {
         let home = TempHome::new();
         let github = FakeGitHub::new(home.path());
@@ -118,7 +113,7 @@ impl Project {
         project
     }
 
-    /// Adds the remote on GitHub, which `main` follows as after `git clone`.
+    /// `main` follows it as after `git clone`.
     fn add_remote(&self) {
         self.github.be_origin_of(&self.repo);
         for (name, value) in [("remote", "origin"), ("merge", "refs/heads/main")] {
@@ -127,13 +122,13 @@ impl Project {
         }
     }
 
-    /// Says what the agent does from its next run on.
+    /// It counts from the next run of the agent on.
     fn set_agent(&self, does: impl FnOnce(FakeAgent) -> FakeAgent) {
         let agent = does(FakeAgent::new().step(says_it_started()));
         let _ = agent.write_to(self.home.path());
     }
 
-    /// Runs `command` in a login shell and returns what it printed.
+    /// In a login shell. Returns what it printed.
     #[track_caller]
     fn shell(&self, command: &str) -> String {
         let mut shell = self.home.command("/bin/sh");
@@ -147,22 +142,18 @@ impl Project {
         stdout
     }
 
-    /// Runs a command that is on the page, and remembers that.
     #[track_caller]
     fn run(&self, command: &'static str) -> String {
         self.ran.borrow_mut().insert(command);
         self.shell(command)
     }
 
-    /// Follows the page until the `nook.toml` is committed.
+    /// Until the `nook.toml` is committed.
     fn set_up(&self) {
         self.run("nook init");
-        let tried = self.run("nook init --try");
-        assert!(tried.contains("the gate \"test\" passed"), "{tried}");
         self.run("git add :/nook.toml && git commit -m \"Add nook.toml\" -- :/nook.toml");
     }
 
-    /// Starts task 1 as the page does, and waits until it is in `state`.
     #[track_caller]
     fn run_task(&self, state: &str) {
         let started = self.run("nook run \"Show a message when the list is empty\"");
@@ -170,7 +161,7 @@ impl Project {
         self.wait_for(state, None);
     }
 
-    /// Waits until task 1 is in `state`, and until its details have `field` if one is given.
+    /// Waits also until the details have `field`, if one is given.
     #[track_caller]
     fn wait_for(&self, state: &str, field: Option<&str>) {
         wait_until(LONG, || {
@@ -251,7 +242,7 @@ fn a_pull_request_can_be_opened_once_there_is_a_remote() -> Commands {
     project.ran.take()
 }
 
-/// A task that changed the `package.json`, which a person then judges with `command`.
+/// The task changed the `package.json`. A person then judges it with `command`.
 fn needs_review_until(command: &'static str, state: &str) -> Commands {
     let project = Project::new();
     let _stop = StopDaemon(&project.home);

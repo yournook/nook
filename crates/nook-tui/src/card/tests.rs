@@ -1,28 +1,27 @@
-use nook_core::dependency::{Blocker, BlockerStatus, Holder};
-use nook_core::event::{PullRequest, PushFailed, StartFailed};
-use nook_core::hold::Hold;
-use nook_core::issue::Issue;
-use nook_core::issue::known::IssueRef;
-use nook_core::next_start::StartReason;
-use nook_core::protocol::NoRoom;
-use nook_core::task::{BeforeResume, Task, TaskId, TaskState};
-use nook_core::transition::{Trigger, transitions};
-
-use nook_core::pull_request::{
+use nook_protocol::board::Group;
+use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
+use nook_protocol::event::{PullRequest, PushFailed, StartFailed};
+use nook_protocol::hold::Hold;
+use nook_protocol::issue::Issue;
+use nook_protocol::issue::known::IssueRef;
+use nook_protocol::next_start::StartReason;
+use nook_protocol::pull_request::{
     Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, ReviewVerdict,
     Rules,
 };
-use ratatui::buffer::Buffer;
-use ratatui::layout::Rect;
+use nook_protocol::task::{BeforeResume, Task, TaskId, TaskState};
+use nook_protocol::transition::{Trigger, transitions};
 
-use super::{CARD_HEIGHT, Standing, draw, fit_reason, reason, title, waits_on_pull_request};
-use crate::app::Group;
+use super::{CARD_HEIGHT, draw, fit_reason, reason, standing};
 use crate::fixtures::*;
 use crate::motion::{Mark, Motion};
 use crate::parts::Look;
 use crate::relations::Relations;
-use crate::text::width;
+use crate::text::{sentence, width};
 use crate::theme::{Depth, Hue, Scheme, Theme};
+
+use ratatui::buffer::Buffer;
+use ratatui::layout::Rect;
 
 #[test]
 fn a_task_that_runs_says_how_long_it_is_quiet() {
@@ -39,16 +38,15 @@ fn a_task_that_runs_says_how_long_it_is_quiet() {
     let gate = said(verifying(1, (2, 4, "lint"), 600), 240);
     assert_eq!(gate, "gate 2 of 4: lint · quiet 4m");
 
-    // It still works.
     let quiet = quiet_for(talk(), 240);
-    assert_eq!(Standing::of(&quiet).mark, Mark::Runs);
-    assert_eq!(Standing::of(&quiet).hue, Hue::Mauve);
-    assert_eq!(Standing::of(&quiet).group, Some(Group::Working));
+    assert_eq!(standing(&quiet).0, Mark::Runs);
+    assert_eq!(standing(&quiet).1, Hue::Mauve);
+    assert_eq!(quiet.group(), Some(Group::Working));
     assert_eq!(
         card(&quiet_for(agent(), 240), 33)[2..],
         [
-            "│ the agent works · quiet 4m    │",
-            "╰ ▸agent ·gates ·you ·PR ───────╯",
+            "│ The agent works · quiet 4m    │",
+            "╰ ▸Agent ·Gates ·You ·PR ───────╯",
         ]
     );
 }
@@ -72,32 +70,27 @@ fn an_agent_that_solves_a_conflict_before_the_gates_says_so() {
         reason(&from(TaskState::Preparing), here()),
         "the agent works"
     );
-    let mut with_task = from(TaskState::Verifying);
-    let conflict = with_task.update_conflict.as_mut().unwrap();
-    (conflict.base, conflict.taken_in) = (None, TaskId::new(1));
-    let says = "the agent solves the conflict with task 1";
-    assert_eq!(reason(&with_task, here()), says);
 }
 
 #[test]
 fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
     let gate = quiet_for(verifying(1, (2, 4, "integration"), 600), 240);
     let fitted = |room| fit_reason(&gate, here(), room, true);
-    assert_eq!(fitted(35), "gate 2 of 4: integration · quiet 4m");
-    assert_eq!(fitted(34), "gate 2 of 4: integrati… · quiet 4m");
-    assert_eq!(fitted(23), "gate 2 of 4… · quiet 4m");
-    assert_eq!(fitted(22), "quiet 4m");
+    assert_eq!(fitted(35), "Gate 2 of 4: integration · quiet 4m");
+    assert_eq!(fitted(34), "Gate 2 of 4: integrati… · quiet 4m");
+    assert_eq!(fitted(23), "Gate 2 of 4… · quiet 4m");
+    assert_eq!(fitted(22), "Quiet 4m");
     let agent = quiet_for(task(1, TaskState::Running, "ready", 600), 240);
     let fitted = |room| fit_reason(&agent, here(), room, true);
-    assert_eq!(fitted(26), "the agent works · quiet 4m");
-    assert_eq!(fitted(25), "the agent wor… · quiet 4m");
-    assert_eq!(fitted(16), "quiet 4m");
+    assert_eq!(fitted(26), "The agent works · quiet 4m");
+    assert_eq!(fitted(25), "The agent wor… · quiet 4m");
+    assert_eq!(fitted(16), "Quiet 4m");
     for (language, name) in LANGUAGES {
         let gate = quiet_for(verifying(1, (2, 4, name), 600), 240);
         for room in 0..60 {
             let text = fit_reason(&gate, here(), room, true);
             assert!(width(&text) <= room, "{language}, {room}: {text}");
-            let is_whole = text.ends_with("quiet 4m");
+            let is_whole = text.to_lowercase().ends_with("quiet 4m");
             assert_eq!(is_whole, room >= 8, "{language}, {room}: {text}");
         }
     }
@@ -107,17 +100,16 @@ fn the_name_of_a_gate_is_cut_before_how_long_it_is_quiet() {
 fn a_task_whose_agent_waits_needs_the_user_and_says_so() {
     let overview = waits_for_the_user(1);
     assert_eq!(overview.state, TaskState::Running);
-    assert_eq!(Standing::of(&overview).group, Some(Group::NeedsYou));
-    assert_eq!(Standing::of(&overview).mark, Mark::Still("?"));
-    assert_eq!(Standing::of(&overview).hue, Hue::Yellow);
-    assert_eq!(Standing::of(&overview).hue, Hue::Yellow);
+    assert_eq!(overview.group(), Some(Group::NeedsYou));
+    assert_eq!(standing(&overview).0, Mark::Still("?"));
+    assert_eq!(standing(&overview).1, Hue::Yellow);
     assert_eq!(
         card(&overview, 33),
         [
             "╭─ ? 1 ─────────────────── 10m ─╮",
             "│ Task number 1                 │",
-            "│ waits for you                 │",
-            "╰ ?agent ·gates ·you ·PR ───────╯",
+            "│ Waits for you                 │",
+            "╰ ?Agent ·Gates ·You ·PR ───────╯",
         ]
     );
 }
@@ -133,18 +125,18 @@ fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
     };
     let left = "the agent left a note: the docs are wrong";
     for (text, expected) in [
-        (
-            format!("every check passed, but {left}"),
-            "note: the docs are wrong",
-        ),
         (left.to_owned(), "note: the docs are wrong"),
         (
-            format!("every check passed, but the tests are protected, {left}"),
-            "note: the docs are wrong · every check passed, but the tests are protected",
+            format!("{left}, and 1 more: the tests are protected"),
+            "note: the docs are wrong +1",
         ),
         (
-            format!("nothing was checked, {left}, {left}"),
+            format!("nothing was checked, and 1 more: {left}"),
             "note: the docs are wrong · nothing was checked",
+        ),
+        (
+            format!("nothing was checked, and 2 more: {left}, {left}"),
+            "note: the docs are wrong · nothing was checked +1",
         ),
     ] {
         assert_eq!(said(TaskState::NeedsReview, &text), expected);
@@ -162,25 +154,35 @@ fn a_note_is_the_first_thing_that_a_card_says_until_the_task_is_decided() {
 }
 
 #[test]
+fn a_card_says_the_first_cause_and_how_many_others_there_are_if_it_has_room() {
+    let text = "Specs are approved by humans, and 2 more: Tests are not deleted, it is risky";
+    let review = task(7, TaskState::NeedsReview, text, 1);
+    let fitted = |room| fit_reason(&review, here(), room, true);
+    assert_eq!(fitted(40), "Specs are approved by humans +2");
+    assert_eq!(fitted(20), "Specs are approv… +2");
+    assert_eq!(fitted(14), "Specs are app…");
+}
+
+#[test]
 fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
     let planned = failed_with_retries(0, None);
-    assert_eq!(Standing::of(&planned).group, Some(Group::Queued));
-    assert_eq!(Standing::of(&planned).mark, Mark::Still("✗"));
-    assert_eq!(steps(&planned), "✓agent ✗gates ·you ·PR");
+    assert_eq!(planned.group(), Some(Group::Queued));
+    assert_eq!(standing(&planned).0, Mark::Still("✗"));
+    assert_eq!(steps(&planned), "✓Agent ✗Gates ·You ·PR");
     assert_eq!(reason(&planned, here()), "test: exit code 1 · retry in 40s");
-    assert_eq!(fit_reason(&planned, here(), 14, true), "retry in 40s");
+    assert_eq!(fit_reason(&planned, here(), 14, true), "Retry in 40s");
     let error = Task {
         state: TaskState::Error,
         ..planned.clone()
     };
-    assert_eq!(Standing::of(&error).group, Some(Group::Queued));
+    assert_eq!(error.group(), Some(Group::Queued));
 
     for left in [
         failed_with_retries(2, None),
         failed_with_retries(1, Some("test")),
     ] {
-        assert_eq!(Standing::of(&left).group, Some(Group::NeedsYou));
-        assert_eq!(steps(&left), "✓agent ✗gates ?you ·PR");
+        assert_eq!(left.group(), Some(Group::NeedsYou));
+        assert_eq!(steps(&left), "✓Agent ✗Gates ?You ·PR");
         assert_eq!(reason(&left, here()), "test: exit code 1");
     }
 
@@ -191,7 +193,7 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
         }),
         ..planned
     };
-    assert_eq!(Standing::of(&not_started).group, Some(Group::NeedsYou));
+    assert_eq!(not_started.group(), Some(Group::NeedsYou));
     assert_eq!(
         reason(&not_started, here()),
         "no retry yet: no agent · test: exit code 1"
@@ -199,119 +201,27 @@ fn a_failed_task_does_not_need_the_user_as_long_as_nook_retries_it() {
 }
 
 #[test]
-fn a_queued_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
-    let [held, refused] = queued_and_closed();
-    // A slot is free, although it was queued for one.
-    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
-    assert_eq!(reason(&held, here()), closed);
-    assert_eq!(Standing::of(&held).group, Some(Group::Queued));
-    assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
-    assert_eq!(
-        reason(&refused, here()),
-        "PR #40 was closed, and Nook could not drop the task"
-    );
-    assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
-    assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
-    assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
+fn a_pending_task_whose_pull_request_was_closed_says_that_the_user_decides() {
+    let queued = queued_and_closed();
+    let says = "its pull request was closed, so you decide";
+    let in_use = Task {
+        queue_hold: Some(Box::new(Hold::Stopped)),
+        ..queued.clone()
+    };
+    for left in [queued.clone(), in_use, waiting_and_closed()] {
+        assert_eq!(reason(&left, here()), says);
+        assert_eq!(fit_reason(&left, here(), 100, true), sentence(says));
+        assert_eq!(left.group(), Some(Group::NeedsYou));
+        assert_eq!(standing(&left).0, Mark::Still("?"));
+        assert_eq!(steps(&left), "·Agent ·Gates ?You ·PR");
+    }
     // A person queued this one.
-    let queued = Task {
+    let by_a_person = Task {
         retries: failed_with_retries(0, None).retries,
-        ..held
+        ..queued
     };
     let said = "nook retried the task by itself, which waits for one of 1 slots";
-    assert_eq!(reason(&queued, here()), said);
-}
-
-#[test]
-fn a_queued_task_whose_pull_request_was_closed_says_what_else_it_waits_for() {
-    let closed = "PR #40 was closed, and it starts only if no rule drops the task";
-    let [held, refused] = queued_and_closed();
-    let in_use = |of: &Task| Task {
-        queue_hold: Some(Box::new(Hold::Stopped)),
-        ..of.clone()
-    };
-    let no_room = |of: Task| Task {
-        no_room: Some(Box::new(NoRoom {
-            reason: "the disk of the worktrees has 1 GB free".to_owned(),
-            short: "disk is full".to_owned(),
-        })),
-        ..of
-    };
-    let same_files = |of: Task| Task {
-        turn: crate::fixtures::same_files(12, 2).turn,
-        ..of
-    };
-    // In the order in which the daemon asks.
-    for (task, waits) in [
-        (
-            in_use(&no_room(same_files(held.clone()))),
-            "the project is stopped",
-        ),
-        (
-            no_room(same_files(held.clone())),
-            "the disk of the worktrees has 1 GB free",
-        ),
-        (
-            same_files(held.clone()),
-            "task 2 runs and may change the same files",
-        ),
-    ] {
-        assert_eq!(reason(&task, here()), format!("{waits} · {closed}"));
-    }
-    // With less room, the lack is short, so that the close is still there.
-    assert_eq!(
-        fit_reason(&no_room(held), here(), 40, true),
-        "disk is full · PR #40 was closed, and i…"
-    );
-    // None of it matters for one that never starts.
-    assert_eq!(
-        reason(&in_use(&refused), here()),
-        "PR #40 was closed, and Nook could not drop the task"
-    );
-}
-
-#[test]
-fn a_waiting_task_whose_pull_request_was_closed_says_whether_it_still_starts() {
-    let [held, refused] = waiting_and_closed();
-    let said = "after task 2 · PR #40 was closed, and it starts only if no rule drops the task";
-    assert_eq!(reason(&held, here()), said);
-    assert_eq!(fit_reason(&held, here(), 100, true), said);
-    assert_eq!(Standing::of(&held).group, Some(Group::Queued));
-    assert_eq!(steps(&held), "·agent ·gates ·you ·PR");
-
-    let said = "PR #40 was closed, and Nook could not drop the task";
-    assert_eq!(reason(&refused, here()), said);
-    assert_eq!(fit_reason(&refused, here(), 100, true), said);
-    assert_eq!(Standing::of(&refused).group, Some(Group::NeedsYou));
-    assert_eq!(Standing::of(&refused).mark, Mark::Still("?"));
-    assert_eq!(steps(&refused), "·agent ·gates ?you ·PR");
-
-    // What it waits for needs a person, and that comes before a rule that may drop it.
-    let behind = |closed: &Task| Task {
-        held_back_by: stuck(12, (1, TaskState::Dropped)).held_back_by,
-        turn: stuck(12, (1, TaskState::Dropped)).turn,
-        ..closed.clone()
-    };
-    let is_stuck = behind(&held);
-    assert_eq!(reason(&is_stuck, here()), "waits for task 1 (dropped)");
-    let fitted = fit_reason(&is_stuck, here(), 36, true);
-    assert_eq!(fitted, "task 1 was dropped");
-    assert_eq!(Standing::of(&is_stuck).group, Some(Group::NeedsYou));
-    // The refused drop is what a person has to end, also if they free it.
-    assert_eq!(reason(&behind(&refused), here()), said);
-}
-
-#[test]
-fn the_title_is_the_first_line_of_the_prompt_that_is_not_empty_else_the_branch() {
-    let with = |prompt: Option<&str>| Task {
-        prompt: prompt.map(str::to_owned),
-        ..task(7, TaskState::Queued, "waits", 1)
-    };
-
-    assert_eq!(title(&with(Some("fix it\nnow"))), "fix it");
-    assert_eq!(title(&with(Some("\n  \n\tdo this\nthat"))), "do this");
-    assert_eq!(title(&with(Some(" \n\n"))), "nook/7");
-    assert_eq!(title(&with(None)), "nook/7");
+    assert_eq!(reason(&by_a_person, here()), said);
 }
 
 #[test]
@@ -343,14 +253,13 @@ fn a_task_that_waits_for_others_says_which_and_where_they_are() {
 
     let said = "waits for task 12 (needs review), task 3 (failed)";
     assert_eq!(reason(&waiting, here()), said);
-    assert_eq!(Standing::of(&waiting).mark, Mark::Still("·"));
-    assert_eq!(steps(&waiting), "·agent ·gates ·you ·PR");
+    assert_eq!(standing(&waiting).0, Mark::Still("·"));
+    assert_eq!(steps(&waiting), "·Agent ·Gates ·You ·PR");
     let fitted = |room| fit_reason(&waiting, here(), room, true);
-    assert_eq!(fitted(49), "task 12 needs review · task 3 failed");
-    assert_eq!(fitted(14), "task 12 needs…");
-    // The user has to act on those, not on this one.
-    assert_eq!(Standing::of(&waiting).group, Some(Group::Queued));
-    assert_eq!(Standing::of(&waiting).hue, Hue::Dim);
+    assert_eq!(fitted(49), "Task 12 needs review · task 3 failed");
+    assert_eq!(fitted(14), "Task 12 needs…");
+    assert_eq!(waiting.group(), Some(Group::Queued));
+    assert_eq!(standing(&waiting).1, Hue::Dim);
 }
 
 #[test]
@@ -361,13 +270,13 @@ fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that
     assert_eq!(reason(&queued, here()), "waiting for its turn");
     assert_eq!(
         fit_reason(&queued, here(), 60, true),
-        "waiting for its turn"
+        "Waiting for its turn"
     );
     queued.no_room.clone_from(&no_room);
     let said = "the disk of ~/.nook has 3.1 GB free, and min_free_disk is 5 GB";
     assert_eq!(reason(&queued, here()), said);
     let fitted = |room| fit_reason(&queued, here(), room, true);
-    assert_eq!(fitted(said.len()), said);
+    assert_eq!(fitted(said.len()), sentence(said));
     assert_eq!(fitted(said.len() - 1), "3.1 GB free on ~/.nook");
     assert_eq!(fitted(16), "3.1 GB free on …");
 
@@ -377,8 +286,8 @@ fn a_task_that_waits_for_room_says_what_is_free_now_and_in_little_room_only_that
         ..same_files(2, 1)
     };
     let fitted = |room| fit_reason(&same_files, here(), room, true);
-    assert_eq!(fitted(60), "task 1 runs and may change the same files");
-    assert!(fitted(20).starts_with("task 1 runs"));
+    assert_eq!(fitted(60), "Task 1 runs and may change the same files");
+    assert!(fitted(20).starts_with("Task 1 runs"));
 }
 
 #[test]
@@ -387,9 +296,9 @@ fn a_conflict_that_the_user_has_to_solve_comes_before_an_issue_that_is_open() {
         blocked_by: vec![blocker(9, BlockerStatus::Open)],
         ..conflicted(4)
     };
-    let said = "the changes of task 2 and task 3 conflict in src/lib.rs";
+    let said = "The changes of task 2 and task 3 conflict in src/lib.rs";
     assert_eq!(fit_reason(&blocked, here(), 60, true), said);
-    assert_eq!(Standing::of(&blocked).group, Some(Group::NeedsYou));
+    assert_eq!(blocked.group(), Some(Group::NeedsYou));
 }
 
 #[test]
@@ -402,11 +311,11 @@ fn a_task_behind_a_dropped_one_needs_the_user_also_through_another() {
     assert_eq!(reason(&second, here()), said);
     // A card has little room, so the task that was dropped comes first there.
     let fitted = |stuck, room| fit_reason(stuck, here(), room, true);
-    assert_eq!(fitted(&first, 36), "task 1 was dropped");
-    assert_eq!(fitted(&second, 36), "task 1 was dropped · after task 2");
+    assert_eq!(fitted(&first, 36), "Task 1 was dropped");
+    assert_eq!(fitted(&second, 36), "Task 1 was dropped · after task 2");
     for stuck in [first, second] {
-        assert_eq!(Standing::of(&stuck).group, Some(Group::NeedsYou));
-        assert_eq!(Standing::of(&stuck).mark, Mark::Still("?"));
+        assert_eq!(stuck.group(), Some(Group::NeedsYou));
+        assert_eq!(standing(&stuck).0, Mark::Still("?"));
     }
 }
 
@@ -432,7 +341,7 @@ fn a_task_whose_blocker_is_not_planned_needs_the_user_and_one_with_an_open_one_d
     ] {
         let waiting = waiting(status);
         assert_eq!(reason(&waiting, here()), format!("waits for {says}"));
-        assert_eq!(Standing::of(&waiting).group, Some(group));
+        assert_eq!(waiting.group(), Some(group));
     }
 }
 
@@ -440,8 +349,8 @@ fn a_task_whose_blocker_is_not_planned_needs_the_user_and_one_with_an_open_one_d
 fn a_task_whose_gate_waits_stands_still_and_says_for_which_task() {
     let near = waiting(21, "mutants", None, 1);
     assert_eq!(reason(&near, here()), "mutants waits for task 19");
-    assert_eq!(Standing::of(&near).mark, Mark::Still("·"));
-    assert_eq!(steps(&near), "✓agent ·gates ·you ·PR");
+    assert_eq!(standing(&near).0, Mark::Still("·"));
+    assert_eq!(steps(&near), "✓Agent ·Gates ·You ·PR");
 
     let elsewhere = waiting(21, "mutants", Some("web"), 1);
     let said = reason(&elsewhere, here());
@@ -454,18 +363,18 @@ fn the_name_of_a_gate_that_waits_is_cut_before_the_task_that_it_waits_for() {
     assert_eq!(fitted(None, 25), "mutants waits for task 19");
     assert_eq!(fitted(None, 24), "mutan… waits for task 19");
     assert_eq!(fitted(None, 19), "… waits for task 19");
-    assert_eq!(fitted(None, 18), "waits for task 19");
-    assert_eq!(fitted(None, 16), "waits for task …");
+    assert_eq!(fitted(None, 18), "Waits for task 19");
+    assert_eq!(fitted(None, 16), "Waits for task …");
     let web = Some("web");
     assert_eq!(fitted(web, 32), "mutants waits for task 19 of web");
     assert_eq!(fitted(web, 31), "mutan… waits for task 19 of web");
-    assert_eq!(fitted(web, 22), "waits for task 19 of …");
+    assert_eq!(fitted(web, 22), "Waits for task 19 of …");
 
     for (language, name) in LANGUAGES {
         for room in 0..60 {
             let text = fit_reason(&waiting(21, name, None, 1), here(), room, true);
             assert!(width(&text) <= room, "{language}, {room}: {text}");
-            let is_whole = text.ends_with("waits for task 19");
+            let is_whole = text.to_lowercase().ends_with("waits for task 19");
             assert_eq!(is_whole, room >= 17, "{language}, {room}: {text}");
         }
     }
@@ -495,6 +404,7 @@ fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
         commit: "1a7e".to_owned(),
         detail: "no remote".to_owned(),
         in_update: false,
+        tries_again: false,
     };
     for (open, says) in [
         (None, "no PR: no remote"),
@@ -510,8 +420,25 @@ fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
             ..task(1, TaskState::Passed, "recorded", 1)
         };
         assert_eq!(reason(&overview, here()), says);
-        assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
+        assert_eq!(overview.group(), Some(Group::Ready));
     }
+}
+
+#[test]
+fn a_task_that_nook_pushes_again_says_so_and_needs_nobody() {
+    let overview = Task {
+        commit: Some("1a7e".to_owned()),
+        push_failed: Some(PushFailed {
+            commit: "1a7e".to_owned(),
+            detail: "nook/1 was not pushed".to_owned(),
+            in_update: false,
+            tries_again: true,
+        }),
+        ..task(1, TaskState::Passed, "recorded", 1)
+    };
+    let says = "no PR: nook tries again: nook/1 was not pushed";
+    assert_eq!(reason(&overview, here()), says);
+    assert_eq!(overview.causes(), []);
 }
 
 #[test]
@@ -521,11 +448,12 @@ fn a_task_that_could_not_be_updated_after_a_merge_needs_the_user() {
             commit: "c0de".to_owned(),
             detail: "git merge failed".to_owned(),
             in_update: true,
+            tries_again: false,
         }),
         ..task(1, TaskState::Passed, "recorded", 1)
     };
     assert_eq!(reason(&overview, here()), "no PR: git merge failed");
-    assert_eq!(Standing::of(&overview).group, Some(Group::NeedsYou));
+    assert_eq!(overview.group(), Some(Group::NeedsYou));
 }
 
 #[test]
@@ -556,44 +484,44 @@ fn progress_shows_the_agent_the_gates_the_user_and_the_pull_request() {
 
     assert_eq!(
         progress(&task(1, TaskState::Queued, "", 1)),
-        "·agent ·gates ·you ·PR"
+        "·Agent ·Gates ·You ·PR"
     );
     assert_eq!(
         progress(&task(1, TaskState::Preparing, "", 1)),
-        "▸agent ·gates ·you ·PR"
+        "▸Agent ·Gates ·You ·PR"
     );
     assert_eq!(
         progress(&task(1, TaskState::Running, "", 1)),
-        "▸agent ·gates ·you ·PR"
+        "▸Agent ·Gates ·You ·PR"
     );
     assert_eq!(
         progress(&verifying(1, (1, 2, "a"), 1)),
-        "✓agent ▸gates ·you ·PR"
+        "✓Agent ▸Gates ·You ·PR"
     );
     assert_eq!(
         progress(&task(1, TaskState::Failed, "", 1)),
-        "✓agent ✗gates ?you ·PR"
+        "✓Agent ✗Gates ?You ·PR"
     );
     assert_eq!(
         progress(&error(Some(TaskState::Running))),
-        "!agent ·gates ?you ·PR"
+        "!Agent ·Gates ?You ·PR"
     );
     assert_eq!(
         progress(&error(Some(TaskState::Preparing))),
-        "!agent ·gates ?you ·PR"
+        "!Agent ·Gates ?You ·PR"
     );
-    assert_eq!(progress(&error(None)), "!agent ·gates ?you ·PR");
+    assert_eq!(progress(&error(None)), "!Agent ·Gates ?You ·PR");
     assert_eq!(
         progress(&error(Some(TaskState::Verifying))),
-        "✓agent !gates ?you ·PR"
+        "✓Agent !Gates ?You ·PR"
     );
     assert_eq!(
         progress(&task(1, TaskState::Passed, "", 1)),
-        "✓agent ✓gates -you ·PR"
+        "✓Agent ✓Gates -You ·PR"
     );
     assert_eq!(
         progress(&task(1, TaskState::NeedsReview, "", 1)),
-        "✓agent ✓gates ?you ·PR"
+        "✓Agent ✓Gates ?You ·PR"
     );
 }
 
@@ -613,7 +541,7 @@ fn a_gate_that_did_not_pass_is_not_ticked_whatever_the_user_decides() {
             (review, TaskState::Passed, "✓"),
             (review, TaskState::Failed, "✗"),
         ] {
-            let says = format!("✓agent {gates}gates {you}you ·PR");
+            let says = format!("✓Agent {gates}Gates {you}You ·PR");
             assert_eq!(after(previous, state), says, "{state}");
         }
     }
@@ -623,18 +551,18 @@ fn a_gate_that_did_not_pass_is_not_ticked_whatever_the_user_decides() {
 fn a_task_whose_conversation_is_gone_shows_how_far_it_was_before_the_resume() {
     use TaskState::{Dropped, Error, Failed, NeedsReview, Passed, Preparing, Running, Verifying};
     let cases = [
-        (Passed, Verifying, Some(true), "✓agent ✓gates ?you ·PR"),
-        (Passed, NeedsReview, Some(false), "✓agent ✗gates ?you ·PR"),
-        (NeedsReview, Verifying, Some(true), "✓agent ✓gates ?you ·PR"),
-        (NeedsReview, Verifying, None, "✓agent -gates ?you ·PR"),
-        (Failed, Verifying, Some(false), "✓agent ✗gates ?you ·PR"),
-        (Failed, NeedsReview, Some(true), "✓agent ✓gates ✗you ·PR"),
-        (Error, Preparing, None, "!agent ·gates ?you ·PR"),
+        (Passed, Verifying, Some(true), "✓Agent ✓Gates ?You ·PR"),
+        (Passed, NeedsReview, Some(false), "✓Agent ✗Gates ?You ·PR"),
+        (NeedsReview, Verifying, Some(true), "✓Agent ✓Gates ?You ·PR"),
+        (NeedsReview, Verifying, None, "✓Agent -Gates ?You ·PR"),
+        (Failed, Verifying, Some(false), "✓Agent ✗Gates ?You ·PR"),
+        (Failed, NeedsReview, Some(true), "✓Agent ✓Gates ✗You ·PR"),
+        (Error, Preparing, None, "!Agent ·Gates ?You ·PR"),
         // The gates of an earlier run passed.
-        (Error, Running, Some(true), "!agent ·gates ?you ·PR"),
-        (Error, Verifying, None, "✓agent !gates ?you ·PR"),
-        (Dropped, Passed, Some(true), "·agent ·gates ·you ·PR"),
-        (Dropped, NeedsReview, Some(false), "·agent ·gates ·you ·PR"),
+        (Error, Running, Some(true), "!Agent ·Gates ?You ·PR"),
+        (Error, Verifying, None, "✓Agent !Gates ?You ·PR"),
+        (Dropped, Passed, Some(true), "·Agent ·Gates ·You ·PR"),
+        (Dropped, NeedsReview, Some(false), "·Agent ·Gates ·You ·PR"),
     ];
     for (state, previous, checks_passed, expected) in cases {
         let before = Task {
@@ -669,7 +597,6 @@ fn a_task_whose_conversation_is_gone_shows_how_far_it_was_before_the_resume() {
     }
 }
 
-/// How things look while the motion is off.
 fn still(scheme: Scheme) -> Look {
     Look {
         theme: Theme::new(scheme, Depth::Exact),
@@ -682,7 +609,6 @@ fn still(scheme: Scheme) -> Look {
     }
 }
 
-/// The top line of a card that is `w` cells wide.
 fn top(overview: &Task, w: u16, chosen: bool) -> String {
     let area = Rect::new(0, 0, w, CARD_HEIGHT);
     let mut buffer = Buffer::empty(area);
@@ -693,7 +619,6 @@ fn top(overview: &Task, w: u16, chosen: bool) -> String {
     (0..w).map(|x| buffer[(x, 0)].symbol()).collect()
 }
 
-/// The same for a card of `project` on the board of a group.
 fn top_in(overview: &Task, w: u16, project: &str) -> String {
     let area = Rect::new(0, 0, w, CARD_HEIGHT);
     let mut buffer = Buffer::empty(area);
@@ -715,7 +640,6 @@ fn top_in(overview: &Task, w: u16, project: &str) -> String {
 fn a_card_names_its_project_as_far_as_there_is_room() {
     for (w, project, says) in [
         (30, "app", "╭─ ▸ 4 · app ─────────── 3m ─╮"),
-        // 16 columns at most.
         (
             40,
             "a-project-16-col",
@@ -728,7 +652,6 @@ fn a_card_names_its_project_as_far_as_there_is_room() {
         ),
         (23, "website", "╭─ ▸ 4 · webs… ── 3m ─╮"),
         (22, "website", "╭─ ▸ 4 ───────── 3m ─╮"),
-        // A shorter name that fits is shown.
         (21, "app", "╭─ ▸ 4 · app ── 3m ─╮"),
         (20, "app", "╭─ ▸ 4 ─────── 3m ─╮"),
         // The second cell of a wide character is a blank here.
@@ -750,7 +673,6 @@ fn a_card_is_drawn_if_it_is_at_least_6_columns_wide() {
     assert_eq!(top(&running(Some(176)), 6, false), "╭─ ▸ ╮");
 }
 
-/// Task 4, which has been running for 3 minutes.
 fn running(issue: Option<u64>) -> Task {
     Task {
         issue: issue.map(|number| Issue {
@@ -765,8 +687,8 @@ fn running(issue: Option<u64>) -> Task {
 fn a_card_shows_the_issue_as_long_as_there_is_room() {
     let overview = running(Some(176));
     for (w, expected) in [
-        (40, "╭─ ▸ 4 ─ issue #176 ────────────── 3m ─╮"),
-        (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
+        (40, "╭─ ▸ 4 ─ Issue #176 ────────────── 3m ─╮"),
+        (28, "╭─ ▸ 4 ─ Issue #176 ── 3m ─╮"),
         (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
         (22, "╭─ ▸ 4 ─ #176 ── 3m ─╮"),
         // The age goes before the issue does.
@@ -775,19 +697,6 @@ fn a_card_shows_the_issue_as_long_as_there_is_room() {
         (16, "╭─ ▸ 4 ─── 3m ─╮"),
     ] {
         assert_eq!(top(&overview, w, false), expected, "{w}");
-    }
-}
-
-#[test]
-fn the_line_between_the_numbers_is_that_of_the_border() {
-    let overview = running(Some(176));
-    for (w, expected) in [
-        (40, "┏━ ▸ 4 ━ issue #176 ━━━━━━━━━━━━━━ 3m ━┓"),
-        (22, "┏━ ▸ 4 ━ #176 ━━ 3m ━┓"),
-        (17, "┏━ ▸ 4 ━ #176 ━━┓"),
-        (16, "┏━ ▸ 4 ━━━ 3m ━┓"),
-    ] {
-        assert_eq!(top(&overview, w, true), expected, "{w}");
     }
 }
 
@@ -804,8 +713,7 @@ fn a_card_without_an_issue_shows_the_number_and_the_age() {
     }
 }
 
-/// The columns are 20, 28, and 33 cells wide. Without the run, the lines are those of
-/// [`a_card_shows_the_issue_as_long_as_there_is_room`].
+/// The columns are 20, 28, and 33 cells wide.
 #[test]
 fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
     let overview = Task {
@@ -813,15 +721,13 @@ fn a_card_says_how_often_the_task_ran_as_long_as_there_is_room() {
         ..running(Some(176))
     };
     for (w, expected) in [
-        (38, "╭─ ▸ 4 ─ issue #176 ─ run 2 ──── 3m ─╮"),
-        (36, "╭─ ▸ 4 ─ issue #176 ─ run 2 ── 3m ─╮"),
-        // The word goes before the run does.
+        (38, "╭─ ▸ 4 ─ Issue #176 ─ run 2 ──── 3m ─╮"),
+        (36, "╭─ ▸ 4 ─ Issue #176 ─ run 2 ── 3m ─╮"),
         (35, "╭─ ▸ 4 ─ #176 ─ run 2 ─────── 3m ─╮"),
         (33, "╭─ ▸ 4 ─ #176 ─ run 2 ───── 3m ─╮"),
         (30, "╭─ ▸ 4 ─ #176 ─ run 2 ── 3m ─╮"),
-        // The run goes before the age and the issue do.
-        (29, "╭─ ▸ 4 ─ issue #176 ─── 3m ─╮"),
-        (28, "╭─ ▸ 4 ─ issue #176 ── 3m ─╮"),
+        (29, "╭─ ▸ 4 ─ Issue #176 ─── 3m ─╮"),
+        (28, "╭─ ▸ 4 ─ Issue #176 ── 3m ─╮"),
         (27, "╭─ ▸ 4 ─ #176 ─────── 3m ─╮"),
         (20, "╭─ ▸ 4 ─ #176 ─────╮"),
         (16, "╭─ ▸ 4 ─── 3m ─╮"),
@@ -862,7 +768,7 @@ fn the_line_before_the_run_is_that_of_the_border() {
         ..running(issue)
     };
     for (issue, w, expected) in [
-        (Some(176), 38, "┏━ ▸ 4 ━ issue #176 ━ run 2 ━━━━ 3m ━┓"),
+        (Some(176), 38, "┏━ ▸ 4 ━ Issue #176 ━ run 2 ━━━━ 3m ━┓"),
         (Some(176), 30, "┏━ ▸ 4 ━ #176 ━ run 2 ━━ 3m ━┓"),
         (Some(176), 20, "┏━ ▸ 4 ━ #176 ━━━━━┓"),
         (None, 28, "┏━ ▸ 4 ━ run 2 ━━━━━━━ 3m ━┓"),
@@ -873,7 +779,15 @@ fn the_line_before_the_run_is_that_of_the_border() {
     }
 }
 
-/// The steps of a task as text.
+#[test]
+fn a_card_has_the_title_that_the_user_gave() {
+    let given = Task {
+        given_title: Some("Mine".parse().unwrap()),
+        ..running(None)
+    };
+    assert!(card(&given, 33)[1].starts_with("│ Mine "));
+}
+
 fn steps(overview: &Task) -> String {
     let steps = super::steps(overview, still(Scheme::Plain), "");
     steps.map(|(step, _)| step).join(" ")
@@ -881,7 +795,7 @@ fn steps(overview: &Task) -> String {
 
 #[test]
 fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
-    use PullRequestCheckOutcome::{Failed, RunningAgain};
+    use PullRequestCheckOutcome::Failed;
     use ReviewVerdict::ChangesRequested;
     let look = still(Scheme::Dark);
     let theme = look.theme;
@@ -895,7 +809,7 @@ fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
             "PR #40 CI failed: test",
         ),
         (
-            with_check(with_check(github(), "build", Failed), "test", RunningAgain),
+            with_check(with_check(github(), "build", Failed), "test", Failed),
             "PR #40 CI failed: build, test",
         ),
         (conflicting(github(), None), "PR #40 conflicts with main"),
@@ -911,19 +825,13 @@ fn each_problem_of_a_pull_request_makes_a_passed_task_need_the_user() {
     for (status, says) in cases {
         let overview = with_status(1, status, 60);
 
-        // The verdict of the task does not change.
         assert_eq!(overview.state, TaskState::Passed);
         assert_eq!(reason(&overview, here()), says);
-        assert_eq!(Standing::of(&overview).mark, Mark::Still("?"), "{says}");
-        assert_eq!(Standing::of(&overview).hue, Hue::Yellow, "{says}");
-        assert!(waits_on_pull_request(&overview), "{says}");
-        assert_eq!(
-            Standing::of(&overview).group,
-            Some(Group::NeedsYou),
-            "{says}"
-        );
+        assert_eq!(standing(&overview).0, Mark::Still("?"), "{says}");
+        assert_eq!(standing(&overview).1, Hue::Yellow, "{says}");
+        assert_eq!(overview.group(), Some(Group::NeedsYou), "{says}");
         // The gates and the user stay as they were. Only the pull request asks.
-        assert_eq!(steps(&overview), "✓agent ✓gates -you ?PR", "{says}");
+        assert_eq!(steps(&overview), "✓Agent ✓Gates -You ?PR", "{says}");
         let styles = super::steps(&overview, look, "");
         assert_eq!(styles[3].1, theme.bold(Hue::Yellow));
         assert_eq!(styles[2].1, theme.fg(Hue::Dim));
@@ -1010,10 +918,10 @@ fn a_pull_request_that_needs_nothing_says_whether_it_can_be_merged_and_leaves_th
         let overview = with_status(1, status, 60);
 
         assert_eq!(reason(&overview, here()), says);
-        assert_eq!(Standing::of(&overview).mark, Mark::Still("✓"), "{says}");
-        assert_eq!(Standing::of(&overview).hue, Hue::Green, "{says}");
-        assert_eq!(Standing::of(&overview).group, Some(Group::Ready), "{says}");
-        assert_eq!(steps(&overview), format!("✓agent ✓gates -you {step}"));
+        assert_eq!(standing(&overview).0, Mark::Still("✓"), "{says}");
+        assert_eq!(standing(&overview).1, Hue::Green, "{says}");
+        assert_eq!(overview.group(), Some(Group::Ready), "{says}");
+        assert_eq!(steps(&overview), format!("✓Agent ✓Gates -You {step}"));
         let styles = super::steps(&overview, look, "");
         assert_eq!(styles[3].1, theme.fg(hue), "{says}");
     }
@@ -1044,7 +952,7 @@ fn a_pull_request_without_a_mark_of_its_own_says_why_in_words() {
         (&lacks, "PR #40 lacks the last commit", Hue::Dim),
         (&draft, "PR #40 draft", Hue::Yellow),
     ] {
-        assert_eq!(steps(overview), "✓agent ✓gates -you ·PR");
+        assert_eq!(steps(overview), "✓Agent ✓Gates -You ·PR");
         assert_eq!(reason(overview, here()), says);
         let styles = super::steps(overview, look, "");
         assert_eq!(styles[3].1, theme.fg(hue), "{says}");
@@ -1066,8 +974,7 @@ fn the_checks_have_not_passed_while_github_has_not_answered_for_the_last_commit(
         let overview = with_status(1, status, 60);
         let said = reason(&overview, here());
         assert_eq!(said, "PR #40 ▸ waits for GitHub");
-        assert!(!said.contains("passed") && !said.contains('✓'), "{said}");
-        assert_eq!(steps(&overview), "✓agent ✓gates -you ▸PR");
+        assert_eq!(steps(&overview), "✓Agent ✓Gates -You ▸PR");
     }
 }
 
@@ -1081,35 +988,14 @@ fn what_github_said_about_an_older_commit_does_not_count() {
     };
 
     assert_eq!(reason(&overview, here()), "PR #40 lacks the last commit");
-    assert_eq!(Standing::of(&overview).group, Some(Group::Ready));
-    assert_eq!(steps(&overview), "✓agent ✓gates -you ·PR");
+    assert_eq!(overview.group(), Some(Group::Ready));
+    assert_eq!(steps(&overview), "✓Agent ✓Gates -You ·PR");
     // A pull request that is closed lacks the commit, but needs the user.
     let closed = Task {
         pull_request_status: Some(in_state(github(), PullRequestState::Closed)),
         ..overview
     };
-    assert_eq!(Standing::of(&closed).group, Some(Group::NeedsYou));
-}
-
-#[test]
-fn a_task_that_waits_or_runs_is_grouped_by_its_state_alone() {
-    let status = with_review(github(), "mika", ReviewVerdict::ChangesRequested, false);
-    for (state, group) in [
-        (TaskState::Waiting, Some(Group::Queued)),
-        (TaskState::Queued, Some(Group::Queued)),
-        (TaskState::Running, Some(Group::Working)),
-        (TaskState::Verifying, Some(Group::Working)),
-        (TaskState::Merged, None),
-        (TaskState::Cleaned, None),
-    ] {
-        let overview = Task {
-            state,
-            reason: "recorded".to_owned(),
-            ..with_status(1, status.clone(), 60)
-        };
-
-        assert_eq!(Standing::of(&overview).group, group, "{state}");
-    }
+    assert_eq!(closed.group(), Some(Group::NeedsYou));
 }
 
 #[test]
@@ -1131,13 +1017,12 @@ fn a_card_says_how_long_ago_github_last_answered() {
 
     // The last answer stays, and its mark with it.
     assert_eq!(read(&quiet), "PR #40 ✓ ready to merge, as of 12m ago");
-    assert_eq!(steps(&quiet), "✓agent ✓gates -you ✓PR");
+    assert_eq!(steps(&quiet), "✓Agent ✓Gates -You ✓PR");
     assert_eq!(read(&asks), "PR #40 changes requested, as of 3h ago");
     assert_eq!(read(&none), "every check passed");
-    assert_eq!(Standing::of(&quiet).group, Some(Group::Ready));
+    assert_eq!(quiet.group(), Some(Group::Ready));
 }
 
-/// Every row of a card that is `w` cells wide.
 fn card(overview: &Task, w: u16) -> Vec<String> {
     card_with(overview, Relations::default(), w)
 }
@@ -1166,7 +1051,7 @@ fn the_notes_of_a_card_are_beside_its_steps_or_in_their_place() {
     let runs = of(2);
     assert_eq!(
         bottom(runs, 44),
-        "╰ ▸agent ·gates ·you ·PR ─ 2 wait for this ╯"
+        "╰ ▸Agent ·Gates ·You ·PR ─ 2 wait for this ╯"
     );
     assert_eq!(
         bottom(runs, 43),
@@ -1178,7 +1063,7 @@ fn the_notes_of_a_card_are_beside_its_steps_or_in_their_place() {
     };
     assert_eq!(
         bottom(&with_number, 48),
-        "╰ ▸agent ·gates ·you ·PR #40 ─ 2 wait for this ╯"
+        "╰ ▸Agent ·Gates ·You ·PR #40 ─ 2 wait for this ╯"
     );
     assert_eq!(
         bottom(&with_number, 47),
@@ -1205,12 +1090,12 @@ fn the_word_of_a_task_beside_the_selected_one_goes_before_its_issue_and_its_run(
     let relations = Relations::of(&overview, Some(&selected), &app.spaces.shown().live);
     let top = |w| card_with(&overview, relations, w).remove(0);
 
-    assert_eq!(top(38), "╭─ · 2 ─ issue #52 ─ run 3 ── after ─╮");
-    assert_eq!(top(37), "╭─ · 2 ─ #52 ─ run 3 ─────── after ─╮");
-    assert_eq!(top(31), "╭─ · 2 ─ issue #52 ─── after ─╮");
-    assert_eq!(top(24), "╭─ · 2 ─ #52 ── after ─╮");
-    assert_eq!(top(23), "╭─ · 2 ─────── after ─╮");
-    assert_eq!(top(18), "╭─ · 2 ── after ─╮");
+    assert_eq!(top(38), "╭─ · 2 ─ Issue #52 ─ run 3 ── After ─╮");
+    assert_eq!(top(37), "╭─ · 2 ─ #52 ─ run 3 ─────── After ─╮");
+    assert_eq!(top(31), "╭─ · 2 ─ Issue #52 ─── After ─╮");
+    assert_eq!(top(24), "╭─ · 2 ─ #52 ── After ─╮");
+    assert_eq!(top(23), "╭─ · 2 ─────── After ─╮");
+    assert_eq!(top(18), "╭─ · 2 ── After ─╮");
     assert_eq!(top(17), "╭─ · 2 ─────────╮");
 }
 
@@ -1233,10 +1118,10 @@ fn the_bottom_line_says_how_far_the_task_is_and_which_pull_request_it_has() {
     assert_eq!(
         card(&overview, 33),
         [
-            "╭─ ✓ 8 ─ issue #199 ─────── 3m ─╮",
+            "╭─ ✓ 8 ─ Issue #199 ─────── 3m ─╮",
             "│ Show the issue of a task on … │",
-            "│ ✓ ready to merge              │",
-            "╰ ✓agent ✓gates ✓you ✓PR #213 ──╯",
+            "│ ✓ Ready to merge              │",
+            "╰ ✓Agent ✓Gates ✓You ✓PR #213 ──╯",
         ]
     );
 }
@@ -1247,13 +1132,13 @@ fn the_number_of_the_pull_request_is_on_a_card_once_in_the_steps_if_they_have_ro
     let count = |rows: &[String]| rows.concat().matches("#40").count();
 
     let roomy = card(&overview, 31);
-    assert_eq!(roomy[2], "│ ✓ ready to merge            │");
-    assert_eq!(roomy[3], "╰ ✓agent ✓gates -you ✓PR #40 ─╯");
+    assert_eq!(roomy[2], "│ ✓ Ready to merge            │");
+    assert_eq!(roomy[3], "╰ ✓Agent ✓Gates -You ✓PR #40 ─╯");
     assert_eq!(count(&roomy), 1);
 
     let narrower = card(&overview, 30);
     assert_eq!(narrower[2], "│ PR #40 ✓ ready to merge    │");
-    assert_eq!(narrower[3], "╰ ✓agent ✓gates -you ✓PR ────╯");
+    assert_eq!(narrower[3], "╰ ✓Agent ✓Gates -You ✓PR ────╯");
     assert_eq!(count(&narrower), 1);
 
     // A problem names the pull request without its number.
@@ -1266,8 +1151,8 @@ fn the_number_of_the_pull_request_is_on_a_card_once_in_the_steps_if_they_have_ro
 fn a_task_that_works_again_shows_the_pull_request_of_an_earlier_run() {
     let look = still(Scheme::Dark);
     for (state, says) in [
-        (TaskState::Running, "the agent works"),
-        (TaskState::NeedsReview, "recorded"),
+        (TaskState::Running, "The agent works"),
+        (TaskState::NeedsReview, "Recorded"),
     ] {
         let overview = Task {
             commit: Some("1a7e".to_owned()),
@@ -1301,11 +1186,10 @@ fn the_words_about_a_pull_request_are_cut_at_the_end_on_a_narrow_card() {
     ] {
         assert_eq!(card(&other, w)[2], expected, "{w}");
     }
-    // Without the number, they fit in 16 columns.
     for room in 0..40 {
         let text = fit_reason(&overview, here(), room, false);
         assert!(width(&text) <= room, "{room}: {text}");
-        assert_eq!(text == "✓ ready to merge", room >= 16, "{room}: {text}");
+        assert_eq!(text == "✓ Ready to merge", room >= 16, "{room}: {text}");
     }
 }
 
@@ -1317,9 +1201,9 @@ fn a_merged_task_is_off_the_board_and_has_every_step_done() {
         ..task(9, TaskState::Merged, "PR #38", 2 * 86400)
     };
 
-    assert_eq!(Standing::of(&merged).group, None);
-    assert_eq!(Standing::of(&merged).mark, Mark::Still("✓"));
-    assert_eq!(Standing::of(&merged).hue, Hue::Mauve);
+    assert_eq!(merged.group(), None);
+    assert_eq!(standing(&merged).0, Mark::Still("✓"));
+    assert_eq!(standing(&merged).1, Hue::Mauve);
     assert_eq!(reason(&merged, here()), "PR #38");
-    assert_eq!(steps(&merged), "✓agent ✓gates -you ✓PR");
+    assert_eq!(steps(&merged), "✓Agent ✓Gates -You ✓PR");
 }

@@ -1,18 +1,17 @@
-use crate::fixtures::answers::Asked;
-use nook_core::pull_request::{PullRequestCheckOutcome, PullRequestState};
-use nook_core::task::{BeforeResume, Task, TaskState};
-use nook_core::transition::{Trigger, transitions};
-use ratatui::crossterm::event::{Event, KeyCode};
+use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState};
+use nook_protocol::task::{BeforeResume, Task, TaskState};
+use nook_protocol::transition::{Trigger, transitions};
 
 use super::Action;
 use crate::app::{App, Bottom};
-
+use crate::fixtures::answers::Asked;
 use crate::fixtures::*;
 use crate::form::Purpose;
 use crate::keys::letter;
 use crate::theme::Scheme;
 
-/// The key of what a person can do, and what it is in the transition table.
+use ratatui::crossterm::event::{Event, KeyCode};
+
 const TRIGGERS: [(char, &[Trigger]); 7] = [
     ('a', &[Trigger::Approve]),
     ('r', &[Trigger::Reject]),
@@ -23,14 +22,10 @@ const TRIGGERS: [(char, &[Trigger]); 7] = [
     ('D', &[Trigger::Drop]),
 ];
 
-/// The keys of `TRIGGERS`, and those for a pull request: one is allowed where there is
-/// something to push, and the others where one is open. `C` and `E` are for a task that has
-/// not started, and `f` for one that failed.
 const KEYS: [char; 13] = [
     'a', 'r', 's', 'C', 'f', 't', 'T', 'E', 'c', 'p', 'm', 'X', 'D',
 ];
 
-/// The details of a task in `state`, also of one that is not on the board.
 fn details_in(state: TaskState) -> App {
     let overview = task(1, TaskState::Running, "", 1);
     let mut app = app(Scheme::Plain, vec![overview.clone()]);
@@ -137,7 +132,6 @@ fn a_rejected_task_can_run_again_but_is_not_checked_again() {
     assert!(matches!(answers::all(&app.asks)[..], [(_, Asked::Agents)]));
 }
 
-/// A task whose conversation could not go on when the user resumed it from `state`.
 fn lost(state: TaskState, previous: TaskState) -> Task {
     Task {
         previous_state: Some(TaskState::Running),
@@ -173,34 +167,32 @@ fn a_rejected_task_stays_rejected_when_its_conversation_is_gone() {
 }
 
 #[test]
-fn a_task_whose_conversation_is_gone_is_checked_again_only_if_it_could_be_before() {
-    use TaskState::{Dropped, Error, NeedsReview, Passed, Running, Verifying};
-    for (state, previous, can) in [
-        (NeedsReview, Verifying, true),
-        (Error, Running, true),
-        (Passed, Verifying, false),
-        (Dropped, Passed, false),
-    ] {
-        let mut app = app(Scheme::Plain, vec![lost(state, previous)]);
-        render(&mut app, 120, 34);
-        app.event(Event::Key(KeyCode::Char('c').into()));
-        assert_eq!(app.form.is_some(), can, "{state}");
-        if !can {
-            let why = format!(
-                "Task 1 was {state} before its conversation could not go on, so it cannot be \
-                 checked again."
-            );
-            assert_eq!(app.bottom, Bottom::Wrong(why));
-        }
-    }
+fn a_task_whose_conversation_is_gone_says_what_it_was_if_it_cannot_be_checked_again() {
+    let passed = lost(TaskState::Passed, TaskState::Verifying);
+    let mut app = app(Scheme::Plain, vec![passed]);
+    render(&mut app, 120, 34);
+    app.event(Event::Key(KeyCode::Char('c').into()));
+    let why = "Task 1 was passed before its conversation could not go on, so it cannot be checked \
+               again.";
+    assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
+}
+
+#[test]
+fn a_passed_task_says_that_it_cannot_be_checked_again_because_it_passed() {
+    let passed = task(1, TaskState::Passed, "every check passed", 1);
+    let mut app = app(Scheme::Plain, vec![passed]);
+    render(&mut app, 120, 34);
+    app.event(Event::Key(KeyCode::Char('c').into()));
+    let why = "Task 1 is passed, so it cannot be checked again.";
+    assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
 }
 
 #[test]
 fn a_task_whose_conversation_is_gone_says_whether_the_user_rejected_it() {
     use TaskState::{Failed, NeedsReview, Passed, Verifying};
     for (state, previous, name) in [
-        (Failed, NeedsReview, "rejected by you"),
-        (Passed, Verifying, "failed"),
+        (Failed, NeedsReview, "Rejected by you"),
+        (Passed, Verifying, "Failed"),
     ] {
         let overview = lost(state, previous);
         let mut app = app(Scheme::Plain, vec![overview.clone()]);

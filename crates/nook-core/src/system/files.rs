@@ -1,0 +1,61 @@
+//! Reading and removing files that an agent can have changed.
+
+use std::fs::{self, OpenOptions};
+use std::io::{self, ErrorKind, Read as _};
+use std::os::unix::fs::OpenOptionsExt as _;
+use std::path::{Path, PathBuf};
+
+use rustix::fs::OFlags;
+
+use crate::Error;
+
+pub(crate) use gone::is_gone;
+
+mod gone;
+
+pub(crate) fn read_if_exists(path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    let read = || {
+        let mut content = Vec::new();
+        // Opening a FIFO of the agent would wait for a writer.
+        OpenOptions::new()
+            .read(true)
+            .custom_flags(OFlags::NONBLOCK.bits().cast_signed())
+            .open(path)?
+            .read_to_end(&mut content)?;
+        Ok::<_, io::Error>(content)
+    };
+    match read() {
+        Ok(content) => Ok(Some(content)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(file_error(path, &error)),
+    }
+}
+
+pub(crate) fn remove(path: &Path) -> Result<(), Error> {
+    unless_missing(path, fs::remove_file(path))
+}
+
+pub(crate) fn remove_dir(path: &Path) -> Result<(), Error> {
+    unless_missing(path, fs::remove_dir_all(path))
+}
+
+fn unless_missing(path: &Path, removed: io::Result<()>) -> Result<(), Error> {
+    match removed {
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(file_error(path, &error)),
+        _ => Ok(()),
+    }
+}
+
+pub(crate) fn file_error(path: &Path, error: &io::Error) -> Error {
+    Error::other(format!("could not use {}: {error}", path.display()))
+}
+
+/// The canonical form of `path`, as git prints it for worktrees. Without `path`, that of the
+/// nearest directory above it is used.
+pub(crate) fn canonical(path: &Path) -> PathBuf {
+    path.canonicalize()
+        .unwrap_or_else(|_| match (path.parent(), path.file_name()) {
+            (Some(parent), Some(name)) => canonical(parent).join(name),
+            _ => path.to_path_buf(),
+        })
+}

@@ -1,17 +1,15 @@
-//! `then`, which is what a person can do about a task that needs them. What helps, in which order,
-//! and what of it takes the task on is said by the [core](nook_core::cause). Here each gets its key,
-//! and what only this program can do comes after it.
+//! What a person can do about a task that needs them. The [core](nook_protocol::cause) says what
+//! helps, in which order, and what of it takes the task on. Here each gets its key, and what only
+//! this program can do comes after it.
 
 use std::collections::BTreeSet;
 use std::time::Duration;
 
 use nook_client::text::one_line;
-use nook_core::cause::{self, ActionKind, NeedsYou};
-use nook_core::status::TaskReport;
-use nook_core::subscription::LiveTasks;
-use nook_core::task::{Task, TaskId};
-use nook_core::ui_settings::{KeyAction, Keys};
-use ratatui::layout::Rect;
+use nook_protocol::cause::{self, ActionKind, NeedsYou};
+use nook_protocol::status::TaskReport;
+use nook_protocol::subscription::LiveTasks;
+use nook_protocol::task::{Task, TaskId};
 
 use crate::action::Action;
 use crate::app::App;
@@ -20,23 +18,20 @@ use crate::dialog::name_of;
 use crate::parts::{Button, columns};
 use crate::reader::{Reading, Results};
 use crate::talk;
+use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
+use crate::ui_settings::{KeyAction, Keys};
 
-/// What is said if the core knows nothing that helps.
-const NOTHING: &str = "Nook does not know what helps";
+use ratatui::layout::Rect;
 
-/// What does it here.
+const NOTHING: &str = "nook does not know what helps";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum By {
     Act(Action),
-    /// The conversation with the agent.
     Talk,
-    /// The dialog about the tasks behind one that was given up.
-    Behind,
-    /// A merge that is not possible now.
     NoMerge,
-    /// The page on GitHub.
     Page,
     /// Nothing here: a person does it elsewhere.
     Hand,
@@ -53,10 +48,9 @@ impl By {
             ActionKind::Retry => Self::Act(Action::Retry),
             ActionKind::Recheck | ActionKind::MoreTime => Self::Act(Action::Recheck),
             ActionKind::Update => Self::Act(Action::Update),
-            ActionKind::RerunCi => Self::Act(Action::RerunCi),
             ActionKind::OpenPullRequest => Self::Act(Action::PullRequest),
+            ActionKind::Merge => Self::Act(Action::Merge),
             ActionKind::Change => Self::Act(Action::Change),
-            ActionKind::Behind => Self::Behind,
             ActionKind::Drop => Self::Act(Action::Drop),
             ActionKind::CorrectOther
             | ActionKind::CorrectSettings
@@ -66,21 +60,15 @@ impl By {
         }
     }
 
-    /// What its key does to the task as it is now, for which `needs_you` says what helps. `None` if
-    /// that would refuse it.
-    pub(crate) fn now(self, overview: &Task, needs_you: Option<&NeedsYou>) -> Option<Self> {
+    /// `None` if its key would refuse the task as it is now.
+    pub(crate) fn now(self, overview: &Task) -> Option<Self> {
         match self {
-            // The key of the gates is also that of the checks on GitHub.
-            Self::Act(action) => { of_key(action.key(), Some(overview), needs_you) }
-                .filter(|it| it.is_possible(overview))
-                .map(Self::Act),
+            Self::Act(action) => action.is_possible(overview).then_some(self),
             Self::Talk => talk::is_possible(overview).then_some(self),
-            Self::Behind => (!overview.stuck_behind().is_empty()).then_some(self),
             Self::NoMerge | Self::Page | Self::Hand => Some(self),
         }
     }
 
-    /// The large and the small button with its key in `keys`, and the color.
     fn button(self, overview: &Task, reasons: usize, keys: &Keys) -> Option<(Button, Button, Hue)> {
         let both = |action, large: &'static str, small: &'static str| {
             let button = |name| Button::of(keys, action, name);
@@ -91,21 +79,13 @@ impl By {
                 let large = Button::of(keys, action.key(), name_of(action, overview, reasons));
                 ((large, action.button(overview, keys)), action.hue())
             }
-            Self::Talk if talk::is_open(overview) => (
-                both(KeyAction::Talk, "Go on talking", "go on talking"),
+            Self::Talk if overview.has_open_talk() => (
+                both(KeyAction::Talk, "Go on talking", "Go on talking"),
                 Hue::Mauve,
             ),
             Self::Talk => (
-                both(KeyAction::Talk, "Talk to the agent", "talk"),
+                both(KeyAction::Talk, "Talk to the agent", "Talk"),
                 Hue::Mauve,
-            ),
-            Self::Behind => (
-                both(
-                    KeyAction::Behind,
-                    "Plan what is stuck",
-                    "plan what is stuck",
-                ),
-                Hue::Blue,
             ),
             Self::NoMerge => {
                 let button = |is_small| Action::waiting_merge(overview, is_small, keys);
@@ -117,13 +97,11 @@ impl By {
         Some((large, small, hue))
     }
 
-    /// Whether it is done less often, so that it has no large button unless it goes on.
     fn is_small(self, overview: &Task) -> bool {
         matches!(self, Self::Act(action) if action.is_small(overview))
     }
 }
 
-/// One thing behind `then`.
 #[derive(Debug)]
 struct Step {
     by: By,
@@ -131,19 +109,15 @@ struct Step {
     does: String,
 }
 
-/// What stands behind `then` for a task.
 pub(crate) struct Then<'a> {
     overview: &'a Task,
     steps: Vec<Step>,
-    /// How many reasons an approval is about.
     reasons: usize,
-    /// How many of the reasons the user has not seen.
     left: usize,
     keys: &'a Keys,
 }
 
-/// What an action does that the core does not name, because it helps for no cause. Only what has a
-/// large button says so.
+/// What an action does that the core does not name, because it helps for no cause.
 fn does(action: Action) -> &'static str {
     match action {
         Action::Stop => "stops the agent",
@@ -152,82 +126,30 @@ fn does(action: Action) -> &'static str {
     }
 }
 
-/// Whether the gates help before the checks on GitHub, so that their key is about the gates.
-fn gates_come_first(needs_you: &NeedsYou) -> bool {
-    let mut helps = needs_you.actions.iter();
-    let first = helps.find_map(|it| match By::of(it.kind) {
-        By::Act(it @ (Action::RerunCi | Action::Recheck)) => Some(it),
-        _ => None,
-    });
-    first == Some(Action::Recheck)
-}
-
-/// What `key` does to the task `overview`, for which `needs_you` says what helps. If that has the
-/// gates before the checks on GitHub, their key is about the gates.
-pub(crate) fn of_key(
-    key: KeyAction,
-    overview: Option<&Task>,
-    needs_you: Option<&NeedsYou>,
-) -> Option<Action> {
-    let action = Action::of_key(key, overview)?;
-    let gates_first = needs_you.is_some_and(gates_come_first);
-    Some(if action == Action::RerunCi && gates_first {
-        Action::Recheck
-    } else {
-        action
-    })
-}
-
-/// The actions that are offered for the task `overview`, for which `needs_you` says what helps.
-/// What the core knows and does not name there is left out, because it would be refused or does not
-/// help. Only a change also sets the priority, which the core does not speak of. Without any name,
-/// the core could not find out what helps, and that says nothing about an action.
+/// What the core knows and does not name in `needs_you` is left out, because it would be refused or
+/// does not help. Only a change also sets the priority, which the core does not speak of. Without
+/// any name, the core could not find out what helps, and that says nothing about an action.
 pub(crate) fn offered(overview: &Task, needs_you: Option<&NeedsYou>) -> Vec<Action> {
     let mut all = Action::offered(overview);
     if let Some(needs_you) = needs_you.filter(|it| !it.actions.is_empty()) {
-        // One key can be about two actions, of which only one is offered.
-        let has_key = |by, key| matches!(by, By::Act(named) if named.key() == key);
         let is_named = |action: Action| {
             let mut named = needs_you.actions.iter().map(|it| By::of(it.kind));
-            named.any(|by| has_key(by, action.key()))
+            named.any(|by| by == By::Act(action))
         };
         all.retain(|&action| {
-            !action.is_known_to_the_core() || action == Action::Change || is_named(action)
+            action.kind().is_none() || action == Action::Change || is_named(action)
         });
     }
-    let now = |action: Action| of_key(action.key(), Some(overview), needs_you).unwrap_or(action);
-    all.into_iter().map(now).collect()
+    all
 }
 
-/// Whether nothing keeps a conversation from starting. It reads the settings as a resume does.
+/// A conversation reads the settings as a resume does.
 fn can_talk(needs_you: &NeedsYou) -> bool {
     let helps = |kind| needs_you.actions.iter().any(|it| it.kind == kind);
     !helps(ActionKind::CorrectSettings) || helps(ActionKind::Resume)
 }
 
-/// What does `action`, which `needs_you` has for the task `overview`, and what it does. `None` if
-/// its key would refuse it now.
-fn step(action: &cause::Action, overview: &Task, needs_you: &NeedsYou) -> Option<(By, String)> {
-    let by = By::of(action.kind).now(overview, Some(needs_you))?;
-    Some(match (action.kind, by) {
-        // The key is about the new commits then, and GitHub has not checked those.
-        (ActionKind::RerunCi, By::Act(Action::Recheck)) if overview.by_hand.is_some() => {
-            let does = "runs the gates on the commits that a person made";
-            (by, does.to_owned())
-        }
-        // The gates have the key, and their dialog does not lead to the checks.
-        (ActionKind::RerunCi, By::Act(Action::Recheck)) => (By::Hand, runs_ci(action)),
-        _ => (by, said(action)),
-    })
-}
-
-/// How the checks on GitHub run again while the gates have their key.
-fn runs_ci(action: &cause::Action) -> String {
-    format!("`:{}` {}", Action::RerunCi.name(), said(action))
-}
-
 impl<'a> Then<'a> {
-    /// `None` if the task needs nobody, or if it was not read yet why it does.
     pub(crate) fn of(
         details: &Details,
         overview: &'a Task,
@@ -240,7 +162,7 @@ impl<'a> Then<'a> {
         Self::read(results, overview, left, has_page, keys)
     }
 
-    /// The same from the `results` alone, of whose reasons the user has not seen `left`.
+    /// The user has not seen `left` of the reasons.
     pub(crate) fn read(
         results: &Results,
         overview: &'a Task,
@@ -251,9 +173,11 @@ impl<'a> Then<'a> {
         let needs_you = results.needs_you(overview)?;
         let mut steps: Vec<Step> = Vec::new();
         for action in &needs_you.actions {
-            let Some((by, does)) = step(action, overview, needs_you) else {
+            // Its key would refuse it now.
+            let Some(by) = By::of(action.kind).now(overview) else {
                 continue;
             };
+            let does = said(action);
             let same = |it: &&mut Step| by != By::Hand && it.by == by;
             // Its dialog has both.
             match steps.iter_mut().find(same) {
@@ -278,7 +202,7 @@ impl<'a> Then<'a> {
             steps.insert(at, instead(By::Talk, does));
         }
         for action in offered(overview, Some(needs_you)) {
-            let by = By::Act(action).now(overview, Some(needs_you));
+            let by = By::Act(action).now(overview);
             if let Some(by) = by.filter(|&by| !has(&steps, by)) {
                 steps.push(instead(by, does(action)));
             }
@@ -306,7 +230,6 @@ impl<'a> Then<'a> {
         })
     }
 
-    /// The large and the small button of `step`, and their color.
     fn button(&self, step: &Step) -> Option<(Button, Button, Hue)> {
         step.by.button(self.overview, self.reasons, self.keys)
     }
@@ -315,35 +238,38 @@ impl<'a> Then<'a> {
         self.steps.iter().filter(|step| step.goes_on)
     }
 
-    /// What the state line says comes next.
+    fn large(&self) -> impl Iterator<Item = &Step> {
+        let is_large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
+        self.steps.iter().filter(is_large)
+    }
+
     pub(crate) fn next(&self) -> String {
         let talks = self.steps.iter().any(|step| step.by == By::Talk);
         let first = self.goes_on().next();
         first.map_or_else(String::new, |first| match self.button(first) {
             _ if first.by == By::Act(Action::Approve) && talks => {
-                "approve goes on, talk goes back".to_owned()
+                "Approve goes on, talk goes back".to_owned()
             }
             Some((button, ..)) if !button.label().is_empty() => {
                 format!("{} {}", button.label(), first.does)
             }
-            _ => first.does.clone(),
+            _ => sentence(&first.does),
         })
     }
 
-    /// The large buttons, and below them what the one under the mouse does. `area` has two rows.
+    /// `area` has two rows. The second one says what the button under the mouse does.
     pub(crate) fn draw(&self, ui: &mut Ui<'_>, area: Rect) {
         let theme = ui.theme();
         let mut area = area.inset();
         area.take_left(1);
         let mut row = area.take_top(1);
-        ui.put_next(&mut row, "then", theme.bold(Hue::Text));
+        ui.put_next(&mut row, "Then", theme.bold(Hue::Text));
         row.take_left(1);
         let mut said: Vec<&str> = Vec::new();
         let mut under_the_mouse = None;
-        let large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
         let mut has_or = false;
         let mut is_first = true;
-        for step in self.steps.iter().filter(large) {
+        for step in self.large() {
             let button = self.button(step);
             if !step.goes_on && !has_or {
                 let wanted = button.as_ref().map_or(0, |(large, ..)| large.width());
@@ -387,16 +313,16 @@ impl<'a> Then<'a> {
             area.take_left(2);
         }
         let below = under_the_mouse.map_or_else(|| said.join("  "), str::to_owned);
-        ui.put(area, &below, theme.fg(Hue::Dim));
+        ui.put(area, &sentence(&below), theme.fg(Hue::Dim));
     }
 
-    /// Writes what `step` says into `row`, in at most half of it if something comes after it.
-    /// Returns whether that is all of it.
+    /// In at most half of `row` if something comes after it. Returns whether that is all of the
+    /// sentence.
     fn sentence(&self, ui: &mut Ui<'_>, row: &mut Rect, step: &Step) -> bool {
         let style = ui.theme().fg(Hue::Text);
         let mut part = row.take_left(self.room_of_a_sentence(row.width));
         let left = part.width;
-        ui.put_next(&mut part, &step.does, style);
+        ui.put_next(&mut part, &sentence(&step.does), style);
         let used = left - part.width;
         // What was not needed is there for what comes next.
         row.x -= part.width;
@@ -412,9 +338,9 @@ impl<'a> Then<'a> {
         }
     }
 
-    /// Whether [`Self::keys`] has room in `width` for all of the first thing that goes on.
+    /// Whether [`Self::keys`] has room for all of the first thing that goes on.
     pub(crate) fn fits(&self, width: u16) -> bool {
-        let room = width.saturating_sub(columns("then") + 2);
+        let room = width.saturating_sub(columns("Then") + 2);
         self.goes_on()
             .next()
             .is_some_and(|step| match self.button(step) {
@@ -423,10 +349,9 @@ impl<'a> Then<'a> {
             })
     }
 
-    /// `then` with the keys of what goes on, from the left of `row` as far as there is room.
     pub(crate) fn keys(&self, ui: &mut Ui<'_>, row: &mut Rect) {
         let theme = ui.theme();
-        ui.put_next(row, "then", theme.bold(Hue::Text));
+        ui.put_next(row, "Then", theme.bold(Hue::Text));
         for step in self.goes_on() {
             let Some((_, small, _)) = self.button(step) else {
                 row.take_left(2);
@@ -441,64 +366,14 @@ impl<'a> Then<'a> {
         }
     }
 
-    /// What goes on, each with its button if it has a key, as far as `width` has room for `then`
-    /// and for all of it. Also how wide that is, which is 0 if not even the first one fits.
-    fn whole(&self, width: u16) -> (Vec<(&Step, Option<Button>)>, u16) {
-        let mut used = columns("then");
-        let mut all = Vec::new();
-        for step in self.goes_on() {
-            let small =
-                { self.button(step) }.map(|(_, small, _)| talk::as_on_the_board(small, self.keys));
-            // Two cells are before each. A button counts its two of the ground.
-            let wanted = match &small {
-                Some(small) => small.width(),
-                None => columns(&step.does).saturating_add(2),
-            };
-            let with_it = used.saturating_add(wanted);
-            if with_it > width {
-                break;
-            }
-            used = with_it;
-            all.push((step, small));
-        }
-        let used = if all.is_empty() { 0 } else { used };
-        (all, used)
-    }
-
-    /// How many of `width` columns [`Self::draw_whole`] takes.
-    pub(crate) fn whole_width(&self, width: u16) -> u16 {
-        self.whole(width).1
-    }
-
-    /// `then` with what goes on in `row`. What does not fit is left out from the end, and nothing
-    /// is cut.
-    pub(crate) fn draw_whole(&self, ui: &mut Ui<'_>, mut row: Rect) {
-        let theme = ui.theme();
-        let (all, _) = self.whole(row.width);
-        if !all.is_empty() {
-            ui.put_next(&mut row, "then", theme.bold(Hue::Text));
-        }
-        for (step, small) in all {
-            row.take_left(2);
-            match small {
-                Some(small) => put_key(ui, &mut row, &small),
-                None => {
-                    ui.put_next(&mut row, &step.does, theme.fg(Hue::Text));
-                }
-            }
-        }
-    }
-
-    /// A small button for everything that has a key and can be done now, in the order of the
-    /// details.
+    /// Only what has a key and can be done now, in the order of the details.
     pub(crate) fn buttons(&self) -> Vec<Button> {
-        let can_be_done = self.steps.iter().filter(|step| step.by != By::NoMerge);
+        let can_be_done = self.large().filter(|step| step.by != By::NoMerge);
         let buttons = can_be_done.filter_map(|step| self.button(step));
         buttons.map(|(_, small, _)| small).collect()
     }
 
-    /// The small buttons for what has no large one. Without `large` ones, that is everything but
-    /// what goes on.
+    /// Without `large` ones, that is everything but what goes on.
     pub(crate) fn small(&self, large: bool) -> Vec<Button> {
         let is_here = |step: &&Step| !step.goes_on && (!large || step.by.is_small(self.overview));
         let here = self.steps.iter().filter(is_here);
@@ -508,23 +383,18 @@ impl<'a> Then<'a> {
     }
 }
 
-/// The key and the name of `button` from the left of `row` on, without its ground.
 fn put_key(ui: &mut Ui<'_>, row: &mut Rect, button: &Button) {
     let theme = ui.theme();
     let at = row.take_left(button.width() - 2);
     let mut text = at;
     ui.put(text, button.label(), theme.bold(Hue::Yellow));
     text.take_left(button.name_at());
-    let name = if ui.look.is_over(at) {
-        theme.bold(Hue::Text)
-    } else {
-        theme.fg(Hue::Text)
-    };
+    let name = theme.marked(Hue::Text, ui.look.is_over(at));
     ui.put(text, button.name(), name);
     ui.hits.push((at, button.press().into()));
 }
 
-/// `task` with the tasks that it needs, also through others.
+/// Also those that it needs through others.
 pub(crate) fn with_needed(live: &LiveTasks, task: TaskId) -> BTreeSet<TaskId> {
     let (mut all, mut next) = (BTreeSet::new(), vec![task]);
     while let Some(task) = next.pop() {
@@ -535,12 +405,11 @@ pub(crate) fn with_needed(live: &LiveTasks, task: TaskId) -> BTreeSet<TaskId> {
     all
 }
 
-/// How long it takes after an answer until the settings are asked about again.
+/// After an answer, until the settings are asked about again.
 const SETTINGS_AGAIN: Duration = Duration::from_secs(3);
 
 impl App {
-    /// Why the current task `overview` needs the user and what helps, if that was read of it as it
-    /// is now: for the open details, or else for the board.
+    /// `None` if that was not read of the task as it is now.
     pub(crate) fn needs_you(&self, overview: &Task) -> Option<&NeedsYou> {
         match &self.details {
             Some(details) => details.needs_you(overview),
@@ -548,9 +417,7 @@ impl App {
         }
     }
 
-    /// Whether the answer is still to come that tells the board what helps the task `overview`,
-    /// which needs the user. If that could not be read, the state says what can be done, as in the
-    /// details.
+    /// If the answer could not be read, the state says what can be done, as in the details.
     fn waits_for_what_helps(&self, overview: &Task) -> bool {
         self.details.is_none()
             && !overview.causes().is_empty()
@@ -558,27 +425,27 @@ impl App {
             && self.reading_of(overview.id).is_none_or(Reading::is_asked)
     }
 
-    /// What is [`offered`] for the current task `overview`. Until the board knows what helps, that
-    /// is only what the core has no say in, because it could refuse the rest.
+    /// Until the board knows what helps, that is only what the core has no say in, because it could
+    /// refuse the rest.
     pub(crate) fn offers(&self, overview: &Task) -> Vec<Action> {
         let mut all = offered(overview, self.needs_you(overview));
         if self.waits_for_what_helps(overview) {
-            all.retain(|&action| !action.is_known_to_the_core() || action == Action::Change);
+            all.retain(|&action| action.kind().is_none() || action == Action::Change);
         }
         all
     }
 
-    /// Whether a conversation about the current task `overview` can start, as far as is known.
+    /// As far as is known.
     pub(crate) fn offers_a_start(&self, overview: &Task) -> bool {
-        talk::can_start(overview)
+        overview.can_start_talk()
             && !self.waits_for_what_helps(overview)
             && self.needs_you(overview).is_none_or(can_talk)
     }
 
-    /// The buttons of the chosen task `overview` in the last row of the board, in the order of the
-    /// details.
+    /// In the order of the details, without what is done less often.
     pub(crate) fn buttons_on_the_board(&self, overview: &Task) -> Vec<Button> {
-        let actions = self.offers(overview);
+        let mut actions = self.offers(overview);
+        actions.retain(|action| !action.is_small(overview));
         let results = self.glance();
         let keys = self.settings.keys();
         let asks = talk::on_the_board(keys);
@@ -594,9 +461,8 @@ impl App {
         all
     }
 
-    /// Has the open details, or else what the board shows of the chosen task, read again from time
-    /// to time while the settings have to be corrected, because nothing tells it when somebody did.
-    /// It waits for each answer before the next one.
+    /// Reads again while the settings have to be corrected, because nothing tells when somebody did
+    /// that. It waits for each answer before the next one.
     pub(crate) fn ask_about_settings_again(&mut self) {
         let live = &self.spaces.shown().live;
         let open = self.details.as_ref().map(|details| &details.reading);
@@ -622,7 +488,7 @@ impl App {
     }
 }
 
-/// What `action` does. What a person does by hand names the command, if there is one.
+/// What a person does by hand names the command, if there is one.
 fn said(action: &cause::Action) -> String {
     let does = one_line(&action.does);
     match &action.command {
@@ -636,13 +502,8 @@ pub(crate) fn sentences(task: &TaskReport) -> Vec<String> {
     let Some(needs_you) = task.needs_you.as_deref() else {
         return Vec::new();
     };
-    let has_no_key = task.by_hand.is_none() && gates_come_first(needs_you);
-    let sentence = |action: &cause::Action| match By::of(action.kind) {
-        By::Hand => Some(said(action)),
-        By::Act(Action::RerunCi) => has_no_key.then(|| runs_ci(action)),
-        _ => None,
-    };
-    needs_you.actions.iter().filter_map(sentence).collect()
+    let by_hand = { needs_you.actions.iter() }.filter(|it| By::of(it.kind) == By::Hand);
+    by_hand.map(|it| sentence(&said(it))).collect()
 }
 
 #[cfg(test)]

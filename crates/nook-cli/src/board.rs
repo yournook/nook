@@ -1,14 +1,13 @@
-//! `nook` without a command: the live board of the registered projects. It opens in
-//! every directory, which only decides the board that is shown first.
+//! `nook` without a command. It opens in every directory, which only decides the board that is
+//! shown first.
 
 use std::process::ExitCode;
 
 use nook_client::Address;
-use nook_core::paths::NookDir;
+use nook_core::system::paths::NookDir;
 
 use crate::host;
 
-/// Opens the board of `daemon`. It registers nothing.
 pub fn open(daemon: &Address) -> anyhow::Result<ExitCode> {
     let nook = NookDir::from_home()?;
     let mut connection = host::connect(daemon)?;

@@ -56,8 +56,6 @@ structure Project where
   stopped : Bool
   /-- `max_parallel` in `nook.toml`. -/
   limit : Nat
-  /-- Whether the automatic retries are stopped, while everything else goes on. -/
-  retriesStopped : Bool := false
   deriving DecidableEq, Repr
 
 inductive ProjectEvent where
@@ -77,10 +75,6 @@ inductive ProjectEvent where
   | setLimit (limit : Nat)
   /-- A rule says how often Nook may retry the task `id` by itself. -/
   | setRetryLimit (id limit : Nat)
-  /-- The automatic retries of the project are stopped, by a person or by Nook. -/
-  | stopRetries
-  /-- A person allows them again. Nothing else causes this event. -/
-  | allowRetries
   /-- Cleaning removes what the task `id` has on the disk. If the task is not closed, it also
   becomes Cleaned, which is an event of its own. -/
   | remove (id : Nat)
@@ -163,13 +157,10 @@ def Entry.move (entry : Entry) (event : Event) (after : Task) : Entry :=
     automatic := entry.automaticAfter event
     asks := event = .trigger .conversationGone }
 
-/-- What Nook looks at before it retries the task by itself, and once more before such a retry
-starts from the queue. `after` is the state that the task gets. -/
-def Project.mayRetry (project : Project) (entry : Entry) (event : Event) (after : State) : Prop :=
-  (event.isAutoRetry = true →
-    project.stopped = false ∧ project.retriesStopped = false ∧ entry.asks = false
-    ∧ entry.autoRetries < entry.retryLimit)
-  ∧ (entry.automaticAfter event = true → after = .preparing → project.retriesStopped = false)
+/-- What Nook looks at before it retries the task by itself. -/
+def Project.mayRetry (project : Project) (entry : Entry) (event : Event) : Prop :=
+  event.isAutoRetry = true →
+    project.stopped = false ∧ entry.asks = false ∧ entry.autoRetries < entry.retryLimit
 
 /-- Whether cleaning may remove what the task has on the disk. The table says it: the task is
 closed, or it may be cleaned and there is nothing to approve. -/
@@ -199,7 +190,7 @@ def Step (before : Project) (event : ProjectEvent) (after : Project) : Prop :=
       ∧ step entry.task event = some task
       ∧ before.mayEnter entry.dependencies (entry.talksAfter event) (some entry.task.state)
           task.state
-      ∧ before.mayRetry entry event task.state
+      ∧ before.mayRetry entry event
       ∧ after = before.put id (entry.move event task)
   | .gateStarts id => ∃ entry,
       before.tasks[id]? = some entry
@@ -222,8 +213,6 @@ def Step (before : Project) (event : ProjectEvent) (after : Project) : Prop :=
   | .setRetryLimit id limit => ∃ entry,
       before.tasks[id]? = some entry
       ∧ after = before.put id { entry with retryLimit := limit }
-  | .stopRetries => after = { before with retriesStopped := true }
-  | .allowRetries => after = { before with retriesStopped := false }
   | .remove id => ∃ entry,
       before.tasks[id]? = some entry
       ∧ entry.mayBeRemoved = true

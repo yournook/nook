@@ -1,0 +1,282 @@
+//! What `ps` and `lsof` say about processes, on a system without `/proc`.
+//!
+//! Linux does not compile this file, so `scripts/mutants.py` leaves it out there.
+
+use std::collections::{BTreeSet, HashMap};
+use std::fs::{self, File};
+use std::io::{self, PipeReader, PipeWriter};
+use std::os::fd::{AsFd as _, OwnedFd};
+use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+use std::time::Duration;
+
+use nook_protocol::event::LeftProcess;
+
+use super::group::{Asked, Listed};
+use super::stop::Running;
+use crate::system::supervisor::git_group;
+
+const COLUMNS: &str = "pid=,stat=,lstart=,command=";
+
+/// The two ends of the pipe are a file on the disk that has no name anymore. macOS tells the pipes
+/// of [`io::pipe`] apart only by an address in its memory, which another one can get later, but the
+/// number of a file is never used again. If there can be no such file, as on a full disk, this is a
+/// pipe without a [mark](mark_of).
+///
+/// Only one caller at a time may use `name`.
+pub(crate) fn trace_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    named_pipe(name).or_else(|error| {
+        tracing::warn!(%error, "could not create a pipe with a mark");
+        io::pipe()
+    })
+}
+
+fn named_pipe(name: &Path) -> io::Result<(PipeReader, PipeWriter)> {
+    // Left by a daemon that was killed right here.
+    let _ = fs::remove_file(name);
+    nix::unistd::mkfifo(name, nix::sys::stat::Mode::S_IRWXU)?;
+    let open = || {
+        // It would wait for the other end.
+        let flag = rustix::fs::OFlags::NONBLOCK.bits().cast_signed();
+        let reader = File::options().read(true).custom_flags(flag).open(name)?;
+        let writer = File::options().write(true).open(name)?;
+        Ok((OwnedFd::from(reader).into(), OwnedFd::from(writer).into()))
+    };
+    let opened = open();
+    fs::remove_file(name)?;
+    opened
+}
+
+pub(super) fn mark_of(pipe: &PipeReader) -> io::Result<String> {
+    let file = File::from(pipe.as_fd().try_clone_to_owned()?).metadata()?;
+    // Only a file is on a device.
+    if file.dev() == 0 {
+        return Err(io::Error::other("the pipe is no file on the disk"));
+    }
+    Ok(mark(file.ino()))
+}
+
+fn mark(number: impl std::fmt::Display) -> String {
+    format!("fifo:[{number}]")
+}
+
+pub(super) async fn holders(mark: String) -> io::Result<Vec<LeftProcess>> {
+    let files = open_files(&[]).await?;
+    let own = std::process::id();
+    let holders = marks(&files).filter(|(id, it)| *id != own && *it == mark);
+    let ids: BTreeSet<u32> = holders.map(|(id, _)| id).collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
+    let args = ["-ww", "-o", COLUMNS, "-p", &ids.join(",")];
+    let processes = output_of("/bin/ps", &args).await?;
+    Ok(processes.lines().filter_map(process).collect())
+}
+
+/// `lsof` runs once for all of `asked`. If it fails, nobody knows any of them.
+pub(super) async fn are_held(asked: Vec<Asked<'_>>) -> Vec<io::Result<bool>> {
+    let own = std::process::id();
+    let ids = asked.iter().flat_map(|asked| &asked.ids).chain([&own]);
+    let ids: Vec<String> = ids.map(u32::to_string).collect();
+    let files = open_files(&["-a", "-p", &ids.join(",")]).await;
+    let files = files.map_err(|error| error.to_string()).and_then(|files| {
+        // `lsof` can fail without a word. It lists this process if it works.
+        let is_whole = files.lines().any(|line| line == format!("p{own}"));
+        let failed = || "lsof does not list this process".to_owned();
+        is_whole.then_some(files).ok_or_else(failed)
+    });
+    let answer = |Asked { ids, mark }: &Asked<'_>| match &files {
+        Ok(files) => Ok(marks(files).any(|(id, it)| ids.contains(&id) && it == *mark)),
+        Err(error) => Err(io::Error::other(error.clone())),
+    };
+    asked.iter().map(answer).collect()
+}
+
+async fn open_files(which: &[&str]) -> io::Result<String> {
+    // The names of hosts and ports take long to look up. With `-b`, the number of a pipe is known
+    // without the calls that can hang.
+    let args = ["-w", "-b", "-n", "-P", "-d", "0-1048576", "-F", "pfti"];
+    output_of("/usr/sbin/lsof", &[&args, which].concat()).await
+}
+
+pub(super) async fn process_with(id: u32) -> Option<LeftProcess> {
+    let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
+    let listed = output_of("/bin/ps", &args).await;
+    let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
+    listed.ok()?.lines().find_map(process)
+}
+
+/// For a caller that may block. In a step, `ps` is stopped with that.
+pub(super) fn process_now(id: u32) -> Option<LeftProcess> {
+    let args = ["-ww", "-o", COLUMNS, "-p", &id.to_string()];
+    let listed = git_group::output(&mut command("/bin/ps", &args), Stdio::null());
+    let listed = listed.inspect_err(|error| tracing::warn!(%error, "could not look at a process"));
+    let listed = listed.ok()?.stdout;
+    String::from_utf8_lossy(&listed).lines().find_map(process)
+}
+
+/// Without those that have exited. Without their arguments, `ps` is several times as fast.
+pub(super) async fn listed() -> io::Result<Vec<Listed>> {
+    let output = finished("/bin/ps", &["-A", "-o", "pid=,pgid=,stat="]).await?;
+    // `ps` does not fail here because a process has ended.
+    if !output.status.success() {
+        return Err(io::Error::other(format!("ps failed: {}", output.status)));
+    }
+    listed_in(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// Fails if a line is not as [`listed`] asks `ps` for, because the list is not whole then.
+fn listed_in(printed: &str) -> io::Result<Vec<Listed>> {
+    let mut listed = Vec::new();
+    for line in printed.lines() {
+        let mut fields = line.split_whitespace();
+        let mut id = || fields.next()?.parse().ok();
+        let (Some(id), Some(group), Some(state)) = (id(), id(), fields.next()) else {
+            return Err(io::Error::other(format!("ps lists {line:?}")));
+        };
+        if !state.starts_with('Z') {
+            listed.push(Listed { id, group });
+        }
+    }
+    Ok(listed)
+}
+
+/// `None` if the process has exited or `ps` does not say it. The environment takes a second call,
+/// so it is only there if `shows` asks for it.
+pub(super) async fn with_environment(
+    id: u32,
+    shows: bool,
+) -> Option<(LeftProcess, io::Result<String>)> {
+    let process = process_with(id).await?;
+    if !shows {
+        return Some((process, Ok(String::new())));
+    }
+    let args = ["-Eww", "-o", "command=", "-p", &id.to_string()];
+    let environment = output_of("/bin/ps", &args).await.and_then(|whole| {
+        let is_other = || io::Error::other("the process has another command by now");
+        environment_in(&whole, &process).ok_or_else(is_other)
+    });
+    Some((process, environment))
+}
+
+/// `None` if `ps -E` prints another command: the process has ended or started another program.
+fn environment_in(whole: &str, process: &LeftProcess) -> Option<String> {
+    let environment = whole.trim_start().strip_prefix(&process.command)?;
+    Some(environment.trim().to_owned())
+}
+
+pub(super) async fn running() -> io::Result<Vec<Running>> {
+    // `ps` prints the environment right after the arguments, and an argument that names the
+    // worktree must not count. Each of the two takes 0.1 s or more, so they run at once.
+    let (processes, with_environment) = tokio::try_join!(
+        output_of("/bin/ps", &["-Aww", "-o", COLUMNS]),
+        output_of("/bin/ps", &["-AEww", "-o", "pid=,command="]),
+    )?;
+    let with_environment: HashMap<&str, &str> = with_environment
+        .lines()
+        .filter_map(|line| line.trim_start().split_once(' '))
+        .collect();
+    let running = processes.lines().filter_map(process).map(|process| {
+        // A process that started, ended, or started another program between the two is listed all
+        // the same, or it would count as ended.
+        let whole = with_environment.get(&*process.pid.to_string());
+        let environment = whole.and_then(|whole| environment_in(whole, &process));
+        Running {
+            environment: environment.unwrap_or_default(),
+            process,
+        }
+    });
+    Ok(running.collect())
+}
+
+pub(super) async fn working_dirs(ids: Vec<u32>) -> io::Result<HashMap<u32, PathBuf>> {
+    let ids: Vec<String> = ids.iter().map(u32::to_string).collect();
+    let ids = ids.join(",");
+    // With `-b`, `lsof` avoids the calls that wait for a network drive that does not answer.
+    let args = ["-w", "-b", "-a", "-p", &ids, "-d", "cwd", "-F", "pn"];
+    let files = output_of("/usr/sbin/lsof", &args).await?;
+    let (mut pid, mut dirs) = (None, HashMap::new());
+    for line in files.lines() {
+        if let Some(id) = line.strip_prefix('p') {
+            pid = id.parse::<u32>().ok();
+        } else if let (Some(dir), Some(pid)) = (line.strip_prefix('n'), pid) {
+            dirs.insert(pid, PathBuf::from(dir));
+        }
+    }
+    Ok(dirs)
+}
+
+fn process(line: &str) -> Option<LeftProcess> {
+    let mut rest = line.trim_start();
+    let mut next = || {
+        let (field, after) = rest.split_once(' ')?;
+        rest = after.trim_start();
+        Some(field)
+    };
+    let (pid, state) = (next()?.parse().ok()?, next()?);
+    // The day of the week, the month, the day, the time, and the year.
+    let started = [next()?, next()?, next()?, next()?, next()?].join(" ");
+    (!state.starts_with('Z')).then(|| LeftProcess {
+        pid,
+        command: rest.trim_end().to_owned(),
+        started: Some(started),
+    })
+}
+
+/// The output is the same whoever runs nook.
+fn command(program: &str, args: &[&str]) -> std::process::Command {
+    let mut command = std::process::Command::new(program);
+    command
+        .args(args)
+        // A date has the same words for every user, and a path keeps its letters.
+        .env_remove("LC_ALL")
+        .env("LC_TIME", "C")
+        // The start of a process stays the same when the user travels.
+        .env("TZ", "UTC0")
+        .env("LC_CTYPE", "en_US.UTF-8");
+    command
+}
+
+/// `lsof` and `ps` fail if one of many processes has ended, so the exit code says nothing.
+async fn output_of(program: &str, args: &[&str]) -> io::Result<String> {
+    let output = finished(program, args).await?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+async fn finished(program: &str, args: &[&str]) -> io::Result<Output> {
+    /// `lsof` can hang on a network drive that does not answer.
+    const LIMIT: Duration = Duration::from_secs(20);
+
+    let mut command = tokio::process::Command::from(command(program, args));
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    let child = crate::system::spawn::spawn(&mut command)?;
+    tokio::time::timeout(LIMIT, child.wait_with_output())
+        .await
+        .map_err(|_| io::Error::other(format!("{program} did not end in {LIMIT:?}")))?
+}
+
+/// From the output of `lsof -F pfti`. `lsof` does not say on which disk a named pipe is.
+fn marks(files: &str) -> impl Iterator<Item = (u32, String)> {
+    let (mut pid, mut kind) = (0, "");
+    files.lines().filter_map(move |line| {
+        let (field, value) = line.split_at_checked(1)?;
+        match field {
+            "p" => pid = value.parse().unwrap_or(0),
+            // Another file, whose type can be missing.
+            "f" => kind = "",
+            "t" => kind = value,
+            "i" if kind == "FIFO" => return Some((pid, mark(value))),
+            _ => {}
+        }
+        None
+    })
+}
+
+#[cfg(test)]
+mod tests;

@@ -212,7 +212,7 @@ fn a_text_in_sentences_is_broken_between_words_and_a_log_at_the_last_column() {
     assert_eq!(froms, [0, 6, 11]);
 }
 
-/// The indent is only drawn: the rows together are the line as it was given.
+/// The rows without the indent are the line as it was given.
 #[test]
 fn a_line_goes_on_below_its_indent_and_is_found_as_it_was_given() {
     let mut doc = Doc::new(Kind::Styled).broken(Breaks::BetweenWords);
@@ -269,7 +269,6 @@ fn scrolling_and_another_width_go_by_the_rows_between_words() {
     pager.scroll(-1);
     pager.half_page(true);
     assert_eq!(view(&mut pager, 7, 2), ["three", "four"]);
-    // In fewer columns the same text has more rows, each a word.
     pager.go_to_start();
     assert_eq!(view(&mut pager, 5, 4), ["one ", "two ", "three", "four"]);
     pager.scroll(2);
@@ -351,7 +350,6 @@ fn a_styled_text_keeps_the_kind_of_each_line_also_where_a_line_is_split() {
         (LineKind::Quiet, "last"),
     ]);
 
-    // The long line is two, and both are of its kind.
     let kinds: Vec<LineKind> = (0..doc.len()).map(|line| doc.line_kind(line)).collect();
     assert_eq!(
         kinds,

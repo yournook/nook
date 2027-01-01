@@ -6,8 +6,8 @@ fn key(character: char, modifiers: KeyModifiers) -> Event {
     Event::Key(KeyEvent::new(KeyCode::Char(character), modifiers))
 }
 
-/// The events that `crossterm` makes of `bytes`, of which `\x1b` is `alt` with the
-/// character after it. A `|` is a pause that is longer than [`GAP`].
+/// What `crossterm` makes of `bytes`: `\x1b` is `alt` with the character after it. A `|` is a pause
+/// that is longer than [`GAP`].
 fn events(bytes: &str) -> Vec<Option<Event>> {
     let mut characters = bytes.chars();
     let mut events = Vec::new();
@@ -23,7 +23,6 @@ fn events(bytes: &str) -> Vec<Option<Event>> {
     events
 }
 
-/// What is left of `bytes`.
 fn read(bytes: &str) -> Vec<Event> {
     let mut coming = events(bytes).into_iter();
     let mut events = Events::new(|within: Option<Duration>| match coming.next() {

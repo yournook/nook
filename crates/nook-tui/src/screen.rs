@@ -1,5 +1,3 @@
-//! Writing the frames to the terminal.
-
 use std::io::{self, Write};
 
 use ratatui::backend::{Backend, ClearType, CrosstermBackend, WindowSize};
@@ -8,12 +6,10 @@ use ratatui::crossterm::queue;
 use ratatui::crossterm::terminal::{BeginSynchronizedUpdate, EndSynchronizedUpdate};
 use ratatui::layout::{Position, Size};
 
-/// A backend that collects everything a frame changes and writes it at once,
-/// marked as one update.
+/// Writes everything that a frame changes at once, marked as one update.
 ///
-/// An input method shows the text that it converts at the cursor. The cursor
-/// moves while a frame is drawn, so a terminal that sees half a frame would
-/// show that text somewhere else.
+/// An input method shows the text that it converts at the cursor, which moves while a frame is
+/// drawn. A terminal that sees half a frame would show that text somewhere else.
 pub(crate) struct Screen<W> {
     out: W,
     frame: Vec<u8>,
@@ -27,13 +23,13 @@ impl<W: Write> Screen<W> {
         }
     }
 
-    /// Writes `bytes` at once, between two frames.
+    /// Only between two frames.
     pub(crate) fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
         self.out.write_all(bytes)?;
         self.out.flush()
     }
 
-    /// The backend that writes to the frame. It has no state of its own.
+    /// The backend has no state of its own.
     fn backend(&mut self) -> CrosstermBackend<&mut Vec<u8>> {
         CrosstermBackend::new(&mut self.frame)
     }
@@ -81,7 +77,6 @@ impl<W: Write> Backend for Screen<W> {
         self.backend().window_size()
     }
 
-    /// Writes the frame. The terminal calls this once, at its end.
     fn flush(&mut self) -> io::Result<()> {
         let mut update = Vec::with_capacity(self.frame.len() + 16);
         queue!(update, BeginSynchronizedUpdate)?;

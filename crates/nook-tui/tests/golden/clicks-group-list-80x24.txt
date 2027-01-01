@@ -1,4 +1,4 @@
-aaaaaaaaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa........a
+aaaaaaaaaaaaaaaaabbbbbbbbaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
@@ -21,7 +21,7 @@ ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 ccccccccccccccccccccccdddddddddddddddddddddddddddddddddddddddddddddddddddddddddd
 kkkkkkkkkkkkkkkkkkkkkcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaallllllllammmmmmmannnnnnnnaooooooooappppppppppaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaallllllllammmmmmmannnnnnnnaooooooooannnnnnnnnnaaaaaaaaaaaaaaaaaaaa
 
 a click: projects have keys: false
   wheel: 
@@ -45,13 +45,11 @@ j click: board docs; chosen None; projects have keys: false
   wheel: board app
 k click: project form true; asks for ["Repositories"]
   wheel: board app
-l click: asks for ["Lead"]
+l click: bottom Message("A group has no lead. Choose one of its projects.")
   wheel: 
 m click: project form true; asks for ["Repositories"]
   wheel: 
-n click: project form true; asks for ["LeadMay"]
+n click: project form true
   wheel: 
 o click: folded [GroupId(ProjectName("shop"))]
-  wheel: 
-p click: project form true
   wheel: 

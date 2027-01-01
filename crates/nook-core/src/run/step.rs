@@ -1,0 +1,315 @@
+//! However a step ends, what is left of its process group is stopped, so that nothing it started
+//! can change the worktree during the next step.
+
+#[cfg(test)]
+mod tests;
+
+use std::convert::Infallible;
+use std::fs::File;
+use std::future::{pending, ready};
+use std::path::Path;
+use std::pin::{Pin, pin};
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
+
+use tokio::process::Command;
+use tokio::sync::oneshot;
+use tokio::time::{Instant, sleep};
+
+use crate::Error;
+use crate::records::store::EventStore;
+use crate::records::task::{Task, TaskId};
+use crate::records::task_log::{self, Trimmer};
+use crate::repository::project::ProjectName;
+use crate::run::account::InUse;
+use crate::run::recovery::event::Leader;
+use crate::run::terminal::{Host, Screen};
+use crate::system::boot::boot_id;
+use crate::system::environment::{CheckVariables, Environment, TaskVariables};
+use crate::system::launch::{Launch, Launched, Output};
+use crate::system::left::{Trace, group};
+use crate::system::supervisor::{Role, Spawned, Supervisor};
+use nook_protocol::event::{AgentStarted, ProcessGroupStarted, ProcessesLeft};
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Surroundings<'a> {
+    pub(crate) task: &'a Task,
+    pub(crate) project: &'a ProjectName,
+    pub(crate) environment: &'a Environment,
+    pub(crate) logs: &'a Path,
+    pub(crate) check: Option<CheckVariables<'a>>,
+}
+
+pub(crate) struct StepCommand<'h> {
+    step: String,
+    /// The command gets only the environment that is set here.
+    command: Command,
+    output: Output,
+    trimmer: Option<Trimmer>,
+    /// `None` without a terminal.
+    screen: Option<Screen<'h>>,
+    /// Set for an agent, which may not decide about tasks.
+    pub(crate) agent: Option<Role>,
+    /// The account, which nobody can remove until the step is over.
+    pub(crate) account: Option<InUse>,
+    /// Gets the ID of the process group once it is recorded. Dropped without one if the step does
+    /// not start.
+    pub(crate) started: Option<oneshot::Sender<u32>>,
+}
+
+impl StepCommand<'static> {
+    pub(crate) fn without_logs(step: &str, command: Command, output: [Stdio; 2]) -> Self {
+        Self {
+            step: step.to_owned(),
+            command,
+            output: Output::To(output),
+            trimmer: None,
+            screen: None,
+            agent: None,
+            started: None,
+            account: None,
+        }
+    }
+}
+
+/// The clients show the screen with `vt100`, which understands what a program prints for an xterm,
+/// whatever terminal they run in.
+pub(crate) const TERM: &str = "xterm-256color";
+
+impl Surroundings<'_> {
+    /// With a `host`, it runs on a terminal. All of its output then goes to the log file for the
+    /// standard output, because a terminal does not tell the two apart.
+    pub(crate) fn apply<'h>(
+        &self,
+        command: Command,
+        step: &str,
+        host: Option<&'h mut Host>,
+    ) -> Result<StepCommand<'h>, Error> {
+        self.apply_to(task_log::create(self.logs, step)?, command, step, host)
+    }
+
+    pub(crate) fn apply_after(
+        &self,
+        line: &str,
+        command: Command,
+        step: &str,
+    ) -> Result<StepCommand<'static>, Error> {
+        self.apply_to(task_log::go_on(self.logs, step, line)?, command, step, None)
+    }
+
+    fn apply_to<'h>(
+        &self,
+        ([stdout, stderr], trimmer): ([File; 2], Trimmer),
+        mut command: Command,
+        step: &str,
+        host: Option<&'h mut Host>,
+    ) -> Result<StepCommand<'h>, Error> {
+        command.current_dir(&self.task.worktree);
+        self.environment.apply(
+            &mut command,
+            &TaskVariables {
+                id: self.task.id,
+                worktree: &self.task.worktree,
+                project: self.project,
+                branch: &self.task.branch,
+                check: self.check,
+            },
+        );
+        let (output, screen) = if let Some(host) = host {
+            // Set after the environment, whose `TERM` is about another terminal.
+            command.env("TERM", TERM);
+            let (terminal, screen) = host.open(self.logs, stdout)?;
+            (Output::Terminal(terminal), Some(screen))
+        } else {
+            (Output::To([stdout.into(), stderr.into()]), None)
+        };
+        Ok(StepCommand {
+            step: step.to_owned(),
+            command,
+            output,
+            trimmer: Some(trimmer),
+            screen,
+            agent: None,
+            account: None,
+            started: None,
+        })
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum End {
+    Exited(ExitStatus),
+    Interrupted,
+    Finished,
+    TimedOut,
+}
+
+#[derive(Debug)]
+pub(crate) struct Ended {
+    /// Fails if waiting or recording the session failed.
+    pub(crate) end: Result<End, Error>,
+    pub(crate) duration: Duration,
+    /// The shutdown signals the step, so `end` may say nothing about the step itself.
+    pub(crate) daemon_stopping: bool,
+    pub(crate) stopped: Result<(), Error>,
+}
+
+/// On a terminal, `timeout` counts from the last input or output.
+///
+/// The process group is recorded, so that the next daemon can stop it after a crash. The command
+/// runs only after that, see [`launch`](crate::system::launch). It never runs if the group cannot
+/// be recorded, or if `cancel` has completed by then.
+///
+/// If this fails, the command has not run. A failure to record the session is in [`Ended::end`].
+pub(crate) async fn run(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    id: TaskId,
+    command: StepCommand<'_>,
+    timeout: Duration,
+    cancel: impl Future<Output = ()>,
+) -> Result<Ended, Error> {
+    let StepCommand {
+        step,
+        command,
+        output,
+        trimmer,
+        mut screen,
+        agent,
+        account: _in_use,
+        started: tell,
+    } = command;
+    // Read first, so that a failure leaves no process.
+    let boot_id =
+        boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
+    let (mut spawned, launch) = supervisor.launch(&command, output, agent)?;
+    let (pgid, trace) = (spawned.pgid, spawned.trace.take());
+    let leader = Leader {
+        pgid,
+        // It still waits, so it is there to be asked about.
+        started: group::started(pgid).await,
+        mark: trace.as_ref().and_then(Trace::mark),
+    };
+    let group = ProcessGroupStarted::new(leader, boot_id);
+    let recorded = store.record_process_group(id, group);
+    // The command did not run while its group was recorded.
+    let started = Instant::now();
+    let end = match recorded {
+        Ok(()) => {
+            let begins = || {
+                tracing::info!(task = %id, pgid, "started a step");
+                // Without the event, the next agent is told the text once more. That is no reason
+                // to stop this agent.
+                if agent.is_some()
+                    && let Err(error) = store.record_agent_started(id, AgentStarted { pgid })
+                {
+                    tracing::error!(task = %id, %error, "could not record that the agent runs");
+                }
+                // Nobody may want to know the ID anymore.
+                let _ = tell.map(|tell| tell.send(pgid));
+            };
+            let over = pin!(async {
+                tokio::select! {
+                    biased;
+                    () = cancel => Ok(End::Interrupted),
+                    end = until_over(screen.as_mut(), timeout) => end,
+                }
+            });
+            until_end(supervisor, launch, spawned, begins, over).await
+        }
+        Err(error) => {
+            drop(launch);
+            Err(error)
+        }
+    };
+    let end = match end {
+        Ok(end) => end,
+        Err(error) => {
+            // The process could not finish its exit while nobody reads.
+            drop(screen);
+            if let Err(error) = supervisor.stop(pgid).await {
+                tracing::error!(%error, "could not stop a process whose command did not run");
+            }
+            return Err(error);
+        }
+    };
+    let duration = started.elapsed();
+    let daemon_stopping = supervisor.is_stopping();
+    let stopped = tokio::select! {
+        stopped = supervisor.stop(pgid) => stopped,
+        // The step cannot finish its exit while nobody reads.
+        never = keep_reading(screen.as_mut()) => match never {},
+    };
+    let recorded = screen.map_or(Ok(()), Screen::finish);
+    if let Some(trimmer) = trimmer {
+        trimmer.finish().await;
+    }
+    // A shutdown takes over the group and what is left of it.
+    if stopped.is_ok()
+        && !supervisor.is_stopping()
+        && let Some(trace) = trace
+        && let Some(processes) = trace.left().await
+    {
+        tracing::info!(task = %id, step, ?processes, "a step left processes");
+        // Not worth an end of the task.
+        if let Err(error) = store.record_processes_left(id, ProcessesLeft { step, processes }) {
+            tracing::error!(%error, "could not record the processes that a step left");
+        }
+    }
+    Ok(Ended {
+        end: end.and_then(|end| recorded.map(|()| end)),
+        duration,
+        daemon_stopping,
+        stopped,
+    })
+}
+
+/// Calls `begins` once the command runs. If `over` completes just when it starts, it can run for a
+/// moment without that call, until the caller stops it. An agent then counts as one that did not
+/// get its text.
+///
+/// Fails if the command cannot run, also if the process was killed before that, so that this does
+/// not pass for a result of the command.
+async fn until_end(
+    supervisor: &Supervisor,
+    launch: Launch,
+    process: Spawned,
+    begins: impl FnOnce(),
+    mut over: Pin<&mut impl Future<Output = Result<End, Error>>>,
+) -> Result<Result<End, Error>, Error> {
+    tokio::select! {
+        biased;
+        end = over.as_mut() => return Ok(end),
+        () = ready(()) => {}
+    }
+    tokio::select! {
+        // A step that has exited is judged by its exit code, even if the timeout or a cancel
+        // request comes then.
+        biased;
+        exit = async {
+            match launch.let_go().await? {
+                Launched::Runs => {
+                    begins();
+                    Ok(process.wait().await.map(End::Exited))
+                }
+                Launched::Ended { program } => Err(supervisor.never_ran(process, &program).await),
+            }
+        } => exit,
+        end = over => Ok(end),
+    }
+}
+
+async fn until_over(screen: Option<&mut Screen<'_>>, timeout: Duration) -> Result<End, Error> {
+    if let Some(screen) = screen {
+        return screen.until_over(timeout).await;
+    }
+    sleep(timeout).await;
+    Ok(End::TimedOut)
+}
+
+async fn keep_reading(screen: Option<&mut Screen<'_>>) -> Infallible {
+    match screen {
+        Some(screen) => screen.forever().await,
+        None => pending().await,
+    }
+}

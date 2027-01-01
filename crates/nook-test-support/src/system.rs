@@ -1,5 +1,3 @@
-//! The programs of the system, for a test that must not find those of the developer.
-
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,14 +9,8 @@ use crate::shared::once;
 
 const SYSTEM: &str = "/usr/bin:/bin";
 
-/// The `PATH` with only the programs of the system.
-///
 /// On a Mac, `/usr/bin/git` only looks for the Git of the developer tools and starts that, which
 /// takes three times as long as Git itself. So the directory of that Git comes first there.
-///
-/// # Panics
-///
-/// Panics if what an earlier test found cannot be read.
 #[track_caller]
 pub fn system_path() -> &'static str {
     static PATH: OnceLock<String> = OnceLock::new();
@@ -36,8 +28,8 @@ pub fn system_path() -> &'static str {
     })
 }
 
-/// A name for the developer tools that are chosen now, by `link` for the whole Mac or by `directory`
-/// for this process. After somebody chooses others, `xcrun` has another answer.
+/// After somebody chooses other developer tools, by `link` for the whole Mac or by `directory` for
+/// this process, `xcrun` has another answer.
 fn chosen_tools(link: &Path, directory: Option<OsString>) -> String {
     let directory = directory.map(PathBuf::from);
     let tools = directory.or_else(|| fs::read_link(link).ok());
@@ -46,8 +38,7 @@ fn chosen_tools(link: &Path, directory: Option<OsString>) -> String {
     name.replace(|it: char| !it.is_ascii_alphanumeric(), "_")
 }
 
-/// [`SYSTEM`], after the directory of the Git that `xcrun` names. Without an answer, as on Linux,
-/// there is only one Git, and `SYSTEM` has it.
+/// Without an answer of `xcrun`, as on Linux, there is only one Git, and [`SYSTEM`] has it.
 fn path_with_git_of(xcrun: &Path) -> String {
     let mut asks = Command::new(xcrun);
     asks.args(["--find", "git"]).stdin(Stdio::null());

@@ -18,12 +18,9 @@ fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         temporary: None,
         worktree: Path::new("/w"),
         // It can read them already, and `--add-dir` would let it write there.
-        reads: &["/src/api"],
         files: Path::new("/n/files"),
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New("new"),
-        before_end: None,
-        is_lead: false,
     })
 }
 
@@ -70,7 +67,7 @@ fn the_user_is_told_how_to_trust_the_hooks_and_nook_does_not_do_it() {
         assert_eq!(
             start.if_unheard.unwrap(),
             format!(
-                "Codex runs the hooks of Nook only if you trust them: add the lines of \
+                "Codex runs the hooks of nook only if you trust them: add the lines of \
                  /n/files/trust.toml to {config}"
             )
         );
@@ -99,10 +96,9 @@ fn hooks_in_the_args_that_would_replace_those_of_nook_are_an_error() {
         &["exec", "--config=hooks={}"],
     ] {
         let error = started(args, None).unwrap_err();
-        assert!(error.contains("would replace the hooks of Nook"), "{error}");
+        assert!(error.contains("would replace the hooks of nook"), "{error}");
         assert!(error.contains("~/.codex/config.toml"), "{error}");
     }
-    // The user can trust the hooks there too.
     assert!(started(&["exec", "-c", "hooks.state={}"], None).is_ok());
     assert!(started(&["exec", "-c", "model=\"x\""], None).is_ok());
 }
@@ -138,7 +134,6 @@ fn each_event_says_which_conversation_and_which_operation_it_is_about() {
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
-            text: None,
             said,
         };
         assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));
@@ -191,7 +186,6 @@ fn every_tool_gets_the_common_form() {
     }
 }
 
-/// The paths of a patch with these lines, which a command applied if `workspace` is given.
 fn patched(lines: &str, workspace: Option<&str>) -> Result<Vec<String>, String> {
     let patch = format!("*** Begin Patch\n{lines}\n*** End Patch");
     let change = json!({
@@ -229,7 +223,7 @@ fn what_is_not_as_expected_is_an_error_and_no_guess() {
     );
     assert_eq!(
         patched("*** Add File: a\n*** Copy File: b", None),
-        Err("Codex sent a patch with a line that Nook does not know: *** Copy File: b".to_owned())
+        Err("Codex sent a patch with a line that nook does not know: *** Copy File: b".to_owned())
     );
     assert_eq!(
         patched("+a", None),

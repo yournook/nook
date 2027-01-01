@@ -1,6 +1,3 @@
-//! `nook task`: manage the tasks of a project.
-
-pub mod behind;
 mod by_hand;
 pub mod change;
 pub mod fix;
@@ -9,7 +6,6 @@ pub mod log;
 pub mod no_resume;
 pub mod prompt;
 pub mod pull_request;
-pub mod rerun_ci;
 pub mod resume;
 
 use std::path::Path;
@@ -19,17 +15,17 @@ use clap::builder::NonEmptyStringValueParser;
 use clap::{ArgGroup, Subcommand};
 use nook_client::text::{lines, one_line};
 use nook_client::{self as client, Address};
-use nook_core::dependency;
-use nook_core::event::Verdict;
-use nook_core::limit::{self, GateLimit};
-use nook_core::protocol::{Request, Response};
-use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::task_text::TaskText;
-use nook_core::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::run::worktree::{DropOutcome, Ended, KeptBecause, Outcome};
+use nook_core::service::protocol::{Request, Response};
+use nook_core::service::task_text::TaskText;
+use nook_protocol::dependency;
+use nook_protocol::event::Verdict;
+use nook_protocol::limit::{self, GateLimit};
 
 use crate::terminal::{self, Copier};
-use crate::{Here, session, status};
+use crate::{Here, host, session, status};
 
 /// The commands about the tasks of the current project, in the order of the help. A
 /// variant that holds the options of a command has no documentation here: it would
@@ -85,7 +81,7 @@ pub enum TaskCommand {
     },
     /// Approve a task that needs review, so that it passes.
     ///
-    /// One decision covers the whole task, with every signal it has. Nook
+    /// One decision covers the whole task, with every signal it has. nook
     /// records that you approved it, with your reason if you give one, and the
     /// commit that the checks ran against. If the agent left a note for you, this says
     /// that you have read it.
@@ -101,7 +97,7 @@ pub enum TaskCommand {
     },
     /// Reject a task that needs review, so that it fails.
     ///
-    /// One decision covers the whole task, with every signal it has. Nook
+    /// One decision covers the whole task, with every signal it has. nook
     /// records that you rejected it, with your reason, and the commit that the
     /// checks ran against.
     ///
@@ -133,7 +129,7 @@ pub enum TaskCommand {
     },
     /// Run the checks of a task again, also on commits that you added to its branch.
     ///
-    /// The agent does not run again. Nook reads `nook.toml` and
+    /// The agent does not run again. nook reads `nook.toml` and
     /// `~/.nook/nook.toml` again, except for `[worktree]`, which the worktree
     /// was prepared with, so a fixed check command is used and a new `[[gate]]`
     /// runs. Every check runs, and the state of the task is decided as for a new
@@ -147,7 +143,7 @@ pub enum TaskCommand {
     /// If you committed something in the worktree of the task since, the checks run
     /// on that, and it becomes the commit of the task. The command names the commits
     /// first. It asks if the branch does not have the commit anymore that was checked,
-    /// or if Nook cannot tell that a person made the new ones. What you decided about
+    /// or if nook cannot tell that a person made the new ones. What you decided about
     /// the task before does not count for them.
     ///
     /// Only a task that needs review, failed, or ended in an error is rechecked,
@@ -210,7 +206,7 @@ pub enum TaskCommand {
     /// not committed is committed after the agent. Then every check runs as for a
     /// new task, and the whole change since the task began is judged.
     ///
-    /// Nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
+    /// nook reads `nook.toml` and `~/.nook/nook.toml` again, except for
     /// `[worktree]`, which the worktree was prepared with. If setup or another
     /// part of the preparation failed, `[worktree]` is read again too and the
     /// preparation runs again.
@@ -242,25 +238,23 @@ pub enum TaskCommand {
     Fix(fix::FixArgs),
     Change(change::ChangeArgs),
     Prompt(prompt::PromptArgs),
-    Behind(behind::BehindArgs),
     Pr(pull_request::PrArgs),
-    RerunCi(rerun_ci::RerunCiArgs),
     Merge(pull_request::MergeArgs),
     ClosePr(pull_request::ClosePrArgs),
     /// Give up a task that is waiting or queued, or has ended.
     ///
-    /// Removes the worktree and keeps the branch and the logs. What is not
-    /// committed in the worktree is committed to the branch first, and the command
-    /// prints the commit. Ignored files, such as build output, are deleted.
+    /// Removes the worktree and keeps the branch, and the logs until 20 more tasks
+    /// are closed. What is not committed in the worktree is committed to the branch
+    /// first, and the command prints the commit. Ignored files, such as build output, are deleted.
     ///
-    /// It is refused, and the worktree stays, if a file that Nook copied into it
-    /// was edited, because Nook does not commit those, or if another branch is
+    /// It is refused, and the worktree stays, if a file that nook copied into it
+    /// was edited, because nook does not commit those, or if another branch is
     /// checked out in it. Stop an active task first, and wait for one that is
     /// being pushed.
     ///
-    /// The tasks that wait for it need you then. In a terminal, the command shows them and
-    /// asks what to do with them, as `nook task behind` does later. They also go on once
-    /// you retry this one and it passes.
+    /// The tasks that wait for it need you then, and the command names them: take this one
+    /// away from each with `nook task change`, or drop it too. They also go on once you retry
+    /// this one and it passes.
     ///
     /// `nook status --closed` lists the task, and `nook task retry` runs it again
     /// from its branch. Use `nook task clean` after you merged the branch.
@@ -278,15 +272,15 @@ pub enum TaskCommand {
     ///
     /// A task that is waiting or queued for a retry is cancelled, and its worktree is
     /// removed as for a finished one. A cleaned task never passes, so the tasks that wait
-    /// for it need you. In a terminal, the command shows them and asks what to do with them,
-    /// as `nook task behind` does later.
+    /// for it need you, and the command names them: take this one away from each with
+    /// `nook task change`, or drop it too.
     ///
     /// The branch is deleted only if it is merged into the base branch. A
     /// worktree with uncommitted changes is not removed, and a task that is
     /// active or being pushed cannot be cleaned. The logs of the task are kept until
-    /// `nook task delete-logs` deletes them.
+    /// `nook task delete-logs` deletes them, or 20 more tasks are closed.
     ///
-    /// A task whose pull request was merged is closed as merged, as Nook does by itself, unless
+    /// A task whose pull request was merged is closed as merged, as nook does by itself, unless
     /// its last checked commit is not the one that was pushed, or it ended in an error. Changes
     /// that are not committed are then committed to its branch, and the worktree is removed. The
     /// branch is deleted if its last commit is the one that GitHub merged. Otherwise it stays, for
@@ -311,7 +305,6 @@ pub enum TaskCommand {
     },
 }
 
-/// Has `daemon` carry out `command` on the project of the current directory.
 pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     if matches!(command, TaskCommand::Attach { .. }) {
         session::ensure_terminal()?;
@@ -365,9 +358,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Fix(args) => return fix::fix(&mut here, args),
         TaskCommand::Change(args) => return change::change(&mut here, args),
         TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
-        TaskCommand::Behind(args) => return behind::behind(&mut here, &args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
-        TaskCommand::RerunCi(args) => return rerun_ci::rerun_ci(&mut here, &args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),
         TaskCommand::Drop { task_id: id, note } => {
@@ -380,7 +371,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskDropped(ended) => print_ended(&ended, drop_summary),
                 other => return Err(client::unexpected(other)),
             }
-            behind::offer(&mut here, id);
+            name_stuck(&mut here, id);
         }
         TaskCommand::Clean { task_id: id } => {
             match here
@@ -390,7 +381,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
                 Response::TaskCleaned(ended) => print_ended(&ended, clean_summary),
                 other => return Err(client::unexpected(other)),
             }
-            behind::offer(&mut here, id);
+            name_stuck(&mut here, id);
         }
         // The parser makes sure that the ID is missing only with `--all`.
         TaskCommand::DeleteLogs { task_id: id, .. } => {
@@ -413,7 +404,42 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Records the decision `verdict` about the task `id`.
+/// Names the tasks that wait for the task `id` itself, which was just closed. That is done, so the
+/// command does not fail if they cannot be read.
+fn name_stuck(here: &mut Here, id: TaskId) {
+    if let Err(error) = stuck_after(here, id).and_then(|text| terminal::print(&text)) {
+        let why = one_line(&format!("{error:#}"));
+        eprintln!("warning: could not look for the tasks that wait for task {id}: {why}");
+    }
+}
+
+fn stuck_after(here: &mut Here, id: TaskId) -> anyhow::Result<String> {
+    let request = Request::ListTasks {
+        project: here.name(),
+    };
+    let tasks = match here.connection.request(&request)? {
+        Response::Tasks { tasks, .. } => tasks,
+        other => return Err(client::unexpected(other)),
+    };
+    let waits = |task: &&TaskReport| {
+        task.state == TaskState::Waiting && task.held_back_by.iter().any(|it| it.task == id)
+    };
+    let stuck: Vec<_> = { tasks.iter().filter(waits) }
+        .map(|task| task.id.to_string())
+        .collect();
+    if stuck.is_empty() {
+        return Ok(String::new());
+    }
+    let what = if stuck.len() == 1 { "task" } else { "tasks" };
+    let change = format!("task change <TASK_ID> --not-after {id}");
+    let change = host::command_for(&here.daemon, &change);
+    let drop = host::command_for(&here.daemon, "task drop <TASK_ID>");
+    Ok(format!(
+        "still waiting for it: {what} {}; free each with `{change}`, or give it up with `{drop}`\n",
+        stuck.join(", ")
+    ))
+}
+
 fn decide(here: &mut Here, id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
     let request = Request::DecideTask {
         project: here.name(),
@@ -430,7 +456,7 @@ fn decide(here: &mut Here, id: TaskId, verdict: Verdict) -> anyhow::Result<()> {
 /// Prints the last message of the agent of the task `id`: of `run`, or else of the
 /// latest run that has one.
 fn message(here: &mut Here, id: TaskId, run: Option<u32>) -> anyhow::Result<()> {
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let runs = &details.agent_runs;
     if let Some(run) = run
         && !runs.iter().any(|report| report.run == run)
@@ -474,12 +500,11 @@ fn message(here: &mut Here, id: TaskId, run: Option<u32>) -> anyhow::Result<()> 
     terminal::print(&(lines(&message.text) + "\n"))
 }
 
-/// Prints the diff of the task `id`, or with `stat` its changed files.
 fn diff(here: &mut Here, id: TaskId, stat: bool) -> anyhow::Result<()> {
-    let details = here.details(id)?;
+    let details = here.recorded(id)?;
     let Some(summary) = details.diff else {
         bail!(
-            "task {id} is {} and has no diff; Nook records it after the agent has exited with code 0",
+            "task {id} is {} and has no diff; nook records it after the agent has exited with code 0",
             details.task.state
         );
     };
@@ -510,7 +535,7 @@ fn stop(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
         return Ok(());
     }
     if task.state != TaskState::Error {
-        if here.details(id)?.back_in_run.is_some() {
+        if here.recorded(id)?.back_in_run.is_some() {
             println!(
                 "stopped the conversation about task {id}, in which nothing happened. It is {} as before: {}",
                 task.state,
@@ -544,7 +569,6 @@ fn gate_limit(text: &str) -> Result<GateLimit, String> {
     })
 }
 
-/// Brings what the earlier tasks have now into the task `id`, without waiting for its checks.
 fn update(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
     here.connection.request_task(&Request::UpdateTask {
         project: here.name(),

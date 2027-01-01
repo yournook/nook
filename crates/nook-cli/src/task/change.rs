@@ -1,16 +1,16 @@
-//! `nook task change`: what the user changes about a task that has not started.
+//! What the user changes about a task that has not started.
+
+use nook_core::records::pull_request::YOU_DECIDE;
+use nook_core::records::queue::{Priority, Reschedule};
+use nook_core::records::status::TaskReport;
+use nook_core::records::task::{TaskId, TaskState};
+use nook_core::service::protocol::Request;
+use nook_protocol::dependency;
+
+use crate::Here;
 
 use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{ArgGroup, Args};
-use nook_core::dependency;
-use nook_core::protocol::Request;
-use nook_core::pull_request::ClosedInQueue;
-use nook_core::queue::{Priority, Reschedule};
-use nook_core::status::TaskReport;
-use nook_core::task::{TaskId, TaskState};
-
-use crate::Here;
-use crate::status::by_closing;
 
 /// Change when a task starts that is waiting or queued, and with which agent.
 ///
@@ -19,8 +19,7 @@ use crate::status::by_closing;
 /// its place among the tasks with the same priority.
 ///
 /// If a task was dropped or cleaned, those that wait for it need you: take the
-/// dependency away with `--not-after`, or drop them too. `nook task behind` does either for
-/// all of them at once. Nook does neither by itself.
+/// dependency away with `--not-after`, or drop them too. nook does neither by itself.
 ///
 /// It is refused, and nothing changes, if the task has started, if tasks would wait for
 /// each other in a circle, or if no agent has the name.
@@ -50,7 +49,6 @@ pub fn priority_parser() -> impl clap::builder::TypedValueParser<Value = Priorit
     PossibleValuesParser::new(Priority::NAMES).try_map(|name| name.parse::<Priority>())
 }
 
-/// Changes the task and says where it is now.
 pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     let ChangeArgs {
         task_id: id,
@@ -73,24 +71,20 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// What `task`, which waited to start, does after the change.
-pub(super) fn now(task: &TaskReport) -> String {
-    match (task.state, by_closing(task)) {
-        (_, Some((ClosedInQueue::Refused, why))) => format!("waits because {why}"),
-        (TaskState::Waiting, closed) => {
+pub(crate) fn now(task: &TaskReport) -> String {
+    if task.is_left_in_the_queue() {
+        return format!("waits because {YOU_DECIDE}");
+    }
+    match task.state {
+        TaskState::Waiting => {
             let turn = task.turn.as_ref();
             let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
-            let waits = conflict.map_or_else(
+            conflict.map_or_else(
                 || dependency::describe(&task.held_back_by, &task.blocked_by),
                 |conflict| format!("waits because {conflict}"),
-            );
-            match closed {
-                Some((_, why)) => format!("{waits}; {why}"),
-                None => waits,
-            }
+            )
         }
-        (_, Some((_, why))) => format!("waits because {why}"),
-        (TaskState::Queued, None) => "is queued".to_owned(),
+        TaskState::Queued => "is queued".to_owned(),
         _ => "started".to_owned(),
     }
 }

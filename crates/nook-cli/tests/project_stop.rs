@@ -1,5 +1,5 @@
-//! Tests of `nook project stop` and `nook project start`, through the binary and the daemon.
-//! They protect `docs/terminal-ui/projects.md#stopping`.
+//! Tests of `nook project stop` and `nook project start`. They protect
+//! `docs/terminal-ui/projects.md#stopping`.
 
 mod common;
 
@@ -8,12 +8,12 @@ use std::process::Output;
 
 use common::{LONG, StopDaemon, is_alive, pid_in_lock};
 use nook_client::Attempt;
-use nook_core::event::Event;
-use nook_core::paths::NookDir;
-use nook_core::protocol::{Request, Response};
-use nook_core::scheduler::{NewTask, Work};
-use nook_core::store::EventStore;
-use nook_core::task::TaskState;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::TaskState;
+use nook_core::service::protocol::{Request, Response};
+use nook_core::service::scheduler::{NewTask, Work};
+use nook_core::system::paths::NookDir;
+use nook_protocol::event::Event;
 use nook_test_support::{
     TempHome, TestRepo, stderr_of, stdout_of, wait_until, wait_while_exists, write_executable,
 };
@@ -23,16 +23,13 @@ use serde_json::{Value, json};
 const REFUSAL: &str = "the project is stopped: the disk is full; `nook project start` starts it \
                        again";
 
-/// What an agent or a gate runs that changes a hook of the repository.
 const CHANGE_HOOK: &str = "hook=\"$(git rev-parse --git-common-dir)/hooks/pre-commit\"\n\
                            echo '#!/bin/sh' > \"$hook\"\nchmod +x \"$hook\"\n";
 
-/// The projects `app` and `other`, with one slot each and the same agent, setup, and gates.
-///
-/// Each of them first adds a line to `log` in the home directory, such as `agent app/nook-1`.
-/// Then it waits as long as there is a file such as `hold-agent-app`, and does what a file such
-/// as `do-agent-app` says. The agent adds a line to a file in its worktree. The gate `first`
-/// fails while there is a file `fail`, and `second` asks for review while there is `review`.
+/// The agent, the setup, and each gate first add a line to `log` in the home directory, such as
+/// `agent app/nook-1`. Then they wait as long as there is a file such as `hold-agent-app`, and do
+/// what a file such as `do-agent-app` says. The gate `first` fails while there is a file `fail`,
+/// and `second` asks for review while there is `review`.
 struct Fixture {
     home: TempHome,
     repos: [(&'static str, TestRepo); 2],
@@ -79,7 +76,6 @@ impl Fixture {
         Self { home, repos }
     }
 
-    /// Runs `nook` with `args` in the repository of `project`.
     fn output(&self, project: &str, args: &[&str]) -> Output {
         let (_, repo) = { self.repos.iter() }
             .find(|(name, _)| *name == project)
@@ -89,7 +85,6 @@ impl Fixture {
         output.expect("nook should run")
     }
 
-    /// What `nook` with `args` prints in `app`. It must succeed.
     #[track_caller]
     fn nook(&self, args: &[&str]) -> String {
         let output = self.output("app", args);
@@ -97,7 +92,6 @@ impl Fixture {
         stdout_of(&output)
     }
 
-    /// `nook` with `args` is refused in `app`, because the project is stopped.
     #[track_caller]
     fn refuses(&self, args: &[&str]) {
         let output = self.output("app", args);
@@ -105,7 +99,6 @@ impl Fixture {
         assert_eq!(stderr_of(&output), format!("Error: {REFUSAL}\n"));
     }
 
-    /// The daemon refuses `request`, because the project is stopped.
     #[track_caller]
     fn refuses_request(&self, request: &Request) {
         let nook = NookDir::new(self.home.nook_dir());
@@ -143,7 +136,6 @@ impl Fixture {
         });
     }
 
-    /// What `nook status --json` prints for `project`.
     #[track_caller]
     fn status(&self, project: &str) -> Value {
         let output = self.output(project, &["status", "--json"]);
@@ -161,7 +153,6 @@ impl Fixture {
             .collect()
     }
 
-    /// The events of the task `id` of `app`.
     fn events(&self, id: &str) -> Vec<Event> {
         let nook = NookDir::new(self.home.nook_dir());
         let project = "app".parse().expect("the name is valid");
@@ -185,29 +176,25 @@ impl Fixture {
         reason.as_str().expect("a string").to_owned()
     }
 
-    /// Runs a task of `other` from its start to its end, which shows that its project goes on.
-    /// It also gives a daemon that would wrongly start something in `app` the time to do it.
+    /// This also gives a daemon that would wrongly start something in `app` the time to do it.
     #[track_caller]
     fn other_goes_on(&self) {
         let output = self.output("other", &["run", "--wait", "a prompt"]);
         assert!(output.status.success(), "{output:?}");
     }
 
-    /// Queues or starts a task in `app`.
     #[track_caller]
     fn run(&self) {
         self.nook(&["run", "a prompt"]);
     }
 
-    /// Runs a task in `app` until it has ended as `state`.
     #[track_caller]
     fn run_to(&self, state: &str) {
         self.output("app", &["run", "--wait", "a prompt"]);
         assert_eq!(self.states("app").last().map(String::as_str), Some(state));
     }
 
-    /// Runs seven tasks in `app`, and returns the states in which they are then. Task 7 has the
-    /// changes of task 6 from before its retry.
+    /// Returns the states of the tasks. Task 7 has the changes of task 6 from before its retry.
     #[track_caller]
     fn run_seven(&self) -> [&'static str; 7] {
         let [failed, review, passed] = ["failed", "needs_review", "passed"];
@@ -230,7 +217,6 @@ impl Fixture {
         states
     }
 
-    /// Runs a task in `app` whose agent waits in the middle.
     #[track_caller]
     fn run_until_agent(&self, id: u64) {
         self.put("hold-agent-app", "");
@@ -263,17 +249,11 @@ fn nothing_starts_in_a_stopped_project_and_afterwards_all_goes_on_in_its_order()
         assert!(reason.contains("the project is stopped"), "{reason}");
     }
 
-    // The next daemon keeps to it, with the tasks that were queued and with new requests.
     fixture.nook(&["daemon", "stop"]);
     fixture.nook(&["task", "fix", "2"]);
-    fixture.put(
-        "plan.toml",
-        "[[task]]\nprompt = \"a prompt\"\npriority = \"urgent\"\n",
-    );
-    fixture.nook(&["run", "--file", "../plan.toml"]);
+    fixture.nook(&["run", "--priority", "urgent", "a prompt"]);
     fixture.refuses(&["task", "recheck", "3"]);
     fixture.refuses(&["task", "update", "7"]);
-    fixture.refuses(&["init", "--try"]);
     let project = || "app".parse().expect("the name is valid");
     fixture.refuses_request(&Request::StartConversation {
         project: project(),
@@ -344,7 +324,6 @@ fn a_task_that_runs_ends_its_step_and_waits_before_the_agent_and_each_gate() {
     let _stop = StopDaemon(&fixture.home);
     let stop = |step: &str| {
         fixture.wait_for_log(&format!("{step} app/nook-1"));
-        // The name works from everywhere.
         let output = fixture.output("other", &["project", "stop", "app"]);
         assert!(output.status.success(), "{output:?}");
         fixture.remove(&format!("hold-{step}-app"));
@@ -413,7 +392,6 @@ fn with_now_the_tasks_that_run_are_interrupted_and_the_queued_ones_stay() {
     fixture.wait_for("other", &["passed"]);
     assert_eq!(fixture.log("agent app/"), ["nook-1"]);
 
-    // One that waits for the start is interrupted too.
     fixture.nook(&["project", "start"]);
     fixture.wait_for_log("agent app/nook-2");
     fixture.nook(&["project", "stop"]);
@@ -425,7 +403,6 @@ fn with_now_the_tasks_that_run_are_interrupted_and_the_queued_ones_stay() {
     assert_eq!(fixture.reason(2), reason);
     assert_eq!(fixture.log("first app/"), [""; 0]);
 
-    // So is one that waits before its agent.
     fixture.nook(&["project", "start"]);
     fixture.put("hold-setup-app", "");
     fixture.run();
@@ -471,7 +448,6 @@ fn an_agent_or_a_gate_that_changes_a_hook_stops_its_project_and_not_another_one(
         assert_eq!(fixture.status("other")["stop"], json!(null));
         assert_eq!(fixture.states("app"), ["error", "queued"]);
 
-        // The reason stays until a person has started the project.
         let said = fixture.nook(&["project", "stop", "--reason", "mine"]);
         let already = format!("it was stopped already: nook stopped the project: {reason}\n");
         assert!(said.ends_with(&already), "{said}");

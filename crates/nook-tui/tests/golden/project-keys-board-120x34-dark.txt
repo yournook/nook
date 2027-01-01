@@ -1,497 +1,98 @@
- nook app  ? help                                                           6 need you  4/4 running  1 queued  3 closed
+ app  ? Help                                                                                 6 need you  4 of 4 running
                      │
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
   1  shop ▾          │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
      ?8  ▸5  ·1  ✓3  ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     ││ waits for a s… │ │ setup           │ ┃ every check passed, bu… ┃ │ every check passed         │
-▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓agent ✗gates ?you ·PR ━┛ ╰ ✓agent ✓gates -you ·PR ────╯
+                     ││ Waits for a s… │ │ Setup           │ ┃ Specs are approved … +4 ┃ │ Every check passed         │
+▌   11 app           │╰────────────────╯ ╰─────────────────╯ ┗ ✓Agent ✗Gates ?You ·PR ━┛ ╰ ✓Agent ✓Gates -You ·PR ────╯
 ▌      ?6 ▸4 ·1 ✓2   │
                      │                   ╭─ ⠋ 21 ──── 21m ─╮ ╭─ ? 16 ──────────── 50m ─╮ ╭─ ✓ 10 ──────────────── 1d ─╮
    ●12 api           │                   │ Rework the set… │ │ Regenerate the API cli… │ │ Remove the unused feature… │
-       ?2  ▸1  ✓1    │                   │ the agent works │ │ every check passed, bu… │ │ every check passed         │
-                     │                   ╰─────────────────╯ ╰ ✓agent ✗gates ?you ·PR ─╯ ╰ ✓agent ✓gates -you ·PR ────╯
+       ?2  ▸1  ✓1    │                   │ The agent works │ │ lint: passed before, e… │ │ Every check passed         │
+                     │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
   2  website         │
-╭─ what you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
-│ task 18                             move                                go                                     │
-│  enter     open                      h l       column                    i         talk to an agent or a l…    │
-│  o         what was asked            j k       card                      tab       next that needs you         │
-│  O         issue #52 on GitHub       gg G      first, last card          shift+tab the one before              │
-│  P         show issue #52            ctrl+d/u  3 cards down, up          n         new task                    │
-│                                      0-9       a task by its number      /         find a task                 │
-│                                                                          :         type a command              │
-│                                                                          ?         what it all means           │
-│                                                                          v         closed tasks                │
-│                                                                          ctrl+p    projects                    │
-│                                                                          b         hide or show the list       │
-│                                                                          ctrl+j/k  next, previous project      │─────╮
-│                                                                          ctrl+1-9  a project by its number     │     │
-│                                                                          u         usage of your plan          │     │
-│                                                                          q q       leave nook                  │     │
-│                                                                                                                │as…  │
-│  press a key, or ↑ ↓ and enter    esc  close                                                                   │─────╯
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
+│ Task 18                             Move                                Go                                     │
+│  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
+│  o         What was asked            j k       Card                      tab       Next that needs you         │
+│  O         Issue #52 on GitHub       gg G      First, last card          shift+tab The one before              │
+│                                      ctrl+d/u  3 cards down, up          n         New task                    │
+│                                      0-9       A task by its number      /         Find a task                 │
+│                                                                          :         Type a command              │
+│                                                                          ?         What it all means           │
+│                                                                          v         Closed tasks                │
+│                                                                          ctrl+p    Projects                    │
+│                                                                          b         Hide or show the list       │
+│                                                                          ctrl+j/k  Next, previous project      │
+│                                                                          ctrl+1-9  A project by its number     │
+│                                                                          u         Usage of your plan          │
+│                                                                          q q       Leave nook                  │
+│                                                                                                                │
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  space keys   enter open   i talk…   n new   o task
---- styles
-0:0-0 on panel
-0:1-4 mauve on panel bold
-0:5-5 on panel
-0:6-8 on panel bold
-0:9-9 on panel
-0:10-10 on surface
-0:11-11 yellow on surface bold
-0:12-17 on surface
-0:18-74 on panel
-0:75-75 on yellow
-0:76-76 ink on yellow bold
-0:77-77 on yellow
-0:78-81 ink on yellow bold
-0:82-82 on yellow
-0:83-85 ink on yellow bold
-0:86-86 on yellow
-0:87-87 on panel
-0:88-90 dim on panel
-0:91-91 on panel
-0:92-98 dim on panel
-0:99-100 on panel
-0:101-101 dim on panel
-0:102-102 on panel
-0:103-108 dim on panel
-0:109-110 on panel
-0:111-111 dim on panel
-0:112-112 on panel
-0:113-118 dim on panel
-0:119-119 on panel
-1:21-21 line
-2:2-9 mauve bold
-2:21-21 line
-2:23-28 dim bold
-2:38-38 dim bold
-2:42-48 blue bold
-2:58-58 blue bold
-2:62-66 yellow bold
-2:68-70 yellow bold
-2:86-86 yellow bold
-2:90-94 green bold
-2:117-117 green bold
-3:21-21 line
-3:23-38 dim
-3:42-58 blue
-3:62-86 yellow
-3:90-117 green
-4:2-2 dim
-4:10-10 dim
-4:21-23 line
-4:25-25 dim bold
-4:27-28 dim
-4:30-33 line
-4:35-36 dim
-4:38-39 line
-4:41-42 line
-4:44-44 blue bold
-4:46-47 dim
-4:49-53 line
-4:55-56 dim
-4:58-59 line
-4:61-62 yellow on surface
-4:63-63 on surface
-4:64-64 yellow on surface bold
-4:65-65 on surface
-4:66-67 dim on surface
-4:68-68 on surface
-4:69-69 yellow on surface
-4:70-70 on surface
-4:71-73 dim on surface underlined
-4:74-74 on surface
-4:75-80 yellow on surface
-4:81-81 on surface
-4:82-84 dim on surface
-4:85-85 on surface
-4:86-87 yellow on surface
-4:89-90 line
-4:92-92 green bold
-4:94-95 dim
-4:97-112 line
-4:114-115 dim
-4:117-118 line
-5:4-4 on yellow
-5:5-6 ink on yellow bold
-5:7-7 on yellow
-5:9-10 blue
-5:13-14 dim
-5:17-18 green
-5:21-22 line
-5:39-39 line
-5:41-41 line
-5:59-59 line
-5:61-61 yellow on surface
-5:62-62 on surface
-5:63-65 on surface bold
-5:66-66 on surface
-5:67-70 on surface bold
-5:71-71 on surface
-5:72-79 on surface bold
-5:80-80 on surface
-5:81-82 on surface bold
-5:83-83 on surface
-5:84-85 on surface bold
-5:86-86 on surface
-5:87-87 yellow on surface
-5:89-89 line
-5:118-118 line
-6:21-22 line
-6:24-28 dim
-6:30-32 dim
-6:34-34 dim
-6:36-37 dim
-6:39-39 line
-6:41-41 line
-6:43-47 dim
-6:59-59 line
-6:61-61 yellow on surface
-6:62-62 on surface
-6:63-67 yellow on surface
-6:68-68 on surface
-6:69-73 yellow on surface
-6:74-74 on surface
-6:75-81 yellow on surface
-6:82-82 on surface
-6:83-85 yellow on surface
-6:86-86 on surface
-6:87-87 yellow on surface
-6:89-89 line
-6:91-95 dim
-6:97-101 dim
-6:103-108 dim
-6:118-118 line
-7:0-0 dim on surface
-7:1-3 on surface
-7:4-5 dim on surface
-7:6-6 on surface
-7:7-9 on surface bold
-7:10-20 on surface
-7:21-39 line
-7:41-59 line
-7:61-61 yellow on surface
-7:62-62 on surface
-7:63-68 green on surface
-7:69-69 on surface
-7:70-75 red on surface bold
-7:76-76 on surface
-7:77-80 yellow on surface bold
-7:81-81 on surface
-7:82-84 dim on surface
-7:85-85 on surface
-7:86-87 yellow on surface
-7:89-89 line
-7:91-96 green
-7:98-103 green
-7:105-108 dim
-7:110-112 dim
-7:114-118 line
-8:0-0 dim on surface
-8:1-6 on surface
-8:7-8 ink on yellow bold
-8:9-9 on surface
-8:10-11 blue on surface
-8:12-12 on surface
-8:13-14 dim on surface
-8:15-15 on surface
-8:16-17 green on surface
-8:18-20 on surface
-8:21-21 line
-9:21-21 line
-9:41-42 line
-9:44-44 blue bold
-9:46-47 dim
-9:49-52 line
-9:54-56 dim
-9:58-59 line
-9:61-62 line
-9:64-64 yellow bold
-9:66-67 dim
-9:69-80 line
-9:82-84 dim
-9:86-87 line
-9:89-90 line
-9:92-92 green bold
-9:94-95 dim
-9:97-112 line
-9:114-115 dim
-9:117-118 line
-10:3-3 yellow bold
-10:4-5 dim
-10:21-21 line
-10:41-41 line
-10:59-59 line
-10:61-61 line
-10:63-72 bold
-10:74-76 bold
-10:78-80 bold
-10:82-85 bold
-10:87-87 line
-10:89-89 line
-10:118-118 line
-11:6-6 on yellow
-11:7-8 ink on yellow bold
-11:9-9 on yellow
-11:11-12 blue
-11:15-16 green
-11:21-21 line
-11:41-41 line
-11:43-45 dim
-11:47-51 dim
-11:53-57 dim
-11:59-59 line
-11:61-61 line
-11:63-67 yellow
-11:69-73 yellow
-11:75-81 yellow
-11:83-85 yellow
-11:87-87 line
-11:89-89 line
-11:91-95 dim
-11:97-101 dim
-11:103-108 dim
-11:118-118 line
-12:21-21 line
-12:41-59 line
-12:61-61 line
-12:63-68 green
-12:70-75 red bold
-12:77-80 yellow bold
-12:82-84 dim
-12:86-87 line
-12:89-89 line
-12:91-96 green
-12:98-103 green
-12:105-108 dim
-12:110-112 dim
-12:114-118 line
-13:2-2 dim
-13:21-21 line
-14:0-1 yellow on panel
-14:2-2 on panel
-14:3-6 yellow on panel bold
-14:7-7 on panel
-14:8-10 yellow on panel bold
-14:11-11 on panel
-14:12-14 yellow on panel bold
-14:15-15 on panel
-14:16-17 yellow on panel bold
-14:18-18 on panel
-14:19-22 yellow on panel bold
-14:23-23 on panel
-14:24-113 yellow on panel
-15:0-0 yellow on panel
-15:1-1 on panel
-15:2-5 blue on panel bold
-15:6-6 on panel
-15:7-8 blue on panel bold
-15:9-37 on panel
-15:38-41 blue on panel bold
-15:42-73 on panel
-15:74-75 blue on panel bold
-15:76-112 on panel
-15:113-113 yellow on panel
-16:0-0 yellow on panel
-16:1-1 on panel
-16:2-2 on surface
-16:3-7 yellow on surface bold
-16:8-12 on surface
-16:13-16 on surface bold
-16:17-36 on surface
-16:37-38 on panel
-16:39-39 yellow on panel bold
-16:40-40 on panel
-16:41-41 yellow on panel bold
-16:42-48 on panel
-16:49-54 dim on panel
-16:55-74 on panel
-16:75-75 yellow on panel bold
-16:76-112 on panel
-16:113-113 yellow on panel
-17:0-0 yellow on panel
-17:1-2 on panel
-17:3-3 yellow on panel bold
-17:4-38 on panel
-17:39-39 yellow on panel bold
-17:40-40 on panel
-17:41-41 yellow on panel bold
-17:42-48 on panel
-17:49-52 dim on panel
-17:53-74 on panel
-17:75-77 yellow on panel bold
-17:78-112 on panel
-17:113-113 yellow on panel
-18:0-0 yellow on panel
-18:1-2 on panel
-18:3-3 yellow on panel bold
-18:4-38 on panel
-18:39-40 yellow on panel bold
-18:41-41 on panel
-18:42-42 yellow on panel bold
-18:43-48 on panel
-18:49-54 dim on panel
-18:55-55 on panel
-18:56-59 dim on panel
-18:60-60 on panel
-18:61-64 dim on panel
-18:65-74 on panel
-18:75-83 yellow on panel bold
-18:84-112 on panel
-18:113-113 yellow on panel
-19:0-0 yellow on panel
-19:1-2 on panel
-19:3-3 yellow on panel bold
-19:4-38 on panel
-19:39-46 yellow on panel bold
-19:47-48 on panel
-19:49-49 dim on panel
-19:50-50 on panel
-19:51-55 dim on panel
-19:56-56 on panel
-19:57-61 dim on panel
-19:62-62 on panel
-19:63-64 dim on panel
-19:65-74 on panel
-19:75-75 yellow on panel bold
-19:76-112 on panel
-19:113-113 yellow on panel
-20:0-0 yellow on panel
-20:1-38 on panel
-20:39-41 yellow on panel bold
-20:42-48 on panel
-20:49-49 dim on panel
-20:50-50 on panel
-20:51-54 dim on panel
-20:55-55 on panel
-20:56-57 dim on panel
-20:58-58 on panel
-20:59-61 dim on panel
-20:62-62 on panel
-20:63-68 dim on panel
-20:69-74 on panel
-20:75-75 yellow on panel bold
-20:76-112 on panel
-20:113-113 yellow on panel
-21:0-0 yellow on panel
-21:1-74 on panel
-21:75-75 yellow on panel bold
-21:76-112 on panel
-21:113-113 yellow on panel
-22:0-0 yellow on panel
-22:1-74 on panel
-22:75-75 yellow on panel bold
-22:76-112 on panel
-22:113-113 yellow on panel
-23:0-0 yellow on panel
-23:1-74 on panel
-23:75-75 yellow on panel bold
-23:76-112 on panel
-23:113-113 yellow on panel
-24:0-0 yellow on panel
-24:1-74 on panel
-24:75-80 yellow on panel bold
-24:81-112 on panel
-24:113-113 yellow on panel
-25:0-0 yellow on panel
-25:1-74 on panel
-25:75-75 yellow on panel bold
-25:76-112 on panel
-25:113-113 yellow on panel
-26:0-0 yellow on panel
-26:1-74 on panel
-26:75-82 yellow on panel bold
-26:83-84 on panel
-26:85-89 dim on panel
-26:90-90 on panel
-26:91-98 dim on panel
-26:99-99 on panel
-26:100-106 dim on panel
-26:107-112 on panel
-26:113-119 yellow on panel
-27:0-0 yellow on panel
-27:1-74 on panel
-27:75-82 yellow on panel bold
-27:83-84 on panel
-27:85-85 dim on panel
-27:86-86 on panel
-27:87-93 dim on panel
-27:94-94 on panel
-27:95-96 dim on panel
-27:97-97 on panel
-27:98-100 dim on panel
-27:101-101 on panel
-27:102-107 dim on panel
-27:108-112 on panel
-27:113-113 yellow on panel
-27:114-118 on panel
-27:119-119 yellow on panel
-28:0-0 yellow on panel
-28:1-74 on panel
-28:75-75 yellow on panel bold
-28:76-112 on panel
-28:113-113 yellow on panel
-28:114-118 on panel
-28:119-119 yellow on panel
-29:0-0 yellow on panel
-29:1-74 on panel
-29:75-75 yellow on panel bold
-29:76-76 on panel
-29:77-77 yellow on panel bold
-29:78-112 on panel
-29:113-113 yellow on panel
-29:114-118 on panel
-29:119-119 yellow on panel
-30:0-0 yellow on panel
-30:1-112 on panel
-30:113-113 yellow on panel
-30:114-116 dim on panel
-30:117-118 on panel
-30:119-119 yellow on panel
-31:0-0 yellow on panel
-31:1-2 on panel
-31:3-7 dim on panel
-31:8-8 on panel
-31:9-9 dim on panel
-31:10-10 on panel
-31:11-14 dim on panel
-31:15-15 on panel
-31:16-17 dim on panel
-31:18-18 on panel
-31:19-19 dim on panel
-31:20-20 on panel
-31:21-21 dim on panel
-31:22-22 on panel
-31:23-25 dim on panel
-31:26-26 on panel
-31:27-31 dim on panel
-31:32-35 on panel
-31:36-38 dim on panel
-31:39-40 on panel
-31:41-45 dim on panel
-31:46-112 on panel
-31:113-119 yellow on panel
-32:0-113 yellow on panel
-33:0-0 on panel
-33:1-1 on surface
-33:2-6 yellow on surface bold
-33:7-12 on surface
-33:13-13 on panel
-33:14-14 on surface
-33:15-19 yellow on surface bold
-33:20-25 on surface
-33:26-26 on panel
-33:27-27 on surface
-33:28-28 yellow on surface bold
-33:29-35 on surface
-33:36-36 on panel
-33:37-37 on surface
-33:38-38 yellow on surface bold
-33:39-43 on surface
-33:44-44 on panel
-33:45-45 on surface
-33:46-46 yellow on surface bold
-33:47-52 on surface
-33:53-119 on panel
+  space More   enter Open   i Talk…   n New
+--- looks
+pqqqprBrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
+.....................n..................................................................................................
+..oooooooo...........n.gggggg.........g...bbbbbbb.........b...xxxxx.xxx...............x...kkkkk......................k..
+.....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
+..f.......f..........nnn.g.ff.nnnn.ff.nn.nn.b.ff.nnnnn.ff.nn.AArBriirAriiirAAAAAAriiirAA.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
+....tmmt.aa..ff..jj..nn................n.n.................n.ArsssrssssrssssssssrssrssrA.n............................n.
+.....................nn.fffff.fff.f.ff.n.n.fffff...........n.ArAAAAArAAArAAAAAAAArArAArA.n.fffff.fffff.ffffff.........n.
+irrriirsssrrrrrrrrrrrnnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.ArllllllrvvvvvvrBBBBriiirAA.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
+irrrrrrmmrddriirllrrrn..................................................................................................
+.....................n...................nn.b.ff.nnnn.fff.nn.nn.x.ff.nnnnnnnnnnnn.fff.nn.nn.k.ff.nnnnnnnnnnnnnnnn.ff.nn.
+...xff...............n...................n.................n.n.eeeeeeeeee.eee.eee.eeee.n.n............................n.
+......tmmt.aa..jj....n...................n.fff.fffff.fffff.n.n.wwwww.wwwwww.wwwwwww.ww.n.n.fffff.fffff.ffffff.........n.
+.....................n...................nnnnnnnnnnnnnnnnnnn.n.jjjjjj.uuuuuu.xxxx.fff.nn.n.jjjjjj.jjjjjj.ffff.fff.nnnnn.
+..f..................n..................................................................................................
+yypzzzzpzzzpzzzpzzpzzzzpyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy......
+ypccccpccpppppppppppppppppppppppppppppccccppppppppppppppppppppppppppppppppccpppppppppppppppppppppppppppppppppppppy......
+yprBBBBBrrrrrssssrrrrrrrrrrrrrrrrrrrrppzpzppppppphhhhhhppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppzpppppppppppppppppppppppppppppppppppzpzppppppphhhhppppppppppppppppppppppzzzpppppppppppppppppppppppppppppppppppy......
+yppzpppppppppppppppppppppppppppppppppppzzpzpppppphhhhhhphhhhphhhhppppppppppzzzzzzzzzpppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppzzzzzzzzpphphhhhhphhhhhphhppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppzzzppppppphphhhhphhphhhphhhhhhppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzzzzzzppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzzzzzzzzpphhhhhphhhhhhhhphhhhhhhppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzzzzzzzzpphphhhhhhhphhphhhphhhhhhpppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpppppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppzpzpppppppppppppppppppppppppppppppppppy......
+yppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppy......
+ypphhhhhphphhhhphhphphphhhphhhhhpppphhhpphhhhhpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppy......
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy......
+prBBBBBrrrrrrprBBBBBrrrrrrprBrrrrrrrprBrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+
+a blue
+b blue bold
+c blue on panel bold
+d blue on surface
+e bold
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green
+k green bold
+l green on surface
+m ink on yellow bold
+n line
+o mauve bold
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u red bold
+v red on surface bold
+w yellow
+x yellow bold
+y yellow on panel
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

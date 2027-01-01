@@ -1,65 +1,56 @@
-//! Groups of projects: which board is shown, what the UI remembers of each group, the rows
-//! and the numbers of the list of projects, and what a typed number chooses.
+//! Groups of projects, and the numbers that choose a group or a project.
 
 use std::cmp::Reverse;
 use std::time::{Duration, SystemTime};
 
-use nook_core::project::{Project, ProjectName};
-use nook_core::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
-use nook_core::task::{Task, TaskId};
-use nook_core::ui_settings::KeyAction;
+use nook_protocol::board::{Board, Group};
+use nook_protocol::project::{Project, ProjectName};
+use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
+use nook_protocol::task::{Task, TaskId};
 
-use crate::app::{App, Board, Bottom, Group, around};
-use crate::closed::Closed;
-use crate::keys::{fill, label as key_of};
+use crate::app::{App, Bottom};
+use crate::keys::fill;
 use crate::last::Last;
+use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::Change;
 use crate::space::{Counts, Space, Spaces};
 
-/// How long a digit that was typed can still get another one after it. Later, a digit begins a
-/// new number.
+/// A digit that is typed later begins a new number.
 const DIGITS_GO_ON: Duration = Duration::from_secs(2);
 
-/// The digits that were typed so far, which the next one goes on with.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct Digits {
     number: String,
-    /// Whether they were typed with `ctrl`. Only a digit that is typed the same way goes on.
+    /// Only a digit that is typed the same way goes on.
     with_ctrl: bool,
-    /// Whether they went from another board to that of a group, which the user may only pass on
-    /// the way to one of its projects.
+    /// Whether they went from another board to that of a group, which the user may only pass on the
+    /// way to a project.
     passes: bool,
-    /// When the last one was typed. Of a number that nothing has, it is when the last one was
-    /// typed that something had, or else the first, so that a new number is not held up.
+    /// Of a number that nothing has, it is when the last digit was typed that something had, or
+    /// else the first, so that a new number is not held up.
     at: SystemTime,
 }
 
-/// What has a board: a project, or a group with the tasks of all its projects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Entry {
-    Project(ProjectName),
-    Group(GroupId),
+    Project(ProjectKey),
+    Group(MachineGroup),
 }
 
-/// A task of one of the projects. Two projects can both have a task 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Card {
-    /// The number of the space of its project.
     pub(crate) space: u64,
     pub(crate) task: TaskId,
 }
 
-/// What the UI knows of a group, and what is chosen on its board.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) struct GroupSpace {
-    /// It stays the same if the group is renamed.
-    pub(crate) id: GroupId,
+    pub(crate) id: MachineGroup,
     pub(crate) name: GroupName,
-    /// Its projects in their order. There is at least one.
-    pub(crate) members: Vec<ProjectName>,
-    /// Whether the list does not show its projects.
+    /// There is at least one.
+    pub(crate) members: Vec<ProjectKey>,
     is_folded: bool,
     selected: Option<Card>,
     /// Where the selected card was, to choose the one that takes its place.
@@ -69,14 +60,11 @@ pub(crate) struct GroupSpace {
     list_scroll: usize,
 }
 
-/// A row of the list of projects.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct EntryRow {
     pub(crate) entry: Entry,
-    /// What is typed to choose it. Beyond nine entries, or nine projects in a group, there
-    /// is none.
+    /// `None` beyond nine entries, or nine projects in a group.
     pub(crate) number: Option<u8>,
-    /// Whether it is a project under the heading of its group.
     pub(crate) is_member: bool,
 }
 
@@ -85,26 +73,23 @@ impl Spaces {
         &self.groups
     }
 
-    pub(crate) fn group(&self, id: &GroupId) -> Option<&GroupSpace> {
+    pub(crate) fn group(&self, id: &MachineGroup) -> Option<&GroupSpace> {
         self.groups.iter().find(|group| group.id == *id)
     }
 
-    fn group_mut(&mut self, id: &GroupId) -> Option<&mut GroupSpace> {
+    fn group_mut(&mut self, id: &MachineGroup) -> Option<&mut GroupSpace> {
         self.groups.iter_mut().find(|group| group.id == *id)
     }
 
-    /// The group that `project` is in.
-    pub(crate) fn group_of(&self, project: &ProjectName) -> Option<&GroupSpace> {
+    pub(crate) fn group_of(&self, project: &ProjectKey) -> Option<&GroupSpace> {
         let mut groups = self.groups.iter();
         groups.find(|group| group.members.contains(project))
     }
 
-    /// The group whose board is shown.
     pub(crate) fn shown_group(&self) -> Option<&GroupSpace> {
         self.group(self.shown_group.as_ref()?)
     }
 
-    /// Whether `entry` is a project of the group whose board is shown.
     pub(crate) fn shown_group_has(&self, entry: &Entry) -> bool {
         let members = self.shown_group().map(|group| &group.members);
         matches!((members, entry), (Some(members), Entry::Project(it)) if members.contains(it))
@@ -115,7 +100,6 @@ impl Spaces {
         self.group_mut(&id)
     }
 
-    /// What has its board shown.
     pub(crate) fn shown_entry(&self) -> Entry {
         match &self.shown_group {
             Some(id) => Entry::Group(id.clone()),
@@ -130,7 +114,6 @@ impl Spaces {
         }
     }
 
-    /// The projects of `entry`, in their order.
     pub(crate) fn spaces_of(&self, entry: &Entry) -> Vec<&Space> {
         let group = match entry {
             Entry::Project(project) => return self.by_project(project).into_iter().collect(),
@@ -140,12 +123,10 @@ impl Spaces {
         members.filter_map(|it| self.by_project(it)).collect()
     }
 
-    /// The projects whose tasks are on the board that is shown.
     pub(crate) fn on_the_board(&self) -> Vec<&Space> {
         self.spaces_of(&self.shown_entry())
     }
 
-    /// The board that is shown.
     pub(crate) fn board(&self) -> Board<Card> {
         let spaces = self.on_the_board();
         let cards = spaces.iter().enumerate().flat_map(|(place, space)| {
@@ -159,7 +140,6 @@ impl Spaces {
         Board::of(cards)
     }
 
-    /// The closed tasks of the board, with the one that was closed last first.
     pub(crate) fn closed(&self) -> Vec<(Card, &Task)> {
         let mut all = Vec::new();
         for space in self.on_the_board() {
@@ -178,13 +158,11 @@ impl Spaces {
         all
     }
 
-    /// The project and the task of `card`, if they are there.
     pub(crate) fn find(&self, card: Card) -> Option<(&Space, &Task)> {
         let space = self.iter().find(|space| space.number == card.space)?;
         Some((space, space.live.task(card.task)?))
     }
 
-    /// The card that is chosen on the board.
     pub(crate) fn selected(&self) -> Option<Card> {
         if let Some(group) = self.shown_group() {
             return group.selected;
@@ -196,7 +174,6 @@ impl Spaces {
         })
     }
 
-    /// The project of the card that is chosen on the board of `entry`, if that is a group.
     pub(crate) fn project_chosen_in(&self, entry: &Entry) -> Option<&Space> {
         let Entry::Group(id) = entry else {
             return None;
@@ -206,7 +183,6 @@ impl Spaces {
         spaces.find(|space| space.number == card.space)
     }
 
-    /// Chooses `card` on the board.
     pub(crate) fn select(&mut self, card: Card) {
         self.turn_to(card.space);
         self.shown_mut().select(card.task);
@@ -216,15 +192,12 @@ impl Spaces {
         }
     }
 
-    /// Makes the project with the space `number` the one that what the user does is for. The
-    /// same board stays shown.
+    /// Makes this project the one that what the user does is for. The same board stays shown.
     pub(crate) fn turn_to(&mut self, number: u64) {
         let at = self.iter().position(|space| space.number == number);
         self.shown = at.unwrap_or(self.shown);
     }
 
-    /// Shows the board of `entry`, if there is such an entry. That of a group goes on with
-    /// the card that was chosen there.
     pub(crate) fn show_entry(&mut self, entry: &Entry) {
         let id = match entry {
             Entry::Project(project) => {
@@ -248,33 +221,40 @@ impl Spaces {
         }
     }
 
-    /// Shows the board of the project of the chosen card with that card, because the board of
-    /// the group does not have it anymore.
     fn go_on_without_the_group(&mut self) {
         self.shown_mut().keep_choice();
         self.shown_group = None;
     }
 
-    /// Begins with the board of `here`, or else with what `last` says, or else with that of
-    /// the first project. What is gone is left out.
-    pub(crate) fn begin(&mut self, here: Option<&ProjectName>, last: Option<&Last>) {
+    /// Begins with the board of `here`, or else with what `last` says, or else with the first
+    /// project.
+    pub(crate) fn begin(
+        &mut self,
+        machine: MachineId,
+        here: Option<&ProjectName>,
+        last: Option<&Last>,
+    ) {
+        let key = |name: &ProjectName| ProjectKey {
+            machine,
+            name: name.clone(),
+        };
         if let Some(last) = last {
-            self.show(&last.project);
-            if let Some(id) = &last.group {
-                self.show_entry(&Entry::Group(id.clone()));
+            self.show(&key(&last.project));
+            let group = |id| MachineGroup { machine, id };
+            if let Some(id) = last.group.clone().map(group) {
+                self.show_entry(&Entry::Group(id));
             }
-            for id in &last.folded {
-                self.fold(id, true);
+            for id in last.folded.iter().cloned().map(group) {
+                self.fold(&id, true);
             }
         }
         if let Some(project) = here {
-            self.show(project);
+            self.show(&key(project));
         }
     }
 
-    /// Makes the choice on the board of a group fit its tasks, as [`Space::sync`] does for a
-    /// project. If the project that what the user does is for `stays`, only a task of it that
-    /// is followed is chosen. Returns the task whose conversation is to be opened.
+    /// If the project that what the user does is for `stays`, only a task of it that is followed is
+    /// chosen. Returns the task whose conversation is to be opened.
     pub(crate) fn sync_group(&mut self, stays: bool) -> Option<TaskId> {
         let shown = self.shown().number;
         let spaces = self.on_the_board().into_iter();
@@ -312,8 +292,7 @@ impl Spaces {
         None
     }
 
-    /// How far the board is scrolled: the first card that is shown of each column, and the
-    /// first row of the list.
+    /// The first card that is shown of each column, and the first row of the list.
     pub(crate) fn scrolls_mut(&mut self) -> (&mut [usize; 4], &mut usize) {
         if self.shown_group().is_none() {
             let space = self.shown_mut();
@@ -323,21 +302,26 @@ impl Spaces {
         (&mut group.scroll, &mut group.list_scroll)
     }
 
-    /// Takes in the groups that there are, once the projects are there. What stays keeps what
-    /// is remembered of it. Returns the name of the shown group if it is gone. The project of
-    /// its chosen card is shown then.
-    pub(crate) fn take_groups(&mut self, groups: &[ProjectGroup]) -> Option<GroupName> {
-        let mut before = std::mem::take(&mut self.groups);
+    /// Returns the name of the shown group if it is gone. The project of its chosen card is shown
+    /// then.
+    pub(crate) fn take_groups(
+        &mut self,
+        machine: MachineId,
+        groups: &[ProjectGroup],
+    ) -> Option<GroupName> {
+        let all = std::mem::take(&mut self.groups).into_iter();
+        let (mut before, others) = all.partition::<Vec<_>, _>(|it| it.id.machine == machine);
+        self.groups = others;
         for group in groups {
-            let members = group.projects.iter();
-            let members: Vec<_> = { members.filter(|it| self.by_project(it).is_some()) }
-                .cloned()
+            let names = group.projects.iter().cloned();
+            let members: Vec<_> = { names.map(|name| ProjectKey { machine, name }) }
+                .filter(|it| self.by_project(it).is_some())
                 .collect();
             if members.is_empty() {
                 continue;
             }
             let name = group.name.clone();
-            let known = before.iter().position(|it| it.id == group.id);
+            let known = before.iter().position(|it| it.id.id == group.id);
             self.groups.push(match known {
                 Some(at) => GroupSpace {
                     name,
@@ -345,7 +329,10 @@ impl Spaces {
                     ..before.remove(at)
                 },
                 None => GroupSpace {
-                    id: group.id.clone(),
+                    id: MachineGroup {
+                        machine,
+                        id: group.id.clone(),
+                    },
                     name,
                     members,
                     is_folded: false,
@@ -362,27 +349,24 @@ impl Spaces {
         Some(gone.name)
     }
 
-    /// Whether the list shows the projects of `group`. While one of them has its board shown,
-    /// it does.
+    /// A group is always open while the board of one of its projects is shown.
     pub(crate) fn is_open(&self, group: &GroupSpace) -> bool {
         let is_shown = self.shown_group.is_none() && group.members.contains(&self.shown().project);
         is_shown || !group.is_folded
     }
 
-    /// The groups that the user folded.
-    pub(crate) fn folded(&self) -> Vec<GroupId> {
-        let folded = self.groups.iter().filter(|group| group.is_folded);
-        folded.map(|group| group.id.clone()).collect()
+    pub(crate) fn folded(&self, machine: MachineId) -> Vec<GroupId> {
+        let groups = self.groups.iter().filter(|it| it.id.machine == machine);
+        let folded = groups.filter(|group| group.is_folded);
+        folded.map(|group| group.id.id.clone()).collect()
     }
 
-    /// Hides the projects of the group `id` in the list, or shows them.
-    pub(crate) fn fold(&mut self, id: &GroupId, is_folded: bool) {
+    pub(crate) fn fold(&mut self, id: &MachineGroup, is_folded: bool) {
         if let Some(group) = self.group_mut(id) {
             group.is_folded = is_folded;
         }
     }
 
-    /// Every row that the list has while no group is folded.
     fn all_rows(&self) -> Vec<EntryRow> {
         let mut rows = Vec::new();
         let mut entries = 0;
@@ -412,7 +396,6 @@ impl Spaces {
         rows
     }
 
-    /// The rows of the list, from top to bottom.
     pub(crate) fn rows(&self) -> Vec<EntryRow> {
         let mut rows = self.all_rows();
         rows.retain(|row| match &row.entry {
@@ -424,22 +407,19 @@ impl Spaces {
         rows
     }
 
-    /// What has `number` in the list, also in a group that is folded.
     fn numbered(&self, number: u8) -> Option<Entry> {
         let mut rows = self.all_rows().into_iter();
         let found = rows.find(|row| row.number == Some(number))?;
         Some(found.entry)
     }
 
-    /// How many tasks of `entry` are in each group of the board.
     pub(crate) fn counts_of(&self, entry: &Entry) -> Counts {
         let spaces = self.spaces_of(entry).into_iter();
         spaces.fold(Counts::default(), |sum, space| sum.plus(space.counts()))
     }
 }
 
-/// The number of the project at the place `member` in the group at `entry`, or of the entry
-/// itself. Both count from 1.
+/// Both `entry` and `member` count from 1.
 fn number(entry: u8, member: Option<u8>) -> Option<u8> {
     match member {
         _ if entry > 9 => None,
@@ -450,17 +430,14 @@ fn number(entry: u8, member: Option<u8>) -> Option<u8> {
 }
 
 impl App {
-    /// The board that is shown.
     pub(crate) fn board(&self) -> Board<Card> {
         self.spaces.board()
     }
 
-    /// The label of `space`, if the board has the tasks of other projects too.
     pub(crate) fn names(&self, space: &Space) -> Option<String> {
         self.spaces.shown_group().map(|_| space.label.clone())
     }
 
-    /// What the shown board is called: the label of its project, or the name of its group.
     pub(crate) fn board_name(&self) -> String {
         match self.spaces.shown_group() {
             Some(group) => group.name.to_string(),
@@ -468,20 +445,16 @@ impl App {
         }
     }
 
-    /// The card that the keys of an action are about.
     pub(crate) fn current_card(&self) -> Option<Card> {
         let space = self.spaces.shown().number;
         self.current().map(|task| Card { space, task })
     }
 
-    /// Chooses `card` on the board. What is open about a task of another project is closed.
     pub(crate) fn choose(&mut self, card: Card) {
         self.turn_to(card.space);
         self.spaces.select(card);
     }
 
-    /// Makes the project with the space `number` the one that what the user does is for, and
-    /// closes what is open about a task of the one before.
     pub(crate) fn turn_to(&mut self, number: u64) {
         if self.spaces.shown().number != number {
             self.details = None;
@@ -490,19 +463,13 @@ impl App {
         }
     }
 
-    /// Whether something is open about the project that what the user does is for, so that it
-    /// has to stay the same.
+    /// Whether something is open about this project, so that it has to stay the same.
     pub(crate) fn is_pinned(&self) -> bool {
-        self.details.is_some()
-            || self.talk.is_some()
-            || self.form.is_some()
-            || self.behind.is_some()
-            || self.number.is_some()
-            || self.agree.is_some()
+        self.details.is_some() || self.talk.is_some() || self.form.is_some() || self.agree.is_some()
     }
 
-    /// On the board of a group, what the user does is for the project of the chosen card,
-    /// once nothing is open about another one.
+    /// On the board of a group, the project is that of the chosen card, once nothing is open about
+    /// another one.
     pub(crate) fn settle_the_project(&mut self) {
         if self.spaces.shown_group().is_none() {
             return;
@@ -511,34 +478,29 @@ impl App {
         if let Some(task) = self.spaces.sync_group(stays) {
             self.open_followed(task);
         }
-        let closed = self.closed.as_ref().and_then(Closed::card);
+        let closed = self.closed.as_ref().and_then(|closed| closed.selected);
         if let Some(card) = closed.filter(|_| !self.is_pinned()) {
             self.turn_to(card.space);
         }
     }
 
-    /// Makes the spaces and the groups fit what the registry has. A space that is new gets a
-    /// thread that follows its project. If what was shown is gone, what was open for it is
-    /// gone too, and what takes its place is shown. Returns the name of the group whose board
-    /// was shown, if the group is gone.
+    /// Returns the name of the group whose board was shown, if the group is gone.
     pub(crate) fn fit_spaces(
         &mut self,
+        machine: MachineId,
         projects: &[(Project, String)],
         groups: &[ProjectGroup],
     ) -> Option<GroupName> {
-        let fitted = self.spaces.fit(projects);
-        self.to_follow.extend(fitted.added);
-        if fitted.shown_is_gone {
+        if self.spaces.fit(machine, projects) {
             let started = self.form.as_ref().and_then(|form| form.group.started);
             self.leave_the_board();
             self.follow_started(started);
         }
-        let gone = self.spaces.take_groups(groups);
+        let gone = self.spaces.take_groups(machine, groups);
         let project = self.spaces.shown().project.clone();
         let entry = self.spaces.shown_entry();
         let on_the_board = self.spaces.on_the_board();
         if !on_the_board.iter().any(|space| space.project == project) {
-            // The project is not in the shown group anymore.
             if self.is_pinned() {
                 // What is open is about the card that was chosen on the board of the group.
                 self.spaces.go_on_without_the_group();
@@ -552,8 +514,7 @@ impl App {
         {
             group.take_groups(&self.spaces, project);
         }
-        // What was shown before the list got the keys is gone: going back goes to what is
-        // shown now, like `enter`.
+        // What was shown before is gone, so going back goes to what is shown now.
         let before = self.choosing.as_ref();
         if before.is_some_and(|before| !self.spaces.has(before)) {
             self.choosing = (!self.spaces.is_empty()).then(|| self.spaces.shown_entry());
@@ -562,21 +523,19 @@ impl App {
         gone
     }
 
-    /// Takes in the projects and the groups that a client changed. Says so if that took away
-    /// what was shown.
-    pub(crate) fn projects_told(&mut self, list: &ProjectList) {
+    pub(crate) fn projects_told(&mut self, machine: MachineId, list: &ProjectList) {
         let (project, label) = {
             let shown = self.spaces.shown();
             (shown.project.clone(), shown.label.clone())
         };
-        self.leads.clone_from(&list.leads);
         let had_projects = !self.spaces.is_empty();
         let listed = list.projects.iter();
         let projects: Vec<_> = { listed }
             .map(|it| (it.project.clone(), it.label.clone()))
             .collect();
-        let gone = self.fit_spaces(&projects, &list.groups);
-        if self.project_form.as_ref().is_some_and(|form| form.sending) {
+        let gone = self.fit_spaces(machine, &projects, &list.groups);
+        let form = self.project_form.as_ref();
+        if form.is_some_and(|form| form.sending && form.change.machine() == machine) {
             // It can be what the user asked for, and the answer says so.
             return;
         }
@@ -590,8 +549,7 @@ impl App {
         }
     }
 
-    /// `z` in the list hides the projects of the chosen group, or shows them. On a project of
-    /// a group, it hides them and chooses the group.
+    /// On a project of a group, it folds that group and chooses it.
     pub(crate) fn fold_chosen(&mut self) {
         let entry = self.spaces.shown_entry();
         let (group, is_folded) = match &entry {
@@ -607,8 +565,7 @@ impl App {
         self.spaces.fold(&id, is_folded);
     }
 
-    /// A click on the mark of the group `id` hides its projects, or shows them.
-    pub(crate) fn switch_fold(&mut self, id: &GroupId) {
+    pub(crate) fn switch_fold(&mut self, id: &MachineGroup) {
         let Some(group) = self.spaces.group(id) else {
             return;
         };
@@ -620,12 +577,11 @@ impl App {
         self.spaces.fold(id, is_open);
     }
 
-    fn is_member_shown(&self, id: &GroupId) -> bool {
+    fn is_member_shown(&self, id: &MachineGroup) -> bool {
         let group = self.spaces.group_of(&self.spaces.shown().project);
         group.is_some_and(|group| group.id == *id)
     }
 
-    /// The number that `digit` ends, after the digits `typed` that came just before.
     fn number_typed(&self, typed: Option<Digits>, digit: char, with_ctrl: bool) -> Digits {
         let mut typed = typed.unwrap_or_else(|| Digits {
             number: String::new(),
@@ -637,9 +593,8 @@ impl App {
         typed
     }
 
-    /// Shows what has the number that `digit` ends, after the digits `typed` that came just
-    /// before. It does not wait: `1` shows the group 1, and a `1` after that its first
-    /// project. A number that nothing has changes nothing, also with the digits after it.
+    /// It does not wait: `1` shows the group 1, and a `1` after that its first project. A number
+    /// that nothing has changes nothing.
     pub(crate) fn number_in_the_list(
         &mut self,
         typed: Option<Digits>,
@@ -658,71 +613,57 @@ impl App {
         typed.passes = self.choosing.is_none() && self.spaces.shown_entry() != entry;
         self.show_entry(&entry);
         if matches!(entry, Entry::Group(_)) {
-            // It has one digit, which was typed just now.
             self.digits = Some(typed);
         }
     }
 
-    /// Whether the user may only pass the board that is shown: a further digit still goes on
-    /// from the group to one of its projects.
+    /// Whether a further digit can still go on from the shown group to one of its projects.
     pub(crate) fn passes_the_board(&self) -> bool {
         let typed = self.digits.as_ref();
         typed.is_some_and(|typed| typed.passes && self.can_go_on(typed))
     }
 
-    /// Whether a digit that is typed now comes soon enough after `typed`.
     fn can_go_on(&self, typed: &Digits) -> bool {
         // If the clock was set back, a digit begins a new number.
         let ago = self.clock.duration_since(typed.at);
         ago.is_ok_and(|ago| ago < DIGITS_GO_ON)
     }
 
-    /// Chooses the task whose number `digit` ends, after the digits `typed` that came just
-    /// before. It does not wait: `1` chooses task 1, and an `8` after that task 18. If no
-    /// task has the number, the choice stays, so that `18` never ends on task 8.
+    /// It does not wait: `1` chooses task 1, and an `8` after that task 18. If no task has the
+    /// number, the choice stays, so that `18` never ends on task 8.
     pub(crate) fn number_on_the_board(&mut self, typed: Option<Digits>, digit: char) {
         let typed = self.number_typed(typed, digit, false);
         let number = &typed.number;
-        let cards = around(self.board().in_list_order(), self.spaces.selected(), true);
-        let begins: Vec<Card> = { cards.into_iter() }
-            .filter(|card| card.task.to_string().starts_with(number))
+        let space = self.spaces.shown();
+        let has_number = |task: TaskId| task.to_string() == *number;
+        let cards = self.board().in_list_order().into_iter();
+        let begins: Vec<Card> = cards
+            .filter(|card| card.space == space.number && card.task.to_string().starts_with(number))
             .collect();
-        let is_it = |card: &&Card| card.task.to_string() == *number;
-        let count = begins.iter().filter(is_it).count();
-        if let Some(&card) = begins.iter().find(is_it) {
+        if let Some(&card) = begins.iter().find(|card| has_number(card.task)) {
             self.choose(card);
-            if count > 1 {
-                let label = &self.spaces.shown().label;
-                let others = match key_of(self.settings.keys(), KeyAction::Find) {
-                    find if find.is_empty() => String::new(),
-                    find if find.len() == 1 => format!(" {find}{number} finds the others."),
-                    find => format!(" {find} and then {number} finds the others."),
-                };
-                self.bottom = Bottom::Message(format!(
-                    "{count} projects have a task {number}. This is the one of {label}.{others}"
-                ));
-            }
-        } else if begins.is_empty() {
-            let mut closed = self.spaces.closed().into_iter();
-            let is_closed = closed.any(|(card, _)| card.task.to_string() == *number);
+        } else if let Some(longer) = begins.first() {
+            let more = format!("No task {number} is here. Type on for {}.", longer.task);
+            self.bottom = Bottom::Message(more);
+        } else {
+            let is_closed =
+                { space.live.tasks() }.any(|it| it.state.is_closed() && has_number(it.id));
             self.bottom = Bottom::Wrong(if is_closed {
                 let lists = fill(self.settings.keys(), "<closed> lists the closed tasks.");
                 format!("Task {number} is closed. {lists}")
+            } else if self.spaces.shown_group().is_some() {
+                format!("{} has no task {number}.", space.label)
             } else {
                 format!("There is no task {number} on this board.")
             });
             self.digits = Some(typed);
             return;
-        } else {
-            let more = format!("No task {number} is here. Type on for {}.", begins[0].task);
-            self.bottom = Bottom::Message(more);
         }
         let at = self.clock;
         self.digits = Some(Digits { at, ..typed });
     }
 
-    /// The digits that were typed just before, which a digit goes on with if it is typed
-    /// `with_ctrl` as they were. Every key and every click takes them.
+    /// Every key and every click takes the digits that were typed before it.
     pub(crate) fn take_digits(&mut self, with_ctrl: bool) -> Option<Digits> {
         let typed = self.digits.take();
         typed.filter(|typed| typed.with_ctrl == with_ctrl && self.can_go_on(typed))

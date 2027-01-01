@@ -1,0 +1,194 @@
+//! Making the worktree of a task without holding up the project.
+//!
+//! `git worktree add` writes the files last. That can take long or hang, because of a filter such
+//! as Git LFS, a hook, or a network disk. Only the part before needs the [`ProjectLock`], so Nook
+//! lets Git do the two one after the other. Until all files are there, the worktree is locked, so
+//! whoever finds it later knows that it is only half made.
+
+use std::cell::Cell;
+use std::fs;
+use std::future::pending;
+use std::path::Path;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use nook_protocol::limit;
+use tokio::time::sleep;
+
+use super::clean::{branch_commit, delete_branch, is_listed, is_locked};
+use super::rest::{self, Keeper};
+use super::{LOCKED_LIMIT, away, register};
+use crate::Error;
+use crate::records::store::EventStore;
+use crate::records::task::Task;
+use crate::repository::git::{Git, Hooks, git};
+use crate::run::git_step::Worked;
+use crate::run::interruption::Interruption;
+use crate::system::error::describe;
+use crate::system::lock::ProjectLock;
+
+/// A download of Git LFS can take long. What it has downloaded is there for the next try.
+pub(super) const FILES_LIMIT: Duration = Duration::from_hours(1);
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Making<'a> {
+    pub(crate) lock: &'a Path,
+    pub(crate) repo: &'a Path,
+    pub(crate) task: &'a Task,
+    pub(crate) keeper: Keeper<'a>,
+    pub(crate) interruption: &'a Interruption,
+}
+
+/// `None` once somebody has let go of the locks.
+type Locks = Mutex<Option<(ProjectLock, ProjectLock)>>;
+
+fn held(locks: &Locks) -> MutexGuard<'_, Option<(ProjectLock, ProjectLock)>> {
+    locks.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+enum Failed {
+    Ended(Error),
+    CutOff(Error),
+    /// It may go on, or the daemon stops. The next run looks at what is there.
+    Open(Error),
+}
+
+impl Making<'_> {
+    /// Lets go of `locks` before the files are written. If this fails, it removes what there is,
+    /// unless nobody can do that now: then the next run
+    /// [does](super::super::start::unrecorded::complete).
+    ///
+    /// Must be called where it may block, with a Tokio runtime.
+    pub(crate) fn make(
+        &self,
+        store: &mut EventStore,
+        locks: (ProjectLock, ProjectLock),
+        commit: &str,
+        is_new: bool,
+    ) -> Result<(), Error> {
+        // Whoever takes them first lets go of them: the step, or this if the step got stuck.
+        let locks = Arc::new(Mutex::new(Some(locks)));
+        let work = {
+            let (repo, task, commit) = (self.repo.to_owned(), self.task.clone(), commit.to_owned());
+            let locks = Arc::clone(&locks);
+            move || {
+                register(&repo, &task, is_new.then_some(&*commit))?;
+                drop(held(&locks).take());
+                fill(&task.worktree, &commit)
+            }
+        };
+        let is_late = Cell::new(false);
+        let late = async {
+            sleep(LOCKED_LIMIT).await;
+            if held(&locks).is_none() {
+                pending::<()>().await;
+            }
+            is_late.set(true);
+        };
+        let over = async {
+            tokio::select! {
+                () = self.interruption.requested() => {}
+                () = late => {}
+            }
+        };
+        let made = self.keeper.run_git(store, FILES_LIMIT, over, work);
+        let left = held(&locks).take();
+        let Err(failed) = self.failure(made, is_late.get()) else {
+            return Ok(());
+        };
+        // Whoever else changes the repository must not meet what is half made.
+        let _lock = match left {
+            Some((shared, turn)) => (shared, Some(turn)),
+            None => (ProjectLock::acquire(self.lock)?, None),
+        };
+        Err(self.undo_after(failed, is_new.then_some(commit)))
+    }
+
+    /// `is_late` is whether the step was stopped because it held the lock for too long.
+    fn failure(&self, made: Result<Worked<()>, Error>, is_late: bool) -> Result<(), Failed> {
+        let too_long = |limit| {
+            Err(Failed::CutOff(Error::other(format!(
+                "Git did not make the worktree in {}, so nook stopped it; a filter such as Git LFS, a \
+                 hook of the repository, or the disk may hang; once git worktree add works by hand, \
+                 retry the task",
+                limit::show(limit)
+            ))))
+        };
+        let error = match made {
+            Ok(Worked::Done(Ok(()))) => return Ok(()),
+            _ if self.keeper.supervisor.is_stopping() => {
+                return Err(Failed::Open(Error::daemon_stopping()));
+            }
+            Ok(Worked::GoesOn(error)) => {
+                let why = "could not stop Git, which makes the worktree";
+                return Err(Failed::Open(Error::failed(why, error)));
+            }
+            Ok(Worked::TimedOut) => return too_long(FILES_LIMIT),
+            Ok(Worked::Done(Err(_))) if is_late => return too_long(LOCKED_LIMIT),
+            Ok(Worked::Done(Err(_))) if self.interruption.is_requested() => {
+                let step = "making the worktree".to_owned();
+                return Err(Failed::CutOff(Error::Interrupted { step }));
+            }
+            Ok(Worked::Done(Err(error))) | Err(error) => error,
+        };
+        Err(Failed::Ended(error))
+    }
+
+    /// The caller holds the [`ProjectLock`].
+    fn undo_after(&self, failed: Failed, new: Option<&str>) -> Error {
+        let Self { repo, task, .. } = *self;
+        let error = match failed {
+            Failed::Open(error) => return error,
+            // A hook that fails leaves a whole worktree, which the next run takes.
+            Failed::Ended(error) if !is_locked(repo, &task.worktree).unwrap_or(true) => {
+                return error;
+            }
+            Failed::Ended(error) | Failed::CutOff(error) => error,
+        };
+        let undone = undo(repo, task, self.keeper).and_then(|()| {
+            // Not if somebody made a commit on it.
+            let now = branch_commit(repo, &task.branch)?;
+            new.filter(|_| now.as_deref() == new)
+                .map_or(Ok(()), |commit| delete_branch(repo, &task.branch, commit))
+        });
+        match undone {
+            Ok(()) => error,
+            Err(why) => error.reworded(format!(
+                "{}; what Git had made is still there: {}",
+                describe(&error),
+                describe(&why)
+            )),
+        }
+    }
+}
+
+/// The caller holds the [`ProjectLock`], and no git makes the worktree of `task` anymore.
+pub(crate) fn undo(repo: &Path, task: &Task, keeper: Keeper<'_>) -> Result<(), Error> {
+    let left = if is_listed(repo, &task.worktree)? {
+        // Twice, because it is locked.
+        away::remove(repo, &task.worktree, keeper, &["--force", "--force"])?
+    } else {
+        rest::delete(&task.worktree, Some(keeper))
+    };
+    left.map_or(Ok(()), |left| Err(Error::other(left)))
+}
+
+/// Does in the new `worktree` at `commit` what `git worktree add` does after it has made the entry.
+pub(super) fn fill(worktree: &Path, commit: &str) -> Result<(), Error> {
+    let git_with_hooks = || Git::new(Hooks::On, None, worktree);
+    let reset = ["reset", "--hard", "--no-recurse-submodules", "--quiet"];
+    git_with_hooks().args(reset).run()?;
+    let lock = [
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-path",
+        "locked",
+    ];
+    let lock = git(worktree, lock).path()?;
+    fs::remove_file(&lock)
+        .map_err(|error| Error::failed(format!("could not delete {}", lock.display()), error))?;
+    // There is no commit before it.
+    let none = "0".repeat(commit.len());
+    let hook = ["hook", "run", "--ignore-missing", "post-checkout", "--"];
+    git_with_hooks().args(hook).args([&none, commit, "1"]).run()
+}

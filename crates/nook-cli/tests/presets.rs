@@ -1,8 +1,7 @@
 //! The first tasks of small projects of each kind, with the file that `nook init` wrote.
 //!
-//! Scripts stand for `npm`, `go`, `gofmt`, `bundle`, `bin/rails`, and `uv`, because a machine
-//! that builds Nook may not have them. Each one refuses arguments that the real program would
-//! not get.
+//! Scripts stand for `npm`, `go`, and the others, because a machine that builds Nook may not have
+//! them. Each one refuses arguments that the real program would not get.
 
 mod common;
 
@@ -10,9 +9,9 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::judgment::says_it_started;
-use common::{StopDaemon, bash};
+use common::StopDaemon;
 use nook_test_support::{
-    Cli, FakeAgent, FakeCli, TempHome, TestRepo, stderr_of, wait_until_exists, write_executable,
+    FakeAgent, TempHome, TestRepo, stderr_of, wait_until_exists, write_executable,
 };
 use serde_json::Value;
 
@@ -58,14 +57,12 @@ case "$*" in
 esac
 "#;
 
-/// A repository with the `nook.toml` that `nook init` wrote for it. Its agent writes one file.
 struct Project {
     home: TempHome,
     repo: TestRepo,
 }
 
 impl Project {
-    /// `prepare` writes the files of the project.
     fn new(prepare: impl FnOnce(&TempHome, &TestRepo), file: &str, content: &str) -> Self {
         let home = TempHome::new();
         let agent = FakeAgent::new()
@@ -75,7 +72,7 @@ impl Project {
         Self::with(home, agent.path(), prepare)
     }
 
-    /// The same with the program `agent` in place of `claude`.
+    /// The program `agent` is in place of `claude`.
     fn with(home: TempHome, agent: &Path, prepare: impl FnOnce(&TempHome, &TestRepo)) -> Self {
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
@@ -114,7 +111,6 @@ impl Project {
         command
     }
 
-    /// The `task` of `nook status <id> --json`.
     fn details(&self, id: &str) -> Value {
         let status = self.nook(&["status", id, "--json"]).output();
         let status = status.expect("nook should run");
@@ -122,7 +118,7 @@ impl Project {
         json["task"].take()
     }
 
-    /// The state of the task `id`, and the name and the outcome of each check.
+    /// The state of the task, and the name and the outcome of each check.
     fn ended(&self, id: &str) -> (String, Vec<String>) {
         let task = self.details(id);
         let text = |value: &Value| value.as_str().expect("it is a text").to_owned();
@@ -134,8 +130,7 @@ impl Project {
     }
 }
 
-/// The state of a task that writes `content` to `file` in a project with `files`, and the name
-/// and the outcome of each check.
+/// The state of a task that writes `content` to `file`, and the name and the outcome of each check.
 fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec<String>) {
     let write = |_: &TempHome, repo: &TestRepo| {
         for (name, content) in files {
@@ -149,9 +144,8 @@ fn first_task(files: &[(&str, &str)], file: &str, content: &str) -> (String, Vec
     project.ended("1")
 }
 
-/// `bin/rails` with a directory in place of the database server, in which each database is a
-/// directory. The tests of two tasks run at the same time, and those that find rows of others
-/// in their database fail.
+/// Each database is a directory in `server`. The tests of two tasks run at the same time, and those
+/// that find rows of others in their database fail.
 fn rails(server: &Path) -> String {
     let server = server.display();
     let wait = ["1", "2"].map(|id| wait_until_exists(&format!("'{server}/running-{id}'")));
@@ -316,53 +310,5 @@ fn a_task_of_a_go_project_passes_and_one_with_a_mistake_fails() {
         let (ended, found) = first_task(&files, "add.go", &content);
         assert_eq!(found, checks);
         assert_eq!(ended, state);
-    }
-}
-
-/// The gate for the format finds the files of the task in `NOOK_DIFF`.
-#[test]
-fn a_gate_that_nook_init_wrote_judges_the_files_of_the_agent_before_it_ends() {
-    let code = |indent: &str| {
-        format!("package small\n\nfunc Add(a, b int) int {{\n{indent}return a + b\n}}\n")
-    };
-    let (right, wrong) = (code("\t"), code("  "));
-    let write = |content: &str| bash(&format!("printf '%s' '{content}' > add.go"));
-    for (is_new, first, times) in [
-        (true, &right, 0),
-        (true, &wrong, 1),
-        (false, &right, 0),
-        (false, &wrong, 1),
-    ] {
-        let home = TempHome::new();
-        let agent = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
-        agent.will_call(&[write(first)]);
-        agent.will_go_on_with(&[&[write(&right)]]);
-        let project = Project::with(home, &agent.path(), |_, repo| {
-            repo.write("go.mod", "module example.com/small\n");
-            // It is not formatted, but no task touches it.
-            repo.write("old.go", "package small\n\nfunc Old() {\n  return\n}\n");
-            if !is_new {
-                repo.write("add.go", "package small\n");
-            }
-        });
-        let _stop = StopDaemon(&project.home);
-        let file = project.repo.path().join("nook.toml");
-        let written = std::fs::read_to_string(&file).expect("nook init wrote it");
-        let during = written.replace("name = \"fmt\"\n", "name = \"fmt\"\nduring = true\n");
-        assert_ne!(during, written);
-        project.repo.write_nook_toml(&during);
-        project.repo.commit("Run a gate before the agent ends");
-
-        let run = project.nook(&["run", "a prompt", "--wait"]).output();
-        run.expect("nook should run");
-
-        let told = agent.sent_back();
-        assert_eq!(told.len(), times, "new: {is_new}, {told:?}");
-        let names_it = |told: &String| told.contains("\n> ./add.go");
-        assert!(told.iter().all(names_it), "{told:?}");
-        let task = project.details("1");
-        let without = task["agent_runs"][0]["gates_during"]["no_result"].as_array();
-        assert_eq!(without.map(Vec::len), Some(0), "{task}");
-        assert_eq!(task["state"], "passed", "{task}");
     }
 }

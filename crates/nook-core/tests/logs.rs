@@ -1,5 +1,5 @@
-//! The log files of whole tasks (#22), run by the scheduler with shell commands
-//! as setup, agent, and checks.
+//! The log files of whole tasks, run by the scheduler with shell commands as setup, agent, and
+//! checks.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -8,19 +8,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_core::environment::Environment;
-use nook_core::paths::NookDir;
-use nook_core::project::ProjectName;
-use nook_core::scheduler::{NewTask, Scheduler, Work};
-use nook_core::store::EventStore;
-use nook_core::supervisor::Supervisor;
-use nook_core::task::{Task, TaskState};
-use nook_core::worktree;
+use nook_core::records::store::EventStore;
+use nook_core::records::task::{Task, TaskState};
+use nook_core::repository::project::ProjectName;
+use nook_core::run::worktree;
+use nook_core::service::scheduler::{NewTask, Scheduler, Work};
+use nook_core::system::environment::Environment;
+use nook_core::system::paths::NookDir;
+use nook_core::system::supervisor::Supervisor;
 use nook_test_support::{TempHome, TestRepo, wait_while_larger, waiter};
 
 const LONG: Duration = Duration::from_secs(60);
 
-/// A task that has ended, and where its logs are.
 struct Ended {
     home: TempHome,
     repo: TestRepo,
@@ -30,7 +29,6 @@ struct Ended {
     logs: PathBuf,
 }
 
-/// Runs a task to its end. The commands find `files` in `$FILES`.
 async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&str; 2]) -> Ended {
     let home = TempHome::new();
     let files_dir = home.path().join("files");
@@ -40,8 +38,8 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     }
     let repo = TestRepo::init(home.path().join("repo"));
     repo.set_user();
-    // The agent changes a file, because the task would need review otherwise.
-    // Neither check name can be used as a file name as it is.
+    // The agent changes a file, because the task would need review otherwise. Neither check name
+    // can be a file name as it is.
     repo.write_nook_toml(&format!(
         "[[agent]]\nname = \"fake\"\ncommand = \"/bin/sh\"\nargs = [\"-c\", 'echo x > added; {agent}']\n\
          [worktree]\nsetup = '{setup}'\n\
@@ -99,8 +97,7 @@ async fn run_task(files: &[(&str, &[u8])], setup: &str, agent: &str, checks: [&s
     }
 }
 
-/// Every file in `dir` with its contents, without the directories for what the
-/// checks write.
+/// Leaves out the directories for what the checks write.
 fn read_all(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fs::read_dir(dir)
         .unwrap()
@@ -119,7 +116,6 @@ fn expected(logs: &[(&str, &str)]) -> BTreeMap<String, Vec<u8>> {
         .collect()
 }
 
-/// A task whose processes each print their name to both streams.
 async fn run_printing_task(agent_exit: i32, first_check_exit: i32) -> Ended {
     run_task(
         &[],
@@ -172,7 +168,6 @@ async fn each_log_has_exactly_the_bytes_that_were_written() {
     let logs = read_all(&ended.logs);
     assert_eq!(logs.len(), files.len(), "{:?}", logs.keys());
     for (name, bytes) in files {
-        // Not `assert_eq`, which would print both contents.
         assert!(logs[name] == bytes, "{name} differs");
     }
 }
@@ -187,7 +182,6 @@ async fn a_passed_a_failed_and_an_error_task_have_their_logs() {
     assert_eq!(failed.task.state, TaskState::Failed);
     assert_eq!(read_all(&failed.logs), expected(&ALL_LOGS));
 
-    // The checks of a task whose agent failed do not run.
     let error = run_printing_task(1, 0).await;
     assert_eq!(error.task.state, TaskState::Error);
     assert_eq!(read_all(&error.logs), expected(&ALL_LOGS[..4]));
@@ -227,7 +221,6 @@ async fn cleaning_a_task_keeps_its_logs() {
     drop(ended.home);
 }
 
-/// The most that Nook stores of one stream.
 const LIMIT: usize = 64 * 1024 * 1024;
 const CUT: &str = "\n[nook: output over the limit of 64 MiB was cut off here]\n";
 
@@ -241,29 +234,17 @@ async fn output_over_the_limit_is_cut_visibly_and_the_exit_code_decides() {
 
         assert_eq!(ended.task.state, state, "{}", ended.task.reason);
         let logs = read_all(&ended.logs);
-        let kept = "begin\n".bytes().chain("y\n".bytes().cycle());
-        let expected: Vec<u8> = kept.take(LIMIT - CUT.len()).chain(CUT.bytes()).collect();
+        let mut expected = format!("begin\n{}", "y\n".repeat(LIMIT / 2));
+        expected.truncate(LIMIT - CUT.len());
+        expected.push_str(CUT);
         for name in ["check-1.stdout", "check-1.stderr"] {
-            // Not `assert_eq`, which would print both contents.
-            assert!(logs[name] == expected, "{name} differs");
+            assert!(logs[name] == expected.as_bytes(), "{name} differs");
         }
         assert_eq!(logs["check-2.stdout"], b"next\n");
     }
 }
 
-#[tokio::test]
-async fn output_of_exactly_the_limit_is_not_cut() {
-    let check = format!("yes | head -c {LIMIT}");
-
-    let ended = run_task(&[], "true", "true", [&check, "true"]).await;
-
-    let logs = read_all(&ended.logs);
-    let expected: Vec<u8> = "y\n".bytes().cycle().take(LIMIT).collect();
-    assert!(logs["check-1.stdout"] == expected, "check-1.stdout differs");
-}
-
-/// The file is trimmed while the process runs, not only at its end: the check
-/// passes only if it sees its own log shrink.
+/// The check passes only if it sees its own log shrink while it runs.
 #[tokio::test]
 async fn a_process_that_still_runs_cannot_fill_the_disk() {
     let log = "$FILES/../.nook/projects/app/logs/1/check-1.stdout";

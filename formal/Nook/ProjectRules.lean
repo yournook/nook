@@ -28,7 +28,7 @@ theorem entry_before {before after : Project} {event : ProjectEvent} {id : Nat} 
     ∨ (∃ old change task, event = .task id change ∧ before.tasks[id]? = some old
       ∧ step old.task change = some task
       ∧ before.mayEnter old.dependencies (old.talksAfter change) (some old.task.state) task.state
-      ∧ before.mayRetry old change task.state
+      ∧ before.mayRetry old change
       ∧ entry = old.move change task)
     ∨ (before.tasks[id]? = none ∧ ∃ trigger, create trigger = some entry.task
       ∧ before.mayEnter entry.dependencies entry.talks none entry.task.state
@@ -93,8 +93,6 @@ theorem entry_before {before after : Project} {event : ProjectEvent} {id : Nat} 
   | stop => obtain rfl := happens; exact .inl (untouched is nofun)
   | resume => obtain rfl := happens; exact .inl (untouched is nofun)
   | setLimit _ => obtain rfl := happens; exact .inl (untouched is nofun)
-  | stopRetries => obtain rfl := happens; exact .inl (untouched is nofun)
-  | allowRetries => obtain rfl := happens; exact .inl (untouched is nofun)
   | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact .inl (untouched is nofun)
 
 /-! ## Rule 1: a task starts after its dependencies -/
@@ -183,18 +181,16 @@ theorem waiting_task_starts : ∃ project, Steps (.empty 1)
     _, ⟨_, _, rfl, rfl, ?_, idle, rfl⟩,
     rfl⟩, rfl⟩ <;> exact ⟨by decide, by decide, by decide⟩
 where
-  idle {project : Project} {entry : Entry} {event : Event} {after : State}
-      (none : entry.automaticAfter event = false := by rfl) :
-      project.mayRetry entry event after := by
-    simp only [Entry.automaticAfter, Bool.or_eq_false_iff] at none
-    simp [Project.mayRetry, Entry.automaticAfter, none]
+  idle {project : Project} {entry : Entry} {event : Event}
+      (none : event.isAutoRetry = false := by rfl) : project.mayRetry entry event := by
+    simp [Project.mayRetry, none]
 
 /-! ## Rule 2: a failure stays with the tasks that depend on it -/
 
 /-- Whether only a slot is missing for the task to start, once it is in the queue. -/
 def Project.ready (project : Project) (id : Nat) : Bool :=
   !project.stopped && (project.tasks[id]?).any fun entry =>
-    project.met entry.dependencies && !(entry.automatic && project.retriesStopped)
+    project.met entry.dependencies
 
 /-- Whether the task may start now from the queue. -/
 def Project.mayStart (project : Project) (id : Nat) : Prop :=
@@ -218,14 +214,14 @@ theorem others_do_not_notice {before after : Project} {events : List ProjectEven
     (differs : other ≠ id) (independent : ¬ before.DependsOn other id) :
     after.tasks[other]? = before.tasks[other]? ∧ after.ready other = before.ready other := by
   suffices ∀ {now : Project}, Steps now events after →
-      now.stopped = before.stopped ∧ now.retriesStopped = before.retriesStopped →
+      now.stopped = before.stopped →
       (∀ task, task ≠ id → ¬ before.DependsOn task id → now.tasks[task]? = before.tasks[task]?) →
-      (after.stopped = before.stopped ∧ after.retriesStopped = before.retriesStopped)
+      after.stopped = before.stopped
       ∧ ∀ task, task ≠ id → ¬ before.DependsOn task id →
         after.tasks[task]? = before.tasks[task]? by
-    obtain ⟨⟨stopped, retries⟩, same⟩ := this happen ⟨rfl, rfl⟩ fun _ _ _ => rfl
+    obtain ⟨stopped, same⟩ := this happen rfl fun _ _ _ => rfl
     refine ⟨same other differs independent, ?_⟩
-    simp only [Project.ready, stopped, retries, same other differs independent]
+    simp only [Project.ready, stopped, same other differs independent]
     cases is : before.tasks[other]? with
     | none => rfl
     | some entry =>
@@ -453,8 +449,6 @@ theorem acyclic_step {before after : Project} {event : ProjectEvent}
   | resume => obtain rfl := happens; exact ⟨closed, acyclic.same_tasks rfl⟩
   | setLimit _ => obtain rfl := happens; exact ⟨closed, acyclic.same_tasks rfl⟩
   | setRetryLimit _ _ => obtain ⟨_, there, rfl⟩ := happens; exact same_dependencies there rfl
-  | stopRetries => obtain rfl := happens; exact ⟨closed, acyclic.same_tasks rfl⟩
-  | allowRetries => obtain rfl := happens; exact ⟨closed, acyclic.same_tasks rfl⟩
   | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact ⟨closed, acyclic⟩
 
 /-- Whatever is added or removed, no task ever depends on itself. -/
@@ -495,8 +489,6 @@ theorem stopped_step {before after : Project} {event : ProjectEvent}
     | resume => exact absurd rfl other
     | setLimit _ => obtain rfl := happens; exact stopped
     | setRetryLimit _ _ => obtain ⟨_, _, rfl⟩ := happens; exact stopped
-    | stopRetries => obtain rfl := happens; exact stopped
-    | allowRetries => obtain rfl := happens; exact stopped
     | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact stopped
   · rintro id rfl
     obtain ⟨_, _, _, runs, _⟩ := happens
@@ -607,8 +599,6 @@ theorem slot_is_free {before after : Project} {event : ProjectEvent}
     have slots := slotsTaken_put (new := { old with retryLimit := limit }) there
     simp only [Entry.takesSlot] at slots
     exact .inl (by omega)
-  | stopRetries => obtain rfl := happens; exact .inl (Nat.le_refl _)
-  | allowRetries => obtain rfl := happens; exact .inl (Nat.le_refl _)
   | remove _ => obtain ⟨_, _, _, rfl⟩ := happens; exact .inl (Nat.le_refl _)
 
 /-- At most as many tasks that are no conversation are active as `max_parallel` ever allowed. If
@@ -636,8 +626,6 @@ theorem at_most_limit_active {limit most : Nat} {events : List ProjectEvent} {pr
       | resume => obtain rfl := first; exact allowed
       | setLimit limit => obtain rfl := first; exact changed limit List.mem_cons_self
       | setRetryLimit _ _ => obtain ⟨_, _, rfl⟩ := first; exact allowed
-      | stopRetries => obtain rfl := first; exact allowed
-      | allowRetries => obtain rfl := first; exact allowed
       | remove _ => obtain ⟨_, _, _, rfl⟩ := first; exact allowed
     · rcases slot_is_free first with fewer | ⟨free, _⟩ <;> omega
 
@@ -651,7 +639,7 @@ theorem conversation_needs_no_slot {project : Project} {id : Nat} {entry : Entry
     ∃ after, Step project (.task id (.trigger .talk)) after := by
   have moves : step entry.task (.trigger .talk) = some (entry.task.move .running) := by
     rcases ended with state | state | state | state <;> simp [step, next, state]
-  refine ⟨_, entry, _, is, moves, ⟨?_, fun _ => goes, fun _ _ => .inl rfl⟩, ⟨nofun, ?_⟩, rfl⟩ <;>
+  refine ⟨_, entry, _, is, moves, ⟨?_, fun _ => goes, fun _ _ => .inl rfl⟩, nofun, rfl⟩ <;>
     simp [Task.move]
 
 /-- The same for a new conversation, once the tasks that it depends on are done. -/

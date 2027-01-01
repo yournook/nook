@@ -26,7 +26,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -45,7 +44,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -64,7 +62,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -83,7 +80,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -102,7 +98,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -121,7 +116,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -177,7 +171,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 6",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": false
           },
           {
@@ -210,13 +204,12 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
           {
             "kind": "unknown",
-            "text": "Nook does not know for sure what stopped it",
+            "text": "nook does not know for sure what stopped it",
             "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
             "over_at_ms": null,
             "look_at": [
@@ -236,7 +229,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 7",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -263,7 +256,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -271,7 +263,7 @@ $ nook status --json
       "id": 9,
       "branch": "nook/9",
       "state": "needs_review",
-      "reason": "every check passed, but nothing changed compared to the base commit ba5e",
+      "reason": "nothing changed compared to the base commit ba5e",
       "waiting_check": null,
       "held_back_by": [],
       "blocked_by": [],
@@ -282,14 +274,13 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
           {
             "kind": "nothing_changed",
             "text": "the agent changed nothing",
-            "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+            "detail": "nothing changed compared to the base commit ba5e",
             "over_at_ms": null,
             "look_at": [
               {
@@ -358,7 +349,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -377,7 +367,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -397,7 +386,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 11",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -424,7 +413,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -478,7 +466,7 @@ $ nook status --json
       "id": 13,
       "branch": "nook/13",
       "state": "needs_review",
-      "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+      "reason": "the risk is high because src/lib.rs changed (public API)",
       "waiting_check": null,
       "held_back_by": [],
       "blocked_by": [],
@@ -489,14 +477,13 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
           {
             "kind": "review",
             "text": "the changes need your decision",
-            "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+            "detail": "the risk is high because src/lib.rs changed (public API)",
             "over_at_ms": null,
             "look_at": [
               {
@@ -550,7 +537,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -579,9 +565,9 @@ $ nook status --json
             ]
           },
           {
-            "kind": "ci_cut_off",
-            "text": "CI did not finish",
-            "detail": "cut off 2 times, maybe by the code: test",
+            "kind": "ci_failed",
+            "text": "CI failed",
+            "detail": "test",
             "over_at_ms": null,
             "look_at": [
               {
@@ -607,12 +593,6 @@ $ nook status --json
             "goes_on": true
           },
           {
-            "kind": "rerun_ci",
-            "command": "nook task rerun-ci 14",
-            "does": "runs the checks on GitHub again",
-            "goes_on": false
-          },
-          {
             "kind": "drop",
             "command": "nook task drop 14",
             "does": "gives the task up, and keeps its branch",
@@ -636,7 +616,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -663,7 +642,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -690,7 +668,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -709,7 +686,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -728,13 +704,12 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
           {
             "kind": "unknown",
-            "text": "Nook does not know for sure what stopped it",
+            "text": "nook does not know for sure what stopped it",
             "detail": "stopped by the user",
             "over_at_ms": null,
             "look_at": [
@@ -754,7 +729,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 19",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": true
           },
           {
@@ -787,7 +762,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -819,7 +793,7 @@ $ nook status --json
           {
             "kind": "retry",
             "command": "nook task retry 20",
-            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+            "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
             "goes_on": false
           },
           {
@@ -852,7 +826,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": null
     },
@@ -892,7 +865,6 @@ $ nook status --json
       "auto_retries": null,
       "next_start": null,
       "start_failed": null,
-      "from_file": null,
       "by_hand": null,
       "needs_you": {
         "causes": [
@@ -912,12 +884,6 @@ $ nook status --json
             "goes_on": true
           },
           {
-            "kind": "behind",
-            "command": "nook task behind 8",
-            "does": "shows what helps all that wait for task 8",
-            "goes_on": false
-          },
-          {
             "kind": "drop",
             "command": "nook task drop 22",
             "does": "gives the task up, and keeps its branch",
@@ -925,25 +891,6 @@ $ nook status --json
           }
         ]
       }
-    },
-    {
-      "id": 23,
-      "branch": "nook/23",
-      "state": "running",
-      "reason": "the worktree is ready",
-      "waiting_check": null,
-      "held_back_by": [],
-      "blocked_by": [],
-      "about_earlier": null,
-      "priority": "normal",
-      "turn": null,
-      "activity": null,
-      "auto_retries": null,
-      "next_start": null,
-      "start_failed": null,
-      "from_file": null,
-      "by_hand": null,
-      "needs_you": null
     }
   ],
   "next": {
@@ -951,16 +898,7 @@ $ nook status --json
     "reason": "all 3 slots are in use"
   },
   "issues": null,
-  "stop": null,
-  "retry_stop": null,
-  "disk": {
-    "worktrees": 15,
-    "incomplete": 15,
-    "bytes": 0,
-    "reclaimable_bytes": 0,
-    "reclaimable_unknown": 0,
-    "oldest_measured_at_ms": null
-  }
+  "stop": null
 }
 
 $ nook status 1 --json
@@ -990,7 +928,6 @@ $ nook status 1 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
@@ -1004,8 +941,6 @@ $ nook status 1 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1013,8 +948,6 @@ $ nook status 1 --json
         "agent": "pstack",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -1033,8 +966,7 @@ $ nook status 1 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1064,18 +996,11 @@ $ nook status 1 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -1101,7 +1026,6 @@ $ nook status 2 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
@@ -1115,8 +1039,6 @@ $ nook status 2 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1124,8 +1046,6 @@ $ nook status 2 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1144,8 +1064,7 @@ $ nook status 2 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -1169,18 +1088,11 @@ $ nook status 2 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1215,7 +1127,6 @@ $ nook status 3 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
@@ -1229,8 +1140,6 @@ $ nook status 3 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
     "agent_runs": [
       {
@@ -1238,8 +1147,6 @@ $ nook status 3 --json
         "agent": "pstack",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
         "agent_prompt": "/skill fix the login\n\n  - keep \"remember me\"\n  - \u001b[31mred\n",
@@ -1258,8 +1165,7 @@ $ nook status 3 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1289,18 +1195,11 @@ $ nook status 3 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1343,7 +1242,6 @@ $ nook status 4 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
@@ -1357,8 +1255,6 @@ $ nook status 4 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1366,8 +1262,6 @@ $ nook status 4 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -1386,8 +1280,7 @@ $ nook status 4 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -1444,22 +1337,11 @@ $ nook status 4 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -1510,7 +1392,6 @@ $ nook status 5 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
@@ -1524,8 +1405,6 @@ $ nook status 5 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": "explain the login",
     "agent_runs": [
       {
@@ -1533,8 +1412,6 @@ $ nook status 5 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "explain the login",
         "agent_prompt": "explain the login",
@@ -1553,8 +1430,7 @@ $ nook status 5 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1575,14 +1451,13 @@ $ nook status 5 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1613,18 +1488,11 @@ $ nook status 5 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -1667,7 +1535,6 @@ $ nook status 6 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -1723,7 +1590,7 @@ $ nook status 6 --json
         {
           "kind": "retry",
           "command": "nook task retry 6",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": false
         },
         {
@@ -1751,8 +1618,6 @@ $ nook status 6 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -1760,8 +1625,6 @@ $ nook status 6 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -1780,8 +1643,7 @@ $ nook status 6 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -1802,14 +1664,13 @@ $ nook status 6 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -1889,22 +1750,11 @@ $ nook status 6 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -1979,13 +1829,12 @@ $ nook status 7 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
         {
           "kind": "unknown",
-          "text": "Nook does not know for sure what stopped it",
+          "text": "nook does not know for sure what stopped it",
           "detail": "setup exited with code 1:\nno \u001b[31mlockfile\n",
           "over_at_ms": null,
           "look_at": [
@@ -2005,7 +1854,7 @@ $ nook status 7 --json
         {
           "kind": "retry",
           "command": "nook task retry 7",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -2027,8 +1876,6 @@ $ nook status 7 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2036,8 +1883,6 @@ $ nook status 7 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -2056,8 +1901,7 @@ $ nook status 7 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -2076,7 +1920,7 @@ $ nook status 7 --json
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -2087,18 +1931,11 @@ $ nook status 7 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2133,7 +1970,6 @@ $ nook status 8 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
@@ -2147,8 +1983,6 @@ $ nook status 8 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2156,8 +1990,6 @@ $ nook status 8 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2176,8 +2008,7 @@ $ nook status 8 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2220,18 +2051,11 @@ $ nook status 8 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2255,7 +2079,7 @@ $ nook status 9 --json
     "id": 9,
     "branch": "nook/9",
     "state": "needs_review",
-    "reason": "every check passed, but nothing changed compared to the base commit ba5e",
+    "reason": "nothing changed compared to the base commit ba5e",
     "waiting_check": null,
     "held_back_by": [],
     "blocked_by": [],
@@ -2266,14 +2090,13 @@ $ nook status 9 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
         {
           "kind": "nothing_changed",
           "text": "the agent changed nothing",
-          "detail": "every check passed, but nothing changed compared to the base commit ba5e",
+          "detail": "nothing changed compared to the base commit ba5e",
           "over_at_ms": null,
           "look_at": [
             {
@@ -2337,8 +2160,6 @@ $ nook status 9 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2346,8 +2167,6 @@ $ nook status 9 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2366,8 +2185,7 @@ $ nook status 9 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2382,14 +2200,13 @@ $ nook status 9 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2486,21 +2303,6 @@ $ nook status 9 --json
           ]
         },
         "detail": "about two refs"
-      },
-      {
-        "kind": "nothing_changed",
-        "subject": {
-          "type": "repository",
-          "run": 1,
-          "project": "api",
-          "label": "api",
-          "changed": [
-            "branch main"
-          ],
-          "more": 2,
-          "is_complete": true
-        },
-        "detail": "about another repository"
       }
     ],
     "decision": null,
@@ -2511,18 +2313,11 @@ $ nook status 9 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2565,7 +2360,6 @@ $ nook status 10 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
@@ -2579,8 +2373,6 @@ $ nook status 10 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2588,8 +2380,6 @@ $ nook status 10 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -2608,8 +2398,7 @@ $ nook status 10 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -2624,14 +2413,13 @@ $ nook status 10 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -2728,21 +2516,6 @@ $ nook status 10 --json
           ]
         },
         "detail": "about two refs"
-      },
-      {
-        "kind": "nothing_changed",
-        "subject": {
-          "type": "repository",
-          "run": 1,
-          "project": "api",
-          "label": "api",
-          "changed": [
-            "branch main"
-          ],
-          "more": 2,
-          "is_complete": true
-        },
-        "detail": "about another repository"
       }
     ],
     "decision": {
@@ -2758,18 +2531,11 @@ $ nook status 10 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -2812,7 +2578,6 @@ $ nook status 11 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -2832,7 +2597,7 @@ $ nook status 11 --json
         {
           "kind": "retry",
           "command": "nook task retry 11",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -2854,8 +2619,6 @@ $ nook status 11 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -2863,8 +2626,6 @@ $ nook status 11 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -2883,8 +2644,7 @@ $ nook status 11 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -2905,14 +2665,13 @@ $ nook status 11 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3009,21 +2768,6 @@ $ nook status 11 --json
           ]
         },
         "detail": "about two refs"
-      },
-      {
-        "kind": "nothing_changed",
-        "subject": {
-          "type": "repository",
-          "run": 1,
-          "project": "api",
-          "label": "api",
-          "changed": [
-            "branch main"
-          ],
-          "more": 2,
-          "is_complete": true
-        },
-        "detail": "about another repository"
       }
     ],
     "decision": {
@@ -3039,18 +2783,11 @@ $ nook status 11 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": [
       {
@@ -3093,7 +2830,6 @@ $ nook status 12 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -3153,8 +2889,6 @@ $ nook status 12 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3162,8 +2896,6 @@ $ nook status 12 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3182,8 +2914,7 @@ $ nook status 12 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3198,14 +2929,13 @@ $ nook status 12 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3268,22 +2998,11 @@ $ nook status 12 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -3323,7 +3042,7 @@ $ nook status 13 --json
     "id": 13,
     "branch": "nook/13",
     "state": "needs_review",
-    "reason": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+    "reason": "the risk is high because src/lib.rs changed (public API)",
     "waiting_check": null,
     "held_back_by": [],
     "blocked_by": [],
@@ -3334,14 +3053,13 @@ $ nook status 13 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
         {
           "kind": "review",
           "text": "the changes need your decision",
-          "detail": "every check passed, but the risk is high because src/lib.rs changed (public API)",
+          "detail": "the risk is high because src/lib.rs changed (public API)",
           "over_at_ms": null,
           "look_at": [
             {
@@ -3390,8 +3108,6 @@ $ nook status 13 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3399,8 +3115,6 @@ $ nook status 13 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3419,8 +3133,7 @@ $ nook status 13 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3435,14 +3148,13 @@ $ nook status 13 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -3511,22 +3223,11 @@ $ nook status 13 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -3569,7 +3270,6 @@ $ nook status 14 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -3598,9 +3298,9 @@ $ nook status 14 --json
           ]
         },
         {
-          "kind": "ci_cut_off",
-          "text": "CI did not finish",
-          "detail": "cut off 2 times, maybe by the code: test",
+          "kind": "ci_failed",
+          "text": "CI failed",
+          "detail": "test",
           "over_at_ms": null,
           "look_at": [
             {
@@ -3626,12 +3326,6 @@ $ nook status 14 --json
           "goes_on": true
         },
         {
-          "kind": "rerun_ci",
-          "command": "nook task rerun-ci 14",
-          "does": "runs the checks on GitHub again",
-          "goes_on": false
-        },
-        {
           "kind": "drop",
           "command": "nook task drop 14",
           "does": "gives the task up, and keeps its branch",
@@ -3650,8 +3344,6 @@ $ nook status 14 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3659,8 +3351,6 @@ $ nook status 14 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3679,8 +3369,7 @@ $ nook status 14 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3695,14 +3384,13 @@ $ nook status 14 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [],
     "unfinished_checks": [],
     "limits": [],
@@ -3754,19 +3442,10 @@ $ nook status 14 --json
         },
         {
           "name": "test",
-          "outcome": "cut_off",
+          "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
-          "job_end": {
-            "run": 1,
-            "how": "cut_off",
-            "step": "Run the tests",
-            "seconds": 754,
-            "cut_off_before": [
-              731
-            ]
-          }
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
       "reviews": [
@@ -3789,28 +3468,20 @@ $ nook status 14 --json
       "has_more": false,
       "is_draft": false,
       "rules": "met",
-      "checks_registered": true
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "not_queued"
+      }
     },
     "pull_request_unreachable": {
       "last_answer_ms": 1700000000000,
       "detail": "gh: Bad \u001b[31mGateway (HTTP 502)"
     },
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": []
   }
@@ -3836,7 +3507,6 @@ $ nook status 15 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
@@ -3850,8 +3520,6 @@ $ nook status 15 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -3859,8 +3527,6 @@ $ nook status 15 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -3879,8 +3545,7 @@ $ nook status 15 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -3948,19 +3613,10 @@ $ nook status 15 --json
         },
         {
           "name": "test",
-          "outcome": "cut_off",
+          "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
-          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log",
-          "job_end": {
-            "run": 1,
-            "how": "cut_off",
-            "step": "Run the tests",
-            "seconds": 754,
-            "cut_off_before": [
-              731
-            ]
-          }
+          "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
       "reviews": [
@@ -3983,21 +3639,17 @@ $ nook status 15 --json
       "has_more": false,
       "is_draft": false,
       "rules": "met",
-      "checks_registered": true
+      "checks_registered": true,
+      "merge_queue": {
+        "state": "not_queued"
+      }
     },
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }
@@ -4031,7 +3683,6 @@ $ nook status 16 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
@@ -4045,8 +3696,6 @@ $ nook status 16 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4054,8 +3703,6 @@ $ nook status 16 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -4074,8 +3721,7 @@ $ nook status 16 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4145,22 +3791,11 @@ $ nook status 16 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4211,7 +3846,6 @@ $ nook status 17 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
@@ -4225,8 +3859,6 @@ $ nook status 17 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4234,8 +3866,6 @@ $ nook status 17 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -4254,8 +3884,7 @@ $ nook status 17 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4325,22 +3954,11 @@ $ nook status 17 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4383,7 +4001,6 @@ $ nook status 18 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
@@ -4397,8 +4014,6 @@ $ nook status 18 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4406,8 +4021,6 @@ $ nook status 18 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -4426,8 +4039,7 @@ $ nook status 18 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -4510,22 +4122,11 @@ $ nook status 18 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4584,13 +4185,12 @@ $ nook status 19 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
         {
           "kind": "unknown",
-          "text": "Nook does not know for sure what stopped it",
+          "text": "nook does not know for sure what stopped it",
           "detail": "stopped by the user",
           "over_at_ms": null,
           "look_at": [
@@ -4610,7 +4210,7 @@ $ nook status 19 --json
         {
           "kind": "retry",
           "command": "nook task retry 19",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": true
         },
         {
@@ -4638,8 +4238,6 @@ $ nook status 19 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4647,8 +4245,6 @@ $ nook status 19 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -4667,8 +4263,7 @@ $ nook status 19 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -4689,14 +4284,13 @@ $ nook status 19 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -4763,22 +4357,11 @@ $ nook status 19 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -4837,7 +4420,6 @@ $ nook status 20 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -4869,7 +4451,7 @@ $ nook status 20 --json
         {
           "kind": "retry",
           "command": "nook task retry 20",
-          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so Nook does not know how to resume it",
+          "does": "starts the agent in a new conversation, because it cannot go on: the agent plain has no `kind`, so nook does not know how to resume it",
           "goes_on": false
         },
         {
@@ -4897,8 +4479,6 @@ $ nook status 20 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -4906,8 +4486,6 @@ $ nook status 20 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": "fix the login",
         "agent_prompt": null,
@@ -4926,8 +4504,7 @@ $ nook status 20 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [
@@ -4948,14 +4525,13 @@ $ nook status 20 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -5029,22 +4605,11 @@ $ nook status 20 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -5103,7 +4668,6 @@ $ nook status 21 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
@@ -5117,8 +4681,6 @@ $ nook status 21 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -5126,8 +4688,6 @@ $ nook status 21 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -5146,8 +4706,7 @@ $ nook status 21 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -5162,14 +4721,13 @@ $ nook status 21 --json
       "uncommitted": [],
       "more": 0,
       "in_the_way": null,
-      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good",
-      "push_waits": null
+      "not_known": "the link /home/dev/.nook/worktrees/app cannot be followed: No such file or directory (os error 2); bring back what it leads to, or delete the link if that is gone for good"
     },
     "runs": 1,
     "back_in_run": null,
     "began_again": [],
     "stops": 0,
-    "cannot_resume": "the agent plain has no `kind`, so Nook does not know how to resume it",
+    "cannot_resume": "the agent plain has no `kind`, so nook does not know how to resume it",
     "checks": [
       {
         "step": "check-1",
@@ -5223,11 +4781,6 @@ $ nook status 21 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [
@@ -5261,12 +4814,6 @@ $ nook status 21 --json
     ],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": {
-      "looked_at_ms": null,
-      "not_known": "Nook has not looked since its daemon started",
-      "with": []
-    },
     "kept_output": [],
     "logs": [
       {
@@ -5338,7 +4885,6 @@ $ nook status 22 --json
     "auto_retries": null,
     "next_start": null,
     "start_failed": null,
-    "from_file": null,
     "by_hand": null,
     "needs_you": {
       "causes": [
@@ -5356,12 +4902,6 @@ $ nook status 22 --json
           "command": "nook task change 22 --not-after 8",
           "does": "does not let it wait for what was given up",
           "goes_on": true
-        },
-        {
-          "kind": "behind",
-          "command": "nook task behind 8",
-          "does": "shows what helps all that wait for task 8",
-          "goes_on": false
         },
         {
           "kind": "drop",
@@ -5382,8 +4922,6 @@ $ nook status 22 --json
       "has_new_text": false
     },
     "scope": [],
-    "reach": null,
-    "by_lead": null,
     "agent_prompt": null,
     "agent_runs": [
       {
@@ -5391,8 +4929,6 @@ $ nook status 22 --json
         "agent": "plain",
         "account": null,
         "has_account": false,
-        "repositories": null,
-        "repositories_changed": null,
         "resumed": false,
         "prompt": null,
         "agent_prompt": null,
@@ -5411,8 +4947,7 @@ $ nook status 22 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        },
-        "gates_during": null
+        }
       }
     ],
     "asked": [],
@@ -5436,157 +4971,11 @@ $ nook status 22 --json
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
     "push_failed": null,
     "issue_write_failed": null,
     "left_running": [],
     "pulled": [],
     "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
-    "kept_output": [],
-    "logs": []
-  }
-}
-
-$ nook status 23 --json
-{
-  "version": 2,
-  "project": "app",
-  "project_name": "app",
-  "task": {
-    "id": 23,
-    "branch": "nook/23",
-    "state": "running",
-    "reason": "the worktree is ready",
-    "waiting_check": null,
-    "held_back_by": [],
-    "blocked_by": [],
-    "about_earlier": null,
-    "priority": "normal",
-    "turn": null,
-    "activity": null,
-    "auto_retries": null,
-    "next_start": null,
-    "start_failed": null,
-    "from_file": null,
-    "by_hand": null,
-    "needs_you": null,
-    "worktree": "/home/dev/.nook/worktrees/app/nook-23",
-    "agent": "plain",
-    "interactive": false,
-    "prompt": null,
-    "issue": null,
-    "issue_change": {
-      "state": "open",
-      "lost_label": false,
-      "has_new_text": false
-    },
-    "scope": [],
-    "reach": {
-      "group": "shop",
-      "projects": [
-        {
-          "name": "app",
-          "label": "app"
-        },
-        {
-          "name": "api",
-          "label": "api"
-        },
-        {
-          "name": "web",
-          "label": "web"
-        }
-      ]
-    },
-    "by_lead": null,
-    "agent_prompt": null,
-    "agent_runs": [
-      {
-        "run": 1,
-        "agent": "plain",
-        "account": null,
-        "has_account": false,
-        "repositories": {
-          "given": [
-            {
-              "name": "api",
-              "label": "api",
-              "dir": "/home/dev/api",
-              "commit": "c0ffee",
-              "branch": "main",
-              "is_changed": true
-            }
-          ],
-          "missing": [
-            {
-              "name": "web",
-              "label": "web",
-              "reason": "it was removed from Nook"
-            }
-          ]
-        },
-        "repositories_changed": null,
-        "resumed": false,
-        "prompt": null,
-        "agent_prompt": null,
-        "added": {
-          "args": [],
-          "variables": [],
-          "sandbox": null
-        },
-        "fix": [],
-        "last_message": null,
-        "note": null,
-        "issue": null,
-        "session": null,
-        "operations": {
-          "source": "not_started",
-          "refused": 0,
-          "last_refused": [],
-          "log": null
-        },
-        "gates_during": null
-      }
-    ],
-    "asked": [],
-    "start": null,
-    "commit": null,
-    "commits_by_hand": [],
-    "has_base_commits": false,
-    "worktree_now": null,
-    "runs": 1,
-    "back_in_run": null,
-    "began_again": [],
-    "stops": 0,
-    "cannot_resume": "it has not stopped",
-    "checks": [],
-    "unfinished_checks": [],
-    "limits": [],
-    "risk": null,
-    "signals": [],
-    "decision": null,
-    "diff": null,
-    "pull_request": null,
-    "pull_request_status": null,
-    "pull_request_unreachable": null,
-    "ci_reruns": [],
-    "closing_rules": [],
-    "drop_rules": [],
-    "takes_a_comment": false,
-    "rule_put_off": null,
-    "push_failed": null,
-    "issue_write_failed": null,
-    "left_running": [],
-    "pulled": [],
-    "made_by_setup": [],
-    "disk": null,
-    "conflicts": null,
     "kept_output": [],
     "logs": []
   }

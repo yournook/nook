@@ -127,7 +127,6 @@ fn the_older_lists_of_each_manager_count_too() {
     }
 }
 
-/// What the setup of pip installs.
 fn installed(files: &[(&str, &str)]) -> String {
     let file = file("python", files);
     let installed = setup(&file).unwrap().to_owned();
@@ -161,7 +160,6 @@ fn the_packages_of_included_files_count() {
         let files = [
             ("requirements.txt", &*top),
             ("requirements/base.txt", "-r more.txt\nruff\n"),
-            // They include each other.
             (
                 "requirements/more.txt",
                 "-r base.txt\npyright # a comment\n",
@@ -352,8 +350,8 @@ fn other_tests_with_a_driver_for_a_server_run_one_task_at_a_time() {
     }
 }
 
-/// How the gate for mutants ends in a project with `files`, all changed by the task, and
-/// what it prints. `mutmut run` ends with `code`, and `mutmut results` prints `results`.
+/// How the gate for mutants ends, and what it prints. The command `mutmut run` ends with `code`,
+/// and `mutmut results` prints `results`.
 fn run_mutants(files: &[&str], code: u8, results: &str) -> (Option<i32>, String) {
     let gate: Table = super::MUTANTS.parse().unwrap();
     let gate = &gate["gate"][0];

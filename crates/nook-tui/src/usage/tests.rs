@@ -1,20 +1,22 @@
-use crate::asker::Want;
-use nook_core::protocol::{Request, Response, Snapshot};
 use std::time::Duration;
 
-use nook_core::account::Override;
-use nook_core::config::Kind;
-use nook_core::task::{TaskId, TaskState};
-use nook_core::usage::{Finding, Limit, LimitKind, Report, Usage};
-use ratatui::crossterm::event::{Event, KeyCode};
-use ratatui::layout::Rect;
-use ratatui::style::Modifier;
+use nook_protocol::account::Override;
+use nook_protocol::config::Kind;
+use nook_protocol::protocol::{Request, Response, Snapshot};
+use nook_protocol::task::{TaskId, TaskState};
+use nook_protocol::usage::{Finding, Limit, LimitKind, Report, Usage};
 
 use super::{left, of_account};
 use crate::app::{App, Bottom, Update};
 use crate::asker::Ask;
+use crate::asker::Want;
 use crate::fixtures::*;
 use crate::theme::Scheme;
+
+use ratatui::buffer::Buffer;
+use ratatui::crossterm::event::{Event, KeyCode};
+use ratatui::layout::Rect;
+use ratatui::style::Modifier;
 
 const MINUTE: Duration = Duration::from_mins(1);
 const HOUR: Duration = Duration::from_hours(1);
@@ -23,15 +25,13 @@ const DAY: Duration = Duration::from_hours(24);
 /// Too narrow for the list of projects beside the board.
 const SIZE: (u16, u16) = (110, 34);
 
-/// A board whose 5 hours and week are used to these shares.
 fn board(shares: [u32; 2]) -> App {
     let tasks = vec![task(1, TaskState::Running, "why", 1)];
     let mut app = app(Scheme::Dark, tasks);
-    app.usage = Some(usage(shares));
+    app.here().usage = Some(usage(shares));
     app
 }
 
-/// The last row, and the one above it.
 fn rows(app: &mut App, (width, height): (u16, u16)) -> [String; 2] {
     let screen = text(&render(app, width, height));
     let rows: Vec<&str> = screen.lines().collect();
@@ -43,13 +43,11 @@ fn row(app: &mut App, size: (u16, u16)) -> String {
     last
 }
 
-/// What the last row says of the usage.
 fn said(app: &mut App, size: (u16, u16)) -> String {
     let row = row(app, size);
     row.find("claude").map_or("", |at| &row[at..]).to_owned()
 }
 
-/// Where the usage can be clicked.
 fn place(app: &App) -> Rect {
     app.hits.button(KeyCode::Char('u')).unwrap()
 }
@@ -65,14 +63,12 @@ fn unavailable() -> Vec<Usage> {
     found(no_answer())
 }
 
-/// A board of a user who has agents of both kinds.
 fn board_of_both(claude_code: [u32; 2], in_codex: [u32; 2]) -> App {
     let mut app = board(claude_code);
-    app.usage = Some(usage_of_both(claude_code, in_codex));
+    app.here().usage = Some(usage_of_both(claude_code, in_codex));
     app
 }
 
-/// What the last row says after the buttons.
 fn said_of_both(app: &mut App, width: u16) -> String {
     render(app, width, 24);
     let place = place(app);
@@ -123,7 +119,6 @@ fn a_limit_of_one_kind_is_beside_the_numbers_of_the_other() {
             "claude  5% 3h41m   49% 1d8h   codex  ! limit until 10:10",
         ),
         (100, "claude  49% 1d8h   codex  ! limit 2h10m"),
-        // It does not say that no agent can work, because Claude Code can.
         (80, "codex  ! limit until 10:10"),
     ] {
         assert_eq!(said_of_both(&mut app, width), expected, "{width}");
@@ -133,9 +128,8 @@ fn a_limit_of_one_kind_is_beside_the_numbers_of_the_other() {
     let line = " No agent of Codex can work until 10:10.";
     assert!(shown.contains(line), "{shown}");
 
-    // The same if Codex tells nothing, which the row does not say.
     let mut app = board_of_both([100, 49], [30, 12]);
-    app.usage.as_mut().unwrap()[1] = found_of(codex(), no_answer());
+    app.here().usage.as_mut().unwrap()[1] = found_of(codex(), no_answer());
     assert_eq!(said_of_both(&mut app, 160), "claude  ! limit until 11:41");
 }
 
@@ -147,14 +141,13 @@ fn a_task_says_only_of_its_own_kind_that_a_limit_is_reached() {
     let expected = "claude  5% 3h41m   49% 1d8h   codex  ! limit until 09:00";
     assert_eq!(said_of_both(&mut app, 160), expected);
 
-    // Only what Codex says later takes it back.
     let mut app = board_of_both([5, 49], [79, 12]);
     put(&mut app, at(LimitKind::FiveHours));
     let expected = "claude  5% 3h41m   49% 1d8h   codex  79% 2h10m   12% 4d3h";
     assert_eq!(said_of_both(&mut app, 160), expected);
 
     let mut app = board([5, 49]);
-    app.usage = None;
+    app.here().usage = None;
     put(&mut app, at(LimitKind::Week));
     let expected = "codex  ! limit reached, no agent can work until 09:00";
     assert_eq!(said_of_both(&mut app, 160), expected);
@@ -163,7 +156,7 @@ fn a_task_says_only_of_its_own_kind_that_a_limit_is_reached() {
 #[test]
 fn with_several_accounts_the_board_names_the_one_that_is_used_and_says_only_its_limit() {
     let mut app = board([5, 49]);
-    app.usage = Some(usage_with_work());
+    app.here().usage = Some(usage_with_work());
     for (accounts, expected) in [
         (
             no_added_account(),
@@ -178,13 +171,12 @@ fn with_several_accounts_the_board_names_the_one_that_is_used_and_says_only_its_
             "claude work  5% 3h41m   49% 1d8h   codex  30% 2h10m   12% 4d3h",
         ),
     ] {
-        app.accounts = accounts;
+        app.here().accounts = accounts;
         assert_eq!(said_of_both(&mut app, 160), expected);
     }
 
-    // Alone, it does not say that no agent can work, because one of another account can.
-    app.usage.as_mut().unwrap().truncate(2);
-    app.accounts = with_work(Kind::of_template().into());
+    app.here().usage.as_mut().unwrap().truncate(2);
+    app.here().accounts = with_work(Kind::of_template().into());
     let expected = "claude default  ! limit until 11:41";
     assert_eq!(said_of_both(&mut app, 160), expected);
     press_keys(&mut app, "u");
@@ -195,10 +187,10 @@ fn with_several_accounts_the_board_names_the_one_that_is_used_and_says_only_its_
 #[test]
 fn beside_a_limit_that_is_reached_an_account_says_only_a_week_that_has_something_left() {
     for (shares, expected) in [
-        ([5, 49], &["5h    5% 3h41m", "week   49% 1d8h"][..]),
-        ([100, 49], &["! limit until 11:41", "week   49% 1d8h"]),
-        ([5, 100], &["! limit until Sat 16:00"]),
-        ([100, 100], &["! limit until Sat 16:00"]),
+        ([5, 49], &["5h    5% 3h41m", "Week   49% 1d8h"][..]),
+        ([100, 49], &["! Limit until 11:41", "Week   49% 1d8h"]),
+        ([5, 100], &["! Limit until Sat 16:00"]),
+        ([100, 100], &["! Limit until Sat 16:00"]),
     ] {
         let mut app = board(shares);
         // The time is that of the last frame.
@@ -212,7 +204,7 @@ fn beside_a_limit_that_is_reached_an_account_says_only_a_week_that_has_something
 #[test]
 fn the_board_names_the_login_without_nook_where_a_variable_decides() {
     let mut app = board([5, 49]);
-    (app.usage, app.accounts) = (Some(usage_with_work()), with_work(work()));
+    (app.here().usage, app.here().accounts) = (Some(usage_with_work()), with_work(work()));
     let shown = app.spaces.shown().label.clone();
     let other = "another one".to_owned();
     for (projects, expected) in [
@@ -220,7 +212,7 @@ fn the_board_names_the_login_without_nook_where_a_variable_decides() {
         (Some(vec![other.clone(), shown]), "claude default"),
         (Some(vec![other]), "claude work"),
     ] {
-        app.accounts.overrides = vec![Override {
+        app.here().accounts.overrides = vec![Override {
             kind: Kind::of_template(),
             variable: "A_KEY".to_owned(),
             projects,
@@ -229,7 +221,7 @@ fn the_board_names_the_login_without_nook_where_a_variable_decides() {
         let said = said_of_both(&mut app, 160);
         assert!(said.starts_with(expected), "{said}");
     }
-    app.accounts.overrides = vec![Override {
+    app.here().accounts.overrides = vec![Override {
         kind: codex(),
         variable: "A_KEY".to_owned(),
         projects: None,
@@ -244,12 +236,15 @@ fn the_limit_of_a_task_is_that_of_the_account_that_it_used() {
     stopped.stopped_at_limit.as_mut().unwrap().account = work().id;
     let mut app = board([5, 49]);
     put(&mut app, stopped);
-    app.accounts = with_work(Kind::of_template().into());
+    app.here().accounts = with_work(Kind::of_template().into());
     assert_eq!(said(&mut app, SIZE), "claude default  5% 3h41m   49% 1d8h");
-    app.accounts = with_work(work());
+    app.here().accounts = with_work(work());
     assert_eq!(said(&mut app, SIZE), "claude work  ! limit until 09:00");
-    // What the account says later takes it back.
-    app.usage.as_mut().unwrap().push(usage_of_work([6, 49]));
+    app.here()
+        .usage
+        .as_mut()
+        .unwrap()
+        .push(usage_of_work([6, 49]));
     assert_eq!(said(&mut app, SIZE), "claude work  6% 3h41m   49% 1d8h");
 }
 
@@ -270,19 +265,19 @@ fn codex_without_numbers_is_only_in_the_dialog() {
         ),
     ] {
         let mut app = board([5, 49]);
-        app.usage.as_mut().unwrap().push(of_codex.clone());
+        app.here().usage.as_mut().unwrap().push(of_codex.clone());
         assert_eq!(said(&mut app, SIZE), "claude  5% 3h41m   49% 1d8h");
         press_keys(&mut app, "u");
         let shown = screen(&mut app, SIZE);
         assert!(shown.contains(why) && shown.contains(" 49%"), "{shown}");
 
-        app.shows_usage = false;
-        app.usage = Some(vec![of_codex]);
+        app.shows_usage = None;
+        app.here().usage = Some(vec![of_codex]);
         render(&mut app, SIZE.0, SIZE.1);
         assert_eq!(app.hits.button(KeyCode::Char('u')), None);
     }
     let mut app = board([5, 49]);
-    app.usage = Some(vec![usage_of_codex([30, 12])]);
+    app.here().usage = Some(vec![usage_of_codex([30, 12])]);
     assert_eq!(said_of_both(&mut app, 110), "codex  30% 2h10m   12% 4d3h");
     assert_eq!(said_of_both(&mut app, 80), "codex  30% 2h10m");
 }
@@ -306,7 +301,7 @@ fn the_dialog_has_a_section_for_each_kind_that_is_used() {
     assert!(inside[codex + 3].contains("12%  Tue 11:00"), "{shown}");
     assert!(!shown.contains("can work until"), "{shown}");
 
-    app.usage.as_mut().unwrap()[1] = found_of("codex".parse().unwrap(), Finding::NotUsed);
+    app.here().usage.as_mut().unwrap()[1] = found_of("codex".parse().unwrap(), Finding::NotUsed);
     let shown = screen(&mut app, (80, 24));
     assert!(
         shown.contains("Claude Code ") && !shown.contains("Codex"),
@@ -321,7 +316,7 @@ fn the_dialog_says_if_there_is_no_kind_to_show() {
         (None, " The daemon is not connected."),
         (
             Some(vec![not_used.clone(), Usage::unknown(codex())]),
-            " Nook looks for an agent that can tell its usage.",
+            " nook looks for an agent that can tell its usage.",
         ),
         (
             Some(vec![not_used]),
@@ -329,11 +324,10 @@ fn the_dialog_says_if_there_is_no_kind_to_show() {
         ),
     ] {
         let mut app = board([5, 49]);
-        app.usage = usage;
+        app.here().usage = usage;
         press_keys(&mut app, "u");
         let shown = screen(&mut app, SIZE);
         let mut rows = shown.lines().skip_while(|row| !row.contains(expected));
-        // One empty row is between them, because there is nothing about an account.
         assert!(
             rows.nth(2).is_some_and(|row| row.contains(" esc ")),
             "{shown}"
@@ -367,14 +361,13 @@ fn the_board_shows_both_windows_then_only_the_active_one_and_then_nothing() {
     for width in [99, 80, 33] {
         assert_eq!(said(&mut app, (width, 24)), "claude  49% 1d8h");
     }
-    // The button that lists the others stays as long as anything.
-    let narrowest = "space keys   claude  49% 1d8h";
+    let narrowest = "space More   claude  49% 1d8h";
     assert_eq!(row(&mut app, (32, 24)), narrowest);
-    assert!(row(&mut app, (31, 24)).starts_with("space keys"));
+    assert!(row(&mut app, (31, 24)).starts_with("space More"));
     assert_eq!(said(&mut app, (31, 24)), "");
     for (width, height) in [(1, 1), (5, 3), (30, 6), (200, 2)] {
         render(&mut app, width, height);
-        app.shows_usage = !app.shows_usage;
+        app.shows_usage = app.shows_usage.xor(Some(MachineId::FIRST));
         render(&mut app, width, height);
     }
 }
@@ -396,7 +389,6 @@ fn in_a_narrow_window_the_first_limit_stands_for_one_that_is_not_marked_or_over(
     assert_eq!(said(&mut unmarked, narrow), "claude  5% 3h41m");
     assert_eq!(said(&mut over, narrow), "claude  5% 3h41m");
 
-    // A limit of another kind is there only if it is the marked one.
     let mut other = board([5, 49]);
     change(&mut other, &|limit| limit.kind = LimitKind::Other);
     for size in [narrow, SIZE] {
@@ -441,7 +433,7 @@ fn it_is_at_the_same_place_whichever_card_is_chosen_and_nothing_is_over_it() {
             ((160, 40), wide),
         ] {
             let mut app = app(Scheme::Dark, tasks.clone());
-            app.usage = Some(usage.clone());
+            app.here().usage = Some(usage.clone());
             let mut counts = Vec::new();
             for id in [many, few] {
                 app.spaces.shown_mut().select(id);
@@ -471,7 +463,7 @@ fn it_is_at_the_same_place_whichever_card_is_chosen_and_nothing_is_over_it() {
                 }
                 assert_eq!(cells(end, place.x).trim(), "");
                 if id == many {
-                    let decisions = ["a approve", "r reject"].map(str::to_owned);
+                    let decisions = ["a Approve", "r Reject"].map(str::to_owned);
                     assert!(decisions.iter().all(|it| texts.contains(it)), "{texts:?}");
                 }
                 counts.push(texts.len());
@@ -516,7 +508,7 @@ fn without_a_number_the_board_has_a_hyphen_if_claude_code_is_asked_and_else_noth
     ];
     for (usage, expected) in all {
         let mut app = board([5, 49]);
-        app.usage.clone_from(&usage);
+        app.here().usage.clone_from(&usage);
         for size in [SIZE, (80, 24)] {
             assert_eq!(said(&mut app, size), expected, "{usage:?}");
         }
@@ -527,14 +519,15 @@ fn without_a_number_the_board_has_a_hyphen_if_claude_code_is_asked_and_else_noth
     }
 }
 
-/// What the wide board says until `time`.
 fn reached(time: &str) -> String {
     format!("claude  ! limit reached, no agent can work until {time}")
 }
 
-/// Changes what Claude Code has just told.
 fn change_report(app: &mut App, change: impl FnOnce(&mut Report)) {
-    let answer = app.usage.as_mut().unwrap()[0].answer.as_mut().unwrap();
+    let answer = app.here().usage.as_mut().unwrap()[0]
+        .answer
+        .as_mut()
+        .unwrap();
     let Finding::Reported(report) = &mut answer.finding else {
         unreachable!()
     };
@@ -550,7 +543,7 @@ fn a_task_that_stopped_at_a_limit_says_it_without_any_answer_until_it_ends() {
         Some(found(Finding::NotUsed)),
     ] {
         let mut app = board([5, 49]);
-        app.usage = usage;
+        app.here().usage = usage;
         put(&mut app, at_limit(1, LimitKind::FiveHours, HOUR * 3));
         assert_eq!(said(&mut app, SIZE), reached("11:00"));
         assert_eq!(said(&mut app, (80, 24)), "claude  ! limit until 11:00");
@@ -560,19 +553,19 @@ fn a_task_that_stopped_at_a_limit_says_it_without_any_answer_until_it_ends() {
     }
 
     let mut app = board([5, 49]);
-    app.usage = None;
+    app.here().usage = None;
     put(&mut app, at_limit(1, LimitKind::FiveHours, HOUR * 3));
     let mut at = |after| text(render_at(&mut app, now() + after, SIZE).backend().buffer());
     let shown = at(MINUTE * 179);
     assert!(shown.ends_with(&reached("11:00")), "{shown}");
     let shown = at(HOUR * 3);
-    assert!(!shown.contains("limit reached"), "{shown}");
+    assert!(!shown.contains("Limit reached"), "{shown}");
 }
 
 #[test]
 fn the_limit_that_ends_last_counts_and_that_of_one_model_does_not() {
     let mut app = board([5, 49]);
-    app.usage = None;
+    app.here().usage = None;
     put(&mut app, at_limit(1, LimitKind::Other, DAY * 3));
     assert_eq!(said(&mut app, SIZE), "");
     put(&mut app, at_limit(2, LimitKind::Week, DAY));
@@ -583,7 +576,7 @@ fn the_limit_that_ends_last_counts_and_that_of_one_model_does_not() {
 #[test]
 fn a_task_of_another_project_says_it_too() {
     let mut app = managing(Scheme::Dark);
-    app.usage = None;
+    app.here().usage = None;
     let shown = app.spaces.shown().number;
     let other = app.spaces.iter().map(|space| space.number);
     let other = other.into_iter().find(|number| *number != shown).unwrap();
@@ -607,7 +600,6 @@ fn only_a_later_answer_that_is_clear_takes_a_limit_back() {
     };
     assert_eq!(said(&mut stopped(79, false), SIZE), numbers);
     assert_eq!(said(&mut stopped(79, true), SIZE), reached("11:00"));
-    // The numbers can lag behind.
     assert_eq!(said(&mut stopped(80, false), SIZE), reached("11:00"));
 
     let mut paid = stopped(80, false);
@@ -642,29 +634,29 @@ fn a_report_says_a_limit_only_at_100_percent_if_no_credits_pay_and_it_has_an_end
 fn a_failure_keeps_the_numbers_on_the_board_and_the_dialog_says_both() {
     let mut app = board([5, 49]);
     let before = said(&mut app, SIZE);
-    app.usage = Some(failed_after(MINUTE * 12, [5, 49]));
+    app.here().usage = Some(failed_after(MINUTE * 12, [5, 49]));
 
     assert_eq!(said(&mut app, SIZE), before);
-    app.shows_usage = true;
+    app.shows_usage = Some(MachineId::FIRST);
     for size in [SIZE, (80, 24)] {
         let terminal = render_at(&mut app, now() + MINUTE, size);
         let shown = text(terminal.backend().buffer());
         for line in [
-            "Claude Code                                     updated 13m ago",
-            "  week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00",
-            "  credits          off",
-            " last try failed 1m ago ",
+            "Claude Code                                     Updated 13m ago",
+            "  Week             ▓▓▓▓▓▓▓░░░░░░░    49%  Sat 16:00",
+            "  Credits          Off",
+            " Last try failed 1m ago ",
             " Claude Code did not answer within 120s. ",
-            " r ask again   esc close",
+            " r Ask again   esc Close",
         ] {
             assert!(shown.contains(line), "{line}\n{shown}");
         }
-        assert!(!shown.contains("unavailable"), "{shown}");
+        assert!(!shown.to_lowercase().contains("unavailable"), "{shown}");
     }
-    app.usage.as_mut().unwrap()[0].asking = true;
+    app.here().usage.as_mut().unwrap()[0].asking = true;
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains(" updated 12m ago, asking… "), "{shown}");
-    assert!(shown.contains("last try failed"), "{shown}");
+    assert!(shown.contains(" Updated 12m ago, asking… "), "{shown}");
+    assert!(shown.contains("Last try failed"), "{shown}");
 }
 
 #[test]
@@ -677,9 +669,9 @@ fn numbers_that_are_too_old_are_gone() {
         (usage([5, 49]), "The last numbers are too old to be true."),
     ] {
         let mut app = board([5, 49]);
-        app.usage = Some(usage);
-        let mut at = |after, shows_usage| {
-            app.shows_usage = shows_usage;
+        app.here().usage = Some(usage);
+        let mut at = |after, shows_usage: bool| {
+            app.shows_usage = shows_usage.then_some(MachineId::FIRST);
             text(render_at(&mut app, now() + after, SIZE).backend().buffer())
         };
         let shown = at(MINUTE * 29, false);
@@ -698,14 +690,16 @@ fn numbers_that_are_too_old_are_gone() {
 fn the_time_goes_on_without_an_answer_and_a_share_from_before_the_reset_is_gone() {
     let mut app = board([5, 49]);
     let mut at = |after| {
-        // Claude Code has just told the same again.
-        let answer = app.usage.as_mut().unwrap()[0].answer.as_mut().unwrap();
+        let answer = app.here().usage.as_mut().unwrap()[0]
+            .answer
+            .as_mut()
+            .unwrap();
         answer.at = now() + after;
         let terminal = render_at(&mut app, now() + after, SIZE);
         let board = text(terminal.backend().buffer());
-        app.shows_usage = true;
+        app.shows_usage = Some(MachineId::FIRST);
         let terminal = render_at(&mut app, now() + after, SIZE);
-        app.shows_usage = false;
+        app.shows_usage = None;
         (board, text(terminal.backend().buffer()))
     };
     let reset = HOUR * 3 + MINUTE * 41;
@@ -718,7 +712,7 @@ fn the_time_goes_on_without_an_answer_and_a_share_from_before_the_reset_is_gone(
         !board.contains(" 5%") && !dialog.contains(" 5%"),
         "{dialog}"
     );
-    assert!(dialog.contains("5 hours          has reset"), "{dialog}");
+    assert!(dialog.contains("5 hours          Has reset"), "{dialog}");
     let (board, dialog) = at(DAY * 2);
     assert!(!board.contains('%') && !dialog.contains('%'), "{dialog}");
     assert!(board.ends_with("claude  -"), "{board}");
@@ -759,14 +753,14 @@ fn a_window_of_any_height_can_show_the_dialog() {
         let mut app = board([5, 85]);
         press_keys(&mut app, "u");
         render(&mut app, 80, rows);
-        assert!(app.shows_usage);
+        assert!(app.shows_usage.is_some());
     }
     for columns in 1..=20 {
         let mut app = board([5, 85]);
-        app.accounts = with_work(work());
+        app.here().accounts = with_work(work());
         press_keys(&mut app, "u");
         render(&mut app, columns, 34);
-        assert!(app.shows_usage);
+        assert!(app.shows_usage.is_some());
     }
 }
 
@@ -781,28 +775,18 @@ fn the_dialog_has_every_row_of_the_report_and_its_age() {
             .clone(),
     );
     let expected = [
-        "Claude Code                                      updated 2m ago",
+        "Claude Code                                      Updated 2m ago",
         "  5 hours          ▓░░░░░░░░░░░░░     5%  11:41",
-        "  week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00",
-        "  week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00",
-        "  credits          off",
-        " r ask again   esc close",
+        "  Week             ▓▓▓▓▓▓▓▓▓▓▓▓░░  ! 85%  Sat 16:00",
+        "  Week (Fable)     ░░░░░░░░░░░░░░     0%  Sat 16:00",
+        "  Credits          Off",
+        " r Ask again   esc Close",
     ];
     for line in expected {
         assert!(shown.contains(line), "{line}\n{shown}");
     }
-    app.usage.as_mut().unwrap()[0].asking = true;
-    assert!(screen(&mut app, SIZE).contains("asking…"));
-}
-
-#[test]
-fn it_says_why_there_is_no_number() {
-    let mut app = board([5, 49]);
-    app.usage = Some(unavailable());
-    press_keys(&mut app, "u");
-    let shown = screen(&mut app, (80, 24));
-    assert!(shown.contains("usage unavailable"), "{shown}");
-    assert!(shown.contains("did not answer within 120s."), "{shown}");
+    app.here().usage.as_mut().unwrap()[0].asking = true;
+    assert!(screen(&mut app, SIZE).contains(", asking…"));
 }
 
 #[test]
@@ -811,7 +795,7 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
         for way in ["esc", "q", "u", "cross", "outside"] {
             let mut app = board([5, 49]);
             if opens == "click on the hyphen" {
-                app.usage = Some(first_try());
+                app.here().usage = Some(first_try());
             }
             let before = render(&mut app, SIZE.0, SIZE.1);
             if opens == "key" {
@@ -819,20 +803,73 @@ fn a_key_and_a_click_open_it_and_each_way_out_leaves_the_board_as_it_was() {
             } else {
                 click(&mut app, (SIZE.0 - 2, SIZE.1 - 1));
             }
-            assert!(app.shows_usage, "{opens}");
+            assert!(app.shows_usage.is_some(), "{opens}");
             render(&mut app, SIZE.0, SIZE.1);
             let (frame, cross) = app.hits.window();
             click(&mut app, (frame.x + 1, frame.y + 1));
-            assert!(app.shows_usage, "a click inside does nothing");
+            assert!(app.shows_usage.is_some(), "a click inside does nothing");
             match way {
                 "esc" => app.event(Event::Key(KeyCode::Esc.into())),
                 "cross" => click(&mut app, (cross.x + 1, cross.y)),
                 "outside" => click(&mut app, (frame.x - 1, frame.y)),
                 key => press_keys(&mut app, key),
             }
-            assert!(!app.shows_usage, "{way}");
+            assert!(app.shows_usage.is_none(), "{way}");
             app.pointer = None;
             assert_eq!(render(&mut app, SIZE.0, SIZE.1), before, "{way}");
+        }
+    }
+}
+
+fn windows(size: (u16, u16)) -> Vec<(&'static str, App)> {
+    let (overview, results) = several_signals();
+    let mut details = app(Scheme::Dark, vec![overview]);
+    render(&mut details, size.0, size.1);
+    open(&mut details, results, &named);
+    let mut closed = app(Scheme::Dark, like_the_design_with_pull_requests());
+    press_keys(&mut closed, "v");
+    vec![
+        ("a task", details),
+        (
+            "a conversation",
+            talking_like_the_design(Scheme::Dark, size),
+        ),
+        ("a lead", lead_like_the_design(Scheme::Dark, size)),
+        ("the closed tasks", closed),
+    ]
+}
+
+#[test]
+fn it_stays_readable_below_what_is_open_over_the_board() {
+    for (size, said) in [
+        ((120, 34), "claude  5% 3h41m   49% 1d8h"),
+        ((80, 24), "claude  49% 1d8h"),
+    ] {
+        let mut alone = board([5, 49]);
+        let plain = render(&mut alone, size.0, size.1);
+        let at = place(&alone);
+        let written = |shown: &Buffer| -> Vec<_> {
+            let cells = at.positions().map(|position| &shown[position]);
+            cells
+                .filter(|cell| cell.symbol() != " ")
+                .map(|cell| (cell.symbol().to_owned(), cell.fg))
+                .collect()
+        };
+        for (name, mut app) in windows(size) {
+            app.here().usage = Some(usage([5, 49]));
+            let shown = render(&mut app, size.0, size.1);
+            assert_eq!(written(&shown), written(&plain), "{name}: it is not faded");
+            let shown = text(&shown);
+            assert_eq!(shown.matches(said).count(), 1, "{name}: {shown}");
+
+            app.bottom = Bottom::Message("Something was said.".to_owned());
+            assert_eq!(written(&render(&mut app, size.0, size.1)), written(&plain));
+
+            click(&mut app, (at.x, at.y));
+            assert!(app.shows_usage.is_some(), "{name}");
+            press_keys(&mut app, "q");
+            assert!(app.shows_usage.is_none(), "{name}");
+            assert_eq!(text(&render(&mut app, size.0, size.1)), shown, "{name}");
         }
     }
 }
@@ -842,13 +879,13 @@ fn it_opens_beside_the_list_of_projects_also_while_that_has_the_keys() {
     let size = (118, 34);
     for keys in ["", "\u{10}"] {
         let mut app = managing(Scheme::Dark);
-        app.usage = Some(usage([5, 49]));
+        app.here().usage = Some(usage([5, 49]));
         render(&mut app, size.0, size.1);
         press_keys(&mut app, keys);
         let shown = row(&mut app, size);
         assert!(shown.ends_with("claude  5% 3h41m   49% 1d8h"), "{shown}");
         click(&mut app, (size.0 - 5, size.1 - 1));
-        assert!(app.shows_usage, "{keys}");
+        assert!(app.shows_usage.is_some(), "{keys}");
     }
 }
 
@@ -856,18 +893,18 @@ fn it_opens_beside_the_list_of_projects_also_while_that_has_the_keys() {
 fn it_takes_the_place_of_the_keys_that_choose_a_project_which_space_lists() {
     for (size, shares) in [(SIZE, "5% 3h41m   49% 1d8h"), ((80, 24), "49% 1d8h")] {
         let mut app = managing(Scheme::Dark);
-        app.usage = Some(usage([5, 49]));
+        app.here().usage = Some(usage([5, 49]));
         render(&mut app, size.0, size.1);
         press_keys(&mut app, "\u{10}");
         let shown = row(&mut app, size);
-        assert!(shown.starts_with("enter board   i lead   n add"), "{shown}");
+        assert!(shown.starts_with("enter Board   i Lead   n Add"), "{shown}");
         assert!(shown.ends_with(&format!("  claude  {shares}")), "{shown}");
-        assert!(!shown.contains("choose"), "{shown}");
+        assert!(!shown.to_lowercase().contains("choose"), "{shown}");
         press_keys(&mut app, " ");
         let listed = screen(&mut app, size);
-        assert!(listed.contains("choose a project"), "{listed}");
+        assert!(listed.contains("Choose a project"), "{listed}");
         // In 80 columns, the button of this key has no room.
-        assert!(listed.contains("back to the project"), "{listed}");
+        assert!(listed.contains("Back to the project"), "{listed}");
     }
 }
 
@@ -879,7 +916,7 @@ fn r_asks_again_and_no_other_key_reaches_the_board() {
     assert!(matches!(
         &app.asks[..],
         [Ask {
-            want: Want::Daemon(request),
+            want: Want::Daemon(_, request),
             ..
         }] if **request == Request::RefreshUsage
     ));
@@ -887,5 +924,5 @@ fn r_asks_again_and_no_other_key_reaches_the_board() {
     for key in (' '..='~').filter(|key| !matches!(key, 'q' | 'r' | 'u')) {
         app.event(Event::Key(KeyCode::Char(key).into()));
     }
-    assert!(app.shows_usage && app.asks.is_empty() && app.bottom == Bottom::Keys);
+    assert!(app.shows_usage.is_some() && app.asks.is_empty() && app.bottom == Bottom::Keys);
 }

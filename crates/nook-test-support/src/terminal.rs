@@ -18,31 +18,24 @@ use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
 
 use crate::wait_until;
 
-/// How a [`Terminal`] is set up.
 #[derive(Debug, Clone)]
 pub struct TerminalOptions {
-    /// The number of rows.
     pub rows: u16,
-    /// The number of columns.
     pub cols: u16,
-    /// The background color, as red, green and blue, that the terminal tells
-    /// when a program asks for it. `None` makes the terminal ignore the
-    /// question, as one that does not know it does.
+    /// As red, green and blue. `None` makes the terminal ignore the question for it, as one that
+    /// does not know it does.
     pub background: Option<[u8; 3]>,
-    /// Whether the terminal says that it has the kitty keyboard protocol. What
-    /// is sent to the program is up to the test.
+    /// Whether the terminal says that it has the kitty keyboard protocol. The test has to send such
+    /// keys itself.
     pub exact_keys: bool,
-    /// Whether the terminal tells its device attributes when a program asks for
-    /// them. A program that waits for them waits in vain if not.
+    /// A program that waits for the device attributes waits in vain if not.
     pub attributes: bool,
-    /// Variables to set in the environment of the program, after `TERM` is
-    /// set and `NO_COLOR`, `TMUX`, and `COLORTERM` are removed.
+    /// Set after `TERM` is set and `NO_COLOR`, `TMUX`, and `COLORTERM` are removed.
     pub env: Vec<(String, String)>,
 }
 
 impl Default for TerminalOptions {
-    /// 24 rows and 80 columns, a dark background, and no kitty keyboard
-    /// protocol.
+    /// A dark background, and no kitty keyboard protocol.
     fn default() -> Self {
         Self {
             rows: 24,
@@ -56,7 +49,6 @@ impl Default for TerminalOptions {
 }
 
 impl TerminalOptions {
-    /// The size of the terminal.
     #[must_use]
     pub fn size(mut self, rows: u16, cols: u16) -> Self {
         self.rows = rows;
@@ -64,23 +56,18 @@ impl TerminalOptions {
         self
     }
 
-    /// The background color that the terminal tells; see
-    /// [`TerminalOptions::background`].
     #[must_use]
     pub fn background(mut self, background: Option<[u8; 3]>) -> Self {
         self.background = background;
         self
     }
 
-    /// Whether the terminal has the kitty keyboard protocol; see
-    /// [`TerminalOptions::exact_keys`].
     #[must_use]
     pub fn exact_keys(mut self, exact_keys: bool) -> Self {
         self.exact_keys = exact_keys;
         self
     }
 
-    /// Sets a variable in the environment of the program.
     #[must_use]
     pub fn env(mut self, name: &str, value: &str) -> Self {
         self.env.push((name.to_owned(), value.to_owned()));
@@ -88,28 +75,21 @@ impl TerminalOptions {
     }
 }
 
-/// The modes of a terminal that decide how it treats a program, which a
-/// program that uses the whole screen must undo before it ends.
+/// A program that uses the whole screen must undo these modes before it ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is one mode, and a test compares them all"
 )]
 pub struct Modes {
-    /// Whether the alternate screen is shown.
     pub alternate_screen: bool,
-    /// Whether the terminal reports the mouse.
     pub mouse: bool,
-    /// Whether pasted text comes between markers.
     pub bracketed_paste: bool,
-    /// Whether the cursor is hidden.
     pub cursor_hidden: bool,
-    /// Whether keys are reported by the kitty keyboard protocol.
     pub exact_keys: bool,
 }
 
 impl Modes {
-    /// The modes of a terminal that no program has changed.
     pub const PLAIN: Self = Self {
         alternate_screen: false,
         mouse: false,
@@ -119,25 +99,19 @@ impl Modes {
     };
 }
 
-/// A program that runs on a pseudo-terminal of a given size.
-///
-/// A thread reads everything that the program prints into a screen, and
-/// answers what a program asks a terminal as a real one does: the background
-/// color and the device attributes. The program is killed when the value is
-/// dropped.
+/// A program on a pseudo-terminal, which answers what a program asks a terminal: the background
+/// color and the device attributes. The program is killed when the value is dropped.
 pub struct Terminal {
     pty: Arc<Pty>,
     child: Child,
-    /// The end of the terminal that the program has, until the program has ended. If
-    /// the program were the last to close it, macOS would throw away what is not read
-    /// within less than a second, and on a busy machine the reader can be later. As
-    /// it is, the program ends only once everything is read.
+    /// The end of the terminal that the program has. If the program were the last to close it,
+    /// macOS would throw away what is not read within less than a second, and on a busy machine the
+    /// reader can be later.
     kept_open: Option<File>,
     screen: Arc<Mutex<Parser<Replies>>>,
     output: Arc<Mutex<Vec<u8>>>,
-    /// Set when the reader has read everything that the program printed.
     read_all: Arc<AtomicBool>,
-    /// Why the reader stopped, once it has: a test that waits in vain says it.
+    /// Why the reader stopped. A test that waits in vain says it.
     stopped: Arc<Mutex<Option<String>>>,
 }
 
@@ -147,8 +121,7 @@ struct Replies {
     background: Option<[u8; 3]>,
     has_exact_keys: bool,
     has_attributes: bool,
-    /// How many settings of the keyboard the program has put on the stack of
-    /// the terminal.
+    /// How many settings the program has put on the stack of the terminal.
     keyboard_settings: usize,
 }
 
@@ -208,12 +181,7 @@ impl Replies {
 }
 
 impl Terminal {
-    /// Runs `command` on a new terminal with `TERM=xterm-256color` and
-    /// without `NO_COLOR`, `TMUX`, and `COLORTERM`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be made or the program cannot start.
+    /// Sets `TERM=xterm-256color`, and removes `NO_COLOR`, `TMUX`, and `COLORTERM`.
     #[must_use]
     pub fn spawn(mut command: Command, options: &TerminalOptions) -> Self {
         command
@@ -291,29 +259,17 @@ impl Terminal {
         }
     }
 
-    /// The process ID of the program.
     #[must_use]
     pub fn pid(&self) -> u32 {
         self.child.id()
     }
 
-    /// Sends bytes to the program, as typed keys would be.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be written to.
     pub fn send(&self, bytes: &[u8]) {
         (&*self.pty)
             .write_all(bytes)
             .expect("the bytes should reach the program");
     }
 
-    /// Changes the size of the terminal, as a user who drags the corner of the
-    /// window does.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the terminal cannot be resized.
     pub fn resize(&self, rows: u16, cols: u16) {
         let size = |length| std::num::NonZeroU16::new(length).expect("a size is not 0");
         self.screen
@@ -330,14 +286,11 @@ impl Terminal {
         self.screen.lock().expect("the screen is not poisoned")
     }
 
-    /// Reads the screen that the program shows now.
     pub fn with_screen<T>(&self, read: impl FnOnce(&Screen) -> T) -> T {
         read(self.parser().screen())
     }
 
-    /// The text of the screen, one line per row without the spaces at its end.
-    /// After the program has left the alternate screen, it is the screen
-    /// before it.
+    /// One line per row without the spaces at its end.
     #[must_use]
     pub fn screen_text(&self) -> String {
         self.with_screen(|screen| {
@@ -352,10 +305,6 @@ impl Terminal {
     }
 
     /// Everything that the program printed so far, as it was printed.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the thread that reads the terminal has panicked.
     #[must_use]
     pub fn output(&self) -> Vec<u8> {
         self.output
@@ -364,7 +313,6 @@ impl Terminal {
             .clone()
     }
 
-    /// The modes of the terminal now.
     #[must_use]
     pub fn modes(&self) -> Modes {
         let parser = self.parser();
@@ -378,13 +326,7 @@ impl Terminal {
         }
     }
 
-    /// Waits until `condition` holds for the screen, and returns what it
-    /// returned.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it has not held after `timeout`. The message shows the
-    /// screen.
+    /// Returns what `condition` returned.
     #[track_caller]
     pub fn wait_for<T>(
         &self,
@@ -397,7 +339,6 @@ impl Terminal {
         })
     }
 
-    /// How much the reader has read, and why it stopped if it has.
     fn reading(&self) -> String {
         let bytes = self
             .output
@@ -411,11 +352,6 @@ impl Terminal {
         }
     }
 
-    /// Waits until the screen shows `text`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it does not within `timeout`.
     #[track_caller]
     pub fn wait_for_text(&self, timeout: Duration, text: &str) {
         self.wait_for(timeout, |screen| {
@@ -423,15 +359,8 @@ impl Terminal {
         });
     }
 
-    /// Presses `esc`, and waits until it has taken `text` from the screen.
-    ///
-    /// If another key is sent too early, the program can read it together with
-    /// the `esc`, as that key with `alt`.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the screen does not show `text` before, or still shows it
-    /// after `timeout`.
+    /// If another key is sent too early, the program can read it together with the `esc`, as that
+    /// key with `alt`.
     #[track_caller]
     pub fn esc_until_gone(&self, timeout: Duration, text: &str) {
         let shown = self.screen_text();
@@ -442,12 +371,7 @@ impl Terminal {
         });
     }
 
-    /// Waits until the program has ended and what it printed is on the
-    /// screen, and returns how it ended.
-    ///
-    /// # Panics
-    ///
-    /// Panics if it has not ended after `timeout`.
+    /// Waits also until what the program printed is on the screen.
     #[track_caller]
     pub fn wait_for_exit(&mut self, timeout: Duration) -> ExitStatus {
         let status = wait_until(timeout, || {
@@ -462,8 +386,7 @@ impl Terminal {
         });
         // Without this, the reader does not get to the end of the output on Linux.
         self.kept_open = None;
-        // Something that the program started can keep the terminal open, and
-        // then its last output may be on the way. It does not hold this up.
+        // Something that the program started can keep the terminal open. It does not hold this up.
         let deadline = Instant::now() + Duration::from_secs(5);
         while !self.read_all.load(Ordering::SeqCst) && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(5));
@@ -472,7 +395,6 @@ impl Terminal {
     }
 }
 
-/// Opens the end of `pty` that the program gets a second time.
 fn open_end_of_program(pty: &Pty) -> File {
     let name = ptsname(pty, Vec::new()).expect("the terminal should have a name");
     File::options()
@@ -492,11 +414,8 @@ impl Drop for Terminal {
     }
 }
 
-/// Saves the settings of the terminal before and after a program runs, so that
-/// a test can tell whether the program put them back.
-///
-/// The settings are what `stty -g` prints. A program that leaves the terminal
-/// in raw mode shows in the difference.
+/// The settings of the terminal before and after a program runs, as `stty -g` prints them. A
+/// program that leaves the terminal in raw mode shows in the difference.
 #[derive(Debug)]
 pub struct SettingsRecord {
     dir: PathBuf,
@@ -505,10 +424,6 @@ pub struct SettingsRecord {
 impl SettingsRecord {
     /// Records into the files `before`, `after` and `status` of `dir`.
     #[must_use]
-    ///
-    /// # Panics
-    ///
-    /// Panics if the directory cannot be created.
     pub fn new(dir: &Path) -> Self {
         std::fs::create_dir_all(dir).expect("the directory should be created");
         Self {
@@ -516,10 +431,8 @@ impl SettingsRecord {
         }
     }
 
-    /// A command that runs `command` between two reads of the settings. It
-    /// has the working directory and the variables of `command`. Run it on a
-    /// [`Terminal`]; the program in it is a child of the wrapper, whose
-    /// process ID is [`Terminal::pid`].
+    /// It has the working directory and the variables of `command`. Run it on a [`Terminal`]; the
+    /// program in it is a child of the wrapper, whose process ID is [`Terminal::pid`].
     #[must_use]
     pub fn wrap(&self, command: &Command) -> Command {
         let script = "dir=$1; shift; stty -g > \"$dir/before\"; \"$@\"; status=$?; \
@@ -542,33 +455,18 @@ impl SettingsRecord {
         wrapper
     }
 
-    /// The settings before the program ran, without the flag that the kernel
-    /// sets on its own when a program leaves raw mode (`PENDIN`).
-    ///
-    /// # Panics
-    ///
-    /// Panics if they were not saved.
+    /// Without the flag that the kernel sets on its own when a program leaves raw mode (`PENDIN`).
     #[must_use]
     pub fn before(&self) -> String {
         without_pending_input(&self.read("before"))
     }
 
-    /// The settings after the program ended, without `PENDIN`. Wait for the
-    /// wrapper to end first.
-    ///
-    /// # Panics
-    ///
-    /// Panics if they were not saved.
+    /// Without `PENDIN`. Wait for the wrapper to end first.
     #[must_use]
     pub fn after(&self) -> String {
         without_pending_input(&self.read("after"))
     }
 
-    /// The exit code of the program.
-    ///
-    /// # Panics
-    ///
-    /// Panics if the program has not ended.
     #[must_use]
     pub fn exit_code(&self) -> i32 {
         self.read("status").parse().expect("the status is a number")
@@ -582,9 +480,8 @@ impl SettingsRecord {
     }
 }
 
-/// `settings` with the `PENDIN` flag of the local modes cleared. The kernel
-/// sets it when a program turns canonical mode back on, so that the input that
-/// is waiting is read again, and it is not a setting that the program chose.
+/// The kernel sets `PENDIN` when a program turns canonical mode back on, so that the input that is
+/// waiting is read again. It is not a setting that the program chose.
 fn without_pending_input(settings: &str) -> String {
     const PENDIN: u64 = 0x2000_0000;
     const LINUX_PENDIN: u64 = 0x4000;

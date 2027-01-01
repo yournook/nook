@@ -1,0 +1,42 @@
+//! This is recorded by `EventStore::reschedule` of nook-core, because it also decides there what
+//! starts to wait or stops waiting.
+
+use serde::{Deserialize, Serialize};
+
+use super::Priority;
+use crate::task::TaskId;
+
+/// The priority and what the task waits for are here as they are from then on, also the one that
+/// stayed the same.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Rescheduled {
+    pub priority: Priority,
+    pub after: Vec<TaskId>,
+    /// Whether the user named the priority, also if it stayed the same. The labels do not change it
+    /// from then on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sets_priority: bool,
+    /// For the run that has not started, if the user named one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent: Option<String>,
+}
+
+#[cfg(any(test, feature = "samples"))]
+pub mod samples {
+    use super::Rescheduled;
+    use crate::event::Event;
+    use crate::protocol::Response;
+    use crate::protocol::samples::sample_recorded;
+    use crate::queue::Priority;
+    use crate::task::TaskId;
+
+    pub fn all() -> Vec<Response> {
+        let rescheduled = Rescheduled {
+            priority: Priority::Urgent,
+            after: vec![TaskId::new(5).unwrap()],
+            sets_priority: true,
+            agent: Some("reviewer".to_owned()),
+        };
+        vec![sample_recorded(33, Event::Rescheduled(rescheduled))]
+    }
+}

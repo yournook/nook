@@ -1,0 +1,21 @@
+[package]
+name = "nook-fakes"
+description = "The program that tests of nook run: fake agents, and what their scripts wait with."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+# No crate of Nook. The fakes do what the real agents do. If they had the code of Nook, they would
+# make its mistakes too, and no test would notice.
+[dependencies]
+rustix = { workspace = true, features = ["process", "stdio", "termios"] }
+serde_json.workspace = true
+sha2.workspace = true
+signal-hook.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true

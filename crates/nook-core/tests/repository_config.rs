@@ -1,29 +1,26 @@
-//! The `nook.toml` of this repository, with which Nook is developed.
-
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nook_core::config::{Config, ConfigFile, Settings};
+use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-/// The commands that only CI runs.
-const ONLY_IN_CI: [&str; 15] = [
-    // Starts a daemon for each case, and would slow down every task.
+const ONLY_IN_CI: [&str; 13] = [
+    // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
-    // The mutation tests, which are too slow for the machine of a developer.
+    "test \"$LINT $E2E $TEST\" = \"success success success\"",
+    // The mutation tests are too slow for the machine of a developer.
     "cargo install \"cargo-mutants@$CARGO_MUTANTS_VERSION\" \"cargo-nextest@$CARGO_NEXTEST_VERSION\" --locked",
-    "mkdir mutants-list && scripts/mutants.sh 'HEAD^1' --list > mutants-list/mutants.txt",
-    "bash scripts/mutants-ci.sh earlier before",
-    "bash scripts/mutants-ci.sh keep mutants-list before",
-    "bash scripts/mutants-ci.sh shards mutants-list/to-try.txt >> \"$GITHUB_OUTPUT\"",
-    "scripts/mutants.sh 'HEAD^1' --only-unchanged",
-    "bash scripts/mutants-ci.sh try 'HEAD^1' \"$RUNNER_TEMP/mutants-list\" \"$SHARD\"",
-    "bash scripts/mutants-ci.sh caught-by mutants.out > mutants.out/caught-by.txt",
-    "bash scripts/mutants-ci.sh report results \"$LISTED\" \"$UNCHANGED\" \"$TRIED\" | tee \"$GITHUB_STEP_SUMMARY\"",
+    "scripts/mutants.py build 'HEAD^1'",
+    "scripts/mutants.py reach \"$PART/6\"",
+    "scripts/mutants.py try \"$PART\"",
+    "scripts/mutants.py report | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
     // Needs the oldest supported toolchain.
     "cargo check --workspace --all-targets --locked",
+    // Writes to GitHub.
+    "bash scripts/nightly-failure.sh \"$GITHUB_RUN_ID\"",
     // Replaces the Git of the machine.
     "bash scripts/oldest-git.sh 2.43",
     WITH_THE_OLDEST_GIT,
@@ -31,7 +28,7 @@ const ONLY_IN_CI: [&str; 15] = [
     "bash formal/ci.sh \"$BASE\"",
 ];
 
-/// The tests that run with the oldest Git that Nook supports.
+/// Runs with the oldest Git that Nook supports.
 const WITH_THE_OLDEST_GIT: &str = "cargo test -p nook-cli -p nook-core -p nook-presets --locked";
 
 fn root() -> PathBuf {
@@ -41,7 +38,7 @@ fn root() -> PathBuf {
 fn config() -> Config {
     let text = fs::read_to_string(root().join("nook.toml")).expect("there is a nook.toml");
     let settings = Settings::parse(ConfigFile::Project, &text).expect("the nook.toml is valid");
-    Config::merge(Settings::default(), settings)
+    config::merge(Settings::default(), settings)
 }
 
 #[test]
@@ -95,6 +92,12 @@ fn the_gates_are_the_commands_of_ci() {
                 .trim_start_matches("- ")
                 .strip_prefix("run: ")
         })
+        // CI runs the parts of a gate at the same time.
+        .map(|command| {
+            command
+                .split_once(" --partition ")
+                .map_or(command, |it| it.0)
+        })
         .collect();
     let config = config();
     let mut expected: Vec<&str> = config
@@ -104,13 +107,11 @@ fn the_gates_are_the_commands_of_ci() {
         .chain(ONLY_IN_CI)
         .collect();
     in_ci.sort_unstable();
-    // The jobs for Linux and macOS run the same commands.
     in_ci.dedup();
     expected.sort_unstable();
     assert_eq!(in_ci, expected);
 }
 
-/// Otherwise nobody would find out that a crate does not work with it.
 #[test]
 fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
     fn starts_git(dir: &Path) -> bool {
@@ -121,7 +122,6 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
                 return starts_git(&path);
             }
             let text = fs::read_to_string(&path).unwrap_or_default();
-            // The word alone is also in texts, such as those that nook-shell takes apart.
             ["Command::new(\"git\")", "TestRepo::init("]
                 .iter()
                 .any(|start| text.contains(start))
@@ -135,8 +135,7 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
             .file_name()
             .expect("it has a name")
             .to_string_lossy();
-        // They only help other tests, or try what a system does.
-        let is_part_of_nook = name != "nook-test-support" && name != "nook-platform-experiments";
+        let is_part_of_nook = name != "nook-test-support";
         let tests = package.join("tests");
         let in_tests = tests.is_dir() && starts_git(&tests);
         if is_part_of_nook && (in_tests || starts_git(&package.join("src"))) {
@@ -150,31 +149,39 @@ fn every_crate_that_starts_git_is_tested_with_the_oldest_one() {
     assert_eq!(tested, names);
 }
 
-/// Otherwise nobody would find out that no test notices wrong code in there.
+/// No test would notice wrong code in what they leave out.
 #[test]
-fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
+fn the_mutation_tests_leave_out_only_what_is_decided() {
     let read = |path: &Path| fs::read_to_string(root().join(path)).expect("the file exists");
-    let script = read(Path::new("scripts/mutants.sh"));
-    let words: Vec<_> = script.split_whitespace().collect();
-    let left_out = words.windows(2).filter(|pair| pair[0] == "--exclude");
-    let left_out: Vec<_> = left_out.map(|pair| Path::new(pair[1])).collect();
-    assert_ne!(left_out.len(), 0, "the script leaves out nothing");
-    assert!(!script.contains("--exclude="), "{script}");
-    // A test notices each of these. But it then kills every process of the user, and the run too.
-    let patterns = script.lines().map(str::trim);
-    let patterns: Vec<_> = patterns
-        .filter(|line| line.contains("--exclude-re"))
-        .collect();
-    assert_eq!(
-        patterns,
-        [
-            r"--exclude-re 'replace ProcessGroup::(has|reaches) -> bool with true' \",
-            r"--exclude-re 'replace == with != in ProcessGroup::(has|reaches)' \",
-        ]
-    );
-    for file in left_out {
+    let script = read(Path::new("scripts/mutants.py"));
+    let list = |name: &str| -> Vec<&str> {
+        let (_, list) = script
+            .split_once(&format!("\n{name} = [\n"))
+            .expect("the list is there");
+        let (list, _) = list.split_once("\n]").expect("the list ends");
+        let paths = list.lines().map(|line| line.trim().trim_end_matches(','));
+        paths.map(|path| path.trim_matches('"')).collect()
+    };
+    for path in list("SHOWN") {
+        let name = path.trim_end_matches("/**");
+        assert!(root().join(name).exists(), "{path}");
+        assert!(!name.ends_with("/src"), "{path} is too wide");
+        let decides = [
+            "nook-client",
+            "nook-shell",
+            "nook-agent",
+            "nook-test-reader",
+            "scheduler",
+            "store",
+            "judgment",
+            "transition",
+        ];
+        assert!(!decides.iter().any(|word| name.contains(word)), "{path}");
+    }
+    for file in list("ONLY_MACOS") {
+        let file = Path::new(file);
         assert!(root().join(file).is_file(), "{}", file.display());
-        // `left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
+        // `system/left/macos.rs` is a module of `left.rs`, and `src/locked.rs` one of `src/lib.rs`.
         let parent = file.parent().expect("it is in a directory");
         let name = file.file_stem().expect("it has a name").display();
         let declared = format!("#[cfg(not(target_os = \"linux\"))]\nmod {name};\n");
@@ -186,6 +193,13 @@ fn the_mutation_tests_leave_out_only_what_cannot_be_tried() {
         let module = read(&module);
         assert!(module.contains(&declared), "{}", file.display());
     }
+    // A build script compiles this program, so Cargo does not tell the script about it.
+    let waiter = "crates/nook-test-support/waiter.rs";
+    let code = read(Path::new(waiter));
+    let file = { code.split("#[path = \"../").nth(1) }.and_then(|rest| rest.split('"').next());
+    let file = file.expect("it takes in a file of another package");
+    let known = format!("\"crates/{file}\": \"{waiter}\"");
+    assert!(script.contains(&known), "{known}");
 }
 
 #[test]
@@ -231,7 +245,6 @@ fn the_licenses_are_collected_for_the_targets_of_the_release() {
     assert_eq!(targets, built);
 }
 
-/// Otherwise only the workflow of a release would find it.
 #[test]
 fn the_licenses_name_every_crate_with_c_code() {
     let read = |path: &str| fs::read_to_string(root().join(path)).expect("the file exists");
@@ -258,8 +271,7 @@ fn the_licenses_name_every_crate_with_c_code() {
     }
 }
 
-/// A file that `tests/all/main.rs` does not name is not compiled, and its tests
-/// never run.
+/// A file that `tests/all/main.rs` does not name is not compiled.
 #[test]
 fn every_test_file_belongs_to_a_test_binary() {
     for name in ["nook-cli", "nook-core"] {
@@ -277,5 +289,172 @@ fn every_test_file_belongs_to_a_test_binary() {
                 );
             }
         }
+    }
+}
+
+/// The clients of the daemon and what they share with it, and what none of them may depend on, also
+/// not in their tests. With it, a change to the daemon would rebuild them, and a client could read
+/// the files of the daemon, which can be on another machine.
+const WITHOUT_THE_DAEMON: ([&str; 3], [&str; 3]) = (
+    ["nook-protocol", "nook-client", "nook-tui"],
+    ["nook-core", "rusqlite", "tokio"],
+);
+
+/// Nothing in `nook-protocol` reaches files, processes, or the system.
+const REACHES_THE_SYSTEM: [&str; 4] = ["nix", "pty-process", "rustix", "tempfile"];
+
+/// Each package with what it depends on. A lock file does not tell what is only for tests.
+fn dependencies_in(lock: &str) -> BTreeMap<String, Vec<String>> {
+    let lock: toml::Table = lock.parse().expect("it is TOML");
+    let packages = lock["package"].as_array().expect("there are packages");
+    let mut all: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for package in packages {
+        let name = package["name"].as_str().expect("it has a name");
+        let on = package.get("dependencies").and_then(toml::Value::as_array);
+        let on = on.into_iter().flatten().filter_map(toml::Value::as_str);
+        // With several versions of a package, its version follows the name.
+        let on = on.filter_map(|on| on.split(' ').next()).map(str::to_owned);
+        all.entry(name.to_owned()).or_default().extend(on);
+    }
+    all
+}
+
+fn way_to(all: &BTreeMap<String, Vec<String>>, from: &str, to: &[&str]) -> Option<Vec<String>> {
+    let mut ways = vec![vec![from.to_owned()]];
+    let mut seen = BTreeSet::new();
+    while let Some(way) = ways.pop() {
+        let last = way.last().expect("a way has a beginning");
+        if way.len() > 1 && to.contains(&last.as_str()) {
+            return Some(way);
+        }
+        if seen.insert(last.clone()) {
+            let on = all.get(last).unwrap_or_else(|| panic!("no package {last}"));
+            ways.extend(
+                on.iter()
+                    .map(|on| [way.as_slice(), std::slice::from_ref(on)].concat()),
+            );
+        }
+    }
+    None
+}
+
+#[test]
+fn no_client_depends_on_the_daemon() {
+    let lock = fs::read_to_string(root().join("Cargo.lock")).expect("the file exists");
+    let mut all = dependencies_in(&lock);
+    let for_tests = all.get_mut("nook-test-support").expect("it is there");
+    for_tests.retain(|on| on != "pty-process");
+    let (clients, forbidden) = WITHOUT_THE_DAEMON;
+    for client in clients {
+        assert_eq!(way_to(&all, client, &forbidden), None);
+    }
+    // `scripts/test-with-unwritable-home.sh` leaves out the unit tests of nook-core for a change of
+    // these alone.
+    let of_the_core = ["nook-cli", "nook-client", "nook-tui"];
+    assert_eq!(way_to(&all, "nook-core", &of_the_core), None);
+    let own = &all["nook-protocol"];
+    for name in REACHES_THE_SYSTEM {
+        assert!(!own.iter().any(|on| on == name), "nook-protocol has {name}");
+    }
+    for name in forbidden.iter().chain(&REACHES_THE_SYSTEM) {
+        assert!(way_to(&all, "nook-cli", &[name]).is_some(), "{name}");
+    }
+}
+
+#[test]
+fn a_way_to_the_daemon_is_found_through_other_packages() {
+    let lock = r#"
+        [[package]]
+        name = "client"
+        dependencies = ["helper 0.2.0", "serde"]
+
+        [[package]]
+        name = "helper"
+        dependencies = ["client", "core"]
+
+        [[package]]
+        name = "serde"
+
+        [[package]]
+        name = "core"
+        dependencies = ["serde"]
+    "#;
+    let all = dependencies_in(lock);
+    let way = way_to(&all, "client", &["core"]).expect("there is one");
+    assert_eq!(way, ["client", "helper", "core"]);
+    assert_eq!(way_to(&all, "core", &["client", "core"]), None);
+}
+
+/// The parts of `std` and the methods with which `code` could reach files, processes, or another
+/// machine, or wait.
+fn reached_in(code: &str) -> Vec<&'static str> {
+    let parts = ["fs", "process", "net", "thread", "os", "Instant"];
+    let methods = [
+        ".exists(",
+        ".try_exists(",
+        ".is_file(",
+        ".is_dir(",
+        ".metadata(",
+        ".symlink_metadata(",
+        ".canonicalize(",
+        ".read_dir(",
+        ".read_link(",
+        "SystemTime::now(",
+    ];
+    let lines = code
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"));
+    let code = lines.collect::<Vec<_>>().join("\n");
+    let after_std = code.split("std::").skip(1);
+    let paths = after_std.map(|rest| rest.split([';', '(']).next().unwrap_or(rest));
+    let is_in_a_word = |char: char| char.is_alphanumeric() || char == '_';
+    let words: BTreeSet<_> = paths
+        .flat_map(|path| path.split(|char| !is_in_a_word(char)))
+        .collect();
+    let parts = parts.into_iter().filter(|part| words.contains(part));
+    let methods = methods.into_iter().filter(|call| code.contains(call));
+    parts.chain(methods).collect()
+}
+
+#[test]
+fn nothing_in_nook_protocol_reaches_a_file_or_a_process() {
+    let mut directories = vec![root().join("crates/nook-protocol/src")];
+    let (mut read, mut found) = (0, Vec::new());
+    while let Some(directory) = directories.pop() {
+        for entry in fs::read_dir(directory).expect("the directory is there") {
+            let path = entry.expect("the entry is readable").path();
+            if path.is_dir() {
+                directories.push(path);
+            } else if path.file_name().is_some_and(|name| name != "tests.rs") {
+                let code = fs::read_to_string(&path).expect("the file is text");
+                read += 1;
+                let reached = reached_in(&code).into_iter();
+                found.extend(reached.map(|what| format!("{}: {what}", path.display())));
+            }
+        }
+    }
+    assert!(read > 100, "only {read} files were read");
+    assert!(
+        found.is_empty(),
+        "this belongs in nook-core, or in the client that needs it:\n{}",
+        found.join("\n")
+    );
+}
+
+#[test]
+fn a_way_to_a_file_or_a_process_is_found_however_it_is_written() {
+    for (code, reached) in [
+        ("use std::fs;", vec!["fs"]),
+        (
+            "use std::{\n    fmt,\n    process::Command,\n};",
+            vec!["process"],
+        ),
+        ("fn f() { std::thread::sleep(PAUSE) }", vec!["thread"]),
+        ("use std::time::{Duration, Instant};", vec!["Instant"]),
+        ("fn f() { path.metadata().is_ok() }", vec![".metadata("]),
+        ("/// As `std::fs` does.\nuse std::time::Duration;", vec![]),
+        ("use std::fmt;\nstruct A { fs: B, process: C }", vec![]),
+    ] {
+        assert_eq!(reached_in(code), reached, "{code}");
     }
 }

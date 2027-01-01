@@ -1,6 +1,3 @@
-//! The options with a value in the arguments of an agent.
-
-/// An option that has a value.
 pub(crate) struct WithValue {
     /// Its value can follow it in the same word, as in `-cvalue`.
     pub(crate) short: Option<&'static str>,
@@ -8,8 +5,7 @@ pub(crate) struct WithValue {
 }
 
 impl WithValue {
-    /// The value of this option, if `arg` is that. It can be the next word of `rest`, which is taken
-    /// then.
+    /// It can be the next word of `rest`, which is taken then.
     pub(crate) fn value(
         &self,
         arg: &str,
@@ -25,7 +21,7 @@ impl WithValue {
     }
 }
 
-/// Takes `option` out of `args`, and returns its values. What comes after `--` is no option.
+/// What comes after `--` is no option.
 pub(crate) fn take(args: &mut Vec<String>, option: &WithValue) -> Result<Vec<String>, String> {
     let (mut values, mut others) = (Vec::new(), Vec::new());
     let mut rest = std::mem::take(args).into_iter();
@@ -44,7 +40,6 @@ pub(crate) fn take(args: &mut Vec<String>, option: &WithValue) -> Result<Vec<Str
     Ok(values)
 }
 
-/// The value in `arg`, if it is `option` with its value in one word.
 fn joined<'a>(arg: &'a str, option: &WithValue) -> Option<&'a str> {
     let long = arg.strip_prefix(option.long);
     long.and_then(|rest| rest.strip_prefix('=')).or_else(|| {

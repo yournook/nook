@@ -1186,7 +1186,8 @@ fn a_screen_reads_the_steps_of_an_update() {
 fn a_second_update_at_the_same_time_keeps_the_version_to_go_back_to() {
     let machine = Machine::new();
     machine.publish_new();
-    machine.before_curl("touch \"$HOME/asked\"; while [ ! -e \"$HOME/go\" ]; do sleep 0.05; done");
+    let waits = wait_until_exists("\"$HOME/go\"");
+    machine.before_curl(&format!("touch \"$HOME/asked\"; {waits}"));
     let update = || {
         let mut nook = machine.command(machine.installed());
         nook.args(["self", "update"]).stdout(Stdio::piped());

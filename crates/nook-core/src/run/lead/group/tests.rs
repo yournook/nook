@@ -1,5 +1,5 @@
-use std::fs;
-use std::os::unix::fs::symlink;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 
 use nook_test_support::TempHome;
 
@@ -114,5 +114,34 @@ fn what_is_no_file_of_nook_is_named_and_stays() {
                 fs::remove_dir_all(&dir).unwrap();
             }
         }
+    }
+}
+
+#[test]
+fn a_file_in_place_of_the_directory_stays() {
+    let home = TempHome::new();
+    let dir = home.path().join("shop");
+    fs::write(&dir, "of somebody").unwrap();
+
+    clear(&dir).unwrap();
+
+    assert_eq!(fs::read_to_string(&dir).unwrap(), "of somebody");
+}
+
+#[test]
+fn what_cannot_be_looked_at_or_deleted_does_not_count_as_cleared() {
+    let home = TempHome::new();
+    let groups = home.path().join("groups");
+    let dir = groups.join("shop");
+    tell(&dir, "first").unwrap();
+    // The second mode only keeps `dir` itself from being deleted.
+    for mode in [0o000, 0o500] {
+        fs::set_permissions(&groups, Permissions::from_mode(mode)).unwrap();
+        let cleared = clear(&dir);
+        fs::set_permissions(&groups, Permissions::from_mode(0o700)).unwrap();
+
+        let refused = describe(&cleared.unwrap_err());
+        assert!(refused.contains("could not delete"), "{mode:o}: {refused}");
+        assert!(dir.exists(), "{mode:o}");
     }
 }

@@ -1,6 +1,6 @@
 //! The conversation of a lead stays, and the next talk goes on in it.
 
-use std::{fs, io};
+use std::fs;
 
 use nook_protocol::event::ProcessGroupStarted;
 use nook_protocol::lead::LeadOf;
@@ -45,9 +45,9 @@ fn of_groups(nook: &NookDir) -> Vec<LeadOf> {
     let dir = nook.group_leads();
     let entries = match fs::read_dir(&dir) {
         Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Vec::new(),
+        // Most often, no group has had a lead yet.
         Err(error) => {
-            tracing::error!(%error, "could not look after the leads in {}", dir.display());
+            tracing::debug!(%error, "there are no leads to look after in {}", dir.display());
             return Vec::new();
         }
     };

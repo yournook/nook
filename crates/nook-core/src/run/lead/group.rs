@@ -123,10 +123,6 @@ pub(crate) fn tell(dir: &Path, about: &str) -> Result<(), Error> {
 
 /// What the lead has made in `dir` stays, and `dir` with it. Of a link, only the link goes.
 pub(crate) fn clear(dir: &Path) -> Result<(), Error> {
-    let gone = |done: io::Result<()>| match done {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        done => done,
-    };
     let clear = || {
         match at(dir)? {
             Some(found) if found.is_symlink() => return fs::remove_file(dir),
@@ -135,10 +131,10 @@ pub(crate) fn clear(dir: &Path) -> Result<(), Error> {
         }
         for file in FILES.map(|name| dir.join(name)) {
             if at(&file)?.is_some_and(|found| !found.is_dir()) {
-                gone(fs::remove_file(file))?;
+                fs::remove_file(file)?;
             }
         }
-        match gone(fs::remove_dir(dir)) {
+        match fs::remove_dir(dir) {
             Err(error) if error.kind() == io::ErrorKind::DirectoryNotEmpty => Ok(()),
             done => done,
         }

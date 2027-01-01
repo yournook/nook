@@ -211,6 +211,10 @@ fn a_person_talks_with_the_lead_of_a_group_from_anywhere_and_it_works_in_each_pr
     let cleared = fixture.nook_in(anywhere, &clear, 0);
     let says = "ended the conversation with the lead of My shop; the next one is new\n";
     assert_eq!(String::from_utf8_lossy(&cleared.stdout), says);
+    // The next one starts with what the group has now, whatever the other group has.
+    let screen = leaves(talk("is new"));
+    assert!(screen.contains("which goes on"), "{screen}");
+    assert!(!screen.contains("it was started with"), "{screen}");
     let refused = fixture.refused(&["lead", "clear", "--group", "shop"]);
     assert!(refused.contains("there is no group \"shop\""), "{refused}");
 }

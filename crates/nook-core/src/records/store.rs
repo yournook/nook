@@ -39,7 +39,7 @@ use tokio::sync::watch;
 
 use self::connection::{SharedConnection, alone};
 use self::convert::{STEPS, Step};
-pub use self::readable::{Copy, copies, ensure_readable};
+pub use self::readable::{Newer, ensure_readable, is_too_new, newer};
 use crate::Error;
 use crate::records::hold::{self, Hold, Limits};
 use crate::records::pull_request::PullRequestStatus;
@@ -940,8 +940,8 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
             start_again(path)
         ))),
         _ => Err(Error::other(format!(
-            "the database {database} has schema version {version}, but this nook supports up to \
-             {VERSION}; upgrade nook"
+            "the database {database} {}{VERSION}; upgrade nook",
+            readable::too_new(version)
         ))),
     }
 }

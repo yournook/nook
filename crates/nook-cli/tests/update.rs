@@ -739,26 +739,92 @@ fn going_back_is_refused_if_the_older_version_cannot_read_the_database() {
     machine.assert_refused("rollback", &format!("has schema version {changed}"));
 
     version(-1);
-    let copy = machine
-        .home
-        .nook_dir()
-        .join("projects/app/nook-before-update.db");
-    fs::write(&copy, "as it was").expect("the copy should be written");
-    let kept = fs::read(machine.kept()).expect("it is there");
-    let too_old = "#!/bin/sh\n[ \"$1\" = --version ] || { echo 'Error: too new' >&2; exit 1; }\n";
-    fs::write(machine.kept(), format!("{too_old}echo nook {OLD}\n")).expect("it is written");
-    let says = format!(
-        "too new\n\nnook copied each database before it converted it:\n  {}, made at ",
-        copy.display()
-    );
-    machine.assert_refused("rollback", &says);
-    machine.assert_refused(
-        "rollback",
-        "you lose every task and every change since then",
-    );
-
-    fs::write(machine.kept(), kept).expect("it is written");
     succeeded(&machine.nook(&["self", "rollback"]));
+    assert_eq!(machine.version(), format!("nook {OLD}\n"));
+}
+
+/// An older nook that refuses a database that has the version of this one.
+#[test]
+fn a_person_can_go_back_to_what_was_there_before_the_update() {
+    let machine = Machine::new();
+    let nook = NookDir::new(machine.home.nook_dir());
+    let [app, web] = ["app", "web"].map(|name| {
+        let repo = TestRepo::init(machine.path(name));
+        machine.home.register_project(name, repo.path());
+        let project: ProjectName = name.parse().expect("the name is valid");
+        drop(EventStore::create(&nook, &project).expect("the store should open"));
+        nook.project_dir(&project)
+    });
+    fs::write(app.join("nook-before-update.db"), "as it was").expect("it should be written");
+    let database = Connection::open(web.join("nook.db")).expect("the database should open");
+    let version: i64 = database
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .expect("the version should be read");
+    let said_after = |error: &str| {
+        let refuse = format!("echo \"Error: nook.db {error}\" >&2; exit 1");
+        let kept =
+            format!("#!/bin/sh\n[ \"$1\" != --version ] || exec echo nook {OLD}\n{refuse}\n");
+        machine.place_text(&kept, &machine.kept());
+        let said = stderr_of(&machine.nook(&["self", "rollback"]));
+        let (_, more) = said.split_once(error).expect("it says why");
+        more.to_owned()
+    };
+
+    assert_eq!(said_after("is damaged"), "\n");
+
+    let more = said_after(&format!(
+        "has schema version {version}, but this nook supports up to 1; upgrade nook"
+    ));
+    let (_, copied) = more.split_once("(copied at ").expect("it says when");
+    let (time, _) = copied.split_once(')').expect("the time ends");
+    let files = "move away `nook.db`, and `nook.db-wal` and `nook.db-shm` if they are there";
+    let says = format!(
+        "
+
+You can still go back, but you lose every task and every change since the update:
+
+  1. Run `nook daemon stop`. It ends every task that is active.
+  2. In each of these directories, {files}. Then rename `nook-before-update.db`, the copy from \
+         before the update, to `nook.db`.
+     {} (copied at {time})
+  3. In each of these directories, {files}. There is no copy, because the database was made after \
+         the update, or the copy was deleted. nook {OLD} then knows no task of the project.
+     {}
+  4. Run `nook self rollback` again. Run no other nook command before that, because it would start \
+         the newer daemon, which changes the databases again.
+",
+        app.display(),
+        web.display()
+    );
+    assert_eq!(more, says);
+}
+
+/// 0.1.0 would use `~/.nook`, and show another board.
+#[test]
+fn going_back_to_a_version_that_looks_for_the_data_elsewhere_is_refused() {
+    let machine = Machine::new();
+    machine.keep_an_old_one();
+    let other = machine.path("other");
+    fs::create_dir(&other).expect("the directory should be created");
+    let kept = NookDir::new(other.clone()).replaced_program();
+    fs::copy(machine.kept(), kept).expect("the program should be copied");
+    let rollback = |data_dir: &Path| {
+        let mut nook = machine.command(machine.installed());
+        nook.args(["self", "rollback"])
+            .env("NOOK_DATA_DIR", data_dir);
+        nook.output().expect("nook should run")
+    };
+
+    let refused = rollback(&other);
+
+    let says = format!(
+        "because nook {OLD} does not know NOOK_DATA_DIR. It would use the `.nook` in your home \
+         directory, and not {}.",
+        other.display()
+    );
+    assert!(stderr_of(&refused).contains(&says), "{refused:?}");
+    assert_eq!(machine.version(), SAYS);
+    succeeded(&rollback(&machine.home.nook_dir()));
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
 }
 

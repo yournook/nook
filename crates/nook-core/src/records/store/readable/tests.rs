@@ -4,7 +4,7 @@ use std::os::unix::fs::symlink;
 use nook_test_support::{TempHome, TestRepo};
 use rusqlite::Connection;
 
-use super::{copies, ensure_readable, ensure_readable_with};
+use super::{ensure_readable, ensure_readable_with, is_too_new, newer};
 use crate::records::store::convert::tests::{MADE_UP, write_older};
 use crate::records::store::{EventStore, Stores, VERSION, convert};
 use crate::repository::project::ProjectName;
@@ -76,23 +76,38 @@ fn a_database_that_the_daemon_will_convert_is_readable_and_has_a_copy_afterwards
 
     ensure_readable(&nook).unwrap_err();
     assert!(content() == before, "a database has changed");
-    assert_eq!(copies(&nook).unwrap(), []);
+    assert_eq!(newer(&nook).unwrap(), []);
 
     for name in ["app", "web"] {
         let project = name.parse().unwrap();
-        drop(
-            Stores::with_steps(nook.clone(), MADE_UP)
-                .open(&project)
-                .unwrap(),
-        );
+        let stores = Stores::with_steps(nook.clone(), MADE_UP);
+        drop(stores.open(&project).unwrap());
     }
+    let [app, web] = databases.each_ref().map(|path| path.parent().unwrap());
+    let found = || -> Vec<_> {
+        let newer = newer(&nook).unwrap().into_iter();
+        newer.map(|one| (one.dir, one.copied.is_some())).collect()
+    };
+    assert_eq!(found(), [(app.to_owned(), true), (web.to_owned(), true)]);
+
+    fs::remove_file(convert::copy_of(&databases[0])).unwrap();
     // As if an earlier nook had converted this one.
     let conn = Connection::open(&databases[1]).unwrap();
-    conn.pragma_update(None, "user_version", VERSION - 1)
-        .unwrap();
+    let earlier = VERSION - 1;
+    conn.pragma_update(None, "user_version", earlier).unwrap();
+    assert_eq!(found(), [(app.to_owned(), false)]);
+}
 
-    let copies = copies(&nook).unwrap();
-
-    let paths: Vec<_> = copies.iter().map(|copy| copy.path.as_path()).collect();
-    assert_eq!(paths, [convert::copy_of(&databases[0])]);
+/// Who goes back to nook 0.1.0 is told how by what that says, so its words never change.
+#[test]
+fn a_refusal_because_of_the_own_version_is_known_by_its_words() {
+    let of_0_1_0 = |version| {
+        format!(
+            "the database /x/nook.db has schema version {version}, but this nook supports up to \
+             60; upgrade nook"
+        )
+    };
+    assert!(is_too_new(&of_0_1_0(VERSION)));
+    assert!(!is_too_new(&of_0_1_0(VERSION + 1)));
+    assert!(!is_too_new("the database /x/nook.db was not made by nook"));
 }

@@ -42,7 +42,7 @@ Your tasks stay. If the new version needs another database, the daemon [converts
 nook self rollback
 ```
 
-nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has [converted a database](terminal-ui/projects.md) so that the older one can't read it, the command changes nothing. It then names the copy that nook made of each database before it converted it, and says how to go back to these. You lose every task and every change since then.
+nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has [converted a database](terminal-ui/projects.md) so that the older one can't read it, the command changes nothing. It then lists the steps with which you can still go back: to the copy that nook made of each database before it converted it. You lose every task and every change since the update, and every task of a project that you added after it.
 
 ### Learn about a new version
 
@@ -71,19 +71,6 @@ With an older Git, `nook init` changes nothing, and `nook run`, `nook task retry
 nook checks two versions: the Git that the daemon found when it started, and the one that the tasks find. Tasks use the `PATH` of your login shell, which can differ from the one in your terminal, or the `PATH` under `[env]` in a `nook.toml`. The message tells you which of the two is too old. If there is a newer Git in another directory, run `nook daemon stop` once no task is active. The next command starts the daemon again.
 
 The macOS program is not notarized by Apple. That makes no difference if you install it with the script. If you download the archive in a browser instead, macOS refuses to open the program.
-
-## Keep the data somewhere else
-
-nook keeps everything in `~/.nook`. To use another directory, set `NOOK_DATA_DIR` to its absolute path, in the profile of your login shell, so that every `nook` finds the same one:
-
-```sh
-export NOOK_DATA_DIR="$HOME/work/nook"
-```
-
-- **Wherever these pages say `~/.nook`,** that directory is meant then, including for `nook.toml` and `ui.toml`. nook doesn't move what is in `~/.nook` already.
-- **Choose a short path.** The daemon has its socket there, and the path of a socket is limited to about 100 bytes.
-- **Each directory has a daemon of its own,** with its own projects and tasks. The agents that a daemon starts get the variable too, so the commands of nook that they run reach that daemon. A `nook.toml` can't set it.
-- **With `nook --host`,** the variable counts only on your machine. On the other one, its own environment decides.
 
 ## Remove it
 

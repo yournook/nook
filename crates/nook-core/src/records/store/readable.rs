@@ -6,7 +6,7 @@ use rusqlite::{Connection, OpenFlags};
 
 use super::connection::alone;
 use super::convert::{self, STEPS, Step};
-use super::{InDatabase as _, has_schema};
+use super::{InDatabase as _, VERSION, has_schema};
 use crate::Error;
 use crate::repository::project::Registry;
 use crate::system::paths::{NookDir, has_database, is_there};
@@ -28,31 +28,51 @@ fn ensure_readable_with(nook: &NookDir, steps: &[Step]) -> Result<(), Error> {
     Ok(())
 }
 
-/// The database of a project from before it was converted.
+/// A database that has the own version, which an older nook may not read.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Copy {
-    pub path: PathBuf,
-    /// When it was converted.
-    pub from: SystemTime,
+pub struct Newer {
+    /// The directory of the project, which has the database.
+    pub dir: PathBuf,
+    /// When the copy from before the conversion was made. `None` if there is no copy: the database
+    /// may be newer than the update, or somebody deleted the copy.
+    pub copied: Option<SystemTime>,
 }
 
-/// Leaves out those of the databases that an earlier nook has converted, and that this one has not
-/// changed since: going back to them would lose more than it has to.
-pub fn copies(nook: &NookDir) -> Result<Vec<Copy>, Error> {
-    let mut copies = Vec::new();
+/// Leaves out a database that this nook has not converted yet, also if it has a copy from an earlier
+/// update: who goes back to that loses more than necessary.
+pub fn newer(nook: &NookDir) -> Result<Vec<Newer>, Error> {
+    let mut newer = Vec::new();
     for database in databases(nook)? {
-        let path = convert::copy_of(&database);
-        let is_own = || look(&database, |conn| has_schema(conn, &database));
-        if is_there(&path)? && is_own().is_ok() {
-            let from = fs::metadata(&path).and_then(|file| file.modified());
-            let from = from.map_err(|source| Error::EventStore {
-                what: format!("could not read {}", path.display()),
-                source: source.into(),
-            })?;
-            copies.push(Copy { path, from });
+        if look(&database, |conn| has_schema(conn, &database)).is_err() {
+            continue;
         }
+        let copy = convert::copy_of(&database);
+        let copied = if is_there(&copy)? {
+            let made = fs::metadata(&copy).and_then(|file| file.modified());
+            Some(made.map_err(|source| Error::EventStore {
+                what: format!("could not read {}", copy.display()),
+                source: source.into(),
+            })?)
+        } else {
+            None
+        };
+        newer.push(Newer {
+            dir: database.parent().unwrap_or(&database).to_owned(),
+            copied,
+        });
     }
-    Ok(copies)
+    Ok(newer)
+}
+
+/// Whether an older nook refused a database with `error` because it has the own version, and not
+/// because it is damaged, for example. Every release since 0.1.0 says it with these words.
+#[must_use]
+pub fn is_too_new(error: &str) -> bool {
+    error.contains(&too_new(VERSION))
+}
+
+pub(super) fn too_new(version: u32) -> String {
+    format!("has schema version {version}, but this nook supports up to ")
 }
 
 fn databases(nook: &NookDir) -> Result<Vec<PathBuf>, Error> {

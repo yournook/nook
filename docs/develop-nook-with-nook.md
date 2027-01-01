@@ -108,6 +108,9 @@ target/debug/nook daemon start
 target/debug/nook daemon stop
 ```
 
+- **Set the variable for one command or one shell,** and never in the profile of your login shell. Every build takes the directory that it names as meant, so each one would open the same tasks. Your installed nook would use it too.
+- **The path must be absolute and short.** The daemon has its socket there, and the path of a socket is limited to about 100 bytes. A `nook.toml` can't set the variable.
+- **With `nook --host`,** it counts only on your machine. On the other one, its own environment decides.
 - **The agents keep your logins,** which they would not with another `HOME`. With another `HOME`, you don't need the variable, because its `.nook` is another one. The tests and the scripts do that.
 - **The agents of this daemon get the variable too.** So don't set it to your `~/.nook` while you work on nook: that says that you mean it, and then every build that an agent starts opens your own tasks.
 - **Stop the daemon before you start another build in the same directory.** Between two releases, the database and the protocol can change [without a new version](releases.md#raise-the-versions-of-the-formats), so an old daemon would not notice that it is out of date, and a build may not read the tasks of an earlier one. If it says so, delete the directory.

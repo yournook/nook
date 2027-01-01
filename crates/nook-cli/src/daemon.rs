@@ -139,7 +139,6 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     let nook = data_dir::own()?;
     paths::create(&nook).with_context(|| format!("could not create {}", nook.root().display()))?;
     logging::init(LogSink::File(nook.daemon_log()))?;
-    tracing::info!(version = crate::SAYS_VERSION, "nook starts a daemon");
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -147,6 +146,9 @@ fn run_daemon(new_session: bool) -> anyhow::Result<()> {
     let result = runtime.block_on(async {
         let room = std::env::var_os(ROOM_FILE).map(Into::into);
         let mut daemon = Daemon::start(&nook).await?.wait_for_room(room);
+        // Not before, because each command that waits for the daemon to start may run this, and only
+        // one of them gets the lock.
+        tracing::info!(version = crate::SAYS_VERSION, "this is the daemon");
         if let Some(interval) = follow_interval {
             daemon = daemon.follow_every(interval);
         }

@@ -1,5 +1,5 @@
 //! Where nook has its data, and that a build for developers, as in every test, leaves the
-//! installed nook alone. The rules are in `paths/data_dir.rs` of `nook-protocol`.
+//! installed nook alone. The rules are in `data_dir.rs` of `nook-client`.
 
 mod common;
 

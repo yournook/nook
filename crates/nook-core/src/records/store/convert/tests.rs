@@ -35,14 +35,17 @@ fn write(database: &Path, sql: &str) {
     conn.execute_batch(&format!("{wal} {sql}")).unwrap();
 }
 
-/// As the steps in [`MADE_UP`] expect it.
+/// As the steps in [`MADE_UP`] expect it, which end at the own version: that of the release after the
+/// real steps, without what the ones made up do.
 pub(in crate::records::store) fn write_older(database: &Path) {
+    write(database, RELEASE);
+    convert(database, STEPS).unwrap();
+    let _ = fs::remove_file(copy_of(database));
     let version = VERSION as usize - MADE_UP.len();
     write(
         database,
         &format!(
-            "{RELEASE}
-             DROP TABLE refs_read;
+            "DROP TABLE refs_read;
              ALTER TABLE project_stop RENAME TO stops;
              PRAGMA user_version = {version};"
         ),
@@ -101,7 +104,7 @@ fn files(database: &Path) -> Vec<String> {
 fn everything_is_there_again_after_a_conversion_over_two_versions() {
     let original = Fixture::new();
     write(&original.nook.database(&original.project), RELEASE);
-    let expected = read(&open(&original, MADE_UP).unwrap());
+    let expected = read(&open(&original, STEPS).unwrap());
     let (snapshot, _) = &expected;
     let has = |is: fn(&Task) -> bool| snapshot.tasks.iter().any(is);
     assert!(has(|task| !task.after.is_empty()) && has(|task| task.pull_request.is_some()));

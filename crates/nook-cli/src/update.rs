@@ -18,9 +18,9 @@ use clap::Subcommand;
 use nook_client::clock::{Now, TimeZone};
 use nook_client::text::at;
 use nook_client::{self as client, Attempt, data_dir, unexpected};
-use nook_core::records::store::{copies, ensure_readable};
+use nook_core::records::store::{ensure_readable, is_too_new, newer};
 use nook_core::service::protocol::{Request, Response};
-use nook_core::system::paths::{self, NookDir};
+use nook_core::system::paths::{self, DATA_DIR, NookDir};
 use nook_core::system::update::Version;
 use tempfile::TempPath;
 
@@ -102,25 +102,31 @@ fn rollback(nook: &NookDir) -> anyhow::Result<()> {
         None
     };
     let earlier = earlier.context("there is no earlier version of nook to go back to")?;
-    let check = output_of(&kept, &["self", "check-databases"])?;
     ensure!(
-        check.status.success(),
-        "nook stays at {own}, because nook {earlier} cannot read what is there now: {}{}",
-        String::from_utf8_lossy(&check.stderr)
-            .trim()
-            .trim_start_matches("Error: "),
-        way_back(nook)?
+        earlier.knows_data_dir() || !data_dir::is_elsewhere(nook),
+        "nook stays at {own}, because nook {earlier} does not know {DATA_DIR}. It would use the \
+         `.nook` in your home directory, and not {}.",
+        nook.root().display()
     );
+    let check = output_of(&kept, &["self", "check-databases"])?;
+    if !check.status.success() {
+        let error = String::from_utf8_lossy(&check.stderr);
+        let error = error.trim().trim_start_matches("Error: ");
+        bail!(
+            "nook stays at {own}, because nook {earlier} cannot read what is there now: {error}{}",
+            way_back(nook, earlier, error)?
+        );
+    }
     let staged = stage(&kept, &program)?;
     replace(nook, &program, staged)?;
     println!("Went back from nook {own} to {earlier}.");
     restart_daemon(nook, earlier)
 }
 
-/// How a person can go back to the databases from before the update. Empty if none was converted.
-fn way_back(nook: &NookDir) -> anyhow::Result<String> {
-    let copies = copies(nook)?;
-    if copies.is_empty() {
+/// How a person can still go back to the version `earlier`, which refused a database with `error`.
+/// Empty if that is not because of the update.
+fn way_back(nook: &NookDir, earlier: Version, error: &str) -> anyhow::Result<String> {
+    if !is_too_new(error) {
         return Ok(String::new());
     }
     let zone = &TimeZone::system();
@@ -128,18 +134,42 @@ fn way_back(nook: &NookDir) -> anyhow::Result<String> {
         at: SystemTime::now(),
         zone,
     };
-    let list = copies.iter().fold(String::new(), |list, copy| {
-        format!(
-            "{list}\n  {}, made{}",
-            copy.path.display(),
-            at(copy.from, now)
-        )
+    let (mut with_copy, mut without) = (Vec::new(), Vec::new());
+    for newer in newer(nook)? {
+        let dir = newer.dir.display();
+        match newer.copied {
+            Some(time) => with_copy.push(format!("\n     {dir} (copied{})", at(time, now))),
+            None => without.push(format!("\n     {dir}")),
+        }
+    }
+    let mut steps = vec!["Run `nook daemon stop`. It ends every task that is active.".to_owned()];
+    let files = "`nook.db`, and `nook.db-wal` and `nook.db-shm` if they are there";
+    if !with_copy.is_empty() {
+        steps.push(format!(
+            "In each of these directories, move away {files}. Then rename \
+             `nook-before-update.db`, the copy from before the update, to `nook.db`.{}",
+            with_copy.concat()
+        ));
+    }
+    if !without.is_empty() {
+        steps.push(format!(
+            "In each of these directories, move away {files}. There is no copy, because the \
+             database was made after the update, or the copy was deleted. nook {earlier} then knows \
+             no task of the project.{}",
+            without.concat()
+        ));
+    }
+    steps.push(
+        "Run `nook self rollback` again. Run no other nook command before that, because it would \
+         start the newer daemon, which changes the databases again."
+            .to_owned(),
+    );
+    let steps = (1..).zip(steps).fold(String::new(), |all, (number, step)| {
+        format!("{all}\n  {number}. {step}")
     });
     Ok(format!(
-        "\n\nnook copied each database before it converted it:{list}\n\nIf you go back to a copy, you \
-         lose every task and every change since then. To do that, run `nook daemon stop`. In each \
-         of these directories, move away `nook.db`, and `nook.db-wal` and `nook.db-shm` if they are \
-         there, and rename the copy to `nook.db`. Then run `nook self rollback` again."
+        "\n\nYou can still go back, but you lose every task and every change since the \
+         update:\n{steps}"
     ))
 }
 

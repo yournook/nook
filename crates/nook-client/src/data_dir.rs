@@ -17,6 +17,12 @@ pub fn own() -> Result<NookDir, Error> {
     find(named, home, is_release(), home_of_user).map(NookDir::new)
 }
 
+/// Whether a nook that does not know [`DATA_DIR`] would use another directory.
+#[must_use]
+pub fn is_elsewhere(nook: &NookDir) -> bool {
+    std::env::home_dir().is_none_or(|home| !is_same(nook.root(), &in_home(&home)))
+}
+
 fn find(
     named: Option<OsString>,
     home: Option<PathBuf>,

@@ -28,3 +28,5 @@ DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer \
 
 `cargo run -p nook-app-ffi --example host -- DIR SOCKET` lets the simulator reach the daemon with that
 socket, and prints a code. `UITests/Walk.swift` pairs with such a code and goes through the screens.
+`xcodebuild test` hands it over in `TEST_RUNNER_NOOK_LINK`. The tests act on tasks with certain titles, so
+they need a daemon with those, and never the one that you work with.

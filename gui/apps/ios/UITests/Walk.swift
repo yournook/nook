@@ -46,7 +46,7 @@ final class Walk: XCTestCase {
         write("The spec says five. 仕様は5回です")
         picture("note")
         app.buttons["Keep the note"].tap()
-        XCTAssert(card("Your note").waitForExistence(timeout: 10))
+        XCTAssert(find(card("Your note")))
         picture("noted")
 
         press("Reject with 1 note")
@@ -100,7 +100,8 @@ final class Walk: XCTestCase {
 
     func testAsksBeforeItMerges() throws {
         try begin()
-        press("Ready")
+        // With room for it, this column is beside the others.
+        if card("Ready").exists { press("Ready") }
         press("Sort the search results")
         picture("ready")
         choose("Merge")
@@ -160,7 +161,7 @@ final class Walk: XCTestCase {
         picture("look")
         XCTAssertFalse(app.buttons["Approve all 6"].exists)
         app.buttons["Close"].firstMatch.tap()
-        app.buttons["More"].tap()
+        openMore()
         XCTAssert(app.buttons["Computers"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["New task"].exists)
         app.buttons["Computers"].tap()
@@ -175,7 +176,7 @@ final class Walk: XCTestCase {
 
     func testStartsATask() throws {
         try begin()
-        app.buttons["More"].tap()
+        openMore()
         press("New task")
         write("並べ替えを直す")
         picture("new")
@@ -212,9 +213,15 @@ final class Walk: XCTestCase {
         try pipe.close()
     }
 
+    /// With room for it, what is in there is on the screen already.
+    private func openMore() {
+        XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
+        if app.buttons["More"].exists { app.buttons["More"].tap() }
+    }
+
     private func press(_ label: String) {
         let button = card(label)
-        XCTAssert(button.waitForExistence(timeout: 15), "no button \(label)")
+        XCTAssert(find(button), "no button \(label)")
         button.tap()
     }
 
@@ -254,7 +261,17 @@ final class Walk: XCTestCase {
     }
 
     private func wait(for label: String) {
-        XCTAssert(text(label).waitForExistence(timeout: 30), "no text \(label)")
+        XCTAssert(find(text(label)), "no text \(label)")
+    }
+
+    /// With large text, it can be further down, where nothing is made before it is seen.
+    private func find(_ element: XCUIElement) -> Bool {
+        if element.waitForExistence(timeout: 15) { return true }
+        for _ in 0..<5 {
+            app.swipeUp()
+            if element.waitForExistence(timeout: 1) { return true }
+        }
+        return false
     }
 
     private func text(_ label: String) -> XCUIElement {

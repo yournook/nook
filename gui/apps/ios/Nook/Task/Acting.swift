@@ -179,6 +179,8 @@ private struct QuestionSheet: View {
 struct TaskButtons: View {
     let view: TaskView
     let acting: Acting
+    /// Only where there is room for it. Elsewhere it is below what is looked at.
+    var onNext: ((UInt32) -> Void)?
     let begin: (Action) -> Void
 
     private struct Choice {
@@ -197,7 +199,7 @@ struct TaskButtons: View {
     }
 
     var body: some View {
-        if !all.isEmpty || view.then != nil || view.mayNot != nil {
+        if !all.isEmpty || view.then != nil || view.mayNot != nil || next != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if let then = view.then {
                     Text("\(Text("Then").foregroundStyle(Palette.yellow))  \(Text(then.text).foregroundStyle(then.isEarly ? Palette.yellow : Palette.dim))")
@@ -212,7 +214,11 @@ struct TaskButtons: View {
                     ForEach(large.reversed(), id: \.action) { choice in
                         button(choice)
                     }
-                    if large.isEmpty { Spacer(minLength: 0) }
+                    if let next {
+                        nextButton(next)
+                    } else if large.isEmpty {
+                        Spacer(minLength: 0)
+                    }
                 }
             }
             .padding(.horizontal, 12)
@@ -220,6 +226,21 @@ struct TaskButtons: View {
             .padding(.bottom, 10)
             .background(Palette.panel)
         }
+    }
+
+    private var next: UInt32? { onNext == nil ? nil : view.next }
+
+    private func nextButton(_ next: UInt32) -> some View {
+        let isOnlyOne = !large.contains { $0.step.weight == .standsOut }
+        let left = view.reasons.count { !$0.isSeen }
+        return Button { onNext?(next) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Next to look at")
+                Text("\(left) left").face(.mono, 13).opacity(0.75)
+            }
+        }
+        .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal))
+        .accessibilityHint(view.reasons[Int(next)].title)
     }
 
     private func button(_ choice: Choice) -> some View {

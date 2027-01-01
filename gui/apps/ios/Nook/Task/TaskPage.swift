@@ -14,7 +14,7 @@ struct TaskPage: View {
                 head(view)
                 ScrollViewReader { scroll in
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 6) {
                             content(view) { scroll.scrollTo("reasons", anchor: .top) }
                         }
                         .padding(.horizontal, 16)
@@ -272,7 +272,8 @@ struct EvidenceBlock: View {
     let task: TaskModel
     let view: TaskView
     let reason: UInt32
-    let onNext: () -> Void
+    /// `nil` if the way to the next reason is somewhere else.
+    let onNext: (() -> Void)?
     @State private var at: UInt32 = 0
     @State private var open: OpenLook?
 
@@ -299,7 +300,7 @@ struct EvidenceBlock: View {
             }
             .padding(.vertical, names.count > 1 ? 0 : 10)
             .padding(.bottom, 10)
-            if let next = view.next { nextBar(next) }
+            if let next = view.next, let onNext { nextBar(next, onNext) }
         }
         .background(Palette.card)
         .clipShape(.rect(cornerRadius: 14))
@@ -332,7 +333,7 @@ struct EvidenceBlock: View {
             .accessibilityAddTraits(at == self.at ? .isSelected : [])
     }
 
-    private func nextBar(_ next: UInt32) -> some View {
+    private func nextBar(_ next: UInt32, _ onNext: @escaping () -> Void) -> some View {
         let reason = view.reasons[Int(next)]
         return Button {
             task.open(reason: next)

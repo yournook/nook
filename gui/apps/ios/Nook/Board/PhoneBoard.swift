@@ -65,14 +65,29 @@ struct PhoneBoard: View {
         .frame(minHeight: 54)
     }
 
+    /// With large text, they are wider than the phone.
     private var tabs: some View {
+        ViewThatFits(in: .horizontal) {
+            tabRow
+            ScrollViewReader { scroll in
+                ScrollView(.horizontal) { tabRow }
+                    .scrollIndicators(.hidden)
+                    .onAppear { scroll.scrollTo(column, anchor: .center) }
+                    .onChange(of: column) { _, column in
+                        withAnimation { scroll.scrollTo(column, anchor: .center) }
+                    }
+            }
+        }
+        .animation(.snappy(duration: 0.25), value: self.column)
+    }
+
+    private var tabRow: some View {
         HStack(spacing: 0) {
             ForEach(Array(board.columns.enumerated()), id: \.offset) { at, column in
-                tab(at, column)
+                tab(at, column).id(at)
             }
         }
         .padding(.horizontal, 5)
-        .animation(.snappy(duration: 0.25), value: self.column)
     }
 
     private func tab(_ at: Int, _ column: ColumnView) -> some View {
@@ -86,8 +101,9 @@ struct PhoneBoard: View {
                 Text("\(column.cards.count)").face(isNeedsYou ? .monoBold : .mono, 12)
             }
             .lineLimit(1)
-            .minimumScaleFactor(0.6)
+            .fixedSize()
             .foregroundStyle(color)
+            .padding(.horizontal, 7)
             .frame(maxWidth: .infinity, minHeight: 46)
             .overlay(alignment: .bottom) {
                 if isOpen {

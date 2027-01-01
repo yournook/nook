@@ -66,6 +66,12 @@ struct ComputerView: View {
             .id(task.id)
             .background(Palette.panel)
             .clipShape(.rect(cornerRadius: 14))
+            // In the dark, what is behind it has the same colour.
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .strokeBorder(Palette.line)
+                    .allowsHitTesting(false)
+            }
             .frame(maxWidth: isWide ? 1080 : 640, maxHeight: isWide ? 760 : 900)
             .padding(24)
             .accessibilityAddTraits(.isModal)

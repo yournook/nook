@@ -10,7 +10,7 @@ struct CardFace: View {
             Text(card.title)
                 .face(card.needsYou ? .semibold : .medium, 16)
                 .foregroundStyle(Palette.ink)
-                .lineLimit(2)
+                .lineLimit(3)
                 .multilineTextAlignment(.leading)
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 MarkView(symbol: card.symbol, turns: card.turns, tone: card.tone)

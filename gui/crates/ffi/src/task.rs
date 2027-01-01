@@ -421,7 +421,7 @@ impl TaskScreen {
             .collect();
         view.may_not = may_not.iter().any(|step| step.goes_on).then(|| {
             let name = rights.name();
-            format!("The rights of this device are `{name}`. You can change them on the computer.")
+            format!("This device has the rights “{name}”. You can change that on the computer.")
         });
     }
 }

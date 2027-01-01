@@ -19,7 +19,10 @@ struct TaskWide: View {
                         .background(Palette.rail)
                     VStack(spacing: 0) {
                         ScrollView { right(view) }
-                        TaskButtons(view: view, acting: acting) {
+                        TaskButtons(view: view, acting: acting) { next in
+                            item = nil
+                            task.open(reason: next)
+                        } begin: {
                             acting.begin($0, of: task, in: computer)
                         }
                         .padding(.horizontal, 12)
@@ -124,7 +127,7 @@ struct TaskWide: View {
                 if let says = reason.says {
                     Text(says).face(.regular, 15).foregroundStyle(Palette.body)
                 }
-                EvidenceBlock(task: task, view: view, reason: current) {}.id(current)
+                EvidenceBlock(task: task, view: view, reason: current, onNext: nil).id(current)
             } else if view.isRead || view.problem != nil {
                 StatusBlock(status: view.status)
                 if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }

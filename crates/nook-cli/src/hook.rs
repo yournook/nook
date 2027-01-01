@@ -13,13 +13,12 @@ use std::time::Duration;
 
 use anyhow::{Context, bail, ensure};
 use clap::Args;
+use nook_client::update::own_program;
 use nook_client::{self as client, Attempt, unexpected};
 use nook_core::records::config::Kind;
 use nook_core::run::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::NookDir;
-
-use crate::update::own_program;
 
 /// Tell the daemon what the agent does, and ask whether it may do what it is about to do.
 #[derive(Debug, Clone, Copy, Args)]

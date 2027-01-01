@@ -9,29 +9,22 @@ use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
 use nook_client::data_dir;
-use nook_core::records::config::home_settings;
+use nook_client::update::{Version, is_wanted, keep_answer, look, other_command, own_program};
 use nook_core::system::paths::NookDir;
-use nook_core::system::update::{Version, keep_answer, look};
 use rustix::process::{getpgrp, getpid};
 
 use super::release::Source;
-use super::{is_from_homebrew, is_in_task, own_program};
-
-/// Turns this off, if it is not empty.
-const NO_UPDATE_CHECK: &str = "NOOK_NO_UPDATE_CHECK";
 
 /// Only if a person has typed the command.
 pub fn show() {
-    if is_wanted() {
+    if is_typed() {
         // What goes wrong here is not about the command, which has done its work.
         let _ = look_and_tell();
     }
 }
 
-fn is_wanted() -> bool {
-    std::env::var_os(NO_UPDATE_CHECK).is_none_or(|value| value.is_empty())
-        && !is_in_task()
-        && !std::env::args_os().any(|arg| arg == "--json")
+fn is_typed() -> bool {
+    !std::env::args_os().any(|arg| arg == "--json")
         && io::stdout().is_terminal()
         && io::stderr().is_terminal()
         // A shell gives each command that somebody types a process group of its own. What a
@@ -41,17 +34,13 @@ fn is_wanted() -> bool {
 
 fn look_and_tell() -> anyhow::Result<()> {
     let nook = data_dir::own()?;
-    if !home_settings(&nook)?.update.check {
+    if !is_wanted(&nook) {
         return Ok(());
     }
     let found = look(&nook, SystemTime::now())?;
     let program = own_program()?;
     if let Some(newer) = found.newer {
-        let command = if is_from_homebrew(&program) {
-            "brew upgrade nook"
-        } else {
-            "nook self update"
-        };
+        let command = other_command(&program).unwrap_or("nook self update");
         let own = Version::own();
         writeln!(
             io::stderr(),
@@ -73,6 +62,9 @@ fn look_and_tell() -> anyhow::Result<()> {
 }
 
 pub fn ask(nook: &NookDir) -> anyhow::Result<()> {
-    let newest = Source::from_environment()?.newest()?;
-    Ok(keep_answer(nook, newest)?)
+    let source = Source::from_environment()?;
+    let newest = source.newest()?;
+    // Without them, a screen still tells of the version, with the address of its page.
+    let notes = { (newest > Version::own()).then(|| source.notes(newest)) }.and_then(Result::ok);
+    Ok(keep_answer(nook, newest, notes.as_deref())?)
 }

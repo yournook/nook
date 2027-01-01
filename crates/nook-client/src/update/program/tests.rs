@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::is_from_homebrew;
+use super::other_command;
 
 #[test]
 fn a_program_in_the_cellar_is_from_homebrew() {
@@ -13,6 +13,7 @@ fn a_program_in_the_cellar_is_from_homebrew() {
         ("/Users/me/.local/bin/nook", false),
         ("/Users/me/Cellars/nook", false),
     ] {
-        assert_eq!(is_from_homebrew(Path::new(program)), is_from, "{program}");
+        let command = other_command(Path::new(program));
+        assert_eq!(command, is_from.then_some("brew upgrade nook"), "{program}");
     }
 }

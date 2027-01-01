@@ -1476,13 +1476,10 @@ fn an_agent_is_chosen_by_name_and_the_first_is_the_default() {
 
 #[test]
 fn only_the_home_file_turns_the_question_for_a_newer_version_off() {
-    let check = |text: &str| {
-        let settings = Settings::parse(ConfigFile::Home, text).unwrap();
-        settings.update.check
-    };
-    assert!(check(""));
-    assert!(check("[update]\ncheck = true"));
-    assert!(!check("[update]\ncheck = false"));
+    for check in ["true", "false"] {
+        let text = format!("[update]\ncheck = {check}");
+        Settings::parse(ConfigFile::Home, &text).unwrap();
+    }
 
     // No file says where an update comes from.
     let text = "[update]\ncheck = 1\nurl = \"https://example.com\"";

@@ -95,17 +95,16 @@ impl Peer {
             },
         };
         let command = match (allowed, role) {
-            (Allowed::ToPersons, _) if origin != Origin::Unknown => {
-                return Err(Error::other(
-                    "only a person can do this, and no agent for them; they can do it in nook",
-                ));
+            (Allowed::ToPersons { instead }, _) if origin != Origin::Unknown => {
+                return Err(Error::other(format!(
+                    "only a person can do this, and no agent for them; {instead}"
+                )));
             }
-
             (Allowed::ToAgents, _)
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
             | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
-            (Allowed::ToPersons, _) | (_, Role::Task) => None,
+            (Allowed::ToPersons { .. }, _) | (_, Role::Task) => None,
         };
         Err(Error::other(match (origin, command) {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \
@@ -115,8 +114,9 @@ impl Peer {
                 "a person has to do this, because nook does not know that this agent asks them \
                  first; they can run `{command}` in another terminal"
             ),
-            (_, None) => "an agent cannot do this, a person has to; end your work, and nook runs the \
-                          checks and pushes what passed"
+            (_, None) => "an agent cannot do this, a person has to, and the same goes for a gate, a \
+                          setup, and a teardown; end your work, and nook runs the checks and \
+                          pushes what passed"
                 .to_owned(),
         }))
     }

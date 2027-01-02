@@ -185,7 +185,10 @@ struct BlocksView: View {
                 case let .text(look, depth, marker, spans):
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if let marker {
-                            Text(marker).face(.regular, 16).foregroundStyle(Palette.muted)
+                            Text(marker)
+                                .face(.regular, 16)
+                                .foregroundStyle(Palette.muted)
+                                .frame(minWidth: 18, alignment: .leading)
                         }
                         Text(styled(spans, look))
                             .foregroundStyle(color(of: look))

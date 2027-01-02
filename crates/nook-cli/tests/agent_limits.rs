@@ -15,8 +15,9 @@ use nook_test_support::{
     write_executable,
 };
 
-const PERSON: &str = "an agent cannot do this, a person has to; end your work, and nook runs \
-                      the checks and pushes what passed";
+const PERSON: &str = "an agent cannot do this, a person has to, and the same goes for a gate, a \
+                      setup, and a teardown; end your work, and nook runs the checks and pushes \
+                      what passed";
 const NO_PUSH: &str =
     "An agent cannot push. End your work, and nook pushes it after the checks passed.";
 
@@ -133,6 +134,27 @@ fn an_agent_cannot_decide_about_tasks_and_a_person_can_while_it_runs() {
     fixture.nook(&["run", "Another task"], 0);
     assert_eq!(fixture.github.merges().len(), 1);
     fs::write(fixture.record("release"), "").expect("the file should be written");
+}
+
+/// They can run what an agent wrote, such as a test.
+#[test]
+fn what_a_step_of_a_task_starts_is_no_person() {
+    let fixture = GitHubProject::new(
+        "[worktree]\nsetup = \"{home}/inner setup\"\nteardown = \"{home}/inner teardown\"\n\
+         [[gate]]\nname = \"test\"\ncommand = \"{home}/inner gate\"\n\
+         [[gate]]\nname = \"never\"\ncommand = \"false\"\n",
+    );
+    let inner = "step=$1\n\
+                 try \"$step\" \"$nook\" run 'Another task'\n\
+                 try \"$step-status\" \"$nook\" status";
+    fixture.agent_does("touch added", inner);
+    // A task that passed would be pushed, and nobody can drop it meanwhile.
+    fixture.nook(&["run", "Add the file", "--wait"], 4);
+    fixture.nook(&["task", "drop", "1"], 0);
+    for step in ["setup", "gate", "teardown"] {
+        fixture.assert_refused(step, PERSON);
+        fixture.assert_worked(&format!("{step}-status"));
+    }
 }
 
 #[test]

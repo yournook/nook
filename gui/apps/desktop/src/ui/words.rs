@@ -13,13 +13,19 @@ pub fn line(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
 /// As many lines as it needs.
 #[must_use]
 pub fn words(text: impl Into<SharedString>, size: f32, color: Hsla) -> Div {
+    in_words(text.into(), size, color)
+}
+
+/// As [`words`], for a text with parts that look different.
+#[must_use]
+pub fn in_words(text: impl IntoElement, size: f32, color: Hsla) -> Div {
     div()
         .min_w_0()
         .font(fonts::sans(FontWeight::NORMAL))
         .text_size(px(size))
         .line_height(line_height(size))
         .text_color(color)
-        .child(text.into())
+        .child(text)
 }
 
 #[must_use]

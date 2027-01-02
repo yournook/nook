@@ -6,7 +6,7 @@ use nook_protocol::protocol::{MAX_LINE_BYTES, Response};
 use super::Follower;
 use crate::Error;
 use crate::run::talk::fixture::{Conversation, said};
-use crate::run::terminal;
+use crate::run::terminal::{self, Terminal};
 
 /// The texts of the entries of one message, with the number of the first and whether there are
 /// earlier ones.
@@ -27,9 +27,10 @@ fn entries(response: &Response) -> (u64, Vec<&str>, bool) {
     (*from, texts, *has_earlier)
 }
 
-fn now(turn: Turn) -> Response {
+fn now(terminal: &Terminal, turn: Turn) -> Response {
     let has_unsent_text = false;
     Response::ChatNow(ChatNow {
+        recording: terminal.chat_now().recording,
         turn,
         has_unsent_text,
     })
@@ -45,7 +46,7 @@ async fn a_client_gets_the_conversation_and_then_what_is_new() {
     let mut follower = Follower::new(terminal.clone(), 2).unwrap();
     let first = follower.next().await.unwrap();
     assert_eq!(entries(&first[0]), (0, vec!["2", "3"], true));
-    assert_eq!(first[1..], [now(Turn::Ready)]);
+    assert_eq!(first[1..], [now(&terminal, Turn::Ready)]);
 
     conversation.writes(&said("assistant", "4"));
     let next = follower.next().await.unwrap();
@@ -53,7 +54,10 @@ async fn a_client_gets_the_conversation_and_then_what_is_new() {
     assert_eq!(entries(&next[0]), (3, vec!["4"], true));
 
     conversation.is_prompted("Go on.");
-    assert_eq!(follower.next().await.unwrap(), [now(Turn::Working)]);
+    assert_eq!(
+        follower.next().await.unwrap(),
+        [now(&terminal, Turn::Working)]
+    );
 
     // What the agent wrote last still comes.
     conversation.writes(&said("assistant", "5"));

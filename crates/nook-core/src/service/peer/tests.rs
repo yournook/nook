@@ -84,17 +84,30 @@ fn no_agent_speaks_for_a_person_in_a_conversation() {
     let does_not_ask = (60, Role::Lead { asks: false });
     for lead in [LEAD, does_not_ask] {
         for id in [10, 12, 30, 31, 60, 61, 62] {
-            let error = ask(Some(id), &Allowed::ToPersons, &[TASK, lead]).unwrap_err();
+            let error = ask(
+                Some(id),
+                &Allowed::ToPersons { instead: "wait" },
+                &[TASK, lead],
+            )
+            .unwrap_err();
             assert!(error.starts_with("only a person can do this"), "{error}");
+            assert!(error.ends_with("; wait"), "{error}");
         }
         for peer in [Some(99), None] {
             for agents in [&[lead][..], &[TASK, lead]] {
-                let error = ask(peer, &Allowed::ToPersons, agents).unwrap_err();
+                let error = ask(peer, &Allowed::ToPersons { instead: "wait" }, agents).unwrap_err();
                 assert!(error.contains("has ended"), "{peer:?}: {error}");
             }
         }
     }
-    assert_eq!(ask(Some(20), &Allowed::ToPersons, &[TASK, LEAD]), Ok(true));
+    assert_eq!(
+        ask(
+            Some(20),
+            &Allowed::ToPersons { instead: "wait" },
+            &[TASK, LEAD]
+        ),
+        Ok(true)
+    );
 }
 
 #[test]

@@ -44,7 +44,7 @@ use crate::run::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::run::terminal::Host;
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
-use crate::system::supervisor::{Role, Supervisor};
+use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
 
 pub use at_limit::LOOK;
@@ -1024,7 +1024,7 @@ async fn to_start<'h, 'a>(
     let mut command = run
         .surroundings(&environment)
         .apply(command, "agent", host)?;
-    command.agent = Some(Role::Task);
+    command.is_agent = true;
     command.account = account;
     Ok(ToStart {
         command,

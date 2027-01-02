@@ -6,20 +6,27 @@
 //! It knows nothing of rules that ask, so what follows `run ` happens at once, as after a yes of
 //! the person. Its hooks and its record are in section 1.14 of docs/agent-behavior.md.
 
+use std::cell::Cell;
 use std::env::var;
 use std::fs::create_dir_all;
 use std::io::{BufRead as _, Write as _, stdin};
-use std::process::{Command, Stdio};
+use std::process::{self, Command, Stdio};
 
 use serde_json::{Value, json};
 
 use crate::files::{append, code, decode, read, shell, write};
 use crate::{fail, say};
 
+/// The title while it works and while it rests, and the field for a text. A dialog has none.
+const WORKS: &str = "\x1b]0;◐ fake\x07";
+const RESTS: &str = "\x1b]0;✳ fake\x07────\n❯ \n────\n";
+const DIALOG: &str = "\x1b]0;✳ fake\x07────\n ❯ 1. Yes\n";
+
 #[derive(Default)]
 struct Claude {
     hooks: Value,
     session: String,
+    asked: Cell<u32>,
 }
 
 pub(crate) fn run(args: &[String]) {
@@ -50,6 +57,7 @@ pub(crate) fn run(args: &[String]) {
     }
     claude.hook("SessionStart", json!({ "source": "startup" }));
     say(if goes_on { "goes on\n" } else { "is new\n" });
+    say(RESTS);
     if let Some(prompt) = prompt {
         claude.does(prompt);
     }
@@ -61,6 +69,7 @@ pub(crate) fn run(args: &[String]) {
 
 impl Claude {
     fn does(&self, line: &str) {
+        say(WORKS);
         self.hook("UserPromptSubmit", json!({ "prompt": line }));
         self.record(
             "user",
@@ -79,20 +88,24 @@ impl Claude {
             &json!([{ "type": "text", "text": answer }]),
             &json!({}),
         );
-        say(format!("{answer}\n"));
+        say(format!("{answer}\n{RESTS}"));
         self.hook("Stop", json!({}));
     }
 
     /// Nobody can answer in its terminal.
     fn asks(&self, command: &str) {
-        let (id, input) = ("call-1", json!({ "command": command }));
+        self.asked.set(self.asked.get() + 1);
+        // No other call of the record has it, also after the conversation went on.
+        let id = format!("call-{}-{}", process::id(), self.asked.get());
+        let input = json!({ "command": command });
         let call = json!([{ "type": "tool_use", "id": id, "name": "Bash", "input": input }]);
         self.record("assistant", &call, &json!({}));
-        say(format!("may I run <{command}>?\n"));
+        say(format!("{DIALOG}may I run <{command}>?\n"));
         let answer = self.hook(
             "PermissionRequest",
             json!({ "tool_name": "Bash", "tool_input": input }),
         );
+        say(WORKS);
         let may = !answer.is_empty()
             && decode(&answer)["hookSpecificOutput"]["decision"]["behavior"] == "allow";
         if may {

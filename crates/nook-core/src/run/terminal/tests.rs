@@ -136,6 +136,17 @@ impl Program {
         bytes[..len].to_vec()
     }
 
+    pub(super) fn print(&self, bytes: &[u8]) {
+        assert_eq!(rustix::io::write(&self.0, bytes).unwrap(), bytes.len());
+    }
+
+    /// Waits for that without any time that passes.
+    pub(super) async fn is_written(&self) {
+        while !self.has_input() {
+            tokio::task::yield_now().await;
+        }
+    }
+
     pub(super) fn has_input(&self) -> bool {
         unread(&self.0).unwrap() > 0
     }

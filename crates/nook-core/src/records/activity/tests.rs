@@ -3,7 +3,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_test_support::TempHome;
 
-use super::{Activity, Session, Watch, of_logs};
+use super::{Activity, Session, Watch, keys_in, of_logs};
 use crate::records::task_log::run_dir;
 
 fn at(millis: u64) -> SystemTime {
@@ -194,7 +194,7 @@ fn a_watch_tells_of_the_last_operation_only_while_an_agent_works_on_its_own() {
 fn has_message(parts: &[&str]) -> bool {
     let mut session = Session::new(at(0), false);
     for part in parts {
-        session.typed(part.as_bytes(), at(0));
+        session.typed(&keys_in(part.as_bytes()), at(0));
     }
     session.was_told()
 }
@@ -260,6 +260,29 @@ fn what_the_terminal_sends_on_its_own_is_no_message() {
 }
 
 #[test]
+fn a_key_counts_also_beside_what_the_terminal_sends() {
+    for (sent, keys) in [
+        ("\x1b[I\r", "\r"),
+        ("y\x1b[O", "y"),
+        ("\x1b[<0;3;4Ma\x1b[<0;3;4mb", "ab"),
+        ("\x1b]11;rgb:0/0/0\x1b\\\x1b[A", "\x1b[A"),
+        ("\x1bP1$r0m\x07\x1b", "\x1b"),
+        ("\x1b[3;4R\x1b[0n\x1b[27u", "\x1b[27u"),
+        // The rest of it can come later.
+        ("\x1b[<0;3", ""),
+        ("\x1b]11;rgb", ""),
+        ("\x1b[<0;3\r", "\x1b[<0;3\r"),
+        ("\x1b[200~go\x1b[201~", "\x1b[200~go\x1b[201~"),
+        ("\x1bOP", "\x1bOP"),
+        ("\x1b[", "\x1b["),
+        ("", ""),
+    ] {
+        let got = String::from_utf8(keys_in(sent.as_bytes())).unwrap();
+        assert_eq!(got, keys, "{sent:?}");
+    }
+}
+
+#[test]
 fn a_key_that_types_nothing_leaves_no_unsent_text() {
     let mut session = Session::new(at(0), false);
     for (key, unsent) in [
@@ -275,7 +298,7 @@ fn a_key_that_types_nothing_leaves_no_unsent_text() {
         ("\x03", false),
         ("go\r", false),
     ] {
-        session.typed(key.as_bytes(), at(0));
+        session.typed(&keys_in(key.as_bytes()), at(0));
         assert_eq!(!session.unsent().is_empty(), unsent, "{key:?}");
     }
     // It answers a dialog.

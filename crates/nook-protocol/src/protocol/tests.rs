@@ -116,14 +116,19 @@ fn only_a_person_types_in_a_conversation_or_answers_there() {
     let requests = sample_requests();
     let of_persons = requests
         .iter()
-        .filter(|it| it.allowed() == Allowed::ToPersons);
+        .filter(|it| matches!(it.allowed(), Allowed::ToPersons { .. }));
     let names = of_persons.map(|it| serde_json::to_value(it).unwrap()["type"].take());
     let expected = [
         "answer_agent",
         "attach",
         "attach_lead",
         "break_off_agent",
+        // Only one that begins a conversation.
+        "run",
         "say_to_agent",
+        // A lead could only start these, and not talk there.
+        "start_conversation",
+        "start_lead",
     ];
     let names: BTreeSet<_> = names.map(|it| it.as_str().unwrap().to_owned()).collect();
     assert_eq!(names, expected.map(str::to_owned).into());
@@ -141,7 +146,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
             Allowed::ToAgents => drop(for_agents.insert(name)),
             Allowed::ToLeads => drop(for_leads.insert(name)),
             Allowed::WithYes(command) => drop(with_yes.insert((name, command))),
-            Allowed::ToPersons => {}
+            Allowed::ToPersons { .. } => {}
         }
     }
 
@@ -183,7 +188,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     assert_eq!(named, expected.into(), "{with_yes:?}");
     let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
     assert!(ways.count() >= 2, "{with_yes:?}");
-    for name in ["run", "start_lead", "add_project"] {
+    for name in ["run", "retry_task", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
 }

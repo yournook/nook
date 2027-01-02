@@ -102,8 +102,9 @@ async fn an_agent_is_known_from_its_start_until_it_is_stopped() {
         (KillGroup(spawned.pgid), waits)
     };
     let roles = [Role::Task, Role::Lead { asks: true }];
-    let ((first, _waits), (second, _too)) = (step(Some(roles[0])), step(Some(roles[1])));
-    let _check = step(None);
+    let ((first, _waits), (second, _too)) = (step(roles[0]), step(roles[1]));
+    let git = supervisor.spawn(endless_command(), None).unwrap();
+    let _git = KillGroup(git.pgid);
     let ids = [&first, &second].map(|group| i32::try_from(group.0).unwrap());
     let agents = [(ids[0], roles[0]), (ids[1], roles[1])];
 

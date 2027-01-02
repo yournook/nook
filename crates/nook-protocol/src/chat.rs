@@ -2,7 +2,7 @@
 //! the person. It is the same conversation as in the terminal of the agent, which stays there.
 
 pub use nook_agent::chat::{
-    CallEnd, Choice, Detail, Done, Entry, EntryKind, Item, Picked, Question, Reply,
+    CallEnd, Choice, Covered, Detail, Done, Entry, EntryKind, Item, Picked, Question, Reply,
 };
 use serde::{Deserialize, Serialize};
 
@@ -31,6 +31,9 @@ impl AgentOf {
 /// What a person can do in the chat now.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChatNow {
+    /// The ID of the program of the agent, as in
+    /// [`SessionPlace`](crate::protocol::SessionPlace).
+    pub recording: String,
     #[serde(flatten)]
     pub turn: Turn,
     /// Somebody typed in the terminal and did not send it. A text from the chat would become one
@@ -56,8 +59,11 @@ pub struct Asked {
     /// An answer names it, so that it never goes to another question.
     pub id: String,
     /// `false` once somebody typed in the terminal while this was open there, because nobody knows
-    /// what they picked.
+    /// what they picked. Also once nook left the question of a subagent to the terminal.
     pub can_answer: bool,
+    /// The kind of the subagent that asks, which the agent started.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagent: Option<String>,
     #[serde(flatten)]
     pub question: Question,
 }
@@ -92,6 +98,9 @@ pub enum TextOutcome {
     Command,
     /// Nothing was typed because nook does not know what the terminal would do with it.
     Unclear,
+    /// Nothing was typed because the program that the text was for has ended, and another one goes
+    /// on with the conversation. The agent can have got the text before.
+    OtherProgram,
 }
 
 #[cfg(any(test, feature = "samples"))]
@@ -99,8 +108,8 @@ pub mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
     use super::{
-        AgentOf, AnswerOutcome, Asked, CallEnd, ChatNow, Choice, Detail, Done, Entry, EntryKind,
-        Item, Picked, Question, Reply, TextOutcome, Turn,
+        AgentOf, AnswerOutcome, Asked, CallEnd, ChatNow, Choice, Covered, Detail, Done, Entry,
+        EntryKind, Item, Picked, Question, Reply, TextOutcome, Turn,
     };
     use crate::lead::LeadOf;
     use crate::operation::Operation;
@@ -163,6 +172,7 @@ pub mod samples {
             }),
             Request::SayToAgent {
                 of: task(),
+                recording: "00c0ffee".to_owned(),
                 id: "9c1d".to_owned(),
                 text: "Go on.\nAnd test it.".to_owned(),
                 erase: false,
@@ -198,7 +208,15 @@ pub mod samples {
                     name: "description".to_owned(),
                     text: "Check the style".to_owned(),
                 }],
-                for_conversation: vec!["npm run *".to_owned()],
+                for_conversation: vec![
+                    Covered::Commands {
+                        rule: Some("npm run *".to_owned()),
+                    },
+                    Covered::Tool {
+                        name: "WebSearch".to_owned(),
+                        rule: None,
+                    },
+                ],
             },
             Question::Plan {
                 text: "1. Count".to_owned(),
@@ -258,9 +276,11 @@ pub mod samples {
     #[must_use]
     pub fn all() -> Samples {
         let asks = |question| {
+            let is_subagent = matches!(question, Question::Permit { .. });
             Turn::Asks(Box::new(Asked {
                 id: "5f3a".to_owned(),
                 can_answer: true,
+                subagent: is_subagent.then(|| "general-purpose".to_owned()),
                 question,
             }))
         };
@@ -274,6 +294,7 @@ pub mod samples {
         responses.extend(turns.map(|turn| {
             let has_unsent_text = turn == Turn::Ready;
             Response::ChatNow(ChatNow {
+                recording: "00c0ffee".to_owned(),
                 turn,
                 has_unsent_text,
             })
@@ -292,6 +313,7 @@ pub mod samples {
             TextOutcome::Asks,
             TextOutcome::Command,
             TextOutcome::Unclear,
+            TextOutcome::OtherProgram,
         ];
         responses.extend(texts.map(|outcome| Response::AgentTold { outcome }));
         responses.push(Response::AgentBrokenOff { was_working: true });

@@ -82,7 +82,9 @@ impl Entries {
                 };
                 self.calls.insert(id, waits);
             }
-            Noted::Ends { id, end, answers } => match self.calls.remove(&id) {
+            Noted::Ends {
+                id, end, answers, ..
+            } => match self.calls.remove(&id) {
                 Some(Waits::Operation { entry, place }) => self.ended(entry, place, end),
                 Some(Waits::Question { at, texts }) => {
                     for question in texts {

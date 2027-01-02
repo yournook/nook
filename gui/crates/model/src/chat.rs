@@ -13,6 +13,7 @@ mod rows;
 pub use asks::{Asks, Button, Choice, Part, Press};
 pub use rows::{Row, Step};
 
+use crate::clean::lines;
 use asks::Picks;
 
 /// What an app draws of the conversation now, besides the rows.
@@ -75,14 +76,30 @@ pub struct RowNews {
 /// What the daemon is asked to do for the person.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Wish {
-    Say { text: String, erase: bool },
-    Answer { question: String, reply: Reply },
+    /// For the program of the agent that the person sees.
+    Say {
+        recording: String,
+        text: String,
+        erase: bool,
+    },
+    Answer {
+        question: String,
+        reply: Reply,
+    },
+}
+
+#[derive(Debug)]
+struct Kept {
+    /// Of its entry. The first one that is here can have any.
+    number: u64,
+    /// The version in which it became what it is.
+    since: u64,
+    row: Row,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Chat {
-    /// Each with the version in which it became what it is.
-    rows: Vec<(u64, Row)>,
+    rows: Vec<Kept>,
     version: u64,
     has_earlier: bool,
     now: Option<ChatNow>,
@@ -100,16 +117,18 @@ impl Chat {
     pub(crate) fn hear_entries(&mut self, from: u64, entries: Vec<Entry>, has_earlier: bool) {
         self.version += 1;
         self.has_earlier = has_earlier;
-        self.rows
-            .truncate(usize::try_from(from).unwrap_or(usize::MAX));
+        let keeps = self.rows.partition_point(|shown| shown.number < from);
+        self.rows.truncate(keeps);
         for entry in entries {
+            let number = entry.number;
             let row = Row::of(entry.what);
             if let Row::Person { text } = &row
                 && let Some(at) = self.waiting.iter().position(|it| is_in(it, text))
             {
                 self.waiting.remove(at);
             }
-            self.rows.push((self.version, row));
+            let since = self.version;
+            self.rows.push(Kept { number, since, row });
         }
     }
 
@@ -136,8 +155,12 @@ impl Chat {
     }
 
     pub(crate) fn rows(&self, known: u64) -> RowNews {
-        let keeps = self.rows.iter().take_while(|(at, _)| *at <= known).count();
-        let rows = self.rows[keeps..].iter().map(|(_, row)| row.clone());
+        let keeps = self
+            .rows
+            .iter()
+            .take_while(|shown| shown.since <= known)
+            .count();
+        let rows = self.rows[keeps..].iter().map(|shown| shown.row.clone());
         RowNews {
             keeps,
             rows: rows.collect(),
@@ -181,6 +204,10 @@ impl Chat {
             asks: asked.map(|asked| self.picks.show(asked, is_open, is_answering)),
             says: match turn {
                 Some(Turn::Working) => Some(say!("Working")),
+                // The terminal may show the question until the agent has the answer.
+                Some(Turn::Unclear) if self.answering.is_some() => {
+                    Some(say!("Sending your answer"))
+                }
                 Some(Turn::Unclear) => Some(say!("The agent shows something in the terminal")),
                 _ => None,
             },
@@ -208,8 +235,13 @@ impl Chat {
         self.notice = None;
         let Some(asked) = self.asked() else {
             self.sending = Some(text.to_owned());
+            let recording = self.now.as_ref()?.recording.clone();
             let text = text.to_owned();
-            return Some(Wish::Say { text, erase });
+            return Some(Wish::Say {
+                recording,
+                text,
+                erase,
+            });
         };
         let question = asked.question.clone();
         let text = text.trim().to_owned();
@@ -271,8 +303,8 @@ impl Chat {
                 // The record of the agent can be faster than the answer of the daemon.
                 let mut last = self.rows.iter().rev().take(3);
                 let is_it = |row: &Row| matches!(row, Row::Person { text: it } if is_in(&text, it));
-                if !last.any(|(_, row)| is_it(row)) {
-                    self.waiting.push(text);
+                if !last.any(|kept| is_it(&kept.row)) {
+                    self.waiting.push(lines(&text));
                 }
                 return;
             }
@@ -289,6 +321,13 @@ impl Chat {
             Ok(TextOutcome::Unclear) => (
                 say!("The agent shows something in the terminal"),
                 Help::Terminal,
+            ),
+            Ok(TextOutcome::OtherProgram) => (
+                say!(
+                    "The agent was started again meanwhile. Look whether it has the text before \
+                     you send it again."
+                ),
+                Help::None,
             ),
             Err(why) => return self.tell(why, Help::None),
         };
@@ -309,9 +348,10 @@ impl Chat {
                 };
                 (says, Help::None)
             }
-            Ok(AnswerOutcome::NotTaken) => {
-                (say!("The agent did not take the answer"), Help::Terminal)
-            }
+            Ok(AnswerOutcome::NotTaken) => (
+                say!("The agent has not confirmed the answer yet"),
+                Help::Terminal,
+            ),
             Ok(AnswerOutcome::AlreadyAnswered) => (say!("This was already answered"), Help::None),
             Ok(AnswerOutcome::InTerminal) => (say!("Answer in the terminal"), Help::Terminal),
             Err(why) => return self.tell(why, Help::None),

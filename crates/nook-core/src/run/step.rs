@@ -48,8 +48,8 @@ pub(crate) struct StepCommand<'h> {
     trimmer: Option<Trimmer>,
     /// `None` without a terminal.
     screen: Option<Screen<'h>>,
-    /// Set for an agent, which may not decide about tasks.
-    pub(crate) agent: Option<Role>,
+    /// Of other steps, it is not recorded that they got to know the prompt.
+    pub(crate) is_agent: bool,
     /// The account, which nobody can remove until the step is over.
     pub(crate) account: Option<InUse>,
     /// Gets the ID of the process group once it is recorded. Dropped without one if the step does
@@ -65,7 +65,7 @@ impl StepCommand<'static> {
             output: Output::To(output),
             trimmer: None,
             screen: None,
-            agent: None,
+            is_agent: false,
             started: None,
             account: None,
         }
@@ -129,7 +129,7 @@ impl Surroundings<'_> {
             output,
             trimmer: Some(trimmer),
             screen,
-            agent: None,
+            is_agent: false,
             account: None,
             started: None,
         })
@@ -175,14 +175,14 @@ pub(crate) async fn run(
         output,
         trimmer,
         mut screen,
-        agent,
+        is_agent,
         account: _in_use,
         started: tell,
     } = command;
     // Read first, so that a failure leaves no process.
     let boot_id =
         boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
-    let (mut spawned, launch) = supervisor.launch(&command, output, agent)?;
+    let (mut spawned, launch) = supervisor.launch(&command, output, Role::Task)?;
     let (pgid, trace) = (spawned.pgid, spawned.trace.take());
     let leader = Leader {
         pgid,
@@ -200,7 +200,7 @@ pub(crate) async fn run(
                 tracing::info!(task = %id, pgid, "started a step");
                 // Without the event, the next agent is told the text once more. That is no reason
                 // to stop this agent.
-                if agent.is_some()
+                if is_agent
                     && let Err(error) = store.record_agent_started(id, AgentStarted { pgid })
                 {
                     tracing::error!(task = %id, %error, "could not record that the agent runs");

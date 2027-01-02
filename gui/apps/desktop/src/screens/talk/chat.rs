@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
-    FocusHandle, Focusable, FollowMode, FontWeight, HighlightStyle, ListAlignment, ListOffset,
-    ListState, Render, ScrollHandle, SharedString, StyledText, Subscription, Window, div, list,
-    prelude::*, px,
+    FocusHandle, Focusable, FollowMode, Font, FontWeight, HighlightStyle, ListAlignment,
+    ListOffset, ListState, Render, ScrollHandle, SharedString, StyledText, Subscription, Window,
+    div, list, prelude::*, px,
 };
 use nook_app_model::chat::markdown::{self, Block, Look, Span};
 use nook_app_model::chat::{Asks, ChatStand, Choice, Help, Part, Press, Row, Step};
@@ -24,7 +24,7 @@ use crate::ui::fonts;
 use crate::ui::scrollbar::scrollbar;
 use crate::ui::sheet::well;
 use crate::ui::theme::{ActiveTheme as _, Theme};
-use crate::ui::words::{mono, strong, words};
+use crate::ui::words::{in_words, mono, strong, words};
 
 const SIZE: f32 = 14.;
 /// For each list or quote that a text is in.
@@ -564,10 +564,16 @@ fn blocks_of(at: usize, blocks: &[Block], theme: &Theme) -> Div {
                 Look::Heading => theme.ink,
                 Look::Quote => theme.muted,
             };
-            let text = words("", SIZE, color)
-                .flex_1()
-                .child(styled(spans, *look, theme));
-            let marker = { marker.clone() }.map(|it| words(it, SIZE, theme.muted).flex_none());
+            let text = in_words(styled(spans, *look, theme), SIZE, color).flex_1();
+            // As in the blocks of code, two characters never look like another one.
+            let text = text.font(Font {
+                features: fonts::mono(FontWeight::NORMAL).features,
+                ..fonts::sans(FontWeight::NORMAL)
+            });
+            let marker = { marker.clone() }.map(|it| {
+                let it = words(it, SIZE, theme.muted);
+                it.flex_none().min_w(px(14.))
+            });
             inside(*depth).gap(px(8.)).children(marker).child(text)
         }
         Block::Code { depth, text } => {

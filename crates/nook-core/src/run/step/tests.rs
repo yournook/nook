@@ -15,7 +15,7 @@ use crate::Error;
 use crate::records::store::fixture::{Fixture, created};
 use crate::records::task::TaskId;
 use crate::system::error::describe;
-use crate::system::supervisor::{Role, Supervisor};
+use crate::system::supervisor::Supervisor;
 
 const LONG: Duration = Duration::from_secs(60);
 
@@ -52,7 +52,7 @@ impl Ran {
         let output = [Stdio::null(), Stdio::null()];
         let mut command = StepCommand::without_logs("test", touch, output);
         let (tell, told) = oneshot::channel();
-        (command.started, command.agent) = (Some(tell), is_agent.then_some(Role::Task));
+        (command.started, command.is_agent) = (Some(tell), is_agent);
         let id = if has_task {
             task
         } else {

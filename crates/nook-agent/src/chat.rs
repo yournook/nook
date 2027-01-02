@@ -31,11 +31,31 @@ pub struct Chat {
     /// What to send to its terminal, so that this text is in its field as if a person had typed it
     /// there. The text has no control characters but line breaks and tabs.
     pub keys: fn(text: &str) -> Vec<u8>,
+    /// What its terminal shows, so that no text goes into a dialog.
+    pub look: fn(&Shown<'_>) -> Look,
     /// What erases everything in its field, which has up to so many rows, wherever the cursor is.
     pub erase: fn(rows: usize) -> Vec<u8>,
     /// A text that begins with one of these is no message. It opens something in the terminal or
     /// runs a command.
     pub commands: &'static [char],
+}
+
+/// The terminal of an agent.
+#[derive(Debug, Clone, Copy)]
+pub struct Shown<'a> {
+    pub rows: &'a [String],
+    /// That of the window, which a program can set.
+    pub title: &'a str,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// What is typed goes into the field for texts, and the agent works.
+    Works,
+    /// What is typed goes into the field for texts.
+    Rests,
+    /// There can be a dialog or a menu.
+    Other,
 }
 
 /// What an agent asks the person who talks with it. It waits for the answer.
@@ -53,7 +73,7 @@ pub enum Question {
         details: Vec<Detail>,
         /// What a yes for the whole conversation also allows. Empty if the agent offers none.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
-        for_conversation: Vec<String>,
+        for_conversation: Vec<Covered>,
     },
     Plan {
         text: String,
@@ -61,6 +81,21 @@ pub enum Question {
     /// Nook did not understand every part, so this can only be answered in the terminal.
     Unclear {
         text: String,
+    },
+}
+
+/// What the agent may do from then on without asking. Without a `rule`, all of it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "covers", rename_all = "snake_case")]
+pub enum Covered {
+    Commands {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<String>,
+    },
+    Tool {
+        name: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rule: Option<String>,
     },
 }
 
@@ -138,6 +173,22 @@ impl Question {
             _ => false,
         }
     }
+
+    /// Each question of this with what the agent is told of `reply`. Empty if there is nothing to
+    /// choose.
+    #[must_use]
+    pub fn answers(&self, reply: &Reply) -> Vec<(String, String)> {
+        let (Self::Choose { items }, Reply::Choose { items: picked }) = (self, reply) else {
+            return Vec::new();
+        };
+        let answers = items.iter().zip(picked).map(|(item, picked)| {
+            let options = picked.options.iter().filter_map(|&at| item.options.get(at));
+            let labels = options.map(|option| option.label.as_str());
+            let all: Vec<_> = labels.chain(picked.own.as_deref().map(str::trim)).collect();
+            (item.text.clone(), all.join(", "))
+        });
+        answers.collect()
+    }
 }
 
 impl Picked {
@@ -172,10 +223,12 @@ pub enum Noted {
         call: Call,
     },
     /// It may do this, and has begun. It can come before [`Noted::Calls`].
-    Begins { key: String },
+    Begins { id: String, key: CallKey },
     Ends {
         id: String,
         end: CallEnd,
+        /// What was decided about it. `None` if the record does not say.
+        allowed: Option<bool>,
         /// To a [`Called::Question`]: each question with its answer.
         answers: Vec<(String, String)>,
     },
@@ -185,9 +238,26 @@ pub enum Noted {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Call {
-    /// That of [`Said::AsksPerson`](crate::Said::AsksPerson).
-    pub key: String,
+    pub key: CallKey,
     pub what: Called,
+}
+
+/// Brings a call in the record together with what the agent asks about it, see
+/// [`Asking`](crate::Asking). That has no ID of the call.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CallKey {
+    pub input: String,
+    /// What the agent says that the call is for. A hook of the person can change the input between
+    /// the record and the question, but hardly this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
+}
+
+impl CallKey {
+    #[must_use]
+    pub fn is_same_call(&self, other: &Self) -> bool {
+        self.input == other.input || (self.purpose.is_some() && self.purpose == other.purpose)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

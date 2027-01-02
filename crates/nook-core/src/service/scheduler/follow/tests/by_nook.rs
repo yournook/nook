@@ -66,7 +66,7 @@ async fn a_task_says_whether_a_person_or_a_lead_started_it() {
     command.args(["-c", &format!("exec {}", run_until_stopped())]);
     let output = Output::To([Stdio::null(), Stdio::null()]);
     let role = Role::Lead { asks: true };
-    let (lead, _waits) = supervisor.launch(&command, output, Some(role)).unwrap();
+    let (lead, _waits) = supervisor.launch(&command, output, role).unwrap();
     let engine = Engine::new(fixture.scheduler.clone());
 
     let peers = [Peer::with_id(lead.pgid), Peer::own()];

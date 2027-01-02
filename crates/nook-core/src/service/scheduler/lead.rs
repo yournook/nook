@@ -208,8 +208,7 @@ impl Scheduler {
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
         let (pts, screen) = host.open(&logs, log)?;
         let role = Role::Lead { asks: start.asks };
-        let (mut process, launch) =
-            supervisor.launch(&command, Output::Terminal(pts), Some(role))?;
+        let (mut process, launch) = supervisor.launch(&command, Output::Terminal(pts), role)?;
         let (pgid, trace) = (process.pgid, process.trace.take());
         let leader = Leader {
             pgid,

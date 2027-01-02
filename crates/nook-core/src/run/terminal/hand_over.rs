@@ -2,21 +2,22 @@
 //! the whole text once, or nobody is told that it did.
 //!
 //! A terminal says nothing about what it does with its input. So a text is typed only while nook
-//! knows that the field for it is empty and no question is open, in one piece between what others
-//! type, and it counts only once the agent itself says that it got a prompt with it.
+//! knows that the field for it is empty and no question is open, and while the screen shows that
+//! field and no dialog, in one piece between what others type. It counts only once the agent itself
+//! says that it got a prompt with it.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use nook_agent::chat::Look;
 use nook_protocol::chat::{TextOutcome, Turn};
+use nook_protocol::terminal::is_farewell;
 use tokio::sync::{mpsc, oneshot, watch};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
-use super::{Input, Submitted, Terminal};
+use super::{Host, Input, SURE_WITHIN, Submitted, Terminal, takes_text};
 use crate::Error;
-use crate::records::activity::Watch;
-use crate::run::talk::Talk;
 
 /// The agent tells of a prompt also while it works, within less time.
 const TAKEN_WITHIN: Duration = Duration::from_secs(5);
@@ -64,15 +65,20 @@ impl Handed {
 }
 
 impl Terminal {
-    /// The same `id` again is the same text, which is not typed again unless it was refused. It
-    /// goes on also if nobody waits for the outcome.
+    /// `recording` is the program that the text is for. The same `id` again is the same text, which
+    /// is not typed again unless it was refused. It goes on also if nobody waits for the outcome.
     pub(crate) async fn hand_over(
         &self,
+        recording: &str,
         id: String,
         text: &str,
         erase: bool,
     ) -> Result<TextOutcome, Error> {
         let chat = self.talk.chat().ok_or(Error::NoChat)?;
+        if recording != &*self.recording {
+            // The IDs of its texts ended with that program.
+            return Ok(TextOutcome::OtherProgram);
+        }
         let text = plain(text);
         if text.is_empty() {
             return Err(Error::other("there is no text to send"));
@@ -83,7 +89,7 @@ impl Terminal {
                  the path of the file"
             )));
         }
-        if text.starts_with(chat.commands) {
+        if text.starts_with(chat.commands) || is_farewell(text.as_bytes()) {
             return Ok(TextOutcome::Command);
         }
         let mut outcome = {
@@ -129,6 +135,8 @@ impl Terminal {
         let of = Submitted {
             told,
             is_entered: false,
+            is_handed_over: true,
+            sure_by: Instant::now() + SURE_WITHIN,
         };
         // The session has ended if this fails.
         let _ = self.input.send(Input::HandedOver(waits, of)).await;
@@ -146,23 +154,19 @@ impl Terminal {
 }
 
 impl Waits {
-    /// What to type now, when nobody else can type anything between. `None` if the text was
-    /// refused.
-    pub(super) fn keys(self, talk: &Talk, watch: &Watch) -> Option<Vec<u8>> {
-        match self.keys_or_refusal(talk, watch) {
-            Ok(keys) => Some(keys),
-            Err(outcome) => {
-                let _ = self.refused.send(outcome);
-                None
-            }
-        }
+    pub(super) fn refuse(self, outcome: TextOutcome) {
+        let _ = self.refused.send(outcome);
     }
 
-    fn keys_or_refusal(&self, talk: &Talk, watch: &Watch) -> Result<Vec<u8>, TextOutcome> {
-        match talk.turn(watch) {
-            Turn::Ready | Turn::Working => {}
-            Turn::Asks(_) => return Err(TextOutcome::Asks),
-            Turn::Starting | Turn::Unclear => return Err(TextOutcome::Unclear),
+    /// What to type now, when nobody else can type anything between, or why nothing.
+    pub(super) fn keys(&self, host: &Host, look: Look) -> Result<Vec<u8>, TextOutcome> {
+        let Host { talk, watch, .. } = host;
+        let turn = talk.sure_turn(watch);
+        if matches!(turn, Turn::Asks(_)) {
+            return Err(TextOutcome::Asks);
+        }
+        if !takes_text(&turn, look) {
+            return Err(TextOutcome::Unclear);
         }
         let chat = talk.chat().ok_or(TextOutcome::Unclear)?;
         let unsent = watch.unsent_text();
@@ -192,7 +196,8 @@ fn rows(text: &[u8]) -> usize {
 fn plain(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let is_text = |char: &char| !char.is_control() || matches!(char, '\n' | '\t');
-    text.trim().chars().filter(is_text).collect()
+    let text: String = text.chars().filter(is_text).collect();
+    text.trim().to_owned()
 }
 
 fn without_space(text: &str) -> String {

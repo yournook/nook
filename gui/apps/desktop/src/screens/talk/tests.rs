@@ -184,6 +184,7 @@ fn said(from: u64, texts: &[&str], has_earlier: bool) -> Response {
 fn with_chat() -> Fake {
     let fake = Fake::new();
     let now = ChatNow {
+        recording: String::new(),
         turn: Turn::Ready,
         has_unsent_text: false,
     };

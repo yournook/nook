@@ -778,7 +778,8 @@ nook shows a conversation with Claude Code as a chat from what its hooks say and
 terminal goes on as before.
 
 **tried** with 2.1.358 on 2027-01-02, in a terminal, with an empty `CLAUDE_CONFIG_DIR`, an invented API key,
-and a server on this Mac in place of the model:
+and a server on this Mac in place of the model. Once also with a login and the real model, except for
+`AskUserQuestion`, which the settings of that account deny:
 
 #### What the hooks say
 
@@ -787,13 +788,20 @@ and a server on this Mac in place of the model:
 - `UserPromptSubmit` has the `prompt`. It comes at the enter, also for the prompt in the arguments, and also while
   the agent works. Then it does not come again when the agent takes the prompt up. Two prompts that wait give two
   turns, each with its `Stop`.
-- `Stop` comes at the end of a turn, and `Interrupt` after esc. After esc, the last prompt is in the field
-  again if nothing was answered yet.
+- `UserPromptSubmit` comes without a person too, once a subagent has ended: its `prompt` begins with
+  `<task-notification>`.
+- `Stop` comes at the end of a turn, and `Interrupt` within 100 ms after esc, also after a no with esc. After esc,
+  the last prompt is in the field again if nothing was answered yet.
+- **With the keys of Vim (`editorMode: "vim"`), the first esc only leaves the field.** The second one breaks off. In
+  the other mode, a second esc 100 ms to 1 s after the first does nothing more.
 - `PermissionRequest` comes while the dialog is shown, for a permission (`tool_name`, `tool_input`,
   `permission_suggestions`), for a question (`AskUserQuestion`, with
   `questions: [{question, header, options: [{label, description}], multiSelect}]`), and for a plan
   (`ExitPlanMode`, with `plan` and `planFilePath`). It has no `tool_use_id`. **The record has the same input with its
-  fields in another order.**
+  fields in another order.** It can have the call before the hook comes or only after the answer.
+- **A `PreToolUse` hook of the person can change the input** (`updatedInput`), for example to put another program
+  before each command. `PermissionRequest` then has the changed input, and the record the original one. The
+  `description` of a command stays the same.
 - Some dialogs have no hook: the trust in a folder, a menu such as `/model`, a request of the sandbox for a host.
 
 #### What the answer of the hook does
@@ -811,21 +819,60 @@ The hook and the dialog are open together, and the first answer counts:
 - After an answer in the terminal, the hook goes on while the command runs. What it prints then is dropped
   without a word. So only the record proves which answer counted.
 - A `permissions.ask` rule, as for a lead, arrives as `PermissionRequest` too, and the yes of the hook counts.
-- nook passes on only `addRules` with `allow`, and always with `"destination": "session"`. It drops a suggestion
-  of another mode (`setMode`) or folder (`addDirectories`).
+- With two dialogs at once, the terminal shows one (`1 of 2`). The answer of a hook goes to its own question, also if
+  the terminal shows the other.
+- nook passes on only `addRules` with `allow`, and makes each rule anew from `toolName` and `ruleContent`, always with
+  `"destination": "session"`. It drops a suggestion of another mode (`setMode`) or folder (`addDirectories`). If an
+  `addRules` has another field, nook offers none of it.
+- The fields of a request were `session_id`, `transcript_path`, `cwd`, `scratchpad_dir`, `prompt_id`,
+  `permission_mode`, `effort`, `model`, `context_window`, `hook_event_name`, `tool_name`, `tool_input`,
+  `permission_suggestions`, `agent_id`, and `agent_type`. With any other one, the person answers in the terminal.
+
+#### What a subagent asks
+
+A subagent always runs in the background, also with `run_in_background: false`, and the turn of the main agent ends
+meanwhile, with its `Stop`.
+
+- `PermissionRequest` then has `agent_id` and `agent_type`. Its `transcript_path` is that of the conversation, but the
+  call is only in `<transcript_path without .jsonl>/subagents/agent-<agent_id>.jsonl`.
+- **The terminal shows the dialog only once the hook has ended without an answer.** Until then, it says `Waiting for 1
+  background agent to finish`. So nook ends the hook as soon as somebody is attached to the terminal, and the question
+  can be answered only there from then on.
+- While the dialog is open, a text goes into the field below, and can be sent.
+- The record of the subagent has lines with `isSidechain: true`, and no `call-started`. So the proof comes only with
+  the `tool_result`, when the command has ended. That is also written if the person stops the subagent.
 
 #### The record
 
-One JSON object in each line of `transcript_path`, see also section 1.6:
+The file comes later than the first hooks name it, and so does its folder in a directory where Claude Code never had a
+conversation. One JSON object in each line of `transcript_path`, see also section 1.6:
 
-- `type: "user"` with a text, and `origin.kind: "human"` if a person wrote it. Lines with `isMeta`,
-  `isSidechain`, or `isCompactSummary` are for the model.
+- `type: "user"` with a text, and `origin.kind: "human"` if a person wrote it. Lines with `isMeta`
+  or `isCompactSummary` are for the model, and those with `isSidechain` are of a subagent.
 - `type: "assistant"`, with one block of the answer in each line: `text`, `thinking`, or `tool_use`. A block comes
   when it is complete, up to 3.2 s after the hook that belongs to it.
 - `type: "user"` with a `tool_result`, `toolUseResult.answers` for a question, and
-  `permissionDecision.decision` (`accept` or `reject`).
+  `permissionDecision` with a `decision` (`accept` or `reject`) and a `source`, such as `hook`. A command that was
+  allowed and failed has `accept` and `is_error: true`. A no with esc in the terminal has only `is_error: true`.
 - `type: "call-started"` with `toolUseId`, `name`, and `input`, once a call may run. It can come before the
   `assistant` line with the same call.
+
+#### What the terminal shows
+
+nook types a text for a person only if the terminal shows the field for it, and looks again before the enter. It relies
+on these points:
+
+- **The title** (`OSC 0`) begins with `◐` or `◑` while Claude Code works, and the two take turns about once a second, also
+  during a long command. It begins with `✳` while it rests and while a menu is open. When a dialog comes, the title
+  changes to `✳` before the dialog is drawn. With a dialog of a subagent it is `✳` too, also if the main agent works.
+- **The field** is between the last two rows that begin with `───`. Its first row begins with `❯`. With many rows, the
+  upper line says how many are above, as in `─── ↑ 44 more ───`, and the first row is any row of the text.
+- **A dialog or a menu stands in place of the field**: one for a permission, a question, or a plan, one of a subagent,
+  and `/model`. Once there is a text in the field, a dialog shows the field below it, but the title stays at `✳`.
+
+So while Claude Code works, nook types only if the field is there and the title has turned within 2.5 s. Otherwise the
+field is enough, because nook knows of a text in it. Without a title, for example with
+`CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1`, nook types nothing while Claude Code works.
 
 #### A text that is typed for the person
 
@@ -840,7 +887,10 @@ One JSON object in each line of `transcript_path`, see also section 1.6:
 
 Tabs become four spaces, and spaces at the end are gone. `ctrl+u` erases what is before the cursor in its row, and
 then the break before it. `ctrl+k` does the same after the cursor. So a few of both empty the field, wherever the
-cursor is.
+cursor is. All of this is the same with the keys of Vim, in `INSERT` and in `NORMAL`.
+
+After a turn, the field can show a suggestion for the next prompt in grey. It is no text, and nook counts only what
+somebody typed.
 
 ## 2. Codex
 

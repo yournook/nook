@@ -38,6 +38,7 @@ struct Chat<'a> {
     of: AgentOf,
     messages: Subscription,
     _stays: SessionWriter,
+    recording: String,
     turn: Option<Turn>,
     entries: Vec<EntryKind>,
 }
@@ -50,6 +51,7 @@ impl<'a> Chat<'a> {
             of,
             messages,
             _stays: stays,
+            recording: String::new(),
             turn: None,
             entries: Vec::new(),
         }
@@ -58,7 +60,10 @@ impl<'a> Chat<'a> {
     fn until(&mut self, is_it: impl Fn(&Self) -> bool) {
         while !is_it(self) {
             match self.messages.next().unwrap() {
-                Response::ChatNow(now) => self.turn = Some(now.turn),
+                Response::ChatNow(now) => {
+                    self.recording = now.recording;
+                    self.turn = Some(now.turn);
+                }
                 Response::ChatEntries { from, entries, .. } => {
                     self.entries.truncate(usize::try_from(from).unwrap());
                     self.entries
@@ -78,6 +83,7 @@ impl<'a> Chat<'a> {
     fn says(&self, id: &str, text: &str) -> TextOutcome {
         let request = Request::SayToAgent {
             of: self.of.clone(),
+            recording: self.recording.clone(),
             id: id.to_owned(),
             text: text.to_owned(),
             erase: false,
@@ -145,6 +151,9 @@ fn a_person_talks_with_a_lead_and_allows_what_it_asks_for() {
     }
     assert_eq!(chat.says("3", "hello"), TextOutcome::Taken);
     assert_eq!(chat.says("4", "/clear"), TextOutcome::Command);
+    let now = std::mem::replace(&mut chat.recording, "another".to_owned());
+    assert_eq!(chat.says("3", "hello"), TextOutcome::OtherProgram);
+    chat.recording = now;
 
     assert_eq!(chat.says("5", "ask echo yes > allowed"), TextOutcome::Taken);
     let id = chat.until_asked("echo yes > allowed");
@@ -185,9 +194,24 @@ fn a_person_talks_with_a_lead_and_allows_what_it_asks_for() {
 #[test]
 fn a_lead_cannot_get_into_a_conversation() {
     let project = project("kind = \"claude-code\"\n");
+    project.prints(&["group", "add", "shop"]);
     let terminal = lead(&project);
-    terminal.send(format!("run '{NOOK}' lead\r").as_bytes());
-    terminal.wait_for_text(LONG, "only a person can do this, and no agent for them");
+    for (command, instead) in [
+        ("lead", "run `nook run` there"),
+        ("lead --group shop", "run `nook run` there"),
+        (
+            "run --interactive hello",
+            "`nook run` starts an agent that works on its own",
+        ),
+    ] {
+        terminal.send(format!("run clear; '{NOOK}' {command}\r").as_bytes());
+        terminal.wait_for_text(LONG, &format!("{command}>"));
+        let shown = terminal.screen_text();
+        for part in ["only a person can do this, and no agent for them", instead] {
+            assert!(shown.contains(part), "{command}: {shown}");
+        }
+    }
+    assert!(project.tasks().is_empty(), "nothing was made before");
 }
 
 #[test]

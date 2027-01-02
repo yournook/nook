@@ -16,9 +16,10 @@ use clap::Args;
 use nook_client::update::own_program;
 use nook_client::{self as client, Attempt, unexpected};
 use nook_core::records::config::Kind;
-use nook_core::run::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
-use nook_core::service::protocol::{Request, Response};
+use nook_core::run::operation::{Answer, DIR, Hook, Message, Refusal, SECRET, Said, Told};
+use nook_core::service::protocol::{MAX_LINE_BYTES, Request, Response};
 use nook_core::system::paths::NookDir;
+use nook_protocol::chat::Question;
 
 /// Tell the daemon what the agent does, and ask whether it may do what it is about to do.
 #[derive(Debug, Clone, Copy, Args)]
@@ -82,7 +83,7 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         Attempt::Stopping => bail!("the daemon is stopping"),
         Attempt::OtherVersion { .. } => return ask_through(&nook.replaced_program(), args, &input),
     };
-    match connection.request(&Request::HearAgent { secret, message })? {
+    match connection.request(&of_one_line(secret, message)?)? {
         Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
         Response::PersonAnswered { reply: None } => Ok(Told::default()),
         Response::PersonAnswered { reply: Some(reply) } => {
@@ -91,6 +92,18 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         }
         other => Err(unexpected(other)),
     }
+}
+
+/// The daemon reads no longer line than [`MAX_LINE_BYTES`]. It still has to know of a question that
+/// is longer, because the terminal of the agent shows a dialog.
+fn of_one_line(secret: String, mut message: Message) -> anyhow::Result<Request> {
+    if let Said::AsksPerson(asking) = &mut message.said
+        && serde_json::to_vec(&asking)?.len() > MAX_LINE_BYTES / 2
+    {
+        let text = String::new();
+        asking.question = Question::Unclear { text };
+    }
+    Ok(Request::HearAgent { secret, message })
 }
 
 /// Lets `replaced`, the program before an update, ask the daemon. That one still runs as the
@@ -130,3 +143,6 @@ fn not_asked(error: &anyhow::Error) -> Refusal {
             .to_owned(),
     }
 }
+
+#[cfg(test)]
+mod tests;

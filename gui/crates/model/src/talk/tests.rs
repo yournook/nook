@@ -537,6 +537,7 @@ fn place(at: u64) -> SessionPlace {
 
 fn turn(turn: Turn) -> Response {
     Response::ChatNow(ChatNow {
+        recording: "r".to_owned(),
         turn,
         has_unsent_text: false,
     })
@@ -672,8 +673,15 @@ fn a_text_from_the_chat_goes_once_and_what_became_of_it_is_said() {
     app.until_chat(|chat| chat.notice.is_some());
     let asked = app.asked().into_iter().map(|it| match it {
         Request::SayToAgent {
-            id, text, erase, ..
-        } => (id, text, erase),
+            recording,
+            id,
+            text,
+            erase,
+            ..
+        } => {
+            assert_eq!(recording, "r");
+            (id, text, erase)
+        }
         other => panic!("another request: {other:?}"),
     });
     let asked: Vec<_> = asked.collect();
@@ -720,6 +728,7 @@ fn a_press_goes_to_the_question_that_was_shown() {
     let app = App::in_chat(Turn::Asks(Box::new(Asked {
         id: "q".to_owned(),
         can_answer: true,
+        subagent: None,
         question,
     })));
     let outcome = AnswerOutcome::Taken;

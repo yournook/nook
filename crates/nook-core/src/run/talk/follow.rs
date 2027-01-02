@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use nook_protocol::chat::{ChatNow, Entry};
 use nook_protocol::protocol::Response;
 use tokio::sync::watch;
+use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
 use super::Talk;
@@ -77,7 +78,9 @@ impl Follower {
     }
 
     async fn read_record(&mut self) -> Vec<Response> {
-        let record = self.terminal.talk.record();
+        let talk = self.terminal.talk.clone();
+        let record = spawn_blocking(move || talk.record());
+        let record = record.await.expect("looking for a file does not panic");
         let is_known = { self.followed.as_ref() }.is_some_and(|it| it.record == record);
         let mut followed = match self.followed.take() {
             Some(followed) if is_known => followed,

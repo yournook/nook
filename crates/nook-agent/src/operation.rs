@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Adapter;
-use crate::chat::Question;
+use crate::chat::{CallKey, Question};
 use crate::text::{cut, shell_word};
 
 /// In characters, for a text of an operation.
@@ -24,7 +24,8 @@ pub const DIR: &str = "NOOK_HOOK_DIR";
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Message {
     pub session: Option<String>,
-    /// The file with that conversation, if its adapter can read it.
+    /// The file with that conversation, if its adapter can read it. For what a subagent asks, the
+    /// file of the subagent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
     #[serde(flatten)]
@@ -49,11 +50,7 @@ pub enum Said {
     },
     /// The agent shows its person a question in the terminal, and waits for the first answer, from
     /// there or from nook. Only in a conversation.
-    AsksPerson {
-        question: Question,
-        /// Tells the call again in the record, see [`Call`](crate::chat::Call).
-        key: String,
-    },
+    AsksPerson(Asking),
     /// The agent got this prompt, which can wait until the agent has ended what it does.
     Prompted {
         text: String,
@@ -62,6 +59,16 @@ pub enum Said {
     TurnEnded {
         is_broken_off: bool,
     },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Asking {
+    pub question: Question,
+    pub key: CallKey,
+    /// The kind of the subagent that asks. The terminal shows its question only once nook answers
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subagent: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

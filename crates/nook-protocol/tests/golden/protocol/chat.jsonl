@@ -67,6 +67,7 @@
   "type": "say_to_agent",
   "project": "app",
   "task": 7,
+  "recording": "00c0ffee",
   "id": "9c1d",
   "text": "Go on.\nAnd test it.",
   "erase": false
@@ -156,26 +157,31 @@
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "starting",
   "has_unsent_text": false
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "working",
   "has_unsent_text": false
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "ready",
   "has_unsent_text": true
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "unclear",
   "has_unsent_text": false
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "asks",
   "id": "5f3a",
   "can_answer": true,
@@ -200,9 +206,11 @@
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "asks",
   "id": "5f3a",
   "can_answer": true,
+  "subagent": "general-purpose",
   "asks": "permit",
   "operation": {
     "kind": "command",
@@ -215,12 +223,20 @@
     }
   ],
   "for_conversation": [
-    "npm run *"
+    {
+      "covers": "commands",
+      "rule": "npm run *"
+    },
+    {
+      "covers": "tool",
+      "name": "WebSearch"
+    }
   ],
   "has_unsent_text": false
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "asks",
   "id": "5f3a",
   "can_answer": true,
@@ -230,6 +246,7 @@
 }
 {
   "type": "chat_now",
+  "recording": "00c0ffee",
   "turn": "asks",
   "id": "5f3a",
   "can_answer": true,
@@ -276,6 +293,10 @@
 {
   "type": "agent_told",
   "outcome": "unclear"
+}
+{
+  "type": "agent_told",
+  "outcome": "other_program"
 }
 {
   "type": "agent_broken_off",

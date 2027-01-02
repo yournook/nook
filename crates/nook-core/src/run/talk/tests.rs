@@ -47,6 +47,18 @@ fn an_agent_with_another_prompt_works_on() {
     conversation.ends_turn(false);
     assert_eq!(turn(talk, false), Turn::Ready);
 
+    for text in ["Go on.", "And test it.", "And push it."] {
+        conversation.is_prompted(text);
+    }
+    for _ in 0..2 {
+        assert!(talk.can_break_off());
+        conversation.ends_turn(false);
+    }
+    assert_eq!(turn(talk, false), Turn::Working, "the third runs");
+    assert!(talk.can_break_off());
+    conversation.ends_turn(false);
+    assert!(!talk.can_break_off());
+
     for text in ["Go on.", "And test it."] {
         conversation.is_prompted(text);
     }
@@ -93,7 +105,7 @@ fn only_a_file_among_the_records_of_the_agent_is_a_record() {
         link,
         folder.join("secret"),
         records.join("../../../secret"),
-        not_there,
+        not_there.clone(),
     ] {
         talk.hear(&Message {
             session: None,
@@ -103,6 +115,9 @@ fn only_a_file_among_the_records_of_the_agent_is_a_record() {
         let record = talk.record();
         assert_eq!(record.as_ref(), Some(&conversation.record), "{named:?}");
     }
+    // The agent makes the folder later, and names the file only once.
+    fs::create_dir(not_there.parent().unwrap()).unwrap();
+    assert_eq!(talk.record(), Some(not_there));
 
     let other = Talk::default();
     other.begin(None, &Environment::from_iter([("HOME", "/")]));

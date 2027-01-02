@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::chat::{Asked, question};
+use super::chat::{Subagent, asking};
 use super::{ClaudeCode, resume, sandbox};
 use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
@@ -166,7 +166,7 @@ enum HookEvent {
     PreToolUse(Call),
     PostToolUse(Ended),
     PostToolUseFailure(Ended),
-    PermissionRequest(Asked),
+    PermissionRequest(Value),
     UserPromptSubmit { prompt: String },
     Stop,
     Interrupt,
@@ -193,6 +193,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
         call: ended.call,
         end,
     };
+    let mut transcript = input.transcript_path;
     let said = match input.event {
         HookEvent::SessionStart => Said::Started,
         HookEvent::PreToolUse(call) => Said::Asks {
@@ -202,8 +203,10 @@ fn read(input: &[u8]) -> Result<Message, String> {
         HookEvent::PostToolUse(call) => ended(call, OperationEnd::Succeeded),
         HookEvent::PostToolUseFailure(call) => ended(call, OperationEnd::Failed),
         HookEvent::PermissionRequest(asked) => {
-            let (question, key) = question(&asked)?;
-            Said::AsksPerson { question, key }
+            if let Ok(subagent) = Subagent::deserialize(&asked) {
+                transcript = transcript.map(|it| subagent.record(&it));
+            }
+            Said::AsksPerson(asking(&asked))
         }
         HookEvent::UserPromptSubmit { prompt } => Said::Prompted { text: prompt },
         HookEvent::Stop => Said::TurnEnded {
@@ -215,7 +218,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     };
     Ok(Message {
         session: input.session_id,
-        transcript: input.transcript_path,
+        transcript,
         said,
     })
 }

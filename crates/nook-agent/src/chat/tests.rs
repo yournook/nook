@@ -1,4 +1,4 @@
-use super::{Choice, Item, Picked, Question, Reply};
+use super::{Choice, Covered, Item, Picked, Question, Reply};
 use crate::Operation;
 
 fn item(several: bool) -> Item {
@@ -23,13 +23,13 @@ fn picks(options: &[usize], own: Option<&str>) -> Reply {
     }
 }
 
-fn permit(for_conversation: &[&str]) -> Question {
+fn permit(for_conversation: Vec<Covered>) -> Question {
     Question::Permit {
         operation: Operation::Command {
             command: "ls".to_owned(),
         },
         details: Vec::new(),
-        for_conversation: for_conversation.iter().map(|&it| it.to_owned()).collect(),
+        for_conversation,
     }
 }
 
@@ -76,8 +76,13 @@ fn a_yes_covers_no_more_than_what_was_offered() {
         text: "Which?".to_owned(),
     };
     for (question, yes, always, no) in [
-        (permit(&[]), true, false, true),
-        (permit(&["npm run *"]), true, true, true),
+        (permit(vec![]), true, false, true),
+        (
+            permit(vec![Covered::Commands { rule: None }]),
+            true,
+            true,
+            true,
+        ),
         (plan, true, false, true),
         (unclear, false, false, false),
     ] {
@@ -86,4 +91,28 @@ fn a_yes_covers_no_more_than_what_was_offered() {
         assert_eq!(question.is_answered_by(&NO), no, "{question:?}");
         assert!(!question.is_answered_by(&picks(&[0], None)), "{question:?}");
     }
+}
+
+#[test]
+fn each_question_has_the_answer_that_the_agent_is_told() {
+    let questions = Question::Choose {
+        items: vec![item(true), item(false)],
+    };
+    let reply = Reply::Choose {
+        items: vec![
+            Picked {
+                options: vec![0, 1],
+                own: Some(" Mine\n".to_owned()),
+            },
+            Picked {
+                options: vec![1],
+                own: None,
+            },
+        ],
+    };
+    let told = ["Unit, Lint, Mine", "Lint"];
+    let told = told.map(|answer| ("Which checks?".to_owned(), answer.to_owned()));
+    assert_eq!(questions.answers(&reply), told);
+    assert_eq!(questions.answers(&NO), []);
+    assert_eq!(permit(vec![]).answers(&reply), []);
 }

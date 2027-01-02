@@ -418,20 +418,24 @@ impl Engine {
             }
             Request::SayToAgent {
                 of,
+                recording,
                 id,
                 text,
                 erase,
             } => {
                 let terminal = s.talk_with(of).await?;
-                let outcome = terminal.hand_over(id, &text, erase).await?;
+                let outcome = terminal.hand_over(&recording, id, &text, erase).await?;
                 Response::AgentTold { outcome }
             }
             Request::BreakOffAgent { of } => Response::AgentBrokenOff {
                 was_working: s.talk_with(of).await?.break_off().await,
             },
             Request::HearAgent { secret, message } => {
-                if let Said::AsksPerson { question, key } = message.said {
-                    let asks = s.blocking(move |s| s.hooks().ask_person(&secret, question, key));
+                if let Said::AsksPerson(asking) = message.said {
+                    let asks = s.blocking(move |s| {
+                        let transcript = message.transcript.as_deref();
+                        s.hooks().ask_person(&secret, asking, transcript)
+                    });
                     return Ok(Reply::Asks(Box::new(asks.await?)));
                 }
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));

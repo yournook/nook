@@ -1,26 +1,30 @@
 //! What Claude Code asks a person, and what its record says, see section 1.14 of
 //! `docs/agent-behavior.md`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use jiff::Timestamp;
-use serde::Deserialize;
-use serde_json::{Map, Value, json};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use sha2::{Digest as _, Sha256};
 
 use super::hook::operation_of;
-use crate::chat::{Call, CallEnd, Called, Chat, Choice, Detail, Item, Noted, Question, Reply};
-use crate::{Operation, Told};
+use crate::chat::{
+    Call, CallEnd, CallKey, Called, Chat, Choice, Covered, Detail, Item, Look, Noted, Question,
+    Reply, Shown,
+};
+use crate::{Asking, Operation, Told};
 
 pub(super) const CHAT: Chat = Chat {
     records,
     read,
     answer,
     keys,
+    look,
     erase,
     commands: &['/', '!'],
 };
@@ -42,14 +46,48 @@ fn records(environment: &BTreeMap<OsString, OsString>) -> Option<PathBuf> {
     home.map(|home| home.join("projects"))
 }
 
+/// What a `PermissionRequest` has. Another field could say something that the person has to know.
+const KNOWN: [&str; 15] = [
+    "agent_id",
+    "agent_type",
+    "context_window",
+    "cwd",
+    "effort",
+    "hook_event_name",
+    "model",
+    "permission_mode",
+    "permission_suggestions",
+    "prompt_id",
+    "scratchpad_dir",
+    "session_id",
+    "tool_input",
+    "tool_name",
+    "transcript_path",
+];
+
 /// A `PermissionRequest`. It has no ID of the call.
 #[derive(Debug, Deserialize)]
-pub(super) struct Asked {
+struct Asked {
     cwd: String,
     tool_name: String,
     tool_input: Value,
     #[serde(default)]
     permission_suggestions: Vec<Value>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(super) struct Subagent {
+    agent_id: String,
+    #[serde(default)]
+    pub(super) agent_type: String,
+}
+
+impl Subagent {
+    /// A hook names only the record of the conversation that the subagent belongs to.
+    pub(super) fn record(&self, conversation: &Path) -> PathBuf {
+        let file = format!("agent-{}.jsonl", self.agent_id);
+        conversation.with_extension("").join("subagents").join(file)
+    }
 }
 
 /// Claude Code can show more with a question than these. Such a question is for the terminal.
@@ -85,15 +123,36 @@ struct Plan {
     _file: Option<String>,
 }
 
-/// Returns the question and the key of its call.
-pub(super) fn question(asked: &Asked) -> Result<(Question, String), String> {
+/// What a `PermissionRequest` asks. It is never an error: somebody has to know that the terminal
+/// shows a dialog.
+pub(super) fn asking(request: &Value) -> Asking {
+    let question = question(request).unwrap_or_else(|_| Question::Unclear {
+        text: String::new(),
+    });
+    let tool = request["tool_name"].as_str().unwrap_or_default();
+    let subagent = Subagent::deserialize(request).ok();
+    Asking {
+        question,
+        key: key(tool, &request["tool_input"]),
+        subagent: subagent.map(|it| it.agent_type),
+    }
+}
+
+fn question(request: &Value) -> Result<Question, String> {
+    let asked = Asked::deserialize(request)
+        .map_err(|error| format!("what Claude Code asked has an unknown form: {error}"))?;
     let (tool, input) = (asked.tool_name.as_str(), &asked.tool_input);
-    let question = match tool {
+    let mut fields = request.as_object().into_iter().flatten();
+    if fields.any(|(name, _)| !KNOWN.contains(&name.as_str())) {
+        let (_, text) = operation_of(&asked.cwd, tool, input)?.describe();
+        return Ok(Question::Unclear { text });
+    }
+    Ok(match tool {
         ASKS => match Questions::deserialize(input) {
-            Ok(asks) => Question::Choose {
+            Ok(asks) if asks.can_be_told_apart() => Question::Choose {
                 items: asks.questions.into_iter().map(item).collect(),
             },
-            Err(_) => Question::Unclear {
+            _ => Question::Unclear {
                 text: questions_in(input).join("\n"),
             },
         },
@@ -110,14 +169,27 @@ pub(super) fn question(asked: &Asked) -> Result<(Question, String), String> {
                 // It is in the details.
                 *input = Value::Null;
             }
+            let rules = rules(&asked.permission_suggestions).unwrap_or_default();
             Question::Permit {
                 details,
                 operation,
-                for_conversation: covers(&asked.permission_suggestions),
+                for_conversation: rules.iter().map(covered).collect(),
             }
         }
-    };
-    Ok((question, key(tool, input)))
+    })
+}
+
+impl Questions {
+    /// An answer names the text of its question and the label of an option.
+    fn can_be_told_apart(&self) -> bool {
+        let differ = |texts: Vec<&str>| {
+            let different: BTreeSet<_> = texts.iter().collect();
+            different.len() == texts.len()
+        };
+        let options = |asks: &Asks| differ(asks.options.iter().map(|it| &*it.label).collect());
+        differ(self.questions.iter().map(|asks| &*asks.question).collect())
+            && self.questions.iter().all(options)
+    }
 }
 
 fn item(asks: Asks) -> Item {
@@ -155,34 +227,56 @@ fn details(operation: &Operation, input: &Value) -> Vec<Detail> {
 
 /// A suggestion to allow more of the same. Others change the mode of the agent or open a
 /// directory, and nook offers none of them.
-fn rules(suggestions: &[Value]) -> Option<Vec<&Value>> {
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AddRules {
+    #[serde(rename = "type")]
+    _type: String,
+    rules: Vec<Rule>,
+    #[serde(rename = "behavior")]
+    _behavior: String,
+    #[serde(rename = "destination")]
+    _destination: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct Rule {
+    tool_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rule_content: Option<String>,
+}
+
+/// `None` if a part of a suggestion is not clear, because nobody may allow what they did not see.
+fn rules(suggestions: &[Value]) -> Option<Vec<Rule>> {
     let adds = |it: &&Value| it["type"] == "addRules" && it["behavior"] == "allow";
-    let adds: Vec<_> = suggestions.iter().filter(adds).collect();
-    (!adds.is_empty()).then_some(adds)
+    let adds = suggestions.iter().filter(adds).map(AddRules::deserialize);
+    let adds: Vec<_> = adds.collect::<Result<_, _>>().ok()?;
+    Some(adds.into_iter().flat_map(|adds| adds.rules).collect())
 }
 
-/// Empty if a part of it is not clear, because nobody may allow what they did not see.
-fn covers(suggestions: &[Value]) -> Vec<String> {
-    let adds = rules(suggestions).unwrap_or_default();
-    let covered = adds.iter().map(|adds| {
-        let rules = adds["rules"].as_array()?.iter().map(|rule| {
-            let tool = rule["toolName"].as_str()?;
-            Some(match &rule["ruleContent"] {
-                Value::Null => tool.to_owned(),
-                content if tool == "Bash" => content.as_str()?.to_owned(),
-                content => format!("{tool}({})", content.as_str()?),
-            })
-        });
-        rules.collect::<Option<Vec<_>>>()
-    });
-    let covered: Option<Vec<_>> = covered.collect();
-    covered.unwrap_or_default().concat()
+fn covered(rule: &Rule) -> Covered {
+    let content = rule.rule_content.clone();
+    let content = content.filter(|content| content != "*");
+    match rule.tool_name.as_str() {
+        "Bash" => Covered::Commands { rule: content },
+        name => Covered::Tool {
+            name: name.to_owned(),
+            rule: content,
+        },
+    }
 }
 
-/// The record names a call by an ID, and the question does not. So the two are brought together by
-/// what was asked, whatever the order of its fields.
-fn key(tool: &str, input: &Value) -> String {
-    let text = format!("{tool}\0{}", sorted(input));
+/// The fields of the input have another order in the record.
+fn key(tool: &str, input: &Value) -> CallKey {
+    let purpose = input["description"].as_str();
+    CallKey {
+        input: hash(&format!("{tool}\0{}", sorted(input))),
+        purpose: purpose.map(|purpose| hash(&format!("{tool}\0{purpose}"))),
+    }
+}
+
+fn hash(text: &str) -> String {
     let hash = Sha256::digest(text.as_bytes());
     hash.iter().fold(String::new(), |mut hex, byte| {
         let _ = write!(hex, "{byte:02x}");
@@ -206,45 +300,37 @@ fn sorted(value: &Value) -> Value {
 }
 
 fn answer(input: &[u8], reply: &Reply) -> Result<Told, String> {
-    let asked: Asked = serde_json::from_slice(input)
-        .map_err(|error| format!("what Claude Code asked has an unknown form: {error}"))?;
-    let (question, _) = question(&asked)?;
+    let asked: Value = serde_json::from_slice(input)
+        .map_err(|error| format!("what Claude Code asked is not JSON: {error}"))?;
+    let question = question(&asked)?;
     if !question.is_answered_by(reply) {
         return Err("this is no answer to what Claude Code asked".to_owned());
     }
-    let decision = match (reply, &question) {
-        (Reply::No { why }, _) => {
+    let mut input = asked["tool_input"].clone();
+    let decision = match reply {
+        Reply::No { why } => {
             let why = Some(why.trim()).filter(|why| !why.is_empty());
             json!({ "behavior": "deny", "message": why.unwrap_or(NO) })
         }
-        (Reply::Choose { items: picked }, Question::Choose { items }) => {
-            let answers = items.iter().zip(picked).map(|(item, picked)| {
-                let labels = picked
-                    .options
-                    .iter()
-                    .map(|&at| item.options[at].label.as_str());
-                let all: Vec<_> = labels.chain(picked.own.as_deref().map(str::trim)).collect();
-                (item.text.clone(), Value::from(all.join(", ")))
-            });
-            let mut input = asked.tool_input.clone();
-            input["answers"] = Value::Object(answers.collect::<Map<_, _>>());
+        Reply::Choose { .. } => {
+            let answers = question.answers(reply).into_iter();
+            let answers = answers.map(|(question, answer)| (question, answer.into()));
+            input["answers"] = Value::Object(answers.collect());
             json!({ "behavior": "allow", "updatedInput": input })
         }
-        (Reply::Yes { for_conversation }, _) => {
-            let mut decision = json!({ "behavior": "allow", "updatedInput": asked.tool_input });
+        Reply::Yes { for_conversation } => {
+            let mut decision = json!({ "behavior": "allow", "updatedInput": input });
             if *for_conversation {
-                let rules = rules(&asked.permission_suggestions).unwrap_or_default();
-                let rules = rules.into_iter().map(|rule| {
-                    let mut rule = rule.clone();
-                    // Others would write it into the settings of the person.
-                    rule["destination"] = "session".into();
-                    rule
-                });
-                decision["updatedPermissions"] = rules.collect();
+                let suggestions = asked["permission_suggestions"].as_array();
+                let rules = suggestions.and_then(|it| rules(it)).unwrap_or_default();
+                // Another destination would write them into the settings of the person.
+                decision["updatedPermissions"] = json!([{
+                    "type": "addRules", "rules": rules, "behavior": "allow",
+                    "destination": "session",
+                }]);
             }
             decision
         }
-        (Reply::Choose { .. }, _) => unreachable!("it was checked above"),
     };
     let output = json!({ "hookSpecificOutput": {
         "hookEventName": "PermissionRequest",
@@ -283,6 +369,25 @@ fn erase(rows: usize) -> Vec<u8> {
     [[0x15].repeat(times), [0x0b].repeat(times)].concat()
 }
 
+/// Claude Code draws its field between two lines, and a dialog or a menu in place of it. The title
+/// has a mark that turns while it works, and stops before a dialog comes.
+fn look(shown: &Shown<'_>) -> Look {
+    const LINE: &str = "───";
+    let mut places = (0..shown.rows.len()).rev();
+    let mut line = || places.find(|&at| shown.rows[at].starts_with(LINE));
+    let (Some(end), Some(begin)) = (line(), line()) else {
+        return Look::Other;
+    };
+    // Of a long text, it shows the end, and says how much is above.
+    let is_cut = shown.rows[begin].contains(" ↑ ");
+    let has_field = begin + 1 < end && (is_cut || shown.rows[begin + 1].starts_with('❯'));
+    match shown.title.chars().next() {
+        _ if !has_field => Look::Other,
+        Some('◐' | '◑') => Look::Works,
+        _ => Look::Rests,
+    }
+}
+
 /// The other lines have another `type`.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "type")]
@@ -292,9 +397,17 @@ enum Line {
     #[serde(rename = "assistant")]
     Assistant(Row),
     #[serde(rename = "call-started")]
-    Started { name: String, input: Value },
+    Started(Started),
     #[serde(other)]
     Other,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Started {
+    tool_use_id: String,
+    name: String,
+    input: Value,
 }
 
 #[derive(Debug, Deserialize)]
@@ -365,20 +478,28 @@ fn read(line: &[u8]) -> Vec<Noted> {
     };
     match line {
         Line::Other => Vec::new(),
-        Line::Started { name, input } => vec![Noted::Begins {
-            key: key(&name, &input),
+        Line::Started(call) => vec![Noted::Begins {
+            key: key(&call.name, &call.input),
+            id: call.tool_use_id,
         }],
-        Line::User(row) if row.is_hidden() => Vec::new(),
-        Line::Assistant(row) if row.is_hidden() => Vec::new(),
-        Line::User(row) => of_person(&row),
-        Line::Assistant(row) => of_agent(row),
+        Line::User(row) if row.is_for_model() => Vec::new(),
+        Line::Assistant(row) if row.is_for_model() => Vec::new(),
+        Line::User(row) => row.of_conversation(of_person(&row)),
+        Line::Assistant(row) => row.of_conversation(of_agent(&row)),
     }
 }
 
 impl Row {
-    /// Claude Code wrote it for the model, or a subagent did it.
-    fn is_hidden(&self) -> bool {
-        self.is_sidechain || self.is_meta || self.is_compact_summary
+    fn is_for_model(&self) -> bool {
+        self.is_meta || self.is_compact_summary
+    }
+
+    /// A subagent has a record of its own. Nobody talks with it, but what it calls is still a proof.
+    fn of_conversation(&self, mut noted: Vec<Noted>) -> Vec<Noted> {
+        if self.is_sidechain {
+            noted.retain(|it| matches!(it, Noted::Calls { .. } | Noted::Ends { .. }));
+        }
+        noted
     }
 
     /// Older records do not say who wrote a prompt. What Claude Code adds by itself begins with a
@@ -414,6 +535,10 @@ fn of_person(row: &Row) -> Vec<Noted> {
                 Some(it) if it.decision == "reject" => CallEnd::Refused,
                 _ if is_error => CallEnd::Failed,
                 _ => CallEnd::Succeeded,
+            },
+            allowed: match &row.permission_decision {
+                Some(it) => Some(it.decision == "accept"),
+                None => (!is_error).then_some(true),
             },
             answers: answers(&row.tool_use_result),
         }),
@@ -456,10 +581,13 @@ fn without_marks(text: &str) -> String {
     plain
 }
 
-fn of_agent(row: Row) -> Vec<Noted> {
+fn of_agent(row: &Row) -> Vec<Noted> {
     let at = row.timestamp.map(SystemTime::from);
-    let blocks = match row.message.content {
-        Content::Text(text) => return vec![Noted::Agent { at, text }],
+    let blocks = match &row.message.content {
+        Content::Text(text) => {
+            let text = text.clone();
+            return vec![Noted::Agent { at, text }];
+        }
         Content::Blocks(blocks) => blocks,
     };
     let noted = blocks.iter().map(|block| match Block::deserialize(block) {

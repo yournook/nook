@@ -369,9 +369,14 @@ impl Shared {
     /// Does what the person wants in the chat. It blocks.
     fn grant(&self, wish: Wish) {
         match wish {
-            Wish::Say { text, erase } => {
+            Wish::Say {
+                recording,
+                text,
+                erase,
+            } => {
                 let request = Request::SayToAgent {
                     of: self.whom.agent(),
+                    recording,
                     id: new_id(),
                     text: text.clone(),
                     erase,

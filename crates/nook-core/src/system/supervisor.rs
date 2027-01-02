@@ -700,12 +700,13 @@ impl Supervisor {
     /// For a step of a task. The process [waits](launch) until the returned [`Launch`] lets it go.
     /// Only then it becomes `command`, with only the environment that is set for it.
     ///
-    /// An `agent` is one of [`Supervisor::agents`] until it is stopped.
+    /// It is one of [`Supervisor::agents`] until it is stopped: also what is no agent can run what an
+    /// agent wrote, as a gate does.
     pub(crate) fn launch(
         &self,
         command: &Command,
         output: Output,
-        agent: Option<Role>,
+        role: Role,
     ) -> Result<(Spawned, Launch), Error> {
         let start = || {
             // Looked up right before the start, because another file can be there.
@@ -713,10 +714,8 @@ impl Supervisor {
             ProcessGroup::launch(nook, command, output, &self.pipe)
         };
         let (spawned, launch) = self.start(start)?;
-        if let Some(role) = agent {
-            // It cannot ask for something before it is known, because it still waits.
-            self.lock_agents().push((spawned.pgid, role));
-        }
+        // It cannot ask for something before it is known, because it still waits.
+        self.lock_agents().push((spawned.pgid, role));
         Ok((spawned, launch))
     }
 

@@ -24,12 +24,13 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
-use crate::records::activity::{BREAKS, ENTER, ESCAPE, Session, Watch, is_from_terminal};
+use crate::records::activity::{BREAKS, ENTER, ESCAPE, Session, Watch, keys_in};
 use crate::run::step::End;
-use crate::run::talk::Talk;
+use crate::run::talk::{Talk, WatchesTerminal};
 use crate::system::private;
 use crate::system::spawn;
-use nook_protocol::chat::{ChatNow, Turn};
+use nook_agent::chat::Look;
+use nook_protocol::chat::{ChatNow, TextOutcome, Turn};
 #[cfg(doc)]
 use nook_protocol::protocol::SessionInput;
 use nook_protocol::protocol::{Response, SessionOutput, SessionPlace};
@@ -37,8 +38,10 @@ use nook_protocol::protocol::{Response, SessionOutput, SessionPlace};
 pub use nook_protocol::terminal::*;
 
 use hand_over::{Handed, Waits};
+use sight::Sight;
 
 mod hand_over;
+mod sight;
 
 const CHUNK: usize = 16 * 1024;
 
@@ -49,6 +52,10 @@ const WAITING_INPUT: usize = 16;
 const ENTER_AFTER: Duration = Duration::from_millis(250);
 /// How often it looks whether the program has read a text.
 const LOOK_AGAIN: Duration = Duration::from_millis(10);
+/// What the agent says and what its terminal shows agree within less time.
+const SURE_WITHIN: Duration = Duration::from_secs(2);
+/// An agent says within less time that it was broken off.
+const BREAKS_WITHIN: Duration = Duration::from_millis(500);
 /// A program that has not read a text by then gets no enter for it.
 const READ_WITHIN: Duration = Duration::from_secs(5);
 
@@ -94,6 +101,8 @@ enum Input {
     Text(Vec<u8>, Submitted),
     /// It becomes a text once it is typed, unless it is refused.
     HandedOver(Waits, Submitted),
+    /// Ends the turn of the agent.
+    BreakOff,
 }
 
 /// Tells whether the enter was typed, also if nobody gets to it.
@@ -101,6 +110,10 @@ enum Input {
 struct Submitted {
     told: mpsc::UnboundedSender<bool>,
     is_entered: bool,
+    /// Nobody looks at the terminal meanwhile, as somebody does who types there.
+    is_handed_over: bool,
+    /// Until then, nook waits for the terminal to show where the text goes.
+    sure_by: Instant,
 }
 
 impl Drop for Submitted {
@@ -209,6 +222,7 @@ impl Terminal {
                 told,
             },
             submitted,
+            _watches: self.talk.watch_terminal(),
             recorded: self.recorded.clone(),
             recording: Arc::clone(&self.recording),
             has_chat: self.talk.chat().is_some(),
@@ -228,7 +242,7 @@ impl Terminal {
     }
 
     pub(crate) fn chat_now(&self) -> ChatNow {
-        let now = self.talk.now(&self.watch);
+        let now = self.talk.now(&self.watch, &self.recording);
         ChatNow {
             // What nook itself types is in the field for a moment too.
             has_unsent_text: now.has_unsent_text && !self.handed.is_busy(),
@@ -239,12 +253,19 @@ impl Terminal {
     /// Breaks off what the agent does, and returns whether it did something. Otherwise the key
     /// would do something else, such as refuse what the agent asks.
     pub(crate) async fn break_off(&self) -> bool {
-        let works = self.talk.turn(&self.watch) == Turn::Working;
-        if works {
-            // The session has ended if this fails.
-            let _ = self.input.send(Input::Keys(vec![ESCAPE])).await;
+        if self.talk.turn(&self.watch) != Turn::Working {
+            return false;
         }
-        works
+        // With the keys of Vim, the first one only leaves the field.
+        for _ in 0..2 {
+            // The session has ended if this fails.
+            let _ = self.input.send(Input::BreakOff).await;
+            let is_over = self.talk.until(|talk| !talk.can_break_off());
+            if timeout(BREAKS_WITHIN, is_over).await.is_ok() {
+                break;
+            }
+        }
+        true
     }
 }
 
@@ -262,6 +283,8 @@ impl Keyboard {
         let of = Submitted {
             told: self.told.clone(),
             is_entered: false,
+            is_handed_over: false,
+            sure_by: Instant::now(),
         };
         self.put(Input::Text(bytes, of)).await;
     }
@@ -283,6 +306,7 @@ pub struct Attachment {
     pub(crate) keyboard: Keyboard,
     /// One for each text that this client submitted.
     submitted: mpsc::UnboundedReceiver<bool>,
+    _watches: WatchesTerminal,
     recorded: watch::Receiver<Recorded>,
     recording: Arc<str>,
     has_chat: bool,
@@ -457,6 +481,7 @@ enum Activity {
     TextRead,
     NotRead,
     Enter,
+    LookAgain,
     Resized,
 }
 
@@ -480,6 +505,8 @@ impl Host {
             enter: Enter::No,
             asked: 0,
             waiting: VecDeque::new(),
+            looks_again_at: None,
+            sight: None,
             output_ended: false,
             buffer: vec![0; CHUNK],
         };
@@ -512,6 +539,10 @@ pub(crate) struct Screen<'h> {
     asked: u64,
     /// What came since the text that an enter goes after.
     waiting: VecDeque<Input>,
+    /// For the first one that waits.
+    looks_again_at: Option<Instant>,
+    /// Only of an agent with a chat.
+    sight: Option<Sight>,
     output_ended: bool,
     buffer: Vec<u8>,
 }
@@ -555,7 +586,9 @@ impl Screen<'_> {
     }
 
     async fn step(&mut self) -> Result<(), Error> {
-        let takes_next = self.input.is_empty() && matches!(self.enter, Enter::No);
+        let takes_next = self.input.is_empty()
+            && matches!(self.enter, Enter::No)
+            && self.looks_again_at.is_none();
         if takes_next && let Some(input) = self.waiting.pop_front() {
             self.begin(input);
             return Ok(());
@@ -582,8 +615,10 @@ impl Screen<'_> {
                     if gives_up_at.is_some() => Activity::NotRead,
                 () = sleep_until(enter_at.unwrap_or(now)),
                     if enter_at.is_some() => Activity::Enter,
+                () = sleep_until(self.looks_again_at.unwrap_or(now)),
+                    if self.looks_again_at.is_some() => Activity::LookAgain,
                 Some(input) = self.host.input.recv(),
-                    if takes_next || gives_up_at.is_some() => Activity::Input(input),
+                    if is_written || gives_up_at.is_some() => Activity::Input(input),
                 Ok(()) = self.host.size.changed() => Activity::Resized,
                 else => pending().await,
             }
@@ -602,31 +637,38 @@ impl Screen<'_> {
             }
             Activity::Input(input) if takes_next => self.begin(input),
             Activity::Input(input) => {
-                let breaks = matches!(&input, Input::Keys(keys) if BREAKS.contains(&&keys[..]));
+                let breaks = match &input {
+                    Input::Keys(keys) => BREAKS.contains(&&keys[..]),
+                    Input::BreakOff => true,
+                    Input::Text(..) | Input::HandedOver(..) => false,
+                };
                 self.waiting.push_back(input);
                 if breaks || self.waiting.len() > WAITING_INPUT {
                     self.give_up_enter();
                 }
             }
             Activity::TextRead => {
-                if let Enter::OnceRead { of, .. } = std::mem::replace(&mut self.enter, Enter::No) {
-                    self.enter = Enter::At(Instant::now() + ENTER_AFTER, of);
+                if let Enter::OnceRead { mut of, .. } =
+                    std::mem::replace(&mut self.enter, Enter::No)
+                {
+                    let at = Instant::now() + ENTER_AFTER;
+                    of.sure_by = at + SURE_WITHIN;
+                    self.enter = Enter::At(at, of);
                 }
             }
             Activity::NotRead => self.give_up_enter(),
             // It would answer the question.
             Activity::Enter if self.host.talk.asked() != self.asked => self.give_up_enter(),
-            Activity::Enter => {
-                if let Enter::At(_, mut of) = std::mem::replace(&mut self.enter, Enter::No) {
-                    of.is_entered = true;
-                    self.type_in(b"\r".to_vec());
-                }
-            }
+            Activity::Enter => self.press_enter(),
+            Activity::LookAgain => self.looks_again_at = None,
             Activity::Resized => {
                 let size = *self.host.size.borrow_and_update();
                 self.host.watch.in_session(Session::resized);
                 // It belongs to the old size.
                 self.drain()?;
+                if let Some(sight) = &mut self.sight {
+                    sight.resized(size);
+                }
                 match self.pty.resize(spawn::size_of(size)) {
                     Ok(()) => self.record(&Response::SessionResized(size))?,
                     Err(error) => tracing::warn!(%error, "could not resize a terminal"),
@@ -639,13 +681,23 @@ impl Screen<'_> {
     fn begin(&mut self, input: Input) {
         let (keys, of) = match input {
             Input::Keys(keys) => return self.type_in(keys),
-            Input::Text(keys, of) => (keys, of),
-            Input::HandedOver(waits, of) => {
-                let Some(keys) = waits.keys(&self.host.talk, &self.host.watch) else {
-                    return;
-                };
-                (keys, of)
+            Input::BreakOff => {
+                // It may have taken all of its prompts into the turn that is over.
+                if self.host.talk.is_in_turn() || self.look() == Look::Works {
+                    self.type_in(vec![ESCAPE]);
+                }
+                return;
             }
+            Input::Text(keys, of) => (keys, of),
+            Input::HandedOver(waits, of) => match waits.keys(self.host, self.look()) {
+                Ok(keys) => (keys, of),
+                Err(TextOutcome::Unclear) if Instant::now() < of.sure_by => {
+                    self.waiting.push_front(Input::HandedOver(waits, of));
+                    self.looks_again_at = Some(Instant::now() + LOOK_AGAIN);
+                    return;
+                }
+                Err(outcome) => return waits.refuse(outcome),
+            },
         };
         self.enter = Enter::OnceRead {
             until: Instant::now() + READ_WITHIN,
@@ -655,27 +707,58 @@ impl Screen<'_> {
         self.type_in(keys);
     }
 
+    fn press_enter(&mut self) {
+        let Enter::At(_, mut of) = std::mem::replace(&mut self.enter, Enter::No) else {
+            return;
+        };
+        if of.is_handed_over
+            && !takes_text(&self.host.talk.sure_turn(&self.host.watch), self.look())
+        {
+            if Instant::now() < of.sure_by {
+                self.enter = Enter::At(Instant::now() + LOOK_AGAIN, of);
+            } else {
+                self.give_up_enter();
+            }
+            return;
+        }
+        of.is_entered = true;
+        self.type_in(b"\r".to_vec());
+    }
+
+    fn look(&self) -> Look {
+        let chat = self.host.talk.chat();
+        let look = self.sight.as_ref().zip(chat);
+        look.map_or(Look::Other, |(sight, chat)| sight.look(chat))
+    }
+
     /// The text stays without an enter, so another one after it would become one with it.
     fn give_up_enter(&mut self) {
+        self.looks_again_at = None;
         self.enter = Enter::No;
-        self.waiting.retain(|input| matches!(input, Input::Keys(_)));
+        for input in std::mem::take(&mut self.waiting) {
+            match input {
+                Input::Keys(_) | Input::BreakOff => self.waiting.push_back(input),
+                Input::Text(..) => {}
+                Input::HandedOver(waits, _) => waits.refuse(TextOutcome::Unclear),
+            }
+        }
     }
 
     fn type_in(&mut self, bytes: Vec<u8>) {
         let Host { watch, talk, .. } = &*self.host;
-        // What the terminal itself sends is no key.
-        let is_key = !is_from_terminal(&bytes);
+        let keys = keys_in(&bytes);
+        let is_key = !keys.is_empty();
         let answers = is_key && talk.pressed();
         watch.in_session(|session, now| {
             if answers {
-                session.answered(&bytes, now);
+                session.answered(&keys, now);
                 return;
             }
-            let runs_command = session.unsent().first().or(bytes.first()) == Some(&b'!');
-            let is_message = session.typed(&bytes, now);
+            let runs_command = session.unsent().first().or(keys.first()) == Some(&b'!');
+            let is_message = session.typed(&keys, now);
             if is_message && !runs_command {
                 talk.sent(now);
-            } else if is_key && (bytes[..] == [ENTER] || BREAKS.contains(&&bytes[..])) {
+            } else if keys[..] == [ENTER] || BREAKS.contains(&&keys[..]) {
                 talk.closed_menu();
             }
         });
@@ -696,6 +779,11 @@ impl Screen<'_> {
     fn record_output(&mut self, len: usize) -> Result<(), Error> {
         self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
+        if self.host.talk.chat().is_some() {
+            let size = *self.host.size.borrow();
+            let sight = self.sight.get_or_insert_with(|| Sight::new(size));
+            sight.printed(&bytes);
+        }
         let logged = match self.recording {
             Some(_) => self.log.write_all(&bytes).map_err(not_recorded),
             None => Ok(()),
@@ -713,6 +801,15 @@ impl Screen<'_> {
         recording
             .append(message, &self.host.recorded)
             .inspect_err(|_| self.recording = None)
+    }
+}
+
+/// Whether the next text goes into the field of the agent, and not into a dialog.
+fn takes_text(turn: &Turn, look: Look) -> bool {
+    match turn {
+        Turn::Working => look == Look::Works,
+        Turn::Ready => look != Look::Other,
+        Turn::Starting | Turn::Asks(_) | Turn::Unclear => false,
     }
 }
 

@@ -1,4 +1,4 @@
-use nook_agent::chat::{Call, CallEnd, Called, Noted};
+use nook_agent::chat::{Call, CallEnd, CallKey, Called, Noted};
 use nook_protocol::chat::{Done, Entry, EntryKind};
 use nook_protocol::operation::Operation;
 
@@ -10,7 +10,11 @@ fn person(text: &str) -> Noted {
 }
 
 fn calls(id: &str, what: Called) -> Noted {
-    let (id, key) = (id.to_owned(), String::new());
+    let id = id.to_owned();
+    let key = CallKey {
+        input: String::new(),
+        purpose: None,
+    };
     let call = Call { key, what };
     Noted::Calls { at: None, id, call }
 }
@@ -29,6 +33,7 @@ fn ends(id: &str, end: CallEnd, answers: &[(&str, &str)]) -> Noted {
     Noted::Ends {
         id: id.to_owned(),
         end,
+        allowed: None,
         answers: answers.iter().map(owned).collect(),
     }
 }

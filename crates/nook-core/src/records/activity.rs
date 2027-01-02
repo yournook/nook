@@ -139,7 +139,7 @@ impl Session {
         self.waiting.stirred(now);
     }
 
-    /// `bytes` are what a client sent. Returns whether they sent a message.
+    /// `bytes` are [`keys_in`] what a client sent. Returns whether they sent a message.
     pub(crate) fn typed(&mut self, bytes: &[u8], now: SystemTime) -> bool {
         let is_message = self.typed.take(bytes);
         self.pressed(bytes, now, is_message);
@@ -178,10 +178,7 @@ struct Typed {
 impl Typed {
     /// Returns whether `bytes` sent a message.
     fn take(&mut self, bytes: &[u8]) -> bool {
-        let is_message = if is_from_terminal(bytes) {
-            // Something typed may have come with it.
-            bytes.contains(&ENTER)
-        } else if NO_TEXT.contains(&bytes) {
+        let is_message = if NO_TEXT.contains(&bytes) {
             false
         } else if bytes == CTRL_C {
             self.line.clear();
@@ -227,13 +224,47 @@ impl Typed {
     }
 }
 
-/// A terminal itself sends the focus, the mouse, and answers to questions of the agent.
-pub(crate) fn is_from_terminal(bytes: &[u8]) -> bool {
-    let known: [&[u8]; 7] = [
-        b"\x1b[I", b"\x1b[O", b"\x1b[<", b"\x1b[?", b"\x1b[>", b"\x1b]", b"\x1bP",
-    ];
-    let is_answer = bytes.starts_with(b"\x1b[") && matches!(bytes.last(), Some(b'R' | b'n'));
-    is_answer || known.iter().any(|start| bytes.starts_with(start))
+/// What is left without that which a terminal itself sends: the focus, the mouse, and answers to
+/// questions of the agent. Both can come at once.
+pub(crate) fn keys_in(bytes: &[u8]) -> Vec<u8> {
+    let (mut keys, mut rest) = (Vec::new(), bytes);
+    while let Some(&first) = rest.first() {
+        if let Some(len) = by_terminal(rest) {
+            rest = &rest[len..];
+        } else {
+            keys.push(first);
+            rest = &rest[1..];
+        }
+    }
+    keys
+}
+
+/// How long the sequence of the terminal is with which `bytes` begin. One that does not end is all
+/// of them.
+fn by_terminal(bytes: &[u8]) -> Option<usize> {
+    let after = bytes.strip_prefix(&[ESCAPE])?;
+    let (kind, parameters) = after.split_first()?;
+    let len = match kind {
+        b'[' => {
+            let end = parameters.iter().position(|it| (b'@'..=b'~').contains(it));
+            let is_told = match (parameters.first()?, end.map(|at| parameters[at])) {
+                (b'<' | b'?' | b'>', _) => true,
+                (_, last) => matches!(last, Some(b'I' | b'O' | b'R' | b'n')),
+            };
+            is_told.then_some(end.map(|at| at + 3))?
+        }
+        b']' | b'P' => {
+            let ends = |at: &usize| match parameters[*at] {
+                0x07 => true,
+                b'\\' => *at > 0 && parameters[at - 1] == ESCAPE,
+                _ => false,
+            };
+            (0..parameters.len()).find(ends).map(|at| at + 3)
+        }
+        _ => return None,
+    };
+    // The rest of it can come later.
+    len.or_else(|| (!bytes.contains(&ENTER)).then_some(bytes.len()))
 }
 
 /// The step is the one that writes to the last log in `logs`, the directory of one run.

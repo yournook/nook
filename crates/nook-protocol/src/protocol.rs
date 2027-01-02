@@ -87,7 +87,7 @@ use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
 use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
-use crate::scheduler::NewTask;
+use crate::scheduler::{NewTask, Work};
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
 use crate::subscription::Slots;
@@ -614,6 +614,8 @@ pub enum Request {
     SayToAgent {
         #[serde(flatten)]
         of: AgentOf,
+        /// That of [`ChatNow`](crate::chat::ChatNow). Another program of the agent refuses the text.
+        recording: String,
         /// The client makes it up. The same text with the same ID again is not typed twice and gets
         /// the same answer, so a client whose connection broke can ask again.
         id: String,
@@ -690,11 +692,23 @@ impl Request {
             | Self::ListAccounts
             | Self::FollowChat { .. }
             | Self::HearAgent { .. } => Allowed::ToAgents,
+            Self::Run(NewTask {
+                work: Work::Conversation(_),
+                ..
+            })
+            | Self::StartConversation { .. } => Allowed::ToPersons {
+                instead: "without `--interactive`, `nook run` starts an agent that works on its own",
+            },
+            Self::StartLead { .. } => Allowed::ToPersons {
+                instead: "to get work done in another project, run `nook run` there",
+            },
             Self::Attach { .. }
             | Self::AttachLead { .. }
             | Self::AnswerAgent { .. }
             | Self::SayToAgent { .. }
-            | Self::BreakOffAgent { .. } => Allowed::ToPersons,
+            | Self::BreakOffAgent { .. } => Allowed::ToPersons {
+                instead: "they can do it in nook",
+            },
             Self::DecideTask { task, verdict, .. } => Allowed::WithYes(match verdict {
                 Verdict::Approved { .. } => format!("nook task approve {task}"),
                 Verdict::Rejected { .. } => {
@@ -727,7 +741,6 @@ impl Request {
             | Self::FixTask { .. }
             | Self::SyncIssues { .. }
             | Self::PlanAgreement { .. }
-            | Self::StartConversation { .. }
             | Self::PlanPullRequest { .. }
             | Self::OpenPullRequest { .. }
             | Self::PlanMerge { .. }
@@ -749,7 +762,6 @@ impl Request {
             | Self::RemoveProject { .. }
             | Self::StopProject { .. }
             | Self::StartProject { .. }
-            | Self::StartLead { .. }
             | Self::ClearLead { .. }
             | Self::RestartDaemon => Allowed::ToLeads,
         }
@@ -762,7 +774,10 @@ pub enum Allowed {
     ToLeads,
     /// Those of a lead whose program asks the person before it runs this command.
     WithYes(String),
-    ToPersons,
+    /// Not to a lead, which gets to know what to do `instead`.
+    ToPersons {
+        instead: &'static str,
+    },
 }
 
 /// Serde gives the names to the error about an unknown one, so nobody has to write them down again.

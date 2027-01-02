@@ -19,7 +19,7 @@ use std::time::SystemTime;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
-use nook_protocol::chat::Question;
+
 use nook_protocol::event::{HeardOfRefs, OperationRefused, SessionReported};
 
 use crate::Error;
@@ -178,11 +178,11 @@ impl Hooks {
     pub(crate) fn ask_person(
         &self,
         secret: &str,
-        question: Question,
-        key: String,
+        asking: nook_agent::Asking,
+        transcript: Option<&Path>,
     ) -> Result<AsksPerson, Error> {
         let talk = { lock(&self.talks).get(secret).cloned() }.ok_or_else(unknown_secret)?;
-        talk.ask(question, key)
+        talk.ask(asking, transcript)
     }
 
     /// What asks nothing is answered with [`Answer::Allow`]. What cannot be kept is only logged,
@@ -221,7 +221,7 @@ impl Hooks {
             Said::Started | Said::Prompted { .. } | Said::TurnEnded { .. } => {
                 return Ok(Answer::Allow);
             }
-            Said::AsksPerson { .. } => {
+            Said::AsksPerson(_) => {
                 return Err(Error::other("only a person can answer this"));
             }
             Said::Ended { call, end } => {

@@ -1,10 +1,15 @@
-use nook_protocol::chat::{CallEnd, Choice as Option_, Detail, Done, EntryKind, Item, Picked};
+use std::fmt::Debug;
+
+use nook_protocol::chat::{
+    CallEnd, Choice as Option_, Covered, Detail, Done, EntryKind, Item, Picked,
+};
 use nook_protocol::operation::Operation;
 
 use super::*;
 
 fn now(turn: Turn) -> ChatNow {
     ChatNow {
+        recording: "r".to_owned(),
         turn,
         has_unsent_text: false,
     }
@@ -14,6 +19,7 @@ fn asks(id: &str, question: Question) -> ChatNow {
     now(Turn::Asks(Box::new(Asked {
         id: id.to_owned(),
         can_answer: true,
+        subagent: None,
         question,
     })))
 }
@@ -25,7 +31,11 @@ fn heard(now: ChatNow) -> Chat {
 }
 
 fn entries(kinds: &[EntryKind]) -> Vec<Entry> {
-    let entries = kinds.iter().zip(0..).map(|(what, number)| Entry {
+    entries_from(0, kinds)
+}
+
+fn entries_from(first: u64, kinds: &[EntryKind]) -> Vec<Entry> {
+    let entries = kinds.iter().zip(first..).map(|(what, number)| Entry {
         number,
         at: None,
         what: what.clone(),
@@ -43,14 +53,19 @@ fn command(command: &str) -> Operation {
     Operation::Command { command }
 }
 
-fn permit(for_conversation: &[&str]) -> Question {
+fn commands(rule: &str) -> Covered {
+    let rule = Some(rule.to_owned());
+    Covered::Commands { rule }
+}
+
+fn permit(for_conversation: &[Covered]) -> Question {
     Question::Permit {
         operation: command("rm\u{202e} a\nls"),
         details: vec![Detail {
             name: "description".to_owned(),
             text: "Clean".to_owned(),
         }],
-        for_conversation: for_conversation.iter().map(|&it| it.to_owned()).collect(),
+        for_conversation: for_conversation.to_vec(),
     }
 }
 
@@ -104,7 +119,7 @@ fn an_app_gets_only_the_rows_that_changed() {
     let none = chat.rows(first.version);
     assert_eq!((none.keeps, none.rows), (3, vec![]));
 
-    chat.hear_entries(1, entries(&[person("B")]), false);
+    chat.hear_entries(1, entries_from(1, &[person("B")]), false);
     let text = "B".to_owned();
     let changed = chat.rows(first.version);
     assert_eq!(
@@ -115,6 +130,13 @@ fn an_app_gets_only_the_rows_that_changed() {
 
     chat.hear_entries(0, Vec::new(), false);
     assert_eq!(chat.rows(changed.version).keeps, 0);
+
+    // Of a long conversation only the last ones come.
+    chat.hear_entries(0, entries_from(70, &[person("a"), person("b")]), true);
+    let first = chat.rows(0);
+    chat.hear_entries(71, entries_from(71, &[person("B"), person("C")]), true);
+    let changed = chat.rows(first.version);
+    assert_eq!((changed.keeps, changed.rows.len()), (1, 2));
 }
 
 #[test]
@@ -152,13 +174,30 @@ fn what_an_agent_did_is_one_line() {
 
 #[test]
 fn a_permission_shows_all_of_what_it_allows() {
-    let chat = heard(asks("q", permit(&["npm run *", "ls"])));
+    let chat = heard(asks("q", permit(&[commands("npm run *"), commands("ls")])));
     let asks = chat.stand(true).asks.unwrap();
     let detail = Part::Detail("description".to_owned(), "Clean".to_owned());
     let shown = [Part::Code("rm\\u{202e} a\nls".to_owned()), detail];
     assert_eq!(asks.parts, shown);
     let covers = asks.buttons[1].about.as_deref().unwrap();
     assert!(covers.contains("npm run *") && covers.contains("ls"));
+    let tool = |rule: Option<&str>| Covered::Tool {
+        name: "WebFetch".to_owned(),
+        rule: rule.map(str::to_owned),
+    };
+    for (covered, says) in [
+        (
+            Covered::Commands { rule: None },
+            "Every command in the shell",
+        ),
+        (tool(None), "Every use of WebFetch"),
+        (tool(Some("domain:a.b")), "WebFetch: domain:a.b"),
+    ] {
+        let asks = heard(super::tests::asks("q", permit(&[covered])))
+            .stand(true)
+            .asks;
+        assert_eq!(asks.unwrap().buttons[1].about.as_deref(), Some(says));
+    }
     let all = [Press::Yes, Press::YesForConversation, Press::No];
     assert_eq!(presses(&chat), all);
     let chat = heard(super::tests::asks("q", permit(&[])));
@@ -181,13 +220,23 @@ fn a_press_answers_only_the_question_that_was_shown_and_once() {
     );
     let stand = chat.stand(true);
     assert_eq!(stand.asks.unwrap().says, Some("Sending your answer"));
+    let mut is_sent = heard(asks("new", permit(&[])));
+    is_sent.press("new", Press::Yes, "");
+    is_sent.hear_now(now(Turn::Unclear));
+    assert_eq!(is_sent.stand(true).says, Some("Sending your answer"));
+    is_sent.hear_of_answer(&yes, Ok(AnswerOutcome::NotTaken));
+    let unclear = is_sent.stand(true).says.unwrap();
+    assert!(unclear.contains("in the terminal"), "{unclear}");
     assert!(!stand.field.can_send);
     assert_eq!(chat.press("new", Press::Yes, ""), None);
     assert_eq!(chat.send("no", Some("new"), false), None);
 
     for (outcome, said) in [
         (AnswerOutcome::Taken, "Allowed"),
-        (AnswerOutcome::NotTaken, "The agent did not take the answer"),
+        (
+            AnswerOutcome::NotTaken,
+            "The agent has not confirmed the answer yet",
+        ),
         (AnswerOutcome::AlreadyAnswered, "This was already answered"),
         (AnswerOutcome::InTerminal, "Answer in the terminal"),
     ] {
@@ -197,7 +246,7 @@ fn a_press_answers_only_the_question_that_was_shown_and_once() {
     chat.hear_of_answer(&yes, Err("The network is gone".to_owned()));
     assert_eq!(says(&chat), ("The network is gone".to_owned(), Help::None));
     // The next question begins anew.
-    chat.hear_now(asks("newer", permit(&["ls"])));
+    chat.hear_now(asks("newer", permit(&[commands("ls")])));
     assert_eq!(chat.stand(true).notice, None);
     let always = Reply::Yes {
         for_conversation: true,
@@ -319,6 +368,20 @@ fn of_several_questions_all_answers_are_shown_before_they_are_sent() {
 }
 
 #[test]
+fn a_question_of_a_subagent_says_so_first() {
+    let mut question = asks("q", permit(&[]));
+    let Turn::Asks(asked) = &mut question.turn else {
+        unreachable!()
+    };
+    asked.subagent = Some("general\npurpose".to_owned());
+    let of_agent = heard(asks("q", permit(&[]))).stand(true).asks.unwrap();
+    let mut asks = heard(question).stand(true).asks.unwrap();
+    let who = asks.parts.remove(0);
+    let subagent = Part::Detail("Subagent".to_owned(), "general purpose".to_owned());
+    assert_eq!((who, asks), (subagent, of_agent));
+}
+
+#[test]
 fn what_cannot_be_answered_here_leads_to_the_terminal() {
     let unclear = Question::Unclear {
         text: "Which?".to_owned(),
@@ -349,6 +412,7 @@ fn a_text_stays_in_the_field_until_the_agent_has_it() {
     let text = || "Go on".to_owned();
     let wish = |erase| {
         Some(Wish::Say {
+            recording: "r".to_owned(),
             text: text(),
             erase,
         })
@@ -402,4 +466,115 @@ fn a_text_that_did_not_go_says_why() {
         assert!(!chat.stand(true).field.can_send);
         assert_eq!(chat.send("a", None, false), None);
     }
+}
+
+#[test]
+fn a_text_that_another_program_of_the_agent_may_have_stays_in_the_field() {
+    let mut chat = heard(now(Turn::Ready));
+    assert!(chat.send("Go on", None, false).is_some());
+    chat.hear_of_text(Ok(TextOutcome::OtherProgram));
+    assert!(says(&chat).0.contains("Look whether it has the text"));
+    assert_eq!(chat.stand(true).field.sent, 0);
+}
+
+/// Such a character could hide a part of what a person allows, or reorder it.
+#[track_caller]
+fn assert_plain(shown: &impl Debug) {
+    // `Debug` escapes what nobody sees. What the model has escaped has its own `\\` then.
+    let shown = format!("{shown:?}");
+    let left = shown.replace("\\\\", "");
+    for raw in ["\\u{", "\\r", "\\0", "\\t"] {
+        assert!(!left.contains(raw), "{raw}: {shown}");
+    }
+    assert!(shown.contains("rm"), "{shown}");
+}
+
+#[test]
+fn what_an_agent_says_never_hides_or_reorders_anything() {
+    let odd = || "rm \u{202e}a\u{1b}[8m\r\u{2066}\0b\u{9b}".to_owned();
+    // What a person allows has nothing that they do not see.
+    let hidden = || odd() + "\u{200b}";
+    let option = Option_ {
+        label: odd(),
+        about: odd(),
+    };
+    let choose = Question::Choose {
+        items: vec![Item {
+            header: odd(),
+            text: odd(),
+            options: vec![option],
+            several: false,
+        }],
+    };
+    let for_conversation = vec![
+        commands(&hidden()),
+        Covered::Tool {
+            name: hidden(),
+            rule: Some(hidden()),
+        },
+        Covered::Tool {
+            name: hidden(),
+            rule: None,
+        },
+    ];
+    let permit = Question::Permit {
+        operation: command(&hidden()),
+        details: vec![Detail {
+            name: hidden(),
+            text: hidden(),
+        }],
+        for_conversation,
+    };
+    let (plan, unclear) = (
+        Question::Plan { text: odd() },
+        Question::Unclear { text: odd() },
+    );
+    for question in [choose, permit, plan, unclear] {
+        let mut asked = asks("q", question);
+        let Turn::Asks(it) = &mut asked.turn else {
+            unreachable!()
+        };
+        it.subagent = Some(hidden());
+        assert_plain(&heard(asked).stand(true));
+    }
+
+    let done = |operation| Done {
+        operation,
+        end: None,
+    };
+    let operations = vec![
+        done(command(&odd())),
+        done(Operation::Edit { paths: vec![odd()] }),
+        done(Operation::Other {
+            name: odd(),
+            input: odd().into(),
+        }),
+    ];
+    for entry in [
+        EntryKind::Person { text: odd() },
+        EntryKind::Agent { text: odd() },
+        EntryKind::Agent {
+            text: format!(
+                "# {0}\n- `{0}` **{0}** [{0}]({0})\n```\n{0}\n```\n|{0}|\n|-|\n|{0}|",
+                odd()
+            ),
+        },
+        EntryKind::Did { operations },
+        EntryKind::Answered {
+            question: odd(),
+            answer: Some(odd()),
+        },
+        EntryKind::Planned {
+            text: odd(),
+            is_approved: true,
+        },
+    ] {
+        assert_plain(&Row::of(entry));
+    }
+
+    // A pasted text of the person can have such characters too.
+    let mut chat = heard(now(Turn::Ready));
+    assert!(chat.send(&odd(), None, false).is_some());
+    chat.hear_of_text(Ok(TextOutcome::Taken));
+    assert_plain(&chat.stand(true));
 }

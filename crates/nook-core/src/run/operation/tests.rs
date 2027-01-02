@@ -5,6 +5,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_agent::chat::CallKey;
 use nook_protocol::chat::Question;
 use nook_protocol::event::{Event, OperationRefused, SessionReported};
 use nook_shell::Rules;
@@ -401,9 +402,17 @@ fn only_an_agent_in_a_conversation_asks_a_person_and_a_lead_has_no_rules() {
         .create_task(|_| created("nook/1"))
         .unwrap();
     let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
-    let asking = begin(&hooks, &fixture, &task, &Watch::default());
-    let of_task = asking.variables()[SECRET].clone();
-    let ask = |secret: &str| hooks.ask_person(secret, plan(), "key".to_owned());
+    let run = begin(&hooks, &fixture, &task, &Watch::default());
+    let of_task = run.variables()[SECRET].clone();
+    let asking = || nook_agent::Asking {
+        question: plan(),
+        key: CallKey {
+            input: "key".to_owned(),
+            purpose: None,
+        },
+        subagent: None,
+    };
+    let ask = |secret: &str| hooks.ask_person(secret, asking(), None);
     let message = |said| Message {
         session: None,
         transcript: None,
@@ -416,14 +425,11 @@ fn only_an_agent_in_a_conversation_asks_a_person_and_a_lead_has_no_rules() {
 
     // It runs for nobody who could answer.
     ask(&of_task).unwrap_err();
-    let question = Said::AsksPerson {
-        question: plan(),
-        key: "key".to_owned(),
-    };
+    let question = Said::AsksPerson(asking());
     hooks.hear(&of_task, message(question)).unwrap_err();
 
     let chat = Conversation::new(Talk::default()).talk;
-    let listening = asking.listen(chat.clone());
+    let listening = run.listen(chat.clone());
     assert!(ask(&of_task).is_ok());
     let answer = hooks.hear(&of_task, message(push())).unwrap();
     assert!(matches!(answer, Answer::Refuse(_)));

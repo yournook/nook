@@ -1,6 +1,6 @@
 //! What an agent asks its person, and the buttons for it.
 
-use nook_protocol::chat::{Asked, Item, Picked, Question};
+use nook_protocol::chat::{Asked, Covered, Item, Picked, Question};
 use nook_protocol::operation::Operation;
 use nook_words::{list, say};
 
@@ -156,6 +156,10 @@ impl Picks {
     pub(super) fn show(&self, asked: &Asked, is_open: bool, is_answering: bool) -> Asks {
         let mut asks = self.ask(&asked.question);
         asks.id.clone_from(&asked.id);
+        if let Some(subagent) = &asked.subagent {
+            let who = Part::Detail(say!("Subagent").to_owned(), name_of(subagent));
+            asks.parts.insert(0, who);
+        }
         let is_unclear = matches!(asked.question, Question::Unclear { .. });
         asks.says = if !is_open {
             Some(say!("Connecting"))
@@ -164,7 +168,7 @@ impl Picks {
         } else if is_unclear {
             Some(say!("Something is not shown here"))
         } else if !asked.can_answer {
-            Some(say!("Somebody typed in the terminal"))
+            Some(say!("Only the terminal can answer this now"))
         } else {
             return asks;
         };
@@ -191,16 +195,16 @@ impl Picks {
                 title.clone_into(&mut asks.title);
                 asks.part(Part::Code(everything(&what)));
                 for detail in details {
-                    let (name, text) = (one_line(&detail.name), everything(&detail.text));
+                    let (name, text) = (name_of(&detail.name), everything(&detail.text));
                     asks.part(Part::Detail(name, text));
                 }
                 asks.button(Press::Yes, say!("Yes"));
                 if !for_conversation.is_empty() {
-                    let covers = list(for_conversation.iter().map(|it| one_line(it)));
+                    let all = list(for_conversation.iter().map(covers));
                     asks.buttons.push(Button {
                         press: Press::YesForConversation,
                         label: say!("Yes, for this conversation"),
-                        about: Some(covers),
+                        about: Some(all),
                     });
                 }
                 asks.button(Press::No, say!("No"));
@@ -257,6 +261,24 @@ impl Picks {
         }
         asks.button(Press::Next, say!("Send the answers"));
         asks.button(Press::Back, say!("Back"));
+    }
+}
+
+/// In one line, and every character of it can be seen.
+fn name_of(text: &str) -> String {
+    one_line(&everything(text))
+}
+
+/// All of a tool is said in words, because its name alone looks like less.
+fn covers(covered: &Covered) -> String {
+    match covered {
+        Covered::Commands { rule: None } => say!("Every command in the shell").to_owned(),
+        Covered::Commands { rule: Some(rule) } => name_of(rule),
+        Covered::Tool { name, rule: None } => say!("Every use of {tool}", tool = name_of(name)),
+        Covered::Tool {
+            name,
+            rule: Some(rule),
+        } => format!("{}: {}", name_of(name), name_of(rule)),
     }
 }
 

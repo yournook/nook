@@ -7,7 +7,10 @@ use serde_json::{Value, json};
 
 use super::super::hook::HOOK;
 use super::CHAT;
-use crate::chat::{CallEnd, Called, Choice, Detail, Item, Noted, Picked, Question, Reply};
+use crate::chat::{
+    CallEnd, CallKey, Called, Choice, Covered, Detail, Item, Look, Noted, Picked, Question, Reply,
+    Shown,
+};
 use crate::{Operation, Said};
 
 /// As Claude Code 2.1.358 sends it.
@@ -21,9 +24,9 @@ fn request(tool: &str, input: &Value, suggestions: &Value) -> Vec<u8> {
     request.to_string().into_bytes()
 }
 
-fn asked(request: &[u8]) -> (Question, String) {
+fn asked(request: &[u8]) -> (Question, CallKey) {
     match (HOOK.read)(request).unwrap().said {
-        Said::AsksPerson { question, key } => (question, key),
+        Said::AsksPerson(asking) => (asking.question, asking.key),
         said => panic!("it asks no person: {said:?}"),
     }
 }
@@ -105,11 +108,26 @@ fn a_question_with_options_gets_the_labels_that_were_picked() {
 fn a_question_with_a_part_that_nook_does_not_know_is_only_for_the_terminal() {
     let mut asks = questions();
     asks["questions"][1]["options"][0]["preview"] = "a picture".into();
+    // The agent gets the answers by the texts and the labels.
+    let mut same_text = questions();
+    same_text["questions"][1]["question"] = "Where should the count be kept?".into();
+    let mut same_label = questions();
+    same_label["questions"][1]["options"][2]["label"] = "Unit".into();
     let plan = json!({ "plan": "1. Count", "allowedPrompts": [{ "tool": "Bash" }] });
     for (tool, input, text) in [
         (
             "AskUserQuestion",
             asks,
+            "Where should the count be kept?\nWhich checks?",
+        ),
+        (
+            "AskUserQuestion",
+            same_text,
+            "Where should the count be kept?\nWhere should the count be kept?",
+        ),
+        (
+            "AskUserQuestion",
+            same_label,
             "Where should the count be kept?\nWhich checks?",
         ),
         ("ExitPlanMode", plan, "1. Count"),
@@ -121,6 +139,31 @@ fn a_question_with_a_part_that_nook_does_not_know_is_only_for_the_terminal() {
         };
         assert_eq!(asked(&request).0, unclear);
         for reply in [YES, no("Later."), Reply::Choose { items: Vec::new() }] {
+            (CHAT.answer)(&request, &reply).unwrap_err();
+        }
+    }
+}
+
+/// The terminal shows its dialog also if nook cannot read what it asks.
+#[test]
+fn a_request_that_nook_cannot_read_still_asks() {
+    let whole = || -> Value {
+        let request = request("Bash", &json!({ "command": "ls" }), &json!([]));
+        serde_json::from_slice(&request).unwrap()
+    };
+    let mut blocked = whole();
+    blocked["blocked_path"] = "/etc".into();
+    let (mut no_path, mut no_tool) = (whole(), whole());
+    no_path["tool_name"] = "Glob".into();
+    no_path["tool_input"] = json!({ "pattern": "*", "path": null });
+    no_tool["tool_name"] = Value::Null;
+    for (request, text) in [(blocked, "ls"), (no_path, ""), (no_tool, "")] {
+        let request = request.to_string().into_bytes();
+        let unclear = Question::Unclear {
+            text: text.to_owned(),
+        };
+        assert_eq!(asked(&request).0, unclear);
+        for reply in [YES, no("Later.")] {
             (CHAT.answer)(&request, &reply).unwrap_err();
         }
     }
@@ -172,7 +215,7 @@ fn a_person_sees_every_part_of_what_they_allow() {
         let place = |it: &Detail| details.iter().position(|other| other == it);
         seen.sort_by_key(place);
         assert_eq!(seen, details);
-        assert_eq!(for_conversation, [""; 0]);
+        assert_eq!(for_conversation, []);
     }
 }
 
@@ -192,19 +235,37 @@ fn a_yes_allows_this_request_and_only_on_request_what_was_shown_for_the_conversa
     let web =
         json!([{ "toolName": "WebFetch", "ruleContent": "domain:a.b" }, { "toolName": "Skill" }]);
     let odd = json!([{ "toolName": "Bash", "ruleContent": 7 }]);
+    let lasting = json!([{ "toolName": "Bash", "ruleContent": "ls", "expires": "never" }]);
+    let mut wider = adds(npm.clone(), "session");
+    wider["alsoFor"] = json!(["Edit"]);
+    let all = json!([{ "toolName": "Bash" }, { "toolName": "Bash", "ruleContent": "*" }]);
+    let commands = |rule: Option<&str>| Covered::Commands {
+        rule: rule.map(str::to_owned),
+    };
+    let tool = |name: &str, rule: Option<&str>| Covered::Tool {
+        name: name.to_owned(),
+        rule: rule.map(str::to_owned),
+    };
     let mut denies = adds(npm.clone(), "session");
     denies["behavior"] = "deny".into();
     for (suggestions, covers) in [
         (json!([mode, folder]), vec![]),
         (json!([denies]), vec![]),
         (json!([adds(odd, "session")]), vec![]),
+        (json!([adds(lasting, "session")]), vec![]),
+        // The known one says less than all of it.
+        (json!([adds(npm.clone(), "session"), wider]), vec![]),
+        (
+            json!([adds(all, "session")]),
+            vec![commands(None), commands(None)],
+        ),
         (
             json!([mode, adds(npm.clone(), "localSettings")]),
-            vec!["npm run *"],
+            vec![commands(Some("npm run *"))],
         ),
         (
             json!([adds(web, "session")]),
-            vec!["WebFetch(domain:a.b)", "Skill"],
+            vec![tool("WebFetch", Some("domain:a.b")), tool("Skill", None)],
         ),
     ] {
         let request = request("Bash", &input, &suggestions);
@@ -347,7 +408,7 @@ fn a_pasted_text_has_no_marks() {
     }
 }
 
-fn calls(name: &str, input: &Value) -> (String, Called) {
+fn calls(name: &str, input: &Value) -> (CallKey, Called) {
     let block = json!([{ "type": "tool_use", "id": "t1", "name": name, "input": input }]);
     match read(reply(&block)).pop() {
         Some(Noted::Calls { id, call, .. }) => {
@@ -391,7 +452,55 @@ fn the_record_proves_what_became_of_the_question_that_was_asked() {
     let begins = json!({
         "type": "call-started", "toolUseId": "t1", "name": "Bash", "input": bash,
     });
-    assert_eq!(read(begins), [Noted::Begins { key }]);
+    let id = "t1".to_owned();
+    assert_eq!(read(begins), [Noted::Begins { id, key }]);
+}
+
+/// The record has the command of the model, and the question has the one that runs.
+#[test]
+fn a_call_that_a_hook_of_the_person_changed_is_still_the_same() {
+    let bash = |command: &str, purpose: &str| json!({ "command": command, "description": purpose });
+    let changed = bash("rtk read a.txt", "Show a");
+    let (_, key) = asked(&request("Bash", &changed, &json!([])));
+    let is_same = |tool: &str, input: &Value| calls(tool, input).0.is_same_call(&key);
+    assert!(is_same("Bash", &bash("cat a.txt", "Show a")));
+    assert!(is_same("Bash", &changed));
+    assert!(!is_same("Bash", &bash("cat a.txt", "Show b")));
+    assert!(!is_same("Agent", &bash("cat a.txt", "Show a")));
+    let silent = |command: &str| calls("Bash", &json!({ "command": command })).0;
+    assert!(!silent("ls").is_same_call(&silent("pwd")));
+}
+
+/// Claude Code names the record of the conversation, and the call is only in that of the subagent.
+#[test]
+fn what_a_subagent_asks_is_proved_by_its_own_record() {
+    let input = json!({ "command": "make", "description": "Build" });
+    let of_agent = request("Bash", &input, &json!([]));
+    let message = (HOOK.read)(&of_agent).unwrap();
+    assert_eq!(message.transcript.unwrap(), Path::new("/t/s.jsonl"));
+    let mut of_subagent: Value = serde_json::from_slice(&of_agent).unwrap();
+    of_subagent["agent_id"] = "a1b2".into();
+    of_subagent["agent_type"] = "general-purpose".into();
+    let message = (HOOK.read)(of_subagent.to_string().as_bytes()).unwrap();
+    let record = Path::new("/t/s/subagents/agent-a1b2.jsonl");
+    assert_eq!(message.transcript.unwrap(), record);
+    let Said::AsksPerson(asking) = message.said else {
+        panic!("it asks no person: {:?}", message.said);
+    };
+    assert_eq!(asking.subagent.unwrap(), "general-purpose");
+
+    let call = json!({ "type": "tool_use", "id": "t1", "name": "Bash", "input": input });
+    let mut calls = reply(&json!([{ "type": "text", "text": "I build it." }, call]));
+    calls["isSidechain"] = true.into();
+    let noted = read(calls);
+    assert!(
+        matches!(&noted[..], [Noted::Calls { call, .. }] if call.key == asking.key),
+        "{noted:?}"
+    );
+    let result = json!([{ "type": "tool_result", "tool_use_id": "t1", "content": "" }]);
+    let mut ends = prompt(&result);
+    ends["isSidechain"] = true.into();
+    assert!(matches!(&read(ends)[..], [Noted::Ends { id, .. }] if id == "t1"));
 }
 
 #[test]
@@ -412,17 +521,42 @@ fn a_record_says_how_a_call_ended() {
     let answers = json!({ "answers": { "Where?": "Database" } });
     let reject = json!({ "decision": "reject", "source": "hook" });
     let accept = json!({ "decision": "accept", "source": "user_temporary" });
-    for (is_error, decision, result, end, answered) in [
+    let (failed, refused) = (json!("Error: 1"), json!("Error: no"));
+    for (is_error, decision, result, end, allowed, answered) in [
         (
             false,
             &accept,
             &answers,
             CallEnd::Succeeded,
+            Some(true),
             vec![("Where?".to_owned(), "Database".to_owned())],
         ),
-        (true, &accept, &json!("Error: 1"), CallEnd::Failed, vec![]),
-        (true, &Value::Null, &Value::Null, CallEnd::Failed, vec![]),
-        (true, &reject, &json!("Error: no"), CallEnd::Refused, vec![]),
+        (
+            false,
+            &Value::Null,
+            &Value::Null,
+            CallEnd::Succeeded,
+            Some(true),
+            vec![],
+        ),
+        (true, &accept, &failed, CallEnd::Failed, Some(true), vec![]),
+        // Somebody pressed Esc in the dialog, or the command failed.
+        (
+            true,
+            &Value::Null,
+            &Value::Null,
+            CallEnd::Failed,
+            None,
+            vec![],
+        ),
+        (
+            true,
+            &reject,
+            &refused,
+            CallEnd::Refused,
+            Some(false),
+            vec![],
+        ),
     ] {
         let block = json!([{ "type": "tool_result", "tool_use_id": "t1", "content": "", "is_error": is_error }]);
         let mut line = prompt(&block);
@@ -432,6 +566,7 @@ fn a_record_says_how_a_call_ended() {
         let ends = Noted::Ends {
             id: "t1".to_owned(),
             end,
+            allowed,
             answers: answered,
         };
         assert_eq!(read(line), [ends]);
@@ -465,4 +600,49 @@ fn a_long_text_is_typed_in_short_pieces() {
     assert_eq!(keys(&format!("{}い", "長".repeat(400))), long);
     assert_eq!(keys("a\\"), format!("{} ", pasted("a\\")));
     assert_eq!((CHAT.erase)(1), b"\x15\x15\x15\x15\x0b\x0b\x0b\x0b");
+}
+
+/// As Claude Code 2.1.358 shows them, see section 1.14 of docs/agent-behavior.md.
+#[test]
+fn a_text_goes_into_the_field_only_where_that_is() {
+    let line = "─".repeat(40);
+    let field = [&line[..], "❯ ", &line, "  ? for shortcuts"];
+    let typed = [&line[..], "❯ Go on.", "  And test it.", &line, ""];
+    let long = [
+        &format!("─── ↑ 44 more {line}")[..],
+        "  row 45",
+        "  row 46",
+        &line,
+    ];
+    let dialog = [
+        &line[..],
+        " Bash command",
+        "   make",
+        " Do you want to proceed?",
+        " ❯ 1. Yes",
+        "   2. No",
+        "",
+        " Esc to cancel",
+    ];
+    let after_a_line = [&line[..], " Bash command", &line, " ❯ 1. Yes"];
+    for (rows, rests) in [
+        (&field[..], Look::Rests),
+        (&typed, Look::Rests),
+        (&long, Look::Rests),
+        (&dialog, Look::Other),
+        (&after_a_line, Look::Other),
+        (&["❯ "], Look::Other),
+        (&[&line, &line], Look::Other),
+        (&[], Look::Other),
+    ] {
+        let rows: Vec<_> = rows.iter().map(|&row| row.to_owned()).collect();
+        let look = |title| (CHAT.look)(&Shown { rows: &rows, title });
+        let works = if rests == Look::Rests {
+            Look::Works
+        } else {
+            rests
+        };
+        let looks = ["✳ Count", "", "◐ Count", "◑ Count"].map(look);
+        assert_eq!(looks, [rests, rests, works, works], "{rows:?}");
+    }
 }

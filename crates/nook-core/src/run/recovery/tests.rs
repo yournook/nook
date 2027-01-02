@@ -471,18 +471,21 @@ async fn all_tasks_share_the_time_for_counting_what_their_agents_used() {
     std::fs::write(&transcript, ANSWER).unwrap();
     let mut store = EventStore::create(&nook, &"app".parse().unwrap()).unwrap();
     let stores = Stores::new(nook.clone());
-    let time = Cell::new(Duration::from_hours(1));
-    for (begins_with, is_told) in [(time.get(), true), (Duration::ZERO, false)] {
-        time.set(begins_with);
+    for (begins_with, used) in [
+        (Duration::from_hours(1), Amount::at_least(12)),
+        (Duration::ZERO, Amount::UNKNOWN),
+    ] {
         let ids = [(); 2].map(|()| with_agent(&mut store, &transcript));
-        let left = Cell::new(Duration::ZERO);
-        let stop = async |_: Vec<&mut Group>| left.set(time.get());
-        recover_with(&stores, None, stop, &time).await.unwrap();
-        assert_eq!(time.get() < left.get(), is_told);
+        let time = Cell::new(begins_with);
+        let nothing_runs = async |_: Vec<&mut Group>| {};
+        recover_with(&stores, None, nothing_runs, &time)
+            .await
+            .unwrap();
+        assert_eq!(time.get().is_zero(), begins_with.is_zero());
+        assert!(time.get() < begins_with || begins_with.is_zero());
         for id in ids {
-            let used = store.task(id).unwrap().tokens.sum().unwrap();
-            let expected = is_told.then_some(Amount::at_least(12)).unwrap_or_default();
-            assert_eq!(used.total, expected);
+            let tokens = store.task(id).unwrap().tokens.sum().unwrap();
+            assert_eq!(tokens.total, used);
         }
     }
 }

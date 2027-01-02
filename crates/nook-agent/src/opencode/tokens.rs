@@ -107,12 +107,19 @@ impl Parts {
     }
 }
 
+/// `OpenCode` asks for it beside the first answer, and ends without waiting for it.
+#[derive(Debug, Default)]
+enum Title {
+    /// The session is not that of the agent, but of a subagent.
+    #[default]
+    NotWanted,
+    Missing,
+    Told,
+}
+
 #[derive(Debug, Default)]
 struct Session {
-    /// Only for this one, `OpenCode` asks for a title. It does so beside the first answer, and ends
-    /// without waiting for it.
-    is_of_agent: bool,
-    is_renamed: bool,
+    title: Title,
     /// Whether it began in this run. Its sums have earlier ones in them otherwise.
     is_new: bool,
     /// The steps that have not ended.
@@ -121,8 +128,8 @@ struct Session {
     /// What the session had used before this run, as far as that is known.
     before: Option<Used>,
     last: Option<Used>,
-    /// Whether a step has ended after it.
-    is_last_old: bool,
+    /// How many steps have ended after it.
+    steps_since: u32,
     /// Whether a step told nothing, or told tokens without a cost.
     lacks_step: bool,
     lacks_cost: bool,
@@ -136,7 +143,7 @@ impl Session {
         self.lacks_step |= used == Used::default();
         self.lacks_cost |= used.cost == 0.0;
         self.steps += used;
-        self.is_last_old = true;
+        self.steps_since += 1;
     }
 
     /// A step that is tried again can keep its name.
@@ -151,7 +158,7 @@ impl Session {
             self.before = Some(sum.since(self.steps).unwrap_or(sum));
         }
         self.last = Some(sum);
-        self.is_last_old = false;
+        self.steps_since = 0;
     }
 
     fn used(&self) -> Used {
@@ -161,12 +168,14 @@ impl Session {
     }
 
     fn is_whole(&self) -> bool {
-        let has_all_steps = self.open.is_empty() && !self.lacks_step && !self.is_last_old;
+        let has_all_steps = self.open.is_empty() && !self.lacks_step && self.steps_since == 0;
         let beside_steps = { self.last }.and_then(|last| last.since(self.steps));
-        let has_title = |beside: Used| self.is_renamed && beside.has_tokens();
-        self.is_new
-            && has_all_steps
-            && beside_steps.is_some_and(|beside| !self.is_of_agent || has_title(beside))
+        let has_title = |beside: Used| match self.title {
+            Title::NotWanted => true,
+            Title::Missing => false,
+            Title::Told => beside.has_tokens(),
+        };
+        self.is_new && has_all_steps && beside_steps.is_some_and(has_title)
     }
 }
 
@@ -179,16 +188,23 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
         let Ok(line) = serde_json::from_slice::<Line>(line) else {
             return reading.lack();
         };
+        let is_of_agent = sessions.is_empty();
         let new = Session {
-            is_of_agent: sessions.is_empty(),
-            is_new: first_is_new && sessions.is_empty(),
+            title: if is_of_agent {
+                Title::Missing
+            } else {
+                Title::NotWanted
+            },
+            is_new: first_is_new && is_of_agent,
             ..Session::default()
         };
         match line {
             Line::Started { is_new } => first_is_new = is_new,
             Line::Lost => is_lost = true,
             Line::Created { data } => sessions.entry(data.session).or_insert(new).is_new = true,
-            Line::Renamed { data } => sessions.entry(data.session).or_insert(new).is_renamed = true,
+            Line::Renamed { data } => {
+                sessions.entry(data.session).or_insert(new).title = Title::Told;
+            }
             Line::StepStarted { data } => {
                 let session = sessions.entry(data.session).or_insert(new);
                 session.start_step(data.message);

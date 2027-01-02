@@ -7,9 +7,6 @@ pub struct CommitRecorded {
     /// If this is `false`, there were no changes left to commit, and `commit` is the head of the
     /// task branch as it was.
     pub created: bool,
-    /// The message of one of the commits that the task brings tells GitHub to run no checks.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub skips_ci: bool,
 }
 
 /// The data of [`Event::DiffSummaryRecorded`](crate::event::Event::DiffSummaryRecorded).
@@ -17,6 +14,10 @@ pub struct CommitRecorded {
 pub struct DiffSummary {
     pub base_commit: String,
     pub files: Vec<FileChange>,
+    /// The message of one of the commits since `base_commit` tells GitHub to run no checks. `None`
+    /// if an older Nook recorded this, because it did not look.
+    #[serde(default)]
+    pub skips_ci: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,6 +48,7 @@ pub mod samples {
                 added: Some(10),
                 deleted: Some(2),
             }],
+            skips_ci: Some(false),
         }
     }
 
@@ -58,7 +60,6 @@ pub mod samples {
                 Event::CommitRecorded(CommitRecorded {
                     commit: "c0ffee".to_owned(),
                     created: true,
-                    skips_ci: true,
                 }),
             ),
             sample_recorded(10, Event::DiffSummaryRecorded(sample_diff())),

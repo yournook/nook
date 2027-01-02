@@ -52,6 +52,8 @@ struct Look {
     named: BTreeSet<String>,
     commit: String,
     recorded: BuiltOn,
+    /// Otherwise it is only looked for what the agent merged by itself.
+    takes_in: bool,
 }
 
 #[derive(Debug)]
@@ -158,7 +160,7 @@ impl TaskRun<'_> {
             (Some(_), None) => Target::Unknown,
             (None, None) => Target::NotYet,
         };
-        if !is_wanted(loaded.config.take_in_base, changes, goes_into, base) {
+        if changes.files.is_empty() || !goes_into.is(base) {
             return Ok(None);
         }
         let tasks = store.tasks()?.into_iter();
@@ -176,6 +178,7 @@ impl TaskRun<'_> {
             named: named.chain(history.bases.named().to_vec()).collect(),
             commit: recorded.commit.clone(),
             recorded: task.built_on(&changes.base_commit),
+            takes_in: loaded.config.take_in_base,
         }))
     }
 
@@ -234,11 +237,21 @@ impl TaskRun<'_> {
 impl Look {
     /// The repository has that commit then. `None` if it is not known.
     fn newest(&self) -> Result<Option<Newest>, Error> {
-        if pulled::is_from_github(&self.repo, &self.environment)? {
+        if (self.takes_in || self.may_have_a_merge()?)
+            && pulled::is_from_github(&self.repo, &self.environment)?
+        {
             self.on_github()
         } else {
             Ok(None)
         }
+    }
+
+    /// A single commit can be one of the base branch, but then it is all there as a change of the
+    /// task.
+    fn may_have_a_merge(&self) -> Result<bool, Error> {
+        let since = format!("{}..{}", self.recorded.start, self.commit);
+        let commits = git(&self.repo, ["rev-list", "--max-count=2", &since]).text()?;
+        Ok(commits.lines().count() > 1)
     }
 
     /// Returns also what the agent had [merged](Self::merged_by_the_agent), which counts whether
@@ -254,7 +267,11 @@ impl Look {
         if let Some(built_on) = &found {
             self.recorded = built_on.clone();
         }
-        let merged = self.merge(newest, dir);
+        let merged = if self.takes_in {
+            self.merge(newest, dir)
+        } else {
+            Ok(None)
+        };
         Ok((self, found, merged))
     }
 
@@ -335,14 +352,15 @@ enum Target<'a> {
     Branch(&'a str),
 }
 
-/// A pull request that `goes_into` another branch would show what is new there.
-fn is_wanted(is_on: bool, changes: &DiffSummary, goes_into: Target<'_>, base: &str) -> bool {
-    let goes_there = match goes_into {
-        Target::NotYet => true,
-        Target::Unknown => false,
-        Target::Branch(into) => into == base,
-    };
-    is_on && !changes.files.is_empty() && goes_there
+impl Target<'_> {
+    /// A pull request that goes into another branch would show what is new in `base`.
+    fn is(self, base: &str) -> bool {
+        match self {
+            Target::NotYet => true,
+            Target::Unknown => false,
+            Target::Branch(into) => into == base,
+        }
+    }
 }
 
 /// The commit that has all the others which `repo` has. `None` if there is no such one.

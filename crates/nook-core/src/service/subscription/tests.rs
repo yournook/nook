@@ -140,6 +140,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             checks_registered: false,
             had_time_for_checks: true,
             has_checks_to_come: false,
+            has_open_suite: false,
             is_before_base_moved: false,
             base_now: None,
             merge_queue: crate::records::pull_request::MergeQueue::NoQueue,
@@ -308,7 +309,7 @@ fn create(store: &mut EventStore, prompt: Option<String>) {
         after: first.into_iter().collect(),
         blocked_by: Vec::new(),
         priority: Priority::Urgent,
-        merge_hold: None,
+        started_by: None,
     });
     created.unwrap();
 }
@@ -338,6 +339,7 @@ fn record_diff(store: &mut EventStore, id: TaskId, files: usize) {
     let summary = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: vec![file; files],
+        skips_ci: Some(false),
     };
     store.record_diff_summary(id, summary).unwrap();
 }
@@ -398,7 +400,6 @@ fn run(store: &mut EventStore, operation: &Operation) {
                 let commit = CommitRecorded {
                     commit: "c0ffee".to_owned(),
                     created: true,
-                    skips_ci: false,
                 };
                 store.record_commit(id, commit).unwrap();
             }

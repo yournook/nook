@@ -558,7 +558,6 @@ fn what_was_found_holds_again_if_the_conversation_to_go_on_with_is_gone() {
     let commit = Event::CommitRecorded(CommitRecorded {
         commit: "c0ffee".to_owned(),
         created: true,
-        skips_ci: false,
     });
     let mut resume = changed(TaskState::Failed, Trigger::Resume);
     resume.retry = Some(Retry {
@@ -637,7 +636,6 @@ fn an_agent_that_goes_on_by_itself_does_not_keep_the_commit_from_before() {
     let commit = Event::CommitRecorded(CommitRecorded {
         commit: "c0ffee".to_owned(),
         created: true,
-        skips_ci: false,
     });
     for (from, trigger, kept) in [
         (TaskState::Error, Trigger::ConditionMet, false),

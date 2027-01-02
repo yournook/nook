@@ -12,9 +12,9 @@ pub use readiness::{
     Checks, Open, Readiness, about_other_commits, readiness, was_there_before_the_last_push,
 };
 pub use status::{
-    BaseNow, Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
-    problems, reviews_said,
+    BaseChecks, BaseNow, Comment, Conflict, Mergeability, Problem, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable, Review,
+    ReviewVerdict, Rules, problems, reviews_said,
 };
 
 mod base;

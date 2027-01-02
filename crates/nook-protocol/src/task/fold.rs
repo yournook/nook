@@ -132,7 +132,7 @@ impl Task {
             pull_request_unreachable: None,
             push_failed: None,
             closed_undecided: false,
-            merging: Box::new(Merging::new(created.merge_hold, created.by_label)),
+            merging: Box::new(Merging::new(created.started_by, created.by_label)),
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -176,10 +176,7 @@ impl Task {
                 self.checks_passed = Some(self.checks_passed != Some(false) && passed);
                 self.retries.note_result(result);
             }
-            Event::CommitRecorded(recorded) => {
-                self.record_commit(&recorded.commit);
-                self.merging.note_commit(recorded.skips_ci);
-            }
+            Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
             Event::UpdatePrepared(update) => self.note_update(update),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
@@ -323,6 +320,8 @@ impl Task {
         self.reason = reason;
         self.stopped_by = None;
         self.retries.lose_state();
+        // Whether it was that the task needs a person is not known.
+        self.merging.note_need();
         self.limit_wait.lose_state();
     }
 
@@ -379,9 +378,11 @@ impl Task {
         if change.to == TaskState::Running {
             self.account = None;
         }
+        if change.to == TaskState::NeedsReview || change.decision.is_some() {
+            self.merging.note_need();
+        }
         if let Some(decision) = &change.decision {
             self.note = None;
-            self.merging.note_decision();
             if matches!(decision.verdict, Verdict::Approved { .. }) {
                 self.update_conflict = None;
                 for earlier in &mut self.earlier {

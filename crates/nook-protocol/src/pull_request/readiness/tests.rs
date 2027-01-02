@@ -3,7 +3,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 use crate::event::samples::recorded;
 use crate::pull_request::event::samples::sample_pull_request;
-use crate::pull_request::{BaseNow, Conflict, MergeQueue, PullRequestCheck, Review, ReviewVerdict};
+use crate::pull_request::{
+    BaseChecks, BaseNow, Conflict, MergeQueue, PullRequestCheck, Review, ReviewVerdict,
+};
 
 fn pull_request() -> PullRequest {
     PullRequest {
@@ -28,6 +30,7 @@ fn decided() -> PullRequestStatus {
         checks_registered: true,
         had_time_for_checks: true,
         has_checks_to_come: false,
+        has_open_suite: false,
         is_before_base_moved: false,
         base_now: None,
         merge_queue: MergeQueue::NoQueue,
@@ -320,11 +323,11 @@ fn a_commit_without_checks_has_none_two_minutes_after_the_push() {
 #[test]
 fn what_github_said_before_the_base_branch_moved_is_named_so_until_it_decides_again() {
     let base_now = Some(BaseNow {
-        has_checks: true,
-        has_start: true,
+        checks: BaseChecks::Workflows,
+        merge_base: Some("ba5e".to_owned()),
     });
     let known = PullRequestStatus {
-        base_now,
+        base_now: base_now.clone(),
         ..decided()
     };
     let undecided = |base: &str| PullRequestStatus {
@@ -338,7 +341,7 @@ fn what_github_said_before_the_base_branch_moved_is_named_so_until_it_decides_ag
         (false, base_now)
     );
     let moved = undecided("ba5e9").after(&known);
-    assert_eq!((moved.is_before_base_moved, moved.base_now), (true, None));
+    assert_eq!((moved.is_before_base_moved, &moved.base_now), (true, &None));
     // The base branch has not moved since the last answer, but since the last decision.
     let still = undecided("ba5e9").after(&moved);
     assert!(still.is_before_base_moved);
@@ -362,6 +365,7 @@ fn checks_run_as_long_as_github_may_still_list_others_of_the_same_run() {
     assert_eq!(if_open(&pull_request(), &listed).checks, Checks::Passed);
     let goes_on = PullRequestStatus {
         has_checks_to_come: true,
+        has_open_suite: false,
         ..listed
     };
     let open = if_open(&pull_request(), &goes_on);

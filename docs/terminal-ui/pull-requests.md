@@ -139,6 +139,7 @@ If you press the button or `m` while a merge isn't possible, nook says why.
   - A rule of GitHub isn't met.
   - The branch on GitHub has commits that nook didn't push.
   - The branch in the worktree has [commits that you added](by-hand.md#what-the-card-says) and that the gates haven't seen.
+  - The branch got commits of its base branch that nook didn't know about when the gates ran. GitHub may then merge more than [the changes that nook shows](../task-model.md#the-base-branch-before-the-gates). Look at the pull request on GitHub, and merge it there.
 - **After the merge,** the same happens as after one on GitHub: the task is closed as merged, and [its worktree and its local branch are removed](#after-the-pull-request-is-open). The settings of the repository decide whether the branch on GitHub is deleted.
 
 `X` closes the pull request without a merge. You can write a reason, which becomes a comment there, and `enter` closes it. nook doesn't ask whether you are sure, because you can open a closed pull request again on GitHub. The task keeps its worktree and its branch and moves to Needs you. If the comment can't be written, the pull request stays open, and the dialog says why.

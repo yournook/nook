@@ -24,6 +24,7 @@ fn each_file_of_a_high_rule_has_one_signal_with_the_reason_of_every_high_rule() 
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         detect(&Facts {

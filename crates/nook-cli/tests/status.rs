@@ -122,7 +122,7 @@ impl Fixture {
                     after,
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
-                    merge_hold: None,
+                    started_by: None,
                 }
             })
             .expect("the task should be created")
@@ -143,12 +143,12 @@ impl Fixture {
             let commit = CommitRecorded {
                 commit: "c0ffee".to_owned(),
                 created: !files.is_empty(),
-                skips_ci: false,
             };
             store.record_commit(id, commit).expect("recorded");
             let diff = DiffSummary {
                 base_commit: "ba5e".to_owned(),
                 files,
+                skips_ci: Some(false),
             };
             store.record_diff_summary(id, diff).expect("recorded");
         }
@@ -607,6 +607,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         checks_registered: true,
         had_time_for_checks: true,
         has_checks_to_come: false,
+        has_open_suite: false,
         is_before_base_moved: false,
         base_now: None,
         merge_queue: MergeQueue::NotQueued,

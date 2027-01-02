@@ -19,6 +19,7 @@ fn found(before: &str, after: &str) -> Vec<String> {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let signals = facts(&changes, |facts| {
         detect(&Facts {

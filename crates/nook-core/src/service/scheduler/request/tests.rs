@@ -1,6 +1,8 @@
 use std::fs;
 
-use super::{NewTask, Work};
+use nook_protocol::event::StartedBy;
+
+use super::{NewTask, Source, Work};
 use crate::Error;
 use crate::records::issue::Issue;
 use crate::records::prompt::LONGEST_TEXT;
@@ -146,7 +148,9 @@ async fn a_task_without_an_issue_gets_no_branch_below_one_that_another_task_had(
 async fn a_request_opens_the_store_before_it_locks_what_all_projects_share() {
     let app = App::new(DO_NOTHING);
     app.opens_the_store_before_it_locks(|scheduler| {
-        scheduler.request_now(app.new_task(), None).unwrap();
+        scheduler
+            .request_now(app.new_task(), &Source::AskedBy(StartedBy::Person))
+            .unwrap();
     });
 }
 

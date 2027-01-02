@@ -116,7 +116,6 @@ async fn commit_and_record(
                 CommitRecorded {
                     commit: taken.commit.clone(),
                     created: false,
-                    skips_ci: false,
                 }
             } else if let Some(update) = &comparison.history.update
                 && update.base.is_some()
@@ -133,17 +132,12 @@ async fn commit_and_record(
                 CommitRecorded {
                     commit: update.merged.clone(),
                     created: false,
-                    skips_ci: false,
                 }
             } else {
                 commit(&git, &task, &base_commit, left_out, &comparison.history)?
             };
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
-            let recorded = CommitRecorded {
-                skips_ci: tells_to_skip_ci(&git, &summary.base_commit, &recorded.commit)?,
-                ..recorded
-            };
             let history = &comparison.history;
             let found = by_hand::found_in(git.common_dir(), history, &recorded.commit)?;
             // Only this says that a conflict that is merged already is solved.
@@ -278,11 +272,7 @@ pub(crate) fn commit(
     }
     git.publish_index()?;
     let commit = git.head()?;
-    Ok(CommitRecorded {
-        commit,
-        created,
-        skips_ci: false,
-    })
+    Ok(CommitRecorded { commit, created })
 }
 
 /// If it `solves` a conflict, it is the merge with the base branch.
@@ -299,8 +289,13 @@ fn message(task: &Task, solves: bool) -> String {
 }
 
 /// Looks at every commit that the pull request brings, because a squash can have all of their
-/// messages in its own. Too many to be read count as if one said so.
-fn tells_to_skip_ci(git: &TaskGit, base_commit: &str, commit: &str) -> Result<bool, Error> {
+/// messages in its own. `most` bytes of them, or more, are not read, and count as if one said so.
+fn tells_to_skip_ci(
+    git: &TaskGit,
+    base_commit: &str,
+    commit: &str,
+    most: usize,
+) -> Result<bool, Error> {
     let range = format!("{base_commit}..{commit}");
     let messages = git.git([
         "-c",
@@ -311,8 +306,8 @@ fn tells_to_skip_ci(git: &TaskGit, base_commit: &str, commit: &str) -> Result<bo
         "--format=%B",
         &range,
     ]);
-    let messages = messages.bytes_up_to(MAX_MESSAGES)?;
-    if messages.len() >= MAX_MESSAGES {
+    let messages = messages.bytes_up_to(most)?;
+    if messages.len() >= most {
         return Ok(true);
     }
     let messages = String::from_utf8_lossy(&messages);
@@ -333,7 +328,12 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
     ]);
     let files = parse_changes(&output.entries()?)
         .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
-    Ok(DiffSummary { base_commit, files })
+    let skips_ci = tells_to_skip_ci(git, &base_commit, commit, MAX_MESSAGES)?;
+    Ok(DiffSummary {
+        base_commit,
+        files,
+        skips_ci: Some(skips_ci),
+    })
 }
 
 /// Parses `:<modes and objects> <status>` and `<path>` of every file, and then what
@@ -375,3 +375,6 @@ fn parse_numstat(entry: &str, new: &HashSet<&str>) -> Option<FileChange> {
         deleted: count(deleted)?,
     })
 }
+
+#[cfg(test)]
+mod tests;

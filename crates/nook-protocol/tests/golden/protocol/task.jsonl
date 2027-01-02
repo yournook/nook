@@ -317,7 +317,7 @@
       }
     ],
     "priority": "low",
-    "merge_hold": "person"
+    "started_by": "lead"
   }
 }
 {

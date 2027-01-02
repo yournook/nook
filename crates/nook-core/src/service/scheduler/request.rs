@@ -1,5 +1,5 @@
 use nook_protocol::dependency::Blocker;
-use nook_protocol::event::TaskCreated;
+use nook_protocol::event::{StartedBy, TaskCreated};
 
 use super::Scheduler;
 use crate::Error;
@@ -16,6 +16,20 @@ use crate::repository::project::{ProjectName, Registry};
 
 pub use nook_protocol::scheduler::request::*;
 
+pub(super) enum Source {
+    AskedBy(StartedBy),
+    Label(ByLabel),
+}
+
+impl Source {
+    fn parts(&self) -> (Option<&ByLabel>, Option<StartedBy>) {
+        match self {
+            Self::AskedBy(who) => (None, Some(*who)),
+            Self::Label(by_label) => (Some(by_label), None),
+        }
+    }
+}
+
 pub(super) struct ByLabel {
     pub(super) last_task: Option<TaskId>,
     pub(super) blocked_by: Vec<Blocker>,
@@ -28,16 +42,19 @@ pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
 }
 
 impl Scheduler {
-    /// Returns without waiting for the end of the task.
+    /// For a person. Returns without waiting for the end of the task.
     pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
-        self.blocking(move |this| this.request_now(new, None)).await
+        self.request_for(StartedBy::Person, new).await
     }
 
-    pub(super) fn request_now(
-        &self,
-        new: NewTask,
-        by_label: Option<&ByLabel>,
-    ) -> Result<Task, Error> {
+    /// Returns without waiting for the end of the task.
+    pub(crate) async fn request_for(&self, who: StartedBy, new: NewTask) -> Result<Task, Error> {
+        self.blocking(move |this| this.request_now(new, &Source::AskedBy(who)))
+            .await
+    }
+
+    pub(super) fn request_now(&self, new: NewTask, source: &Source) -> Result<Task, Error> {
+        let (by_label, started_by) = source.parts();
         let NewTask {
             project,
             branch,
@@ -127,6 +144,7 @@ impl Scheduler {
                 let worktree = self.0.nook.task_worktree(project, &branch);
                 let created = TaskCreated {
                     by_label: by_label.is_some(),
+                    started_by,
                     priority,
                     ..TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 };

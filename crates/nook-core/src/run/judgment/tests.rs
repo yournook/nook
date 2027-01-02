@@ -111,6 +111,7 @@ fn two_signals_are_recorded_as_one_event_in_a_fixed_order() {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     for detectors in [[ninth, tenth], [tenth, ninth]] {
         let (end, events) = judged(facts(&changes, |facts| run(&detectors, facts)));

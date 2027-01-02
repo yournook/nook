@@ -489,6 +489,8 @@ impl FakeGitHub {
     /// Each check has the number of its job first. One with the number 0 is of another app than
     /// GitHub Actions.
     pub fn set_checks_of_jobs(&self, number: u64, checks: &[(u64, &str, Option<&str>)]) {
+        let has_ended = !self.dir.join("runs-stay-open").exists()
+            && checks.iter().all(|check| check.2.is_some());
         let check = |(job, name, conclusion): &(u64, &str, Option<&str>)| {
             let app = if *job == 0 { "other" } else { "github-actions" };
             json!({
@@ -499,7 +501,7 @@ impl FakeGitHub {
                 "databaseId": job,
                 "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
                 "checkSuite": {
-                    "status": if checks.iter().all(|check| check.2.is_some()) { "COMPLETED" } else { "IN_PROGRESS" },
+                    "status": if has_ended { "COMPLETED" } else { "IN_PROGRESS" },
                     "app": { "slug": app },
                 },
             })
@@ -509,6 +511,12 @@ impl FakeGitHub {
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
+    }
+
+    /// The checks that are set from now on belong to runs that go on also after all of them have
+    /// ended.
+    pub fn leave_runs_open(&self, open: bool) {
+        self.set("runs-stay-open", open.then_some(""));
     }
 
     /// The `base` goes into the answer as it is, so without quotes and backslashes. What GitHub

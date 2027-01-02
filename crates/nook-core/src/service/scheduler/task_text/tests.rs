@@ -29,12 +29,12 @@ impl Fixture {
         let recorded = CommitRecorded {
             commit: commit.to_owned(),
             created: false,
-            skips_ci: false,
         };
         store.record_commit(self.id, recorded).unwrap();
         let summary = DiffSummary {
             base_commit: base.to_owned(),
             files: Vec::new(),
+            skips_ci: Some(false),
         };
         store.record_diff_summary(self.id, summary).unwrap();
     }

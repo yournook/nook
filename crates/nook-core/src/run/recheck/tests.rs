@@ -93,11 +93,11 @@ fn ended() -> Vec<Event> {
         Event::CommitRecorded(CommitRecorded {
             commit: "c0ffee".to_owned(),
             created: true,
-            skips_ci: false,
         }),
         Event::DiffSummaryRecorded(DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
+            skips_ci: Some(false),
         }),
     ]
 }

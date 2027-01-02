@@ -47,6 +47,9 @@ impl Peer {
         Self::with_id(std::process::id())
     }
 
+    /// Returns whether a person asks. What every agent may ask for is not looked at, and counts as
+    /// asked by an agent.
+    ///
     /// If the process has ended before it was looked for, it counts as the agent that may do the
     /// least of those that run. The program of a person waits for the answer, so this is hardly
     /// one.
@@ -54,14 +57,14 @@ impl Peer {
         self,
         request: &Request,
         supervisor: &Supervisor,
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         let allowed = request.allowed();
         if allowed == Allowed::ToAgents {
-            return Ok(());
+            return Ok(false);
         }
         let agents = supervisor.agents();
         if agents.is_empty() {
-            return Ok(());
+            return Ok(true);
         }
         let look = move || {
             let parents = supervisor::parents()?;
@@ -81,20 +84,20 @@ impl Peer {
         agents: &[(i32, Role)],
         parents: &HashMap<i32, i32>,
         groups_of: impl Fn(i32) -> [Option<i32>; 2],
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         let origin = origin(self.0, agents, parents, groups_of);
         let role = match origin {
-            Origin::Elsewhere => return Ok(()),
+            Origin::Elsewhere => return Ok(true),
             Origin::Agent(role) => role,
             Origin::Unknown => match agents.iter().map(|&(_, role)| role).min() {
                 Some(role) => role,
-                None => return Ok(()),
+                None => return Ok(true),
             },
         };
         let command = match (allowed, role) {
             (Allowed::ToAgents, _)
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
-            | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(()),
+            | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
             (_, Role::Task) => None,
         };

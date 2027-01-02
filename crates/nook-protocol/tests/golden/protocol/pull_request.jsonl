@@ -361,10 +361,11 @@
     "checks_registered": true,
     "had_time_for_checks": true,
     "has_checks_to_come": false,
+    "has_open_suite": true,
     "is_before_base_moved": true,
     "base_now": {
-      "has_checks": true,
-      "has_start": false
+      "checks": "workflows",
+      "merge_base": "ba5e"
     },
     "merge_queue": {
       "state": "taken_out",

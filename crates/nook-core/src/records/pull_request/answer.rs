@@ -334,9 +334,10 @@ impl From<Pull> for PullRequestStatus {
         let rollup = commit
             .filter(|node| node.commit.oid == pull.head_ref_oid)
             .and_then(|node| node.commit.status_check_rollup);
-        let mut has_checks_to_come = false;
+        let (mut has_checks_to_come, mut has_open_suite) = (false, false);
         let checks = rollup.map_or_default(|rollup| {
-            has_checks_to_come = rollup.goes_on();
+            has_checks_to_come = rollup.goes_on(Suite::is_of_actions);
+            has_open_suite = rollup.goes_on(|_| true);
             rollup.checks(&mut has_more)
         });
         Self {
@@ -357,6 +358,7 @@ impl From<Pull> for PullRequestStatus {
             checks_registered: !checks.is_empty(),
             had_time_for_checks: false,
             has_checks_to_come,
+            has_open_suite,
             is_before_base_moved: false,
             base_now: None,
             checks,
@@ -389,22 +391,31 @@ fn merge_queue(
     match (entry, removed) {
         (Some(Entry { id }), _) => MergeQueue::Queued { id, commit },
         _ if !is_enabled => MergeQueue::NoQueue,
-        (None, Some(Removed { id, reason }))
-            // The first is a person, who knows it.
-            if !matches!(reason.as_deref(), Some("manual" | "merged")) =>
-        {
-            let reason = reason.map(|reason| short_line(&reason).replace('_', " "));
-            MergeQueue::TakenOut { id, commit, reason }
-        }
-        (None, _) => MergeQueue::NotQueued,
+        (None, Some(Removed { id, reason })) => match reason.as_deref() {
+            Some("manual") => MergeQueue::TakenOutByPerson { id, commit },
+            Some("merged") => MergeQueue::NotQueued,
+            reason => {
+                let reason = reason.map(|reason| short_line(reason).replace('_', " "));
+                MergeQueue::TakenOut { id, commit, reason }
+            }
+        },
+        (None, None) => MergeQueue::NotQueued,
+    }
+}
+
+impl Suite {
+    fn is_of_actions(&self) -> bool {
+        { self.app.as_ref() }.is_some_and(|app| app.slug == "github-actions")
     }
 }
 
 impl Rollup {
     /// GitHub lists a job that needs others only once those have ended.
-    fn goes_on(&self) -> bool {
+    fn goes_on(&self, counts: impl Fn(&Suite) -> bool) -> bool {
         self.contexts.nodes.iter().any(|context| match context {
-            Context::CheckRun { check_suite, .. } => check_suite.status != "COMPLETED",
+            Context::CheckRun { check_suite, .. } => {
+                check_suite.status != "COMPLETED" && counts(check_suite)
+            }
             Context::StatusContext { .. } => false,
         })
     }

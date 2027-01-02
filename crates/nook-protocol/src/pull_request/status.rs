@@ -46,10 +46,15 @@ pub struct PullRequestStatus {
     /// makes can appear after the others have passed.
     #[serde(default)]
     pub had_time_for_checks: bool,
-    /// A check in the list belongs to a run that has not ended. Jobs that wait for others are in
-    /// the list only once those have ended, so all that are in it can have passed before.
+    /// A check in the list belongs to a run of GitHub Actions that has not ended. Jobs that wait for
+    /// others are in the list only once those have ended, so all that are in it can have passed
+    /// before.
     #[serde(default)]
     pub has_checks_to_come: bool,
+    /// The same for the checks of any app. Some never say that they have ended, so a person does
+    /// not have to wait for it.
+    #[serde(default)]
+    pub has_open_suite: bool,
     /// What `mergeability` and `rules` say is from before the base branch moved to `base_commit`.
     #[serde(default)]
     pub is_before_base_moved: bool,
@@ -59,12 +64,23 @@ pub struct PullRequestStatus {
     pub merge_queue: MergeQueue,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseNow {
-    /// It has a file that lets checks run on GitHub.
-    pub has_checks: bool,
-    /// It has the commit with which the changes of the task were compared.
-    pub has_start: bool,
+    pub checks: BaseChecks,
+    /// The newest commit that it has in common with the last commit of the pull request. GitHub
+    /// merges what was changed since that one. `None` if there is none, or more than one.
+    pub merge_base: Option<String>,
+}
+
+/// Which files that let checks run on GitHub a branch has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BaseChecks {
+    None,
+    /// Workflows of GitHub Actions, and maybe others.
+    Workflows,
+    /// Only those of other services.
+    Others,
 }
 
 /// How long GitHub may take after a push to register the checks. A commit that has none by then has
@@ -235,7 +251,7 @@ impl PullRequestStatus {
         self.checks_registered |= before.checks_registered;
         self.had_time_for_checks |= before.had_time_for_checks;
         if self.base_commit == before.base_commit {
-            self.base_now = self.base_now.or(before.base_now);
+            self.base_now = self.base_now.or_else(|| before.base_now.clone());
         }
         self
     }
@@ -264,6 +280,7 @@ impl PullRequestStatus {
             checks_registered: false,
             had_time_for_checks: false,
             has_checks_to_come: false,
+            has_open_suite: false,
             is_before_base_moved: false,
             base_now: None,
             ..self

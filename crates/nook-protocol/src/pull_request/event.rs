@@ -45,10 +45,11 @@ impl PushFailed {
     }
 }
 
-/// Whether Nook may merge the task by itself has changed.
+/// Whether Nook may merge the task by itself has changed. Each of [`HoldBy`] is a hold of its own,
+/// and the end of one leaves the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeHeld {
-    /// `false` if that is over.
+    /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
 }
@@ -58,7 +59,7 @@ pub struct MergeHeld {
 pub enum HoldBy {
     Person,
     /// What the task is asked came from elsewhere, such as from an issue with a label or from a
-    /// lead, and no person started it. Only a person ends that.
+    /// lead, and no person started it. That is over only if a person allows the merge.
     Nobody,
     /// One of the two files does not ask for it anymore.
     Settings,
@@ -92,9 +93,9 @@ pub mod samples {
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::pull_request::{
-        BaseNow, Comment, Conflict, MergeMethod, MergeQueue, Mergeability, PullRequestCheck,
-        PullRequestCheckOutcome, PullRequestState, PullRequestStatus, PullRequestUnreachable,
-        Review, ReviewVerdict, Rules,
+        BaseChecks, BaseNow, Comment, Conflict, MergeMethod, MergeQueue, Mergeability,
+        PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+        PullRequestUnreachable, Review, ReviewVerdict, Rules,
     };
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -168,10 +169,11 @@ pub mod samples {
             checks_registered: true,
             had_time_for_checks: true,
             has_checks_to_come: false,
+            has_open_suite: true,
             is_before_base_moved: true,
             base_now: Some(BaseNow {
-                has_checks: true,
-                has_start: false,
+                checks: BaseChecks::Workflows,
+                merge_base: Some("ba5e".to_owned()),
             }),
             merge_queue: MergeQueue::TakenOut {
                 id: "RFMQE_1".to_owned(),

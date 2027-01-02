@@ -69,7 +69,6 @@ fn it_says_what_the_earlier_task_was_at_that_end() {
         let commit = CommitRecorded {
             commit: commit.to_owned(),
             created: true,
-            skips_ci: false,
         };
         store
             .record(earlier, Event::CommitRecorded(commit))

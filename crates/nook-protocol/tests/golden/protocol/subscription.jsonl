@@ -265,10 +265,11 @@
         "checks_registered": true,
         "had_time_for_checks": true,
         "has_checks_to_come": false,
+        "has_open_suite": true,
         "is_before_base_moved": true,
         "base_now": {
-          "has_checks": true,
-          "has_start": false
+          "checks": "workflows",
+          "merge_base": "ba5e"
         },
         "merge_queue": {
           "state": "taken_out",
@@ -288,13 +289,17 @@
       },
       "closed_undecided": true,
       "merging": {
+        "is_from_person": true,
+        "is_held_by_person": true,
         "is_on": true,
         "base": "main",
         "is_turned_off": true,
-        "hold": "nobody",
-        "is_decided": true,
-        "ci_file": ".github/workflows/ci.yml",
-        "skips_ci": true,
+        "has_needed_person": true,
+        "compared": {
+          "with": "ba5e",
+          "ci_file": ".github/workflows/ci.yml",
+          "skips_ci": true
+        },
         "queued": "c0ffee",
         "started": {
           "number": 40,
@@ -642,10 +647,11 @@
         "checks_registered": true,
         "had_time_for_checks": true,
         "has_checks_to_come": false,
+        "has_open_suite": true,
         "is_before_base_moved": true,
         "base_now": {
-          "has_checks": true,
-          "has_start": false
+          "checks": "workflows",
+          "merge_base": "ba5e"
         },
         "merge_queue": {
           "state": "taken_out",
@@ -665,13 +671,17 @@
       },
       "closed_undecided": true,
       "merging": {
+        "is_from_person": true,
+        "is_held_by_person": true,
         "is_on": true,
         "base": "main",
         "is_turned_off": true,
-        "hold": "nobody",
-        "is_decided": true,
-        "ci_file": ".github/workflows/ci.yml",
-        "skips_ci": true,
+        "has_needed_person": true,
+        "compared": {
+          "with": "ba5e",
+          "ci_file": ".github/workflows/ci.yml",
+          "skips_ci": true
+        },
         "queued": "c0ffee",
         "started": {
           "number": 40,

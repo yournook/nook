@@ -507,6 +507,7 @@ pub(crate) fn changed(
     results.details.diff = Some(DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: files.collect(),
+        skips_ci: Some(false),
     });
     results
 }

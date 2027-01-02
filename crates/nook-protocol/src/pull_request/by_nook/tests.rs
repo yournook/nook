@@ -3,14 +3,14 @@ use crate::config::event::samples::sample_config;
 use crate::event::samples::{change, created, recorded};
 use crate::event::{
     BuiltOn, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary, Event, FileChange,
-    HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, StateChanged, Taken, TaskCreated,
-    Verdict,
+    HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, StartedBy, StateChanged, Taken,
+    TaskCreated, Verdict,
 };
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_unreachable};
 use crate::pull_request::{
-    BaseNow, Comment, MergeQueue, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
-    PullRequestState, PullRequestStatus, Review, ReviewVerdict, Rules,
+    BaseChecks, BaseNow, Comment, MergeQueue, Mergeability, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::task::{Task, TaskId, TaskState};
 
@@ -35,17 +35,21 @@ fn config(auto_merge: bool) -> ConfigRecorded {
     }
 }
 
-fn committed(skips_ci: bool) -> Event {
+fn committed() -> Event {
     Event::CommitRecorded(CommitRecorded {
         commit: COMMIT.to_owned(),
         created: true,
-        skips_ci,
     })
 }
 
 fn changed(path: &str) -> Event {
+    compared("ba5e", path, Some(false))
+}
+
+fn compared(with: &str, path: &str, skips_ci: Option<bool>) -> Event {
     Event::DiffSummaryRecorded(DiffSummary {
-        base_commit: "ba5e".to_owned(),
+        base_commit: with.to_owned(),
+        skips_ci,
         files: vec![FileChange {
             path: path.to_owned(),
             is_new: false,
@@ -79,7 +83,7 @@ fn check() -> PullRequestCheck {
         name: "test".to_owned(),
         outcome: PullRequestCheckOutcome::Passed,
         url: None,
-        job: None,
+        job: Some(1),
         proves_nothing: false,
         log: None,
     }
@@ -101,13 +105,22 @@ fn status() -> PullRequestStatus {
         checks_registered: true,
         had_time_for_checks: true,
         has_checks_to_come: false,
+        has_open_suite: false,
         is_before_base_moved: false,
-        base_now: Some(BaseNow {
-            has_checks: true,
-            has_start: true,
-        }),
+        base_now: base(BaseChecks::Workflows, "ba5e"),
         merge_queue: MergeQueue::NoQueue,
     }
+}
+
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "it is used as it is in the status"
+)]
+fn base(checks: BaseChecks, merge_base: &str) -> Option<BaseNow> {
+    Some(BaseNow {
+        checks,
+        merge_base: Some(merge_base.to_owned()),
+    })
 }
 
 fn observed(status: PullRequestStatus) -> Event {
@@ -121,7 +134,7 @@ fn run(task: TaskCreated, auto_merge: bool) -> Vec<Event> {
         Event::ConfigRecorded(config(auto_merge)),
         moved(TaskState::Preparing, TaskState::Running),
         moved(TaskState::Running, TaskState::Verifying),
-        committed(false),
+        committed(),
         changed("src/lib.rs"),
         moved(TaskState::Verifying, TaskState::Passed),
         Event::PullRequestRecorded(sample_pull_request()),
@@ -172,16 +185,18 @@ fn nook_merges_what_passed_if_the_settings_of_the_run_ask_for_it() {
 }
 
 #[test]
-fn what_a_person_had_to_decide_is_theirs_to_merge_for_good() {
+fn what_needed_a_person_once_is_theirs_to_merge_for_good() {
     let approved = || Verdict::Approved { reason: None };
     let rejected = || Verdict::Rejected {
         reason: "no".to_owned(),
     };
-    let waits = [moved(TaskState::Passed, TaskState::NeedsReview)];
+    let never = ByNook::Never(Never::NeededPerson);
+    let waits = [moved(TaskState::Verifying, TaskState::NeedsReview)];
     let waits = with(&ready(), waits);
+    assert_eq!(answer(&waits), never);
 
     let task = with(&waits, [decided(TaskState::NeedsReview, approved())]);
-    assert_eq!(answer(&task), ByNook::Never(Never::Decided));
+    assert_eq!(answer(&task), never);
 
     // The gates pass afterwards, and nothing speaks against the result anymore.
     for verdict in [approved(), rejected()] {
@@ -194,8 +209,36 @@ fn what_a_person_had_to_decide_is_theirs_to_merge_for_good() {
                 moved(TaskState::Verifying, TaskState::Passed),
             ],
         );
-        assert_eq!(answer(&task), ByNook::Never(Never::Decided));
+        assert_eq!(answer(&task), never);
     }
+
+    // They asked for a fix, or a new run of the gates, and decided nothing.
+    for next in [
+        TaskState::Preparing,
+        TaskState::Running,
+        TaskState::Verifying,
+    ] {
+        let task = with(
+            &waits,
+            [
+                moved(TaskState::NeedsReview, next),
+                Event::ConfigRecorded(config(true)),
+                committed(),
+                changed("src/lib.rs"),
+                moved(TaskState::Verifying, TaskState::Passed),
+            ],
+        );
+        assert_eq!(answer(&task), never, "{next}");
+    }
+}
+
+/// It can have been that the task needs a person.
+#[test]
+fn a_change_of_the_state_that_cannot_be_read_leaves_the_merge_to_a_person() {
+    let mut task = ready();
+    task.miss("state_changed", "not readable".to_owned());
+    let task = with(&task, [moved(TaskState::Error, TaskState::Passed)]);
+    assert_eq!(answer(&task), ByNook::Never(Never::NeededPerson));
 }
 
 #[test]
@@ -214,6 +257,18 @@ fn a_change_of_what_github_checks_is_merged_by_a_person() {
         ".circleci/config.yml",
         "Jenkinsfile",
         "azure-pipelines.yml",
+        ".azure-pipelines/test.yml",
+        ".pre-commit-config.yaml",
+        "codecov.yml",
+        ".codecov.yml",
+        ".mergify.yml",
+        ".tekton/push.yaml",
+        "cloudbuild.yaml",
+        ".cirrus.star",
+        "CODEOWNERS",
+        "docs/CODEOWNERS",
+        "action.yml",
+        "tools/setup/action.yaml",
     ] {
         assert!(is_about_ci(path), "{path}");
     }
@@ -222,6 +277,9 @@ fn a_change_of_what_github_checks_is_merged_by_a_person() {
         "docs/github.md",
         "ci.yml",
         "Jenkinsfile.md",
+        "src/CODEOWNERS",
+        "src/action.rs",
+        "transaction.yml",
     ] {
         assert!(!is_about_ci(path), "{path}");
     }
@@ -229,9 +287,13 @@ fn a_change_of_what_github_checks_is_merged_by_a_person() {
 
 #[test]
 fn a_commit_that_keeps_the_checks_from_running_is_merged_by_a_person() {
-    let task = with(&ready(), [committed(true)]);
+    let compared = |skips_ci| compared("ba5e", "src/lib.rs", skips_ci);
+    let task = with(&ready(), [compared(Some(true))]);
     assert_eq!(answer(&task), ByNook::Never(Never::SkipsCi));
-    assert_eq!(answer(&with(&task, [committed(false)])), ByNook::Now);
+    assert_eq!(answer(&with(&task, [compared(Some(false))])), ByNook::Now);
+    // An older Nook recorded it.
+    let task = with(&task, [compared(None)]);
+    assert_eq!(answer(&task), ByNook::Never(Never::MessagesUnread));
 
     for message in [
         "Fix it [skip ci]",
@@ -258,13 +320,29 @@ fn a_commit_that_keeps_the_checks_from_running_is_merged_by_a_person() {
 }
 
 #[test]
-fn without_a_check_that_ran_nook_merges_only_if_the_base_branch_has_none() {
-    let has_checks = |has_checks| {
-        Some(BaseNow {
-            has_checks,
-            has_start: true,
-        })
+fn a_title_that_keeps_the_checks_from_running_is_merged_by_a_person() {
+    let prompt = TaskCreated {
+        prompt: Some("Fix it [skip ci]\n\nIt is broken.".to_owned()),
+        ..created("nook/1")
     };
+    let never = ByNook::Never(Never::SkipsCi);
+    assert_eq!(answer(&after(run(prompt, true))), never);
+    let text = TaskCreated {
+        prompt: Some("Fix it\n\nDo not write [skip ci] there.".to_owned()),
+        ..created("nook/1")
+    };
+    assert_eq!(answer(&after(run(text, true))), ByNook::Now);
+
+    let given = PullRequest {
+        title: "Fix it [no ci]".to_owned(),
+        ..sample_pull_request()
+    };
+    let given = [Event::PullRequestRecorded(given), observed(status())];
+    assert_eq!(answer(&with(&ready(), given)), never);
+}
+
+#[test]
+fn without_a_check_that_ran_nook_merges_only_if_the_base_branch_has_none() {
     let skipped = PullRequestCheck {
         proves_nothing: true,
         ..check()
@@ -274,7 +352,7 @@ fn without_a_check_that_ran_nook_merges_only_if_the_base_branch_has_none() {
         assert_eq!(answer(&missed), ByNook::Never(Never::NothingRan));
         let none = told(|status| {
             status.checks.clone_from(&checks);
-            status.base_now = has_checks(false);
+            status.base_now = base(BaseChecks::None, "ba5e");
         });
         assert_eq!(answer(&none), ByNook::Now);
         // One can still appear.
@@ -292,72 +370,105 @@ fn without_a_check_that_ran_nook_merges_only_if_the_base_branch_has_none() {
     assert_eq!(answer(&one_runs), ByNook::NotYet(Wait::Readiness));
     let one_ran = told(|status| status.checks = vec![skipped, check()]);
     assert_eq!(answer(&one_ran), ByNook::Now);
+
+    let failed = PullRequestCheck {
+        outcome: PullRequestCheckOutcome::Failed,
+        proves_nothing: true,
+        ..check()
+    };
+    let one_failed = told(|status| status.checks = vec![failed]);
+    assert_eq!(answer(&one_failed), ByNook::NotYet(Wait::Person));
+
+    // The app of another service has passed, and no workflow ran.
+    let of_others = PullRequestCheck {
+        job: None,
+        ..check()
+    };
+    for (checks, expected) in [
+        (BaseChecks::Workflows, ByNook::Never(Never::NothingRan)),
+        (BaseChecks::Others, ByNook::Now),
+        (BaseChecks::None, ByNook::Now),
+    ] {
+        let task = told(|status| {
+            status.checks = vec![of_others.clone()];
+            status.base_now = base(checks, "ba5e");
+        });
+        assert_eq!(answer(&task), expected, "{checks:?}");
+    }
+}
+
+fn hold(held: bool, by: HoldBy) -> Event {
+    Event::MergeHeld(MergeHeld { held, by })
+}
+
+#[track_caller]
+fn why_held(task: &Task) -> Vec<Held> {
+    match answer(task) {
+        ByNook::Held(why) => why,
+        ByNook::Now => Vec::new(),
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]
-fn a_hold_ends_only_by_the_one_who_may_end_it() {
-    let hold = |held, by| Event::MergeHeld(MergeHeld { held, by });
-    let why_held = |task: &Task| match answer(task) {
-        ByNook::Held(why) => Some(why),
-        ByNook::Now => None,
-        other => panic!("{other:?}"),
-    };
-    let by_person = with(&ready(), [hold(true, HoldBy::Person)]);
-    assert_eq!(why_held(&by_person), Some(Held::ByPerson));
-    for other in [HoldBy::Settings, HoldBy::Nobody] {
-        for is_held in [true, false] {
-            let task = with(&by_person, [hold(is_held, other)]);
-            assert_eq!(why_held(&task), Some(Held::ByPerson), "{other:?}");
+fn each_hold_ends_alone() {
+    let holds = [
+        (HoldBy::Nobody, Held::NobodyStarted),
+        (HoldBy::Person, Held::ByPerson),
+        (HoldBy::Settings, Held::TurnedOff),
+    ];
+    for (by, why) in holds {
+        let task = with(&ready(), [hold(true, by)]);
+        assert_eq!(why_held(&task), [why]);
+        for (other, _) in holds {
+            let task = with(&task, [hold(false, other)]);
+            let left: &[Held] = if other == by { &[] } else { &[why] };
+            assert_eq!(why_held(&task), left, "{by:?} {other:?}");
         }
     }
-    let task = with(&by_person, [hold(false, HoldBy::Person)]);
-    assert_eq!(why_held(&task), None);
-
-    let turned_off = with(&ready(), [hold(true, HoldBy::Settings)]);
-    assert_eq!(why_held(&turned_off), Some(Held::TurnedOff));
-    let task = with(&turned_off, [hold(false, HoldBy::Person)]);
-    assert_eq!(why_held(&task), Some(Held::TurnedOff));
-    let task = with(&turned_off, [hold(false, HoldBy::Settings)]);
-    assert_eq!(why_held(&task), None);
-
-    let task = ready();
-    assert_eq!(task.merge_by_nook(true), ByNook::Held(Held::ProjectStopped));
+    let all = with(&ready(), holds.map(|(by, _)| hold(true, by)));
+    assert_eq!(why_held(&all), holds.map(|(_, why)| why));
+    let stopped = all.merge_by_nook(true);
+    let ByNook::Held(why) = stopped else {
+        panic!("{stopped:?}");
+    };
+    assert_eq!(why.last(), Some(&Held::ProjectStopped));
+    assert_eq!(why.len(), 4);
 }
 
 #[test]
 fn a_task_that_no_person_started_waits_for_one() {
-    let nobody = ByNook::Held(Held::NobodyStarted);
+    let started_by = |started_by| TaskCreated {
+        started_by,
+        ..created("nook/1")
+    };
     let by_label = || TaskCreated {
         by_label: true,
-        ..created("nook/1")
+        ..started_by(None)
     };
-    let by_lead = TaskCreated {
-        merge_hold: Some(HoldBy::Nobody),
-        ..created("nook/1")
-    };
-    let left_out = TaskCreated {
-        merge_hold: Some(HoldBy::Person),
-        ..by_label()
-    };
-    assert_eq!(answer(&after(run(by_label(), true))), nobody);
-    assert_eq!(answer(&after(run(by_lead, true))), nobody);
-    assert_eq!(
-        answer(&after(run(left_out, true))),
-        ByNook::Held(Held::ByPerson)
-    );
+    // An older Nook did not say who started it.
+    for from in [
+        by_label(),
+        started_by(Some(StartedBy::Lead)),
+        started_by(None),
+    ] {
+        let task = after(run(from, true));
+        assert_eq!(why_held(&task), [Held::NobodyStarted]);
 
-    let hold = |held, by| Event::MergeHeld(MergeHeld { held, by });
-    let task = after(run(by_label(), true));
-    for by in [HoldBy::Nobody, HoldBy::Settings] {
-        assert_eq!(answer(&with(&task, [hold(false, by)])), nobody);
+        // A person holds it, and takes that back.
+        let task = with(&task, [hold(true, HoldBy::Person)]);
+        assert_eq!(why_held(&task), [Held::NobodyStarted, Held::ByPerson]);
+        let task = with(&task, [hold(false, HoldBy::Person)]);
+        assert_eq!(why_held(&task), [Held::NobodyStarted]);
+
+        let allowed = with(&task, [hold(false, HoldBy::Nobody)]);
+        assert_eq!(answer(&allowed), ByNook::Now);
     }
-    let allowed = with(&task, [hold(false, HoldBy::Person)]);
-    assert_eq!(answer(&allowed), ByNook::Now);
 
     // Somebody changes the text of the issue after the person has allowed it.
-    let issue = sample_issue();
-    let changed = with(&allowed, [Event::IssueUpdated(issue)]);
-    assert_eq!(answer(&changed), nobody);
+    let allowed = with(&after(run(by_label(), true)), [hold(false, HoldBy::Nobody)]);
+    let changed = with(&allowed, [Event::IssueUpdated(sample_issue())]);
+    assert_eq!(why_held(&changed), [Held::NobodyStarted]);
 }
 
 #[test]
@@ -418,20 +529,12 @@ fn everything_else_that_is_not_as_it_should_be_lets_nook_wait() {
             told(|status| status.had_time_for_checks = false),
             Wait::Checks,
         ),
+        (told(|status| status.has_open_suite = true), Wait::Checks),
         (
             told(|status| status.is_before_base_moved = true),
             Wait::BaseMoved,
         ),
         (told(|status| status.base_now = None), Wait::BaseUnknown),
-        (
-            told(|status| {
-                status.base_now = Some(BaseNow {
-                    has_checks: true,
-                    has_start: false,
-                });
-            }),
-            Wait::StartNotOnGitHub,
-        ),
         (
             with(
                 &ready(),
@@ -457,6 +560,23 @@ fn everything_else_that_is_not_as_it_should_be_lets_nook_wait() {
         answer(&told(|status| status.reviews = vec![approved])),
         ByNook::Now
     );
+}
+
+/// Otherwise GitHub merges changes that no gate and no signal was about.
+#[test]
+fn the_changes_have_to_be_compared_with_the_commit_that_github_compares_with() {
+    let on_base = |base_now| told(|status| status.base_now = base_now);
+    let none_in_common = BaseNow {
+        checks: BaseChecks::Workflows,
+        merge_base: None,
+    };
+    for task in [
+        on_base(base(BaseChecks::Workflows, "ba5e0")),
+        on_base(Some(none_in_common)),
+        with(&ready(), [compared("ba5e0", "src/lib.rs", Some(false))]),
+    ] {
+        assert_eq!(answer(&task), ByNook::NotYet(Wait::OtherChanges));
+    }
 }
 
 #[test]
@@ -521,16 +641,76 @@ fn what_a_person_took_out_of_the_merge_queue_stays_out() {
             ..status()
         })
     };
-    let queued = || MergeQueue::Queued {
+    let queued = |commit: &str| MergeQueue::Queued {
         id: "1".to_owned(),
-        commit: COMMIT.to_owned(),
+        commit: commit.to_owned(),
     };
+    let taken_out = |commit: &str| MergeQueue::TakenOutByPerson {
+        id: "1".to_owned(),
+        commit: commit.to_owned(),
+    };
+    let never = ByNook::Never(Never::TakenOutOfQueue);
+    // Nook has not seen it in the queue.
+    let task = with(&ready(), [with_queue(taken_out(COMMIT))]);
+    assert_eq!(answer(&task), never);
+    let task = with(&ready(), [with_queue(taken_out("01d"))]);
+    assert_eq!(answer(&task), ByNook::Now, "an older commit");
+
+    // It was there, and GitHub does not say why it is not anymore.
     let task = with(&ready(), [with_queue(MergeQueue::NotQueued)]);
     assert_eq!(answer(&task), ByNook::Now);
-    let task = with(&task, [with_queue(queued())]);
-    assert_eq!(answer(&task), ByNook::NotYet(Wait::Readiness));
-    let task = with(&task, [with_queue(MergeQueue::NotQueued)]);
-    assert_eq!(answer(&task), ByNook::Never(Never::TakenOutOfQueue));
+    let is_queued = with(&task, [with_queue(queued(COMMIT))]);
+    assert_eq!(answer(&is_queued), ByNook::NotYet(Wait::Readiness));
+    let gone = || with_queue(MergeQueue::NotQueued);
+    assert_eq!(answer(&with(&is_queued, [gone()])), never);
+    let older = with(&task, [with_queue(queued("01d")), gone()]);
+    assert_eq!(answer(&older), ByNook::Now, "an older commit");
+}
+
+#[test]
+fn another_pull_request_begins_anew() {
+    let queued = PullRequestStatus {
+        merge_queue: MergeQueue::Queued {
+            id: "1".to_owned(),
+            commit: COMMIT.to_owned(),
+        },
+        ..status()
+    };
+    let not_queued = || {
+        observed(PullRequestStatus {
+            merge_queue: MergeQueue::NotQueued,
+            ..status()
+        })
+    };
+    let started = MergeStarted {
+        number: 40,
+        commit: COMMIT.to_owned(),
+        base: "main".into(),
+        method: None,
+    };
+    let task = with(
+        &ready(),
+        [Event::MergeStarted(started), observed(queued), not_queued()],
+    );
+    for (number, is_same) in [(40, true), (41, false)] {
+        let pushed = PullRequest {
+            number,
+            ..sample_pull_request()
+        };
+        let task = with(&task, [Event::PullRequestRecorded(pushed), not_queued()]);
+        let expected = if is_same {
+            ByNook::Never(Never::TakenOutOfQueue)
+        } else {
+            ByNook::Now
+        };
+        assert_eq!(answer(&task), expected);
+        let merged = PullRequestStatus {
+            state: PullRequestState::Merged,
+            ..status()
+        };
+        let task = with(&task, [observed(merged)]);
+        assert_eq!(task.was_merged_by_nook(), is_same);
+    }
 }
 
 #[test]
@@ -574,7 +754,7 @@ fn a_setting_that_was_turned_off_counts_until_the_next_run_starts_with_it_on() {
         by: HoldBy::Settings,
     };
     let task = with(&ready(), [Event::MergeHeld(off)]);
-    assert_eq!(answer(&task), ByNook::Held(Held::TurnedOff));
+    assert_eq!(answer(&task), ByNook::Held(vec![Held::TurnedOff]));
     let on = with(&task, [Event::ConfigRecorded(config(true))]);
     assert_eq!(answer(&on), ByNook::Now);
     let off = with(&task, [Event::ConfigRecorded(config(false))]);

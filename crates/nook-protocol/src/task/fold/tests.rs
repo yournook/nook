@@ -110,7 +110,7 @@ fn a_change_of_state_ends_what_was_said_about_the_state_before() {
     let approve = Trigger::Approve;
     let (approved, expected) = changed(TaskState::NeedsReview, approve, Some(decision));
     let mut merging = Merging::default();
-    merging.note_decision();
+    merging.note_need();
     assert_eq!(
         approved,
         Task {
@@ -288,20 +288,20 @@ fn only_one_check_runs_or_waits_and_none_after_a_result() {
 #[test]
 fn a_task_whose_last_diff_is_empty_has_no_commit() {
     let before = known(TaskState::Running);
-    let diff = sample_diff();
-    assert_eq!(
-        after(&before, Event::DiffSummaryRecorded(diff.clone())),
-        before
-    );
+    let with = |diff: DiffSummary, commit: Option<String>| {
+        let mut expected = Task {
+            commit,
+            ..before.clone()
+        };
+        expected.merging.note_changes(&diff);
+        assert_eq!(after(&before, Event::DiffSummaryRecorded(diff)), expected);
+    };
+    with(sample_diff(), before.commit.clone());
     let empty = DiffSummary {
         files: Vec::new(),
-        ..diff
+        ..sample_diff()
     };
-    let expected = Task {
-        commit: None,
-        ..before.clone()
-    };
-    assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
+    with(empty, None);
 }
 
 #[test]
@@ -320,7 +320,6 @@ fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
             Event::CommitRecorded(CommitRecorded {
                 commit: commit.to_owned(),
                 created: true,
-                skips_ci: false,
             })
         };
         assert!(is_known(recorded(&conflict.commit)));
@@ -425,11 +424,7 @@ fn events() -> impl Strategy<Value = Option<Event>> {
         Just(Some(Event::StateChanged(approved))),
         commits().prop_map(|commit| {
             let created = true;
-            Some(Event::CommitRecorded(CommitRecorded {
-                commit,
-                created,
-                skips_ci: false,
-            }))
+            Some(Event::CommitRecorded(CommitRecorded { commit, created }))
         }),
         Just(Some(Event::DiffSummaryRecorded(nothing))),
         answers.prop_map(|state| {

@@ -11,7 +11,6 @@ fn a_task_waits_with_its_conflict_until_a_task_in_it_has_another_commit() {
     let commit = |hash: &str| CommitRecorded {
         commit: hash.to_owned(),
         created: true,
-        skips_ci: false,
     };
     let mut tasks = Vec::new();
     for (branch, hash) in [("nook/1", "c1"), ("nook/2", "c2")] {

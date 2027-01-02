@@ -6,8 +6,7 @@
   "kind": "commit_recorded",
   "data": {
     "commit": "c0ffee",
-    "created": true,
-    "skips_ci": true
+    "created": true
   }
 }
 {
@@ -25,6 +24,7 @@
         "added": 10,
         "deleted": 2
       }
-    ]
+    ],
+    "skips_ci": false
   }
 }

@@ -92,6 +92,7 @@ impl Fixture {
                     added: Some(1),
                     deleted: Some(0),
                 }],
+                skips_ci: Some(false),
             },
             commit,
             settings: Arc::new(GitSettings::read(&git).unwrap()),

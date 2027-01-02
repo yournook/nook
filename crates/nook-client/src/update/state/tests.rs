@@ -134,3 +134,37 @@ fn a_command_and_a_screen_do_not_both_ask() {
     assert!(!look(&nook, now).unwrap().is_due);
     assert!(take_question(&nook, now + ASK_EVERY).unwrap());
 }
+
+#[test]
+fn after_a_question_without_an_answer_the_next_one_is_due_in_an_hour() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    fs::create_dir(home.nook_dir()).unwrap();
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    assert!(take_question(&nook, now).unwrap());
+
+    keep_failure(&nook, now).unwrap();
+
+    let second = Duration::from_secs(1);
+    assert!(!take_question(&nook, now + ASK_AGAIN_AFTER - second).unwrap());
+    assert!(take_question(&nook, now + ASK_AGAIN_AFTER).unwrap());
+}
+
+#[test]
+fn a_command_tells_of_what_an_update_has_found_only_if_that_is_news() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    fs::create_dir(home.nook_dir()).unwrap();
+    let now = UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let told = || look(&nook, now).unwrap().newer;
+    keep_answer(&nook, version("99.0.1"), Some("Faster")).unwrap();
+    assert_eq!(told(), Some(version("99.0.1")));
+
+    keep_newest(&nook, version("99.0.1")).unwrap();
+
+    assert_eq!(told(), None);
+    assert!(read(&nook).unwrap().notes_of(version("99.0.1")).is_some());
+    // The other one was withdrawn.
+    keep_newest(&nook, version("99.0.0")).unwrap();
+    assert_eq!(told(), Some(version("99.0.0")));
+}

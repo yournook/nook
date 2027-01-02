@@ -217,7 +217,7 @@ impl App {
             sign_in: None,
             to_sign_in: Vec::new(),
             agree: None,
-            new_version: Box::new(NewVersion::new(None)),
+            new_version: Box::new(NewVersion::new(true)),
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,

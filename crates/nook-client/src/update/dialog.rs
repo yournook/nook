@@ -9,7 +9,7 @@ const ASKS_AGAIN_AFTER: u8 = 15;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stage {
-    /// Asks GitHub, or reads the last answer.
+    /// Asks GitHub.
     Looking,
     Offer(Newer),
     /// Nothing is newer than this version.
@@ -23,6 +23,8 @@ pub enum Stage {
     Installed(Version),
     /// The new program cannot work with the daemon yet, for this reason.
     Waiting(Version, String),
+    /// This one is in the place of the program of this screen, and cannot do what it asks for.
+    Older(Version),
     CouldNotLook(String),
     CouldNotUpdate(String),
 }
@@ -90,14 +92,8 @@ impl Choice {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Work {
-    /// Reads the last answer: what is newer `than` this version.
-    Read {
-        than: Version,
-    },
-    /// Asks GitHub first.
-    Ask {
-        than: Version,
-    },
+    /// Asks GitHub what is newer. Without an answer, the last one counts.
+    Ask,
     Hide(Version),
     Update,
     TryToOpen,
@@ -109,7 +105,10 @@ pub enum Told {
     /// How many tasks and leads are active, if that is known.
     Active(Option<u32>),
     Step(Step),
-    CanOpen(Result<(), String>),
+    /// The version that can work with the daemon, or why none can.
+    CanOpen(Result<Version, String>),
+    /// The program in its place is this version, which is older than the screen. Nothing was done.
+    Older(Version),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,14 +133,17 @@ pub struct Dialog {
     looks_left: u8,
     /// What did not work after the program was replaced.
     problem: Option<String>,
-    other_command: Option<&'static str>,
+    /// What the person has read before they pressed.
+    offered: Option<Version>,
+    downloads: Option<Version>,
+    can_be_replaced: bool,
 }
 
 impl Dialog {
-    /// For a screen of the version `own`. `other_command` is that of
-    /// [`other_command`](super::other_command).
+    /// For a screen of the version `own`. `can_be_replaced` is that of its
+    /// [`Program`](super::Program).
     #[must_use]
-    pub fn new(own: Version, other_command: Option<&'static str>) -> Self {
+    pub fn new(own: Version, can_be_replaced: bool) -> Self {
         Self {
             own,
             news: News::default(),
@@ -151,7 +153,9 @@ impl Dialog {
             starts: false,
             looks_left: 0,
             problem: None,
-            other_command,
+            offered: None,
+            downloads: None,
+            can_be_replaced,
         }
     }
 
@@ -179,9 +183,19 @@ impl Dialog {
             self.looks_left.saturating_sub(1)
         };
         self.news = news;
+        self.stage = match (&self.stage, news.installed) {
+            // What the new program has said is as old as a look, and the daemon can be another one.
+            (&Stage::Ready(version), installed) => Stage::Installed(installed.unwrap_or(version)),
+            (Stage::Installed(version) | Stage::Waiting(version, _), Some(installed))
+                if installed != *version =>
+            {
+                Stage::Installed(installed)
+            }
+            _ => return,
+        };
     }
 
-    /// If nothing newer is known, it looks for one at once.
+    /// It always asks for the newest version, because the one that is known can be withdrawn.
     pub fn open(&mut self) -> Option<Next> {
         self.is_open = true;
         match self.stage {
@@ -191,31 +205,31 @@ impl Dialog {
             | Stage::Installed(_)
             | Stage::Waiting(..)
             | Stage::CouldNotUpdate(_) => return None,
-            Stage::Looking | Stage::Offer(_) | Stage::Newest | Stage::CouldNotLook(_) => {}
+            Stage::Looking
+            | Stage::Offer(_)
+            | Stage::Newest
+            | Stage::Older(_)
+            | Stage::CouldNotLook(_) => {}
         }
         if let Some(installed) = self.news.installed {
             self.stage = Stage::Installed(installed);
             return None;
         }
         self.stage = Stage::Looking;
-        let than = self.own;
-        Some(Next::Work(if self.news.newer.is_some() {
-            Work::Read { than }
-        } else {
-            Work::Ask { than }
-        }))
+        Some(Next::Work(Work::Ask))
     }
 
     #[must_use]
     pub fn choices(&self) -> Vec<Choice> {
         use Choice::{Close, Later, StartAgain, TryAgain, Update};
         match &self.stage {
-            Stage::Offer(_) if self.other_command.is_some() => vec![Later, Close],
-            Stage::Offer(_) => vec![Update, Later, Close],
+            Stage::Offer(_) if self.can_be_replaced => vec![Update, Later, Close],
             Stage::Installed(_) => vec![StartAgain, Close],
             Stage::CouldNotLook(_) | Stage::CouldNotUpdate(_) => vec![TryAgain, Close],
             Stage::Looking
+            | Stage::Offer(_)
             | Stage::Newest
+            | Stage::Older(_)
             | Stage::Updating(_)
             | Stage::Opening(_)
             | Stage::Ready(_)
@@ -235,9 +249,13 @@ impl Dialog {
             }
             (Choice::TryAgain, Stage::CouldNotLook(_)) => {
                 self.stage = Stage::Looking;
-                Work::Ask { than: self.own }
+                Work::Ask
             }
-            (Choice::Update | Choice::TryAgain, _) => {
+            (Choice::Update | Choice::TryAgain, stage) => {
+                if let Stage::Offer(newer) = stage {
+                    self.offered = Some(newer.version);
+                }
+                self.downloads = None;
                 self.stage = Stage::Updating(Part::Download);
                 self.starts = true;
                 self.problem = None;
@@ -283,16 +301,23 @@ impl Dialog {
                 };
                 self.looks_left = ASKS_AGAIN_AFTER;
                 self.stage = match can_open {
-                    Ok(()) => Stage::Ready(version),
+                    Ok(opens) => Stage::Ready(opens),
                     Err(why) => Stage::Waiting(version, why),
                 };
+            }
+            Told::Older(version) => {
+                self.starts = false;
+                self.stage = Stage::Older(version);
             }
         }
     }
 
     fn step(&mut self, step: Step) {
         self.stage = match step {
-            Step::Downloading { .. } => Stage::Updating(Part::Download),
+            Step::Downloading { version } => {
+                self.downloads = Some(version);
+                Stage::Updating(Part::Download)
+            }
             Step::Checking => Stage::Updating(Part::Check),
             Step::Replacing => Stage::Updating(Part::Replace),
             Step::Updated {
@@ -353,13 +378,26 @@ impl Dialog {
                  This screen stays nook {own}, and starts again in the new version by itself as \
                  soon as that is possible."
             ),
+            Stage::Older(version) => format!(
+                "The program in the place of this nook {own} is nook {version} now, which is \
+                 older. Run `nook self update` in a shell to update it."
+            ),
             Stage::CouldNotLook(why) => format!("nook could not look for a new version: {why}"),
             Stage::CouldNotUpdate(why) => {
                 format!("The update did not work, and nook {own} stays: {why}")
             }
         }];
         match &self.stage {
-            Stage::Offer(newer) => all.push(self.before_the_press(newer.version)),
+            Stage::Offer(_) if !self.can_be_replaced => all.push(
+                "This is a build for developers, which does not replace itself. Build it again \
+                 from newer code, or install a release."
+                    .to_owned(),
+            ),
+            Stage::Offer(newer) => all.extend([
+                self.before_the_press(newer.version),
+                self.about_the_leads().to_owned(),
+            ]),
+            Stage::Updating(_) => all.extend(self.instead()),
             Stage::Installed(_) => all.extend(self.problem.clone()),
             Stage::Waiting(_, why) => all.push(format!("The new version says: {why}")),
             Stage::Newest => all.extend(self.news.waits.map(|version| {
@@ -373,24 +411,40 @@ impl Dialog {
         all
     }
 
+    /// Those that do not work are not active, and end when the daemon starts again.
+    fn about_the_leads(&self) -> &'static str {
+        match self.active {
+            Some(0) => "A lead that is open ends, with what is typed in it and not sent.",
+            _ => "Each lead that is open ends then, with what is typed in it and not sent.",
+        }
+    }
+
+    /// If the update installs another version than the person has read of.
+    fn instead(&self) -> Option<String> {
+        let (offered, downloads) = (self.offered?, self.downloads?);
+        (offered != downloads).then(|| {
+            format!(
+                "The newest version is nook {downloads} now, so the update installs that, and not \
+                 nook {offered}."
+            )
+        })
+    }
+
     fn before_the_press(&self, version: Version) -> String {
         let own = self.own;
-        match (self.other_command, self.active) {
-            (Some(command), _) => format!(
-                "Another program has installed this nook. Run `{command}` in a shell to update it."
-            ),
-            (None, None) => format!(
+        match self.active {
+            None => format!(
                 "Tasks and leads that are active go on with nook {own}, and the daemon changes to \
                  nook {version} when nothing is active anymore."
             ),
-            (None, Some(0)) => {
+            Some(0) => {
                 "Nothing is active, so everything runs with the new version at once.".to_owned()
             }
-            (None, Some(1)) => format!(
+            Some(1) => format!(
                 "1 task or lead is active on this computer. It goes on with nook {own}, and the \
                  daemon changes to nook {version} when nothing is active anymore."
             ),
-            (None, Some(active)) => format!(
+            Some(active) => format!(
                 "{active} tasks or leads are active on this computer. They go on with nook {own}, \
                  and the daemon changes to nook {version} when nothing is active anymore."
             ),

@@ -2,14 +2,14 @@
 //! version has to know to go on where this one ends. What is not about the terminal is in
 //! [`nook_client::update`].
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
 use nook_client::Address;
 use nook_client::update::{
-    Choice, Dialog, LOOK_EVERY, Next, Part, Progress, Stage, Version, Watch, Work, Worker,
+    Choice, Dialog, LOOK_EVERY, Next, Part, Program, Progress, Stage, Version, Watch, Work, Worker,
 };
 use nook_protocol::paths::NookDir;
 use nook_protocol::protocol::GroupId;
@@ -41,9 +41,9 @@ pub(crate) struct NewVersion {
 }
 
 impl NewVersion {
-    pub(crate) fn new(other_command: Option<&'static str>) -> Self {
+    pub(crate) fn new(can_be_replaced: bool) -> Self {
         Self {
-            dialog: Dialog::new(Version::own(), other_command),
+            dialog: Dialog::new(Version::own(), can_be_replaced),
             pager: Pager::new(Doc::written(&[]), false),
             to_worker: Vec::new(),
             starts_again: false,
@@ -116,12 +116,12 @@ pub(crate) fn serve(worker: &Worker, work: &Receiver<Work>, sender: &Sender<Mess
     }
 }
 
-pub(crate) fn worker(nook: &NookDir, program: &Path, address: &Address) -> Worker {
+pub(crate) fn worker(nook: &NookDir, program: &Program, address: &Address) -> Worker {
     let host = match address {
         Address::Local(_) => None,
         Address::Ssh(host) => Some(host.to_string()),
     };
-    Worker::new(nook.clone(), program.to_owned(), host)
+    Worker::new(nook.clone(), program.clone(), host)
 }
 
 /// The program that took the place of this one, and where it goes on.
@@ -130,6 +130,16 @@ pub struct Again {
     pub program: PathBuf,
     /// For the option `--open-at`.
     pub open_at: String,
+}
+
+impl Again {
+    /// `before` is the program that ends.
+    pub(crate) fn new(before: Program, open_at: String) -> Self {
+        Self {
+            program: before.path,
+            open_at,
+        }
+    }
 }
 
 /// What was on the screen. An older version has written it, so each word can be one that this one

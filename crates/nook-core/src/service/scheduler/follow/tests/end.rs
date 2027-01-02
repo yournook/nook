@@ -474,6 +474,24 @@ async fn a_pull_request_stays_open_if_the_task_runs_again_while_github_is_asked(
     assert_eq!(fixture.status().state, PullRequestState::Open);
 }
 
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// Otherwise the answer would be that the pull request of the later run was closed as asked.
+#[tokio::test]
+async fn to_close_what_is_closed_already_is_refused_too_if_the_task_ran_again() {
+    let fixture = Fixture::pushed_here("echo mine > code").await;
+    let task = fixture.close(1).await.unwrap();
+    let close = |run| {
+        let run = Some(run);
+        let seen = Seen { task: task.id, run };
+        { &fixture.scheduler }.close_pull_request(project(), seen, 1, None)
+    };
+
+    close(task.runs).await.unwrap();
+    let error = close(task.runs + 1).await.unwrap_err();
+
+    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+}
+
 #[tokio::test]
 async fn a_reason_that_nook_keeps_in_another_form_is_written_once() {
     for reason in ["a".repeat(5000), " Another\r\nway \n".to_owned()] {

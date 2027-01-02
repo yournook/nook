@@ -170,12 +170,14 @@ async fn a_queued_task_waits_for_a_teardown_that_began_while_it_ran() {
         let queued = change(TaskState::Error, TaskState::Queued, "test");
         store.change_state(id, queued).unwrap();
 
-        let (tasks, _) = listed(&app.scheduler, &app.project).await;
+        app.scheduler.start_queued().await;
 
-        let task = tasks.iter().find(|task| task.id == id).unwrap();
-        let hold = task.turn.as_ref().unwrap().own_hold();
-        let why = hold.map(|hold| hold.to_string());
+        let (_, next) = listed(&app.scheduler, &app.project).await;
+        let why = next.map(|next| next.reason);
         assert_eq!(why, holds.then(|| held_by(left.group())), "{step}");
+        if !holds {
+            app.end(id).await;
+        }
     }
 }
 

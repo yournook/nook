@@ -8,10 +8,10 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use nook_protocol::text::shell_word;
 use serde::{Deserialize, Serialize};
 
 use super::raw::Raw;
+use super::word;
 use crate::Error;
 use crate::repository::git::{Git, Hooks, PROTOCOLS};
 use crate::system::below::{Below, Kind, Spot, copy};
@@ -131,19 +131,19 @@ impl Touched {
         let Some(spot) = below.find(&self.path).map_err(failed)? else {
             return Ok(Now::ByGit(None));
         };
-        let (mode, blob) = &self.to;
+        let (to_mode, blob) = &self.to;
         let (is_by_git, at) = match spot.kind().map_err(failed)? {
             None => (true, None),
             Some(Kind::Dir) => {
                 let is_in_it = |it: &Self| it.path != self.path && it.path.starts_with(&*self.path);
-                (mode == SUBMODULE || all.iter().any(is_in_it), None)
+                (to_mode == SUBMODULE || all.iter().any(is_in_it), None)
             }
-            Some(Kind::Link) if mode != MISSING => {
+            Some(Kind::Link) if to_mode != MISSING => {
                 let target = spot.target().map_err(failed)?;
                 let written = made.git().args(["cat-file", "blob", blob]).bytes()?;
                 (target.as_os_str().as_bytes() == written, None)
             }
-            Some(Kind::File) if mode != MISSING => {
+            Some(Kind::File) if to_mode != MISSING => {
                 let at = spot.open().and_then(|file| file.metadata()?.modified());
                 (self.is_from_git(&spot, made)?, Some(at.map_err(failed)?))
             }
@@ -217,7 +217,6 @@ impl Touched {
     /// command never writes through a link.
     pub(super) fn command(&self, below: &Below, place: &Path, kept: &Path) -> Option<String> {
         let at = place.join(&*self.path);
-        let word = |path: &Path| path.to_str().map(shell_word);
         let puts = match &self.was {
             Was::File(_) => format!("cp -p {} {}", word(kept)?, word(&at)?),
             Was::Link(target) => format!("ln -s {} {}", word(target)?, word(&at)?),

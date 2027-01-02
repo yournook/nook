@@ -59,14 +59,57 @@
 {
   "type": "base_not_updated",
   "branch": "main",
+  "why": "no_room",
+  "needs": 2500000000,
+  "free": 1200000000,
+  "place": "/repo"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "still_runs"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
   "why": "unfinished",
   "said": "external filter failed",
-  "files": [
-    "a",
-    "b",
-    "c",
-    "d"
-  ]
+  "left": {
+    "files": [
+      {
+        "path": "a",
+        "back": null
+      },
+      {
+        "path": "b",
+        "back": "cp -p '/home/me/.nook/projects/app/update-base/copies/1' '/repo/b'"
+      },
+      {
+        "path": "c",
+        "back": "cp -p '/home/me/.nook/projects/app/update-base/copies/2' '/repo/c'"
+      },
+      {
+        "path": "d",
+        "back": "cp -p '/home/me/.nook/projects/app/update-base/copies/3' '/repo/d'"
+      }
+    ],
+    "copies": "/home/me/.nook/projects/app/update-base/copies"
+  }
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "unfinished",
+  "said": null,
+  "left": {
+    "files": [
+      {
+        "path": "new",
+        "back": null
+      }
+    ],
+    "copies": "/home/me/.nook/projects/app/update-base/copies"
+  }
 }
 {
   "type": "project_base",
@@ -83,7 +126,8 @@
       "from": "github",
       "branch": "main",
       "newer": 3
-    }
+    },
+    "unfinished": null
   }
 }
 {
@@ -101,7 +145,8 @@
       "from": "here",
       "branch": "main",
       "own": 2
-    }
+    },
+    "unfinished": null
   }
 }
 {
@@ -110,7 +155,39 @@
     "branch": "main",
     "here": "ba5e",
     "on_github": null,
-    "settings": null
+    "settings": null,
+    "unfinished": null
+  }
+}
+{
+  "type": "project_base",
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": {
+      "commit": "ba5e2",
+      "asked_at_ms": 1700000000123,
+      "ahead": 0,
+      "behind": 3
+    },
+    "settings": {
+      "from": "github",
+      "branch": "main",
+      "newer": 3
+    },
+    "unfinished": {
+      "files": [
+        {
+          "path": "new",
+          "back": null
+        },
+        {
+          "path": "code",
+          "back": "cp -p '/home/me/.nook/projects/app/update-base/copies/1' '/repo/code'"
+        }
+      ],
+      "copies": "/home/me/.nook/projects/app/update-base/copies"
+    }
   }
 }
 {

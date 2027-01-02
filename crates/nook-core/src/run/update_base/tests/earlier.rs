@@ -133,7 +133,7 @@ async fn an_index_that_is_left_is_named_until_it_is_put_back() {
     };
     assert_eq!(
         fixture.left(),
-        [index.path.clone()],
+        std::slice::from_ref(&index.path),
         "the next daemon knows it"
     );
     fs::remove_file(fixture.path(".git/index.lock")).unwrap();

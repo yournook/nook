@@ -78,7 +78,14 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
     }
 }
 
-/// How far the base branch here is behind GitHub, and how old that is. `None` if it is not.
+/// That files of an update are left, or how far the base branch here is behind GitHub. `None` if
+/// there is nothing to do.
+#[must_use]
+pub fn about_base(base: &BaseStatus, now: SystemTime) -> Option<String> {
+    base.stopped_halfway().or_else(|| behind(base, now))
+}
+
+/// With how old that is. `None` if it is not behind.
 #[must_use]
 pub fn behind(base: &BaseStatus, now: SystemTime) -> Option<String> {
     let (behind, on_github) = (base.behind()?, base.on_github.as_ref()?);

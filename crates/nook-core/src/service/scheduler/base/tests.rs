@@ -1,5 +1,6 @@
 //! Protects `docs/task-model.md#where-a-task-starts`.
 
+mod halfway;
 mod settings;
 mod update;
 

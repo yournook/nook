@@ -19,7 +19,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use nook_protocol::base::{Unfinished, WhyNotUpdated};
-use nook_protocol::text::plain;
+use nook_protocol::text::{one_line, plain, shell_word};
 
 use rustix::process::{Pid, Signal, kill_process_group};
 use tokio::runtime::Handle;
@@ -251,7 +251,7 @@ impl Update<'_> {
     /// Git know what a filter makes of one.
     fn size_of<'b>(self, place: &Path, blobs: impl Iterator<Item = &'b str>) -> Result<u64, Error> {
         let list = self.dir.join("blobs");
-        let blobs: String = blobs.map(|blob| format!("{blob}\n")).collect();
+        let blobs: String = blobs.flat_map(|blob| [blob, "\n"]).collect();
         let list = fs::write(&list, blobs).and_then(|()| File::open(&list));
         let list = list.map_err(|error| file_error(self.dir, &error))?;
         let sizes = git(place, ["cat-file", "--batch-check=%(objectsize)"]);
@@ -350,6 +350,12 @@ impl Update<'_> {
             .or_else(|| said.lines().map(str::trim).find(|line| !line.is_empty()));
         plain(reason.unwrap_or("it gave no reason").trim_end_matches('.'))
     }
+}
+
+/// For a command. `None` if a screen would show it otherwise than it is, because nobody could copy it.
+fn word(path: &Path) -> Option<String> {
+    let word = shell_word(path.to_str()?);
+    (one_line(&word) == word).then_some(word)
 }
 
 #[cfg(test)]

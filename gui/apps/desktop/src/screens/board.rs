@@ -9,7 +9,7 @@ use gpui::{
 };
 use nook_app_model::card::{Card, Mark};
 use nook_app_model::clean::one_line;
-use nook_app_model::nook_client::text::behind;
+use nook_app_model::nook_client::text::about_base;
 use nook_app_model::nook_client::ui_settings::KeyAction;
 use nook_app_model::nook_client::update::Version;
 use nook_app_model::nook_protocol::board::{Board, Group};
@@ -608,7 +608,7 @@ impl Shell {
             rows.push(row(Mark::Asks, theme.yellow, text).child(start));
         }
         if let Some(base) = project.base()
-            && let Some(text) = behind(base, Nook::read(cx).now().at)
+            && let Some(text) = about_base(base, Nook::read(cx).now().at)
         {
             let key = project.key.clone();
             let update = base.can_update().then(|| {

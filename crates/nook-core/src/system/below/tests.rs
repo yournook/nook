@@ -107,8 +107,8 @@ fn a_copy_has_the_mode_and_the_extended_attributes() {
     assert_eq!(beside.kind().unwrap(), None);
     let copy = made.open().unwrap();
     assert_eq!(io::read_to_string(&copy).unwrap(), "inside");
-    let mode = copy.metadata().unwrap().permissions().mode();
-    assert_eq!(mode & 0o777, 0o751);
+    let permissions = copy.metadata().unwrap().permissions();
+    assert_eq!(permissions.mode() & 0o777, 0o751);
     if has_them {
         let mut value = [0; 9];
         let length = fgetxattr(&copy, "user.nook", &mut value[..]).unwrap();

@@ -1,8 +1,8 @@
-//! How far the base branch here is behind GitHub, in the first row, and the key that updates it.
+//! What the first row says about the base branch here, and the key that updates it.
 
 use std::time::SystemTime;
 
-use nook_client::text::{behind, one_line};
+use nook_client::text::{about_base, one_line};
 use nook_client::ui_settings::KeyAction;
 use nook_protocol::base::BaseStatus;
 use nook_protocol::protocol::{Request, Response};
@@ -26,17 +26,17 @@ const UPDATES: Does = Does::Action(KeyAction::UpdateBase);
 /// At the right of `rest`, if it fits there.
 pub(crate) fn line(app: &App, ui: &mut Ui<'_>, rest: &mut Rect) {
     let space = app.space_to_update();
-    let Some(behind) = space
+    let Some(about) = space
         .live
         .base()
-        .and_then(|it| behind(it, SystemTime::now()))
+        .and_then(|it| about_base(it, SystemTime::now()))
     else {
         return;
     };
-    let behind = one_line(&behind);
+    let about = one_line(&about);
     let text = app.names(space).map_or_else(
-        || behind.clone(),
-        |project| format!("{}: {behind}", one_line(&project)),
+        || about.clone(),
+        |project| format!("{}: {about}", one_line(&project)),
     );
     let width = columns(&text);
     if width + 2 * GAP > rest.width || app.bottom.asks() {

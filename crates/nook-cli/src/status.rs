@@ -240,10 +240,26 @@ fn stop_text(daemon: &Address, stop: &Stop) -> String {
 /// Empty if there is nothing that the person has to know.
 fn base_text(daemon: &Address, base: &BaseStatus) -> String {
     let mut text = String::new();
+    let how = host::command_for(daemon, "project update-base");
+    if let (Some(says), Some(left)) = (base.stopped_halfway(), &base.unfinished) {
+        let _ = writeln!(text, "{}", one_line(&says));
+        for file in &left.files {
+            let _ = write!(text, "  {}", one_line(&file.path));
+            if let Some(back) = &file.back {
+                let _ = write!(
+                    text,
+                    ", this brings back what was there: {}",
+                    one_line(back)
+                );
+            }
+            text.push('\n');
+        }
+        let _ = writeln!(text, "`{how}` tries again to put them back");
+        let _ = writeln!(text, "the copies are in {}", one_line(&left.copies));
+    }
     if let Some(behind) = behind(base, SystemTime::now()) {
-        let how = host::command_for(daemon, "project update-base");
         text += &one_line(&behind);
-        if base.can_update() {
+        if base.can_update() && base.unfinished.is_none() {
             let _ = write!(text, ", `{how}` gets them");
         }
         text.push('\n');

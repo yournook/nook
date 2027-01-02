@@ -209,6 +209,14 @@ async fn the_command_that_is_named_brings_a_file_back() {
     }
 }
 
+#[test]
+fn no_command_has_a_path_that_nobody_can_copy() {
+    assert_eq!(word(Path::new("a b ")).unwrap(), "'a b '");
+    for path in ["a\nb", "a\u{1b}b", "a\u{202e}b"] {
+        assert_eq!(word(Path::new(path)), None);
+    }
+}
+
 #[tokio::test]
 async fn an_update_that_does_not_fit_on_the_disk_does_not_begin() {
     // 5 bytes each: `code` here, and `code` and `new` there.

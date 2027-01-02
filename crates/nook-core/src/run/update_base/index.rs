@@ -8,10 +8,10 @@ use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use nook_protocol::text::shell_word;
 use serde::{Deserialize, Serialize};
 
 use super::raw::Raw;
+use super::word;
 use crate::Error;
 use crate::repository::git::git;
 use crate::system::below::copy;
@@ -67,7 +67,6 @@ impl Index {
 
     /// For a shell.
     pub(super) fn command(&self, copy: &Path) -> Option<String> {
-        let word = |path: &Path| path.to_str().map(shell_word);
         Some(format!("cp -p {} {}", word(copy)?, word(&self.path)?))
     }
 

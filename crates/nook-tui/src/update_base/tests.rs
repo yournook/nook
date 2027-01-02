@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use nook_protocol::base::samples::{base, refusals};
+use nook_protocol::base::samples::{base, refusals, unfinished};
 use nook_protocol::base::{BaseRefusal, BaseUpdated, OnGitHub, WhyNotUpdated};
 use nook_protocol::task::TaskState;
 
@@ -45,7 +45,7 @@ fn first_row(app: &mut App, (width, height): (u16, u16)) -> String {
 }
 
 #[test]
-fn the_first_row_says_how_far_the_branch_is_behind() {
+fn the_first_row_says_what_there_is_to_do_about_the_branch() {
     for (is, says) in [
         (
             Some(base(0, 3)),
@@ -54,6 +54,13 @@ fn the_first_row_says_how_far_the_branch_is_behind() {
         (
             Some(base(2, 1)),
             "main and GitHub have diverged: 2 here, 1 there, as of 2m ago",
+        ),
+        (
+            Some(BaseStatus {
+                unfinished: Some(unfinished(&["code"])),
+                ..base(0, 3)
+            }),
+            "An update of main stopped halfway: 1 file needs you",
         ),
     ] {
         let row = first_row(&mut with(is), WIDE);

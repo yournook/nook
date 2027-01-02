@@ -120,9 +120,9 @@ impl Fixture {
         );
         assert!(!self.dir().exists());
         let git = fs::read_dir(self.path(".git")).unwrap();
-        let names = git.map(|entry| entry.unwrap().file_name().into_string().unwrap());
-        let locks: Vec<_> = names.filter(|name| name.ends_with(".lock")).collect();
-        assert_eq!(locks, Vec::<String>::new());
+        let locks = git.map(|entry| entry.unwrap().path());
+        let locks = locks.filter(|path| path.extension().is_some_and(|it| it == "lock"));
+        assert_eq!(locks.collect::<Vec<_>>(), Vec::<PathBuf>::new());
     }
 
     fn main(&self) -> String {

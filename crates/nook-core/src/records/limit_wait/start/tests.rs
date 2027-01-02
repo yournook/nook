@@ -1,22 +1,11 @@
-use nook_protocol::event::{AgentStarted, Event, ProcessGroupStarted, StateChanged};
+use nook_protocol::event::{AgentStarted, Event, StateChanged};
 
 use crate::records::config::Failure;
 use crate::records::limit_wait::LimitStep;
-use crate::records::store::fixture::{Fixture, change, created};
+use crate::records::store::fixture::{Fixture, change, created, group};
 use crate::records::task::TaskState;
 use crate::records::task::event::samples::sample_limit;
 use crate::records::transition::Trigger;
-use crate::run::recovery::event::Leader;
-use crate::system::boot::boot_id;
-
-fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
-    let leader = Leader {
-        pgid,
-        started,
-        mark: None,
-    };
-    ProcessGroupStarted::new(leader, boot_id().unwrap())
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Got {

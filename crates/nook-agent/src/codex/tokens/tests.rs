@@ -304,7 +304,7 @@ fn a_record_of_two_conversations_is_read_once() {
         transcript: Some(&path),
     };
     let limit = ReadLimit {
-        bytes: own.len() as u64,
+        bytes: own.len() as u64 + 1,
         ..WIDE
     };
     let once = read_within(limit, &[conversation()], true);

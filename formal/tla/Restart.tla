@@ -16,6 +16,9 @@ CONSTANTS
     MaxActive,     \* `max_parallel`: how many tasks run at once, each with one agent.
     Sticks,        \* Whether a process can survive SIGKILL.
     Merges,        \* Whether the base branch is merged, which a shutdown does not cut off.
+    Others,        \* Whether there are programs and tasks that are not here. A program can get the ID
+                   \* of a group that is gone, or make the directory of a worktree again. Tasks can
+                   \* have every slot.
     \* What was corrected, each FALSE as it was before. See check.sh.
     LaunchWaits,   \* A command runs only once its group is recorded (#580).
     KnowsStart,    \* A group is stopped only if its leader started when the record says.
@@ -24,6 +27,8 @@ CONSTANTS
     CloseLooks,    \* The same for the close of a merged task.
     WaitsIfTaken,  \* A step waits for a shutdown only if that has taken over its group.
     KeepsChanges,  \* What changed during the teardown is in a commit before the worktree goes.
+    LooksBeforeMove, \* The last look for that comes before the worktree is moved away.
+    ForgetsReplaced, \* Git forgets a worktree also if something else is in its place.
     QueueLooks     \* A queued task starts only once an earlier teardown of it is over.
 
 None == "none"
@@ -40,6 +45,8 @@ VARIABLES
     branch,    \* The newest commit of each task, as a number. The task starts from 1.
     dirty,     \* Who has changes in the worktree that are not committed.
     worktree,
+    away,      \* Whether nook has moved its files away, and something else is there again.
+    kept,      \* Which of the changes are in a commit of `late::keep`.
     remote,    \* The newest commit that was pushed.
     committing, \* A git that commits, and one that pushes. They are in no group of a step.
     pushing,
@@ -65,7 +72,7 @@ VARIABLES
     hurt,      \* Whether nook stopped a program that is not its own.
     crashes, edits
 
-computer == <<proc, branch, dirty, worktree, remote, committing, pushing>>
+computer == <<proc, branch, dirty, worktree, away, kept, remote, committing, pushing>>
 store == <<state, run, byNook, group, last, commit, retries, keptEnd, keptStop>>
 memory == <<daemon, pc, hold, known, result, sawStop, made, open, todo>>
 rules == <<passed, lost, hurt, crashes, edits>>
@@ -86,7 +93,7 @@ Killed(g) == IF proc[g].stuck THEN proc[g] ELSE Nobody
 IsFree(t) == pc[t] = Nowhere /\ t \notin open
 \* `ensure_matches` and `ensure_at`
 Matches(t) ==
-    /\ worktree[t]
+    /\ worktree[t] /\ away[t] = "no"
     /\ commit[t] # 0
     /\ branch[t] = commit[t]
     /\ dirty[t] = {}
@@ -98,6 +105,8 @@ Init ==
     /\ branch = [t \in Tasks |-> 1]
     /\ dirty = [t \in Tasks |-> {}]
     /\ worktree = [t \in Tasks |-> FALSE]
+    /\ away = [t \in Tasks |-> "no"]
+    /\ kept = [t \in Tasks |-> {}]
     /\ remote = [t \in Tasks |-> 0]
     /\ committing = {}
     /\ pushing = [t \in Tasks |-> 0]
@@ -175,36 +184,37 @@ Leave(g, p) == proc' = [proc EXCEPT ![g] = IF p.leader \/ p.member THEN p ELSE N
 LeaderEnds(g) ==
     /\ Works(g) /\ proc[g].leader
     /\ Leave(g, [proc[g] EXCEPT !.leader = FALSE])
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 MemberStarts(g) ==
     /\ Works(g) /\ proc[g].leader /\ ~proc[g].member
     /\ proc' = [proc EXCEPT ![g].member = TRUE]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 MemberEnds(g) ==
     /\ Works(g) /\ proc[g].member
     /\ Leave(g, [proc[g] EXCEPT !.member = FALSE])
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 \* For example because it waits for a disk that is away, so it does nothing meanwhile. It can end
 \* once the disk is back.
 GetsStuck(g) ==
     /\ Sticks /\ Works(g) /\ \A h \in Groups : ~proc[h].stuck
     /\ proc' = [proc EXCEPT ![g].stuck = TRUE]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 \* `launch::wait`: the other end of its socket is closed.
 WaiterEnds(g) ==
     /\ IsOfNook(g) /\ proc[g].waits /\ g \notin known
     /\ proc' = [proc EXCEPT ![g] = Nobody]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 AgentWrites(g) ==
     /\ Works(g) /\ proc[g].step = "agent" /\ ~proc[g].stuck
     /\ worktree[proc[g].task]
     /\ dirty' = [dirty EXCEPT ![proc[g].task] = @ \cup {"agent"}]
-    /\ UNCHANGED <<proc, branch, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ kept' = [kept EXCEPT ![proc[g].task] = @ \ {"agent"}]
+    /\ UNCHANGED <<proc, branch, worktree, away, remote, committing, pushing, store, memory, rules>>
 
 \* Every record of a group with this ID is now about one that is gone.
 Reuse(g) ==
@@ -212,18 +222,18 @@ Reuse(g) ==
     IN group' = old(group) /\ last' = old(last)
 
 OtherStarts(g) ==
-    /\ ~Runs(g) /\ g \notin known
+    /\ Others /\ ~Runs(g) /\ g \notin known
     \* Otherwise nothing here depends on it.
     /\ \E t \in Tasks : g \in {group[t].id, last[t].id}
     /\ proc' = [proc EXCEPT ![g] = [Nobody EXCEPT !.task = Other, !.leader = TRUE]]
     /\ Reuse(g)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<state, run, byNook, commit, retries, keptEnd, keptStop, memory, rules>>
 
 OtherEnds(g) ==
     /\ Runs(g) /\ proc[g].task = Other
     /\ proc' = [proc EXCEPT ![g] = Nobody]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store, memory, rules>>
 
 -------------------------------------------------------------------------------
 (* One step of a task: `step::run`. *)
@@ -251,7 +261,7 @@ Spawn(t) ==
             /\ sawStop' = [sawStop EXCEPT ![t] = daemon # "up"]
             /\ Goto(t, pc[t].step, "end")
             /\ UNCHANGED <<proc, group, last, known, hold>>
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<state, run, byNook, commit, retries, keptEnd, keptStop>>
     /\ UNCHANGED <<daemon, made, open, todo, rules>>
 
@@ -270,7 +280,7 @@ LetGo(t) ==
     /\ proc' = IF proc[hold[t]].task = t
                THEN [proc EXCEPT ![hold[t]].waits = FALSE] ELSE proc
     /\ Goto(t, pc[t].step, "run")
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* The leader has ended, or a person or a timeout ends the step.
@@ -297,7 +307,7 @@ StopGroup(t) ==
           /\ IF fails /\ daemon = "closing" /\ ~WaitsIfTaken
              THEN Goto(t, pc[t].step, "await") /\ UNCHANGED hold
              ELSE Goto(t, pc[t].step, "end") /\ hold' = [hold EXCEPT ![t] = None]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store>>
     /\ UNCHANGED <<daemon, sawStop, made, open, todo, rules>>
 
 \* `left_to_shutdown` as it was.
@@ -310,19 +320,23 @@ Await(t) ==
 -------------------------------------------------------------------------------
 (* The run of a task: `TaskRun::run`. *)
 
-\* `git worktree add`, which is in the group of a step of its own in Rust.
-OpenWorktree(t) ==
-    /\ At(t, "open", "do")
-    /\ worktree' = [worktree EXCEPT ![t] = TRUE]
-    /\ Goto(t, "setup", "spawn")
-    /\ UNCHANGED <<proc, branch, dirty, remote, committing, pushing, store>>
-    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
-
 EndRun(t, to, again) ==
     /\ Change(t, to, again)
     /\ pc' = [pc EXCEPT ![t] = Nowhere]
     /\ result' = [result EXCEPT ![t] = None]
     /\ sawStop' = [sawStop EXCEPT ![t] = FALSE]
+
+\* `git worktree add`, which is in the group of a step of its own in Rust. A daemon that died while it
+\* closed the task can have left a worktree without its files: only closing the task helps then.
+OpenWorktree(t) ==
+    /\ At(t, "open", "do")
+    /\ IF away[t] = "no"
+       THEN /\ worktree' = [worktree EXCEPT ![t] = TRUE]
+            /\ Goto(t, "setup", "spawn")
+            /\ UNCHANGED <<state, retries, group, last, keptEnd, keptStop, result, sawStop>>
+       ELSE EndRun(t, "error", FALSE) /\ UNCHANGED worktree
+    /\ UNCHANGED <<proc, branch, dirty, away, kept, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 GoOn(t, to, step, phase) ==
     /\ Change(t, to, FALSE)
@@ -335,7 +349,7 @@ SetupEnds(t) ==
     /\ IF result[t] = "ok" THEN GoOn(t, "running", "agent", "spawn")
        ELSE EndRun(t, "error", FALSE)
     /\ Tell(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 \* `keep_end`, before the settings are compared.
@@ -352,7 +366,7 @@ AgentEnds(t) ==
     /\ IF keptEnd[t] = "ok" THEN GoOn(t, "verifying", "commit", "do")
        ELSE EndRun(t, "error", keptEnd[t] = "bad")
     /\ Tell(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 CommitStarts(t) ==
@@ -361,22 +375,23 @@ CommitStarts(t) ==
     /\ t \notin committing
     /\ committing' = committing \cup {t}
     /\ Goto(t, "commit", "wait")
-    /\ UNCHANGED <<proc, branch, dirty, worktree, remote, pushing, store>>
+    /\ UNCHANGED <<proc, branch, dirty, worktree, away, kept, remote, pushing, store>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* Also without a daemon.
 GitCommits(t) ==
     /\ t \in committing
     /\ committing' = committing \ {t}
-    /\ IF worktree[t] /\ dirty[t] # {}
+    /\ IF worktree[t] /\ away[t] = "no" /\ dirty[t] # {}
        THEN /\ branch' = [branch EXCEPT ![t] = @ + 1]
             /\ dirty' = [dirty EXCEPT ![t] = {}]
-       ELSE UNCHANGED <<branch, dirty>>
+            /\ kept' = [kept EXCEPT ![t] = {}]
+       ELSE UNCHANGED <<branch, dirty, kept>>
     /\ IF At(t, "commit", "wait")
        THEN /\ made' = [made EXCEPT ![t] = branch'[t]]
             /\ Goto(t, "commit", "note")
        ELSE UNCHANGED <<made, pc>>
-    /\ UNCHANGED <<proc, worktree, remote, pushing, store>>
+    /\ UNCHANGED <<proc, worktree, away, remote, pushing, store>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, open, todo, rules>>
 
 \* `record_result`
@@ -398,7 +413,7 @@ MergeEnds(t) ==
             /\ result' = [result EXCEPT ![t] = None]
             /\ UNCHANGED <<state, retries, group, last, keptEnd, keptStop, sawStop>>
     /\ Tell(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 CheckEnds(t) ==
@@ -408,7 +423,7 @@ CheckEnds(t) ==
        IN /\ EndRun(t, to, FALSE)
           /\ passed' = IF to = "passed" THEN [passed EXCEPT ![t] = @ \cup {commit[t]}] ELSE passed
     /\ Tell(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, lost, hurt, crashes, edits>>
 
 \* `push_passed_tasks`: exactly the commit that passed, while the branch is there. Git refuses what
@@ -417,13 +432,13 @@ PushStarts(t) ==
     /\ daemon = "up" /\ state[t] = "passed" /\ pc[t] = Nowhere
     /\ branch[t] = commit[t] /\ remote[t] # commit[t] /\ pushing[t] = 0
     /\ pushing' = [pushing EXCEPT ![t] = commit[t]]
-    /\ UNCHANGED <<proc, branch, dirty, worktree, remote, committing, store, memory, rules>>
+    /\ UNCHANGED <<proc, branch, dirty, worktree, away, kept, remote, committing, store, memory, rules>>
 
 GitPushes(t) ==
     /\ pushing[t] # 0
     /\ remote' = [remote EXCEPT ![t] = IF @ < pushing[t] THEN pushing[t] ELSE @]
     /\ pushing' = [pushing EXCEPT ![t] = 0]
-    /\ UNCHANGED <<proc, branch, dirty, worktree, committing, store, memory, rules>>
+    /\ UNCHANGED <<proc, branch, dirty, worktree, away, kept, committing, store, memory, rules>>
 
 \* `run_again_if_over`: an automatic retry looks for what is left of the run before.
 RetryByItself(t) ==
@@ -432,7 +447,7 @@ RetryByItself(t) ==
     /\ commit' = [commit EXCEPT ![t] = 0]
     /\ Goto(t, "open", "do")
     /\ Accept(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* `start_next`, at any time after the person asked, who may be gone by then.
@@ -454,18 +469,23 @@ UpdateByItself(t) ==
     /\ branch' = [branch EXCEPT ![t] = @ + 1]
     /\ commit' = [commit EXCEPT ![t] = branch[t] + 1]
     /\ Goto(t, "check", "spawn")
-    /\ UNCHANGED <<proc, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<proc, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* Every way to close a task, after what is not committed was.
 TearDown(t, nook) ==
-    /\ IF ~worktree[t] THEN Goto(t, "close", "note") /\ UNCHANGED <<branch, dirty>>
+    \* Git does not remove a worktree if something else is in its place.
+    /\ away[t] = "replaced" => ForgetsReplaced
+    /\ IF ~worktree[t] THEN Goto(t, "close", "note") /\ UNCHANGED <<branch, dirty, kept>>
+       \* `There::OnlyInGit` and `forget_if_replaced`: an earlier daemon had moved the files away.
+       ELSE IF away[t] # "no" THEN Goto(t, "teardown", "remove") /\ UNCHANGED <<branch, dirty, kept>>
        ELSE /\ Goto(t, "teardown", "spawn")
-            /\ IF dirty[t] = {} THEN UNCHANGED <<branch, dirty>>
+            /\ IF dirty[t] = {} THEN UNCHANGED <<branch, dirty, kept>>
                ELSE /\ dirty' = [dirty EXCEPT ![t] = {}]
+                    /\ kept' = [kept EXCEPT ![t] = {}]
                     /\ branch' = [branch EXCEPT ![t] = @ + 1]
     /\ byNook' = [byNook EXCEPT ![t] = nook]
-    /\ UNCHANGED <<worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<worktree, away, remote, committing, pushing>>
     /\ UNCHANGED <<state, run, group, last, commit, retries, keptEnd, keptStop>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
@@ -485,16 +505,16 @@ Start(t) ==
     /\ commit' = [commit EXCEPT ![t] = 0]
     /\ Goto(t, "open", "do")
     /\ Accept(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* Other tasks, which are not here, can have every slot.
 Queue(t) ==
-    /\ daemon = "up" /\ IsFree(t) /\ state[t] \in {"new", "failed", "error"}
+    /\ Others /\ daemon = "up" /\ IsFree(t) /\ state[t] \in {"new", "failed", "error"}
     /\ Begin(t, "queued", FALSE)
     /\ commit' = [commit EXCEPT ![t] = 0]
     /\ Accept(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, pc, hold, known, result, sawStop, made, open, todo, rules>>
 
 Recheck(t) ==
@@ -502,7 +522,7 @@ Recheck(t) ==
     /\ Begin(t, "verifying", FALSE)
     /\ Goto(t, "check", "spawn")
     /\ Accept(t)
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, commit>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* `interrupt`: the stop is kept before anything gets a signal.
@@ -511,15 +531,28 @@ Interrupt(t) ==
     /\ keptStop' = [keptStop EXCEPT ![t] = "user"]
     /\ UNCHANGED <<computer, state, run, byNook, group, last, commit, retries, keptEnd, memory, rules>>
 
+\* Once the files were moved away, only a program that had them open writes there. What is written
+\* after the last look is lost, and docs/task-model.md says so.
 Edit(t) ==
-    /\ edits < MaxEdits /\ worktree[t]
+    /\ edits < MaxEdits /\ worktree[t] /\ away[t] = "no"
     /\ edits' = edits + 1
-    /\ \/ dirty' = [dirty EXCEPT ![t] = @ \cup {"person"}] /\ UNCHANGED branch
+    /\ \/ LET who == IF LooksBeforeMove /\ At(t, "teardown", "move") THEN "late" ELSE "person"
+          IN /\ dirty' = [dirty EXCEPT ![t] = @ \cup {who}]
+             /\ kept' = [kept EXCEPT ![t] = @ \ {who}]
+             /\ UNCHANGED branch
        \/ /\ dirty[t] # {}
           /\ dirty' = [dirty EXCEPT ![t] = {}]
+          /\ kept' = [kept EXCEPT ![t] = {}]
           /\ branch' = [branch EXCEPT ![t] = @ + 1]
-    /\ UNCHANGED <<proc, worktree, remote, committing, pushing, store, memory>>
+    /\ UNCHANGED <<proc, worktree, away, remote, committing, pushing, store, memory>>
     /\ UNCHANGED <<passed, lost, hurt, crashes>>
+
+\* A program makes the directory of the worktree again, such as a watcher.
+Replace(t) ==
+    /\ Others /\ away[t] = "moved"
+    /\ away' = [away EXCEPT ![t] = "replaced"]
+    /\ UNCHANGED <<proc, branch, dirty, worktree, kept, remote, committing, pushing>>
+    /\ UNCHANGED <<store, memory, rules>>
 
 \* `clean`, and `drop_task`, which commits first.
 Close(t) ==
@@ -527,25 +560,59 @@ Close(t) ==
     /\ TearDown(t, FALSE)
     /\ Accept(t)
 
-\* `stop_left`, and the worktree is removed by force. If that is refused, a person hears why, and that
-\* the teardown could not be stopped.
-RemoveWorktree(t) ==
+\* What `late::keep` puts into a commit.
+Seen(t) == IF KeepsChanges THEN dirty[t] ELSE {}
+
+\* `stop_left`, and the last look. A commit cannot have every change, and then the worktree stays: a
+\* person hears why, and that the teardown could not be stopped.
+EndTeardown(t) ==
     /\ At(t, "teardown", "end")
-    /\ IF sawStop[t] THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<proc, worktree, lost>>
-       \* `late::remove` keeps what changed in a commit, but it cannot do that with every change.
-       ELSE \E stays \in {FALSE, KeepsChanges /\ dirty[t] # {}} :
+    /\ IF sawStop[t] THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<proc, kept>>
+       ELSE \E stays \in {FALSE, LooksBeforeMove /\ Seen(t) # {}} :
             /\ proc' = [g \in Groups |-> IF proc[g].task # t THEN proc[g]
                 ELSE IF proc[g].stuck /\ stays
                 THEN [proc[g] EXCEPT !.told = IF @ = "no" THEN "told" ELSE @] ELSE Killed(g)]
-            /\ IF stays THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<worktree, lost>>
-               ELSE /\ worktree' = [worktree EXCEPT ![t] = FALSE]
-                    /\ Goto(t, "close", "note")
-                    /\ lost' = (lost \/ (worktree[t] /\ dirty[t] # {} /\ ~KeepsChanges))
+            /\ IF stays THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED kept
+               ELSE /\ Goto(t, "teardown", "move")
+                    /\ kept' = IF LooksBeforeMove THEN [kept EXCEPT ![t] = Seen(t)] ELSE kept
     \* What the close says of the teardown is recorded with it.
-    /\ result' = [result EXCEPT ![t] = IF pc'[t].step = "close" /\ @ = "stuck" THEN @ ELSE None]
+    /\ result' = [result EXCEPT ![t] = IF pc'[t].phase = "move" /\ @ = "stuck" THEN @ ELSE None]
     /\ sawStop' = [sawStop EXCEPT ![t] = FALSE]
-    /\ UNCHANGED <<branch, dirty, remote, committing, pushing, store>>
-    /\ UNCHANGED <<daemon, hold, known, made, open, todo, passed, hurt, crashes, edits>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, remote, committing, pushing, store>>
+    /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
+
+\* `task_dir::take_in`
+MoveWorktree(t) ==
+    /\ At(t, "teardown", "move")
+    /\ away' = [away EXCEPT ![t] = "moved"]
+    /\ Goto(t, "teardown", IF LooksBeforeMove THEN "remove" ELSE "look")
+    /\ UNCHANGED <<proc, branch, dirty, worktree, kept, remote, committing, pushing, store>>
+    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+
+\* The last look as it was.
+LookAtMoved(t) ==
+    /\ At(t, "teardown", "look")
+    /\ kept' = [kept EXCEPT ![t] = Seen(t)]
+    /\ Goto(t, "teardown", "remove")
+    /\ UNCHANGED <<proc, branch, dirty, worktree, away, remote, committing, pushing, store>>
+    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+
+\* `away::forget`, and the files go.
+RemoveWorktree(t) ==
+    /\ At(t, "teardown", "remove")
+    /\ IF away[t] = "replaced" /\ ~ForgetsReplaced
+       THEN /\ pc' = [pc EXCEPT ![t] = Nowhere]
+            /\ result' = [result EXCEPT ![t] = None]
+            /\ UNCHANGED <<worktree, away, kept, dirty, lost>>
+       ELSE /\ worktree' = [worktree EXCEPT ![t] = FALSE]
+            /\ away' = [away EXCEPT ![t] = "no"]
+            /\ lost' = (lost \/ dirty[t] \ (kept[t] \cup {"late"}) # {})
+            /\ dirty' = [dirty EXCEPT ![t] = {}]
+            /\ kept' = [kept EXCEPT ![t] = {}]
+            /\ Goto(t, "close", "note")
+            /\ UNCHANGED result
+    /\ UNCHANGED <<proc, branch, remote, committing, pushing, store>>
+    /\ UNCHANGED <<daemon, hold, known, sawStop, made, open, todo, passed, hurt, crashes, edits>>
 
 RecordClosed(t) ==
     /\ At(t, "close", "note")
@@ -556,7 +623,7 @@ RecordClosed(t) ==
     /\ pc' = [pc EXCEPT ![t] = Nowhere]
     /\ Tell(t)
     /\ result' = [result EXCEPT ![t] = None]
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<run, byNook, commit, keptEnd, keptStop>>
     /\ UNCHANGED <<daemon, hold, known, sawStop, made, open, todo, rules>>
 
@@ -603,7 +670,7 @@ KillAll ==
     /\ daemon = "taken"
     /\ proc' = [g \in Groups |-> IF g \in known THEN Killed(g) ELSE proc[g]]
     /\ daemon' = "killed"
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store>>
     /\ UNCHANGED <<pc, hold, known, result, sawStop, made, open, todo, rules>>
 
 \* It waits only for a while until the runs have recorded their ends.
@@ -634,7 +701,7 @@ Look ==
                /\ open' = silent
     /\ todo' = {t \in Tasks : state[t] \in Active} \ open'
     /\ daemon' = "left"
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, store>>
     /\ UNCHANGED <<pc, hold, known, result, sawStop, made, passed, lost, crashes, edits>>
 
 \* `record_once` for the teardowns without an answer. A person sees it from then on.
@@ -646,7 +713,7 @@ RecordLeft ==
           /\ last' = [t \in Tasks |-> IF t \in over THEN NoGroup ELSE last[t]]
           /\ open' = open \ over
     /\ daemon' = "settling"
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing>>
     /\ UNCHANGED <<state, run, byNook, group, commit, retries, keptEnd, keptStop>>
     /\ UNCHANGED <<pc, hold, known, result, sawStop, made, todo, rules>>
 
@@ -686,7 +753,7 @@ LookAgain(t) ==
                       ELSE [proc EXCEPT ![g] = IF stillRuns THEN [@ EXCEPT !.told = "told"] ELSE Nobody]
            /\ SettleTask(t, stillRuns)
     /\ open' = open \ {t}
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<branch, dirty, worktree, away, kept, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, todo, rules>>
 
 -------------------------------------------------------------------------------
@@ -695,7 +762,7 @@ OfDaemon(t) ==
     \/ OpenWorktree(t) \/ SetupEnds(t) \/ KeepEnd(t) \/ AgentEnds(t)
     \/ CommitStarts(t) \/ GitCommits(t) \/ RecordCommit(t) \/ MergeEnds(t) \/ CheckEnds(t)
     \/ PushStarts(t) \/ GitPushes(t)
-    \/ RemoveWorktree(t) \/ RecordClosed(t)
+    \/ EndTeardown(t) \/ MoveWorktree(t) \/ LookAtMoved(t) \/ RemoveWorktree(t) \/ RecordClosed(t)
     \/ Settle(t) \/ LookAgain(t)
 
 OfAll == TakeOver \/ KillAll \/ Exit \/ Look \/ RecordLeft \/ Ready
@@ -705,6 +772,7 @@ Next ==
         \/ OfDaemon(t)
         \/ RetryByItself(t) \/ StartQueued(t) \/ UpdateByItself(t) \/ CloseByItself(t)
         \/ Start(t) \/ Queue(t) \/ Recheck(t) \/ Interrupt(t) \/ Edit(t) \/ Close(t)
+        \/ Replace(t)
     \/ \E g \in Groups :
         \/ LeaderEnds(g) \/ MemberStarts(g) \/ MemberEnds(g) \/ WaiterEnds(g) \/ GetsStuck(g)
         \/ AgentWrites(g) \/ OtherStarts(g) \/ OtherEnds(g)
@@ -725,14 +793,15 @@ FairSpec ==
 
 Steps == {None, "setup", "agent", "merge", "check", "teardown"}
 Phases == {None, "do", "wait", "spawn", "record", "go", "run", "stop", "await", "end", "kept",
-           "note"}
+           "note", "move", "look", "remove"}
 Records == [id : Groups \cup {None}, same : BOOLEAN]
 
 TypeOK ==
     /\ proc \in [Groups -> [task : Tasks \cup {None, Other}, step : Steps, leader : BOOLEAN,
                             member : BOOLEAN, waits : BOOLEAN, stuck : BOOLEAN,
                             told : {"no", "told", "accepted"}]]
-    /\ \A t \in Tasks : dirty[t] \subseteq {"agent", "person"}
+    /\ \A t \in Tasks : dirty[t] \subseteq {"agent", "person", "late"} /\ kept[t] \subseteq dirty[t]
+    /\ away \in [Tasks -> {"no", "moved", "replaced"}]
     /\ state \in [Tasks -> Active \cup Ended \cup {"new", "queued", "closed"}]
     /\ group \in [Tasks -> Records] /\ last \in [Tasks -> Records]
     /\ daemon \in {"up", "closing", "taken", "killed", "down", "left", "settling"}
@@ -771,6 +840,11 @@ SomebodyEndsIt ==
 OnlyPassedIsPushed == \A t \in Tasks : remote[t] \in passed[t] \cup {0}
 
 NothingIsLost == ~lost
+
+\* Whatever a program does with the directory of the worktree, a person can close the task.
+SomebodyCanClose ==
+    \A t \in Tasks : daemon = "up" /\ IsFree(t) /\ state[t] \in Ended \cup {"queued"} =>
+        ENABLED Close(t)
 
 OnlyItsOwnIsStopped == ~hurt
 

@@ -19,6 +19,10 @@ names() {
 # checked in a smaller size.
 sticks=FALSE
 
+# Other programs, and the queue, are left out of the size with two tasks, which would take longer than
+# all the rest with them. There, each task can get the IDs of the other one.
+others=TRUE
+
 # tlc <tasks> <groups> <runs> <crashes> <edits> <without> <line of the configuration>...
 # <without> is the correction that is taken out, if any.
 tlc() {
@@ -36,8 +40,9 @@ tlc() {
         echo "MaxActive = 2"
         echo "Sticks = $sticks"
         echo "Merges = $sticks"
+        echo "Others = $others"
         for correction in LaunchWaits KnowsStart StepsAwaitShutdown UpdateLooks CloseLooks WaitsIfTaken \
-            KeepsChanges QueueLooks; do
+            KeepsChanges LooksBeforeMove ForgetsReplaced QueueLooks; do
             if [ "$correction" = "$6" ]; then echo "$correction = FALSE"; else echo "$correction = TRUE"; fi
         done
         printf '%s\n' "${@:7}"
@@ -48,7 +53,7 @@ tlc() {
 }
 
 RULES="INVARIANTS TypeOK NothingBeside NothingBesideByItself SomebodyEndsIt OnlyPassedIsPushed
-NothingIsLost OnlyItsOwnIsStopped SomebodyGoesOn"
+NothingIsLost SomebodyCanClose OnlyItsOwnIsStopped SomebodyGoesOn"
 
 size() {
     echo "$1 task(s), $2 group IDs, $3 run(s) of each, $4 stop(s) of the daemon, $5 change(s) by a person"
@@ -103,11 +108,15 @@ found StepsAwaitShutdown SomebodyEndsIt 1 2 1 1 0
 found UpdateLooks NothingBesideByItself 1 2 3 1 0
 found CloseLooks NothingBesideByItself 1 2 2 1 0
 found KeepsChanges NothingIsLost 1 1 1 1 1
+found LooksBeforeMove NothingIsLost 1 1 1 1 1
+found ForgetsReplaced SomebodyCanClose 1 1 1 1 0
 found QueueLooks NothingBesideByItself 1 2 2 1 0
 
 holds 1 2 3 1 1
 holds 1 2 2 2 1
+others=FALSE
 holds 2 2 1 1 0
+others=TRUE
 ends 1 2 2 1 0
 
 sticks=TRUE

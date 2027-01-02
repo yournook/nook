@@ -311,7 +311,7 @@ fn a_pull_request_that_is_behind_is_merged_without_a_visit_to_github() {
     let parents = git(&remote, &["log", "-1", "--format=%P", "nook/1"]);
     assert_eq!(parents, format!("{own} {theirs}"));
     let status = fixture.prints(&["status", "1"]);
-    let fact = "\n  base branch   nook brought main in 1 time\n";
+    let fact = "\n  base branch   nook brought main in 1 time, the turn of this task began ";
     assert!(status.contains(fact), "{status}");
 
     fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);

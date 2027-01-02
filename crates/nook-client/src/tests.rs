@@ -1,3 +1,5 @@
+use std::os::unix::process::ExitStatusExt as _;
+
 use super::*;
 
 #[test]
@@ -267,4 +269,47 @@ fn a_daemon_that_does_not_answer_the_first_hello_in_time_is_not_stopping() {
     let error = attempt_over(client, Duration::from_millis(1)).unwrap_err();
 
     assert_eq!(error.to_string(), "the handshake with the daemon failed");
+}
+
+#[test]
+fn more_has_arrived_as_long_as_a_whole_message_waits() {
+    let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
+    daemon
+        .write_all(b"{\"type\":\"pong\"}\n{\"type\":\"pong\"}\n")
+        .unwrap();
+    let mut subscription = Subscription {
+        reader: BufReader::new(client),
+        host: None,
+    };
+    subscription.next().unwrap();
+    assert!(subscription.has_more());
+    subscription.next().unwrap();
+    assert!(!subscription.has_more());
+}
+
+#[test]
+fn a_daemon_is_started_again_only_if_it_was_stopped_or_found_another_one() {
+    let exited = |code: i32| ExitStatus::from_raw(code << 8);
+    assert!(is_to_start_again(exited(0)));
+    assert!(is_to_start_again(exited(EXIT_ALREADY_RUNNING.into())));
+    assert!(!is_to_start_again(exited(1)));
+    let killed = ExitStatus::from_raw(9);
+    assert!(!is_to_start_again(killed));
+}
+
+#[test]
+fn a_daemon_has_stopped_once_nobody_or_the_next_one_has_the_lock() {
+    let [stopped, next] = [7, 8].map(Pid::from_raw);
+    for (holder, signaled, expected) in [
+        (LockHolder::Nobody, None, true),
+        (LockHolder::Nobody, stopped, true),
+        (LockHolder::Daemon(stopped), None, false),
+        (LockHolder::Daemon(stopped), stopped, false),
+        (LockHolder::Daemon(next), stopped, true),
+        // The next one may not have written its ID yet, but the first one cannot be told from it.
+        (LockHolder::Daemon(None), stopped, false),
+    ] {
+        let found = has_released(holder, signaled);
+        assert_eq!(found, expected, "{holder:?} {signaled:?}");
+    }
 }

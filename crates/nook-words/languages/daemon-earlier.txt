@@ -1,3 +1,4 @@
 the lead of this project does not run
 there is no [[agent]] in nook.toml or ~/.nook/nook.toml
 look at the results of run {last} and decide again
+task {id} ran again since you looked at it, so nothing was decided about run {shown}

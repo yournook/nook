@@ -21,8 +21,8 @@ fn only_what_was_decided_about_the_run_of_now_counts() {
         assert_eq!(
             refused.to_string(),
             format!(
-                "task 1 ran again since you looked at it, so nothing was decided about run 1; \
-                 run 2 is {state} now; look at it and decide again"
+                "task 1 ran again since you looked at it, so nothing was done now; run 2 is \
+                 {state} now; look at it and decide again"
             )
         );
     }

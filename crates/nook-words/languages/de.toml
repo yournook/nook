@@ -1675,6 +1675,7 @@
 "task {id} needs you" = "Aufgabe {id} wartet auf dich"
 "task {id} of {project}" = "Aufgabe {id} von {project}"
 "task {id} ran again since you looked at it, so nothing was decided about run {shown}" = "Aufgabe {id} lief noch einmal, seit du sie angesehen hast, deshalb wurde über Lauf {shown} nichts entschieden"
+"task {id} ran again since you looked at it, so nothing was done now" = "Aufgabe {id} lief noch einmal, seit du sie angesehen hast, deshalb wurde jetzt nichts getan"
 "Task {id} runs again." = "Aufgabe {id} läuft noch einmal."
 "Task {id} starts after" = "Aufgabe {id} startet nach"
 "task {id} stopped with an error" = "Aufgabe {id} stoppte mit einem Fehler"

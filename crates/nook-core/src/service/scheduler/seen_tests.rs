@@ -46,8 +46,8 @@ async fn assert_all_refused(app: &App, id: TaskId, shown: u32) {
     for request in each(app, id, Some(shown)) {
         let asked = format!("{request:?}");
         let says = format!(
-            "task {id} ran again since you looked at it, so nothing was decided about run \
-             {shown}; run {last} is {state} now; look at it and decide again"
+            "task {id} ran again since you looked at it, so nothing was done now; run \
+             {last} is {state} now; look at it and decide again"
         );
         let refused = refusal(app, request).await;
         assert_eq!(

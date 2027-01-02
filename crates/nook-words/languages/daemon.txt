@@ -128,7 +128,7 @@ issue #{number} lost the label {label}
 the text of issue #{number} changed, and nobody has agreed to the new one
 the text of issue #{number} changed: {reason}
 GitHub shows no open issue #{number} in {repository}
-task {id} ran again since you looked at it, so nothing was decided about run {shown}
+task {id} ran again since you looked at it, so nothing was done now
 run {last} is {state} now
 look at it and decide again
 task {id} is {state}

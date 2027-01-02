@@ -27,7 +27,6 @@ impl Seen {
         match self.run {
             Some(shown) if shown != now.runs => Err(Error::TaskRanAgain {
                 id: now.id,
-                shown,
                 last: now.runs,
                 state: now.state,
             }),

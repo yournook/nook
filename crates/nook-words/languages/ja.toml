@@ -1675,6 +1675,7 @@
 "task {id} needs you" = "タスク{id}: 確認待ち"
 "task {id} of {project}" = "{project}のタスク{id}"
 "task {id} ran again since you looked at it, so nothing was decided about run {shown}" = "あなたが見た後にタスク{id}がもう一度実行されたので、実行{shown}については何も決めていません"
+"task {id} ran again since you looked at it, so nothing was done now" = "あなたが見た後にタスク{id}がもう一度実行されたので、今回は何もしていません"
 "Task {id} runs again." = "タスク{id}をもう一度実行します。"
 "Task {id} starts after" = "タスク{id}より前に終えるタスク"
 "task {id} stopped with an error" = "タスク{id}: エラーで停止"

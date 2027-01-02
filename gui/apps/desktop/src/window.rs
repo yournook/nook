@@ -6,7 +6,7 @@ use gpui::{
     WindowOptions, point, px, size,
 };
 
-use crate::screens::quit::{quit, would_lose_text};
+use crate::screens::quit::{end, quit, would_lose_text};
 use crate::shell::Shell;
 use crate::{mac, menu_bar, shell};
 
@@ -27,7 +27,8 @@ pub fn open(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
         Ok(window) => Some(window.into()),
         Err(error) => {
             eprintln!("The window does not open: {error:#}");
-            cx.update(|cx| cx.quit());
+            // Nothing could be asked without it.
+            cx.update(end);
             None
         }
     })
@@ -35,6 +36,7 @@ pub fn open(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
 
 /// Shows the window in front of everything else, wherever it was.
 pub fn bring(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
+    mac::keep(cx);
     let window = match cx.windows().first().copied() {
         Some(window) => {
             // It can be closed by now.

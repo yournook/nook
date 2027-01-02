@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Writes the licenses of everything that is built into nook into one file.
+"""Writes the licenses of everything that is built into nook, or into its app, into one file.
 
-    scripts/licenses.py MUSL FILE
+    scripts/licenses.py nook MUSL FILE
+    scripts/licenses.py app FILE
 
-MUSL is the file with the license of musl, which the package `musl` of Ubuntu has. FILE is
-the same for all targets, so it can name a library that only some of them contain.
+MUSL is the file with the license of musl, which the package `musl` of Ubuntu has. FILE of
+nook is the same for all targets, so it can name a library that only some of them contain.
 
 cargo-about finds the libraries and their licenses, and fails if one has a license that
 scripts/about.toml does not list. It does not know what else is in the program, which is
@@ -27,6 +28,7 @@ TARGETS = [
     "aarch64-unknown-linux-musl",
     "x86_64-unknown-linux-musl",
 ]
+APP_TARGET = "aarch64-apple-darwin"
 
 SQLITE = """\
 The author disclaims copyright to this source code. In place of a legal notice, here is a
@@ -103,11 +105,11 @@ class Page(HTMLParser):
         return re.sub(r"\n\s*\n", "\n\n", "".join(self.parts))
 
 
-def crates_with_c_code(metadata):
+def crates_with_c_code(metadata, program):
     """The packages in the program that compile C code, which they do with the crate cc."""
     packages = {package["id"]: package for package in metadata["packages"]}
     nodes = {node["id"]: node for node in metadata["resolve"]["nodes"]}
-    todo = [id for id, package in packages.items() if package["name"] == "nook-cli"]
+    todo = [id for id, package in packages.items() if package["name"] == program]
     seen = set()
     found = []
     while todo:
@@ -173,53 +175,91 @@ def rust_libraries(licenses, own):
     return sections, named
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Collects the licenses for a release.")
-    parser.add_argument("musl", type=Path)
-    parser.add_argument("file", type=Path)
-    arguments = parser.parse_args()
+def metadata_of(target, *options):
+    command = ["cargo", "metadata", "--locked", "--format-version", "1", *options]
+    return json.loads(run(*command, "--filter-platform", target))
 
-    own = set()
-    with_c_code = {}
-    for target in TARGETS:
-        command = ["cargo", "metadata", "--locked", "--format-version", "1"]
-        metadata = json.loads(run(*command, "--filter-platform", target))
-        # Only the crates of this repository come from no registry.
-        for package in metadata["packages"]:
-            if package["source"] is None:
-                own.add((package["name"], package["version"]))
-        for package in crates_with_c_code(metadata):
-            with_c_code[package["name"]] = package
 
+def own(metadata):
+    """Only the crates of this repository come from no registry."""
+    packages = [package for package in metadata["packages"] if package["source"] is None]
+    return {(package["name"], package["version"]) for package in packages}
+
+
+def libraries(manifest, own, *options):
     about = run(
         *["cargo", "about", "generate", "--fail", "--locked", "--format", "json"],
-        *["--config", "scripts/about.toml"],
-        *["--manifest-path", "crates/nook-cli/Cargo.toml"],
+        *["--config", "scripts/about.toml", *options, "--manifest-path", manifest],
     )
-    libraries, named = rust_libraries(json.loads(about)["licenses"], own)
+    return rust_libraries(json.loads(about)["licenses"], own)
+
+
+def standard_library():
+    rust = Path(run("rustc", "--print", "sysroot").strip()) / "share/doc/rust"
+    sections = [
+        section(
+            "The standard library of Rust, and the libraries in it",
+            Page(read(rust / "COPYRIGHT-library.html")).text(),
+        )
+    ]
+    for name in ["Apache-2.0", "BSD-2-Clause", "MIT", "Unicode-3.0"]:
+        text = read(rust / "licenses" / f"{name}.txt")
+        sections.append(section(f"The standard library of Rust: the license {name}", text))
+    return sections
+
+
+def of_nook(musl):
+    ours = set()
+    with_c_code = {}
+    for target in TARGETS:
+        metadata = metadata_of(target)
+        ours |= own(metadata)
+        for package in crates_with_c_code(metadata, "nook-cli"):
+            with_c_code[package["name"]] = package
+    sections, named = libraries("crates/nook-cli/Cargo.toml", ours)
     # What the C code refers to, and a sign that cargo-about looked at the right program.
     for name in with_c_code:
         if name not in named:
             fail(f"cargo-about did not find the crate {name}")
-
-    rust = Path(run("rustc", "--print", "sysroot").strip()) / "share/doc/rust"
-    parts = [
+    return [
         "nook has the license in the file LICENSE. It contains the software below, which has\n"
         "licenses of its own. This file is the same for all systems, so nook for yours may not\n"
         "contain all of it.\n\n",
         *c_code(with_c_code),
-        section("The C library musl\nOnly in nook for Linux", read(arguments.musl)),
-        section(
-            "The standard library of Rust, and the libraries in it",
-            Page(read(rust / "COPYRIGHT-library.html")).text(),
-        ),
-        *(
-            section(f"The standard library of Rust: the license {name}", read(file))
-            for name in ["Apache-2.0", "BSD-2-Clause", "MIT", "Unicode-3.0"]
-            for file in [rust / "licenses" / f"{name}.txt"]
-        ),
-        *libraries,
+        section("The C library musl\nOnly in nook for Linux", read(musl)),
+        *standard_library(),
+        *sections,
     ]
+
+
+def of_the_app():
+    metadata = metadata_of(APP_TARGET, "--manifest-path", "gui/Cargo.toml")
+    manifest = "gui/apps/desktop/Cargo.toml"
+    sections, named = libraries(manifest, own(metadata), "--target", APP_TARGET)
+    if "gpui" not in named:
+        fail("cargo-about did not find the crate gpui")
+    # `cargo metadata` also counts what only the apps for other devices need.
+    with_c_code = crates_with_c_code(metadata, "nook-app")
+    with_c_code = {one["name"]: one for one in with_c_code if one["name"] in named}
+    return [
+        "The app of nook has the license in the file LICENSE. It contains the software below,\n"
+        "which has licenses of its own. Those of its fonts are in the directory Fonts.\n\n",
+        *c_code(with_c_code),
+        *standard_library(),
+        *sections,
+    ]
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Collects the licenses for a release.")
+    commands = parser.add_subparsers(dest="of", required=True)
+    nook = commands.add_parser("nook")
+    nook.add_argument("musl", type=Path)
+    for command in [nook, commands.add_parser("app")]:
+        command.add_argument("file", type=Path)
+    arguments = parser.parse_args()
+
+    parts = of_nook(arguments.musl) if arguments.of == "nook" else of_the_app()
     arguments.file.parent.mkdir(parents=True, exist_ok=True)
     arguments.file.write_text("".join(parts), encoding="utf-8")
 

@@ -67,6 +67,14 @@ impl Devices {
         cx.global::<TheDevices>().0.clone()
     }
 
+    /// Whether somebody talks to an agent through this app, which ends with it.
+    #[must_use]
+    pub fn is_in_conversation(cx: &App) -> bool {
+        let devices = cx.try_global::<TheDevices>();
+        let host = devices.and_then(|it| it.0.read(cx).host().ok());
+        host.is_some_and(Host::is_in_conversation)
+    }
+
     pub fn host(&self) -> Result<&Host, &str> {
         self.host.as_ref().map_err(String::as_str)
     }

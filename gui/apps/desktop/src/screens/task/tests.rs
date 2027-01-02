@@ -356,6 +356,36 @@ fn a_failure_leaves_everything_open(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn what_is_written_is_still_there_while_the_question_is_asked_anew(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    press(cx, "r");
+    let asks = question(&shell, cx);
+    let has_text = |cx: &mut VisualTestContext| shell.read_with(cx, Shell::has_text);
+    assert!(!has_text(cx));
+    cx.simulate_input("Use tabs");
+    // The task runs again meanwhile, and the daemon takes its time.
+    fake.change(|state| state.run = 3);
+    until(cx, |cx| {
+        let key = asks.read_with(cx, |asks, _| asks.key.clone());
+        cx.update(|_, cx| Nook::read(cx).snapshot().task(&key).unwrap().runs == 3)
+    });
+    fake.state().holds = Some("details");
+    press(cx, "cmd-enter");
+    until(cx, |cx| asks.read_with(cx, |asks, _| asks.asked.is_none()));
+    assert!(has_text(cx));
+
+    fake.state().holds = None;
+    question(&shell, cx);
+    assert!(has_text(cx));
+    let field = asks.read_with(cx, |asks, _| asks.field().unwrap());
+    assert_eq!(
+        field.read_with(cx, |it, _| it.text().to_owned()),
+        "Use tabs"
+    );
+}
+
+#[gpui::test]
 fn a_late_decision_touches_nothing_else(cx: &mut TestAppContext) {
     let fake = Fake::new();
     let (shell, _files, cx) = window(&fake, cx);
@@ -719,6 +749,8 @@ fn an_answer_closes_nothing_under_a_conversation_and_its_end_no_window(cx: &mut 
     cx.run_until_parked();
     let front = |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.front::<Talk>());
     let talk = front(cx).unwrap();
+    // The fake has no agent. Said later, this would take the place of what is waited for.
+    until(cx, |cx| said(&shell, cx).starts_with("No way to the agent"));
     let writes = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             let keys = talk.read(cx).terminal.focus_handle(cx);

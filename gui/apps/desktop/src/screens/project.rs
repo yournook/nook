@@ -100,7 +100,7 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
 }
 
 /// Lets agents and gates of the project start again.
-pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
+pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &mut Context<V>) {
     order(
         move |machine| machine.start_project(&key),
         |_, answer, window, cx| {

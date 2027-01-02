@@ -1,5 +1,6 @@
 use nook_words::{Language, with_language};
 
+use super::super::Target;
 use super::*;
 
 fn version(text: &str) -> Version {
@@ -58,9 +59,15 @@ const ASKS: Option<Next> = Some(Next::Work(Work::Ask));
 fn one_press_leads_to_the_new_version() {
     let mut dialog = updating();
     for (step, part) in [
-        (Step::Downloading { version: new() }, Part::Download),
+        (
+            Step::Downloading {
+                version: new(),
+                of: Target::Nook,
+            },
+            Part::Download,
+        ),
         (Step::Checking, Part::Check),
-        (Step::Replacing, Part::Replace),
+        (Step::Replacing { of: Target::Nook }, Part::Replace),
     ] {
         dialog.told(Told::Step(step));
         assert_eq!(dialog.stage(), &Stage::Updating(part));
@@ -350,7 +357,8 @@ fn a_version_that_replaces_one_that_does_not_fit_is_asked_at_once() {
 fn a_screen_says_if_an_update_installs_another_version_than_it_has_shown() {
     let downloads = |dialog: &mut Dialog, text: &str| {
         let version = version(text);
-        dialog.told(Told::Step(Step::Downloading { version }));
+        let of = Target::Nook;
+        dialog.told(Told::Step(Step::Downloading { version, of }));
         dialog.told(Told::Step(Step::Checking));
         dialog.sentences()
     };
@@ -384,4 +392,72 @@ fn a_screen_whose_program_has_become_older_says_what_to_do() {
     dialog.looked(News::default());
     dialog.close();
     assert_eq!(dialog.open(), ASKS, "it can have changed");
+}
+
+#[test]
+fn a_button_that_says_that_it_updates_needs_no_second_press() {
+    let mut dialog = Dialog::new(version("0.1.0"), true);
+    dialog.looked(known());
+
+    assert_eq!(dialog.update(), Some(Next::Work(Work::Update)));
+
+    assert!(dialog.is_open());
+    assert_eq!(dialog.stage(), &Stage::Updating(Part::Download));
+    dialog.told(Told::Step(Step::Checking));
+    dialog.close();
+    assert_eq!(dialog.update(), None, "one runs already");
+    assert!(dialog.is_open());
+    assert_eq!(dialog.stage(), &Stage::Updating(Part::Check));
+    dialog.told(Told::Step(Step::Failed { why: String::new() }));
+    assert_eq!(dialog.update(), Some(Next::Work(Work::Update)));
+    dialog.told(updated(0, None));
+    dialog.close();
+    assert_eq!(dialog.update(), None, "it has been done");
+    assert_eq!(dialog.stage(), &Stage::Installed(new()));
+    assert_eq!(dialog.go_on(true), TRIES);
+}
+
+#[test]
+fn a_button_that_updates_shows_what_somebody_else_has_installed() {
+    let mut dialog = Dialog::new(version("0.1.0"), true);
+    dialog.looked(installed("0.2.0"));
+
+    assert_eq!(dialog.update(), None);
+
+    assert_eq!(dialog.stage(), &Stage::Installed(new()));
+    assert_eq!(dialog.go_on(true), None, "nobody has pressed `Start again`");
+}
+
+#[test]
+fn what_is_offered_is_not_said_of_an_update_that_did_not_show_it() {
+    let mut dialog = offered(None);
+    dialog.choose(Choice::Update);
+    dialog.told(Told::Step(Step::Failed { why: String::new() }));
+    dialog.update();
+    dialog.told(Told::Step(Step::Downloading {
+        version: version("0.2.1"),
+        of: Target::App,
+    }));
+
+    assert_eq!(dialog.sentences().len(), 1);
+}
+
+#[test]
+fn an_app_that_was_the_newest_version_before_does_not_start_again() {
+    let mut dialog = Dialog::new(new(), true);
+    dialog.update();
+
+    dialog.told(updated(1, Some("Run `nook daemon stop`")));
+
+    assert_eq!(dialog.stage(), &Stage::Newest);
+    assert_eq!(dialog.go_on(true), None);
+    let said = [
+        "nook 0.2.0 is the newest version.",
+        "Run `nook daemon stop`",
+    ];
+    assert_eq!(dialog.sentences(), said);
+    // That is not news forever.
+    assert_eq!(dialog.open(), ASKS);
+    dialog.told(Told::Newer(Ok(None)));
+    assert_eq!(dialog.sentences(), said[..1]);
 }

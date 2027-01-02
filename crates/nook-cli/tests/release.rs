@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::thread;
 
-use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_executable};
+use nook_test_support::{TempHome, TestRepo, stderr_of, stdout_of, write_app, write_executable};
 
 const INSTALL: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/install.sh");
 const RELEASE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/release.sh");
@@ -27,6 +27,8 @@ const TARGETS: [&str; 3] = [
     "aarch64-unknown-linux-musl",
     "x86_64-unknown-linux-musl",
 ];
+
+const APP_ARCHIVE: &str = "nook-app-aarch64-apple-darwin.tar.gz";
 
 /// The `sh` of this system, and dash, which is the `sh` of Debian and which macOS has too.
 fn shells() -> impl Iterator<Item = &'static str> {
@@ -151,6 +153,14 @@ impl Machine {
     }
 
     fn assemble(&self) {
+        self.assemble_with_app(VERSION);
+    }
+
+    fn assemble_with_app(&self, version: &str) {
+        write_app(&self.path("nook.app"), version);
+        let mut tar = self.command("tar");
+        let tar = tar.args(["-czf", &format!("files/{APP_ARCHIVE}"), "nook.app"]);
+        succeeded(&tar.output().expect("tar should run"));
         succeeded(&self.release(&["assemble", "files"]));
     }
 
@@ -513,6 +523,8 @@ fn a_release_has_the_archives_the_script_the_formula_and_the_checksums() {
 
     let mut expected = vec!["SHA256SUMS".to_owned(), "install.sh".to_owned()];
     expected.extend(TARGETS.map(|target| format!("nook-{target}.tar.gz")));
+    expected.push(APP_ARCHIVE.to_owned());
+    expected.sort();
     expected.push("nook.rb".to_owned());
     assert_eq!(names_in(&machine.path("files")), expected);
     let read = |name: &str| fs::read_to_string(machine.path("files").join(name)).expect(name);
@@ -570,10 +582,45 @@ fn an_archive_without_the_licenses_of_the_libraries_is_refused() {
 }
 
 #[test]
+fn only_an_app_of_this_release_with_its_licenses_is_packaged() {
+    let machine = Machine::without_files();
+    let app = machine.path("made/nook.app");
+    let package = || machine.release(&["package-app", "made/nook.app", "files"]);
+    let refused = |says: &str| {
+        let output = package();
+        assert!(!output.status.success());
+        assert_eq!(stderr_of(&output), format!("error: {says}\n"));
+        assert_eq!(names_in(&machine.path("files")), [""; 0]);
+    };
+    write_app(&app, "99.0.0");
+    refused(&format!("made/nook.app is not nook {VERSION}"));
+    write_app(&app, VERSION);
+    let about = app.join("Contents/Info.plist");
+    let of_release = fs::read_to_string(&about).expect("the file should be read");
+    let of_developers = of_release.replace("NookRelease", "CFBundleName");
+    fs::write(&about, of_developers).expect("the file should be written");
+    refused("made/nook.app was not built for a release");
+    fs::write(&about, of_release).expect("the file should be written");
+    let licenses = app.join("Contents/Resources/THIRD-PARTY-LICENSES.txt");
+    fs::write(&licenses, "").expect("the file should be written");
+    refused("there are no licenses of the libraries in made/nook.app");
+    fs::write(&licenses, LICENSES).expect("the file should be written");
+
+    succeeded(&package());
+
+    let mut tar = machine.command("tar");
+    let tar = tar.args(["-xzf", &format!("files/{APP_ARCHIVE}")]).output();
+    succeeded(&tar.expect("tar should run"));
+    let mut same = machine.command("diff");
+    let same = same.args(["-r", "nook.app", "made/nook.app"]).output();
+    assert_eq!(succeeded(&same.expect("diff should run")), "");
+}
+
+#[test]
 fn a_release_without_one_of_the_archives_is_refused() {
-    for target in TARGETS {
+    let archives = TARGETS.map(|target| format!("nook-{target}.tar.gz"));
+    for archive in archives.into_iter().chain([APP_ARCHIVE.to_owned()]) {
         let machine = Machine::new();
-        let archive = format!("nook-{target}.tar.gz");
         fs::remove_file(machine.path("files").join(&archive)).expect("it should be deleted");
 
         let output = machine.release(&["assemble", "files"]);
@@ -729,7 +776,7 @@ fn a_trial_goes_the_way_of_a_new_user_with_the_nook_of_this_build() {
     for target in TARGETS {
         newer.package(target, &program);
     }
-    newer.assemble();
+    newer.assemble_with_app("99.0.0");
     let formula = newer.path("files/nook.rb");
     let text = fs::read_to_string(&formula).expect("the formula should be read");
     let text = text.replace(&format!("version \"{VERSION}\""), "version \"99.0.0\"");
@@ -742,6 +789,12 @@ fn a_trial_goes_the_way_of_a_new_user_with_the_nook_of_this_build() {
     let end = format!("The release {VERSION} works.\n");
     assert!(text.ends_with(&end), "{text}");
     assert!(text.contains("to 99.0.0."), "{text}");
+    for says in [
+        format!("Updated the app from {VERSION} to 99.0.0."),
+        format!("The app went back from 99.0.0 to {VERSION}."),
+    ] {
+        assert_eq!(text.contains(&says), OS == "macos", "{says}: {text}");
+    }
 }
 
 #[test]
@@ -751,6 +804,7 @@ fn a_trial_that_fails_or_is_stopped_prints_what_nook_and_the_check_said() {
             "case \"$1\" in\n\
              run) mkdir -p \"$HOME/.nook\"; echo from the check > \"$HOME/.nook/check.stdout\"; {ends} ;;\n\
              status) echo from nook ;;\n\
+             self) echo nook and the app are up to date ;;\n\
              esac"
         ));
 

@@ -4,6 +4,7 @@ use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{IpAddr, Shutdown, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -33,6 +34,7 @@ pub(super) fn begin(shared: &Arc<Shared>, listening: u64, stream: TcpStream, sou
     let connection = Arc::new(Connection {
         device: stream,
         daemon: ToDaemon::NotYet.into(),
+        is_in_conversation: AtomicBool::new(false),
     });
     let id = {
         let mut inner = lock(&shared.inner);
@@ -236,7 +238,13 @@ impl Registered {
                     Err(_) => connection.close(),
                 }
             })?;
-            let asked = ask_all(&connection.device, daemon, &mut opener, &mut gate, &aside);
+            let talks = || {
+                if !connection.is_in_conversation.swap(true, Ordering::Relaxed) {
+                    (self.shared.on_change)();
+                }
+            };
+            let device = &connection.device;
+            let asked = ask_all(device, daemon, &mut opener, &mut gate, &aside, talks);
             // The other thread ends now that both sides are closed, and the scope waits for it.
             connection.close();
             asked
@@ -244,13 +252,14 @@ impl Registered {
     }
 }
 
-/// Until the device is gone.
+/// Until the device is gone. `talks` is called for what it sends in a conversation.
 fn ask_all(
     device: &TcpStream,
     daemon: &UnixStream,
     opener: &mut Opener,
     gate: &mut Gate,
     aside: &Aside,
+    talks: impl Fn(),
 ) -> io::Result<()> {
     let mut has_ended = false;
     let mut daemon_closed: Option<Instant> = None;
@@ -262,23 +271,28 @@ fn ask_all(
         match kind {
             Kind::Ping => {}
             Kind::Data if has_ended => return Err(closed()),
-            Kind::Data => gate.take(bytes, |step| match step {
-                Step::Answer(line) => aside.add(&line),
-                Step::Pass(line) => {
-                    // The last answers can still be on their way to the device.
-                    if daemon_closed.is_some() {
-                        return Ok(());
-                    }
-                    match write_line(daemon, device, &line, SILENCE) {
-                        Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(error),
-                        Err(_) => {
-                            daemon_closed = Some(Instant::now());
-                            Ok(())
+            Kind::Data => {
+                gate.take(bytes, |step| match step {
+                    Step::Answer(line) => aside.add(&line),
+                    Step::Pass(line) => {
+                        // The last answers can still be on their way to the device.
+                        if daemon_closed.is_some() {
+                            return Ok(());
                         }
-                        Ok(()) => Ok(()),
+                        match write_line(daemon, device, &line, SILENCE) {
+                            Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(error),
+                            Err(_) => {
+                                daemon_closed = Some(Instant::now());
+                                Ok(())
+                            }
+                            Ok(()) => Ok(()),
+                        }
                     }
+                })?;
+                if gate.is_in_conversation() {
+                    talks();
                 }
-            })?,
+            }
             Kind::End => {
                 has_ended = true;
                 // The daemon finishes what it does, and closes. A device that waits for that says

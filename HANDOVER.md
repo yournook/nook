@@ -7,9 +7,10 @@
   it should end. Claude Code, Codex, and OpenCode 2 can all be told. If the agent ends by itself,
   the gates run as usual.
 - **Work of an agent that was told counts as unfinished until an agent says that all is done,** with
-  the line `<nook-done/>` at the end of its last message. If the gates pass without that line, nook
-  goes on in the same conversation if `[retry]` has `timeout` and a retry is left. Otherwise, the task
-  needs review with the signal `work_unfinished`, which says why and points to the last message.
+  the line `<nook-done/>` at the end of its last message, however its run ended. If the gates pass
+  without that line, nook goes on in the same conversation if `[retry]` has `timeout`, a retry is left,
+  and nothing waits for a person. Otherwise, the task needs review with the signal `work_unfinished`,
+  which says why and points to the last message.
 - **The reason of a run that its limit ended names the last three operations**, the latest first:
   `the agent timed out after 3600s; what it did last, the latest first: command "cargo test" (no end
   reported), edit "src/a.rs", command "make" (failed)`. Because it is in the reason, it is in the
@@ -24,9 +25,46 @@
   done"), `docs/task-model.md`, `docs/security-model.md`, `docs/resume.md`, `docs/how-nook-decides.md`,
   and `docs/status-json/`.
 
-## The six findings of the review
+## The seven findings of the second review
 
-Each correction has a test that fails without it. I took each correction out, some of them in
+`REVIEW.md` is on `claude/nook-review-06qhls`. The full tests and the mutation tests of these corrections still run as I write this.
+
+| Finding | Corrected | Commit | The test |
+| --- | --- | --- | --- |
+| 1. Unfinished work passes if the run did not end with success | `change_state` in `history.rs` sets `unfinished` at every change out of Running. An agent that only solves a conflict changes nothing, as before | 55f12a48 | `work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that_it_is_done` (the case after a limit expects the opposite now), and `work_stays_unfinished_if_the_agent_that_was_told_fails` with a daemon and a fake Claude Code |
+| 2. A locked database refuses allowed operations | The record waits for at most 0.5 s (`PATIENCE`), also while it opens the database. After a failure, nook tries again 30 s later (`PAUSE`) | 16380a49 | `a_locked_database_holds_up_one_operation_for_a_moment_and_refuses_none`, `an_agent_that_could_not_be_told_hears_it_half_a_minute_later` |
+| 3. nook retries although a person is needed | `unfinished_and_retried` also asks for unread notes and for gates with `on_fail = "review"` that did not pass | 28568c0e | `nook_does_not_go_on_with_unfinished_work_if_something_waits_for_a_person` |
+| 4. An Error that nothing retries | `Task::would_be_retried`, next to `planned_start`, asks the task and its retries. `AutoRetries::would_follow` is no longer public | 4035759b | `a_task_would_be_retried_only_if_that_is_planned_once_it_has_stopped`, `nook_does_not_go_on_with_unfinished_work_once_the_pull_request_was_closed` |
+| 5. Something follows the list of operations | `StateChanged::add_to_reason` puts it before the list. The recovery and a stop by the user use it | 7f4ac256 | `what_nook_adds_to_a_reason_comes_before_what_the_agent_did_last`, `what_an_agent_did_last_stays_at_the_end_of_the_reason`, `what_an_agent_did_before_its_time_was_over_stays_as_it_is` (the translation) |
+| 6. OpenCode may never hear it | `docs/terminal-ui/agents.md` ("The time limit") and `docs/agent-behavior.md` say so | a528cb7c | None: only documents |
+| 7. An untrue sentence for an agent that solves a conflict | "Without that line, nook takes the work as unfinished." is left out for it | ce078bd2 | `an_agent_that_only_solves_a_conflict_does_not_hear_that_its_work_can_count_as_unfinished`, `an_agent_that_is_asked_to_solve_a_conflict_is_told_about_its_end_in_words_that_are_so` |
+
+**Decided for these corrections:**
+
+- **The other automatic retries do not have the rule of finding 3, and I did not give it to them.** After
+  a failed gate or a failed agent, nook retries although there is an unread note. It did so before #690,
+  and `docs/terminal-ui/notes.md` says that the note stays over the next run. A gate that asks for a review
+  does not run at all if another one failed. To hold those retries back too would change what users have
+  today, and nobody asked for that here. So the two conditions are in one place,
+  `unfinished_and_retried`. What holds for every automatic retry (a changed Git setting, commits of a
+  person, a closed pull request) is in one place too, next to `planned_start`.
+- **An agent that says that all is done counts as done also if its run then fails.** It said it, and
+  the failure is handled as always.
+- **Half a second and 30 seconds:** `nook hook` gives up after 5 s, and the shortest time in which an
+  agent is told is half of its limit. In a run with a limit below a minute, there is no second try. The agent
+  then ends at its limit without having been told, as before #690.
+- **An end that the database could not note is not told,** as before. The opposite would let the
+  work pass.
+- **The agent that solves a conflict is still asked for the line `<nook-done/>`.** Only the sentence that
+  is not so is gone, as decided. The line has no effect there.
+- **The translation of the list is one text of its own now,** because something can stand between it
+  and the time limit. nook translates the sentences of a reason one after the other, and the last one can
+  have a `; ` in a command.
+- **No state and no trigger changed,** so `formal/` is as the author left it.
+
+## The six findings of the first review
+
+Each correction has a test that fails without it. The author took each correction out, some of them in
 the same build, and saw its test fail for that reason. The tests for every kind in `nook-cli` were not
 tried that way.
 
@@ -39,7 +77,7 @@ tried that way.
 | 5. A first command that hangs | The adapter says whether its kind reports ends (`Hook::tells_ends`) | `the_last_three_operations_are_named_with_how_they_ended` |
 | 6. "No gate runs" | The document names the exception, and the list of operations is always the end of the reason | `what_the_agent_did_last_comes_after_all_that_nook_says_about_its_end` |
 
-**Two more things were wrong in the branch that I took over:**
+**Two more things were wrong in the branch that the author took over:**
 
 - Its last commit had lost one condition (`is_unfinished` in `run/agent.rs`), although the comment
   above still described it. So a task that had Passed, and whose agent ran out of time and changed

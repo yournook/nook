@@ -19,12 +19,24 @@ pub enum SessionInput {
     },
     /// A pasted text, and then an enter. Many programs take an enter that comes together with a
     /// text for a part of it, so the daemon gives it only some time after the program has read the
-    /// text. What is typed after it waits for it.
+    /// text. What is typed after it waits for it. Ctrl+c or esc alone do not: nook then gives up
+    /// the enter, as it does for a program that does not read the text within seconds.
     Submit {
         #[serde(with = "base64_text")]
         bytes: Vec<u8>,
     },
     Resize(TerminalSize),
+}
+
+/// How far a client is in the output of a session.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SessionPlace {
+    /// Each program that is started has another one. Empty for a client that was not there yet.
+    pub recording: String,
+    /// The bytes of all lines with a
+    /// [`Response::SessionResized`](crate::protocol::Response::SessionResized) or a
+    /// [`SessionOutput`], with their ends, from the start of the recording.
+    pub at: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,7 +48,7 @@ pub struct SessionOutput {
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{SessionInput, SessionOutput};
+    use super::{SessionInput, SessionOutput, SessionPlace};
     use crate::protocol::samples::Samples;
     use crate::protocol::{Request, Response};
     use crate::task::TaskId;
@@ -50,6 +62,13 @@ pub mod samples {
         }
     }
 
+    fn sample_place() -> SessionPlace {
+        SessionPlace {
+            recording: "0a1b2c3d4e5f6071".to_owned(),
+            at: 4096,
+        }
+    }
+
     pub fn all() -> Samples {
         Samples {
             requests: vec![
@@ -57,6 +76,13 @@ pub mod samples {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
                     size: sample_size(),
+                    place: None,
+                },
+                Request::Attach {
+                    project: "app".parse().unwrap(),
+                    task: TaskId::new(7).unwrap(),
+                    size: sample_size(),
+                    place: Some(sample_place()),
                 },
                 Request::FinishSession {
                     project: "app".parse().unwrap(),
@@ -74,11 +100,16 @@ pub mod samples {
             ],
             responses: vec![
                 Response::FinishRequested,
+                Response::SessionFound {
+                    place: sample_place(),
+                    has_chat: true,
+                },
                 Response::SessionResized(sample_size()),
                 Response::SessionOutput(SessionOutput {
                     bytes: b"\xff\x00\x1b[m".to_vec(),
                 }),
                 Response::SessionCaughtUp,
+                Response::SessionSubmitted { is_entered: true },
                 Response::SessionEnded,
             ],
         }

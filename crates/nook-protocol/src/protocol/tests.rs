@@ -110,6 +110,25 @@ fn every_request_type_is_known() {
     assert_eq!(sampled, known.collect());
 }
 
+/// Protects `docs/security-model.md#an-answer-in-a-conversation`.
+#[test]
+fn only_a_person_types_in_a_conversation_or_answers_there() {
+    let requests = sample_requests();
+    let of_persons = requests
+        .iter()
+        .filter(|it| it.allowed() == Allowed::ToPersons);
+    let names = of_persons.map(|it| serde_json::to_value(it).unwrap()["type"].take());
+    let expected = [
+        "answer_agent",
+        "attach",
+        "attach_lead",
+        "break_off_agent",
+        "say_to_agent",
+    ];
+    let names: BTreeSet<_> = names.map(|it| it.as_str().unwrap().to_owned()).collect();
+    assert_eq!(names, expected.map(str::to_owned).into());
+}
+
 /// Protects `docs/security-model.md#what-nook-protects`.
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
@@ -122,6 +141,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
             Allowed::ToAgents => drop(for_agents.insert(name)),
             Allowed::ToLeads => drop(for_leads.insert(name)),
             Allowed::WithYes(command) => drop(with_yes.insert((name, command))),
+            Allowed::ToPersons => {}
         }
     }
 
@@ -149,6 +169,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "refresh_usage",
         "list_accounts",
         "hear_agent",
+        "follow_chat",
     ];
     assert_eq!(for_agents, expected.map(str::to_owned).into());
     let named: BTreeSet<_> = with_yes.iter().map(|(name, _)| name.as_str()).collect();
@@ -162,7 +183,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     assert_eq!(named, expected.into(), "{with_yes:?}");
     let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
     assert!(ways.count() >= 2, "{with_yes:?}");
-    for name in ["run", "attach", "add_project"] {
+    for name in ["run", "start_lead", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }
 }

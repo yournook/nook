@@ -154,8 +154,9 @@ async fn a_lead_is_the_first_agent_that_can_talk_and_runs_in_the_project_itself(
     let env = talks.lines(1, "env");
     assert!(env.contains(&"OF_THE_PROJECT=yes".to_owned()), "{env:?}");
     // It is no task, so a `nook` that it runs is not in one either.
-    let of_task = |line: &&String| line.starts_with("NOOK_");
-    assert_eq!(env.iter().find(of_task), None);
+    let of_nook = env.iter().filter(|line| line.starts_with("NOOK_"));
+    let of_nook: Vec<_> = of_nook.filter_map(|line| line.split('=').next()).collect();
+    assert_eq!(of_nook, ["NOOK_HOOK_SECRET", "NOOK_HOOK_DIR"]);
     assert_eq!(talks.app.open_store().tasks().unwrap(), []);
     assert_eq!(talks.roles(), [Role::Lead { asks: true }]);
 }
@@ -375,7 +376,7 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     let program = seat.program().unwrap();
     talks.is_quiet();
     assert!(leads.close_unless_busy());
-    assert!(program.attach(TerminalSize::DEFAULT).is_none());
+    assert!(program.conversation().is_none());
     talks.until_over().await;
 }
 

@@ -3,6 +3,7 @@
 //! It uses only the last `--settings`, so [`Adapter::start`] merges those of Nook with those that
 //! the user has in `args`.
 
+mod chat;
 mod hook;
 mod lead;
 mod resume;
@@ -12,6 +13,7 @@ mod transcript;
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::chat::Chat;
 use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
@@ -116,6 +118,10 @@ impl Adapter for ClaudeCode {
 
     fn hook(&self) -> Option<Hook> {
         Some(hook::HOOK)
+    }
+
+    fn chat(&self) -> Option<Chat> {
+        Some(chat::CHAT)
     }
 
     fn has_sandbox(&self) -> bool {

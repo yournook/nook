@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::Adapter;
+use crate::chat::Question;
 use crate::text::{cut, shell_word};
 
 /// In characters, for a text of an operation.
@@ -30,7 +31,8 @@ pub struct Message {
     pub said: Said,
 }
 
-/// What a [`Message`] says. Only [`Said::Asks`] waits for an [`Answer`].
+/// What a [`Message`] says. Only [`Said::Asks`] waits for an [`Answer`], and
+/// [`Said::AsksPerson`] for the [`Reply`](crate::chat::Reply) of a person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "said", rename_all = "snake_case")]
 pub enum Said {
@@ -44,6 +46,21 @@ pub enum Said {
         /// The ID that the operation had when the agent asked.
         call: String,
         end: OperationEnd,
+    },
+    /// The agent shows its person a question in the terminal, and waits for the first answer, from
+    /// there or from nook. Only in a conversation.
+    AsksPerson {
+        question: Question,
+        /// Tells the call again in the record, see [`Call`](crate::chat::Call).
+        key: String,
+    },
+    /// The agent got this prompt, which can wait until the agent has ended what it does.
+    Prompted {
+        text: String,
+    },
+    /// The agent waits for its person.
+    TurnEnded {
+        is_broken_off: bool,
     },
 }
 

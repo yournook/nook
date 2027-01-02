@@ -1,10 +1,13 @@
 //! The terminal of a program that runs somewhere else: what it printed, as rows that can be drawn,
 //! and what it should get for a key, a paste, and the mouse. Nothing in it is trusted, so there is
-//! no title, no sound, no link, and nothing that goes to the clipboard by itself.
+//! no title, no sound, and no link. What it wants to have in the clipboard is only kept, and the app
+//! decides whether the person copied it.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use nook_protocol::terminal::TerminalSize;
 use nook_protocol::text::plain;
 use unicode_segmentation::UnicodeSegmentation as _;
@@ -35,25 +38,40 @@ pub struct Cursor {
     pub columns: u16,
 }
 
-/// How many rows are gone from the top of what can be scrolled to.
+/// What the parser does not keep itself.
 #[derive(Default)]
-struct Gone(usize);
+struct Heard {
+    /// How many rows are gone from the top of what can be scrolled to.
+    gone: usize,
+    copied: Option<String>,
+}
 
-impl Callbacks for Gone {
+impl Callbacks for Heard {
     fn on_scroll(&mut self, _: vt100::capture::RowContents<'_>, is_alternate: bool) {
-        self.0 += usize::from(!is_alternate);
+        self.gone += usize::from(!is_alternate);
+    }
+
+    /// Keeps the first text. `targets` can name only another buffer than the clipboard. A request to
+    /// read the clipboard gets no answer.
+    fn copy_to_clipboard(&mut self, _: &mut Screen, targets: &[u8], data: &[u8]) {
+        if self.copied.is_none()
+            && (targets.is_empty() || targets.contains(&b'c'))
+            && let Ok(bytes) = STANDARD.decode(data)
+        {
+            self.copied = String::from_utf8(bytes).ok();
+        }
     }
 }
 
 pub struct Terminal {
     /// It is never scrolled back, except while a row is read.
-    parser: Parser<Gone>,
+    parser: Parser<Heard>,
 }
 
 impl Default for Terminal {
     fn default() -> Self {
         let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
-        let parser = Parser::new_with_callbacks(rows, cols, SCROLLBACK, Gone::default());
+        let parser = Parser::new_with_callbacks(rows, cols, SCROLLBACK, Heard::default());
         Self { parser }
     }
 }
@@ -80,14 +98,14 @@ impl Terminal {
     #[must_use]
     pub fn rows(&self) -> Range<usize> {
         let screen = self.parser.screen();
-        let first = self.parser.callbacks().0;
+        let first = self.parser.callbacks().gone;
         first..first + screen.scrollback_len() + usize::from(screen.size().0.get())
     }
 
     /// The number of the first row of the screen.
     #[must_use]
     pub fn top(&self) -> usize {
-        self.parser.callbacks().0 + self.parser.screen().scrollback_len()
+        self.parser.callbacks().gone + self.parser.screen().scrollback_len()
     }
 
     /// `None` while the program hides it.
@@ -110,6 +128,12 @@ impl Terminal {
     #[must_use]
     pub fn takes_mouse(&self) -> bool {
         self.parser.screen().mouse_protocol_mode() != MouseProtocolMode::None
+    }
+
+    /// What the program wrote to the clipboard since this was asked last.
+    pub fn take_copied(&mut self) -> Option<String> {
+        let copied = self.parser.callbacks_mut().copied.take();
+        copied.map(|text| plain(&text))
     }
 
     /// The bytes for a key, as [`keys::key`] says it.
@@ -139,7 +163,7 @@ impl Terminal {
 
     /// With what a person sees of the row. `None` if it is not there.
     fn read<T>(&mut self, row: usize, see: impl FnOnce(&Screen, u16) -> T) -> Option<T> {
-        let first = self.parser.callbacks().0;
+        let first = self.parser.callbacks().gone;
         let screen = self.parser.screen_mut();
         let back = screen.scrollback_len();
         let at = row.checked_sub(first)?;

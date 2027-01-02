@@ -45,6 +45,7 @@ fn started_as(
         files,
         nook,
         conversation: Conversation::New("new"),
+        talks: false,
     })
 }
 

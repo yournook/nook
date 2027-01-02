@@ -20,8 +20,8 @@ pub(super) fn context(window: Window) -> &'static str {
         Window::Board => "Board && !Field && !Places",
         Window::Details => "Task && !Field",
         Window::Closed => "Closed",
-        Window::Talk => "Talk && !Terminal",
-        Window::Lead => "Lead && !Terminal",
+        Window::Talk => "Talk && !Terminal && !Field",
+        Window::Lead => "Lead && !Terminal && !Field",
         Window::Projects => "Places",
     }
 }

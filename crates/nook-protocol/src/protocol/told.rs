@@ -60,6 +60,10 @@ impl Request {
             Self::StartLead { of } | Self::AttachLead { of, .. } | Self::ClearLead { of } => {
                 of.project()
             }
+            Self::FollowChat { of, .. }
+            | Self::AnswerAgent { of, .. }
+            | Self::SayToAgent { of, .. }
+            | Self::BreakOffAgent { of } => of.project(),
             _ => None,
         }
     }

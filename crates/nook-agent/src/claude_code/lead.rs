@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::hook::{FILE, SETTINGS, read_settings};
+use super::hook::{FILE, SETTINGS, add_to_lead, read_settings};
 use super::resume;
 use super::sandbox::{list_in, object_in};
 use crate::options::{WithValue, take};
@@ -23,6 +23,7 @@ pub(super) fn start(context: &LeadContext<'_>) -> Result<LeadStart, String> {
         Some(own) => read_settings(&own, context.dir)?,
         None => serde_json::Map::new(),
     };
+    add_to_lead(&mut settings, context.nook)?;
     let permissions = object_in(&mut settings, "permissions", "permissions")?;
     let rules = context.asks_before.iter();
     list_in(permissions, "ask", "permissions")?

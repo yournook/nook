@@ -1,0 +1,293 @@
+{
+  "type": "follow_chat",
+  "project": "app",
+  "task": 7,
+  "last": 200
+}
+{
+  "type": "follow_chat",
+  "project": "app",
+  "last": 200
+}
+{
+  "type": "follow_chat",
+  "group": "group-x4f2k9",
+  "last": 200
+}
+{
+  "type": "answer_agent",
+  "project": "app",
+  "task": 7,
+  "question": "5f3a",
+  "reply": {
+    "reply": "choose",
+    "items": [
+      {
+        "options": [
+          1
+        ]
+      },
+      {
+        "options": [],
+        "own": "On paper"
+      }
+    ]
+  }
+}
+{
+  "type": "answer_agent",
+  "project": "app",
+  "task": 7,
+  "question": "5f3a",
+  "reply": {
+    "reply": "yes",
+    "for_conversation": true
+  }
+}
+{
+  "type": "answer_agent",
+  "project": "app",
+  "question": "5f3a",
+  "reply": {
+    "reply": "yes",
+    "for_conversation": false
+  }
+}
+{
+  "type": "answer_agent",
+  "project": "app",
+  "task": 7,
+  "question": "5f3a",
+  "reply": {
+    "reply": "no",
+    "why": "Use the tool of the project."
+  }
+}
+{
+  "type": "say_to_agent",
+  "project": "app",
+  "task": 7,
+  "id": "9c1d",
+  "text": "Go on.\nAnd test it.",
+  "erase": false
+}
+{
+  "type": "break_off_agent",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "chat_entries",
+  "from": 40,
+  "entries": [
+    {
+      "number": 40,
+      "at_ms": 1798881442576,
+      "entry": "person",
+      "text": "Count the visits."
+    },
+    {
+      "number": 41,
+      "at_ms": 1798881442576,
+      "entry": "did",
+      "operations": [
+        {
+          "operation": {
+            "kind": "command",
+            "command": "ls"
+          },
+          "end": "succeeded"
+        },
+        {
+          "operation": {
+            "kind": "command",
+            "command": "make"
+          },
+          "end": "failed"
+        },
+        {
+          "operation": {
+            "kind": "command",
+            "command": "rm a"
+          },
+          "end": "refused"
+        },
+        {
+          "operation": {
+            "kind": "command",
+            "command": "npm test"
+          }
+        }
+      ]
+    },
+    {
+      "number": 42,
+      "at_ms": 1798881442576,
+      "entry": "answered",
+      "question": "Where?",
+      "answer": "Memory"
+    },
+    {
+      "number": 43,
+      "at_ms": 1798881442576,
+      "entry": "answered",
+      "question": "Which?",
+      "answer": null
+    },
+    {
+      "number": 44,
+      "at_ms": 1798881442576,
+      "entry": "planned",
+      "text": "1. Count",
+      "is_approved": true
+    },
+    {
+      "number": 45,
+      "at_ms": 1798881442576,
+      "entry": "agent",
+      "text": "**Done.**"
+    },
+    {
+      "number": 46,
+      "entry": "not_shown"
+    }
+  ],
+  "has_earlier": true
+}
+{
+  "type": "chat_now",
+  "turn": "starting",
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "working",
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "ready",
+  "has_unsent_text": true
+}
+{
+  "type": "chat_now",
+  "turn": "unclear",
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "asks",
+  "id": "5f3a",
+  "can_answer": true,
+  "asks": "choose",
+  "items": [
+    {
+      "header": "Count",
+      "text": "Where should the count be kept?",
+      "options": [
+        {
+          "label": "Database",
+          "about": "Survives a restart"
+        },
+        {
+          "label": "Memory"
+        }
+      ],
+      "several": false
+    }
+  ],
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "asks",
+  "id": "5f3a",
+  "can_answer": true,
+  "asks": "permit",
+  "operation": {
+    "kind": "command",
+    "command": "npm run lint"
+  },
+  "details": [
+    {
+      "name": "description",
+      "text": "Check the style"
+    }
+  ],
+  "for_conversation": [
+    "npm run *"
+  ],
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "asks",
+  "id": "5f3a",
+  "can_answer": true,
+  "asks": "plan",
+  "text": "1. Count",
+  "has_unsent_text": false
+}
+{
+  "type": "chat_now",
+  "turn": "asks",
+  "id": "5f3a",
+  "can_answer": true,
+  "asks": "unclear",
+  "text": "Which one?",
+  "has_unsent_text": false
+}
+{
+  "type": "agent_answered",
+  "outcome": "taken"
+}
+{
+  "type": "agent_answered",
+  "outcome": "not_taken"
+}
+{
+  "type": "agent_answered",
+  "outcome": "already_answered"
+}
+{
+  "type": "agent_answered",
+  "outcome": "in_terminal"
+}
+{
+  "type": "agent_told",
+  "outcome": "taken"
+}
+{
+  "type": "agent_told",
+  "outcome": "not_taken"
+}
+{
+  "type": "agent_told",
+  "outcome": "unsent"
+}
+{
+  "type": "agent_told",
+  "outcome": "asks"
+}
+{
+  "type": "agent_told",
+  "outcome": "command"
+}
+{
+  "type": "agent_told",
+  "outcome": "unclear"
+}
+{
+  "type": "agent_broken_off",
+  "was_working": true
+}
+{
+  "type": "person_answered"
+}
+{
+  "type": "person_answered",
+  "reply": {
+    "reply": "yes",
+    "for_conversation": false
+  }
+}

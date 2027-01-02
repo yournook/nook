@@ -130,7 +130,9 @@ impl Gate {
             Request::Attach { .. } | Request::AttachLead { .. } | Request::AddAccount { .. } => {
                 Due::Input
             }
-            Request::WatchUsage | Request::WatchProjects => Due::Nothing,
+            Request::WatchUsage | Request::WatchProjects | Request::FollowChat { .. } => {
+                Due::Nothing
+            }
             _ => self.due,
         };
         pass(&request).map(Some)

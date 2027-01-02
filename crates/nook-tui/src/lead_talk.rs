@@ -300,7 +300,7 @@ impl App {
                     lead.released_at = None;
                 }
             }
-            What::Message(Response::SessionCaughtUp) => {}
+            What::Message(Response::SessionCaughtUp | Response::SessionSubmitted { .. }) => {}
             What::Message(last) => {
                 lead.end();
                 if matches!(last, Response::Error { .. }) {

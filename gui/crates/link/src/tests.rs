@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 use nook_client::{Attempt, Connection, attempt_over};
 use nook_protocol::protocol::{
-    ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response, Snapshot,
+    ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response,
+    SessionInput, Snapshot,
 };
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
@@ -199,8 +200,12 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
                 say(&Response::SessionResized(size));
                 say(&Response::SessionCaughtUp);
             }
-            // What takes over the connection, and the input after it, has no answer.
-            _ => {}
+            // What takes over the connection, and a key after it, has no answer.
+            _ => {
+                if let Ok(SessionInput::Submit { .. }) = serde_json::from_str(&line) {
+                    say(&Response::SessionSubmitted { is_entered: true });
+                }
+            }
         }
     }
 }

@@ -14,6 +14,7 @@ use nook_words::say;
 use crate::Problem;
 use crate::act::QuestionView;
 use crate::board::{Place, Tone};
+use crate::chat::ChatView;
 use crate::computer::Computer;
 use crate::kept::About;
 
@@ -28,7 +29,7 @@ pub trait TalkListener: Send + Sync {
 pub struct TalkScreen {
     computer: Arc<Computer>,
     whom: Whom,
-    talk: Talk,
+    pub(crate) talk: Talk,
 }
 
 #[expect(
@@ -56,6 +57,10 @@ pub struct TalkView {
     pub can_clear: bool,
     pub can_start_again: bool,
     pub unsure: Option<UnsureView>,
+    /// Whether there is a chat besides the terminal.
+    pub has_chat: bool,
+    /// `None` in the terminal.
+    pub chat: Option<ChatView>,
 }
 
 /// What was typed and may not have arrived.
@@ -192,7 +197,7 @@ impl Computer {
 impl TalkScreen {
     /// `None` if the task is not there anymore.
     pub fn view(&self) -> Option<TalkView> {
-        let stand = self.talk.stand();
+        let mut stand = self.talk.stand();
         let has_ended = stand.phase == Phase::Ended;
         let mut view = TalkView {
             title: String::new(),
@@ -209,6 +214,8 @@ impl TalkScreen {
             can_clear: stand.can_clear,
             can_start_again: stand.can_start_again,
             unsure: unsure(&stand.unsure),
+            has_chat: stand.has_chat,
+            chat: stand.chat.take().map(ChatView::from),
         };
         let key = match &self.whom {
             Whom::Lead(_) => {

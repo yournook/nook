@@ -29,12 +29,13 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, anyhow, bail};
 use nook_protocol::account::{AccountList, AccountName};
+use nook_protocol::chat::AgentOf;
 use nook_protocol::config::Kind;
 use nook_protocol::paths::NookDir;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{
     ErrorCode, ListedProject, PROTOCOL_VERSION, ProjectKey, ProjectList, Request, Response,
-    SessionInput,
+    SessionInput, SessionPlace,
 };
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::TaskId;
@@ -182,6 +183,36 @@ impl Connection {
         self.follow(&Request::WatchProjects)
     }
 
+    /// The connection is used up. A refusal of the daemon is the first message. What is written is
+    /// not read, so the writer is only there to leave.
+    pub fn follow_chat(
+        self,
+        of: AgentOf,
+        last: usize,
+    ) -> anyhow::Result<(Subscription, SessionWriter)> {
+        self.type_in(&Request::FollowChat { of, last })
+    }
+
+    /// Goes on with the output at `place`, which is the [`Subscription::place`] of an earlier
+    /// connection. The connection is used up, and a refusal of the daemon is the first message.
+    pub fn attach_at(
+        self,
+        of: AgentOf,
+        size: TerminalSize,
+        place: SessionPlace,
+    ) -> anyhow::Result<(Subscription, SessionWriter)> {
+        let place = Some(place);
+        self.type_in(&match of {
+            AgentOf::Task { project, task } => Request::Attach {
+                project,
+                task,
+                size,
+                place,
+            },
+            AgentOf::Lead(of) => Request::AttachLead { of, size, place },
+        })
+    }
+
     /// The terminal of the session gets `size`. The connection is used up. A refusal of the daemon
     /// is the first message of the session.
     pub fn attach(
@@ -194,6 +225,7 @@ impl Connection {
             project,
             task: id,
             size,
+            place: None,
         })
     }
 
@@ -233,6 +265,7 @@ impl Connection {
         Subscription {
             reader: self.reader,
             host: self.host,
+            place: SessionPlace::default(),
         }
     }
 
@@ -262,15 +295,28 @@ impl Following {
 pub struct Subscription {
     reader: BufReader<UnixStream>,
     host: Option<Host>,
+    place: SessionPlace,
 }
 
 impl Subscription {
+    /// In the output of a session, after the last message. It counts only after a
+    /// [`Response::SessionFound`].
+    #[must_use]
+    pub fn place(&self) -> &SessionPlace {
+        &self.place
+    }
+
     #[expect(
         clippy::should_implement_trait,
         reason = "it can fail, and it is not an iterator"
     )]
     pub fn next(&mut self) -> io::Result<Response> {
-        let message = receive(&mut self.reader)?;
+        let (message, length) = receive(&mut self.reader)?;
+        match &message {
+            Response::SessionFound { place, .. } => self.place = place.clone(),
+            Response::SessionResized(_) | Response::SessionOutput(_) => self.place.at += length,
+            _ => {}
+        }
         Ok(for_machine(self.host.as_ref(), message))
     }
 
@@ -389,7 +435,7 @@ pub enum Attempt {
 
 fn exchange(reader: &mut BufReader<UnixStream>, request: &Request) -> io::Result<Response> {
     send(reader.get_mut(), request)?;
-    receive(reader)
+    receive(reader).map(|(message, _)| message)
 }
 
 fn send(stream: &mut UnixStream, request: &Request) -> io::Result<()> {
@@ -398,10 +444,11 @@ fn send(stream: &mut UnixStream, request: &Request) -> io::Result<()> {
     stream.write_all(&line)
 }
 
-fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<Response> {
+/// With the length of its line.
+fn receive(reader: &mut BufReader<UnixStream>) -> io::Result<(Response, u64)> {
     let mut line = Vec::new();
     reader.read_until(b'\n', &mut line)?;
-    parse(&line)
+    Ok((parse(&line)?, line.len() as u64))
 }
 
 fn parse(line: &[u8]) -> io::Result<Response> {

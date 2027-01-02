@@ -749,8 +749,8 @@ fn an_answer_closes_nothing_under_a_conversation_and_its_end_no_window(cx: &mut 
     cx.run_until_parked();
     let front = |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.front::<Talk>());
     let talk = front(cx).unwrap();
-    // The fake has no agent. Said later, this would take the place of what is waited for.
-    until(cx, |cx| said(&shell, cx).starts_with("No way to the agent"));
+    let can_type = |cx: &mut VisualTestContext| talk.read_with(cx, |talk, _| talk.can_type());
+    until(cx, can_type);
     let writes = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             let keys = talk.read(cx).terminal.focus_handle(cx);
@@ -764,8 +764,8 @@ fn an_answer_closes_nothing_under_a_conversation_and_its_end_no_window(cx: &mut 
     assert_eq!(front(cx).as_ref(), Some(&talk));
     // The session ends while they write. `q` closes the window, and on the board `a` asks.
     writes(cx);
-    cx.update(|window, cx| talk.update(cx, |talk, cx| talk.end(window, cx)));
-    cx.run_until_parked();
+    fake.end_agents();
+    until(cx, |cx| !can_type(cx));
     cx.simulate_input("q a");
     assert_eq!(front(cx).as_ref(), Some(&talk));
     cx.executor().advance_clock(READ);

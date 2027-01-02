@@ -95,11 +95,17 @@ impl Peer {
             },
         };
         let command = match (allowed, role) {
+            (Allowed::ToPersons, _) if origin != Origin::Unknown => {
+                return Err(Error::other(
+                    "only a person can do this, and no agent for them; they can do it in nook",
+                ));
+            }
+
             (Allowed::ToAgents, _)
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
             | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
-            (_, Role::Task) => None,
+            (Allowed::ToPersons, _) | (_, Role::Task) => None,
         };
         Err(Error::other(match (origin, command) {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \

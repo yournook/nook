@@ -284,7 +284,9 @@ clean environment (`env -i HOME=... USER=... PATH=...`), with
 - `permissionDecision: "allow"` is not the only way to grant permissions. A
   `PermissionRequest` hook can answer `{"decision": {"behavior": "allow"}}`.
   Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
-  **source**. nook must not register for `PermissionRequest` with an answer.
+  **source**. nook registers for `PermissionRequest` only in a conversation, and answers only
+  with what a person pressed for that one request, see section 1.14. In a run without a person,
+  an answer would give a permission that nobody gave.
 
 `--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
 working directory run even when `--allowedTools` does not name them. **tried**:
@@ -769,6 +771,76 @@ directory is read. **not found:** whether the one of an added directory is.
 **Not tried:** a conversation with a login. How to try it: put two projects into a group and run `nook lead
 --group <name>`. Ask something about both, and then for a task in one of them. Ask it to approve that task:
 Claude Code has to ask, also after `cd <clone> &&`.
+
+### 1.14 A conversation as a chat
+
+nook shows a conversation with Claude Code as a chat from what its hooks say and from its record. The
+terminal goes on as before.
+
+**tried** with 2.1.358 on 2027-01-02, in a terminal, with an empty `CLAUDE_CONFIG_DIR`, an invented API key,
+and a server on this Mac in place of the model:
+
+#### What the hooks say
+
+- `SessionStart` comes at the start, and again when the conversation is cleared or made shorter, which can be in
+  the middle of a turn. Not while a dialog of the start is open, such as the one about the trust in the folder.
+- `UserPromptSubmit` has the `prompt`. It comes at the enter, also for the prompt in the arguments, and also while
+  the agent works. Then it does not come again when the agent takes the prompt up. Two prompts that wait give two
+  turns, each with its `Stop`.
+- `Stop` comes at the end of a turn, and `Interrupt` after esc. After esc, the last prompt is in the field
+  again if nothing was answered yet.
+- `PermissionRequest` comes while the dialog is shown, for a permission (`tool_name`, `tool_input`,
+  `permission_suggestions`), for a question (`AskUserQuestion`, with
+  `questions: [{question, header, options: [{label, description}], multiSelect}]`), and for a plan
+  (`ExitPlanMode`, with `plan` and `planFilePath`). It has no `tool_use_id`. **The record has the same input with its
+  fields in another order.**
+- Some dialogs have no hook: the trust in a folder, a menu such as `/model`, a request of the sandbox for a host.
+
+#### What the answer of the hook does
+
+The hook and the dialog are open together, and the first answer counts:
+
+| The hook prints | What happens |
+| --- | --- |
+| `{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}` | The dialog closes, and the call runs |
+| the same with `updatedInput` of a question, which has its `answers: {"<question>": "<label>, <label>"}` | The agent gets these answers, also one in own words |
+| the same with `updatedPermissions`, for example `addRules` with `"destination": "session"` | The same command is not asked about again, and nothing is written to a file |
+| `"behavior": "deny"` with a `message` | The agent gets the message and goes on |
+| nothing, or the hook fails or is stopped | The dialog stays and works |
+
+- After an answer in the terminal, the hook goes on while the command runs. What it prints then is dropped
+  without a word. So only the record proves which answer counted.
+- A `permissions.ask` rule, as for a lead, arrives as `PermissionRequest` too, and the yes of the hook counts.
+- nook passes on only `addRules` with `allow`, and always with `"destination": "session"`. It drops a suggestion
+  of another mode (`setMode`) or folder (`addDirectories`).
+
+#### The record
+
+One JSON object in each line of `transcript_path`, see also section 1.6:
+
+- `type: "user"` with a text, and `origin.kind: "human"` if a person wrote it. Lines with `isMeta`,
+  `isSidechain`, or `isCompactSummary` are for the model.
+- `type: "assistant"`, with one block of the answer in each line: `text`, `thinking`, or `tool_use`. A block comes
+  when it is complete, up to 3.2 s after the hook that belongs to it.
+- `type: "user"` with a `tool_result`, `toolUseResult.answers` for a question, and
+  `permissionDecision.decision` (`accept` or `reject`).
+- `type: "call-started"` with `toolUseId`, `name`, and `input`, once a call may run. It can come before the
+  `assistant` line with the same call.
+
+#### A text that is typed for the person
+
+| What is typed, and then an enter after 250 ms | The prompt |
+| --- | --- |
+| one paste with up to 3 rows or about 700 characters | as it is |
+| one paste with 4 rows or about 800 characters | between `<pasted_content id="...">` marks, which tell the model that it may be by somebody else |
+| several pastes at once, each with at most 2 line breaks and 400 characters | as it is, up to 300 rows and 20,000 characters |
+| a text that ends with `\` | no prompt: the enter begins a new row. With a space after it, it is one |
+| a text that begins with `/` or `!` | a command |
+| a text while there is another one in the field | one prompt with both |
+
+Tabs become four spaces, and spaces at the end are gone. `ctrl+u` erases what is before the cursor in its row, and
+then the break before it. `ctrl+k` does the same after the cursor. So a few of both empty the field, wherever the
+cursor is.
 
 ## 2. Codex
 
@@ -1900,8 +1972,8 @@ These points follow from the results above. They are not decisions of those issu
 - Resuming Codex and OpenCode: a real model and a real login, so also their tokens; the
   hooks of Codex and the plugin of OpenCode on Linux; damaged records and two runs at
   once on Linux; OpenCode 1.19.6 in a terminal and on Linux.
-- Claude Code: a stream at a real usage limit; `PermissionRequest`,
-  `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
+- Claude Code: a stream at a real usage limit; `StopFailure` and MCP tools in hooks;
+  `PermissionRequest` of a subagent, and with a login; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside Claude Code. Section 1.8 has the time
   outside.
 - Claude Code as the lead of a project: everything, see section 1.12.

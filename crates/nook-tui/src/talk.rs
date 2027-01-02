@@ -731,7 +731,7 @@ impl App {
                     talk.released_at = None;
                 }
             }
-            What::Message(Response::SessionCaughtUp) => {}
+            What::Message(Response::SessionCaughtUp | Response::SessionSubmitted { .. }) => {}
             What::Message(_) => (talk.phase, talk.lost) = (Phase::Ended, None),
             What::Lost(why) => {
                 let lost = Lost { since: Some(now) };

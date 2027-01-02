@@ -1,23 +1,21 @@
-//! A conversation in the terminal of an agent: with that of a task, beside what it changed so far,
+//! A conversation with an agent, in its terminal or as a chat: with that of a task, beside what it changed so far,
 //! or with the lead of a project or a group.
 
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Hsla, Render,
+    AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Render,
     SharedString, Subscription, Task as Running, WeakEntity, Window, div, prelude::*, px,
 };
 use nook_app_model::action::Do;
-use nook_app_model::ask::Answer;
-use nook_app_model::card::{Card, Mark, Tone};
+use nook_app_model::card::Card;
 use nook_app_model::clean::one_line;
 use nook_app_model::nook_client::ui_settings::{self, KeyAction};
 use nook_app_model::nook_protocol::changes::ChangesSoFar;
-use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::task::Task;
-use nook_app_model::session::{Session, Shown};
-use nook_app_model::status::Status;
+use nook_app_model::talk::{self as model, NoTexts, Phase, Stand, View, Whom};
 use nook_app_model::{LeadKey, TaskKey};
 use nook_words::say;
 
@@ -29,33 +27,24 @@ use super::task::{self, TaskWindow, window_size};
 use crate::keys;
 use crate::nook::{Nook, ask, order, said};
 use crate::settings::in_use;
-use crate::shell::{self, close, close_then, close_view, give_keys, hush, say, warn};
+use crate::shell::{self, close, close_then, close_view, give_keys, hush, warn};
 use crate::told::Told;
-use crate::ui::button::button;
+use crate::ui::button::{button, switch};
 use crate::ui::lines::{Lines, Source as _};
 use crate::ui::sheet::{Dialog, cross, sheet};
 use crate::ui::terminal::{Terminal, TerminalEvent};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::toggle::toggle;
 use crate::ui::words::{medium, mono, words};
+use chat::{Chat, ChatEvent};
 
 mod changes;
+mod chat;
 #[cfg(test)]
 mod tests;
 
-/// Before a lost way is tried again.
-const AGAIN_AFTER: Duration = Duration::from_secs(2);
 /// After an answer, before the changes are asked for again.
 const PAUSE: Duration = Duration::from_millis(500);
-/// Output that is waiting. More holds up the program, and not the app.
-const WAITING: usize = 32;
-
-#[derive(Clone, Debug)]
-enum Whom {
-    Task(TaskKey),
-    Lead(LeadKey),
-}
-
 pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
     begin(Whom::Task(key), window, cx);
 }
@@ -71,87 +60,74 @@ fn begin(whom: Whom, window: &mut Window, cx: &mut App) {
     });
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Phase {
-    /// The program is not there yet. What is typed goes to it as soon as it is.
-    Starting,
-    Open,
-    /// The person ended it, and the daemon has not answered yet.
-    Finishing,
-    Ended,
-}
-
 pub(crate) struct Talk {
     whom: Whom,
-    /// For a lead. It stays when the project or the group is gone.
-    name: String,
-    /// The projects that the program of a lead was told of when it started, once that is known.
-    started_with: Option<Vec<ProjectName>>,
-    phase: Phase,
+    model: Arc<model::Talk>,
+    stand: Stand,
     pub(super) terminal: Entity<Terminal>,
+    chat: Entity<Chat>,
     /// For the keys while they do not go to the program.
     focus: FocusHandle,
-    session: Option<Session>,
-    is_connecting: bool,
-    /// The way to the program is lost, although it goes on.
-    is_lost: bool,
-    /// Why it did not begin.
-    failure: Option<SharedString>,
-    /// Why nobody can go on with it: the project or the group of the lead is gone.
-    gone: Option<SharedString>,
-    early: Vec<u8>,
     changes: Entity<Lines>,
     /// How many files have changed, and the number of what was read last.
     so_far: Option<(u64, u64)>,
     changes_failure: Option<SharedString>,
-    hears: Option<Running<()>>,
-    asks_again: Option<Running<()>>,
-    _subscriptions: [Subscription; 2],
+    _hears: Running<()>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl Talk {
     fn new(whom: Whom, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let terminal = cx.new(Terminal::new);
+        let machine = Arc::clone(Nook::read(cx).machine());
+        let (tell, told) = async_channel::bounded(1);
+        let changed = move || {
+            // If one is waiting already, it stands for this one too.
+            let _ = tell.try_send(());
+        };
+        let talk = Arc::new(model::Talk::open(machine, whom.clone(), NoTexts, changed));
+        let hears = cx.spawn_in(window, async move |talk, cx| {
+            while told.recv().await.is_ok() {
+                let heard = talk.update_in(cx, |talk, window, cx| {
+                    talk.terminal.update(cx, Terminal::refresh);
+                    talk.look(window, cx);
+                });
+                if heard.is_err() {
+                    return;
+                }
+            }
+        });
+        let terminal = cx.new(|cx| Terminal::new(Arc::clone(&talk), cx));
+        let chat = cx.new(|cx| Chat::new(whom.clone(), Arc::clone(&talk), window, cx));
+        if Nook::read(cx).shows_chat() {
+            talk.show(View::Chat);
+        }
         let subscriptions = [
             cx.observe_in(&Nook::of(cx), window, |talk, _, window, cx| {
-                talk.follow_lead(window, cx);
-                cx.notify();
+                talk.look(window, cx);
             }),
             cx.subscribe_in(
                 &terminal,
                 window,
                 |talk, _, event, window, cx| match event {
-                    TerminalEvent::Typed(bytes) => talk.type_in(bytes, window, cx),
-                    TerminalEvent::Resized(size) => match &talk.session {
-                        Some(session) => session.resize(*size),
-                        None => talk.connect(window, cx),
-                    },
+                    TerminalEvent::NoWay => talk.warn_of_no_way(window, cx),
                     TerminalEvent::Leaves => window.focus(&talk.focus, cx),
                 },
             ),
+            cx.subscribe_in(&chat, window, |talk, _, event, window, cx| match event {
+                ChatEvent::Terminal => talk.show(View::Terminal, window, cx),
+            }),
         ];
-        let name = match &whom {
-            Whom::Lead(key) => name_of_lead(key, cx),
-            Whom::Task(_) => String::new(),
-        };
         let talk = Self {
             whom,
-            name,
-            started_with: None,
-            phase: Phase::Starting,
+            stand: talk.stand(),
+            model: talk,
             terminal,
+            chat,
             focus: cx.focus_handle(),
-            session: None,
-            is_connecting: false,
-            is_lost: false,
-            failure: None,
-            gone: None,
-            early: Vec::new(),
             changes: cx.new(|cx| Lines::new(Rc::new(Text::prose("")), cx)),
             so_far: None,
             changes_failure: None,
-            hears: None,
-            asks_again: None,
+            _hears: hears,
             _subscriptions: subscriptions,
         };
         talk.ask_changes(window, cx);
@@ -165,6 +141,11 @@ impl Talk {
         }
     }
 
+    #[cfg(test)]
+    pub(super) fn can_type(&self) -> bool {
+        self.stand.can_type
+    }
+
     /// What is said about the agent of a task, or about a lead.
     fn of_whom<T>(&self, agent: T, lead: T) -> T {
         match self.whom {
@@ -173,197 +154,48 @@ impl Talk {
         }
     }
 
-    /// It ends with its project or its group.
-    fn follow_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Whom::Lead(key) = &self.whom else {
-            return;
-        };
-        let snapshot = Nook::read(cx).snapshot();
-        if let Some(name) = snapshot.name_of_lead(&key.of) {
-            self.name = name;
+    /// Where it stands now.
+    fn look(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let had_keys = self.place_to_type(cx).is_focused(window);
+        let before = std::mem::replace(&mut self.stand, self.model.stand());
+        if let Some(chat) = self.stand.chat.clone() {
+            self.chat.update(cx, |it, cx| it.look(chat, cx));
         }
-        self.gone = { snapshot.lead_is_gone(&key.of, &self.name) }.map(SharedString::from);
-        if self.gone.is_some() && self.phase != Phase::Ended {
-            self.end(window, cx);
-        }
-    }
-
-    /// As soon as the terminal has a size.
-    fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(size) = self.terminal.read(cx).room() else {
-            return;
-        };
-        if self.is_connecting || self.session.is_some() || self.phase == Phase::Ended {
-            return;
-        }
-        self.is_connecting = true;
-        let (whom, starts) = (self.whom.clone(), self.phase == Phase::Starting);
-        let (tell, told) = async_channel::bounded(WAITING);
-        let show = move |shown| {
-            // Nobody listens once the window is closed.
-            let _ = tell.send_blocking(shown);
-        };
-        ask(
-            move |machine| match &whom {
-                Whom::Task(key) => Ok((None, machine.attach(key, size, show)?)),
-                Whom::Lead(key) => {
-                    let started_with = if starts {
-                        Some(machine.start_lead(key)?)
-                    } else {
-                        None
-                    };
-                    Ok((started_with, machine.attach_lead(key, size, show)?))
-                }
-            },
-            move |talk: &mut Self, answer: Answer<(Option<_>, Session)>, window, cx| {
-                talk.is_connecting = false;
-                match answer {
-                    // Its project or its group went away in the meantime.
-                    Ok(_) if talk.gone.is_some() => {}
-                    Ok((started_with, session)) => {
-                        talk.started_with = started_with.or(talk.started_with.take());
-                        talk.listen(session, size, told, window, cx);
-                    }
-                    Err(failure) if talk.phase == Phase::Starting => {
-                        talk.phase = Phase::Ended;
-                        talk.failure = Some(said(&failure).into());
-                    }
-                    Err(failure) => talk.lose(&said(&failure), window, cx),
-                }
-                cx.notify();
-            },
-            window,
-            cx,
-        );
-    }
-
-    fn listen(
-        &mut self,
-        session: Session,
-        size: nook_app_model::nook_protocol::terminal::TerminalSize,
-        told: async_channel::Receiver<Shown>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if let Some(room) = self.terminal.read(cx).room().filter(|room| *room != size) {
-            session.resize(room);
-        }
-        self.session = Some(session);
-        self.hears = Some(cx.spawn_in(window, async move |talk, cx| {
-            while let Ok(first) = told.recv().await {
-                // Everything that is there already is one frame.
-                let all = std::iter::once(first).chain(std::iter::from_fn(|| told.try_recv().ok()));
-                let all: Vec<_> = all.take(WAITING).collect();
-                let heard = talk.update_in(cx, |talk, window, cx| {
-                    for shown in all {
-                        talk.hear(shown, window, cx);
-                    }
-                });
-                if heard.is_err() {
-                    return;
-                }
+        if before.phase != Phase::Ended && self.stand.phase == Phase::Ended {
+            if had_keys {
+                hush(window, cx);
             }
-        }));
-    }
-
-    fn hear(&mut self, shown: Shown, window: &mut Window, cx: &mut Context<Self>) {
-        match shown {
-            Shown::Output(bytes) => {
-                self.terminal
-                    .update(cx, |terminal, cx| terminal.print(&bytes, cx));
-            }
-            Shown::Resized(size) => {
-                let is_back = std::mem::take(&mut self.is_lost);
-                self.terminal.update(cx, |terminal, cx| {
-                    if is_back {
-                        terminal.clear(cx);
-                    }
-                    terminal.set_size(size, cx);
-                });
-                if is_back {
-                    let says = self.of_whom(say!("The agent is back."), say!("The lead is back."));
-                    say(says, window, cx);
-                }
-                if self.phase == Phase::Starting {
-                    self.phase = Phase::Open;
-                }
-                let early = std::mem::take(&mut self.early);
-                if let Some(session) = self.session.as_ref().filter(|_| !early.is_empty()) {
-                    session.type_in(&early);
-                }
-            }
-            Shown::CaughtUp => {}
-            Shown::Ended => self.end(window, cx),
-            Shown::Refused(why) => {
-                if self.phase == Phase::Starting {
-                    self.failure = Some(why.into());
-                }
-                self.end(window, cx);
-            }
-            Shown::Lost(why) => self.lose(&why, window, cx),
+            give_keys(&cx.weak_entity(), self.focus.clone(), window, cx);
+        } else if had_keys && before.view != self.stand.view {
+            give_keys(&cx.weak_entity(), self.place_to_type(cx), window, cx);
         }
         cx.notify();
     }
 
-    pub(super) fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        (self.phase, self.session, self.is_lost) = (Phase::Ended, None, false);
-        if self.terminal.focus_handle(cx).is_focused(window) {
-            hush(window, cx);
+    fn place_to_type(&self, cx: &App) -> FocusHandle {
+        match self.stand.view {
+            View::Terminal => self.terminal.focus_handle(cx),
+            View::Chat => self.chat.focus_handle(cx),
         }
-        give_keys(&cx.weak_entity(), self.focus.clone(), window, cx);
-        cx.notify();
     }
 
-    fn lose(&mut self, why: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if self.phase == Phase::Ended {
-            // A lead also goes away with its group.
-            return;
+    /// As the person wants it, also the next time.
+    fn show(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        Nook::of(cx).update(cx, |nook, _| nook.show_chat(view == View::Chat));
+        self.model.show(view);
+        self.look(window, cx);
+        if self.stand.phase != Phase::Ended {
+            window.focus(&self.place_to_type(cx), cx);
         }
-        self.session = None;
-        if !std::mem::replace(&mut self.is_lost, true) {
-            let says = self.of_whom(
-                say!("No way to the agent: {why}", why),
-                say!("No way to the lead: {why}", why),
+    }
+
+    fn warn_of_no_way(&self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.stand.phase != Phase::Ended {
+            let why = self.of_whom(
+                say!("There is no way to the agent now, so it did not get this."),
+                say!("There is no way to the lead now, so it did not get this."),
             );
-            warn(says, window, cx);
-        }
-        self.asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
-            cx.background_executor().timer(AGAIN_AFTER).await;
-            let _ = talk.update_in(cx, Self::try_again);
-        }));
-    }
-
-    /// Only once the board has its daemon back.
-    fn try_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.phase == Phase::Ended {
-            return;
-        }
-        let is_online = Nook::read(cx).snapshot().link.is_online();
-        let is_task = matches!(self.whom, Whom::Task(_));
-        if is_online && is_task && !self.task(cx).is_some_and(Task::has_open_talk) {
-            return self.end(window, cx);
-        }
-        if is_online {
-            return self.connect(window, cx);
-        }
-        self.asks_again = Some(cx.spawn_in(window, async move |talk, cx| {
-            cx.background_executor().timer(AGAIN_AFTER).await;
-            let _ = talk.update_in(cx, Self::try_again);
-        }));
-    }
-
-    fn type_in(&mut self, bytes: &[u8], window: &mut Window, cx: &mut Context<Self>) {
-        match &self.session {
-            _ if self.phase == Phase::Starting => self.early.extend(bytes),
-            Some(session) => session.type_in(bytes),
-            None if self.phase == Phase::Ended => {}
-            None => {
-                let why = self.of_whom(
-                    say!("There is no way to the agent now, so it did not get this."),
-                    say!("There is no way to the lead now, so it did not get this."),
-                );
-                warn(why, window, cx);
-            }
+            warn(why, window, cx);
         }
     }
 
@@ -372,7 +204,7 @@ impl Talk {
         let Whom::Task(key) = self.whom.clone() else {
             return;
         };
-        if self.phase == Phase::Ended {
+        if self.stand.phase == Phase::Ended {
             return;
         }
         let known = self.so_far.map(|(_, computation)| computation);
@@ -382,7 +214,7 @@ impl Talk {
                 match answer {
                     Ok((computation, changes)) => talk.take_changes(computation, changes, cx),
                     // Before the agent has started, and after its end, there is no answer.
-                    Err(_) if talk.phase != Phase::Open => {}
+                    Err(_) if talk.stand.phase != Phase::Open => {}
                     Err(failure) => talk.changes_failure = Some(said(&failure).into()),
                 }
                 cx.notify();
@@ -418,51 +250,37 @@ impl Talk {
         let Whom::Task(key) = self.whom.clone() else {
             return;
         };
-        if self.phase != Phase::Open {
+        if self.stand.phase != Phase::Open {
             return;
         }
-        self.phase = Phase::Finishing;
-        let task = key.task;
+        let (task, model) = (key.task, Arc::clone(&self.model));
         order(
-            move |machine| machine.finish_conversation(&key),
-            move |talk: &WeakEntity<Self>, answer, window, cx| {
-                let Err(failure) = answer else {
-                    // The window of the conversation shows it.
-                    if talk.upgrade().is_none() {
-                        Told::done(say!(
-                            "The conversation about task {id} ends. Then the gates run.",
-                            id = task
-                        ))
-                        .tell(window, cx);
-                    }
-                    return;
-                };
-                let has_ended = talk.update(cx, |talk, cx| {
-                    let has_ended = talk.phase != Phase::Finishing;
-                    if !has_ended {
-                        talk.phase = Phase::Open;
-                        cx.notify();
-                    }
-                    has_ended
-                });
-                if !has_ended.unwrap_or(false) {
+            move |_| model.finish(),
+            move |view: &WeakEntity<Self>, answer, window, cx| match answer {
+                Err(failure) => {
                     let what = say!("The conversation about task {id} goes on.", id = task);
                     Told::failed(what, &failure).tell(window, cx);
+                }
+                // The window of the conversation shows it.
+                Ok(()) if view.upgrade().is_some() => {}
+                Ok(()) => {
+                    let what = say!(
+                        "The conversation about task {id} ends. Then the gates run.",
+                        id = task
+                    );
+                    Told::done(what).tell(window, cx);
                 }
             },
             window,
             cx,
         );
-        cx.notify();
     }
 
     /// Begins anew with a program that has ended.
     fn start_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        (self.phase, self.failure) = (Phase::Starting, None);
-        self.terminal.update(cx, Terminal::clear);
-        window.focus(&self.terminal.focus_handle(cx), cx);
-        self.connect(window, cx);
-        cx.notify();
+        self.model.start_again();
+        self.look(window, cx);
+        window.focus(&self.place_to_type(cx), cx);
     }
 
     fn is_decided(&self, cx: &App) -> bool {
@@ -484,39 +302,6 @@ impl Talk {
         })
     }
 
-    /// Where the conversation stands. Once it is over, that of the task.
-    fn status(&self, task: &Task, cx: &App) -> Status {
-        let ends = matches!(self.phase, Phase::Finishing | Phase::Ended) && task.is_talking();
-        if !ends && self.phase != Phase::Open {
-            return Status::of(task, None, 0, Nook::read(cx).now());
-        }
-        let (mark, tone, name, more) = if ends {
-            let more = say!("Its changes are committed, and then the gates run").to_owned();
-            (Mark::Turns, Tone::Talks, say!("The session ends"), more)
-        } else if self.is_decided(cx) {
-            (
-                Mark::Good,
-                Tone::Done,
-                say!("Decided"),
-                self.files_changed().unwrap_or_default(),
-            )
-        } else {
-            (
-                Mark::Asks,
-                Tone::Waits,
-                say!("Undecided"),
-                self.files_changed().unwrap_or_default(),
-            )
-        };
-        Status {
-            mark,
-            tone,
-            name: name.to_owned(),
-            more,
-            next: say!("Next: the gates").to_owned(),
-        }
-    }
-
     /// `None` if the person gave its key to nothing.
     fn how_to_type(&self, cx: &App) -> Option<String> {
         let keys = in_use(cx).keys().on(match self.whom {
@@ -527,25 +312,36 @@ impl Talk {
         key.map(|key| say!("{key} to type", key))
     }
 
+    fn card(&self, window: &Window, cx: &mut Context<Self>) -> Div {
+        match self.stand.view {
+            View::Terminal => self.terminal_card(window, cx),
+            View::Chat => self.chat_card(cx),
+        }
+    }
+
+    fn chat_card(&self, cx: &App) -> Div {
+        let title = self.stand.says.unwrap_or(say!("Chat"));
+        pane(title, None, cx)
+            .child(div().flex_1().min_h_0().child(self.chat.clone()))
+            .children(self.why(cx))
+    }
+
+    fn why(&self, cx: &App) -> Option<Div> {
+        let why = self.stand.why.clone()?;
+        let why = words(why, 13.5, cx.theme().body);
+        Some(div().px(px(16.)).pb(px(14.)).child(why))
+    }
+
     fn terminal_card(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let is_typing = self.terminal.focus_handle(cx).is_focused(window);
-        let title = match self.phase {
-            _ if self.is_lost => self.of_whom(
-                say!("No way to the agent, trying again"),
-                say!("No way to the lead, trying again"),
-            ),
-            Phase::Starting => self.of_whom(
-                say!("The agent has not started"),
-                say!("The lead has not started"),
-            ),
-            Phase::Open | Phase::Finishing => self.of_whom(
+        let title = self.stand.says.unwrap_or_else(|| {
+            self.of_whom(
                 say!("The terminal of the agent"),
                 say!("The terminal of the lead"),
-            ),
-            Phase::Ended => say!("The conversation has ended"),
-        };
-        let hint = match self.phase {
+            )
+        });
+        let hint = match self.stand.phase {
             Phase::Ended => None,
             _ if is_typing => Some(say!("ctrl+g stops typing").to_owned()),
             _ => self.how_to_type(cx),
@@ -570,31 +366,12 @@ impl Talk {
                 .pb(px(12.))
                 .child(self.terminal.clone()),
         )
-        .children(
-            self.why_it_ended(cx)
-                .map(|(why, color)| div().px(px(16.)).pb(px(14.)).child(words(why, 13.5, color))),
-        )
-    }
-
-    fn why_it_ended(&self, cx: &App) -> Option<(SharedString, Hsla)> {
-        let theme = cx.theme();
-        let gone = self.gone.clone().map(|why| (why, theme.body));
-        gone.or_else(|| Some((self.failure.clone()?, theme.red)))
-    }
-
-    /// What the program of the lead does not know yet.
-    fn lead_is_behind(&self, cx: &App) -> Option<String> {
-        let Whom::Lead(key) = &self.whom else {
-            return None;
-        };
-        let started_with = { self.started_with.as_ref() }.filter(|_| self.phase != Phase::Ended)?;
-        let snapshot = Nook::read(cx).snapshot();
-        snapshot.lead_is_behind(&key.of, started_with)
+        .children(self.why(cx))
     }
 
     fn changes_card(&self, cx: &App) -> Div {
         let theme = cx.theme().clone();
-        let name = if self.phase == Phase::Ended {
+        let name = if self.stand.phase == Phase::Ended {
             say!("Changes")
         } else {
             say!("Changes so far")
@@ -639,9 +416,10 @@ impl Talk {
             );
             return vec![div().p(px(40.)).child(gone).into_any_element()];
         };
-        let status = self.status(&task, cx);
-        let is_open = self.phase == Phase::Open;
-        let is_decided = self.is_decided(cx);
+        let (phase, is_decided) = (self.stand.phase, self.is_decided(cx));
+        let more = self.files_changed().unwrap_or_default();
+        let status = model::status(&task, phase, is_decided, more, Nook::read(cx).now());
+        let is_open = phase == Phase::Open;
         let decide = is_open.then(|| {
             let (key, task) = (key.clone(), task.clone());
             toggle(
@@ -679,10 +457,7 @@ impl Talk {
                 .min_h_0()
                 .gap(px(18.))
                 .px(px(24.))
-                .child(
-                    self.terminal_card(window, cx)
-                        .flex_basis(gpui::relative(0.56)),
-                )
+                .child(self.card(window, cx).flex_basis(gpui::relative(0.56)))
                 .child(self.changes_card(cx).flex_basis(gpui::relative(0.44)))
                 .into_any_element(),
             div()
@@ -701,16 +476,18 @@ impl Talk {
     }
 
     fn scroll_by(&self, rows: isize, cx: &mut Context<Self>) {
-        self.terminal
-            .update(cx, |terminal, cx| terminal.scroll_by(rows, cx));
+        if self.stand.view == View::Chat {
+            self.chat.read(cx).scroll_by(rows);
+            cx.notify();
+        } else {
+            self.terminal
+                .update(cx, |terminal, cx| terminal.scroll_by(rows, cx));
+        }
     }
 
     fn can_clear(&self) -> Option<LeadKey> {
         match &self.whom {
-            Whom::Lead(of) => {
-                let has_begun = !self.is_connecting && self.phase != Phase::Starting;
-                (has_begun && self.gone.is_none()).then(|| of.clone())
-            }
+            Whom::Lead(of) => self.stand.can_clear.then(|| of.clone()),
             Whom::Task(_) => None,
         }
     }
@@ -723,8 +500,8 @@ impl Talk {
                     Clear::ask(of.clone(), talk, window, cx);
                 }))
         });
-        let can_start = self.phase == Phase::Ended && self.gone.is_none();
-        let behind = self.lead_is_behind(cx).map(|says| {
+        let can_start = self.stand.can_start_again;
+        let behind = self.stand.behind.clone().map(|says| {
             let says = words(says, 13., cx.theme().body);
             div().flex_none().px(px(24.)).pb(px(12.)).child(says)
         });
@@ -733,7 +510,7 @@ impl Talk {
                 .main(true)
                 .on_click(cx.listener(|talk, _, window, cx| talk.start_again(window, cx)))
         });
-        let card = self.terminal_card(window, cx).flex_1();
+        let card = self.card(window, cx).flex_1();
         let card = div().flex().flex_1().min_h_0().px(px(24.)).child(card);
         let buttons = div()
             .flex()
@@ -748,11 +525,6 @@ impl Talk {
         let all = behind.into_iter().chain([card, buttons]);
         all.map(IntoElement::into_any_element).collect()
     }
-}
-
-fn name_of_lead(key: &LeadKey, cx: &App) -> String {
-    let name = Nook::read(cx).snapshot().name_of_lead(&key.of);
-    name.unwrap_or_else(|| key.of.as_str().to_owned())
 }
 
 fn pane(title: impl Into<SharedString>, right: Option<AnyElement>, cx: &App) -> Div {
@@ -783,9 +555,9 @@ fn pane(title: impl Into<SharedString>, right: Option<AnyElement>, cx: &App) -> 
 }
 
 impl Focusable for Talk {
-    /// The keys go to the program at once.
+    /// The person can write at once.
     fn focus_handle(&self, cx: &App) -> FocusHandle {
-        self.terminal.focus_handle(cx)
+        self.place_to_type(cx)
     }
 }
 
@@ -805,12 +577,26 @@ impl Render for Talk {
                     about,
                 )
             }
-            Whom::Lead(_) => (say!("Lead of {name}", name = self.name), None),
+            Whom::Lead(_) => (say!("Lead of {name}", name = self.stand.name), None),
         };
         let content = match self.whom.clone() {
             Whom::Task(key) => self.with_task(&key, window, cx),
             Whom::Lead(_) => self.with_lead(window, cx),
         };
+        let views = self.stand.has_chat.then(|| {
+            let talk = cx.weak_entity();
+            let at = usize::from(self.stand.view == View::Chat);
+            switch(
+                "view",
+                [say!("Terminal"), say!("Chat")],
+                at,
+                move |at, window, cx| {
+                    let view = if at == 0 { View::Terminal } else { View::Chat };
+                    // Without the conversation, there is nothing to show.
+                    let _ = talk.update(cx, |talk, cx| talk.show(view, window, cx));
+                },
+            )
+        });
         let (width, height) = window_size(window);
         sheet(cx)
             .id("talk")
@@ -822,17 +608,17 @@ impl Render for Talk {
             .w(width)
             .h(height)
             .on_action(cx.listener(|talk, _: &keys::Confirm, window, cx| {
-                if talk.phase == Phase::Ended {
+                if talk.stand.phase == Phase::Ended {
                     // Nobody types anymore, so its key can be that of something else.
                     return cx.propagate();
                 }
-                window.focus(&talk.terminal.focus_handle(cx), cx);
+                window.focus(&talk.place_to_type(cx), cx);
                 cx.notify();
             }))
             .on_action(cx.listener(|talk, _: &keys::Decided, _, cx| {
                 let task = talk.task(cx).cloned();
                 if let (Whom::Task(key), Some(task)) = (&talk.whom, task)
-                    && talk.phase == Phase::Open
+                    && talk.stand.phase == Phase::Open
                 {
                     let is_decided = !talk.is_decided(cx);
                     Nook::of(cx).update(cx, |nook, cx| nook.decide(key, &task, is_decided, cx));
@@ -855,7 +641,7 @@ impl Render for Talk {
                 // something else.
                 let ends_it = matches!(act.0, Do::Stop | Do::Drop | Do::ClosePullRequest);
                 match &talk.whom {
-                    Whom::Task(key) if ends_it || talk.phase == Phase::Ended => {
+                    Whom::Task(key) if ends_it || talk.stand.phase == Phase::Ended => {
                         decide::start(key, act.0, None, window, cx);
                     }
                     _ => cx.propagate(),
@@ -883,6 +669,7 @@ impl Render for Talk {
                     .child(words(title, 16., theme.ink).truncate())
                     .children(about.map(|about| mono(about, 11.5, theme.muted).flex_none()))
                     .child(div().flex_1())
+                    .children(views)
                     .child(cross(cx)),
             )
             .children(content)
@@ -907,7 +694,7 @@ impl Sends for Clear {
 
 impl Clear {
     fn ask(of: LeadKey, talk: &Talk, window: &mut Window, cx: &mut Context<Talk>) {
-        let (name, talk) = (talk.name.clone(), cx.weak_entity());
+        let (name, talk) = (talk.stand.name.clone(), cx.weak_entity());
         let view = cx.new(|cx| Self {
             of,
             name,

@@ -22,8 +22,6 @@ anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 unicode-segmentation = "1"
-base64 = "0.22"
-vt100 = "0.18"
 raw-window-handle = "0.6"
 # For the menu bar and the number in the Dock, which GPUI does not have. The versions are those of GPUI.
 objc2 = "0.6"

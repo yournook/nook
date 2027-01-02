@@ -12,6 +12,7 @@ use std::time::Duration;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
+use nook_app_model::nook_protocol::chat::TextOutcome;
 use nook_app_model::nook_protocol::decision::event::Verdict;
 use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
@@ -87,6 +88,11 @@ pub struct State {
     followers: Vec<(ProjectName, UnixStream)>,
     /// Those who follow which projects and groups there are.
     watchers: Vec<UnixStream>,
+    /// The conversations that are open.
+    agents: Vec<UnixStream>,
+    /// What a conversation is as a chat. Without it, there are only terminals.
+    pub chat: Vec<Response>,
+    chats: Vec<UnixStream>,
 }
 
 #[derive(Clone)]
@@ -200,6 +206,9 @@ impl Fake {
             decided: HashMap::new(),
             followers: Vec::new(),
             watchers: Vec::new(),
+            agents: Vec::new(),
+            chat: Vec::new(),
+            chats: Vec::new(),
         })))
     }
 
@@ -256,6 +265,20 @@ impl Fake {
         let news = self.projects();
         for watcher in &mut self.state().watchers {
             send(watcher, &news);
+        }
+    }
+
+    /// Tells everybody who has the chat open.
+    pub fn say(&self, news: &Response) {
+        for chat in &mut self.state().chats {
+            send(chat, news);
+        }
+    }
+
+    /// All agents that somebody talks to end.
+    pub fn end_agents(&self) {
+        for mut agent in std::mem::take(&mut self.state().agents) {
+            send(&mut agent, &Response::SessionEnded);
         }
     }
 
@@ -429,7 +452,13 @@ impl Fake {
                     projects: group.map_or_else(Vec::new, |group| group.projects.clone()),
                 }
             }
-            Request::AttachLead { size, .. } => Response::SessionResized(size),
+            Request::Attach { size, .. } | Request::AttachLead { size, .. } => {
+                Response::SessionResized(size)
+            }
+            Request::SayToAgent { text, .. } => self.about_task(&format!("say {text}"), |_| {
+                let outcome = TextOutcome::Taken;
+                Response::AgentTold { outcome }
+            }),
             Request::ClearLead { of } => {
                 let of = serde_json::to_string(&of).unwrap();
                 self.state().asked.push(format!("clear lead {of}"));
@@ -480,13 +509,36 @@ impl Fake {
                 let watcher = stream.try_clone().unwrap();
                 self.state().watchers.push(watcher);
                 send(&mut stream, &self.projects());
+            } else if matches!(request, Request::FollowChat { .. }) {
+                let chat = self.state().chat.clone();
+                for news in &chat {
+                    send(&mut stream, news);
+                }
+                let follower = stream.try_clone().unwrap();
+                self.state().chats.push(follower);
             } else if !matches!(request, Request::WatchUsage) {
+                if let Request::Attach { place, .. } | Request::AttachLead { place, .. } = &request
+                {
+                    let found = Response::SessionFound {
+                        place: place.clone().unwrap_or_default(),
+                        has_chat: !self.state().chat.is_empty(),
+                    };
+                    send(&mut stream, &found);
+                }
                 let Some(answer) = self.answer(request) else {
                     return;
                 };
                 send(&mut stream, &answer);
+                if matches!(answer, Response::SessionResized(_)) {
+                    send(&mut stream, &Response::SessionCaughtUp);
+                    let agent = stream.try_clone().unwrap();
+                    self.state().agents.push(agent);
+                }
             }
         }
+        // An agent is still known, so this is not closed yet. macOS refuses to end both directions
+        // once the other side has ended its own.
+        let _ = stream.shutdown(Shutdown::Write);
     }
 }
 

@@ -41,6 +41,7 @@ impl Patience {
             | Request::FinishSession { .. }
             | Request::Attach { .. }
             | Request::AttachLead { .. }
+            | Request::FollowChat { .. }
             | Request::Subscribe { .. }
             | Request::Unsubscribe { .. }
             | Request::WatchUsage
@@ -91,6 +92,9 @@ impl Patience {
             | Request::Ping
             | Request::ShowChanges { .. }
             | Request::Interrupt { .. }
+            | Request::AnswerAgent { .. }
+            | Request::SayToAgent { .. }
+            | Request::BreakOffAgent { .. }
             | Request::ListTasks { .. }
             | Request::ShowTask { .. }
             | Request::ReadText { .. }

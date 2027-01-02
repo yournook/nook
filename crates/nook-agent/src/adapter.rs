@@ -4,6 +4,7 @@ use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 
+use crate::chat::Chat;
 use crate::{Hook, ReachedLimit, Report, Sandbox};
 
 /// What nook does for one kind of agent and not for another.
@@ -40,6 +41,13 @@ pub trait Adapter: Debug + Sync {
     /// `None` if the agent cannot ask Nook before each operation. If it can, [`Adapter::start`]
     /// makes it run `nook hook` with its [`Adapter::name`].
     fn hook(&self) -> Option<Hook> {
+        None
+    }
+
+    /// `None` if nook can show a conversation with the agent only in its terminal. If not,
+    /// [`Adapter::start`] and [`Adapter::lead`] make it run `nook hook` for that too, but only in a
+    /// conversation: nobody is there to answer otherwise.
+    fn chat(&self) -> Option<Chat> {
         None
     }
 
@@ -106,6 +114,8 @@ pub struct StartContext<'a> {
     /// The absolute path of the program, for [`Adapter::hook`].
     pub nook: &'a Path,
     pub conversation: Conversation<'a>,
+    /// Whether a person talks with it.
+    pub talks: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -115,6 +125,8 @@ pub struct LeadContext<'a> {
     pub dir: &'a Path,
     /// As in [`StartContext::files`].
     pub files: &'a Path,
+    /// As in [`StartContext::nook`], for [`Adapter::chat`].
+    pub nook: &'a Path,
     pub conversation: Conversation<'a>,
     /// The other directories that it works in, if it has to be told.
     pub also: &'a [String],

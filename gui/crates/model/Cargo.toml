@@ -14,8 +14,11 @@ nook-words.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }
 unicode-segmentation = "1"
+unicode-width = "0.2"
 vt100 = "0.18"
+base64 = "0.22"
 
 [dev-dependencies]
 nook-protocol = { workspace = true, features = ["samples"] }

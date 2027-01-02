@@ -1,7 +1,8 @@
 //! The process group is recorded before the program is let go. So a daemon that is killed at any
 //! point leaves what the next one needs to stop it, see [`crate::run::recovery::lead`].
 
-use std::path::Path;
+use std::fs::File;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,9 +23,11 @@ use crate::repository::project::group::GroupKey;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::account::{InUse, Wanted};
 use crate::run::lead::{self, Alone, Program, Record, Seat};
+use crate::run::operation::{Hooks, Listening, new_secret};
 use crate::run::recovery;
 use crate::run::recovery::event::Leader;
 use crate::run::step::TERM;
+use crate::run::talk::Talk;
 use crate::run::terminal::{self, Attachment, Host, Screen, Terminal, TerminalSize};
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
@@ -47,6 +50,7 @@ struct Running<'h> {
     resumed: Option<Conversation>,
     /// Nobody can remove the account until this is dropped.
     _account: Option<InUse>,
+    _listening: Listening<'h>,
 }
 
 impl Scheduler {
@@ -70,9 +74,13 @@ impl Scheduler {
     }
 
     pub async fn attach_lead(&self, of: LeadOf, size: TerminalSize) -> Result<Attachment, Error> {
-        let program = self.seat_of(&of).await?.program();
-        let attached = program.and_then(|program| program.attach(size));
-        attached.ok_or_else(|| Error::other("this lead does not run; `nook lead` starts it"))
+        Ok(self.terminal_of_lead(&of).await?.attach(size))
+    }
+
+    pub(super) async fn terminal_of_lead(&self, of: &LeadOf) -> Result<Terminal, Error> {
+        let program = self.seat_of(of).await?.program();
+        let runs = program.and_then(|program| program.conversation());
+        runs.ok_or_else(|| Error::other("this lead does not run; `nook lead` starts it"))
     }
 
     /// Ends the conversation for good, and its program, whatever it does. Returns whether there was
@@ -156,7 +164,7 @@ impl Scheduler {
     }
 
     async fn start_program<'h>(
-        &self,
+        &'h self,
         of: &LeadOf,
         seat: &Seat,
         (host, terminal): (&'h mut Host, Terminal),
@@ -167,7 +175,7 @@ impl Scheduler {
         let plan = plan.await?;
         let account = self.account_of(&plan).await?;
         let logs = self.0.nook.lead(of);
-        let start = plan.start(&logs)?;
+        let start = plan.start(&logs, self.hooks())?;
         let Plan {
             dir,
             file,
@@ -188,18 +196,14 @@ impl Scheduler {
             session: start.session,
             process: None,
         };
-        let files = start.files;
-        let (of_logs, of_group) = (logs.clone(), dir.clone());
-        let created = self.blocking(move |_| {
-            if let Some(text) = file {
-                lead::group::tell(&of_group, &text)?;
-            }
-            task_log::write_agent_files(&of_logs, &files)?;
-            task_log::create(&of_logs, "agent")
-        });
-        let ([log, _], trimmer) = created.await?;
+        let of_group = file.map(|text| (dir.clone(), text));
+        let ([log, _], trimmer) = self.make_files(&logs, start.files, of_group).await?;
         let supervisor = &self.0.supervisor;
-        let command = command_of(&agent, start.args, &environment, of, &dir);
+
+        let mut command = command_of(&agent, start.args, &environment, of, &dir);
+        host.talk
+            .begin(agent.kind.and_then(|kind| kind.chat()), &environment);
+        let listening = hear(self.hooks(), &mut command, host.talk.clone())?;
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
         let (pts, screen) = host.open(&logs, log)?;
@@ -239,6 +243,7 @@ impl Scheduler {
                     record,
                     resumed: conversation,
                     _account: account,
+                    _listening: listening,
                 });
             }
             Ok(Launched::Ended { program }) => {
@@ -263,6 +268,23 @@ impl Scheduler {
         }
         let _ = self.write_lead(of, &record).await;
         Err(error)
+    }
+
+    async fn make_files(
+        &self,
+        logs: &Path,
+        files: Vec<(String, String)>,
+        of_group: Option<(PathBuf, String)>,
+    ) -> Result<([File; 2], Trimmer), Error> {
+        let logs = logs.to_owned();
+        let created = self.blocking(move |_| {
+            if let Some((dir, text)) = of_group {
+                lead::group::tell(&dir, &text)?;
+            }
+            task_log::write_agent_files(&logs, &files)?;
+            task_log::create(&logs, "agent")
+        });
+        created.await
     }
 
     async fn account_of(&self, plan: &Plan) -> Result<Option<InUse>, Error> {
@@ -297,6 +319,7 @@ impl Scheduler {
             mut record,
             resumed,
             _account,
+            _listening,
         } = running;
         let supervisor = &self.0.supervisor;
         let pgid = process.pgid;
@@ -381,6 +404,14 @@ fn says_it_is_lost(conversation: &Conversation, logs: &Path) -> bool {
     let printed = read_end(&task_log::agent_stdout(logs), PRINTED_LIMIT);
     let said = resume.zip(printed.ok());
     said.is_some_and(|(resume, (printed, _))| (resume.is_lost)(&conversation.session, &printed))
+}
+
+/// The lead that `command` starts tells of the conversation with a secret of its own.
+fn hear<'h>(hooks: &'h Hooks, command: &mut Command, talk: Talk) -> Result<Listening<'h>, Error> {
+    let secret = new_secret()
+        .map_err(|error| Error::failed("could not make a secret for the lead", error))?;
+    command.envs(hooks.variables(&secret));
+    Ok(hooks.listen(secret, talk))
 }
 
 fn command_of(

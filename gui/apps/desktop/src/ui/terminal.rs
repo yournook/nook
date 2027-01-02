@@ -1,42 +1,36 @@
-//! The terminal of a program that runs somewhere else. It draws what the program printed, and says
-//! what the program should get for the keys, the input method, a paste, and the mouse.
+//! The terminal of a program that runs somewhere else. It draws what the program printed, and hands
+//! over the keys, what the input method wrote, a paste, and the mouse.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroU16;
 use std::ops::Range;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementInputHandler, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, FontWeight, Hsla, KeyBinding, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, ScrollEvent, ShapedLine,
-    SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
-    fill, outline, point, prelude::*, px, size,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Rgba, ScrollEvent,
+    ShapedLine, SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window,
+    canvas, div, fill, outline, point, prelude::*, px, rgb, size,
 };
 use nook_app_model::nook_client::ui_settings::Setting;
 use nook_app_model::nook_protocol::terminal::TerminalSize;
-use nook_app_model::nook_protocol::text::plain;
+use nook_app_model::talk::{Direct, Picture, Talk};
+use nook_app_model::terminal::keys::{self, Button, Mouse};
+use nook_app_model::terminal::{Colors, Cursor, Place, Rgb, Row, Viewed, columns_of};
 use nook_words::say;
-use vt100::{Callbacks, MouseProtocolMode, Parser, Screen};
 
-use super::buffer::{from_utf16, word_at};
+use super::buffer::from_utf16;
 use super::field::{Copy, Paste, SelectAll};
 use super::fonts;
 use super::theme::{ActiveTheme as _, Theme};
 use crate::settings::is_on;
 
-pub mod encode;
-mod palette;
-
-use encode::Mouse;
-use palette::{color, readable};
-
 pub const CONTEXT: &str = "Terminal";
 const SIZE: Pixels = px(12.5);
 /// As high as a character of the font, so that the lines of a box meet.
 const ROW: Pixels = px(16.5);
-const SCROLLBACK: usize = 5000;
 /// What the program writes to the clipboard this soon after the button of the mouse was released in
 /// its screen is what the person has selected there.
 const COPIES_WITHIN: Duration = Duration::from_secs(1);
@@ -50,47 +44,99 @@ pub fn bindings() -> Vec<KeyBinding> {
     ]
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TerminalEvent {
-    /// The program should get this.
-    Typed(Vec<u8>),
-    /// There is room for this many characters now.
-    Resized(TerminalSize),
     /// `ctrl+g`, the only key that is not for the program.
     Leaves,
+    /// The program did not get what the person typed.
+    NoWay,
 }
 
-/// What the parser does not keep itself.
+/// The program, as the terminal needs it.
+pub trait Program: 'static {
+    fn set_room(&self, room: TerminalSize);
+    /// As [`Talk::picture`].
+    fn picture(
+        &self,
+        viewed: &mut Viewed,
+        from: Option<usize>,
+        count: usize,
+        colors: &Colors,
+    ) -> Option<Picture>;
+    /// As [`Talk::type_in`].
+    fn type_in(&self, typed: Direct<'_>) -> Option<bool>;
+    fn take_copied(&self) -> Option<String>;
+    fn word_at(&self, at: Place) -> (Place, Place);
+    fn text(&self, from: Place, to: Place) -> String;
+}
+
+impl Program for Arc<Talk> {
+    fn set_room(&self, room: TerminalSize) {
+        Talk::set_room(self, room);
+    }
+
+    fn picture(
+        &self,
+        viewed: &mut Viewed,
+        from: Option<usize>,
+        count: usize,
+        colors: &Colors,
+    ) -> Option<Picture> {
+        Talk::picture(self, viewed, from, count, colors)
+    }
+
+    fn type_in(&self, typed: Direct<'_>) -> Option<bool> {
+        Talk::type_in(self, typed)
+    }
+
+    fn take_copied(&self) -> Option<String> {
+        Talk::take_copied(self)
+    }
+
+    fn word_at(&self, at: Place) -> (Place, Place) {
+        Talk::word_at(self, at)
+    }
+
+    fn text(&self, from: Place, to: Place) -> String {
+        Talk::text(self, from, to)
+    }
+}
+
+/// What was there when it was drawn last.
 #[derive(Default)]
-struct Heard {
-    copied: Option<String>,
-    /// How many rows are gone from the top of what can be scrolled to.
-    gone: usize,
+struct Shown {
+    viewed: Viewed,
+    rows: BTreeMap<usize, Row>,
+    /// All rows that can be scrolled to.
+    all: Range<usize>,
+    /// The first one that is visible.
+    first: usize,
+    /// The first one of the screen of the program.
+    top: usize,
+    /// Those of the program.
+    columns: u16,
+    cursor: Option<Cursor>,
+    takes_mouse: bool,
 }
 
-impl Callbacks for Heard {
-    /// Keeps the first text. `targets` can name only another buffer than the clipboard. A request to
-    /// read the clipboard gets no answer.
-    fn copy_to_clipboard(&mut self, _: &mut Screen, targets: &[u8], data: &[u8]) {
-        if self.copied.is_none()
-            && (targets.is_empty() || targets.contains(&b'c'))
-            && let Ok(bytes) = STANDARD.decode(data)
-        {
-            self.copied = String::from_utf8(bytes).ok();
-        }
+impl Shown {
+    fn take(&mut self, picture: Picture, count: usize) {
+        let first = picture.first;
+        let visible = first..(first + count).min(picture.rows.end);
+        self.rows.retain(|row, _| visible.contains(row));
+        self.rows.extend(picture.news);
+        self.all = picture.rows;
+        self.first = first;
+        self.top = self.all.end - usize::from(picture.size.rows.get());
+        self.columns = picture.size.cols.get();
+        self.cursor = picture.cursor;
+        self.takes_mouse = picture.takes_wheel;
     }
 
-    fn on_scroll(&mut self, _: vt100::capture::RowContents<'_>, is_alternate: bool) {
-        self.gone += usize::from(!is_alternate);
+    /// The first row that is visible while it is not scrolled back.
+    fn last(&self, count: usize) -> usize {
+        self.all.end.saturating_sub(count).max(self.all.start)
     }
-}
-
-/// A place between two cells. The row is counted from the first one that the program printed, so it
-/// stays the same while more is printed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Place {
-    row: usize,
-    column: u16,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -100,23 +146,19 @@ struct Selection {
 }
 
 impl Selection {
-    /// The columns of the row that are selected.
-    fn of(&self, row: usize) -> Range<u16> {
-        let (start, end) = (self.anchor.min(self.head), self.anchor.max(self.head));
-        if !(start.row..=end.row).contains(&row) {
-            return 0..0;
-        }
-        let from = if row == start.row { start.column } else { 0 };
-        let to = if row == end.row { end.column } else { u16::MAX };
-        from..to
+    fn ends(&self) -> (Place, Place) {
+        (self.anchor.min(self.head), self.anchor.max(self.head))
     }
 }
 
 pub struct Terminal {
-    parser: Parser<Heard>,
+    program: Box<dyn Program>,
+    shown: Shown,
+    /// The first visible row while the person looks at what was before.
+    from: Option<usize>,
     focus: FocusHandle,
     /// How much room there is, which is not always what the program has.
-    room: Option<TerminalSize>,
+    room: TerminalSize,
     /// What the input method has not finished.
     composed: String,
     selection: Option<Selection>,
@@ -130,18 +172,15 @@ pub struct Terminal {
 
 impl EventEmitter<TerminalEvent> for Terminal {}
 
-fn empty() -> Parser<Heard> {
-    let TerminalSize { rows, cols } = TerminalSize::DEFAULT;
-    Parser::new_with_callbacks(rows, cols, SCROLLBACK, Heard::default())
-}
-
 impl Terminal {
     #[must_use]
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(program: impl Program, cx: &mut Context<Self>) -> Self {
         Self {
-            parser: empty(),
+            program: Box::new(program),
+            shown: Shown::default(),
+            from: None,
             focus: cx.focus_handle(),
-            room: None,
+            room: TerminalSize::DEFAULT,
             composed: String::new(),
             selection: None,
             is_dragging: false,
@@ -152,51 +191,43 @@ impl Terminal {
         }
     }
 
-    /// `None` before it was drawn.
-    #[must_use]
-    pub fn room(&self) -> Option<TerminalSize> {
-        self.room
-    }
-
-    pub fn print(&mut self, bytes: &[u8], cx: &mut Context<Self>) {
-        self.parser.process(bytes);
-        let copied = self.parser.callbacks_mut().copied.take();
-        let may_copy = self
-            .released_at
-            .is_some_and(|at| at.elapsed() < COPIES_WITHIN);
-        if let Some(text) = copied.filter(|_| may_copy && is_on(Setting::Copy, cx)) {
+    /// The program has printed something.
+    pub fn refresh(&mut self, cx: &mut Context<Self>) {
+        let is_his = { self.released_at }.is_some_and(|at| at.elapsed() < COPIES_WITHIN);
+        let copied = self.program.take_copied();
+        if let Some(text) = copied.filter(|_| is_his && is_on(Setting::Copy, cx)) {
             self.released_at = None;
-            cx.write_to_clipboard(ClipboardItem::new_string(plain(&text)));
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
         cx.notify();
     }
 
-    /// The program draws for this size now.
-    pub fn set_size(&mut self, size: TerminalSize, cx: &mut Context<Self>) {
-        self.parser.set_size(size.rows, size.cols);
-        cx.notify();
-    }
-
-    /// All that the program printed comes again.
-    pub fn clear(&mut self, cx: &mut Context<Self>) {
-        self.parser = empty();
-        self.selection = None;
-        cx.notify();
+    fn count(&self) -> usize {
+        usize::from(self.room.rows.get())
     }
 
     /// Back in what was printed, or forth.
     pub fn scroll_by(&mut self, rows: isize, cx: &mut Context<Self>) {
-        let screen = self.parser.screen_mut();
-        // The screen stops at the first row that it has.
-        screen.set_scrollback(screen.scrollback().saturating_add_signed(rows));
+        let first = self
+            .shown
+            .first
+            .saturating_add_signed(rows.saturating_neg());
+        let first = first.max(self.shown.all.start);
+        self.from = Some(first).filter(|first| *first < self.shown.last(self.count()));
         cx.notify();
     }
 
-    fn send(&mut self, bytes: Vec<u8>, cx: &mut Context<Self>) {
-        self.parser.screen_mut().set_scrollback(0);
-        self.selection = None;
-        cx.emit(TerminalEvent::Typed(bytes));
+    /// Returns whether the program has a use for it.
+    fn send(&mut self, typed: Direct<'_>, cx: &mut Context<Self>) -> bool {
+        let Some(is_sent) = self.program.type_in(typed) else {
+            return false;
+        };
+        if !is_sent {
+            cx.emit(TerminalEvent::NoWay);
+        }
+        (self.from, self.selection) = (None, None);
         cx.notify();
+        true
     }
 
     fn key_down(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -206,9 +237,10 @@ impl Terminal {
         }
         if keystroke.key == "g" && keystroke.modifiers == gpui::Modifiers::control() {
             cx.emit(TerminalEvent::Leaves);
-        } else if let Some(bytes) = encode::key(keystroke, self.parser.screen()) {
-            self.send(bytes, cx);
-        } else {
+        } else if !self.send(
+            Direct::Key(&keystroke.key, modifiers_of(keystroke.modifiers)),
+            cx,
+        ) {
             return;
         }
         cx.stop_propagation();
@@ -217,15 +249,8 @@ impl Terminal {
     fn paste(&mut self, _: &Paste, _: &mut Window, cx: &mut Context<Self>) {
         let text = cx.read_from_clipboard().and_then(|item| item.text());
         if let Some(text) = text.filter(|text| !text.is_empty()) {
-            let bytes = encode::paste(&text, self.parser.screen());
-            self.send(bytes, cx);
+            self.send(Direct::Paste(&text), cx);
         }
-    }
-
-    /// The first row that is visible.
-    fn top(&self) -> usize {
-        let screen = self.parser.screen();
-        self.parser.callbacks().gone + screen.scrollback_len() - screen.scrollback()
     }
 
     #[expect(
@@ -233,19 +258,13 @@ impl Terminal {
         clippy::cast_sign_loss,
         reason = "a float is saturated when it becomes an integer"
     )]
-    fn cell_at(&self, at: Point<Pixels>, part: f32) -> (u16, u16) {
-        let (rows, columns) = self.parser.screen().size();
+    fn place_at(&self, at: Point<Pixels>, part: f32) -> Place {
         let at = at - self.origin;
         let column = (at.x / self.cell + part).max(0.) as u16;
-        let row = (at.y / ROW).max(0.) as u16;
-        (column.min(columns.get()), row.min(rows.get() - 1))
-    }
-
-    fn place_at(&self, at: Point<Pixels>) -> Place {
-        let (column, row) = self.cell_at(at, 0.5);
+        let row = (at.y / ROW).max(0.) as usize;
         Place {
-            row: self.top() + usize::from(row),
-            column,
+            row: self.shown.first + row.min(self.count() - 1),
+            column: column.min(self.shown.columns),
         }
     }
 
@@ -257,15 +276,18 @@ impl Terminal {
         at: Point<Pixels>,
         cx: &mut Context<Self>,
     ) -> bool {
-        let screen = self.parser.screen();
         // With shift, the person selects as if the program did not want it.
-        if modifiers.shift || screen.mouse_protocol_mode() == MouseProtocolMode::None {
+        if modifiers.shift || !self.shown.takes_mouse {
             return false;
         }
-        let (column, row) = self.cell_at(at, 0.);
-        let cell = (column.min(screen.size().1.get() - 1), row);
-        if let Some(bytes) = encode::mouse(event, modifiers, cell, screen) {
-            cx.emit(TerminalEvent::Typed(bytes));
+        let Place { row, column } = self.place_at(at, 0.);
+        // Of what was before, the program knows nothing.
+        if let Some(row) = { row.checked_sub(self.shown.top) }.and_then(|it| u16::try_from(it).ok())
+        {
+            let event = Direct::Mouse(event, modifiers_of(modifiers), (column, row));
+            if self.program.type_in(event) == Some(false) {
+                cx.emit(TerminalEvent::NoWay);
+            }
         }
         true
     }
@@ -273,27 +295,26 @@ impl Terminal {
     fn mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus, cx);
         cx.notify();
-        if self.tell_mouse(
-            Mouse::Down(event.button),
-            event.modifiers,
-            event.position,
-            cx,
-        ) {
-            self.is_dragging = event.button == MouseButton::Left;
+        let Some(button) = button_of(event.button) else {
+            return;
+        };
+        let down = Mouse::Down(button);
+        if self.tell_mouse(down, event.modifiers, event.position, cx) {
+            self.is_dragging = button == Button::Left;
             self.selection = None;
             return;
         }
-        if event.button != MouseButton::Left {
+        if button != Button::Left {
             return;
         }
-        let place = self.place_at(event.position);
+        let place = self.place_at(event.position, 0.5);
         let selected = match event.click_count {
             1 => {
                 self.is_dragging = true;
                 let anchor = self.selection.filter(|_| event.modifiers.shift);
                 (anchor.map_or(place, |it| it.anchor), place)
             }
-            2 => self.word_at(event.position),
+            2 => self.program.word_at(self.place_at(event.position, 0.)),
             _ => (
                 Place { column: 0, ..place },
                 Place {
@@ -309,17 +330,17 @@ impl Terminal {
     }
 
     fn drag_to(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let drag = Mouse::Drag(MouseButton::Left);
+        let drag = Mouse::Drag(Button::Left);
         if self.tell_mouse(drag, event.modifiers, event.position, cx) {
             return;
         }
-        let rows = f32::from(self.parser.screen().size().0.get());
+        let rows = f32::from(self.room.rows.get());
         if event.position.y < self.origin.y {
             self.scroll_by(1, cx);
         } else if event.position.y > self.origin.y + ROW * rows {
             self.scroll_by(-1, cx);
         }
-        let head = self.place_at(event.position);
+        let head = self.place_at(event.position, 0.5);
         if let Some(selection) = &mut self.selection {
             selection.head = head;
         }
@@ -328,7 +349,8 @@ impl Terminal {
 
     fn mouse_up(&mut self, event: &MouseUpEvent, cx: &mut Context<Self>) {
         self.is_dragging = false;
-        if self.tell_mouse(Mouse::Up(event.button), event.modifiers, event.position, cx) {
+        let up = button_of(event.button).map(Mouse::Up);
+        if up.is_some_and(|up| self.tell_mouse(up, event.modifiers, event.position, cx)) {
             self.released_at = Some(Instant::now());
         }
         cx.notify();
@@ -352,106 +374,25 @@ impl Terminal {
         }
     }
 
-    fn word_at(&self, at: Point<Pixels>) -> (Place, Place) {
-        let (column, row) = self.cell_at(at, 0.);
-        let screen = self.parser.screen();
-        let (mut text, mut starts) = (String::new(), Vec::new());
-        for at in 0..screen.size().1.get() {
-            let cell = screen
-                .cell(row, at)
-                .filter(|cell| !cell.is_wide_continuation());
-            if let Some(cell) = cell {
-                starts.push((text.len(), at));
-                text.push_str(if cell.has_contents() {
-                    cell.contents()
-                } else {
-                    " "
-                });
-            }
-        }
-        let offset = starts
-            .iter()
-            .rev()
-            .find(|(_, at)| *at <= column)
-            .map_or(0, |it| it.0);
-        let word = word_at(&text, offset);
-        let column_of = |offset: usize| {
-            let found = starts.iter().find(|(start, _)| *start >= offset);
-            found.map_or(u16::MAX, |(_, column)| *column)
-        };
-        let row = self.top() + usize::from(row);
-        let place = |offset| Place {
-            row,
-            column: column_of(offset),
-        };
-        (place(word.start), place(word.end))
-    }
-
-    /// The selected text, also of rows that are not visible. A line that the terminal broke is one.
-    fn selected(&mut self) -> Option<String> {
-        let selection = self.selection.filter(|it| it.anchor != it.head)?;
-        let first = selection.anchor.min(selection.head).row;
-        let last = selection.anchor.max(selection.head).row;
-        let gone = self.parser.callbacks().gone;
-        let screen = self.parser.screen_mut();
-        let before = screen.scrollback();
-        let (rows, columns) = screen.size();
-        let length = screen.scrollback_len();
-        let mut text = String::new();
-        for row in first.max(gone)..=last {
-            let at = row - gone;
-            screen.set_scrollback(length.saturating_sub(at));
-            let Ok(shown) = u16::try_from(at.saturating_sub(length)) else {
-                break;
-            };
-            if shown >= rows.get() {
-                break;
-            }
-            let of_row = selection.of(row);
-            let mut line = String::new();
-            for column in of_row.start..of_row.end.min(columns.get()) {
-                let Some(cell) = screen
-                    .cell(shown, column)
-                    .filter(|it| !it.is_wide_continuation())
-                else {
-                    continue;
-                };
-                line.push_str(if cell.has_contents() {
-                    cell.contents()
-                } else {
-                    " "
-                });
-            }
-            if screen.row_wrapped(shown) && row != last {
-                text.push_str(&line);
-            } else {
-                text.push_str(line.trim_end());
-                if row != last {
-                    text.push('\n');
-                }
-            }
-        }
-        screen.set_scrollback(before);
-        Some(plain(&text)).filter(|text| !text.trim().is_empty())
-    }
-
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if let Some(text) = self.selected() {
+        let Some((from, to)) = self.selection.as_ref().map(Selection::ends) else {
+            return;
+        };
+        let text = self.program.text(from, to);
+        if !text.trim().is_empty() {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
         }
     }
 
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
-        let screen = self.parser.screen();
-        let gone = self.parser.callbacks().gone;
-        let last = gone + screen.scrollback_len() + usize::from(screen.size().0.get()) - 1;
+        let Range { start, end } = self.shown.all;
         self.selection = Some(Selection {
             anchor: Place {
-                row: gone,
+                row: start,
                 column: 0,
             },
             head: Place {
-                row: last,
+                row: end.saturating_sub(1),
                 column: u16::MAX,
             },
         });
@@ -464,7 +405,7 @@ impl Terminal {
         clippy::cast_sign_loss,
         reason = "a float is saturated when it becomes an integer"
     )]
-    fn measure(&mut self, bounds: Bounds<Pixels>, cell: Pixels, cx: &mut Context<Self>) {
+    fn measure(&mut self, bounds: Bounds<Pixels>, cell: Pixels) {
         (self.origin, self.cell) = (bounds.origin, cell);
         let count = |room: Pixels, each: Pixels| NonZeroU16::new((room / each) as u16);
         let (rows, cols) = (
@@ -474,35 +415,42 @@ impl Terminal {
         let room = rows
             .zip(cols)
             .map(|(rows, cols)| TerminalSize { rows, cols });
-        if let Some(room) = room.filter(|room| self.room != Some(*room)) {
-            self.room = Some(room);
-            cx.emit(TerminalEvent::Resized(room));
+        if let Some(room) = room {
+            self.room = room;
+            self.program.set_room(room);
         }
     }
 
-    fn draw(&self, bounds: Bounds<Pixels>, ground: Hsla, window: &Window, theme: &Theme) -> Drawn {
-        let screen = self.parser.screen();
-        let (rows, _) = screen.size();
-        let mut drawn = Drawn::default();
-        let is_focused = self.focus.is_focused(window);
-        for row in 0..rows.get() {
-            let y = bounds.origin.y + ROW * f32::from(row);
-            if y >= bounds.bottom() {
-                break;
-            }
-            let selected = self
-                .selection
-                .map(|it| it.of(self.top() + usize::from(row)));
-            self.draw_row(
-                row,
-                y,
-                selected.unwrap_or(0..0),
-                (ground, theme, window),
-                &mut drawn,
-            );
+    /// Until the program has printed again what was before, the last picture stays.
+    fn look(&mut self, colors: &Colors) {
+        let count = self.count();
+        let viewed = &mut self.shown.viewed;
+        if let Some(picture) = self.program.picture(viewed, self.from, count, colors) {
+            self.shown.take(picture, count);
         }
-        let (row, column) = screen.cursor_position();
-        let at = bounds.origin + point(self.cell * f32::from(column), ROW * f32::from(row));
+    }
+
+    fn draw(&self, bounds: Bounds<Pixels>, window: &Window, theme: &Theme) -> Drawn {
+        let mut drawn = Drawn::default();
+        let selected = self.selection.as_ref().map(Selection::ends);
+        let place = |at: Place| {
+            let row = at.row.checked_sub(self.shown.first)?;
+            let row = u16::try_from(row).ok()?;
+            let offset = point(self.cell * f32::from(at.column), ROW * f32::from(row));
+            (row < self.room.rows.get()).then(|| bounds.origin + offset)
+        };
+        for (row, runs) in &self.shown.rows {
+            let (row, column) = (*row, 0);
+            let Some(start) = place(Place { row, column }) else {
+                continue;
+            };
+            let chosen = selected.map_or(0..0, |(from, to)| columns_of(from, to, row));
+            self.draw_row(start, runs, chosen, (theme, window), &mut drawn);
+        }
+        let Some((cursor, at)) = { self.shown.cursor }.and_then(|it| Some((it, place(it.at)?)))
+        else {
+            return drawn;
+        };
         if !self.composed.is_empty() {
             let text = SharedString::from(self.composed.clone());
             let underline = Some(UnderlineStyle {
@@ -516,135 +464,127 @@ impl Terminal {
             };
             let line = window.text_system().shape_line(text, SIZE, &[run], None);
             drawn.over = Some((Bounds::new(at, size(line.width(), ROW)), line));
-        } else if screen.scrollback() == 0 && !screen.hide_cursor() {
-            let is_wide = screen.cell(row, column).is_some_and(vt100::Cell::is_wide);
-            let width = self.cell * if is_wide { 2. } else { 1. };
+        } else if self.from.is_none() {
+            let width = self.cell * f32::from(cursor.columns);
+            let is_focused = self.focus.is_focused(window);
             drawn.cursor = Some((Bounds::new(at, size(width, ROW)), is_focused));
         }
         drawn
     }
 
-    /// Characters that look the same and are as wide as the cells are one piece of text.
     fn draw_row(
         &self,
-        row: u16,
-        y: Pixels,
-        selected: Range<u16>,
-        (ground, theme, window): (Hsla, &Theme, &Window),
+        start: Point<Pixels>,
+        row: &Row,
+        chosen: Range<u16>,
+        (theme, window): (&Theme, &Window),
         drawn: &mut Drawn,
     ) {
-        let screen = self.parser.screen();
-        let columns = screen.size().1.get();
-        let x_of = |column: u16| self.origin.x + self.cell * f32::from(column);
-        let mut piece: Option<(u16, String, Look)> = None;
-        let mut under: Option<(u16, Hsla)> = None;
-        let end_piece = |piece: &mut Option<(u16, String, Look)>, drawn: &mut Drawn| {
-            let Some((start, text, look)) = piece.take() else {
-                return;
-            };
-            if text.trim().is_empty() && !look.is_underlined {
-                return;
-            }
-            let text = SharedString::from(text);
-            let run = look.run(text.len());
-            let line = window
-                .text_system()
-                .shape_line(text, SIZE, &[run], Some(self.cell));
-            drawn.texts.push((point(x_of(start), y), line));
+        let mut ground = |columns: Range<u16>, color: Hsla| {
+            let at = start + point(self.cell * f32::from(columns.start), px(0.));
+            let width = self.cell * f32::from(columns.end - columns.start);
+            drawn
+                .grounds
+                .push((Bounds::new(at, size(width, ROW)), color));
         };
-        for column in 0..=columns {
-            let cell = screen.cell(row, column).filter(|_| column < columns);
-            let color_under = cell.and_then(|cell| {
-                let chosen = selected.contains(&column).then_some(theme.selection);
-                chosen.or_else(|| Look::of(cell, ground, theme).1)
-            });
-            if under.map(|it| it.1) != color_under {
-                if let Some((start, color)) = under.take() {
-                    let width = x_of(column) - x_of(start);
-                    let at = point(x_of(start), y);
-                    drawn
-                        .grounds
-                        .push((Bounds::new(at, size(width, ROW)), color));
-                }
-                under = color_under.map(|color| (column, color));
+        for run in row {
+            if let Some(under) = run.look.under {
+                ground(run.column..run.column + run.columns, color(under));
             }
-            let Some(cell) = cell else {
-                break;
-            };
-            if cell.is_wide_continuation() {
-                continue;
-            }
-            let look = Look::of(cell, ground, theme).0;
-            let text = if cell.has_contents() {
-                cell.contents()
+        }
+        if !chosen.is_empty() {
+            let end = chosen.end.min(self.shown.columns).max(chosen.start);
+            ground(chosen.start..end, theme.selection);
+        }
+        for run in row {
+            let at = start + point(self.cell * f32::from(run.column), px(0.));
+            let text = SharedString::from(run.text.clone());
+            let ink = color(run.look.ink);
+            let ink = if run.look.is_dim {
+                ink.opacity(0.7)
             } else {
-                " "
+                ink
             };
-            if cell.is_wide() || text.chars().nth(1).is_some() {
-                end_piece(&mut piece, drawn);
-                let text = SharedString::from(text.to_owned());
-                let run = look.run(text.len());
-                let line = window.text_system().shape_line(text, SIZE, &[run], None);
-                let room = self.cell * if cell.is_wide() { 2. } else { 1. };
-                let aside = ((room - line.width()) / 2.).max(px(0.));
-                drawn.texts.push((point(x_of(column) + aside, y), line));
-                continue;
-            }
-            match &mut piece {
-                Some((_, all, of_piece)) if *of_piece == look => all.push_str(text),
-                _ => {
-                    end_piece(&mut piece, drawn);
-                    piece = Some((column, text.to_owned(), look));
-                }
-            }
+            let weight = if run.look.is_bold {
+                FontWeight::BOLD
+            } else {
+                FontWeight::NORMAL
+            };
+            let underline = run.look.is_underlined.then_some(UnderlineStyle {
+                thickness: px(1.),
+                color: Some(ink),
+                wavy: false,
+            });
+            let look = TextRun {
+                underline,
+                ..run_of(text.len(), ink, weight)
+            };
+            let is_alone = usize::from(run.columns) != text.chars().count();
+            let width = (!is_alone).then_some(self.cell);
+            let line = { window.text_system() }.shape_line(text, SIZE, &[look], width);
+            let aside = if is_alone {
+                let room = self.cell * f32::from(run.columns);
+                ((room - line.width()) / 2.).max(px(0.))
+            } else {
+                px(0.)
+            };
+            drawn.texts.push((at + point(aside, px(0.)), line));
         }
-        end_piece(&mut piece, drawn);
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-struct Look {
-    ink: Hsla,
-    is_bold: bool,
-    is_underlined: bool,
+fn color(Rgb(color): Rgb) -> Hsla {
+    rgb(color).into()
 }
 
-impl Look {
-    /// Also the ground, if the cell has one of its own.
-    fn of(cell: &vt100::Cell, ground: Hsla, theme: &Theme) -> (Self, Option<Hsla>) {
-        let mut ink = color(cell.fgcolor(), theme);
-        let mut under = color(cell.bgcolor(), theme);
-        if cell.inverse() {
-            (ink, under) = (
-                Some(under.unwrap_or(ground)),
-                Some(ink.unwrap_or(theme.body)),
-            );
-        }
-        let ink = readable(ink.unwrap_or(theme.body), under.unwrap_or(ground));
-        let look = Self {
-            ink: if cell.dim() { ink.opacity(0.7) } else { ink },
-            is_bold: cell.bold(),
-            is_underlined: cell.underline(),
-        };
-        (look, under)
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a float is saturated when it becomes an integer"
+)]
+fn colors_of(theme: &Theme) -> Colors {
+    let plain = |color: Hsla| {
+        let Rgba { r, g, b, .. } = color.to_rgb();
+        let [red, green, blue] = [r, g, b].map(|part| (part * 255.).round() as u8);
+        Rgb(u32::from_be_bytes([0, red, green, blue]))
+    };
+    Colors {
+        ground: plain(ground_of(theme)),
+        body: plain(theme.body),
+        dim: plain(theme.dim),
+        red: plain(theme.red),
+        green: plain(theme.green),
+        yellow: plain(theme.yellow),
+        blue: plain(theme.blue),
+        mauve: plain(theme.mauve),
+        cyan: plain(theme.cyan),
     }
+}
 
-    fn run(self, len: usize) -> TextRun {
-        let weight = if self.is_bold {
-            FontWeight::BOLD
-        } else {
-            FontWeight::NORMAL
-        };
-        let underline = self.is_underlined.then(|| UnderlineStyle {
-            thickness: px(1.),
-            color: Some(self.ink),
-            wavy: false,
-        });
-        TextRun {
-            underline,
-            ..run_of(len, self.ink, weight)
-        }
+fn ground_of(theme: &Theme) -> Hsla {
+    if theme.is_dark {
+        theme.card_hover
+    } else {
+        theme.card
     }
+}
+
+fn modifiers_of(modifiers: gpui::Modifiers) -> keys::Modifiers {
+    keys::Modifiers {
+        control: modifiers.control,
+        alt: modifiers.alt,
+        shift: modifiers.shift,
+        platform: modifiers.platform,
+    }
+}
+
+fn button_of(button: MouseButton) -> Option<Button> {
+    Some(match button {
+        MouseButton::Left => Button::Left,
+        MouseButton::Middle => Button::Middle,
+        MouseButton::Right => Button::Right,
+        MouseButton::Navigate(_) => return None,
+    })
 }
 
 fn run_of(len: usize, color: Hsla, weight: FontWeight) -> TextRun {
@@ -731,7 +671,7 @@ impl EntityInputHandler for Terminal {
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         let text = std::mem::take(&mut self.composed);
         if !text.is_empty() {
-            self.send(text.into_bytes(), cx);
+            self.send(Direct::Text(&text), cx);
         }
     }
 
@@ -747,7 +687,7 @@ impl EntityInputHandler for Terminal {
         if text.is_empty() {
             cx.notify();
         } else {
-            self.send(text.into_bytes(), cx);
+            self.send(Direct::Text(&text), cx);
         }
     }
 
@@ -760,7 +700,7 @@ impl EntityInputHandler for Terminal {
         cx: &mut Context<Self>,
     ) {
         text.clone_into(&mut self.composed);
-        self.parser.screen_mut().set_scrollback(0);
+        self.from = None;
         cx.notify();
     }
 
@@ -772,12 +712,13 @@ impl EntityInputHandler for Terminal {
         window: &mut Window,
         _: &mut Context<Self>,
     ) -> Option<Bounds<Pixels>> {
-        let (row, column) = self.parser.screen().cursor_position();
+        let Place { row, column } = self.shown.cursor?.at;
         let text = SharedString::from(self.composed.clone());
         let run = run_of(text.len(), Hsla::default(), FontWeight::NORMAL);
         let offset = from_utf16(&text, range.start);
         let line = window.text_system().shape_line(text, SIZE, &[run], None);
         let x = self.cell * f32::from(column) + line.x_for_index(offset);
+        let row = u16::try_from(row.checked_sub(self.shown.first)?).ok()?;
         let at = self.origin + point(x, ROW * f32::from(row));
         Some(Bounds::new(at, size(self.cell, ROW)))
     }
@@ -808,21 +749,19 @@ fn cell_of(window: &Window) -> Size<Pixels> {
 impl Render for Terminal {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let ground = if theme.is_dark {
-            theme.card_hover
-        } else {
-            theme.card
-        };
+        let (ground, colors) = (ground_of(&theme), colors_of(&theme));
         let ink = theme.ink;
         let (entity, painted, focus) = (cx.entity(), cx.entity(), self.focus.clone());
         let is_dragging = self.is_dragging;
-        let back = self.parser.screen().scrollback();
+        let last = self.shown.last(self.count());
+        let back = self.from.map(|from| last.saturating_sub(from));
         let screen = canvas(
             move |bounds, window, cx| {
                 let cell = cell_of(window).width;
-                entity.update(cx, |terminal, cx| {
-                    terminal.measure(bounds, cell, cx);
-                    terminal.draw(bounds, ground, window, &theme)
+                entity.update(cx, |terminal, _| {
+                    terminal.measure(bounds, cell);
+                    terminal.look(&colors);
+                    terminal.draw(bounds, window, &theme)
                 })
             },
             move |bounds, drawn, window, cx| {
@@ -863,7 +802,7 @@ impl Render for Terminal {
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::mouse_down))
             .on_scroll(cx.listener(Self::wheel))
             .child(screen.size_full())
-            .children((back > 0).then(|| {
+            .children(back.map(|back| {
                 let theme = cx.theme();
                 div()
                     .id("more")
@@ -889,139 +828,4 @@ impl Render for Terminal {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
-
-    use super::{Terminal, TerminalEvent, bindings};
-    use crate::settings::tests::with_file;
-    use crate::ui::theme::Theme;
-
-    type Told = Rc<RefCell<Vec<TerminalEvent>>>;
-
-    fn open(cx: &mut TestAppContext) -> (gpui::Entity<Terminal>, Told, &mut VisualTestContext) {
-        cx.update(|cx| {
-            cx.set_global(Theme::light());
-            cx.bind_keys(bindings());
-        });
-        let (terminal, cx) = cx.add_window_view(|_, cx| Terminal::new(cx));
-        let told = Told::default();
-        let hears = Rc::clone(&told);
-        cx.update(|window, cx| {
-            let subscription = cx.subscribe(&terminal, move |_, event, _| {
-                hears.borrow_mut().push(event.clone());
-            });
-            subscription.detach();
-            window.focus(&gpui::Focusable::focus_handle(&terminal, cx), cx);
-        });
-        cx.simulate_resize(gpui::size(px(600.), px(330.)));
-        let room = terminal
-            .update(cx, |terminal, _| terminal.room())
-            .expect("a size");
-        terminal.update(cx, |terminal, cx| terminal.set_size(room, cx));
-        cx.run_until_parked();
-        told.borrow_mut().clear();
-        (terminal, told, cx)
-    }
-
-    fn typed(told: &Told) -> String {
-        let events = std::mem::take(&mut *told.borrow_mut());
-        let bytes = events.into_iter().flat_map(|event| match event {
-            TerminalEvent::Typed(bytes) => bytes,
-            other => panic!("{other:?}"),
-        });
-        String::from_utf8(bytes.collect()).expect("text")
-    }
-
-    #[gpui::test]
-    fn every_key_but_one_goes_to_the_program(cx: &mut TestAppContext) {
-        let (_, told, cx) = open(cx);
-        cx.simulate_keystrokes("h i enter escape ctrl-c");
-        assert_eq!(typed(&told), "hi\r\x1b\x03");
-        cx.simulate_keystrokes("ctrl-g");
-        assert_eq!(*told.borrow(), [TerminalEvent::Leaves]);
-    }
-
-    #[gpui::test]
-    fn what_is_composed_is_sent_once_it_is_done(cx: &mut TestAppContext) {
-        use gpui::EntityInputHandler as _;
-        let (terminal, told, cx) = open(cx);
-        cx.update(|window, cx| {
-            terminal.update(cx, |terminal, cx| {
-                terminal.replace_and_mark_text_in_range(None, "にほん", None, window, cx);
-                assert_eq!(terminal.marked_text_range(window, cx), Some(0..3));
-            });
-        });
-        // The input method has these keys.
-        cx.simulate_keystrokes("enter");
-        assert_eq!(typed(&told), "");
-        cx.update(|window, cx| {
-            terminal.update(cx, |terminal, cx| {
-                terminal.replace_text_in_range(None, "日本", window, cx);
-                assert_eq!(terminal.marked_text_range(window, cx), None);
-            });
-        });
-        assert_eq!(typed(&told), "日本");
-    }
-
-    #[gpui::test]
-    fn what_is_selected_is_copied_as_it_was_printed(cx: &mut TestAppContext) {
-        let (terminal, _, cx) = open(cx);
-        // So many rows that the first ones are only in the scrollback.
-        let rows: Vec<String> = (0..60).map(|row| format!("row {row}\r\n")).collect();
-        let text = format!("{}日本 and more", rows.concat());
-        terminal.update(cx, |terminal, cx| terminal.print(text.as_bytes(), cx));
-        cx.run_until_parked();
-        cx.simulate_keystrokes("cmd-a cmd-c");
-        let copied = cx
-            .read_from_clipboard()
-            .and_then(|item| item.text())
-            .expect("a text");
-        assert!(copied.starts_with("row 0\nrow 1\n"), "{copied}");
-        assert!(
-            copied.trim_end().ends_with("row 59\n日本 and more"),
-            "{copied}"
-        );
-        let (at, cell) = terminal.update(cx, |terminal, _| {
-            let row = terminal.parser.screen().cursor_position().0;
-            (
-                terminal.origin + point(px(0.), super::ROW * (f32::from(row) + 0.5)),
-                terminal.cell,
-            )
-        });
-        let none = Modifiers::none();
-        cx.simulate_mouse_down(at, MouseButton::Left, none);
-        cx.simulate_mouse_move(at + point(cell * 8., px(0.)), MouseButton::Left, none);
-        cx.simulate_mouse_up(at + point(cell * 8., px(0.)), MouseButton::Left, none);
-        cx.simulate_keystrokes("cmd-c");
-        let copied = cx.read_from_clipboard().and_then(|item| item.text());
-        assert_eq!(copied.as_deref(), Some("日本 and"));
-    }
-
-    #[gpui::test]
-    fn an_agent_writes_the_clipboard_only_if_the_person_lets_it(cx: &mut TestAppContext) {
-        cx.executor().allow_parking();
-        cx.update(crate::set_up);
-        let (terminal, _, cx) = open(cx);
-        // It takes the mouse.
-        terminal.update(cx, |terminal, cx| {
-            terminal.print(b"\x1b[?1000h\x1b[?1006h", cx);
-        });
-        let copies = |cx: &mut VisualTestContext| {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string("mine".to_owned()));
-            let at = terminal.read_with(cx, |terminal, _| terminal.origin);
-            cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
-            cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
-            // `hi`, as a program in the terminal writes it.
-            terminal.update(cx, |terminal, cx| {
-                terminal.print(b"\x1b]52;c;aGk=\x07", cx);
-            });
-            cx.read_from_clipboard().and_then(|item| item.text())
-        };
-        assert_eq!(copies(cx).as_deref(), Some("hi"));
-        let _home = with_file("[clipboard]\ncopy = false\n", cx);
-        assert_eq!(copies(cx).as_deref(), Some("mine"));
-    }
-}
+mod tests;

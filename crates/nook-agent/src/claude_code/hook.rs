@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use super::chat::{Asked, question};
 use super::{ClaudeCode, resume, sandbox};
 use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
@@ -13,7 +14,7 @@ use crate::sandbox::check_programs;
 use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
 
 /// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
-/// not, so it is never an answer.
+/// not, so nook never answers it. Only a person can allow more, see [`super::chat`].
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
@@ -32,6 +33,13 @@ const TIMEOUT: u32 = 10;
 
 /// The events that only tell Nook something. The agent goes on if their hook fails.
 const REPORTS: [&str; 3] = ["SessionStart", "PostToolUse", "PostToolUseFailure"];
+
+/// Those that only a conversation has.
+const IN_CONVERSATION: [&str; 3] = ["UserPromptSubmit", "Stop", "Interrupt"];
+
+/// Claude Code asks the person at the same time, so the one for this waits with them. In seconds,
+/// a week.
+const WAITS: u32 = 7 * 24 * 60 * 60;
 
 /// The settings are in a file, because the arguments are recorded and other users can list them,
 /// and the settings of the user can have secrets in them.
@@ -87,29 +95,59 @@ pub(super) fn read_settings(own: &str, worktree: &Path) -> Result<Map<String, Va
 }
 
 fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> Result<(), String> {
-    let nook = context.nook;
     let report = json!({
         "type": "command",
-        "command": hook_command(nook, &ClaudeCode)?,
+        "command": hook_command(context.nook, &ClaudeCode)?,
         "timeout": TIMEOUT,
     });
     let mut ask = report.clone();
     // Otherwise the operation goes on if nook is missing, crashes, or hangs.
     ask["onFailure"] = "block".into();
-    let ask = json!({ "matcher": "*", "hooks": [ask] });
-    let reports = REPORTS.map(|event| (event, json!({ "hooks": [report] })));
-    let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
-    let hooks = hooks
-        .as_object_mut()
-        .ok_or("`hooks` in its settings is not an object")?;
-    for (event, hook) in [("PreToolUse", ask)].into_iter().chain(reports) {
-        hooks
-            .entry(event)
-            .or_insert_with(|| json!([]))
-            .as_array_mut()
-            .ok_or_else(|| format!("`hooks.{event}` in its settings is not a list"))?
-            .push(hook);
+    add_hook(
+        settings,
+        "PreToolUse",
+        json!({ "matcher": "*", "hooks": [ask] }),
+    )?;
+    for event in REPORTS {
+        add_hook(settings, event, json!({ "hooks": [report] }))?;
     }
+    if context.talks {
+        add_conversation(settings, context.nook, IN_CONVERSATION)?;
+    }
+    Ok(())
+}
+
+/// None of these may hold up the agent or its person if nook is not there.
+fn add_conversation(
+    settings: &mut Map<String, Value>,
+    nook: &Path,
+    reports: impl IntoIterator<Item = &'static str>,
+) -> Result<(), String> {
+    let command = format!("{} --in-conversation", hook_command(nook, &ClaudeCode)?);
+    let hook = |command: &str, timeout: u32| json!({ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] });
+    for event in reports {
+        add_hook(settings, event, hook(&command, TIMEOUT))?;
+    }
+    let waits = format!("{command} --limit-ms {}", u64::from(WAITS) * 1000);
+    add_hook(settings, "PermissionRequest", hook(&waits, WAITS))
+}
+
+/// A lead tells nook only what it and its person say. Nothing limits what it does.
+pub(super) fn add_to_lead(settings: &mut Map<String, Value>, nook: &Path) -> Result<(), String> {
+    let reports = ["SessionStart"].into_iter().chain(IN_CONVERSATION);
+    add_conversation(settings, nook, reports)
+}
+
+fn add_hook(settings: &mut Map<String, Value>, event: &str, hook: Value) -> Result<(), String> {
+    let hooks = settings.entry("hooks").or_insert_with(|| json!({}));
+    hooks
+        .as_object_mut()
+        .ok_or("`hooks` in its settings is not an object")?
+        .entry(event)
+        .or_insert_with(|| json!([]))
+        .as_array_mut()
+        .ok_or_else(|| format!("`hooks.{event}` in its settings is not a list"))?
+        .push(hook);
     Ok(())
 }
 
@@ -128,6 +166,10 @@ enum HookEvent {
     PreToolUse(Call),
     PostToolUse(Ended),
     PostToolUseFailure(Ended),
+    PermissionRequest(Asked),
+    UserPromptSubmit { prompt: String },
+    Stop,
+    Interrupt,
 }
 
 #[derive(Debug, Deserialize)]
@@ -155,10 +197,21 @@ fn read(input: &[u8]) -> Result<Message, String> {
         HookEvent::SessionStart => Said::Started,
         HookEvent::PreToolUse(call) => Said::Asks {
             call: call.tool_use_id.clone(),
-            operation: operation(call)?,
+            operation: operation_of(&call.cwd, &call.tool_name, &call.tool_input)?,
         },
         HookEvent::PostToolUse(call) => ended(call, OperationEnd::Succeeded),
         HookEvent::PostToolUseFailure(call) => ended(call, OperationEnd::Failed),
+        HookEvent::PermissionRequest(asked) => {
+            let (question, key) = question(&asked)?;
+            Said::AsksPerson { question, key }
+        }
+        HookEvent::UserPromptSubmit { prompt } => Said::Prompted { text: prompt },
+        HookEvent::Stop => Said::TurnEnded {
+            is_broken_off: false,
+        },
+        HookEvent::Interrupt => Said::TurnEnded {
+            is_broken_off: true,
+        },
     };
     Ok(Message {
         session: input.session_id,
@@ -167,14 +220,13 @@ fn read(input: &[u8]) -> Result<Message, String> {
     })
 }
 
-fn operation(input: Call) -> Result<Operation, String> {
-    let tool = input.tool_name;
-    let text = |field: &str| text_of(&input.tool_input, field, &ClaudeCode, &tool);
+pub(super) fn operation_of(cwd: &str, tool: &str, input: &Value) -> Result<Operation, String> {
+    let text = |field: &str| text_of(input, field, &ClaudeCode, tool);
     let edit = |field: &str| {
-        let paths = vec![path_in(&input.cwd, &text(field)?)];
+        let paths = vec![path_in(cwd, &text(field)?)];
         Ok::<_, String>(Operation::Edit { paths })
     };
-    Ok(match tool.as_str() {
+    Ok(match tool {
         "Bash" => Operation::Command {
             command: text("command")?,
         },
@@ -185,8 +237,8 @@ fn operation(input: Call) -> Result<Operation, String> {
         },
         // Without a path, they search the working directory.
         "Glob" | "Grep" => Operation::Read {
-            path: match input.tool_input.get("path") {
-                None => input.cwd,
+            path: match input.get("path") {
+                None => cwd.to_owned(),
                 Some(_) => text("path")?,
             },
         },
@@ -203,7 +255,7 @@ fn operation(input: Call) -> Result<Operation, String> {
             name: text("skill")?,
         },
         // Such as `Monitor`, which has a command.
-        _ => unknown(tool, input.tool_input),
+        _ => unknown(tool.to_owned(), input.clone()),
     })
 }
 

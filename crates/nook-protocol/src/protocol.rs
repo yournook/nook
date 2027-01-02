@@ -44,8 +44,8 @@
 //!   session, in order, so every client has the same screen. `session_caught_up` comes once, after
 //!   all of them that were there before the client. `session_ended` is the last message, and the
 //!   only one if the agent was never started.
-//! - The client sends [`SessionInput`] messages, which have no answer. A line that is not one ends
-//!   the connection.
+//! - The client sends [`SessionInput`] messages. Only a `submit` has an answer, `session_submitted`,
+//!   which comes between the others. A line that is not one ends the connection.
 //! - Closing the connection detaches the client. The agent goes on.
 //!
 //! `watch_usage` and `watch_projects` take over the connection as well. The daemon sends a `usage`
@@ -70,6 +70,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::changes::ChangesSoFar;
+use crate::chat::{AgentOf, AnswerOutcome, ChatNow, Entry, Reply, TextOutcome};
 use crate::commits::TaskCommit;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
@@ -131,6 +132,10 @@ pub enum Request {
         task: TaskId,
         #[serde(flatten)]
         size: TerminalSize,
+        /// For a client that wants to come back without all of the output again. The first message
+        /// is then [`Response::SessionFound`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<SessionPlace>,
     },
     /// Ends the session of an interactive agent. What it left is committed and checked, as after an
     /// exit with code 0. It answers [`Response::FinishRequested`] without waiting for that, and is
@@ -577,6 +582,8 @@ pub enum Request {
         of: LeadOf,
         #[serde(flatten)]
         size: TerminalSize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        place: Option<SessionPlace>,
     },
     /// Ends the conversation with the lead, also if it works. The next talk begins a new one. It
     /// answers [`Response::LeadCleared`].
@@ -584,10 +591,48 @@ pub enum Request {
         #[serde(flatten)]
         of: LeadOf,
     },
+    /// The conversation as a chat, until the client leaves or the program ends. It answers
+    /// [`Response::ChatEntries`] and [`Response::ChatNow`], whenever one of them changes, and
+    /// [`Response::SessionEnded`] at the end. It is an error if the program does not run, and one
+    /// with [`ErrorCode::NoChat`] if nook has no chat with an agent of this kind.
+    FollowChat {
+        #[serde(flatten)]
+        of: AgentOf,
+        /// How many of the newest entries to send.
+        last: usize,
+    },
+    /// The answer of a person to the question with this ID, and never to another one. It answers
+    /// [`Response::AgentAnswered`].
+    AnswerAgent {
+        #[serde(flatten)]
+        of: AgentOf,
+        question: String,
+        reply: Reply,
+    },
+    /// Types this text into the field of the agent and sends it. It answers
+    /// [`Response::AgentTold`].
+    SayToAgent {
+        #[serde(flatten)]
+        of: AgentOf,
+        /// The client makes it up. The same text with the same ID again is not typed twice and gets
+        /// the same answer, so a client whose connection broke can ask again.
+        id: String,
+        text: String,
+        /// Whether to erase what somebody typed in the terminal and did not send.
+        #[serde(default)]
+        erase: bool,
+    },
+    /// Stops what the agent does, as esc in its terminal does. It answers
+    /// [`Response::AgentBrokenOff`].
+    BreakOffAgent {
+        #[serde(flatten)]
+        of: AgentOf,
+    },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
     /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
-    /// gets too.
+    /// gets too. What it asks its person is answered with [`Response::PersonAnswered`], maybe after
+    /// days.
     HearAgent {
         /// The secret of the run, see [`crate::operation`].
         secret: String,
@@ -608,10 +653,12 @@ impl Request {
     /// Which processes of agents may send this. A person may send everything.
     ///
     /// The agent of a task may read, and say what it does. A plan of a change is refused at once
-    /// instead of after GitHub was asked. `Attach` is refused because a client that is attached can
-    /// type, and `FindRepositories` because it reads up to thousands of folders of the home
-    /// directory. A lead may do what the person may who talks with it. What decides about the work
-    /// of an agent, or lets a text of a stranger reach one, needs their yes.
+    /// instead of after GitHub was asked. `FindRepositories` is refused because it reads up to
+    /// thousands of folders of the home directory. A lead may do what the person may who talks with
+    /// it. What decides about the work of an agent, or lets a text of a stranger reach one, needs
+    /// their yes. But no agent ever speaks for the person in a conversation: it could allow itself
+    /// or another one what only a person may allow. A client that is attached can type, so that is
+    /// the same.
     ///
     /// One that only reads is for every agent, also if none has a use for it: before a refusal the
     /// daemon lists all processes of the machine, which is too much for what a client asks for
@@ -641,7 +688,13 @@ impl Request {
             | Self::RefreshProjects
             | Self::RefreshUsage
             | Self::ListAccounts
+            | Self::FollowChat { .. }
             | Self::HearAgent { .. } => Allowed::ToAgents,
+            Self::Attach { .. }
+            | Self::AttachLead { .. }
+            | Self::AnswerAgent { .. }
+            | Self::SayToAgent { .. }
+            | Self::BreakOffAgent { .. } => Allowed::ToPersons,
             Self::DecideTask { task, verdict, .. } => Allowed::WithYes(match verdict {
                 Verdict::Approved { .. } => format!("nook task approve {task}"),
                 Verdict::Rejected { .. } => {
@@ -659,7 +712,6 @@ impl Request {
                 Allowed::WithYes(format!("nook issue agree {}", issue.number))
             }
             Self::Run(_)
-            | Self::Attach { .. }
             | Self::FinishSession { .. }
             | Self::Interrupt { .. }
             | Self::StopTask { .. }
@@ -698,7 +750,6 @@ impl Request {
             | Self::StopProject { .. }
             | Self::StartProject { .. }
             | Self::StartLead { .. }
-            | Self::AttachLead { .. }
             | Self::ClearLead { .. }
             | Self::RestartDaemon => Allowed::ToLeads,
         }
@@ -711,6 +762,7 @@ pub enum Allowed {
     ToLeads,
     /// Those of a lead whose program asks the person before it runs this command.
     WithYes(String),
+    ToPersons,
 }
 
 /// Serde gives the names to the error about an unknown one, so nobody has to write them down again.
@@ -868,7 +920,31 @@ pub enum Response {
     LeadCleared {
         was_there: bool,
     },
+    ChatEntries {
+        /// These and no others follow the entry before this number, also if the client had some
+        /// there. With 0 the conversation is another one.
+        from: u64,
+        entries: Vec<Entry>,
+        /// Whether there are older ones than the client was sent.
+        has_earlier: bool,
+    },
+    ChatNow(ChatNow),
+    AgentAnswered {
+        outcome: AnswerOutcome,
+    },
+    AgentTold {
+        outcome: TextOutcome,
+    },
+    AgentBrokenOff {
+        was_working: bool,
+    },
     OperationAnswered(Answer),
+    /// To a question of an agent for its person.
+    PersonAnswered {
+        /// `None` if it is not open anymore, so the agent needs no answer from nook.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        reply: Option<Reply>,
+    },
     RestartPlanned {
         /// The active tasks and the leads that work, whose end the daemon waits for.
         active_tasks: u32,
@@ -900,10 +976,23 @@ pub enum Response {
     RefreshRequested,
     Accounts(AccountList),
     AccountAdded(AccountReport),
+    /// What comes next is at this place. At 0, it is for an empty terminal, and otherwise for the one
+    /// that the client has from before.
+    SessionFound {
+        #[serde(flatten)]
+        place: SessionPlace,
+        /// Whether [`Request::FollowChat`] can show it too.
+        has_chat: bool,
+    },
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
     /// The client has what was printed before it came, so its screen is the one of now.
     SessionCaughtUp,
+    /// The answer to a [`SessionInput::Submit`], in their order. `false` if the program did not read
+    /// the text in time, or if a person wanted to stop it before.
+    SessionSubmitted {
+        is_entered: bool,
+    },
     SessionEnded,
     /// The connection stays open.
     Error {
@@ -970,6 +1059,8 @@ pub enum ErrorCode {
     LineTooLong,
     /// The request is valid, but the daemon could not do it.
     RequestFailed,
+    /// Nook cannot show a conversation with this agent as a chat, only in its terminal.
+    NoChat,
     /// The agent ended a sign-in by itself without a login, and its terminal says why.
     SignInFailed,
     VersionMismatch {

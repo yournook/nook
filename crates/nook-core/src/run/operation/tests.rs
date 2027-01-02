@@ -5,6 +5,7 @@ use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use nook_protocol::chat::Question;
 use nook_protocol::event::{Event, OperationRefused, SessionReported};
 use nook_shell::Rules;
 use nook_test_support::{SilentFile, TempHome, TestRepo};
@@ -18,6 +19,8 @@ use crate::records::store::Stores;
 use crate::records::store::fixture::{Fixture, created};
 use crate::records::task::{Task, TaskId};
 use crate::records::task_log::operations;
+use crate::run::talk::Talk;
+use crate::run::talk::fixture::Conversation;
 use crate::system::environment::Environment;
 use crate::system::logging::logged;
 
@@ -388,4 +391,61 @@ fn an_agent_goes_on_if_what_it_says_cannot_be_recorded_and_the_log_tells() {
         1
     );
     assert!(text.contains("could not keep what an agent said"), "{text}");
+}
+
+/// docs/security-model.md#an-answer-in-a-conversation
+#[test]
+fn only_an_agent_in_a_conversation_asks_a_person_and_a_lead_has_no_rules() {
+    let fixture = Fixture::new();
+    let task = { fixture.open() }
+        .create_task(|_| created("nook/1"))
+        .unwrap();
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    let asking = begin(&hooks, &fixture, &task, &Watch::default());
+    let of_task = asking.variables()[SECRET].clone();
+    let ask = |secret: &str| hooks.ask_person(secret, plan(), "key".to_owned());
+    let message = |said| Message {
+        session: None,
+        transcript: None,
+        said,
+    };
+    let push = || Said::Asks {
+        call: None,
+        operation: command("git push"),
+    };
+
+    // It runs for nobody who could answer.
+    ask(&of_task).unwrap_err();
+    let question = Said::AsksPerson {
+        question: plan(),
+        key: "key".to_owned(),
+    };
+    hooks.hear(&of_task, message(question)).unwrap_err();
+
+    let chat = Conversation::new(Talk::default()).talk;
+    let listening = asking.listen(chat.clone());
+    assert!(ask(&of_task).is_ok());
+    let answer = hooks.hear(&of_task, message(push())).unwrap();
+    assert!(matches!(answer, Answer::Refuse(_)));
+    let text = "Go on.".to_owned();
+    hooks
+        .hear(&of_task, message(Said::Prompted { text }))
+        .unwrap();
+    assert_eq!(chat.heard(), 1);
+    drop(listening);
+    ask(&of_task).unwrap_err();
+
+    let of_lead = hooks.listen("lead".to_owned(), chat);
+    assert!(ask("lead").is_ok());
+    let answer = hooks.hear("lead", message(push())).unwrap();
+    assert_eq!(answer, Answer::Allow);
+    drop(of_lead);
+    ask("lead").unwrap_err();
+    hooks.hear("lead", message(push())).unwrap_err();
+}
+
+fn plan() -> Question {
+    Question::Plan {
+        text: "1. Count".to_owned(),
+    }
 }

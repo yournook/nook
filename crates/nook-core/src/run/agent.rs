@@ -435,6 +435,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let Ready { run, given } = ready;
     let (id, timeout) = (run.task.id, run.agent.timeout);
     host.watch.begin_session(run.prompt.is_some());
+    let chat = host.talk.clone();
     let to_start = match given {
         Ok(given) => to_start(store, &run, given, Some(&mut host)).await,
         Err(error) => Err(error),
@@ -445,6 +446,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
         }) => {
             // It can wait for its user for days.
             let _rests = supervisor.room().rest();
+            let _listening = asking.as_ref().map(|asking| asking.listen(chat));
             let ended = step::run(supervisor, store, id, command, timeout, cancel.as_mut()).await;
             (ended, asking)
         }
@@ -965,6 +967,7 @@ async fn to_start<'h, 'a>(
                 files: &task_log::agent_files(run.logs),
                 nook: run.hooks.program()?,
                 conversation,
+                talks: host.is_some(),
             })
         }
         .map_err(|reason| Error::other(format!("the agent cannot start: {reason}")))?,
@@ -977,6 +980,10 @@ async fn to_start<'h, 'a>(
     } else {
         None
     };
+    if let Some(host) = &host {
+        let chat = run.agent.kind.and_then(|kind| kind.chat());
+        host.talk.begin(chat, &environment);
+    }
     if let Some(asking) = &mut asking {
         start.env.extend(asking.variables());
         asking.if_unheard = start.if_unheard.take();

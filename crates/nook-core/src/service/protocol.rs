@@ -4,6 +4,7 @@ use serde_json::Value;
 
 use crate::VERSION;
 use crate::run::account::sign_in::SigningIn;
+use crate::run::talk::{AsksPerson, Follower};
 use crate::run::terminal::Attachment;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
@@ -50,6 +51,10 @@ pub enum Reply {
     /// Send the projects from now on, and read no more requests.
     Projects(ProjectsWatcher),
     Session(Attachment),
+    /// Send the conversation from now on, and read no more requests.
+    Chat(Box<Follower>),
+    /// The question of the agent is open until the client closes the connection.
+    Asks(Box<AsksPerson>),
     /// Cancel the sign-in when the client closes the connection.
     SignIn(SigningIn),
 }

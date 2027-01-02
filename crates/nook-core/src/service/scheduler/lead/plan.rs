@@ -14,7 +14,7 @@ use crate::repository::project::group::{GroupId, GroupKey};
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::run::lead::group::{self, Member};
 use crate::run::lead::{ASKS_BEFORE, Record, about_project};
-use crate::run::operation;
+use crate::run::operation::{self, Hooks};
 use crate::run::worktree::main_worktree;
 use crate::service::scheduler::Scheduler;
 use crate::system::environment::Environment;
@@ -38,7 +38,7 @@ pub(super) struct Plan {
 
 impl Plan {
     /// `logs` is the directory of the lead.
-    pub(super) fn start(&self, logs: &Path) -> Result<LeadStart, Error> {
+    pub(super) fn start(&self, logs: &Path, hooks: &Hooks) -> Result<LeadStart, Error> {
         let args = self.agent.interactive_args()?;
         let Some(kind) = self.agent.kind else {
             return Ok(LeadStart::unchanged(args));
@@ -49,6 +49,7 @@ impl Plan {
             args,
             dir: &self.dir,
             files: &task_log::agent_files(logs),
+            nook: hooks.program()?,
             conversation: match &self.conversation {
                 Some(conversation) => nook_agent::Conversation::Resumed(&conversation.session),
                 None => nook_agent::Conversation::New(&new),

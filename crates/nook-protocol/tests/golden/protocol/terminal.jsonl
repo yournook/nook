@@ -7,6 +7,17 @@
   "cols": 80
 }
 {
+  "type": "attach",
+  "project": "app",
+  "task": 7,
+  "rows": 24,
+  "cols": 80,
+  "place": {
+    "recording": "0a1b2c3d4e5f6071",
+    "at": 4096
+  }
+}
+{
   "type": "finish_session",
   "project": "app",
   "task": 7
@@ -30,6 +41,12 @@
   "type": "finish_requested"
 }
 {
+  "type": "session_found",
+  "recording": "0a1b2c3d4e5f6071",
+  "at": 4096,
+  "has_chat": true
+}
+{
   "type": "session_resized",
   "rows": 24,
   "cols": 80
@@ -40,6 +57,10 @@
 }
 {
   "type": "session_caught_up"
+}
+{
+  "type": "session_submitted",
+  "is_entered": true
 }
 {
   "type": "session_ended"

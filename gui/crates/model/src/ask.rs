@@ -128,7 +128,7 @@ impl Machine {
         }
     }
 
-    fn ask(&self, machine: &MachineId, request: &Request) -> Answer<Response> {
+    pub(crate) fn ask(&self, machine: &MachineId, request: &Request) -> Answer<Response> {
         match self.connect_for(machine)?.request(request)? {
             error @ Response::Error { .. } => Err(unexpected(error).into()),
             answer => Ok(answer),

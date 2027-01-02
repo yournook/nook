@@ -17,8 +17,15 @@ struct TalkPage: View {
                         .padding(.horizontal, 12)
                         .padding(.bottom, 8)
                 }
-                terminal(view)
-                bottom(view)
+                if let chat = view.chat {
+                    ChatRows(talk: talk, chat: chat, isFollowing: $isFollowing)
+                        .frame(minHeight: 60)
+                        .overlay(alignment: .top) { Toast(computer: computer).padding(.top, 12) }
+                } else {
+                    terminal(view)
+                }
+                // What is asked comes before what was said.
+                bottom(view).layoutPriority(view.chat?.asks == nil ? 0 : 1)
             } else {
                 Gone { computer.talk = nil }
             }
@@ -58,6 +65,7 @@ struct TalkPage: View {
                 }
             }
             Spacer(minLength: 8)
+            if view.hasChat { switchView(isChat: view.chat != nil) }
             if width == .regular {
                 if let isDecided = view.isDecided {
                     decided(isDecided).toggleStyle(SwitchStyle())
@@ -74,6 +82,18 @@ struct TalkPage: View {
         .padding(.leading, 6)
         .padding(.trailing, 8)
         .frame(minHeight: 58)
+    }
+
+    private func switchView(isChat: Bool) -> some View {
+        SquareButton(
+            symbol: isChat ? "terminal" : "text.bubble",
+            label: isChat ? say("Show the terminal") : say("Show the chat")
+        ) { show(chat: !isChat) }
+    }
+
+    private func show(chat isChat: Bool) {
+        isFollowing = true
+        talk.show(chat: isChat)
     }
 
     private func decided(_ isDecided: Bool) -> some View {
@@ -120,18 +140,7 @@ struct TalkPage: View {
             isFollowing: $isFollowing
         ) { computer.toast = say("Copied to the clipboard.") }
         .overlay(alignment: .bottomTrailing) {
-            if !isFollowing {
-                Button { talk.terminal?.follow() } label: {
-                    Label(say("Latest"), systemImage: "arrow.down")
-                        .face(.medium, 14)
-                        .foregroundStyle(Palette.onInk)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background(Palette.ink, in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .padding(12)
-            }
+            if !isFollowing { LatestButton { talk.terminal?.follow() } }
         }
         // What the agent asks is at the bottom.
         .overlay(alignment: .top) { Toast(computer: computer).padding(.top, 12) }
@@ -140,6 +149,12 @@ struct TalkPage: View {
     @ViewBuilder private func bottom(_ view: TalkView) -> some View {
         VStack(spacing: 8) {
             if let unsure = view.unsure { UnsureNote(talk: talk, unsure: unsure) }
+            if let asks = view.chat?.asks {
+                AsksCard(talk: talk, asks: asks) { show(chat: false) }.id(asks.id)
+            }
+            if let notice = view.chat?.notice {
+                ChatNoticeRow(talk: talk, notice: notice) { show(chat: false) }
+            }
             if width != .regular, view.isDecided == true { end(isDecided: true, fills: true) }
             if view.canStartAgain {
                 Button(view.isLead ? say("Start it again") : say("Try again")) {
@@ -155,7 +170,7 @@ struct TalkPage: View {
                     Button(say("Close")) { computer.talk = nil }
                         .buttonStyle(WideButton(fills: width != .regular))
                 }
-            } else {
+            } else if view.chat == nil {
                 KeyRow(talk: talk).disabled(!view.canType)
             }
             if !view.hasEnded || !talk.text.isEmpty { field(view) }
@@ -166,11 +181,15 @@ struct TalkPage: View {
 
     private func field(_ view: TalkView) -> some View {
         @Bindable var talk = talk
+        let chat = view.chat?.field
+        let canSend = chat?.canSend ?? view.canType
+        let hint = chat?.hint ?? (view.isLead ? say("Write to the lead") : say("Write to the agent"))
         return HStack(alignment: .bottom, spacing: 8) {
             TalkField(
                 text: $talk.text,
-                name: view.isLead ? say("Write to the lead") : say("Write to the agent"),
-                isControl: talk.isControl, canSend: view.canType, onSend: talk.send
+                name: hint,
+                isControl: talk.isControl, canSend: canSend, passesKeys: chat == nil,
+                onSend: talk.send
             ) { key, control in
                 if control { talk.isControl = true }
                 talk.press(key)
@@ -180,7 +199,7 @@ struct TalkPage: View {
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
                 if talk.text.isEmpty {
-                    Text(view.isLead ? say("Write to the lead") : say("Write to the agent"))
+                    Text(hint)
                         .face(.regular, 16)
                         .foregroundStyle(Palette.dim)
                         .padding(.horizontal, 12)
@@ -191,10 +210,13 @@ struct TalkPage: View {
             }
             .background(Palette.card, in: .rect(cornerRadius: 9))
             .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(Palette.line) }
-            if !view.hasEnded {
-                Button(say("Send"), action: talk.send)
-                    .buttonStyle(WideButton(weight: .strong, fills: false))
-                    .disabled(!view.canType || talk.text.isEmpty)
+            if view.chat?.canBreakOff == true, talk.text.isEmpty {
+                Button(say("Interrupt"), action: talk.breakOff).buttonStyle(WideButton(fills: false))
+            } else if !view.hasEnded {
+                let isSecond = view.chat?.asks != nil
+                Button(chat?.button ?? say("Send"), action: talk.send)
+                    .buttonStyle(WideButton(weight: isSecond ? .normal : .strong, fills: false))
+                    .disabled(!canSend || talk.text.isEmpty)
             }
         }
     }

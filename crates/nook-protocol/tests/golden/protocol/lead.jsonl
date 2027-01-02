@@ -20,7 +20,11 @@
   "type": "attach_lead",
   "group": "group-x4f2k9",
   "rows": 40,
-  "cols": 120
+  "cols": 120,
+  "place": {
+    "recording": "",
+    "at": 0
+  }
 }
 {
   "type": "clear_lead",

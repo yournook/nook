@@ -9,6 +9,8 @@ struct TalkField: UIViewRepresentable {
     /// The next letter goes to the agent at once, together with ctrl.
     let isControl: Bool
     let canSend: Bool
+    /// Whether keys that write nothing are for the agent.
+    let passesKeys: Bool
     let onSend: () -> Void
     let onKey: (TalkKey, _ control: Bool) -> Void
     let onMake: (UITextView) -> Void
@@ -39,6 +41,7 @@ struct TalkField: UIViewRepresentable {
         view.adjustsFontForContentSizeCategory = false
         view.accessibilityLabel = name
         view.canSend = canSend
+        view.passesKeys = passesKeys
         view.onSend = onSend
         view.onKey = onKey
     }
@@ -74,6 +77,7 @@ struct TalkField: UIViewRepresentable {
 /// are for the agent, and those that move in the text only as long as there is none.
 final class TalkTextView: UITextView {
     var canSend = false
+    var passesKeys = true
     var onSend: () -> Void = {}
     var onKey: (TalkKey, _ control: Bool) -> Void = { _, _ in }
 
@@ -93,9 +97,10 @@ final class TalkTextView: UITextView {
     override var keyCommands: [UIKeyCommand]? {
         // The keys belong to an input method that composes.
         guard canSend, markedTextRange == nil else { return super.keyCommands }
+        let sends = text.isEmpty ? [] : [command("\r", [], #selector(pressSend))]
+        guard passesKeys else { return sends }
         let keys = Self.always + (text.isEmpty ? Self.withoutText : [])
-        var commands = keys.map { command($0.0, $0.1, #selector(pressKey)) }
-        if !text.isEmpty { commands.append(command("\r", [], #selector(pressSend))) }
+        var commands = keys.map { command($0.0, $0.1, #selector(pressKey)) } + sends
         commands += "abcdefghijklmnopqrstuvwxyz".map {
             command(String($0), .control, #selector(pressControl))
         }

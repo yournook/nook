@@ -1,6 +1,7 @@
 //! What the whole app knows: the daemon that it follows, and what the person has seen of it.
 
 use std::collections::{HashMap, HashSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -13,12 +14,16 @@ use nook_app_model::nook_protocol::stop::Stop;
 use nook_app_model::nook_protocol::task::Task as TaskOfNook;
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Attempt, Reason, Review, Seen};
+use nook_app_model::talk::Whom;
 use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
 use nook_words::say;
 
 use crate::home::own_files;
 use crate::screens::project::stopped;
+
+/// The file that is there if conversations begin as a chat.
+const CHAT: &str = "shows-chat";
 
 #[derive(Debug, Clone)]
 pub enum NookEvent {
@@ -35,6 +40,9 @@ pub struct Nook {
     /// Those on lines, for the attempt that they are about.
     notes: HashMap<(TaskKey, Attempt), Notes>,
     drafts: HashMap<TaskKey, Draft>,
+    /// What the person wrote in a chat and did not send.
+    messages: HashMap<Whom, String>,
+    shows_chat: bool,
     /// With the event that each was in when the person decided. The answer to a decision can come
     /// before the news about it, and until then the task still looks as if it needed them.
     done: HashMap<TaskKey, u64>,
@@ -121,6 +129,8 @@ impl Nook {
                 seen: Seen::read(&files.join("seen.json")),
                 notes: HashMap::new(),
                 drafts: HashMap::new(),
+                messages: HashMap::new(),
+                shows_chat: files.join(CHAT).exists(),
                 done: HashMap::new(),
                 rejected: HashSet::new(),
                 orders: 0,
@@ -308,6 +318,36 @@ impl Nook {
         let of = (task.clone(), attempt.clone());
         change(self.notes.entry(of).or_default());
         cx.notify();
+    }
+
+    #[must_use]
+    pub fn message(&self, whom: &Whom) -> &str {
+        self.messages.get(whom).map_or("", String::as_str)
+    }
+
+    pub fn keep_message(&mut self, whom: Whom, text: String) {
+        if text.is_empty() {
+            self.messages.remove(&whom);
+        } else {
+            self.messages.insert(whom, text);
+        }
+    }
+
+    /// Whether a conversation begins as a chat, and not as a terminal: as the last one was shown.
+    #[must_use]
+    pub fn shows_chat(&self) -> bool {
+        self.shows_chat
+    }
+
+    pub fn show_chat(&mut self, shows: bool) {
+        self.shows_chat = shows;
+        let file = self.files.join(CHAT);
+        // If it cannot be kept, the next start begins with the other one.
+        let _ = if shows {
+            fs::create_dir_all(&self.files).and_then(|()| fs::write(file, ""))
+        } else {
+            fs::remove_file(file)
+        };
     }
 
     /// What should change about the task, as far as it is written.

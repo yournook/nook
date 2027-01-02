@@ -40,6 +40,7 @@ fn a_lead_may_write_in_each_directory_that_it_works_in() {
         args: &args,
         dir: Path::new("/group"),
         files: Path::new("/files"),
+        nook: Path::new("/nook"),
         conversation: Conversation::New("1"),
         also: &["/app".to_owned(), "/api".to_owned()],
         about: None,

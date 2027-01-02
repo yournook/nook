@@ -9,6 +9,7 @@
 pub mod action;
 pub mod ask;
 pub mod card;
+pub mod chat;
 pub mod clean;
 pub mod details;
 pub mod dialog;

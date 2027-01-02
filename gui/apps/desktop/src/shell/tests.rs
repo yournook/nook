@@ -157,7 +157,7 @@ fn a_late_question_takes_no_keys_from_the_dialog_in_front(cx: &mut TestAppContex
     let keys = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
     let before = keys(cx);
     fake.state().holds = None;
-    let asks = shell.read_with(cx, |shell, _| shell.layers[0].focus.clone());
+    let asks = shell.read_with(cx, |shell, cx| (shell.layers[0].focus)(cx));
     until(cx, |cx| {
         shell.read_with(cx, |shell, _| shell.layers[0].keys != asks)
     });

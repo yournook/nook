@@ -24,6 +24,7 @@ fn start_in(
         args: &args,
         dir: Path::new("/repo"),
         files: Path::new("/files"),
+        nook: Path::new("/bin/nook"),
         conversation,
         also: &also,
         about,
@@ -58,8 +59,29 @@ fn a_lead_has_what_the_person_wrote_with_rules_that_ask() {
     assert_eq!(start.args, expected);
     assert_eq!(start.session.as_deref(), Some(ID));
     assert!(start.asks);
-    let rules = json!({ "permissions": { "ask": ["Bash(*nook* task approve *)"] } });
-    assert_eq!(settings(&start), rules);
+    let settings = settings(&start);
+    let rules = json!({ "ask": ["Bash(*nook* task approve *)"] });
+    assert_eq!(settings["permissions"], rules);
+}
+
+/// A lead says what it and its person say, and asks nook about no operation.
+#[test]
+fn a_lead_tells_nook_of_the_conversation_and_of_nothing_else() {
+    let start = start(&[], Conversation::New(ID)).unwrap();
+
+    let hooks = settings(&start)["hooks"].take();
+    let hook = |more: &str, timeout: u32| {
+        let command = format!("'/bin/nook' hook claude-code --in-conversation{more}");
+        json!([{ "hooks": [{ "type": "command", "command": command, "timeout": timeout }] }])
+    };
+    let expected = json!({
+        "SessionStart": hook("", 10),
+        "UserPromptSubmit": hook("", 10),
+        "Stop": hook("", 10),
+        "Interrupt": hook("", 10),
+        "PermissionRequest": hook(" --limit-ms 604800000", 604_800),
+    });
+    assert_eq!(hooks, expected);
 }
 
 #[test]
@@ -80,7 +102,9 @@ fn the_settings_in_the_arguments_stay() {
         "model": "x",
         "permissions": { "allow": ["Bash(*)"], "ask": ["Read", "Bash(*nook* task approve *)"] },
     });
-    assert_eq!(settings(&start), expected);
+    let mut settings = settings(&start);
+    settings.as_object_mut().unwrap().remove("hooks");
+    assert_eq!(settings, expected);
     assert_eq!(start.args[4], Arg::Nook("--resume".to_owned()));
     assert_eq!(start.args.len(), 6);
 }

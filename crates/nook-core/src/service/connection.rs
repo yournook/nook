@@ -22,6 +22,7 @@ use tokio::task::{JoinSet, spawn_blocking};
 use crate::Error;
 use crate::repository::project::ProjectName;
 use crate::run::account::sign_in::{NotAdded, SigningIn};
+use crate::run::talk::Follower;
 use crate::run::terminal::Attachment;
 use crate::run::usage::Watcher;
 use crate::service::engine::Engine;
@@ -129,6 +130,17 @@ pub(crate) async fn serve<S: AsyncRead + AsyncWrite>(
             Reply::Session(attachment) => {
                 let last = async { Response::SessionEnded };
                 return converse(&mut reader, &mut writer, attachment, last).await;
+            }
+            Reply::Chat(follower) => {
+                return show_chat(&mut reader, &mut writer, *follower).await;
+            }
+            Reply::Asks(mut asks) => {
+                let mut discard = sink();
+                let reply = tokio::select! {
+                    reply = asks.reply() => reply,
+                    _ = copy(&mut reader, &mut discard) => return Ok(Closed::ByClient),
+                };
+                Response::PersonAnswered { reply }
             }
             Reply::SignIn(SigningIn {
                 attachment,
@@ -278,6 +290,25 @@ async fn show_each<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
             let message = what.next().await;
             write_all(writer, &[message]).await?;
         }
+    };
+    let mut discard = sink();
+    tokio::select! {
+        closed = sending => closed,
+        _ = copy(reader, &mut discard) => Ok(Closed::ByClient),
+    }
+}
+
+async fn show_chat<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
+    reader: &mut R,
+    writer: &mut W,
+    mut follower: Follower,
+) -> io::Result<Closed> {
+    let sending = async {
+        while let Some(messages) = follower.next().await {
+            write_all(writer, &messages).await?;
+        }
+        write_all(writer, &[Response::SessionEnded]).await?;
+        Ok(Closed::SessionEnded)
     };
     let mut discard = sink();
     tokio::select! {

@@ -15,6 +15,8 @@ pub enum Error {
     ProjectNotRegistered { repository: PathBuf },
     #[error("a nook daemon is already running for {}", dir.display())]
     DaemonAlreadyRunning { dir: PathBuf },
+    #[error("nook has no chat with this agent; talk with it in its terminal")]
+    NoChat,
     #[error("no task {id}")]
     TaskNotFound { id: crate::task::TaskId },
     /// A task is pushed for one request at a time.

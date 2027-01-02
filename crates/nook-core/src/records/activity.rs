@@ -18,13 +18,19 @@ use nook_protocol::terminal::is_farewell;
 
 pub(crate) const INTERVAL: Duration = Duration::from_secs(1);
 
-const ENTER: u8 = b'\r';
-const ESCAPE: u8 = 0x1b;
+pub(crate) const ENTER: u8 = b'\r';
+pub(crate) const ESCAPE: u8 = 0x1b;
 
 /// What Esc and ctrl+c send, each alone, also from a terminal that tells an agent of every key.
 /// This is only for what a person sees: there are more ways, and with the keys of vim, Esc breaks
 /// nothing off.
-const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
+pub(crate) const BREAKS: [&[u8]; 4] = [b"\x1b", b"\x03", b"\x1b[27u", b"\x1b[99;5u"];
+
+/// Ctrl+c from a terminal that tells an agent of every key.
+const CTRL_C: &[u8] = b"\x1b[99;5u";
+
+/// Esc and shift+tab, which change nothing in a text that is not sent.
+const NO_TEXT: [&[u8]; 3] = [b"\x1b", b"\x1b[27u", b"\x1b[Z"];
 
 /// Clones share what is in here: the run says what there is to look at, and the scheduler looks.
 #[derive(Debug, Clone, Default)]
@@ -57,6 +63,18 @@ impl Watch {
         if let Some(session) = &mut self.watched().session {
             happened(session, SystemTime::now());
         }
+    }
+
+    /// What somebody typed for the agent and did not send.
+    pub(crate) fn unsent_text(&self) -> Vec<u8> {
+        let watched = self.watched();
+        let session = watched.session.as_ref();
+        session.map_or_else(Vec::new, |session| session.unsent().to_vec())
+    }
+
+    pub(crate) fn has_unsent_text(&self) -> bool {
+        let watched = self.watched();
+        { watched.session.as_ref() }.is_some_and(|session| !session.unsent().is_empty())
     }
 
     /// An operation that the agent told of later can come first, because Nook answers several at
@@ -121,9 +139,23 @@ impl Session {
         self.waiting.stirred(now);
     }
 
-    /// `bytes` are what a client sent.
-    pub(crate) fn typed(&mut self, bytes: &[u8], now: SystemTime) {
+    /// `bytes` are what a client sent. Returns whether they sent a message.
+    pub(crate) fn typed(&mut self, bytes: &[u8], now: SystemTime) -> bool {
         let is_message = self.typed.take(bytes);
+        self.pressed(bytes, now, is_message);
+        is_message
+    }
+
+    /// Like [`Session::typed`], while the agent shows a question and no field for a text.
+    pub(crate) fn answered(&mut self, bytes: &[u8], now: SystemTime) {
+        self.pressed(bytes, now, false);
+    }
+
+    pub(crate) fn unsent(&self) -> &[u8] {
+        &self.typed.line
+    }
+
+    fn pressed(&mut self, bytes: &[u8], now: SystemTime, is_message: bool) {
         // An escape sequence can have the byte of Enter in it, but does not send.
         if bytes.contains(&ENTER) && !bytes.starts_with(&[ESCAPE]) {
             self.waiting.told(now, is_message);
@@ -149,6 +181,11 @@ impl Typed {
         let is_message = if is_from_terminal(bytes) {
             // Something typed may have come with it.
             bytes.contains(&ENTER)
+        } else if NO_TEXT.contains(&bytes) {
+            false
+        } else if bytes == CTRL_C {
+            self.line.clear();
+            false
         } else if bytes.starts_with(&[ESCAPE]) {
             self.line.extend_from_slice(bytes);
             false
@@ -191,7 +228,7 @@ impl Typed {
 }
 
 /// A terminal itself sends the focus, the mouse, and answers to questions of the agent.
-fn is_from_terminal(bytes: &[u8]) -> bool {
+pub(crate) fn is_from_terminal(bytes: &[u8]) -> bool {
     let known: [&[u8]; 7] = [
         b"\x1b[I", b"\x1b[O", b"\x1b[<", b"\x1b[?", b"\x1b[>", b"\x1b]", b"\x1bP",
     ];

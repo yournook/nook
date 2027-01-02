@@ -5,7 +5,7 @@ use std::sync::mpsc::{Receiver, channel};
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
-    ErrorCode, ListedProject, Place, ProjectList, Request, Response, SessionInput,
+    ErrorCode, ListedProject, Place, ProjectList, Request, Response, SessionInput, SessionPlace,
     Snapshot as Tasks,
 };
 use nook_protocol::task::samples::task;
@@ -23,6 +23,7 @@ pub(crate) struct Fake {
     state: Mutex<FakeState>,
 }
 
+#[expect(clippy::struct_excessive_bools, reason = "each is set by another test")]
 struct FakeState {
     protocol: u32,
     no_way: Option<NoWay>,
@@ -43,10 +44,14 @@ struct FakeState {
     talks: Vec<(UnixStream, Vec<SessionInput>)>,
     /// Nothing that is typed reaches the daemon.
     is_stuck: bool,
+    /// The texts that nobody heard of since.
+    not_told: usize,
     /// Nobody hears that they have caught up.
     holds_back: bool,
     /// Somebody who was away gets everything again.
     forgets: bool,
+    /// What it says to somebody who comes back.
+    has_chat: bool,
 }
 
 impl Fake {
@@ -67,8 +72,10 @@ impl Fake {
                 streams: Vec::new(),
                 talks: Vec::new(),
                 is_stuck: false,
+                not_told: 0,
                 holds_back: false,
                 forgets: false,
+                has_chat: true,
             }),
         })
     }
@@ -104,6 +111,10 @@ impl Fake {
         }
     }
 
+    pub(crate) fn has_no_chat(&self) {
+        self.state().has_chat = false;
+    }
+
     /// To the conversation that was opened last.
     pub(crate) fn say(&self, message: &Response) {
         let mut state = self.state();
@@ -118,7 +129,13 @@ impl Fake {
     }
 
     pub(crate) fn be_stuck(&self, is_stuck: bool) {
-        self.state().is_stuck = is_stuck;
+        let mut state = self.state();
+        state.is_stuck = is_stuck;
+        if !is_stuck {
+            for _ in 0..std::mem::take(&mut state.not_told) {
+                state.tell_submitted(true);
+            }
+        }
     }
 
     /// What the agent printed before comes for a long time.
@@ -142,25 +159,47 @@ impl Fake {
         (state.tasks, state.forgets) = (tasks, true);
     }
 
-    /// Takes over the connection, as the daemon does it.
-    fn talk(&self, size: TerminalSize, lines: impl Iterator<Item = String>, stream: &UnixStream) {
+    /// Takes over the connection, as the daemon does it. Those who were there before go on. In a
+    /// chat, which has no size, only the test says something.
+    fn talk(
+        &self,
+        size: Option<TerminalSize>,
+        place: Option<SessionPlace>,
+        lines: impl Iterator<Item = String>,
+        stream: &UnixStream,
+    ) {
         let at = {
             let mut state = self.state();
             let talk = (stream.try_clone().unwrap(), Vec::new());
             state.talks.push(talk);
             state.talks.len() - 1
         };
-        send(
-            &mut stream.try_clone().unwrap(),
-            &Response::SessionResized(size),
-        );
+        let known = place.filter(|place| !place.recording.is_empty());
+        let first = match known {
+            Some(place) => Some(Response::SessionFound {
+                place,
+                has_chat: self.state().has_chat,
+            }),
+            None => size.map(Response::SessionResized),
+        };
+        if let Some(first) = first {
+            send(&mut stream.try_clone().unwrap(), &first);
+        }
         let catches_up = !self.state().holds_back;
-        if catches_up {
+        if catches_up && size.is_some() {
             send(&mut stream.try_clone().unwrap(), &Response::SessionCaughtUp);
         }
         for line in lines {
             let typed = serde_json::from_str(&line).unwrap();
-            self.state().talks[at].1.push(typed);
+            let mut state = self.state();
+            if matches!(typed, SessionInput::Submit { .. }) {
+                if state.is_stuck {
+                    state.not_told += 1;
+                } else {
+                    state.tell_submitted(true);
+                }
+            }
+            state.talks[at].1.push(typed);
         }
     }
 
@@ -201,12 +240,19 @@ impl Fake {
                     let news = Box::new(news);
                     Response::Followed { project, news }
                 }
-                Request::Attach { size, .. } | Request::AttachLead { size, .. }
+                Request::Attach { .. }
+                | Request::AttachLead { .. }
+                | Request::FollowChat { .. }
                     if state.answers.is_empty() && state.answer.is_none() =>
                 {
-                    state.requests.push(request);
+                    state.requests.push(request.clone());
                     drop(state);
-                    return self.talk(size, lines, &stream);
+                    let (size, place) = match request {
+                        Request::Attach { size, place, .. }
+                        | Request::AttachLead { size, place, .. } => (Some(size), place),
+                        _ => (None, None),
+                    };
+                    return self.talk(size, place, lines, &stream);
                 }
                 other => {
                     state.requests.push(other);
@@ -226,6 +272,12 @@ impl Fake {
 }
 
 impl FakeState {
+    /// In the conversation that was opened last.
+    fn tell_submitted(&mut self, is_entered: bool) {
+        let told = Response::SessionSubmitted { is_entered };
+        send(&mut self.talks.last_mut().unwrap().0, &told);
+    }
+
     fn list(&self) -> Response {
         let projects = self.projects.iter().map(|name| ListedProject {
             project: serde_json::from_value::<Project>(serde_json::json!({

@@ -8,6 +8,7 @@
 
 mod act;
 mod board;
+mod chat;
 mod computer;
 mod kept;
 mod new_task;

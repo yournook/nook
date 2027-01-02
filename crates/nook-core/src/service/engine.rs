@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use nook_agent::Kind;
+use nook_agent::{Kind, Said};
 use nook_protocol::event::StartedBy;
 use tokio::sync::watch;
 
@@ -113,9 +113,14 @@ impl Engine {
                 project,
                 task,
                 size,
-            } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
-            Request::AttachLead { of, size } => {
-                return Ok(Reply::Session(s.attach_lead(of, size).await?));
+                place,
+            } => {
+                let attachment = s.attach(project, task, size).await?;
+                return Ok(Reply::Session(attachment.from(place)));
+            }
+            Request::AttachLead { of, size, place } => {
+                let attachment = s.attach_lead(of, size).await?;
+                return Ok(Reply::Session(attachment.from(place)));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -397,7 +402,38 @@ impl Engine {
             Request::ClearLead { of } => Response::LeadCleared {
                 was_there: s.clear_lead(of).await?,
             },
+            Request::FollowChat { of, last } => match s.follow_chat(of, last).await {
+                Ok(follower) => return Ok(Reply::Chat(Box::new(follower))),
+                Err(error @ Error::NoChat) => Response::error(ErrorCode::NoChat, describe(&error)),
+                Err(error) => return Err(error),
+            },
+            Request::AnswerAgent {
+                of,
+                question,
+                reply,
+            } => {
+                let terminal = s.talk_with(of).await?;
+                let outcome = terminal.talk.answer(&question, reply).await?;
+                Response::AgentAnswered { outcome }
+            }
+            Request::SayToAgent {
+                of,
+                id,
+                text,
+                erase,
+            } => {
+                let terminal = s.talk_with(of).await?;
+                let outcome = terminal.hand_over(id, &text, erase).await?;
+                Response::AgentTold { outcome }
+            }
+            Request::BreakOffAgent { of } => Response::AgentBrokenOff {
+                was_working: s.talk_with(of).await?.break_off().await,
+            },
             Request::HearAgent { secret, message } => {
+                if let Said::AsksPerson { question, key } = message.said {
+                    let asks = s.blocking(move |s| s.hooks().ask_person(&secret, question, key));
+                    return Ok(Reply::Asks(Box::new(asks.await?)));
+                }
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));
                 Response::OperationAnswered(answer.await?)
             }

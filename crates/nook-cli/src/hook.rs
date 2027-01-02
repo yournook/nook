@@ -29,6 +29,10 @@ pub struct HookArgs {
     /// this has to be over before.
     #[arg(long, default_value_t = 5000)]
     limit_ms: u64,
+    /// For what a person says and answers in a conversation. If this goes wrong, the agent goes on
+    /// in its terminal as if nook was not there.
+    #[arg(long)]
+    in_conversation: bool,
 }
 
 /// Tells the agent the answer of the daemon, or a refusal if there is none in time.
@@ -41,7 +45,7 @@ pub fn run(args: &HookArgs) -> anyhow::Result<ExitCode> {
     let hook = hook.with_context(|| format!("{} asks nothing", args.kind.title()))?;
     let (sender, answer) = mpsc::channel();
     // Until the message is read, it can be a question about an operation.
-    let asks = Arc::new(AtomicBool::new(true));
+    let asks = Arc::new(AtomicBool::new(!args.in_conversation));
     let is_question = Arc::clone(&asks);
     // A thread of its own, because the agent may also leave the input open.
     let same_args = *args;
@@ -80,6 +84,11 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
     };
     match connection.request(&Request::HearAgent { secret, message })? {
         Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
+        Response::PersonAnswered { reply: None } => Ok(Told::default()),
+        Response::PersonAnswered { reply: Some(reply) } => {
+            let chat = args.kind.chat().context("nook has no chat with it")?;
+            (chat.answer)(&input, &reply).map_err(anyhow::Error::msg)
+        }
         other => Err(unexpected(other)),
     }
 }
@@ -95,6 +104,7 @@ fn ask_through(replaced: &Path, args: HookArgs, input: &[u8]) -> anyhow::Result<
     let mut child = Command::new(replaced)
         .args(["hook", args.kind.name(), "--limit-ms"])
         .arg(args.limit_ms.to_string())
+        .args(args.in_conversation.then_some("--in-conversation"))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

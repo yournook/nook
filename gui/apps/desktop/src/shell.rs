@@ -56,7 +56,8 @@ fn stays() -> &'static str {
 
 struct Layer {
     view: AnyView,
-    focus: FocusHandle,
+    /// The part that takes the keys first. That can become another one.
+    focus: Box<dyn Fn(&App) -> FocusHandle>,
     /// Where the keys go while it is in front.
     keys: FocusHandle,
     /// Whether the person wrote something in it that would be lost.
@@ -158,12 +159,12 @@ fn put<V: Render + Focusable>(
         if let Some(keys) = window.focused(cx) {
             *shell.keys() = keys;
         }
-        let focus = view.focus_handle(cx);
-        window.focus(&focus, cx);
+        let keys = view.focus_handle(cx);
+        window.focus(&keys, cx);
         shell.layers.push(Layer {
-            view: view.into(),
-            keys: focus.clone(),
-            focus,
+            view: view.clone().into(),
+            focus: Box::new(move |cx| view.focus_handle(cx)),
+            keys,
             has_text,
             is_light,
         });
@@ -411,13 +412,12 @@ impl Shell {
     }
 
     fn focus_front(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let board = if self.is_choosing_place() {
-            &self.places.keys
-        } else {
-            &self.focus
+        let front = match self.layers.last() {
+            Some(layer) => (layer.focus)(cx),
+            None if self.is_choosing_place() => self.places.keys.clone(),
+            None => self.focus.clone(),
         };
-        let front = self.layers.last().map_or(board, |layer| &layer.focus);
-        window.focus(front, cx);
+        window.focus(&front, cx);
     }
 
     fn keys(&mut self) -> &mut FocusHandle {

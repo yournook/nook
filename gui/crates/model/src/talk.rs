@@ -5,22 +5,27 @@
 //! what may not have arrived is said, and not sent again.
 
 use std::collections::HashSet;
+use std::hash::{BuildHasher as _, Hasher as _, RandomState};
 use std::ops::Range;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use nook_client::unexpected;
+use nook_protocol::chat::AgentOf;
+use nook_protocol::protocol::{Request, Response, SessionPlace};
 use nook_protocol::task::Task;
 use nook_protocol::terminal::TerminalSize;
 use nook_words::say;
 
 use crate::ask::Answer;
 use crate::card::{Mark, Now, Tone};
+use crate::chat::{ChatStand, Help, Press, RowNews, Wish};
 use crate::session::Shown;
 use crate::status::Status;
 use crate::terminal::keys::{Modifiers, Mouse};
 use crate::terminal::{Colors, Cursor, Place, Row, Terminal, Viewed};
-use crate::{LeadKey, Machine, TaskKey};
+use crate::{LeadKey, Machine, MachineId, TaskKey};
 
 mod state;
 
@@ -43,15 +48,47 @@ const MOST_UNSEEN: usize = 512 * 1024;
 const UNSEEN_FOR: Duration = Duration::from_secs(1);
 /// How often it looks whether something has arrived.
 const LOOK_AGAIN: Duration = millis(50, 1);
+/// How often a text or an answer in the chat is sent over a way that gets lost.
+const TRIES: u32 = 4;
+/// Of a chat, at first.
+const LAST_ENTRIES: usize = 200;
 /// For what is on its way when the person leaves.
 const LEAVES_AFTER: Duration = Duration::from_secs(2);
 /// An agent that ends so soon after a text has arrived may not have read it.
 const LAST_MOMENT: Duration = Duration::from_secs(2);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Whom {
     Task(TaskKey),
     Lead(LeadKey),
+}
+
+impl Whom {
+    pub(crate) fn machine(&self) -> &MachineId {
+        match self {
+            Self::Task(key) => &key.machine,
+            Self::Lead(key) => &key.machine,
+        }
+    }
+
+    pub(crate) fn agent(&self) -> AgentOf {
+        match self {
+            Self::Task(key) => AgentOf::Task {
+                project: key.project.clone(),
+                task: key.task,
+            },
+            Self::Lead(key) => AgentOf::Lead(key.of.clone()),
+        }
+    }
+}
+
+/// Two ways to look at the same conversation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum View {
+    Terminal,
+    /// Only for an agent that has one, see [`Stand::has_chat`]. It leaves the size of the terminal
+    /// to those who look at it.
+    Chat,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,8 +110,37 @@ pub enum Typed {
     Key(String),
 }
 
+/// What the person types straight into the terminal, where they see whether it arrived.
+#[derive(Clone, Copy, Debug)]
+pub enum Direct<'a> {
+    /// As in [`keys::key`](crate::terminal::keys).
+    Key(&'a str, Modifiers),
+    /// From the keyboard or the input method.
+    Text(&'a str),
+    Paste(&'a str),
+    /// In a cell of the screen.
+    Mouse(Mouse, Modifiers, (u16, u16)),
+}
+
+impl Direct<'_> {
+    /// `None` if the program in this terminal has no use for it.
+    #[must_use]
+    pub fn bytes(self, terminal: &Terminal) -> Option<Vec<u8>> {
+        match self {
+            Self::Key(name, modifiers) => terminal.key(name, modifiers),
+            Self::Text(text) => Some(text.as_bytes().to_vec()),
+            Self::Paste(text) => Some(terminal.paste(text)),
+            Self::Mouse(event, modifiers, cell) => terminal.mouse(event, modifiers, cell),
+        }
+    }
+}
+
 /// Everything about the conversation but what the terminal shows.
 #[derive(Clone, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is about something of its own"
+)]
 pub struct Stand {
     pub phase: Phase,
     /// What to say instead of the state of the task while nobody can type.
@@ -92,6 +158,11 @@ pub struct Stand {
     pub can_start_again: bool,
     /// The oldest first.
     pub unsure: Vec<Typed>,
+    /// Whether there is another view to show.
+    pub has_chat: bool,
+    pub view: View,
+    /// `None` in the terminal.
+    pub chat: Option<ChatStand>,
 }
 
 pub struct Picture {
@@ -103,8 +174,33 @@ pub struct Picture {
     /// Those of the asked ones that look different from the last picture.
     pub news: Vec<(usize, Row)>,
     pub cursor: Option<Cursor>,
-    /// The finger turns the wheel for the program, instead of scrolling back.
+    /// The mouse is for the program, and a finger turns its wheel instead of scrolling back.
     pub takes_wheel: bool,
+}
+
+impl Picture {
+    /// From the row `from` on, or the last rows of the screen. `viewed` is what the one who draws
+    /// has of it already.
+    #[must_use]
+    pub fn of(
+        terminal: &mut Terminal,
+        viewed: &mut Viewed,
+        from: Option<usize>,
+        count: usize,
+        colors: &Colors,
+    ) -> Self {
+        let rows = terminal.rows();
+        let last = rows.end.saturating_sub(count).max(rows.start);
+        let first = from.map_or(last, |from| from.clamp(rows.start, last));
+        Self {
+            size: terminal.size(),
+            first,
+            news: viewed.news(terminal, first..first + count, colors),
+            cursor: terminal.cursor(),
+            takes_wheel: terminal.takes_mouse(),
+            rows,
+        }
+    }
 }
 
 /// Where an app keeps the texts that were sent until they have arrived, so that none is gone without
@@ -116,6 +212,19 @@ pub trait Texts: Send {
     fn sent(&self, text: &str);
     /// It is there, or the person knows that it may not be.
     fn arrived(&self, text: &str);
+}
+
+/// For an app that has no field for a text.
+pub struct NoTexts;
+
+impl Texts for NoTexts {
+    fn all(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn sent(&self, _: &str) {}
+
+    fn arrived(&self, _: &str) {}
 }
 
 /// To drop it leaves the conversation, once what was typed has arrived. The agent goes on.
@@ -201,23 +310,30 @@ impl Shared {
     }
 
     fn connect(self: &Arc<Self>) {
-        let (number, starts, size) = {
+        let (number, starts, size, place, last) = {
             let mut state = self.state();
-            let Some(size) = state.room.filter(|_| state.may_connect()) else {
+            if !state.may_connect() {
                 return;
-            };
+            }
             let (number, starts) = state.begin();
-            (number, starts, size)
+            let size = state.room.filter(|_| state.view == View::Terminal);
+            (number, starts, size, state.place.clone(), state.last)
         };
         let show = {
             let shared = Arc::clone(self);
-            move |shown| shared.hear(number, shown)
+            move |shown, place: &SessionPlace| shared.hear(number, shown, place)
         };
-        let answer = match &self.whom {
-            Whom::Task(key) => { self.machine.attach(key, size, show) }.map(|it| (None, it)),
-            Whom::Lead(key) => { starts.then(|| self.machine.start_lead(key)).transpose() }
-                .and_then(|with| Ok((with, self.machine.attach_lead(key, size, show)?))),
+        let started = match &self.whom {
+            Whom::Lead(key) if starts => self.machine.start_lead(key).map(Some),
+            _ => Ok(None),
         };
+        let answer = started.and_then(|with| {
+            let session = match size {
+                Some(size) => self.machine.attach(&self.whom, size, place, show),
+                None => self.machine.follow_chat(&self.whom, last, show),
+            };
+            Ok((with, session?))
+        });
         self.change(|state| {
             // It ended in the meantime, or the person left.
             if state.number != number {
@@ -237,7 +353,7 @@ impl Shared {
     }
 
     /// In the thread that reads. While the app has not drawn what came before, this one waits.
-    fn hear(&self, number: u64, shown: Shown) {
+    fn hear(&self, number: u64, shown: Shown, place: &SessionPlace) {
         let mut state = self.state();
         let since = Instant::now();
         while state.number == number && state.unseen >= MOST_UNSEEN && since.elapsed() < UNSEEN_FOR
@@ -245,9 +361,58 @@ impl Shared {
             state = self.wait(state, Some(since + UNSEEN_FOR));
         }
         if state.number == number && !state.is_closed {
-            state.hear(shown, Instant::now());
+            state.hear(shown, place, Instant::now());
             self.moved.notify_all();
         }
+    }
+
+    /// Does what the person wants in the chat. It blocks.
+    fn grant(&self, wish: Wish) {
+        match wish {
+            Wish::Say { text, erase } => {
+                let request = Request::SayToAgent {
+                    of: self.whom.agent(),
+                    id: new_id(),
+                    text: text.clone(),
+                    erase,
+                };
+                let outcome = self.ask(&request, |answer| match answer {
+                    Response::AgentTold { outcome } => Ok(outcome),
+                    other => Err(unexpected(other).into()),
+                });
+                self.change(|state| state.hear_of_text(&text, outcome));
+            }
+            Wish::Answer { question, reply } => {
+                let request = Request::AnswerAgent {
+                    of: self.whom.agent(),
+                    question,
+                    reply: reply.clone(),
+                };
+                let outcome = self.ask(&request, |answer| match answer {
+                    Response::AgentAnswered { outcome } => Ok(outcome),
+                    other => Err(unexpected(other).into()),
+                });
+                self.change(|state| {
+                    state.chat.hear_of_answer(&reply, outcome);
+                    state.is_new = true;
+                });
+            }
+        }
+    }
+
+    /// Asks again after a loss. That is safe, because the daemon does nothing twice of what has the
+    /// same ID.
+    fn ask<T>(&self, request: &Request, read: impl Fn(Response) -> Answer<T>) -> Result<T, String> {
+        let mut pause = AGAIN_AFTER;
+        for _ in 1..TRIES {
+            match self.machine.ask(self.whom.machine(), request) {
+                Err(failure) if !failure.is_refusal() => {}
+                answer => return said(answer, read),
+            }
+            thread::sleep(pause);
+            pause *= 2;
+        }
+        said(self.machine.ask(self.whom.machine(), request), read)
     }
 
     /// The thread that does everything that has its time, and tells the app.
@@ -255,7 +420,12 @@ impl Shared {
         let mut state = self.state();
         loop {
             let now = Instant::now();
+            let could_connect = state.may_connect();
             let next = state.go_on(now);
+            if !could_connect && state.may_connect() {
+                // For the other thread.
+                self.moved.notify_all();
+            }
             if state.is_closed {
                 break;
             }
@@ -325,6 +495,57 @@ impl Talk {
         });
     }
 
+    /// From the next moment on. What was typed still arrives.
+    pub fn show(&self, view: View) {
+        self.shared.change(|state| state.show(view, Instant::now()));
+    }
+
+    /// The rows of the chat that are not in the `known` version, which the app has. 0 is the version
+    /// of an app without any.
+    #[must_use]
+    pub fn chat_rows(&self, known: u64) -> RowNews {
+        self.shared.state().chat.rows(known)
+    }
+
+    pub fn show_earlier(&self) {
+        self.shared
+            .change(|state| state.show_earlier(Instant::now()));
+    }
+
+    /// Sends what is in the field of the chat. `answers` is that of the
+    /// [`Field`](crate::chat::Field) that the person saw, so that a text never answers a question
+    /// that came meanwhile. With `erase`, what somebody typed in the terminal and did not send is
+    /// gone. The app keeps the text until the field says that it was sent.
+    pub fn say(&self, text: &str, answers: Option<&str>, erase: bool) {
+        self.grant(|state| state.say(text, answers, erase));
+    }
+
+    /// Does what this button of the question with this ID says. What is `written` in the field goes
+    /// along with a no.
+    pub fn press(&self, question: &str, press: Press, written: &str) {
+        self.grant(|state| state.press(question, press, written));
+    }
+
+    fn grant(&self, wish: impl FnOnce(&mut State) -> Option<Wish>) {
+        if let Some(wish) = self.shared.change(wish) {
+            let shared = Arc::clone(&self.shared);
+            thread::spawn(move || shared.grant(wish));
+        }
+    }
+
+    /// Stops what the agent does now. It blocks.
+    pub fn break_off(&self) {
+        let of = self.shared.whom.agent();
+        let request = Request::BreakOffAgent { of };
+        let machine = self.shared.whom.machine();
+        if let Err(failure) = self.shared.machine.ask(machine, &request) {
+            self.shared.change(|state| {
+                state.chat.tell(failure.says().to_owned(), Help::None);
+                state.is_new = true;
+            });
+        }
+    }
+
     /// Returns whether it goes to the agent. Otherwise nothing of it does, and the person still has
     /// it.
     #[must_use]
@@ -339,6 +560,12 @@ impl Talk {
         self.shared.change(|state| state.send_key(name, modifiers))
     }
 
+    /// `None` if the program has no use for it. Otherwise whether it goes there.
+    #[must_use]
+    pub fn type_in(&self, typed: Direct<'_>) -> Option<bool> {
+        self.shared.change(|state| state.type_in(typed, 1))
+    }
+
     /// Up if `rows` is negative, at a cell of the screen.
     pub fn turn_wheel(&self, rows: i32, cell: (u16, u16)) {
         let event = if rows < 0 {
@@ -346,14 +573,16 @@ impl Talk {
         } else {
             Mouse::WheelDown
         };
-        self.shared.change(|state| {
-            let turned = state.terminal.mouse(event, Modifiers::default(), cell);
-            let visit = state.visit.as_ref().filter(|_| state.can_type());
-            if let Some((turned, visit)) = turned.zip(visit) {
-                let all = turned.repeat(rows.unsigned_abs().min(100) as usize);
-                visit.session.type_in(&all);
-            }
-        });
+        let turned = Direct::Mouse(event, Modifiers::default(), cell);
+        let times = rows.unsigned_abs().min(100) as usize;
+        self.shared.change(|state| state.type_in(turned, times));
+    }
+
+    /// What the program wrote to the clipboard since this was asked last. Only the app knows whether
+    /// the person wanted that.
+    #[must_use]
+    pub fn take_copied(&self) -> Option<String> {
+        self.shared.state().terminal.take_copied()
     }
 
     /// The person knows of it now.
@@ -361,8 +590,7 @@ impl Talk {
         self.shared.change(State::forget_unsure);
     }
 
-    /// From the row `from` on, or the last rows of the screen. `viewed` is what the one who draws
-    /// has of it already. `None` while everything that was printed before comes again: the last
+    /// As [`Picture::of`]. `None` while everything that was printed before comes again: the last
     /// picture stays meanwhile.
     #[must_use]
     pub fn picture(
@@ -374,21 +602,8 @@ impl Talk {
     ) -> Option<Picture> {
         self.shared.change(|state| {
             state.unseen = 0;
-            if state.replay == Replay::Runs {
-                return None;
-            }
-            let terminal = &mut state.terminal;
-            let rows = terminal.rows();
-            let last = rows.end.saturating_sub(count).max(rows.start);
-            let first = from.map_or(last, |from| from.clamp(rows.start, last));
-            Some(Picture {
-                size: terminal.size(),
-                first,
-                news: viewed.news(terminal, first..first + count, colors),
-                cursor: terminal.cursor(),
-                takes_wheel: terminal.takes_mouse(),
-                rows,
-            })
+            let is_there = state.replay != Replay::Runs;
+            is_there.then(|| Picture::of(&mut state.terminal, viewed, from, count, colors))
         })
     }
 
@@ -446,19 +661,16 @@ impl Talk {
                 && state.gone.is_none()
                 && (lead.is_some() || state.failure.is_some()),
             unsure: state.unsure.clone(),
+            has_chat: state.has_chat,
+            view: state.switches.map_or(state.view, |(view, _)| view),
+            chat: (state.view == View::Chat).then(|| state.chat.stand(state.can_chat())),
         }
     }
 
     /// Begins anew with a program that has ended, or that did not begin.
     pub fn start_again(&self) {
-        self.shared.change(|state| {
-            if state.phase == Phase::Ended {
-                (state.phase, state.failure) = (Phase::Starting, None);
-                state.try_now(Instant::now());
-                state.terminal = Terminal::default();
-                state.is_new = true;
-            }
-        });
+        self.shared
+            .change(|state| state.start_again(Instant::now()));
     }
 
     /// Ends the conversation about a task, and then the gates run. It blocks.
@@ -500,6 +712,18 @@ impl Drop for Talk {
         self.leave();
         self.shared.change(|state| state.closes = true);
     }
+}
+
+fn said<T>(answer: Answer<Response>, read: impl Fn(Response) -> Answer<T>) -> Result<T, String> {
+    answer
+        .and_then(read)
+        .map_err(|failure| failure.says().to_owned())
+}
+
+/// For a text, which is typed once however often it is sent with the same one.
+fn new_id() -> String {
+    let random = || RandomState::new().build_hasher().finish();
+    format!("{:016x}{:016x}", random(), random())
 }
 
 fn says(state: &State, is_lead: bool) -> Option<&'static str> {

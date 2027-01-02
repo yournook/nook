@@ -18,6 +18,7 @@ pub mod retry;
 pub(crate) mod rust_tests;
 pub(crate) mod start;
 pub(crate) mod step;
+pub mod talk;
 pub(crate) mod task_run;
 pub mod terminal;
 pub(crate) mod test_files;

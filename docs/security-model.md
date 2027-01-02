@@ -277,7 +277,7 @@ This prevents mistakes. It is not a security boundary. The first row says what e
 
 ## The lead of a project or a group
 
-**[The lead](lead.md) is a normal session of your agent with your rights.** It works in your clone, or in those of all projects of a group, and nook adds no sandbox, no list of tools, and no hook. You have the same protection as when you start the agent yourself: its own questions and settings, and the fact that you read them. It can change and delete files, commit, push, and use your logins as far as the agent lets it.
+**[The lead](lead.md) is a normal session of your agent with your rights.** It works in your clone, or in those of all projects of a group, and nook adds no sandbox, no list of tools, and no hook that refuses something. You have the same protection as when you start the agent yourself: its own questions and settings, and the fact that you read them. It can change and delete files, commit, push, and use your logins as far as the agent lets it.
 
 **It can use nook as you do.** It can start, stop, retry, and change tasks, open pull requests, change projects and accounts, and clean worktrees. A task that passes then opens its pull request without a question, unless you set `auto = false` under `[pull_request]`.
 
@@ -288,6 +288,19 @@ This prevents mistakes. It is not a security boundary. The first row says what e
 - **A text that it reads can steer it,** such as a file in the repository, an issue, a web page, or the log of a task, whoever wrote it. It can then do whatever it may do without a question, and ask you for the rest with reasons that this text gave it. So read what it wants to do before you say yes. What it reads goes to the provider of the agent, and can end up in the prompt of a task and so in a public pull request.
 - **The lead of a group doesn't follow the settings of a project.** Claude Code loads no hook, no MCP server, and no permission from the clones that it was given, so a hook or a `deny` rule in a repository doesn't stop this lead there. Put rules that must always hold into your own settings. It does load their skills, commands, subagents, and plugins. What one project has can therefore steer what the lead does in another, so don't put a repository that you don't trust into a group with others.
 - **A task that it makes is no part of it.** The daemon starts the agent of the task, which is [refused](#what-an-agent-is-refused) every change, like all other agents of tasks.
+
+## An answer in a conversation
+
+In the app, you can also read a conversation as a chat, and answer there what the agent asks: a question, a permission, or a plan. Such an answer is the only case in which nook gives an agent a permission.
+
+- **Only a person answers.** The daemon takes an answer, a text, and a stop for the agent only from a program that no agent has started. It refuses them from a lead too, although a lead may do most of what you may. The same holds for the terminal of a conversation, because whoever is attached to it can press the keys. Like [the other refusals](#what-an-agent-is-refused), this prevents mistakes and is no boundary.
+- **An answer is for the one question that you saw.** Each question has an ID of its own, and takes one answer. nook does not send the same answer again, and not to the next question, also if the connection broke. Once somebody presses a key in the terminal while the question is open, you can answer it only there.
+- **Only in a conversation.** An agent that works on a task without you never asks nook for such a permission. Its own settings decide, as before.
+- **You see all of it.** nook shows what the agent wants to do with everything that it says about it. If there is a part that nook does not know, the chat has no buttons, and you answer in the terminal.
+- **`Yes, for this conversation` is never more.** It covers only what the button names, and ends with the program of the agent. nook passes on no other change that the agent suggests, such as a mode that asks less.
+- **Nothing counts without a proof.** The chat says `Allowed` only once the record of the agent says so.
+- **A text never answers a question.** nook types a text for the agent only while no question is open, and presses no enter if one came meanwhile.
+- **The record stays where it is.** The daemon reads the conversation from the file that the agent keeps, and only below the directory in which this agent keeps such files. It copies nothing to the disk. What an agent wrote is plain text for the app: a link in it does not open by itself. Every program of yours can read the chat through the daemon, also an agent, as it can read the file itself.
 
 ## What nook does not protect against
 

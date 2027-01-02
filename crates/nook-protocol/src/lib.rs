@@ -15,6 +15,7 @@ pub mod branch;
 pub mod by_hand;
 pub mod cause;
 pub mod changes;
+pub mod chat;
 pub mod check;
 pub mod commit;
 pub mod commits;

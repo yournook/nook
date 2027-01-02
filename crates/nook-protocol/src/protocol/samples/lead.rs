@@ -1,6 +1,6 @@
 use crate::lead::LeadOf;
 use crate::protocol::samples::Samples;
-use crate::protocol::{Request, Response};
+use crate::protocol::{Request, Response, SessionPlace};
 use crate::terminal::TerminalSize;
 
 pub fn all() -> Samples {
@@ -16,10 +16,15 @@ pub fn all() -> Samples {
             Request::AttachLead {
                 of: project(),
                 size,
+                place: None,
             },
             Request::ClearLead { of: project() },
             Request::StartLead { of: group() },
-            Request::AttachLead { of: group(), size },
+            Request::AttachLead {
+                of: group(),
+                size,
+                place: Some(SessionPlace::default()),
+            },
             Request::ClearLead { of: group() },
         ],
         responses: vec![

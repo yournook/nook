@@ -140,7 +140,7 @@ struct Shown {
 pub struct Field {
     buffer: Buffer,
     focus: FocusHandle,
-    placeholder: fn() -> &'static str,
+    placeholder: Box<dyn Fn() -> &'static str>,
     /// The smallest and the largest height. With one row there are no new lines.
     rows: (usize, usize),
     mono: bool,
@@ -159,11 +159,11 @@ impl EventEmitter<FieldEvent> for Field {}
 impl Field {
     #[must_use]
     /// The `placeholder` is asked for each time that it is drawn, because the language can change.
-    pub fn new(placeholder: fn() -> &'static str, cx: &mut Context<Self>) -> Self {
+    pub fn new(placeholder: impl Fn() -> &'static str + 'static, cx: &mut Context<Self>) -> Self {
         Self {
             buffer: Buffer::default(),
             focus: cx.focus_handle(),
-            placeholder,
+            placeholder: Box::new(placeholder),
             rows: (1, 1),
             mono: false,
             size: px(14.),
@@ -194,6 +194,15 @@ impl Field {
     pub fn enter_is_new_line(mut self) -> Self {
         self.enter_submits = false;
         self
+    }
+
+    pub fn set_placeholder(
+        &mut self,
+        placeholder: impl Fn() -> &'static str + 'static,
+        cx: &mut Context<Self>,
+    ) {
+        self.placeholder = Box::new(placeholder);
+        cx.notify();
     }
 
     #[must_use]

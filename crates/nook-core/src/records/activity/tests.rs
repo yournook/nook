@@ -258,3 +258,28 @@ fn what_the_terminal_sends_on_its_own_is_no_message() {
     }
     assert!(has_message(&["n", "\r"]) && has_message(&["R", "\r"]));
 }
+
+#[test]
+fn a_key_that_types_nothing_leaves_no_unsent_text() {
+    let mut session = Session::new(at(0), false);
+    for (key, unsent) in [
+        ("\x1b", false),
+        ("\x1b[27u", false),
+        ("\x1b[Z", false),
+        ("\x1b[I", false),
+        ("yes", true),
+        ("\x1b", true),
+        ("\x1b[99;5u", false),
+        // The prompt before the last one may come back.
+        ("\x1b[A", true),
+        ("\x03", false),
+        ("go\r", false),
+    ] {
+        session.typed(key.as_bytes(), at(0));
+        assert_eq!(!session.unsent().is_empty(), unsent, "{key:?}");
+    }
+    // It answers a dialog.
+    session.answered(b"2", at(0));
+    session.answered(b"\r", at(0));
+    assert_eq!(session.unsent(), b"");
+}

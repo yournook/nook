@@ -80,6 +80,7 @@ fn the_temporary_files_of_the_task_are_open_but_not_their_mark() {
                 ("PATH".into(), root.join("bin").into()),
             ]),
             conversation: Conversation::New("new"),
+            talks: false,
             of_user: None,
             temporary: Some(Temporary {
                 dir: &root.join("link/app/7"),

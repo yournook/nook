@@ -7,6 +7,7 @@
 //! `store.rs` of the core and `PROTOCOL_VERSION`.
 
 mod adapter;
+pub mod chat;
 mod claude_code;
 mod codex;
 mod kind;

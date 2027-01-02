@@ -3,17 +3,49 @@ use crate::Error;
 use crate::records::task::{TaskId, TaskState};
 use crate::repository::changes::ChangesSoFar;
 use crate::repository::project::{ProjectName, Registry};
-use crate::run::terminal::{Attachment, TerminalSize};
+use crate::run::talk::Follower;
+use crate::run::terminal::{Attachment, Terminal, TerminalSize};
+use nook_protocol::chat::AgentOf;
+#[cfg(doc)]
+use nook_protocol::protocol::Request;
 
 impl Scheduler {
-    /// Waits until the task has started. Any number of clients can be attached. All of them see the
-    /// same and can type, and the size is that of the one who came or typed last.
+    /// Any number of clients can be attached. All of them see the same and can type, and the size
+    /// is that of the one who came or typed last.
     pub async fn attach(
         &self,
         project: ProjectName,
         id: TaskId,
         size: TerminalSize,
     ) -> Result<Attachment, Error> {
+        Ok(self.terminal_of(project, id).await?.attach(size))
+    }
+
+    /// The conversation from its start, see [`Request::FollowChat`].
+    pub async fn follow_chat(&self, of: AgentOf, last: usize) -> Result<Follower, Error> {
+        let terminal = match of {
+            AgentOf::Task { project, task } => self.terminal_of(project, task).await?,
+            AgentOf::Lead(of) => self.terminal_of_lead(&of).await?,
+        };
+        Follower::new(terminal, last)
+    }
+
+    /// For a person, or for what is surely theirs.
+    pub(crate) async fn talk_with(&self, of: AgentOf) -> Result<Terminal, Error> {
+        match of {
+            AgentOf::Lead(of) => self.terminal_of_lead(&of).await,
+            AgentOf::Task { project, task } => {
+                self.blocking(move |this| {
+                    let states = [TaskState::Running];
+                    this.in_session(&project, task, &states, |it| it.terminal.clone())
+                })
+                .await
+            }
+        }
+    }
+
+    /// Waits until the task has started.
+    async fn terminal_of(&self, project: ProjectName, id: TaskId) -> Result<Terminal, Error> {
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         // Subscribed before the state is read, so that no start is missed.
         let mut recorded = self.0.stores.subscribe(&project);
@@ -37,7 +69,7 @@ impl Scheduler {
                 None => return Err(Error::daemon_stopping()),
             };
             match terminal {
-                Some(terminal) => return Ok(terminal.attach(size)),
+                Some(terminal) => return Ok(terminal),
                 None if state.is_pending() => {}
                 None => {
                     return Err(Error::other(format!(

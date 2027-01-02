@@ -1,7 +1,11 @@
 use std::num::NonZeroU16;
 use std::sync::mpsc::{Receiver, channel};
 
+use nook_protocol::chat::{
+    AnswerOutcome, Asked, ChatNow, Entry, EntryKind, Question, Reply, TextOutcome, Turn,
+};
 use nook_protocol::lead::LeadOf;
+use nook_protocol::operation::Operation;
 use nook_protocol::protocol::{ErrorCode, Request, Response, SessionInput, SessionOutput};
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
@@ -229,6 +233,20 @@ fn what_may_not_have_arrived_is_said_and_not_sent_again() {
 }
 
 #[test]
+fn a_text_that_the_agent_did_not_read_is_unsure() {
+    let app = App::open();
+    app.fake.be_stuck(true);
+    assert!(app.talk.send_text("yes"));
+    assert!(app.talk.send_key("escape", Modifiers::default()));
+    assert!(app.talk.send_text("go on"));
+    for is_entered in [false, true] {
+        app.fake.say(&Response::SessionSubmitted { is_entered });
+    }
+    let yes = [Typed::Text("yes".to_owned())];
+    app.until(|stand| stand.unsure == yes && app.kept.all() == ["yes"]);
+}
+
+#[test]
 fn what_had_not_arrived_when_the_page_closed_is_said_at_the_next_opening() {
     let App {
         fake, talk, kept, ..
@@ -287,7 +305,7 @@ fn a_lost_way_is_tried_again_after_longer_and_longer_pauses() {
     assert_eq!(pause(), AGAIN_AFTER * 2);
     assert_eq!(pause(), AGAIN_AFTER * 4);
     assert_eq!((0..20).map(|_| pause()).last(), Some(LONGEST_PAUSE));
-    state.hear(Shown::CaughtUp, now);
+    state.hear(Shown::CaughtUp, &SessionPlace::default(), now);
     state.lose("no route".to_owned(), now);
     assert_eq!(state.try_at - now, AGAIN_AFTER);
 }
@@ -510,4 +528,256 @@ fn what_is_decided_is_about_this_conversation_only() {
     assert_eq!(name(&decided, &task, Phase::Open), "Undecided");
     task.state = TaskState::NeedsReview;
     assert!(!decided.has(&key, &task));
+}
+
+fn place(at: u64) -> SessionPlace {
+    let recording = "r".to_owned();
+    SessionPlace { recording, at }
+}
+
+fn turn(turn: Turn) -> Response {
+    Response::ChatNow(ChatNow {
+        turn,
+        has_unsent_text: false,
+    })
+}
+
+impl App {
+    /// The agent has a chat too, and its terminal is at 900.
+    fn with_chat() -> Self {
+        let app = Self::open();
+        app.fake.say(&Response::SessionFound {
+            place: place(900),
+            has_chat: true,
+        });
+        app.fake.say(&Response::SessionCaughtUp);
+        app.until(|stand| stand.has_chat && stand.can_type);
+        app
+    }
+
+    fn until_chat(&self, is_so: impl Fn(&ChatStand) -> bool) -> ChatStand {
+        let stand = self.until(|stand| stand.chat.as_ref().is_some_and(&is_so));
+        stand.chat.unwrap()
+    }
+
+    /// The chat is open, and the agent is at `turn`.
+    fn in_chat(now: Turn) -> Self {
+        let app = Self::with_chat();
+        app.show_chat(now, 2);
+        app
+    }
+
+    /// In the conversation that is opened as the one with this number.
+    fn show_chat(&self, now: Turn, number: usize) {
+        self.talk.show(View::Chat);
+        wait_for(|| self.fake.typed().len() == number);
+        self.fake.say(&turn(now));
+        self.until(|_| self.talk.shared.state().can_chat());
+    }
+
+    /// Those that were sent for the chat.
+    fn asked(&self) -> Vec<Request> {
+        let mut all = self.fake.requests();
+        all.retain(|it| matches!(it, Request::SayToAgent { .. } | Request::AnswerAgent { .. }));
+        all
+    }
+}
+
+#[test]
+fn the_same_conversation_is_a_terminal_or_a_chat_and_nothing_comes_twice() {
+    let app = App::with_chat();
+    let here = output("here");
+    app.fake.say(&here);
+    app.until_shown("here");
+    app.show_chat(Turn::Ready, 2);
+    let stand = app.talk.stand();
+    assert!(stand.view == View::Chat && !stand.can_type && stand.says.is_none());
+    assert!(!app.talk.send_text("yes"));
+    app.fake.say(&Response::ChatEntries {
+        from: 0,
+        entries: vec![Entry {
+            number: 0,
+            at: None,
+            what: EntryKind::NotShown,
+        }],
+        has_earlier: true,
+    });
+    app.until_chat(|chat| chat.has_earlier);
+    assert_eq!(app.talk.chat_rows(0).rows.len(), 1);
+    app.talk.show_earlier();
+    wait_for(|| app.fake.typed().len() == 3);
+    let last = app.fake.requests().into_iter().filter_map(|it| match it {
+        Request::FollowChat { last, .. } => Some(last),
+        _ => None,
+    });
+    assert_eq!(last.collect::<Vec<_>>(), [LAST_ENTRIES, LAST_ENTRIES * 5]);
+
+    app.talk.show(View::Terminal);
+    let stand = app.until(|stand| stand.can_type);
+    assert!(stand.view == View::Terminal && stand.chat.is_none());
+    let length = serde_json::to_vec(&here).unwrap().len() as u64 + 1;
+    let Some(Request::Attach { place: known, .. }) = app.fake.requests().pop() else {
+        panic!("it does not go back to the terminal");
+    };
+    assert_eq!(known, Some(place(900 + length)));
+    app.fake.say(&output("\r\nthere"));
+    app.until_shown("there");
+    app.until_shown("here");
+}
+
+#[test]
+fn what_was_typed_arrives_before_the_view_changes() {
+    let app = App::with_chat();
+    app.fake.be_stuck(true);
+    assert!(app.talk.send_text("go on"));
+    app.talk.show(View::Chat);
+    let stand = app.until(|stand| stand.view == View::Chat);
+    assert!(!stand.can_type);
+    app.talk.show(View::Terminal);
+    app.until(|stand| stand.view == View::Terminal && stand.can_type);
+    app.talk.show(View::Chat);
+    wait_for(|| app.inputs(0) == "go on\r");
+    app.fake.be_stuck(false);
+    wait_for(|| app.fake.typed().len() == 2);
+    assert_eq!(app.talk.stand().unsure, []);
+    assert_eq!(app.kept.all(), [""; 0]);
+}
+
+#[test]
+fn an_agent_without_a_chat_stays_in_its_terminal() {
+    let app = App::with_chat();
+    let refusal = Response::error(ErrorCode::NoChat, "only a terminal");
+    app.fake.has_no_chat();
+    app.fake.answer_in_turn([refusal]);
+    app.talk.show(View::Chat);
+    let stand = app.until(|stand| !stand.has_chat);
+    assert_eq!((stand.view, stand.phase), (View::Terminal, Phase::Open));
+    app.until(|stand| stand.can_type);
+}
+
+#[test]
+fn a_text_from_the_chat_goes_once_and_what_became_of_it_is_said() {
+    let app = App::in_chat(Turn::Ready);
+    let outcome = TextOutcome::Taken;
+    app.fake.answer_in_turn([Response::AgentTold { outcome }]);
+    app.talk.say("Go on", None, false);
+    assert_eq!(
+        app.until_chat(|chat| chat.field.sent == 1).waiting,
+        ["Go on"]
+    );
+    assert_eq!(app.kept.all(), [""; 0]);
+
+    // No answer comes.
+    app.talk.say("Test", None, true);
+    app.until_chat(|chat| chat.notice.is_some());
+    let asked = app.asked().into_iter().map(|it| match it {
+        Request::SayToAgent {
+            id, text, erase, ..
+        } => (id, text, erase),
+        other => panic!("another request: {other:?}"),
+    });
+    let asked: Vec<_> = asked.collect();
+    assert_eq!(asked.len(), 1 + TRIES as usize);
+    assert!(asked[1..].iter().all(|it| *it == asked[1]));
+    assert_eq!((&*asked[1].1, asked[1].2), ("Test", true));
+    assert_ne!(asked[0].0, asked[1].0);
+    assert_eq!(app.until_chat(|_| true).field.sent, 1);
+    assert_eq!(app.kept.all(), [""; 0]);
+
+    let refusal = Response::error(ErrorCode::RequestFailed, "it has ended");
+    app.fake.answer_in_turn([refusal]);
+    app.talk.say("Test", None, false);
+    let chat = app.until_chat(|chat| chat.field.can_send && chat.notice.is_some());
+    assert_eq!(chat.notice.unwrap().says, "It has ended");
+    assert_eq!(app.asked().len(), 2 + TRIES as usize);
+}
+
+#[test]
+fn a_text_from_a_chat_that_closed_is_said_at_the_next_opening() {
+    let kept = Kept::default();
+    for (outcome, left) in [
+        (Ok(TextOutcome::NotTaken), vec!["go on".to_owned()]),
+        (Ok(TextOutcome::Taken), Vec::new()),
+    ] {
+        kept.0.lock().unwrap().clear();
+        let mut state = State::new(Box::new(kept.clone()), Instant::now());
+        kept.sent("go on");
+        state.closes = true;
+        state.hear_of_text("go on", outcome);
+        assert_eq!(kept.all(), left);
+    }
+}
+
+#[test]
+fn a_press_goes_to_the_question_that_was_shown() {
+    let question = Question::Permit {
+        operation: Operation::Command {
+            command: "ls".to_owned(),
+        },
+        details: Vec::new(),
+        for_conversation: Vec::new(),
+    };
+    let app = App::in_chat(Turn::Asks(Box::new(Asked {
+        id: "q".to_owned(),
+        can_answer: true,
+        question,
+    })));
+    let outcome = AnswerOutcome::Taken;
+    app.fake
+        .answer_in_turn([Response::AgentAnswered { outcome }]);
+    app.talk.press("other", Press::Yes, "");
+    app.talk.say("No", None, false);
+    app.talk.press("q", Press::Yes, "");
+    let chat = app.until_chat(|chat| chat.notice.is_some());
+    assert_eq!(chat.notice.unwrap().says, "Allowed");
+    let whom = Whom::Task(first());
+    let reply = Reply::Yes {
+        for_conversation: false,
+    };
+    let answer = Request::AnswerAgent {
+        of: whom.agent(),
+        question: "q".to_owned(),
+        reply,
+    };
+    assert_eq!(app.asked(), [answer]);
+
+    let refusal = Response::error(ErrorCode::RequestFailed, "it has ended");
+    app.fake.answer_in_turn([refusal]);
+    app.talk.break_off();
+    app.until_chat(|chat| { chat.notice.as_ref() }.is_some_and(|it| it.says == "It has ended"));
+}
+
+#[test]
+fn without_a_way_nothing_is_sent_from_the_chat() {
+    let app = App::in_chat(Turn::Ready);
+    app.fake.be_unreachable(Some("no route to host"));
+    app.fake.cut();
+    let chat = app.until(|stand| stand.why.is_some()).chat.unwrap();
+    assert!(!chat.field.can_send);
+    app.talk.say("Go on", None, false);
+    app.talk.press("q", Press::Yes, "");
+
+    app.fake.be_unreachable(None);
+    wait_for(|| app.fake.typed().len() == 3);
+    app.fake.say(&turn(Turn::Ready));
+    app.until_chat(|chat| chat.field.can_send);
+    assert_eq!(app.asked(), []);
+}
+
+#[test]
+fn a_program_that_is_started_again_begins_with_an_empty_terminal() {
+    let now = Instant::now();
+    let mut state = State::new(Box::new(Kept::default()), now);
+    state.hear(Shown::Output(b"x".to_vec()), &place(9), now);
+    // A connection that breaks before it told anything changes nothing.
+    state.hear(Shown::Lost(String::new()), &SessionPlace::default(), now);
+    assert_eq!(state.place, place(9));
+    state.start_again(now);
+    assert_eq!(state.place, place(9));
+    state.end();
+    state.start_again(now);
+    assert_eq!(
+        (state.place, state.phase),
+        (SessionPlace::default(), Phase::Starting)
+    );
 }

@@ -60,6 +60,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
         ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
         ("changes", changes::all()),
+        ("chat", crate::chat::samples::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),
         ("commit", Samples::of_events(crate::commit::event::samples::all())),
         ("config", Samples::of_events(crate::config::event::samples::all())),

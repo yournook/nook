@@ -22,7 +22,7 @@ use crate::records::task::conversations::Conversation;
 use crate::records::task_log;
 use crate::repository::project::ProjectName;
 use crate::repository::project::group::{GroupId, GroupName};
-use crate::run::terminal::{Attachment, Terminal, TerminalSize};
+use crate::run::terminal::Terminal;
 use crate::system::error::describe;
 use crate::system::files::is_gone;
 use crate::system::paths::NookDir;
@@ -153,8 +153,8 @@ impl Program {
     }
 
     /// `None` if it is about to end.
-    pub(crate) fn attach(&self, size: TerminalSize) -> Option<Attachment> {
-        (!self.is_ending()).then(|| self.terminal.attach(size))
+    pub(crate) fn conversation(&self) -> Option<Terminal> {
+        (!self.is_ending()).then(|| self.terminal.clone())
     }
 
     pub(crate) fn is_ending(&self) -> bool {

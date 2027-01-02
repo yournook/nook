@@ -24,6 +24,7 @@ fn start(args: &[&str], conversation: Conversation<'_>) -> Result<Start, String>
         files: "/n/files".as_ref(),
         nook: "/nook".as_ref(),
         conversation,
+        talks: false,
     })
 }
 

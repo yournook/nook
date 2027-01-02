@@ -19,6 +19,7 @@ use std::time::SystemTime;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use nook_agent::Printed;
+use nook_protocol::chat::Question;
 use nook_protocol::event::{HeardOfRefs, OperationRefused, SessionReported};
 
 use crate::Error;
@@ -28,6 +29,7 @@ use crate::records::task::{Task, TaskId};
 use crate::records::task_log::operations::{Line, LoggedOperation, OperationLog};
 use crate::repository::project::ProjectName;
 use crate::run::resume::record::Mark;
+use crate::run::talk::{AsksPerson, Talk};
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
 
@@ -73,6 +75,8 @@ pub struct Hooks {
     program: Option<PathBuf>,
     stores: Stores,
     runs: Mutex<HashMap<String, Arc<Mutex<Run>>>>,
+    /// The conversations of persons with an agent of a task or with a lead, which has no run.
+    talks: Mutex<HashMap<String, Talk>>,
 }
 
 #[derive(Debug)]
@@ -102,6 +106,7 @@ impl Hooks {
             program: std::env::current_exe().ok(),
             stores,
             runs: Mutex::default(),
+            talks: Mutex::default(),
         }
     }
 
@@ -112,6 +117,14 @@ impl Hooks {
     pub(crate) fn program(&self) -> Result<&Path, Error> {
         let program = self.program.as_deref();
         program.ok_or_else(|| Error::other("could not find the nook executable"))
+    }
+
+    /// For the environment of the agent.
+    pub(crate) fn variables(&self, secret: &str) -> BTreeMap<String, String> {
+        BTreeMap::from([
+            (SECRET.to_owned(), secret.to_owned()),
+            (DIR.to_owned(), self.dir.display().to_string()),
+        ])
     }
 
     /// Lets the agent ask `guard` until the returned value is dropped. `logs` is the directory of
@@ -150,13 +163,42 @@ impl Hooks {
         })
     }
 
+    /// Lets the agent with this secret say what belongs to `talk` until the returned value is
+    /// dropped.
+    pub(crate) fn listen(&self, secret: String, talk: Talk) -> Listening<'_> {
+        lock(&self.talks).insert(secret.clone(), talk);
+        Listening {
+            hooks: self,
+            secret,
+        }
+    }
+
+    /// For a question of the agent to its person. Only an agent in a conversation can ask one. This
+    /// blocks.
+    pub(crate) fn ask_person(
+        &self,
+        secret: &str,
+        question: Question,
+        key: String,
+    ) -> Result<AsksPerson, Error> {
+        let talk = { lock(&self.talks).get(secret).cloned() }.ok_or_else(unknown_secret)?;
+        talk.ask(question, key)
+    }
+
     /// What asks nothing is answered with [`Answer::Allow`]. What cannot be kept is only logged,
     /// and the agent can go on.
     ///
     /// This blocks. An operation can name a file on a disk that does not answer. Only its own
     /// answer waits for that then. The run can end meanwhile, and nothing of the operation is kept.
     pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
-        let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(unknown_secret)?;
+        let chat = lock(&self.talks).get(secret).cloned();
+        if let Some(chat) = &chat {
+            chat.hear(&message);
+        }
+        let Some(asked) = lock(&self.runs).get(secret).cloned() else {
+            // That of a lead, which nook does not limit.
+            return chat.map(|_| Answer::Allow).ok_or_else(unknown_secret);
+        };
         let mut run = lock(&asked);
         run.refs.hear(false);
         let (task, number, at) = (run.task, run.number, SystemTime::now());
@@ -176,7 +218,12 @@ impl Hooks {
             return Err(unknown_secret());
         }
         let (line, answer) = match message.said {
-            Said::Started => return Ok(Answer::Allow),
+            Said::Started | Said::Prompted { .. } | Said::TurnEnded { .. } => {
+                return Ok(Answer::Allow);
+            }
+            Said::AsksPerson { .. } => {
+                return Err(Error::other("only a person can answer this"));
+            }
             Said::Ended { call, end } => {
                 let ended = Line::Ended {
                     run: number,
@@ -286,13 +333,13 @@ pub(crate) struct Asking<'a> {
     pub(crate) mark: Option<Mark>,
 }
 
-impl Asking<'_> {
+impl<'a> Asking<'a> {
     pub(crate) fn variables(&self) -> BTreeMap<String, String> {
-        let dir = self.hooks.dir.display().to_string();
-        BTreeMap::from([
-            (SECRET.to_owned(), self.secret.clone()),
-            (DIR.to_owned(), dir),
-        ])
+        self.hooks.variables(&self.secret)
+    }
+
+    pub(crate) fn listen(&self, talk: Talk) -> Listening<'a> {
+        self.hooks.listen(self.secret.clone(), talk)
     }
 
     /// `known` is recorded already.
@@ -323,6 +370,19 @@ impl Asking<'_> {
     /// `None` if the agent named none.
     pub(crate) fn transcript(&self) -> Option<PathBuf> {
         lock(&self.run).transcript.clone()
+    }
+}
+
+/// Nobody can say something for the conversation anymore when this is dropped.
+#[derive(Debug)]
+pub(crate) struct Listening<'a> {
+    hooks: &'a Hooks,
+    secret: String,
+}
+
+impl Drop for Listening<'_> {
+    fn drop(&mut self) {
+        lock(&self.hooks.talks).remove(&self.secret);
     }
 }
 

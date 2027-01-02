@@ -13,6 +13,10 @@ use crate::{
 const NEW: &str = "0a218508-f669-482b-ad25-ea58910aeb76";
 
 fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
+    started_for(false, args, worktree)
+}
+
+fn started_for(talks: bool, args: &[&str], worktree: &Path) -> Result<Start, String> {
     let args: Vec<String> = args.iter().map(|&arg| arg.to_owned()).collect();
     start(&StartContext {
         args: &args,
@@ -24,6 +28,7 @@ fn started(args: &[&str], worktree: &Path) -> Result<Start, String> {
         files: Path::new("/n/files"),
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New(NEW),
+        talks,
     })
 }
 
@@ -77,6 +82,26 @@ fn the_hooks_are_all_that_is_added_to_an_agent_without_settings() {
         settings(&args, Path::new("/w")),
         (args.map(str::to_owned).to_vec(), expected)
     );
+}
+
+/// docs/security-model.md#an-answer-in-a-conversation
+#[test]
+fn an_agent_asks_for_the_answer_of_a_person_only_in_a_conversation() {
+    for talks in [false, true] {
+        let start = started_for(talks, &[], Path::new("/w")).unwrap();
+        let settings: Value = serde_json::from_str(&start.files[0].1).unwrap();
+        for event in ["PermissionRequest", "UserPromptSubmit", "Stop", "Interrupt"] {
+            let hooks = settings["hooks"][event].as_array();
+            assert_eq!(hooks.is_some(), talks, "{event}");
+            for hook in hooks.into_iter().flatten() {
+                let hook = &hook["hooks"][0];
+                // The terminal has to go on without nook.
+                assert!(hook.get("onFailure").is_none(), "{hook}");
+                let command = hook["command"].as_str().unwrap();
+                assert!(command.contains(" --in-conversation"), "{command}");
+            }
+        }
+    }
 }
 
 #[test]
@@ -156,17 +181,24 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             path: "/w/a".to_owned(),
         },
     };
+    let prompted = Said::Prompted {
+        text: "Go on.".to_owned(),
+    };
+    let turn_ended = |is_broken_off| Said::TurnEnded { is_broken_off };
     for (event, said) in [
         ("SessionStart", Said::Started),
         ("PreToolUse", asks),
         ("PostToolUse", ended(OperationEnd::Succeeded)),
         ("PostToolUseFailure", ended(OperationEnd::Failed)),
+        ("UserPromptSubmit", prompted),
+        ("Stop", turn_ended(false)),
+        ("Interrupt", turn_ended(true)),
     ] {
         let input = json!({
             "session_id": "s", "transcript_path": "/t/s.jsonl", "cwd": "/w",
             "hook_event_name": event, "tool_name": "Read",
             "tool_input": { "file_path": "/w/a" }, "tool_use_id": "t1",
-            "tool_response": "the content",
+            "tool_response": "the content", "prompt": "Go on.",
         });
         let message = Message {
             session: Some("s".to_owned()),

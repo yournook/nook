@@ -290,3 +290,4 @@ cancelled before it started
 kept the branch because the task's worktree was not found
 found no worktree or branch to remove
 closed as merged
+the text has more than {limit} bytes; put it into a file, and send the agent the path of the file

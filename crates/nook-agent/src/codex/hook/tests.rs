@@ -21,6 +21,7 @@ fn started(args: &[&str], home: Option<&str>) -> Result<Start, String> {
         files: Path::new("/n/files"),
         nook: Path::new("/it's/nook"),
         conversation: Conversation::New("new"),
+        talks: false,
     })
 }
 

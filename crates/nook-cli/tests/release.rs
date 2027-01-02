@@ -22,10 +22,9 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SAYS: &str = concat!("nook ", env!("NOOK_SAYS_VERSION"), "\n");
 const LICENSES: &str = "The licenses of the libraries\n";
 
-const TARGETS: [&str; 4] = [
+const TARGETS: [&str; 3] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",
-    "x86_64-apple-darwin",
     "x86_64-unknown-linux-musl",
 ];
 
@@ -159,8 +158,12 @@ impl Machine {
         let uname =
             format!("#!/bin/sh\ncase \"$1\" in -s) echo {system} ;; -m) echo {machine} ;; esac\n");
         write_executable(&self.path("bin/uname"), &uname);
-        // What an Intel Mac and Linux do.
-        write_executable(&self.path("bin/sysctl"), "#!/bin/sh\nexit 1\n");
+        // What a Mac with Intel and Linux do.
+        let sysctl = match (system, machine) {
+            ("Darwin", "arm64") => "#!/bin/sh\n[ \"$*\" = '-n hw.optional.arm64' ] && echo 1\n",
+            _ => "#!/bin/sh\nexit 1\n",
+        };
+        write_executable(&self.path("bin/sysctl"), sysctl);
     }
 
     fn install_script(&self, shell: &str) -> Command {
@@ -240,7 +243,6 @@ fn each_system_and_processor_gets_its_program() {
     let machine = Machine::new();
     for (system, processor, target) in [
         ("Darwin", "arm64", "aarch64-apple-darwin"),
-        ("Darwin", "x86_64", "x86_64-apple-darwin"),
         ("Linux", "aarch64", "aarch64-unknown-linux-musl"),
         ("Linux", "arm64", "aarch64-unknown-linux-musl"),
         ("Linux", "x86_64", "x86_64-unknown-linux-musl"),
@@ -286,6 +288,7 @@ fn a_system_without_a_program_changes_nothing() {
             "x86_64",
             "only on macOS and Linux, not on FreeBSD",
         ),
+        ("Darwin", "x86_64", "needs a Mac with Apple silicon"),
         ("Linux", "riscv64", "no nook for the processor riscv64"),
     ] {
         machine.runs_on(system, processor);
@@ -302,7 +305,7 @@ fn files_that_are_wrong_change_nothing() {
     let cases: [(Damage, &str); 6] = [
         (
             |machine| {
-                let other = machine.path("files/nook-x86_64-apple-darwin.tar.gz");
+                let other = machine.path("files/nook-aarch64-apple-darwin.tar.gz");
                 fs::copy(other, machine.path("files").join(FILE)).expect("it should be copied");
             },
             "the checksum of nook-x86_64-unknown-linux-musl.tar.gz is ",

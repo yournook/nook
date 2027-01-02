@@ -1,4 +1,4 @@
-use nook_client::update::{Line, Newer, News, Step, Told};
+use nook_client::update::{Line, Newer, News, Step, Target, Told};
 use nook_protocol::protocol::{Response, Snapshot};
 use nook_protocol::task::{Task, TaskState};
 use nook_words::{Language, with_language};
@@ -124,7 +124,10 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let later = version("0.2.1");
     told(
         &mut another,
-        Told::Step(Step::Downloading { version: later }),
+        Told::Step(Step::Downloading {
+            version: later,
+            of: Target::Nook,
+        }),
     );
     let mut older = updating(scheme, size);
     told(&mut older, Told::Older(version("0.0.9")));

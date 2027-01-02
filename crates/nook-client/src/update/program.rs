@@ -81,6 +81,17 @@ pub(super) fn file_id(program: &Path) -> io::Result<(u64, u64)> {
     Ok((file.dev(), file.ino()))
 }
 
+/// What an update replaces.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Target {
+    /// The program. An older one says nothing else.
+    #[default]
+    Nook,
+    /// The app for the Mac.
+    App,
+}
+
 /// A line of `nook self update --steps`, as JSON.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "step", rename_all = "snake_case")]
@@ -88,10 +99,15 @@ pub enum Step {
     Downloading {
         #[serde(with = "as_text")]
         version: Version,
+        #[serde(default)]
+        of: Target,
     },
-    /// Its checksum, and whether it runs here.
+    /// Every checksum, and whether what is new runs here.
     Checking,
-    Replacing,
+    Replacing {
+        #[serde(default)]
+        of: Target,
+    },
     Updated {
         #[serde(with = "as_text")]
         version: Version,
@@ -100,7 +116,8 @@ pub enum Step {
         /// Why the daemon could not be told.
         problem: Option<String>,
     },
-    /// The installed `version` was not replaced, because the `newest` is no newer one.
+    /// The installed `version`, which is that of the app if there is one, was not replaced, because
+    /// the `newest` is no newer one.
     UpToDate {
         #[serde(with = "as_text")]
         version: Version,
@@ -115,8 +132,29 @@ pub enum Step {
 impl Step {
     fn is_the_end(&self) -> bool {
         match self {
-            Self::Downloading { .. } | Self::Checking | Self::Replacing => false,
+            Self::Downloading { .. } | Self::Checking | Self::Replacing { .. } => false,
             Self::Updated { .. } | Self::UpToDate { .. } | Self::Failed { .. } => true,
+        }
+    }
+
+    /// As part of an update that has replaced the program before, where this `problem` came up.
+    fn after_an_update(self, before: Option<String>) -> Self {
+        match self {
+            Self::UpToDate { version, .. } => Self::Updated {
+                version,
+                active_tasks: 0,
+                problem: before,
+            },
+            Self::Updated {
+                version,
+                active_tasks,
+                problem,
+            } => Self::Updated {
+                version,
+                active_tasks,
+                problem: problem.or(before),
+            },
+            other => other,
         }
     }
 }
@@ -151,11 +189,38 @@ fn said_in(stderr: &[u8]) -> String {
     one_line(said.strip_prefix("Error: ").unwrap_or(said))
 }
 
+/// Updates the `program`, and then the `app` with the new one, if `program` is so old that it can
+/// only update itself. The last step is how it ended.
+pub(super) fn update_with_app(program: &Program, app: &Path, mut tell: impl FnMut(Step)) {
+    if !version_of(&program.path).is_ok_and(|version| !version.updates_app()) {
+        return update(program, Some(app), tell);
+    }
+    match update_alone(&program.path) {
+        Ok(problem) => update(program, Some(app), |step| {
+            tell(step.after_an_update(problem.clone()));
+        }),
+        Err(why) => tell(Step::Failed { why }),
+    }
+}
+
+/// Returns what did not work although a `program` that can update the app is there now.
+fn update_alone(program: &Path) -> Result<Option<String>, String> {
+    let updated = succeeds(program, &["self", "update"]);
+    let now = version_of(program).map_err(|error| one_line(&format!("{error:#}")))?;
+    if now.updates_app() {
+        return Ok(updated.err());
+    }
+    updated?;
+    Err(format!(
+        "the installed nook {now} cannot update the app, and there is no newer release"
+    ))
+}
+
 /// Runs `nook self update` of `program`, which goes on if this process ends. The last step is how
 /// it ended.
-pub(super) fn update(program: &Program, mut tell: impl FnMut(Step)) {
+pub(super) fn update(program: &Program, app: Option<&Path>, mut tell: impl FnMut(Step)) {
     let mut has_ended = false;
-    let ended = run_update(&program.path, |step| {
+    let ended = run_update(&program.path, app, |step| {
         has_ended |= step.is_the_end();
         tell(step);
     });
@@ -182,9 +247,15 @@ pub(super) fn update(program: &Program, mut tell: impl FnMut(Step)) {
 }
 
 /// Returns how it has ended, and what it has said about an error.
-fn run_update(program: &Path, mut tell: impl FnMut(Step)) -> anyhow::Result<(ExitStatus, String)> {
+fn run_update(
+    program: &Path,
+    app: Option<&Path>,
+    mut tell: impl FnMut(Step),
+) -> anyhow::Result<(ExitStatus, String)> {
     let mut nook = Command::new(program)
         .args(["self", "update", "--steps"])
+        .args(app.map(|_| "--app"))
+        .args(app)
         // Ctrl-C in the terminal of the screen does not reach it.
         .process_group(0)
         .stdin(Stdio::null())

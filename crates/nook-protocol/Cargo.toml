@@ -3,7 +3,6 @@ name = "nook-protocol"
 description = "What the daemon of nook and every client share: the messages and the types in them."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

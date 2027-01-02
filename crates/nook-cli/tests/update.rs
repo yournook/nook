@@ -4,6 +4,9 @@
 
 mod common;
 
+#[path = "update/app.rs"]
+mod app;
+
 use std::env::consts::ARCH;
 use std::fs::{self, File, Permissions};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
@@ -38,10 +41,9 @@ const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
 /// The file in the data directory about newer versions.
 const KNOWN: &str = "update-check.json";
-const TARGETS: [&str; 4] = [
+const TARGETS: [&str; 3] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",
-    "x86_64-apple-darwin",
     "x86_64-unknown-linux-musl",
 ];
 /// The script of [`RELEASE`] and what it reads.
@@ -1211,9 +1213,9 @@ fn a_screen_reads_the_steps_of_an_update() {
     let steps = steps_of(&machine.nook(&["self", "update", "--steps"]));
 
     let expected = [
-        json!({ "step": "downloading", "version": NEW }),
+        json!({ "step": "downloading", "version": NEW, "of": "nook" }),
         json!({ "step": "checking" }),
-        json!({ "step": "replacing" }),
+        json!({ "step": "replacing", "of": "nook" }),
         json!({
             "step": "updated", "version": NEW, "active_tasks": 0, "problem": null,
         }),

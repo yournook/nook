@@ -246,6 +246,49 @@ async fn what_the_agent_merged_from_github_is_not_a_change_of_the_task() {
     }
 }
 
+/// The agent takes back in the merge what others did. Nobody but GitHub can say that they did it.
+#[tokio::test]
+async fn what_the_agent_takes_back_of_the_base_branch_is_a_change_of_the_task() {
+    let takes_back = |fixture: &Fixture| {
+        let remote = fixture.github.repository();
+        let fetch = format!("git fetch -q '{}' main", remote.display());
+        format!("{MINE}; git commit -qam mine; {fetch}; git merge -q -s ours --no-edit FETCH_HEAD")
+    };
+    for takes_in in [true, false] {
+        let fixture = Fixture::with_gate("true");
+        if takes_in {
+            fixture.take_in();
+        }
+        let theirs = fixture.guarded_on_github();
+
+        let task = fixture.run(&takes_back(&fixture)).await;
+
+        let details = fixture.details().await;
+        assert_eq!(start(&details).0, theirs, "{takes_in}");
+        assert_eq!(changed(&details), ["code", "guarded", "new"]);
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    }
+
+    // GitHub does not answer before the gates, and Nook finds it out before the merge.
+    let fixture = Fixture::taking_in("true");
+    let merge = takes_back(&fixture);
+    fixture.guarded_on_github();
+    fixture.cut_github_off();
+    let task = fixture.run(&merge).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(changed(&fixture.details().await), ["code"]);
+    fixture.when_asked("true");
+    fixture.push(id(1)).await;
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+
+    let refused = fixture.scheduler.plan_merge(project(), id(1)).await;
+    let refused = refused.unwrap_err().to_string();
+    let says = "pull request #1 is not merged, because the branch got commits of main that nook \
+                did not know";
+    assert!(refused.starts_with(says), "{refused}");
+    assert!(refused.contains("merge it there"), "{refused}");
+}
+
 #[tokio::test]
 async fn what_the_agent_merged_counts_if_github_did_not_name_it() {
     let fixture = Fixture::taking_in("true");

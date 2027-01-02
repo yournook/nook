@@ -91,6 +91,24 @@ pub(crate) fn has_changes_of(
     Ok(merged.status.success() && tree.is_some_and(|tree| tree == made.trim()))
 }
 
+/// Whether `commit` has commits of `base` that `start` lacks. GitHub merges what was changed since
+/// the newest commit that `base` and `commit` have in common, so a comparison with `start` can hide
+/// that the changes of others are taken back.
+pub(crate) fn has_more_of(
+    repo: &Path,
+    base: &str,
+    commit: &str,
+    start: &str,
+) -> Result<bool, Error> {
+    let common = git(repo, ["merge-base", "--all", base, commit]).find()?;
+    for common in String::from_utf8_lossy(&common.unwrap_or_default()).lines() {
+        if !is_ancestor(repo, common, start)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(crate) fn there(repo: &Path, commits: &[String]) -> Result<Vec<String>, Error> {
     let mut found = Vec::new();
     for commit in commits {

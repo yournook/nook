@@ -8,7 +8,7 @@ use crate::parts::control;
 use crate::project_group::Entry;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{KeyAction, Look};
+use nook_client::ui_settings::{KeyAction, Look};
 
 use ratatui::crossterm::event::{Event, KeyCode, MouseEventKind};
 

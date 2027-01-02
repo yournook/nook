@@ -244,15 +244,17 @@ fn after_limit(
 ) -> Result<Again, Error> {
     let (retry, lost) = by_itself(task, history, accounts, config)?;
     let triggers = (Trigger::ConditionMet, Trigger::ConditionMetAtLimit);
-    let over = "after the usage limit";
     let (goes_on, reason) = match lost {
         None => (
             GoesOn::Yes,
-            format!("nook resumed the task by itself {over}"),
+            "nook resumed the task by itself after the usage limit".to_owned(),
         ),
         Some(why) => (
             GoesOn::No,
-            format!("nook retried the task by itself in a new conversation {over}, because {why}"),
+            format!(
+                "nook retried the task by itself in a new conversation after the usage limit, \
+                 because {why}"
+            ),
         ),
     };
     Ok(Again {

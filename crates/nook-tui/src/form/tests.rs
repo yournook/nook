@@ -22,7 +22,7 @@ use crate::parts::control;
 use crate::session::What;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseEventKind,

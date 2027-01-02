@@ -1,0 +1,242 @@
+use nook_protocol::paths::NookDir;
+use nook_test_support::TempHome;
+use nook_words::{Language, with_language};
+
+use super::super::keys::{Code, Key, KeyAction, KeyName, Window};
+use super::super::{Change, InUse, Interface, Look, Setting, UI_FILE, Value, What, look};
+use super::{Part, Pressed, Row, Settings};
+
+use Interface::{App, Terminal};
+
+fn settings(text: &str, of: Interface) -> Settings {
+    Settings::new(&Look::Text(text.to_owned()), of)
+}
+
+fn lines(rows: &[Row]) -> Vec<String> {
+    let line = |row: &Row| {
+        let other = row.other.iter().map(|it| format!(" ({it})"));
+        let only = row.is_only_here.then(|| " only here".to_owned());
+        let more: String = other.chain(only).collect();
+        format!("{}: {}{more}", row.name, row.value)
+    };
+    rows.iter().map(line).collect()
+}
+
+fn key(text: &str) -> Key {
+    let file = Look::Text(format!("[gui.keys.board]\nmenu = {text:?}\n"));
+    InUse::begin(&file, App).0.keys().of(KeyAction::Menu)[0].first
+}
+
+fn on(window: Window, action: KeyAction) -> KeyName {
+    KeyName { window, action }
+}
+
+/// `docs/terminal-ui/settings.md#change-them-on-a-screen`
+#[test]
+fn each_part_has_its_settings_and_says_what_the_other_one_has() {
+    let text = "[notify]\nsound = false\n[tui.notify]\nsound = true\n[screen]\nlanguage = \"ja\"\n\
+                [gui.screen]\nappearance = \"dark\"\n";
+    let rows = |of, part| lines(&settings(text, of).rows(part));
+    assert_eq!(
+        rows(Terminal, Part::General),
+        [
+            "Language: 日本語",
+            "Appearance: As the terminal",
+            "Moving marks: On",
+            "The row of keys: On",
+        ]
+    );
+    assert_eq!(
+        rows(App, Part::General),
+        [
+            "Language: 日本語",
+            "Appearance: Dark only here",
+            "Stay in the menu bar: On",
+            "Moving marks: On",
+            "The row of keys: On",
+        ]
+    );
+    assert_eq!(
+        rows(Terminal, Part::Notifications),
+        ["On the desktop: On", "Sound: On (App: Off) only here"]
+    );
+    assert_eq!(
+        rows(App, Part::Notifications),
+        ["On the desktop: On", "Sound: Off (Terminal: On)"]
+    );
+    assert_eq!(
+        rows(App, Part::Copying),
+        ["Copy what the mouse selects: On"]
+    );
+    let appearance = settings(text, Terminal).row(What::Setting(Setting::Appearance));
+    assert!(appearance.is_fixed);
+    assert_eq!(
+        appearance.about.as_deref(),
+        Some("The terminal has its own colors")
+    );
+}
+
+/// Whoever chose a wrong language reads only the names of the languages.
+#[test]
+fn a_language_is_always_in_its_own_words() {
+    for language in Language::ALL {
+        with_language(language, || {
+            let all = Setting::Language.choices();
+            let all: Vec<_> = all.into_iter().map(Value::shown).collect();
+            let [system, names @ ..] = &all[..] else {
+                panic!("there is a choice");
+            };
+            assert_eq!(
+                names,
+                ["English", "日本語", "Español", "Français", "Deutsch"]
+            );
+            assert_eq!(
+                *system == "Follow the system",
+                language == Language::English
+            );
+        });
+    }
+}
+
+#[test]
+fn what_is_on_can_be_turned_off_and_back() {
+    let sound = |text: &str| settings(text, App).turned(Setting::Sound);
+    let to = |is_on| Some(Change::Set(Setting::Sound, Value::On(is_on)));
+    assert_eq!(sound(""), to(false));
+    assert_eq!(sound("[notify]\nsound = false\n"), to(true));
+    assert_eq!(settings("", App).turned(Setting::Language), None);
+    assert_eq!(
+        Setting::Sound.choices(),
+        [Value::On(true), Value::On(false)]
+    );
+}
+
+#[test]
+fn the_keys_are_in_the_order_of_their_windows_and_can_be_found() {
+    let text = "[keys.details]\napprove = \"w\"\n";
+    let settings = settings(text, Terminal);
+    let rows = settings.rows(Part::Keys);
+    let windows: Vec<_> = rows
+        .iter()
+        .map(|row| match row.what {
+            What::Keys(name) => name.window as usize,
+            What::Setting(_) => panic!("it is no key"),
+        })
+        .collect();
+    assert!(windows.is_sorted());
+    assert_eq!(rows.len(), KeyAction::ALL.len() + 1);
+    let found = |text: &str| lines(&settings.find(text));
+    assert_eq!(found(" appro"), ["Approve: a", "Approve: w"]);
+    // `w` is in many names, and the key of one.
+    let in_names = lines(&settings.find("W"));
+    assert!(in_names.len() > 5, "{in_names:?}");
+    let mut with_key = found("w");
+    with_key.retain(|it| !in_names.contains(it));
+    assert_eq!(with_key, ["Approve: w"]);
+    assert_eq!(found("ctrl+f"), ["Find: /, ctrl+f"]);
+    let is_default = |row: &Row| row.is_default;
+    let changed: Vec<_> = rows.iter().filter(|row| !is_default(row)).collect();
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].value, "w");
+}
+
+#[test]
+fn a_pressed_key_is_free_or_taken_or_cannot_be() {
+    let board = on(Window::Board, KeyAction::Approve);
+    let text = "[keys.details]\nfix = \"e\"\n";
+    let here = settings(text, Terminal);
+    let press = |name, text: &str, also| here.press(name, key(text).into(), also);
+
+    let Pressed::Free(change) = press(board, "w", false) else {
+        panic!("nothing has it");
+    };
+    let shows = |change: &Change| {
+        let all = here.preview(change).unwrap();
+        let all = all.iter();
+        all.map(|it| format!("{}: {} → {}", it.name, it.old, it.new))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shows(&change), ["Approve: a → w"]);
+    let Pressed::Free(change) = press(board, "w", true) else {
+        panic!("nothing has it");
+    };
+    assert_eq!(shows(&change), ["Approve: a → a, w"]);
+
+    let taken = |name, text: &str| match press(name, text, false) {
+        Pressed::Taken { says, change } => (says, shows(&change)),
+        other => panic!("{other:?}"),
+    };
+    let (says, changes) = taken(board, "down");
+    assert_eq!(says, "It is the key for: one down");
+    assert_eq!(changes, ["One down: j, down → j", "Approve: a → down"]);
+    let (says, changes) = taken(board, "f");
+    assert_eq!(says, "It is the key for: let the agent fix it");
+    assert_eq!(
+        changes,
+        ["Approve: a → f", "Let the agent fix it: f → No key"]
+    );
+
+    let not = |key: Key| match here.press(board, key.into(), false) {
+        Pressed::Not(why) => why,
+        other => panic!("{other:?}"),
+    };
+    let number = Key {
+        code: Code::Char('1'),
+        ..key("a")
+    };
+    assert_eq!(not(number), "1 does something else on the board");
+    assert_eq!(not(key("cmd+k")), "`cmd+k`: a terminal never sends cmd");
+}
+
+/// In the details, `f` does not ask for a fix anymore there, so it is free for something else.
+#[test]
+fn a_key_is_taken_only_by_what_has_it_in_the_same_window() {
+    let here = settings("[keys.details]\nfix = \"e\"\n", Terminal);
+    let details = on(Window::Details, KeyAction::Approve);
+    let press = |text: &str| here.press(details, key(text).into(), false);
+    assert!(matches!(press("f"), Pressed::Free(_)), "{:?}", press("f"));
+    let Pressed::Taken { says, .. } = press("e") else {
+        panic!("{:?}", press("e"));
+    };
+    assert_eq!(
+        says,
+        "It is the key for: let the agent fix it in the details of a task"
+    );
+
+    // Without that line, the one of all windows counts there.
+    let pressed = settings("", Terminal).press(details, key("f").into(), false);
+    assert!(matches!(pressed, Pressed::Taken { .. }), "{pressed:?}");
+}
+
+#[test]
+fn a_second_key_follows_only_what_is_on_the_board_alone() {
+    let here = settings("", Terminal);
+    let talk = here.here.keys().of(KeyAction::Talk)[0].first;
+    let needs = |action| here.needs_second(on(Window::Board, action), talk);
+    assert!(needs(KeyAction::WaitingIssues));
+    // It works in the details too, where `talk` is one key.
+    assert!(!needs(KeyAction::Approve));
+}
+
+#[test]
+fn a_setting_says_whether_it_has_its_default() {
+    let here = settings("[notify]\nsound = false\n", Terminal);
+    let is_default = |setting| here.row(What::Setting(setting)).is_default;
+    assert!(is_default(Setting::Motion));
+    assert!(!is_default(Setting::Sound));
+}
+
+#[test]
+fn a_change_is_written_and_says_what_the_file_has_then() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path());
+    let change = Change::Set(Setting::Sound, Value::On(false));
+    let now = Settings::save(&nook, App, &change).unwrap();
+    assert_eq!(now, look(&nook));
+    assert!(!Settings::new(&now, App).in_use().is_on(Setting::Sound));
+    std::fs::write(nook.ui_file(), "[notify\n").unwrap();
+    let refused = Settings::save(&nook, App, &change).unwrap_err();
+    assert!(refused.starts_with(UI_FILE), "{refused}");
+    let wrong = Settings::new(&look(&nook), App);
+    assert_eq!(wrong.wrong(), [refused]);
+}

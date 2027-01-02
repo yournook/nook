@@ -377,6 +377,7 @@ fn the_daemon_says_each_of_its_sentences() {
         "run/judgment/tests_not_compared.rs",
         "repository/branch.rs",
         "run/lead/group.rs",
+        "service/scheduler/request.rs",
     ];
     let mut put_together = put_together
         .map(|file| {
@@ -412,7 +413,7 @@ fn in_one_line(code: &str) -> String {
 }
 
 /// What some sentences are put together from.
-const PUT_IN: [(&str, &[&str]); 7] = [
+const PUT_IN: [(&str, &[&str]); 8] = [
     ("{what}", &["a directory", "a file"]),
     ("{action}", &["approved", "pushed"]),
     ("{ignored}", &["ignored", "skipped"]),
@@ -420,6 +421,17 @@ const PUT_IN: [(&str, &[&str]); 7] = [
     ("{plural}", &["", "s"]),
     ("{commit}", &["the base commit", "the commit of the task"]),
     ("{files}", &["another file", "{count} other files"]),
+    // With what `Hold::why` says.
+    (
+        "waiting {}",
+        &[
+            "waiting for one of {} slots",
+            "waiting for memory",
+            "waiting for space on the disk",
+            "waiting for its turn",
+            "waiting because {}",
+        ],
+    ),
 ];
 
 /// Such as `Button("Close")`, which would be English for everybody.

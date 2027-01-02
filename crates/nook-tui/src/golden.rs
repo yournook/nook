@@ -46,21 +46,31 @@ const PROJECT_SIZES: [(u16, u16); 3] = [(80, 24), (118, 34), (160, 40)];
 
 fn each_state() -> Vec<Task> {
     vec![
-        task(1, TaskState::Queued, "waits for a slot", 40),
+        task(1, TaskState::Queued, "waiting for one of 4 slots", 40),
         task(2, TaskState::Preparing, "a slot became free", 3),
-        task(3, TaskState::Running, "setup finished", 480),
+        task(3, TaskState::Running, "the worktree is ready", 480),
         verifying(4, (2, 4, "lint"), 70),
-        task(5, TaskState::Passed, "all checks passed", 5 * 3600),
-        task(6, TaskState::Failed, "test: exit code 101", 25 * 60),
+        task(5, TaskState::Passed, "every check passed", 5 * 3600),
+        task(
+            6,
+            TaskState::Failed,
+            "checks failed: test exited with code 101",
+            25 * 60,
+        ),
         Task {
             previous_state: Some(TaskState::Running),
-            ..task(7, TaskState::Error, "agent: exit code 1", 3700)
+            ..task(7, TaskState::Error, "the agent exited with code 1", 3700)
         },
-        task(8, TaskState::Cleaned, "removed the worktree", 3 * 86400),
+        task(
+            8,
+            TaskState::Cleaned,
+            "removed the worktree and deleted the merged branch",
+            3 * 86400,
+        ),
         task(
             9,
             TaskState::NeedsReview,
-            "the task changed nothing",
+            "nothing changed compared to the base commit 8d3f51c2e7a94b06f1c8d2e5a7b3094c6e1f2a8d",
             12 * 60,
         ),
     ]

@@ -9,7 +9,7 @@ use super::*;
 use crate::app::Bottom;
 use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::relations::Relations;
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::buffer::Cell;
 use ratatui::crossterm::event::{KeyEvent, KeyModifiers, MouseEventKind};

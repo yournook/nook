@@ -8,7 +8,7 @@ use crate::app::App;
 use crate::form_view::says::Says;
 use crate::keys::fill;
 use crate::theme::{Hue, Theme};
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 
 pub(crate) fn is_cancelled(app: &App, task: TaskId) -> bool {
     let overview = app.spaces.shown().live.task(task);

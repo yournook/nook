@@ -19,7 +19,7 @@ use crate::sign_in;
 use crate::text::{sentence, wrap_between_words};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Rect;

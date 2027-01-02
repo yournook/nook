@@ -9,8 +9,8 @@ use crate::project_group::Card;
 use crate::projects::LIST_WIDTH;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Ui};
-use crate::ui_settings::KeyAction;
 use crate::{projects_view, usage};
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 

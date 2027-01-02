@@ -1,16 +1,16 @@
  app  ? Help                                         3 need you  3 of 4 running
  Needs you 3
- ▌? 9   Task number 9                     The task changed nothing          12m
-  ✗ 6   Task number 6                     test: exit code 101               25m
-  ! 7   Task number 7                     agent: exit code 1                 1h
+ ▌? 9   Task number 9                     Nothing changed compared to the … 12m
+  ✗ 6   Task number 6                     Checks failed: test exited with … 25m
+  ! 7   Task number 7                     The agent exited with code 1       1h
  Working 3
   ⠋ 4   Task number 4                     Gate 2 of 4: lint                  1m
   ⠋ 3   Task number 3                     The agent works                    8m
   ⠋ 2   Task number 2                     Setup                              3s
  Queued 1
-  · 1   Task number 1                     Waits for a slot                  40s
+  · 1   Task number 1                     Waiting for one of 4 slots        40s
  Ready 1
-  ✓ 5   Task number 5                     All checks passed                  5h
+  ✓ 5   Task number 5                     Every check passed                 5h
 
 
 
@@ -25,17 +25,17 @@
 --- looks
 jkkkjlslllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiniiinjfjffjfjfffffffj
 .qqqqq.qqq.d....................................................................
-lrslglllmmmmlmmmmmmlmlllllllllllllllllllllrrrlrrrrlrrrrrrrlrrrrrrrllllllllllgggl
-..p.d...bbbb.bbbbbb.b.....................ooooo.oooo.oooo.ooo...............ddd.
-..p.d...bbbb.bbbbbb.b.....................oooooo.oooo.oooo.o.................dd.
+lrslglllmmmmlmmmmmmlmlllllllllllllllllllllrrrrrrrlrrrrrrrlrrrrrrrrlrrlrrrlrlgggl
+..p.d...bbbb.bbbbbb.b.....................oooooo.ooooooo.oooo.oooooo.oooo.o.ddd.
+..p.d...bbbb.bbbbbb.b.....................ooo.ooooo.oooooo.oooo.oooo.o.......dd.
 .aaaaaaa.d......................................................................
 ..c.d.....................................dddd.d.dd.dd.dddd..................dd.
 ..a.d.....................................ddd.ddddd.ddddd....................dd.
 ..a.d.....................................ddddd..............................dd.
 .eeeeee.d.......................................................................
-..e.d.....................................ddddd.ddd.d.dddd..................ddd.
+..e.d.....................................ddddddd.ddd.ddd.dd.d.ddddd........ddd.
 .hhhhh.d........................................................................
-..h.d.....................................ddd.dddddd.dddddd..................dd.
+..h.d.....................................ddddd.ddddd.dddddd.................dd.
 ................................................................................
 ................................................................................
 ................................................................................

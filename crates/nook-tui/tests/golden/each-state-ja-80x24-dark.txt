@@ -1,16 +1,16 @@
  app  ? ヘルプ                                           確認待ち3件  実行中3/4
  確認待ち 3
- ▌? 9   Task number 9                     the task changed nothing         12分
-  ✗ 6   Task number 6                     test: exit code 101              25分
-  ! 7   Task number 7                     agent: exit code 1              1時間
+ ▌? 9   Task number 9                     開始時のコミット8d3f51cから変…   12分
+  ✗ 6   Task number 6                     検査が失敗しました: testが終…    25分
+  ! 7   Task number 7                     エージェントが終了コード1で…    1時間
  作業中 3
   ⠋ 4   Task number 4                     検査2/4: lint                     1分
   ⠋ 3   Task number 3                     作業しています                    8分
   ⠋ 2   Task number 2                     準備中                            3秒
  待機中 1
-  · 1   Task number 1                     waits for a slot                 40秒
+  · 1   Task number 1                     4枠の空き待ち                    40秒
  完了 1
-  ✓ 5   Task number 5                     all checks passed               5時間
+  ✓ 5   Task number 5                     すべての検査に合格しました      5時間
 
 
 
@@ -25,17 +25,17 @@
 --- looks
 jkkkjmtmmlmlmlmjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjoililililiilojflflflfffj
 .rlrlrlrl.d.....................................................................
-mstmgmmmnnnnmnnnnnnmnmmmmmmmmmmmmmmmmmmmmmsssmssssmsssssssmsssssssmmmmmmmmmggglm
-..q.d...bbbb.bbbbbb.b.....................ppppp.pppp.pppp.ppp..............dddl.
-..q.d...bbbb.bbbbbb.b.....................pppppp.pppp.pppp.p..............ddldl.
+mstmgmmmnnnnmnnnnnnmnmmmmmmmmmmmmmmmmmmmmmslslslslslslslslsssssssslslslsmmmggglm
+..q.d...bbbb.bbbbbb.b.....................plplplplplplplplplp.ppppplplp....dddl.
+..q.d...bbbb.bbbbbb.b.....................plplplplplplplplplplplplpplp....ddldl.
 .alalal.d.......................................................................
 ..c.d.....................................dldldddd.dddd.....................ddl.
 ..a.d.....................................dldldldldldldl....................ddl.
 ..a.d.....................................dldldl............................ddl.
 .elelel.d.......................................................................
-..e.d.....................................ddddd.ddd.d.dddd.................dddl.
+..e.d.....................................ddldldldldldl....................dddl.
 .hlhl.d.........................................................................
-..h.d.....................................ddd.dddddd.dddddd...............ddldl.
+..h.d.....................................dldldldldldldldldldldldldl......ddldl.
 ................................................................................
 ................................................................................
 ................................................................................

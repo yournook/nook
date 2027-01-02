@@ -1,0 +1,69 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ These settings hold for the app and the terminal.                        │m
+  │                                                                          │m
+  │  General   Notifications   Copying   Keys                                │h
+  │                                                                          │h
+  │ The app and the terminal have the same settings.                         │m
+  │                                                                          │h
+ W│                                                                          │
+  │                                                                          │s
+  │                                                                          │m
+  │                                                                          │m
+  │                                                                          │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │                                                                          │d
+  │                                                                          │
+  │                                                                          │
+  │  esc Back                                                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space More   enter Open   i Talk…   n New
+--- looks
+lmmmlnsnnnnnnlllllllllllllllllllllllllllllllllllllllpjpjjjjpjjjplflfflflfffffffl
+.qbblcccccccclbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbnonbb..
+nrblffffflfffffffflfffflffflffflffflffflffflfffffffffllllllllllllllllllllllllbgn
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..blkiiiiiiiklnnnnnnnnnnnnnnnlnnnnnnnnnlnnnnnnlllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..blmmmlmmmlmmmlmmmlmmmmmmmmlmmmmlmmmlmmmmlmmmmmmmmmlllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+.abllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+.ebllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+.hbllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllbd.
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..bllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..blnsssnnnnnnlllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+lnsssssnnnnnnlnsssssnnnnnnlnsnnnnnnnlnsnnnnnllllllllllllllllllllllllllllllllllll
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on blue bold
+j ink on yellow bold
+k on blue
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q yellow bold
+r yellow on surface
+s yellow on surface bold

@@ -8,7 +8,7 @@ use crate::machine::{MachineGroup, ProjectKey};
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
 use crate::text::{fit, width};
-use crate::ui_settings::{KeyAction, Screen};
+use nook_client::ui_settings::{KeyAction, Screen};
 
 /// Who was there to talk to when the first key was pressed.
 #[derive(Debug, Clone, PartialEq, Eq)]

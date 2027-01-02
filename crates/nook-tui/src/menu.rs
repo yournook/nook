@@ -11,12 +11,13 @@ use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
+use crate::settings_window::title;
 use crate::talk::{Part, end, place_among};
 use crate::terminal::Keyboard;
 use crate::text::{fit, sentence};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
@@ -70,6 +71,10 @@ fn shows_usage(keys: &Keys) -> Entry {
 
 fn updates(keys: &Keys) -> Entry {
     acts(keys, KeyAction::UpdateNook, say!("Update nook"))
+}
+
+fn has_settings(keys: &Keys) -> Entry {
+    acts(keys, KeyAction::Settings, title())
 }
 
 fn leaves() -> Entry {
@@ -228,6 +233,7 @@ impl App {
             title: say!("Go").to_owned(),
             entries: vec![
                 shows_usage(keys),
+                has_settings(keys),
                 updates(keys),
                 explains(keys),
                 leaves_twice(keys),
@@ -492,6 +498,7 @@ impl App {
                 all.push(moves("ctrl+1-9", say!("A project by its number")));
             }
             all.push(shows_usage(keys));
+            all.push(has_settings(keys));
             all.push(updates(keys));
             all.push(leaves_twice(keys));
         } else {
@@ -670,7 +677,7 @@ pub(crate) mod tests {
     use std::collections::BTreeSet;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use crate::ui_settings::KeyAction;
+    use nook_client::ui_settings::KeyAction;
     use nook_protocol::config::OnFail;
     use nook_protocol::task::{Task, TaskId, TaskState};
     use nook_words::{Language, say, with_language};

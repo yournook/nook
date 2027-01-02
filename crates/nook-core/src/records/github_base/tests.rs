@@ -46,7 +46,9 @@ impl Fixture {
 
 #[test]
 fn an_answer_counts_unless_a_later_question_has_one() {
-    let (fixture, at) = (Fixture::new(), SystemTime::now());
+    // Whole seconds are kept exactly, so the second question has the same time as the first.
+    let at = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    let fixture = Fixture::new();
     assert_eq!(fixture.names("one", at).last("main"), Some("one"));
     assert_eq!(fixture.names("two", at).last("main"), Some("two"));
     let before = at - Duration::from_secs(1);

@@ -61,7 +61,7 @@ A terminal is in use while one of these is true:
 
 What the profile of your shell starts, such as a helper for the prompt, doesn't count. If it starts another shell, that one counts like the first. nook notes it once the profile is over, so what you type before that waits until then, for at most 3 seconds. `ctrl+c` doesn't wait, unless you typed something else before it. If nook can't find out whether something runs, the terminal is in use.
 
-For [a lead](../lead.md), each open terminal is in use: whatever it asks nook for, none closes.
+For [a lead](../lead.md), each open terminal is in use, so nothing that it asks nook for closes one. [Security](../security-model.md#the-terminal-of-a-person) says what still can.
 
 ### What nook does not notice
 

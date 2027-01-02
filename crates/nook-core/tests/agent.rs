@@ -313,7 +313,7 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         }
         let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message.clone());
         assert_eq!(
-            (hook.tell)(&answer.unwrap()).stdout,
+            (hook.tell)(&answer.unwrap().answer).stdout,
             r#"{"answer":"allow"}"#
         );
     };
@@ -603,6 +603,7 @@ async fn run_with_transcripts(
                 let message = Message {
                     session: None,
                     transcript: transcript.map(Path::to_owned),
+                    can_be_told: false,
                     said: Said::Started,
                 };
                 hooks.hear(&secret, message).unwrap();

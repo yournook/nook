@@ -1,0 +1,63 @@
+//! When an agent has to hear that its run is nearly over, so that it can end by itself, and what it
+//! hears.
+
+use std::time::{Duration, Instant};
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+/// A longer limit leaves no more time than this, because what an agent has to do at its end does
+/// not grow with what it did before.
+const LONGEST: Duration = Duration::from_secs(15 * 60);
+
+#[derive(Debug)]
+pub(super) struct Ending {
+    at: Instant,
+    /// The agent hears it from then on.
+    tell_from: Instant,
+    is_told: bool,
+}
+
+impl Ending {
+    pub(super) fn new(now: Instant, limit: Duration) -> Self {
+        let at = now + limit;
+        Self {
+            at,
+            tell_from: at - before_the_end(limit),
+            is_told: false,
+        }
+    }
+
+    /// What to tell the agent now, if so. Whoever gets it has to tell it: this returns it once.
+    pub(super) fn to_tell(&mut self, now: Instant) -> Option<String> {
+        if self.is_told || now < self.tell_from {
+            return None;
+        }
+        self.is_told = true;
+        Some(text(self.at.saturating_duration_since(now)))
+    }
+}
+
+/// The last sixth, but at least a minute, unless that is more than half of the limit.
+fn before_the_end(limit: Duration) -> Duration {
+    (limit / 6).clamp(MINUTE, LONGEST).min(limit / 2)
+}
+
+/// It says what is so and why, because an agent can take a bare order that does not come from its
+/// user for an attack.
+fn text(left: Duration) -> String {
+    let left = match left.as_secs() / 60 {
+        0 => "less than a minute".to_owned(),
+        1 => "about 1 minute".to_owned(),
+        minutes => format!("about {minutes} minutes"),
+    };
+    format!(
+        "nook, which runs you for the user, stops this run in {left}, when its time limit is over, \
+         also in the middle of an edit or a command. The worktree then stays as it is. So please \
+         bring it into a state that can stay now: finish or take back what is half done, and repair \
+         what you broke on purpose, such as for a test. Then end your work with your last message, \
+         and say there what is not done. Your work is checked after you end by yourself."
+    )
+}
+
+#[cfg(test)]
+mod tests;

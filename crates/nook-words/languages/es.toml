@@ -1771,6 +1771,7 @@
 "the agent solves the conflict with {tasks}" = "el agente resuelve el conflicto con {tasks}"
 "The agent starts anew on the same branch. Then all gates run." = "El agente empieza de cero en la misma rama. Luego se ejecutan todas las comprobaciones."
 "the agent timed out after {time}" = "el agente agotó su tiempo tras {time}"
+"the agent timed out after {time}; what it did last, the latest first: {did}" = "el agente agotó su tiempo tras {time}; lo último que hizo, lo más reciente primero: {did}"
 "the agent waits for your answer" = "el agente espera tu respuesta"
 "the agent was interrupted by the user" = "interrumpiste el agente"
 "the agent was killed by signal {code}" = "el agente terminó por la señal {code}"

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::Adapter;
 use crate::text::{cut, shell_word};
@@ -26,6 +26,10 @@ pub struct Message {
     /// The file with that conversation, if its adapter can read it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub transcript: Option<PathBuf>,
+    /// Whether the agent of the task itself reads the [news](Answered::news) that come with the
+    /// answer to this message.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub can_be_told: bool,
     #[serde(flatten)]
     pub said: Said,
 }
@@ -134,6 +138,17 @@ pub enum Answer {
     Refuse(Refusal),
 }
 
+/// What Nook answers to a [`Message`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answered {
+    #[serde(flatten)]
+    pub answer: Answer,
+    /// Whole sentences for the agent that have nothing to do with the operation. They come only
+    /// with [`Answer::Allow`], and only if the agent [can be told](Message::can_be_told).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub news: Option<String>,
+}
+
 /// Both texts are whole sentences for the agent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Refusal {
@@ -151,6 +166,9 @@ pub struct Hook {
     pub read: fn(&[u8]) -> Result<Message, String>,
     /// This must never give the agent a permission that it does not have.
     pub tell: fn(&Answer) -> Told,
+    /// Gives the agent the [news](Answered::news) that came with the answer to what it said. Like
+    /// [`Hook::tell`], this must not give a permission, and it must not block anything either.
+    pub inform: fn(&Said, &str) -> Told,
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
     pub is_often_silent: bool,
@@ -198,6 +216,16 @@ pub(crate) fn path_in(cwd: &str, path: &str) -> String {
         path.to_owned()
     } else {
         Path::new(cwd).join(path).display().to_string()
+    }
+}
+
+/// Claude Code and Codex put it next to the result of the operation. Without a decision about a
+/// permission in it, it decides nothing.
+pub(crate) fn context_of(event: &str, news: &str) -> Told {
+    let output = json!({ "hookEventName": event, "additionalContext": news });
+    Told {
+        stdout: json!({ "hookSpecificOutput": output }).to_string(),
+        ..Told::default()
     }
 }
 

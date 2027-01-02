@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use nook_protocol::base::samples::{base, refusals};
 use nook_protocol::base::{BaseRefusal, BaseUpdated, OnGitHub, WhyNotUpdated};
+use nook_protocol::task::TaskState;
 
 use super::*;
 use crate::app::Update;
@@ -114,6 +115,25 @@ fn the_last_row_says_what_came_of_it() {
         respond(&mut app, then, got);
         assert_eq!(app.bottom, says);
     }
+}
+
+/// Nothing that the person presses could update a diverged one.
+#[test]
+fn on_the_board_of_a_group_a_diverged_project_comes_after_one_that_can_be_updated() {
+    let one = |project| (project, vec![task(1, TaskState::Passed, "", 60)]);
+    let mut app = all_in_shop(&[one("app"), one("api")]);
+    let on_the_board = app.spaces.on_the_board().into_iter();
+    let numbers: Vec<_> = on_the_board.map(|space| space.number).collect();
+    let mut tell = |bases: [BaseStatus; 2]| {
+        for (number, base) in numbers.iter().zip(bases) {
+            let base = Some(base);
+            app.daemon(*number, Update::Message(Response::ProjectBase { base }));
+        }
+        app.space_to_update().number
+    };
+    assert_eq!(tell([base(2, 1), base(0, 3)]), numbers[1]);
+    assert_eq!(tell([base(0, 0), base(2, 1)]), numbers[1]);
+    assert_eq!(tell([base(0, 1), base(0, 3)]), numbers[0]);
 }
 
 /// Git and GitHub say a part of it.

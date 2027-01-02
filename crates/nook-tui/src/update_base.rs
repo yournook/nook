@@ -63,20 +63,19 @@ pub(crate) fn name(base: Option<&BaseStatus>) -> String {
 
 impl App {
     /// The one that the first row tells about. On the board of a group, that is the first one that
-    /// is behind, or else the project of the chosen task. While the list of projects has the keys, it
-    /// is the one that is chosen there.
+    /// can be updated, then the first one that has diverged, or else the project of the chosen task.
+    /// While the list of projects has the keys, it is the one that is chosen there.
     pub(crate) fn space_to_update(&self) -> &Space {
         if self.list_has_keys() {
             return self.spaces.shown();
         }
         let on_the_board = self.spaces.on_the_board();
-        let is_behind = |space: &&&Space| {
-            let base = space.live.base();
-            base.is_some_and(|base| base.behind().is_some())
+        let first = |is: fn(&BaseStatus) -> bool| {
+            let mut spaces = on_the_board.iter().copied();
+            spaces.find(|space| space.live.base().is_some_and(is))
         };
-        { on_the_board.iter() }
-            .find(is_behind)
-            .copied()
+        first(BaseStatus::can_update)
+            .or_else(|| first(|base| base.behind().is_some()))
             .unwrap_or_else(|| self.spaces.shown())
     }
 

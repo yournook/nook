@@ -37,6 +37,16 @@ Your tasks stay. If the new version needs another database, the daemon [converts
 
 `NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which contains the version, and the address must start with `https://` or `file:///`. If it has a `release.json` with a `body`, the terminal UI shows that text as what is new. A `nook.toml` can't set this variable, so a repository can't decide where your update comes from. For the same reason, a task can't update nook.
 
+### Update the app for the Mac
+
+```sh
+nook self update --app ~/Applications/nook.app
+```
+
+This updates `nook` and the [app](../gui/apps/desktop/README.md) at that path to the same version. nook downloads and checks both before it replaces the first one. If `nook` is already the newest version, it replaces only the app. An app that is open goes on in the version before until you quit it and open it again. After that, macOS can ask again whether nook may use the local network and show notifications.
+
+nook replaces only the app of a release, and refuses one that you have built yourself. You also need to be able to write to the app and to its directory. nook never asks for an administrator: if you can't write there, move the app to `Applications` in your home directory.
+
 ### Update in the terminal UI
 
 When there is a newer version, the first row of the [terminal UI](terminal-ui.md) says so, such as `nook 0.2.0 is there`. Click it, press `V` on the board, or choose `Update nook` in the list after `space`. The dialog shows your version, the new one, what the release says is new, and how many tasks are active.
@@ -58,6 +68,8 @@ nook self rollback
 ```
 
 nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has [converted a database](terminal-ui/projects.md) so that the older one can't read it, the command changes nothing. It then lists the steps with which you can still go back: to the copy that nook made of each database before it converted it. You lose every task and every change since the update, and every task of a project that you added after it.
+
+With `--app PATH`, the app at that path goes back too, to the one that nook keeps in `~/.nook/replaced-app`. If there is none, the command changes nothing. If `nook` has gone back already, only the app does.
 
 ### Learn about a new version
 

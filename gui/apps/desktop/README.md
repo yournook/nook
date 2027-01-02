@@ -8,7 +8,7 @@ An app that shows the board of the nook on this Mac, and in which you look at a 
 gui/apps/desktop/bundle.sh ~/Applications
 ```
 
-This makes `nook.app` in that directory, in place of one that is there. Quit the app first. The signature holds only for this build, so macOS can ask again after an update whether nook may use the local network and show notifications.
+This makes `nook.app` in that directory, in place of one that is there. Quit the app first. The signature holds only for this build, so macOS can ask again after an update whether nook may use the local network and show notifications. `nook self update --app` replaces only the app of a release, so build this one again to update it.
 
 The app starts the daemon when it opens, as `nook ui` does, and it never stops one. If the daemon stops while the app is open, `Start it` starts it again. It looks for `nook` in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
 

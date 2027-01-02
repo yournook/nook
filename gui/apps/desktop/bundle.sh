@@ -3,6 +3,10 @@
 #
 #     bundle.sh DIRECTORY           the app of the person, which opens ~/.nook
 #     bundle.sh DIRECTORY --trial   one that needs NOOK_APP_HOME, and that macOS takes for another app
+#     bundle.sh DIRECTORY --release LICENSES
+#
+# The last one is for .github/workflows/release.yml, which sets NOOK_RELEASE. LICENSES is the file
+# that scripts/licenses.py wrote. `nook self update` replaces only such an app.
 #
 # Quit the app before it is replaced. The signature holds only for this build, so macOS can ask
 # again whether nook may use the local network and show notifications.
@@ -10,11 +14,21 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 gui=$(cd "$here/../.." && pwd)
+release=
 case "${2-}" in
   '') features=(--features installed) ;;
   --trial) features=() ;;
+  --release)
+    release=1
+    features=(--features installed)
+    [ -s "${3-}" ] || { echo "There are no licenses of the libraries in ${3-}" >&2; exit 2; }
+    ;;
   *) echo "Not known: $2" >&2; exit 2 ;;
 esac
+if [ "$release" != "${NOOK_RELEASE-}" ]; then
+  echo "NOOK_RELEASE and --release go together, and only in the workflow" >&2
+  exit 2
+fi
 directory=${1:?Say in which directory nook.app goes.}
 mkdir -p "$directory"
 directory=$(cd "$directory" && pwd)
@@ -43,8 +57,9 @@ if [ "${2-}" = --trial ]; then
   set_value CFBundleIdentifier dev.yournook.nook.trial
   set_value CFBundleName 'nook trial'
 fi
-if [ -n "${NOOK_RELEASE-}" ]; then
-  # `nook self update` replaces no other app.
+if [ -n "$release" ]; then
+  cp "$gui/../LICENSE" "$contents/Resources/LICENSE"
+  cp "$3" "$contents/Resources/THIRD-PARTY-LICENSES.txt"
   /usr/libexec/PlistBuddy -c 'Add NookRelease string 1' "$contents/Info.plist"
 fi
 codesign --force --sign - "$made/nook.app"

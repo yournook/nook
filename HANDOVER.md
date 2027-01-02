@@ -82,9 +82,9 @@ On Linux (x86-64), as a normal user, on the commit before this one, which differ
 origin/main had nothing new to merge: 1cb6e8ad is the base.
 
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
-- `cargo test --workspace --locked --no-fail-fast`: 5047 passed, 1 failed, 13 ignored. The one that
-  failed is `a_case_that_ends_in_the_middle_counts_once_and_not_also_for_what_it_had_started`. It needs
-  an `sshd`, which this machine did not have. Once that was installed, it passed in the next run:
+- `cargo test --workspace --locked --no-fail-fast`: **not yet run to its end on this commit.** A run before
+  the merge of main had no result for the tests of `nook-cli`. Two of them failed, because they list
+  every kind of signal and did not know the new one. That is corrected.
 - `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, and every one
   of the 30 cases ended as expected, `ssh` too.
 - `gui/` without `nook-app`: format and clippy clean, 121 tests passed.

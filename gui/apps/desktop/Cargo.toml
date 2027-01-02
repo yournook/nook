@@ -19,18 +19,19 @@ async-channel = "2.5"
 gpui = { version = "0.3.0", default-features = false, features = ["font-kit"] }
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders"] }
 anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 unicode-segmentation = "1"
 base64 = "0.22"
 vt100 = "0.18"
 raw-window-handle = "0.6"
 # For the menu bar and the number in the Dock, which GPUI does not have. The versions are those of GPUI.
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSDockTile", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "objc2-core-foundation"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSButton", "NSCell", "NSControl", "NSDockTile", "NSGraphics", "NSImage", "NSMenu", "NSMenuItem", "NSResponder", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "objc2-core-foundation"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSLocale", "NSNotification", "NSObject", "NSProcessInfo", "NSString", "objc2-core-foundation"] }
 
 [dev-dependencies]
 nook-protocol = { workspace = true, features = ["samples"] }
-serde_json.workspace = true
 tempfile.workspace = true
 gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "test-support"] }
 gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "test-support"] }

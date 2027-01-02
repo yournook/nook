@@ -1,16 +1,13 @@
 use std::cell::RefCell;
 
-use nook_protocol::paths::NookDir;
-use nook_test_support::TempHome;
 use nook_words::{Language, with_language};
 
-use super::{Watch, watch};
-use crate::Message;
+use super::system_says;
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
-use crate::ui_settings::{Look, Setting, UI_FILE, look};
+use nook_client::ui_settings::{Look, Setting, UI_FILE};
 
 use ratatui::crossterm::event::KeyCode;
 
@@ -43,6 +40,22 @@ fn the_language_of_the_file_is_spoken_at_the_start_and_when_it_changes() {
         spoken,
         [Language::Japanese, Language::German, Language::German]
     );
+}
+
+#[test]
+fn the_first_variable_that_says_something_is_the_language_of_the_system() {
+    let says = |all: &[(&str, &str)]| {
+        system_says(|name| {
+            let found = all.iter().find(|(it, _)| *it == name);
+            found.map(|(_, said)| (*said).to_owned())
+        })
+    };
+    let lang = ("LANG", "de_DE.UTF-8");
+    assert_eq!(says(&[]), None);
+    assert_eq!(says(&[("LC_ALL", ""), lang]).unwrap(), lang.1);
+    let messages = ("LC_MESSAGES", "ja_JP.UTF-8");
+    assert_eq!(says(&[lang, messages]).unwrap(), messages.1);
+    assert_eq!(says(&[lang, messages, ("LC_ALL", "C")]).unwrap(), "C");
 }
 
 /// What is said about the file is found again by this.
@@ -121,7 +134,7 @@ fn what_is_wrong_at_the_start_is_said_in_one_row() {
         (
             "\"two\\nrows\" = 1\n",
             "~/.nook/ui.toml, line 1: two rows: unknown name, expected one of: notify, clipboard, \
-             screen, keys, tui, gui.",
+             screen, menu_bar, keys, tui, gui.",
         ),
     ] {
         let app = started(&file(wrong));
@@ -194,49 +207,6 @@ fn a_change_does_not_take_away_what_nobody_has_read() {
     app.bottom = stopped.clone();
     app.settings_changed(&file("[notify]\nsound = true\n"));
     assert_eq!(app.bottom, stopped);
-}
-
-#[test]
-fn a_file_counts_once_two_looks_find_the_same() {
-    let (a, b) = (file("a"), file("b"));
-    let mut watch = Watch {
-        told: a.clone(),
-        last: a.clone(),
-    };
-    for (now, told) in [
-        (&a, false),
-        (&b, false),
-        (&b, true),
-        (&b, false),
-        // It is empty only while somebody writes it.
-        (&file(""), false),
-        (&b, false),
-        (&b, false),
-        (&Look::Missing, false),
-        (&a, false),
-        (&a, true),
-    ] {
-        let expected = told.then(|| now.clone());
-        assert_eq!(watch.next(now.clone()), expected, "{now:?}");
-    }
-}
-
-#[test]
-fn the_watch_tells_the_file_and_ends_with_the_ui() {
-    let home = TempHome::new();
-    let nook = NookDir::new(home.path());
-    std::fs::write(home.path().join("ui.toml"), "[screen]\nhints = false\n").unwrap();
-    let (sender, receiver) = std::sync::mpsc::channel();
-    std::thread::scope(|scope| {
-        let watching = scope.spawn(|| watch(&nook, Look::Missing, &sender));
-        let Ok(Message::Settings(now)) = receiver.recv() else {
-            panic!("the settings are told");
-        };
-        assert_eq!(now, look(&nook));
-        drop(receiver);
-        std::fs::remove_file(home.path().join("ui.toml")).unwrap();
-        watching.join().unwrap();
-    });
 }
 
 fn rows(app: &mut App, (width, height): (u16, u16)) -> Vec<String> {

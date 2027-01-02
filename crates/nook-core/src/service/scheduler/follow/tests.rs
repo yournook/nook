@@ -39,6 +39,7 @@ mod away;
 mod branch;
 mod built_on;
 mod by_hand;
+mod by_nook;
 mod closing;
 mod copied;
 mod dropped_by_a_person;

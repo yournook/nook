@@ -17,9 +17,10 @@ use tokio::time::{sleep, timeout};
 use super::Scheduler;
 use crate::Error;
 use crate::records::config::load_project;
-use crate::records::pull_request::{MergeTarget, merge_target};
+use crate::records::pull_request::{MergeTarget, fetch, merge_target};
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
+use crate::repository::bases::has_more_of;
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::{Project, ProjectName, Registry};
@@ -333,7 +334,7 @@ impl Scheduler {
         let looked = self.note_now(project, id);
         // Whatever else keeps it from being merged is said first.
         let target = merge_target(&self.open_store(project)?.task(id)?)?;
-        let (_, noted) = looked.map_err(|error| {
+        let (registered, noted) = looked.map_err(|error| {
             let number = target.number;
             let unknown = format!(
                 "pull request #{number} is not merged, because nook cannot tell whether the branch \
@@ -341,10 +342,38 @@ impl Scheduler {
             );
             Error::failed(unknown, error)
         })?;
-        match noted {
-            Noted::Yes | Noted::WithoutBase => Ok(target),
-            Noted::NotOver => Err(Error::RunNotOver { id }),
+        if matches!(noted, Noted::NotOver) {
+            return Err(Error::RunNotOver { id });
         }
+        self.ensure_compared_as_on_github(&registered, id, &target)?;
+        Ok(target)
+    }
+
+    /// Whoever confirms the merge has seen the changes as Nook compared them.
+    fn ensure_compared_as_on_github(
+        &self,
+        registered: &Project,
+        id: TaskId,
+        target: &MergeTarget,
+    ) -> Result<(), Error> {
+        let store = self.open_store(&registered.name)?;
+        let status = store.task(id)?.pull_request_status;
+        let history = store.history(id)?;
+        let (Some(base), Some(diff)) = (status.and_then(|it| it.base_commit), &history.found.diff)
+        else {
+            return Ok(());
+        };
+        let (repo, number) = (&registered.git_dir, target.number);
+        fetch(repo, &self.0.environment, &base)?;
+        if !has_more_of(repo, &base, &target.commit, &diff.base_commit)? {
+            return Ok(());
+        }
+        Err(Error::other(format!(
+            "pull request #{number} is not merged, because the branch got commits of {} that nook \
+             did not know when the gates ran; so the merge can change more than the diff here \
+             shows; look at the pull request on GitHub, and merge it there",
+            target.base
+        )))
     }
 
     /// Records nothing if the last step of the run did that.

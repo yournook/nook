@@ -1,0 +1,67 @@
+ app  ? ヘルプ                                           確認待ち6件  実行中4/4
+  ╭─ 設定 ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ この設定は、アプリとターミナルの両方に適用されます。                     │
+  │ ! ~/.nook/ui.tomlの3行目: notify.volume: 知らない名前です。使えるもの:   │
+  │ desktop, sound。ほかの1件は`nook ui`で見られます。                       │
+  │                                                                          │
+  │  一般   通知   コピー   キー                                             │
+  │                                                                          │
+  │  / 検索                                                                  │
+  │                                                                          │
+  │ ボードとすべてのウィンドウ                                               │
+  │ キーの一覧                                space                          │
+  │ ヘルプ                                    ?                              │
+  │ nookの終了(2回押す)                       q                              │
+  │ 選んだものを開く、または続ける            enter                          │
+  │ 1つ戻る                                   q                              │
+  │ 1つ下へ                                   j, down                        │
+  │                                                                          │
+  │                                                                          │
+  │                                                                          │
+  │  enter 設定   + 追加   o ここだけ   esc 閉じる              tab 次の項目 │
+  ╰──────────────────────────────────────────────────────── ↑ 0  ↓ あと67行 ─╯
+
+  space その他   enter 開く   i 会話…   n 新規
+--- looks
+ijjjilqllklklkliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiinfkfkfkfkffknickckckccci
+..aaibkbkiaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaalmlaa..
+lpaickckckckckckckckckckckckckckckckckckckckckckckckckckiiiiiiiiiiiiiiiiiiiiiall
+..aioiooooooooooooooookookokoiooooooooooooooiokokokokokokokokokokokokokokoiiia..
+..aiooooooooiooooookokokokookokoooooiooookokokokokokokiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aillklklillklklillklklkligdkdkgiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..ailqllklkliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aibkbkbkbkbkbkbkbkbkbkbkbkbkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..almkmkmkmkmkllllllllllllllllllllllllllllllllmmmmmlllllllllllllllllllllllllla..
+..aiikikikiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiikikikiiikikikiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiikikikikikikikikikikikikikikikiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiikikikiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiikikikiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiia..
+..aiheeeeehekekhilqllklklilqllklklklklilqqqllklklkliiiiiiiiiiiiicccickckckckia..
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaiciciicickckccckiaa..
+................................................................................
+ilqqqqqllklklklilqqqqqllklklilqllklkllilqllklkliiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+
+a blue on panel
+b blue on panel bold
+c dim on panel
+d ink on blue bold
+e ink on green bold
+f ink on yellow bold
+g on blue
+h on green
+i on panel
+j on panel bold
+k on reset
+l on surface
+m on surface bold
+n on yellow
+o red on panel bold
+p yellow on surface
+q yellow on surface bold

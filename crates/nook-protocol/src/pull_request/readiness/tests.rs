@@ -3,7 +3,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::*;
 use crate::event::samples::recorded;
 use crate::pull_request::event::samples::sample_pull_request;
-use crate::pull_request::{Conflict, MergeQueue, PullRequestCheck, Review, ReviewVerdict};
+use crate::pull_request::{
+    BaseChecks, BaseNow, Conflict, MergeQueue, PullRequestCheck, Review, ReviewVerdict,
+};
 
 fn pull_request() -> PullRequest {
     PullRequest {
@@ -26,6 +28,11 @@ fn decided() -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        had_time_for_checks: true,
+        has_checks_to_come: false,
+        has_open_suite: false,
+        is_before_base_moved: false,
+        base_now: None,
         merge_queue: MergeQueue::NoQueue,
     }
 }
@@ -39,6 +46,7 @@ fn with_check(
         outcome,
         url: None,
         job: None,
+        proves_nothing: false,
         log: None,
     });
     status
@@ -291,6 +299,7 @@ fn github_has_decided_nothing_about_a_commit_it_does_not_know_yet() {
             checks: Vec::new(),
             rules: Rules::Unknown,
             checks_registered: false,
+            had_time_for_checks: false,
             ..known
         }
     );
@@ -309,6 +318,77 @@ fn a_commit_without_checks_has_none_two_minutes_after_the_push() {
     assert!(settled(pushed + Duration::from_secs(120)));
     // A clock that went back.
     assert!(!settled(pushed - Duration::from_secs(600)));
+}
+
+#[test]
+fn what_github_said_before_the_base_branch_moved_is_named_so_until_it_decides_again() {
+    let base_now = Some(BaseNow {
+        checks: BaseChecks::Workflows,
+        merge_base: Some("ba5e".to_owned()),
+    });
+    let known = PullRequestStatus {
+        base_now: base_now.clone(),
+        ..decided()
+    };
+    let undecided = |base: &str| PullRequestStatus {
+        base_commit: Some(base.to_owned()),
+        mergeability: Mergeability::Unknown,
+        ..decided()
+    };
+    let same = undecided(known.base_commit.as_ref().unwrap()).after(&known);
+    assert_eq!(
+        (same.is_before_base_moved, same.base_now),
+        (false, base_now)
+    );
+    let moved = undecided("ba5e9").after(&known);
+    assert_eq!((moved.is_before_base_moved, &moved.base_now), (true, &None));
+    // The base branch has not moved since the last answer, but since the last decision.
+    let still = undecided("ba5e9").after(&moved);
+    assert!(still.is_before_base_moved);
+    let again = PullRequestStatus {
+        mergeability: Mergeability::Clean,
+        ..undecided("ba5e9")
+    };
+    assert!(!again.after(&still).is_before_base_moved);
+    // The rules of the branch are decided on their own.
+    let without_rules = PullRequestStatus {
+        rules: Rules::Unknown,
+        mergeability: Mergeability::Clean,
+        ..undecided("ba5e9")
+    };
+    assert!(without_rules.after(&known).is_before_base_moved);
+}
+
+#[test]
+fn checks_run_as_long_as_github_may_still_list_others_of_the_same_run() {
+    let listed = with_check(decided(), PullRequestCheckOutcome::Passed);
+    assert_eq!(if_open(&pull_request(), &listed).checks, Checks::Passed);
+    let goes_on = PullRequestStatus {
+        has_checks_to_come: true,
+        has_open_suite: false,
+        ..listed
+    };
+    let open = if_open(&pull_request(), &goes_on);
+    assert_eq!(open.checks, Checks::Run);
+    assert!(!open.can_be_merged());
+}
+
+#[test]
+fn a_check_can_appear_for_two_minutes_after_another_one() {
+    let pushed = UNIX_EPOCH + Duration::from_secs(1000);
+    let mut status = PullRequestStatus {
+        had_time_for_checks: false,
+        ..with_check(decided(), PullRequestCheckOutcome::Passed)
+    };
+    status.settle_checks(pushed, pushed + Duration::from_secs(119));
+    assert!(status.checks_registered && !status.had_time_for_checks);
+    status.settle_checks(pushed, pushed + Duration::from_secs(120));
+    assert!(status.had_time_for_checks);
+    let again = PullRequestStatus {
+        had_time_for_checks: false,
+        ..status.clone()
+    };
+    assert!(again.after(&status).had_time_for_checks);
 }
 
 fn elsewhere(status: PullRequestStatus) -> PullRequestStatus {

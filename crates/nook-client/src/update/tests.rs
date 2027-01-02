@@ -183,6 +183,27 @@ fn what_the_release_says_is_shown_as_plain_text() {
 }
 
 #[test]
+fn the_notes_are_headings_points_and_plain_lines() {
+    use NoteLine::{Heading, Plain, Point};
+    let notes = "## New\n\n- **Fast** lists\n* `src/**` counts\n  - inside\n#715 is done\n\
+                 See [the docs](https://example.com).\n-3 degrees\n####### seven";
+    assert_eq!(
+        note_lines(notes),
+        [
+            Heading("New".to_owned()),
+            Plain(String::new()),
+            Point("Fast lists".to_owned()),
+            Point("`src/**` counts".to_owned()),
+            Point("inside".to_owned()),
+            Plain("#715 is done".to_owned()),
+            Plain("See [the docs](https://example.com).".to_owned()),
+            Plain("-3 degrees".to_owned()),
+            Plain("####### seven".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn asking_says_why_it_failed() {
     let here = Here::new();
     here.install_script("echo \"Error: no $1 $2\" >&2; echo more >&2; exit 1");
@@ -355,4 +376,139 @@ fn a_build_for_developers_neither_asks_nor_tells() {
     // Somebody has built it again.
     here.install("99.0.0");
     assert_eq!(watch.look().installed, Some(version("99.0.0")));
+}
+
+/// The steps of an update from the screen of an app of this version.
+fn steps_with_app(here: &Here, own: &str) -> Vec<Step> {
+    let program = Program {
+        version: version(own),
+        ..here.own()
+    };
+    let worker = Worker::new(here.nook.clone(), program, None);
+    let mut all = Vec::new();
+    let app = here.home.path().join("My Apps/nook.app");
+    worker
+        .with_app(app)
+        .perform(Work::Update, |told| match told {
+            Told::Step(step) => all.push(step),
+            other => panic!("{other:?}"),
+        });
+    all
+}
+
+/// A program that says it is `version`, writes down how it is started, and then runs the `script`.
+fn writes_down(version: &str, script: &str) -> String {
+    format!(
+        "[ \"$1\" = --version ] && {{ echo nook {version}; exit; }}\n\
+         echo \"{version} $*\" >> \"${{0%/*}}/runs\"\n{script}"
+    )
+}
+
+fn runs(here: &Here) -> String {
+    fs::read_to_string(here.home.path().join("runs")).unwrap_or_default()
+}
+
+const UPDATED: &str =
+    "echo '{\"step\":\"updated\",\"version\":\"99.0.0\",\"active_tasks\":2,\"problem\":null}'";
+
+#[test]
+fn the_screen_of_an_app_updates_it_with_the_program_also_if_that_is_older() {
+    let here = Here::new();
+    for installed in ["98.0.0", "99.0.0", "99.1.0"] {
+        here.install_script(&writes_down(installed, UPDATED));
+
+        let steps = steps_with_app(&here, "99.0.0");
+
+        let updated = Step::Updated {
+            version: version("99.0.0"),
+            active_tasks: 2,
+            problem: None,
+        };
+        assert_eq!(steps, [updated]);
+        let app = here.home.path().join("My Apps/nook.app");
+        let expected = format!("{installed} self update --steps --app {}\n", app.display());
+        assert_eq!(runs(&here), expected);
+        fs::remove_file(here.home.path().join("runs")).unwrap();
+    }
+}
+
+#[test]
+fn a_program_that_does_not_know_the_app_updates_itself_first() {
+    let up_to_date =
+        "echo '{\"step\":\"up_to_date\",\"version\":\"99.0.0\",\"newest\":\"99.0.0\"}'";
+    let failed = "echo '{\"step\":\"failed\",\"why\":\"no room\"}'";
+    let updated = |active_tasks, problem: Option<&str>| Step::Updated {
+        version: version("99.0.0"),
+        active_tasks,
+        problem: problem.map(str::to_owned),
+    };
+    let no_room = Step::Failed {
+        why: "no room".to_owned(),
+    };
+    for (new, ends, expected) in [
+        (UPDATED, "", updated(2, None)),
+        (up_to_date, "", updated(0, None)),
+        (
+            UPDATED,
+            "echo 'Error: it waits' >&2; exit 1",
+            updated(2, Some("it waits")),
+        ),
+        (
+            up_to_date,
+            "echo 'Error: it waits' >&2; exit 1",
+            updated(0, Some("it waits")),
+        ),
+        (failed, "", no_room),
+    ] {
+        let here = Here::new();
+        here.install_script(&writes_down("99.0.0", new));
+        fs::rename(&here.program, here.home.path().join("newer")).unwrap();
+        let replaces = format!("mv \"${{0%/*}}/newer\" \"$0\"\n{ends}");
+        here.install_script(&writes_down("0.1.1", &replaces));
+
+        let steps = steps_with_app(&here, "99.0.0");
+
+        assert_eq!(steps, [expected]);
+        let runs = runs(&here);
+        let runs: Vec<_> = runs.lines().collect();
+        assert_eq!(runs[0], "0.1.1 self update");
+        assert!(runs[1].starts_with("99.0.0 self update --steps --app "));
+        assert_eq!(runs.len(), 2);
+    }
+}
+
+#[test]
+fn a_program_that_stays_too_old_for_the_app_says_why() {
+    let here = Here::new();
+    let why = |script: &str| {
+        here.install_script(&writes_down("0.1.1", script));
+        match steps_with_app(&here, "99.0.0").as_slice() {
+            [Step::Failed { why }] => why.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(why("echo 'Error: no network' >&2; exit 1"), "no network");
+    let says = "the installed nook 0.1.1 cannot update the app, and there is no newer release";
+    assert_eq!(why("exit 0"), says);
+    assert!(why("rm \"$0\"").starts_with("could not run "));
+}
+
+#[test]
+fn a_step_of_an_older_nook_is_about_the_program() {
+    let of_app = Step::Downloading {
+        version: version("99.0.0"),
+        of: Target::App,
+    };
+    for (line, step) in [
+        (
+            r#"{"step":"replacing"}"#,
+            Step::Replacing { of: Target::Nook },
+        ),
+        (
+            r#"{"step":"downloading","version":"99.0.0","of":"app"}"#,
+            of_app,
+        ),
+    ] {
+        assert_eq!(serde_json::from_str::<Step>(line).unwrap(), step);
+    }
 }

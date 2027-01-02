@@ -166,6 +166,7 @@ impl Shell {
         if self.is_choosing_place() {
             return self.leave_places(window, cx);
         }
+        self.hides_sidebar = false;
         self.focus_on_board(self.places.keys.clone(), window, cx);
         self.places.before = Some(self.scope.clone());
     }

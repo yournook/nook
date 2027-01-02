@@ -3,6 +3,8 @@
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
+use super::{BaseBranch, MergeMethod};
+
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
 /// once GitHub has told which pull request it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,15 +45,57 @@ impl PushFailed {
     }
 }
 
+/// Whether Nook may merge the task by itself has changed. Each of [`HoldBy`] is a hold of its own,
+/// and the end of one leaves the others.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeHeld {
+    /// `false` if that one is over.
+    pub held: bool,
+    pub by: HoldBy,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HoldBy {
+    Person,
+    /// What the task is asked came from elsewhere, such as from an issue with a label or from a
+    /// lead, and no person started it. That is over only if a person allows the merge.
+    Nobody,
+    /// One of the two files does not ask for it anymore.
+    Settings,
+}
+
+/// Nook begins to merge the pull request by itself, or to put it into the merge queue. Recorded
+/// before GitHub is asked for that, because its answer can get lost. GitHub does not tell a merge
+/// by Nook from one by the person, whose login it has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeStarted {
+    pub number: u64,
+    pub commit: String,
+    /// The branch on GitHub that it goes into.
+    pub base: BaseBranch,
+    /// `None` for the merge queue, whose settings say how.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<MergeMethod>,
+}
+
+/// GitHub refused what [`MergeStarted`] says. Nook does not try it again with this commit.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeFailed {
+    pub commit: String,
+    pub detail: String,
+}
+
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{PullRequest, PushFailed};
+    use super::{HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, PushFailed};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::pull_request::{
-        Comment, Conflict, MergeQueue, Mergeability, PullRequestCheck, PullRequestCheckOutcome,
-        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        BaseChecks, BaseNow, Comment, Conflict, MergeMethod, MergeQueue, Mergeability,
+        PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
+        PullRequestUnreachable, Review, ReviewVerdict, Rules,
     };
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -72,6 +116,7 @@ pub mod samples {
             outcome,
             url: Some("https://github.com/yournook/app/actions/runs/1/job/2".to_owned()),
             job,
+            proves_nothing: job.is_none(),
             log: job.map(|job| format!("/n/projects/app/logs/7/pull-request/{job}.log").into()),
         };
         PullRequestStatus {
@@ -122,6 +167,14 @@ pub mod samples {
             is_draft: true,
             rules: Rules::NeedsApproval,
             checks_registered: true,
+            had_time_for_checks: true,
+            has_checks_to_come: false,
+            has_open_suite: true,
+            is_before_base_moved: true,
+            base_now: Some(BaseNow {
+                checks: BaseChecks::Workflows,
+                merge_base: Some("ba5e".to_owned()),
+            }),
             merge_queue: MergeQueue::TakenOut {
                 id: "RFMQE_1".to_owned(),
                 commit: "01d".to_owned(),
@@ -149,12 +202,39 @@ pub mod samples {
     }
 
     #[must_use]
+    pub fn sample_merge_started() -> MergeStarted {
+        MergeStarted {
+            number: 40,
+            commit: "c0ffee".to_owned(),
+            base: "main".into(),
+            method: Some(MergeMethod::Squash),
+        }
+    }
+
+    #[must_use]
+    pub fn sample_merge_failed() -> MergeFailed {
+        MergeFailed {
+            commit: "c0ffee".to_owned(),
+            detail: "pull request #40 was not merged: a rule does not allow it".to_owned(),
+        }
+    }
+
+    #[must_use]
     pub fn all() -> Vec<Response> {
         vec![
             sample_recorded(23, Event::PullRequestRecorded(sample_pull_request())),
             sample_recorded(24, Event::PullRequestObserved(Box::new(sample_status()))),
             sample_recorded(25, Event::PullRequestUnreachable(sample_unreachable())),
             sample_recorded(26, Event::PushFailed(sample_push_failed())),
+            sample_recorded(
+                27,
+                Event::MergeHeld(MergeHeld {
+                    held: true,
+                    by: HoldBy::Settings,
+                }),
+            ),
+            sample_recorded(28, Event::MergeStarted(sample_merge_started())),
+            sample_recorded(29, Event::MergeFailed(sample_merge_failed())),
         ]
     }
 }

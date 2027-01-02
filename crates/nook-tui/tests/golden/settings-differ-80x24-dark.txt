@@ -1,0 +1,73 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ These settings hold for the app and the terminal.                        │m
+  │ ! ~/.nook/ui.toml, line 3: notify.volume: unknown name, expected one of: │m
+  │ desktop, sound. `nook ui` lists 1 more.                                  │h
+  │                                                                          │h
+  │  General   Notifications   Copying   Keys                                │m
+  │                                                                          │h
+ W│ On the desktop  On                                                       │
+  │ Sound           On                                                       │s
+  │                 App: Off                                                 │m
+  │                                                                          │m
+  │                                                                          │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │                                                                          │d
+  │ A sound when a task needs you                                            │
+  │                                                                          │
+  │  enter Change   o Use the same in the app   esc Close      tab Next part │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space More   enter Open   i Talk…   n New
+--- looks
+nooonpwppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
+.tbbnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbb..
+pvbnfffffnffffffffnffffnfffnfffnfffnfffnfffnfffffffffnnnnnnnnnnnnnnnnnnnnnnnnbgp
+..bnsnssssssssssssssssnssssnssnssssssssssssssnsssssssnsssssnssssssssnsssnsssnbd.
+..bnssssssssnssssssnsssssnsssnsssssnsnsssssnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnpppppppppnliiiiiiiiiiiiilnpppppppppnppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.abnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bpqqqqqpppppppppppqqpppppppppppppppppppppppppppppppppppppppppppppppppppppppbd.
+..bnnnnnnnnnnnnnnnnnuuuunuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.ebnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.hbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnfnfffffnffffnfnffffnfffffnfffnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnmjjjjjmjjjjjjmnpwpppppppppppppppppppppppppnpwwwpppppppnnnnnfffnffffnffffnb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+npwwwwwppppppnpwwwwwppppppnpwpppppppnpwpppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on blue bold
+j ink on green bold
+k ink on yellow bold
+l on blue
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s red on panel bold
+t yellow bold
+u yellow on panel
+v yellow on surface
+w yellow on surface bold

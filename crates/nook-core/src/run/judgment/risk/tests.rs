@@ -25,6 +25,7 @@ fn the_risk_is_the_highest_level_of_the_matching_rules_in_any_order() {
                 deleted: Some(0),
             })
             .to_vec(),
+        skips_ci: Some(false),
     };
     let lock = ("Cargo.lock", High, &["Cargo.lock"][..]);
     let src = ("src/**", Medium, &["src/a.rs", "src/b.rs"][..]);
@@ -94,6 +95,7 @@ fn a_file_outside_every_pattern_of_the_scope_has_a_high_risk() {
                 deleted: Some(0),
             })
             .to_vec(),
+        skips_ci: Some(false),
     };
     let rows: &[(&[&str], Option<MatchedRiskRule>)] = &[
         (&[], None),

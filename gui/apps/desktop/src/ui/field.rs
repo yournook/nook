@@ -19,7 +19,7 @@ use super::buffer::{Buffer, Step, Toward};
 use super::fonts;
 use super::theme::ActiveTheme as _;
 
-const CONTEXT: &str = "Field";
+pub(crate) const CONTEXT: &str = "Field";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Action)]
 #[action(namespace = field, no_json)]

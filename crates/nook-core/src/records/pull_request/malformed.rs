@@ -79,7 +79,7 @@ fn pull_request() -> Value {
     let run = json!({
         "__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "FAILURE",
         "databaseId": 70, "detailsUrl": "https://github.com/yournook/app/actions/runs/1/job/70",
-        "checkSuite": { "app": { "slug": "github-actions" } },
+        "checkSuite": { "status": "COMPLETED", "app": { "slug": "github-actions" } },
     });
     let context = json!({
         "__typename": "StatusContext", "context": "ci/lint", "state": "SUCCESS",

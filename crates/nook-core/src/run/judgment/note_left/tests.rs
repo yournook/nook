@@ -15,6 +15,7 @@ fn every_unread_note_is_a_signal_in_one_line() {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         detect(&Facts {

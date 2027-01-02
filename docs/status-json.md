@@ -471,7 +471,8 @@ If the command fails, for example because the task does not exist, it prints not
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": {
       "number": 40,
@@ -497,6 +498,7 @@ If the command fails, for example because the task does not exist, it prints not
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -504,6 +506,7 @@ If the command fails, for example because the task does not exist, it prints not
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -528,6 +531,11 @@ If the command fails, for example because the task does not exist, it prints not
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "has_open_suite": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -636,6 +644,7 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `base_commit` | string | The commit that the changes are counted against: the one that the task started from, or the newest commit of the base branch on GitHub that has been merged into the task since. |
+| `skips_ci` | boolean or null | Whether the message of a commit since `base_commit` tells GitHub to run no checks, as with `[skip ci]`. Null if an older nook recorded the changes, because it did not look. |
 | `files` | array | Every changed file. |
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `is_new` | boolean | Whether the task added the file. A renamed file counts as a deleted file and a new one. |

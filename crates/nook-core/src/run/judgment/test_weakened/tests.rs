@@ -17,6 +17,7 @@ fn signals(files: &[(&str, &str, &str)]) -> Vec<Signal> {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     facts(&changes, |facts| {
         detect(&Facts {

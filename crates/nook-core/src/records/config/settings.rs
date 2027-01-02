@@ -33,11 +33,17 @@ pub struct Settings {
     pub(super) protect: Vec<Protect>,
     pub(super) forbid: Rules,
     pub(super) risk: Vec<RiskRule>,
-    pub(super) auto_pull_request: Option<bool>,
+    pub(super) pull_request: PullRequestSettings,
     pub(super) github_issues: IssueSettings,
     pub(super) retry: RetrySettings,
     pub(super) worktree: WorktreeSettings,
     pub(super) env: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct PullRequestSettings {
+    pub(super) auto: Option<bool>,
+    pub(super) auto_merge: Option<bool>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -95,6 +101,7 @@ impl Settings {
 /// - Only `home` limits the tasks of all projects together, and says how much room the machine has
 ///   to have. Of two limits for the tasks in Needs review, the lower one counts.
 /// - Nook opens pull requests on its own only if neither file turns that off.
+/// - Nook merges on its own only if both files turn that on.
 /// - Nook writes to issues, and sets labels there, only if a file turns that on and neither turns
 ///   it off.
 #[must_use]
@@ -118,6 +125,7 @@ pub fn merge(home: Settings, project: Settings) -> Config {
     risk_rules.extend(project.risk);
     let mut env = home.env;
     env.extend(project.env);
+    let (pulls, pulls_of_home) = (project.pull_request, home.pull_request);
     let (issues, issues_of_home) = (project.github_issues, home.github_issues);
     let task_label = issues.label.or(issues_of_home.label);
     let urgent_label = issues.urgent_label.or(issues_of_home.urgent_label);
@@ -150,8 +158,8 @@ pub fn merge(home: Settings, project: Settings) -> Config {
         protect: protect_rules,
         forbid,
         risk: risk_rules,
-        auto_pull_request: project.auto_pull_request.unwrap_or(true)
-            && home.auto_pull_request.unwrap_or(true),
+        auto_pull_request: pulls.auto.unwrap_or(true) && pulls_of_home.auto.unwrap_or(true),
+        auto_merge: pulls.auto_merge == Some(true) && pulls_of_home.auto_merge == Some(true),
         issue_labels: IssueLabels {
             task: task_label.unwrap_or(default_labels.task),
             urgent: urgent_label.unwrap_or(default_labels.urgent),

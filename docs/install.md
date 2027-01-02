@@ -26,7 +26,7 @@ The checksum comes from the same release as the program. It catches a damaged or
 nook self update
 ```
 
-This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself unless you run this command or press `Update` [in the terminal UI](#update-in-the-terminal-ui), which does the same.
+This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself unless you run this command or press `Update` [in the terminal UI](#update-in-the-terminal-ui) or [in the app for the Mac](#update-in-the-app-for-the-mac).
 
 Your tasks stay. If the new version needs another database, the daemon [converts yours](terminal-ui/projects.md) when it opens it, and keeps a copy from before. Read [the notes](https://github.com/yournook/nook/releases) before you update.
 
@@ -51,13 +51,33 @@ The dialog looks for the newest version each time you open it, also if you have 
 
 With [`--host`](terminal-ui/another-machine.md), all of this is about the nook on your own computer. The dialog says so if the new version doesn't understand the nook on the other one, and the terminal UI stays in the previous version until you have updated that too.
 
+### Update in the app for the Mac
+
+When there is a newer version, a line at the bottom of the sidebar says so. Click it, or choose `Look for a new version` in `More`. `Update` brings the app and the program `nook` to the same version. Everything else is as in the terminal UI.
+
+The app then opens again in the new version by itself, at the same project and the same task. It waits while a dialog or a task is open, while you are typing, while something that you wrote about a task isn't sent, and while somebody is in a conversation with an agent on a paired device. The dialog names the task or the conversation that it waits for.
+
+`nook self update` in a terminal updates only the program. If the app is then too old for it, the app says so and has the button `Update this app`. To update both at once, say where the app is:
+
+```sh
+nook self update --app ~/Applications/nook.app
+```
+
+nook downloads and checks both before it replaces the first one. If `nook` is already the newest version, it replaces only the app. An app that is open while you run this command stays in the version before until you open it again. After an update, macOS can ask again whether nook may use the local network and show notifications.
+
+nook replaces only the app of a release, and refuses one that you have built yourself. It can only replace the app if you can write to it and to the directory that it is in, and never asks for an administrator. If you can't write there, move the app to `Applications` in your home directory.
+
 ### Go back
 
 ```sh
 nook self rollback
 ```
 
+To go back with the app too, add `--app` and its path.
+
 nook keeps the program from before the last update in `~/.nook/replaced-nook`, and this command puts it back. It works once, because no other version is kept. If the newer version has [converted a database](terminal-ui/projects.md) so that the older one can't read it, the command changes nothing. It then lists the steps with which you can still go back: to the copy that nook made of each database before it converted it. You lose every task and every change since the update, and every task of a project that you added after it.
+
+With `--app PATH`, the app at that path goes back too, to the one that nook keeps in `~/.nook/replaced-app`. If there is none, the command changes nothing. If `nook` has gone back already, only the app does.
 
 ### Learn about a new version
 

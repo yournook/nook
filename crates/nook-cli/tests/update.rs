@@ -4,6 +4,9 @@
 
 mod common;
 
+#[path = "update/app.rs"]
+mod app;
+
 use std::env::consts::ARCH;
 use std::fs::{self, File, Permissions};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
@@ -51,6 +54,7 @@ const READ: [&str; 5] = [
     "scripts/nook.rb",
     "scripts/release.sh",
 ];
+const APP_ARCHIVE: &str = "nook-app-aarch64-apple-darwin.tar.gz";
 /// Names the one build for developers that replaces itself.
 const REPLACES_BUILD: &str = "NOOK_TEST_REPLACES_BUILD";
 const LICENSES: &str = "The licenses\n";
@@ -288,6 +292,7 @@ impl Machine {
             for target in TARGETS {
                 self.release(&["package", "program", target, files, "licenses"]);
             }
+            fs::write(new.join(APP_ARCHIVE), "no test opens it").expect("it should be written");
             self.assemble_in(new, version);
         });
         for name in names_in(&made) {
@@ -1210,9 +1215,9 @@ fn a_screen_reads_the_steps_of_an_update() {
     let steps = steps_of(&machine.nook(&["self", "update", "--steps"]));
 
     let expected = [
-        json!({ "step": "downloading", "version": NEW }),
+        json!({ "step": "downloading", "version": NEW, "of": "nook" }),
         json!({ "step": "checking" }),
-        json!({ "step": "replacing" }),
+        json!({ "step": "replacing", "of": "nook" }),
         json!({
             "step": "updated", "version": NEW, "active_tasks": 0, "problem": null,
         }),

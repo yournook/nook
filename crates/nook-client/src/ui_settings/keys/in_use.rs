@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use nook_words::say;
 
-use super::{EVERYWHERE, Found, Key, KeyAction, Line, Of, Screen, Sequence, as_written};
-use crate::ui_settings::Source;
+use super::{EVERYWHERE, Found, Key, KeyAction, Line, Screen, Sequence, as_written, besides};
+use crate::ui_settings::{For, Interface, Source};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Window {
@@ -120,6 +120,76 @@ pub struct KeyName {
     pub action: KeyAction,
 }
 
+impl KeyName {
+    /// Whether the other windows with this action follow it.
+    #[must_use]
+    pub fn is_home(self) -> bool {
+        self.window == self.action.home()
+    }
+
+    /// Whether `other` cannot have `its` keys beside `keys` of this.
+    pub(in crate::ui_settings) fn takes(self, keys: Sequence, other: Self, its: Sequence) -> bool {
+        // That of all windows is as wide as all of them, so the other one decides.
+        [self.window, other.window]
+            .iter()
+            .all(|window| window.keeps_apart((self.action, keys), (other.action, its)))
+    }
+
+    /// Without a line of its own.
+    pub(in crate::ui_settings) fn default_in(self, keys: &Keys) -> Vec<Sequence> {
+        if self.is_home() {
+            self.action.defaults(keys.of_name(KeyAction::Talk.into()))
+        } else {
+            keys.of_name(self.action.into()).to_vec()
+        }
+    }
+
+    /// What has each of `keys` already, where this would have it.
+    pub(in crate::ui_settings) fn taken_from(self, keys: &[Sequence], used: &Keys) -> Vec<Self> {
+        let is_hidden = |one: Self, by: Self| {
+            let here = Self {
+                window: by.window,
+                ..one
+            };
+            by.window != Window::Board && here != one && used.differs(here)
+        };
+        let has = |other: &Self| {
+            let mut its = used.of_name(*other).iter();
+            its.any(|its| keys.iter().any(|keys| self.takes(*keys, *other, *its)))
+        };
+        Keys::names()
+            .filter(|other| other.is_home() || used.differs(*other))
+            .filter(|other| !is_hidden(*other, self) && !is_hidden(self, *other))
+            .filter(has)
+            .collect()
+    }
+
+    /// What the app does with one of `keys` as long as no action has it.
+    pub(in crate::ui_settings) fn besides(
+        self,
+        keys: &[Sequence],
+        used: &Keys,
+    ) -> Vec<&'static str> {
+        let windows = match self.window {
+            Window::Board => self.action.windows(),
+            only => vec![only],
+        };
+        let mut all = Vec::new();
+        for (key, does) in windows.into_iter().flat_map(|it| used.on(it).besides()) {
+            if keys.iter().any(|keys| keys.first == key) && !all.contains(&does) {
+                all.push(does);
+            }
+        }
+        all
+    }
+
+    /// What nobody can change uses the key there.
+    pub(in crate::ui_settings) fn is_fixed(self, keys: Sequence) -> Option<Screen> {
+        let mut screens = self.window.screens().iter().copied();
+        screens.find(|&on| self.action.works(on) && on.has_for_itself(keys.first))
+    }
+}
+
 impl From<KeyAction> for KeyName {
     fn from(action: KeyAction) -> Self {
         let window = action.home();
@@ -162,10 +232,15 @@ struct Lost {
 impl Found {
     /// A line that clashes with one before it is left out, and what has no line keeps those of its
     /// defaults that no line took.
-    pub(in crate::ui_settings) fn settle(&mut self, line_of: impl Fn(usize) -> usize) -> Keys {
+    pub(in crate::ui_settings) fn settle(
+        &mut self,
+        own: Interface,
+        line_of: impl Fn(usize) -> usize,
+    ) -> Keys {
         let mut lines = std::mem::take(&mut self.lines);
-        lines.retain(|line| line.of != Of::Gui);
-        lines.sort_by_key(|line| (line.of, line.at));
+        lines.retain(|line| line.of != For::Only(own.other()));
+        // A line for only this one wins.
+        lines.sort_by_key(|line| (line.of == For::Both, line.at));
         let (for_all, own): (Vec<&Line>, Vec<&Line>) =
             lines.iter().partition(|line| line.window == Window::Board);
         let for_all = self.without_clashes(Window::Board, &for_all, &line_of);
@@ -175,7 +250,7 @@ impl Found {
             here.retain(|line| line.window == window);
             // A line of its own table comes before one for all.
             here.extend(for_all.iter().filter(|line| window.has(line.action)));
-            here.sort_by_key(|line| (line.of, line.window == Window::Board, line.at));
+            here.sort_by_key(|line| (line.of == For::Both, line.window == Window::Board, line.at));
             self.without_clashes(window, &here, &line_of)
         });
         // Its own tables can say something else in each window that has the action.
@@ -313,6 +388,14 @@ fn without_the_taken(
     (free, said)
 }
 
+pub(in crate::ui_settings) fn says_fixed(keys: Sequence, screen: Screen) -> String {
+    say!(
+        "{key} does something else {place}",
+        key = keys.first,
+        place = screen,
+    )
+}
+
 fn clash(
     window: Window,
     line: &Line,
@@ -320,16 +403,12 @@ fn clash(
     line_of: impl Fn(usize) -> usize,
 ) -> Option<String> {
     line.keys.iter().find_map(|&keys| {
-        let mut screens = window.screens().iter();
-        let first = keys.first;
-        let is_fixed =
-            |screen: &&Screen| line.action.works(**screen) && screen.has_for_itself(first);
-        if let Some(screen) = screens.find(is_fixed) {
-            return Some(say!(
-                "{key} does something else {place}",
-                key = first,
-                place = screen
-            ));
+        let here = KeyName {
+            window,
+            action: line.action,
+        };
+        if let Some(screen) = here.is_fixed(keys) {
+            return Some(says_fixed(keys, screen));
         }
         let mut others = taken.iter();
         let (other, its) =
@@ -370,7 +449,7 @@ pub struct Keys {
 
 impl Default for Keys {
     fn default() -> Self {
-        Found::default().settle(|at| at)
+        Found::default().settle(Interface::Terminal, |at| at)
     }
 }
 
@@ -393,17 +472,22 @@ impl Keys {
         &self.used(self.here, action).0
     }
 
+    #[must_use]
+    pub fn of_name(&self, name: KeyName) -> &[Sequence] {
+        &self.used(name.window, name.action).0
+    }
+
     fn used(&self, window: Window, action: KeyAction) -> &Used {
         &self.on[window as usize][action as usize]
     }
 
-    fn differs(&self, name: KeyName) -> bool {
+    pub(in crate::ui_settings) fn differs(&self, name: KeyName) -> bool {
         let home = name.action.home();
         name.window == home || self.used(name.window, name.action) != self.used(home, name.action)
     }
 
     /// The one of its home comes first.
-    fn names() -> impl Iterator<Item = KeyName> {
+    pub(in crate::ui_settings) fn names() -> impl Iterator<Item = KeyName> {
         KeyAction::ALL.iter().flat_map(|&action| {
             let home = KeyName::from(action);
             let mut windows = action.windows();
@@ -446,6 +530,21 @@ impl Keys {
             .map(|(_, action)| action)
     }
 
+    /// What the app has in this window for a key that no action has and no two keys begin with, and
+    /// what it does.
+    #[must_use]
+    pub fn besides(&self) -> Vec<(Key, &'static str)> {
+        let all = KeyAction::ALL.iter().copied();
+        let all = all.filter(|it| self.here.has(*it) && it.is_for(Interface::App));
+        let used: Vec<Key> = all
+            .flat_map(|it| self.of(it))
+            .map(|keys| keys.first)
+            .collect();
+        let mut besides = besides(self.here);
+        besides.retain(|(key, _)| !used.contains(key));
+        besides
+    }
+
     /// Nothing can, if `first` is not the beginning of two keys there.
     #[must_use]
     pub fn after(&self, screen: Screen, first: Key, searches: bool) -> Vec<(Key, KeyAction)> {
@@ -468,6 +567,17 @@ impl Keys {
             .filter(|&name| keys(self, name) != keys(now, name))
             .map(|name| (name, keys(now, name)))
             .collect()
+    }
+
+    /// What no window but its own says is there once.
+    pub(in crate::ui_settings) fn of_the_file(
+        &self,
+    ) -> impl Iterator<Item = (KeyName, &[Sequence])> {
+        let names = Self::names().filter(|name| self.differs(*name));
+        names.filter_map(|name| {
+            let (keys, source) = self.used(name.window, name.action);
+            matches!(source, Source::File(_)).then_some((name, &keys[..]))
+        })
     }
 
     pub(in crate::ui_settings) fn use_the_file(&self) -> bool {

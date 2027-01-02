@@ -22,7 +22,7 @@ use crate::talk;
 use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 
 use ratatui::layout::Rect;
 

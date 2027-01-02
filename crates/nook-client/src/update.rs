@@ -15,6 +15,7 @@ mod version;
 
 use std::env;
 use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::paths::NookDir;
@@ -26,7 +27,7 @@ use crate::text::{everything, one_line};
 
 pub use dialog::{Choice, Dialog, Next, Part, Progress, Stage, Told, Work};
 pub use fits::ensure_fits;
-pub use program::{Program, Step, output_of, own_program, version_of};
+pub use program::{Program, Step, Target, output_of, own_program, version_of};
 pub use state::{Found, keep_answer, keep_failure, keep_newest, keep_waiting, look};
 pub use version::Version;
 
@@ -74,6 +75,43 @@ pub struct Newer {
     /// What the release says is new, safe to show as plain text with its line breaks. `None` if
     /// nobody could read it.
     pub notes: Option<String>,
+}
+
+/// A line of [`Newer::notes`] without its marks. A link in it stays what somebody wrote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoteLine {
+    Heading(String),
+    Point(String),
+    Plain(String),
+}
+
+/// For [`Newer::notes`].
+#[must_use]
+pub fn note_lines(notes: &str) -> Vec<NoteLine> {
+    let line = |line: &str| {
+        let text = line.trim();
+        let after_marks = text.trim_start_matches('#');
+        let marks = text.len() - after_marks.len();
+        let point = text.strip_prefix("- ").or_else(|| text.strip_prefix("* "));
+        if let Some(point) = point {
+            NoteLine::Point(without_bold(point.trim_start()))
+        } else if (1..=6).contains(&marks) && after_marks.starts_with(' ') {
+            NoteLine::Heading(without_bold(after_marks.trim_start()))
+        } else {
+            NoteLine::Plain(without_bold(line))
+        }
+    };
+    notes.lines().map(line).collect()
+}
+
+/// Leaves what is between two \` as it is: `**` can be a part of a path there.
+fn without_bold(text: &str) -> String {
+    let parts = text.split('`').enumerate();
+    let parts = parts.map(|(at, part)| match at % 2 {
+        0 => part.replace("**", ""),
+        _ => part.to_owned(),
+    });
+    parts.collect::<Vec<_>>().join("`")
 }
 
 /// What a screen shows at once.
@@ -217,6 +255,8 @@ pub struct Worker {
     nook: NookDir,
     program: Program,
     host: Option<String>,
+    /// The `nook.app` whose screen this is.
+    app: Option<PathBuf>,
 }
 
 impl Worker {
@@ -227,6 +267,17 @@ impl Worker {
             nook,
             program,
             host,
+            app: None,
+        }
+    }
+
+    /// For the screen of the `nook.app` at this path, which an update brings to the version of the
+    /// program. The [`Program`] is the one that updates both, with the version of the app.
+    #[must_use]
+    pub fn with_app(self, app: PathBuf) -> Self {
+        Self {
+            app: Some(app),
+            ..self
         }
     }
 
@@ -247,11 +298,19 @@ impl Worker {
             }
             // If that fails, the line is there again, which is all.
             Work::Hide(version) => drop(state::hide(&self.nook, version)),
-            Work::Update => match version_of(&self.program.path) {
-                Ok(version) if self.is_too_old(version) => tell(Told::Older(version)),
-                _ => program::update(&self.program, |step| tell(Told::Step(step))),
-            },
+            Work::Update => self.update(tell),
             Work::TryToOpen => tell(self.try_to_open()),
+        }
+    }
+
+    fn update(&self, mut tell: impl FnMut(Told)) {
+        match (&self.app, version_of(&self.program.path)) {
+            // An app is no reason to stay with an older program.
+            (Some(app), _) => {
+                program::update_with_app(&self.program, app, |step| tell(Told::Step(step)));
+            }
+            (None, Ok(version)) if self.is_too_old(version) => tell(Told::Older(version)),
+            (None, _) => program::update(&self.program, None, |step| tell(Told::Step(step))),
         }
     }
 

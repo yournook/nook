@@ -4,11 +4,12 @@ use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyView, App, AppContext as _, Context, Entity, EntityId, FocusHandle, Focusable, Global,
-    KeyContext, KeyUpEvent, ModifiersChangedEvent, MouseDownEvent, Pixels, Point, Render,
-    ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*,
-    px,
+    AnyView, App, AppContext as _, Context, Div, Entity, EntityId, FocusHandle, Focusable, Global,
+    KeyContext, KeyUpEvent, Keystroke, ModifiersChangedEvent, MouseDownEvent, Pixels, Point,
+    Render, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div,
+    prelude::*, px,
 };
+use nook_app_model::nook_client::ui_settings::{self, KeyAction, Sequence};
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
@@ -19,14 +20,19 @@ use nook_words::say;
 use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
+use crate::open_at::OpenAt;
 use crate::screens::menu::Menu;
+use crate::screens::new_version::NewVersion;
 use crate::screens::task::TaskWindow;
 use crate::screens::{self, decide};
-use crate::ui::field::{Field, FieldEvent};
+use crate::settings::in_use;
+use crate::ui::field::{self, Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::line;
+use crate::ui::words::{line, mono, words};
+use crate::updates::Updates;
 use places::Places;
+use second_key::{FirstKey, Follows};
 use typed::Typed;
 
 /// A key that is held comes again earlier than this. Later, its end was not heard of, as when another
@@ -67,6 +73,13 @@ struct Said {
     _gone: Task<()>,
 }
 
+struct Down {
+    key: Keystroke,
+    at: Instant,
+    /// It came again without the person.
+    is_held: bool,
+}
+
 pub struct Shell {
     focus: FocusHandle,
     /// Where the keys go while the board is in front.
@@ -75,6 +88,8 @@ pub struct Shell {
     /// Not before the projects are known.
     has_arrived: bool,
     chosen: Option<TaskKey>,
+    /// Where the person was before the app started again, until that is there.
+    comes_from: Option<OpenAt>,
     /// Where the chosen task was last, for when it leaves the board.
     place: Option<(Group, usize)>,
     folded: BTreeSet<GroupId>,
@@ -91,10 +106,14 @@ pub struct Shell {
     pub(crate) more: Point<Pixels>,
     layers: Vec<Layer>,
     said: Option<Said>,
-    /// When it came last, as long as it is held.
-    enter: Option<Instant>,
+    /// The last key, as long as it is held.
+    down: Option<Down>,
+    first_key: Option<FirstKey>,
+    /// The last [`Typed::touches`], and what was said, when the person wanted to leave.
+    wants_to_leave: Option<(u64, SharedString)>,
     typed: Typed,
     pub(crate) places: Places,
+    pub(crate) hides_sidebar: bool,
     /// Only while somebody can see the window.
     ticks: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
@@ -269,6 +288,7 @@ impl Shell {
                 FieldEvent::Submitted => shell.go_to_found(window, cx),
             }),
             cx.observe(&nook, |shell, nook, cx| shell.settle(&nook, cx)),
+            cx.observe(&Updates::of(cx), |_, _, cx| cx.notify()),
             cx.observe_window_appearance(window, |_, window, cx| {
                 appearance::follow(window.appearance(), cx);
             }),
@@ -284,8 +304,10 @@ impl Shell {
                 }
             }),
             Self::heed_keys(cx),
+            Self::heed_second_keys(cx),
+            cx.observe_pending_input(window, |_, _, cx| cx.notify()),
             Self::keep_keys_in_front(cx),
-            Self::let_enter_go(cx),
+            Self::let_keys_go(cx),
         ];
         let mut shell = Self {
             keys: focus.clone(),
@@ -293,6 +315,7 @@ impl Shell {
             scope: Scope::All,
             has_arrived: false,
             chosen: None,
+            comes_from: cx.has_global::<OpenAt>().then(|| cx.remove_global()),
             place: None,
             folded: BTreeSet::new(),
             columns: Default::default(),
@@ -304,9 +327,12 @@ impl Shell {
             more: Point::default(),
             layers: Vec::new(),
             said: None,
-            enter: None,
+            down: None,
+            first_key: None,
+            wants_to_leave: None,
             typed: Typed::default(),
             places: Places::new(cx.focus_handle()),
+            hides_sidebar: false,
             ticks: None,
             _subscriptions: subscriptions,
         };
@@ -415,26 +441,30 @@ impl Shell {
     }
 
     /// Enter goes on to the next thing, and at last it decides. Held, it would do all of that with
-    /// nothing read, so it has to be pressed for each.
-    fn let_enter_go(cx: &mut Context<Self>) -> Subscription {
+    /// nothing read, so it has to be pressed for each. So has space in the settings.
+    fn let_keys_go(cx: &mut Context<Self>) -> Subscription {
         let shell = cx.weak_entity();
         cx.intercept_keystrokes(move |event, _, cx| {
-            let modifiers = event.keystroke.modifiers;
-            let is_line = modifiers.shift || modifiers.alt || modifiers.control;
-            let is_enter = event.keystroke.key == "enter" && !is_line;
-            let is_typed = event
-                .context_stack
-                .iter()
-                .any(|it| it.contains(terminal::CONTEXT));
+            let is_in = |name| event.context_stack.iter().any(|it| it.contains(name));
             // That of a key that did not go to what is in front comes once more.
-            let is_in_front = event.context_stack.iter().any(|it| it.contains(FRONT));
-            if !is_enter || is_typed || !is_in_front {
+            if is_in(terminal::CONTEXT) || !is_in(FRONT) {
                 return;
             }
-            let now = cx.background_executor().now();
-            let last = shell.update(cx, |shell, _| shell.enter.replace(now));
-            let is_held = |last| now.saturating_duration_since(last) < COMES_AGAIN;
-            if last.is_ok_and(|last| last.is_some_and(is_held)) {
+            let (key, now) = (event.keystroke.clone(), cx.background_executor().now());
+            let goes_on = match key.key.as_str() {
+                "enter" => !(key.modifiers.shift || key.modifiers.alt || key.modifiers.control),
+                "space" => is_in("Settings") && !is_in(field::CONTEXT),
+                _ => false,
+            };
+            let is_held = shell.update(cx, |shell, _| {
+                let is_held = { shell.down.as_ref() }.is_some_and(|it| {
+                    it.key == key && now.saturating_duration_since(it.at) < COMES_AGAIN
+                });
+                let at = now;
+                shell.down = Some(Down { key, at, is_held });
+                is_held
+            });
+            if goes_on && is_held.unwrap_or(false) {
                 cx.stop_propagation();
             }
         })
@@ -453,6 +483,7 @@ impl Shell {
     /// Keeps the chosen task, or the one that came into its place.
     fn settle(&mut self, nook: &Entity<Nook>, cx: &mut Context<Self>) {
         let snapshot = nook.read(cx).snapshot().clone();
+        self.come_back(&snapshot);
         let is_there = self.is_there(&self.scope, &snapshot);
         if !is_there && let Some(project) = snapshot.projects.first() {
             self.scope = Scope::Project(project.key.project.clone());
@@ -470,6 +501,30 @@ impl Shell {
             self.chosen = next.and_then(|spot| snapshot.key(spot));
         }
         cx.notify();
+    }
+
+    /// To the board where the person was, and as soon as its tasks are there to the chosen one.
+    fn come_back(&mut self, snapshot: &Snapshot) {
+        let Some(from) = self.comes_from.take() else {
+            return;
+        };
+        if snapshot.projects.is_empty() {
+            self.comes_from = Some(from);
+            return;
+        }
+        if !self.has_arrived {
+            let scope = from.scope();
+            if scope == Scope::All || self.is_there(&scope, snapshot) {
+                (self.scope, self.has_arrived) = (scope, true);
+            }
+        }
+        let Some(key) = from.task() else {
+            return;
+        };
+        match snapshot.project(&key.project) {
+            Some(project) if project.tasks().next().is_none() => self.comes_from = Some(from),
+            _ => self.chosen = Some(key.clone()),
+        }
     }
 
     fn is_there(&self, scope: &Scope, snapshot: &Snapshot) -> bool {
@@ -492,6 +547,7 @@ impl Shell {
 
     /// The keys stay where they are.
     fn show_board(&mut self, scope: Scope, cx: &mut Context<Self>) {
+        self.comes_from = None;
         if self.scope != scope {
             self.scope = scope;
             self.chosen = None;
@@ -520,6 +576,7 @@ impl Shell {
     }
 
     pub(crate) fn choose(&mut self, key: TaskKey, cx: &mut Context<Self>) {
+        self.comes_from = None;
         let snapshot = Nook::read(cx).snapshot().clone();
         let place = spot_of(&snapshot, &key).and_then(|spot| self.board(&snapshot).position(spot));
         if let Some((group, at)) = place {
@@ -547,6 +604,45 @@ impl Shell {
             Scope::Group(id) => of_chosen.or_else(|| of_group(id)),
             Scope::All => of_chosen.or_else(|| snapshot.projects.first()),
         }
+    }
+
+    /// Whose lead `i p` is about: that of the board, or that of the chosen task.
+    fn project_to_talk_to<'a>(&self, snapshot: &'a Snapshot) -> Option<&'a ProjectView> {
+        let of_chosen = || snapshot.project(&self.chosen.as_ref()?.project);
+        match &self.scope {
+            Scope::Project(name) => snapshot.project(name),
+            Scope::Group(_) | Scope::All => of_chosen(),
+        }
+    }
+
+    fn talk_to_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let snapshot = Nook::read(cx).snapshot().clone();
+        let of = self.project_to_talk_to(&snapshot);
+        match of.map(|project| LeadOf::Project(project.key.project.clone())) {
+            Some(of) => Self::talk_to_lead(of, &snapshot, window, cx),
+            None => self.say(say!("No project is chosen here.").into(), true, cx),
+        }
+    }
+
+    fn talk_to_group(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let snapshot = Nook::read(cx).snapshot().clone();
+        let project = self.project_to_talk_to(&snapshot);
+        let group = match &self.scope {
+            Scope::Group(id) => Some(id),
+            Scope::Project(_) | Scope::All => project.and_then(|it| it.group.as_ref()),
+        };
+        match group {
+            Some(id) => Self::talk_to_lead(LeadOf::Group(id.clone()), &snapshot, window, cx),
+            None if project.is_some() => {
+                self.say(say!("This project is in no group.").into(), true, cx);
+            }
+            None => self.say(say!("No project is chosen here.").into(), true, cx),
+        }
+    }
+
+    fn talk_to_lead(of: LeadOf, snapshot: &Snapshot, window: &mut Window, cx: &mut App) {
+        let machine = snapshot.machine.clone();
+        screens::talk::open_lead(LeadKey { machine, of }, window, cx);
     }
 
     /// Whose lead can be talked to here.
@@ -597,6 +693,28 @@ impl Shell {
             layer.has_text.as_ref().is_some_and(|it| it(cx))
                 || task.is_ok_and(|task| task.read(cx).is_writing_note(cx))
         })
+    }
+
+    /// Whether the app can start again under the eyes of the person: nothing is open but the dialog
+    /// about that, and they do nothing right now.
+    #[must_use]
+    pub fn is_at_rest(cx: &App) -> bool {
+        if Nook::read(cx).is_sending() {
+            return false;
+        }
+        let Some(shell) = Self::current(cx) else {
+            return true;
+        };
+        let shell = shell.read(cx);
+        let is_clear = match shell.layers.len() {
+            0 => true,
+            1 => shell.front::<NewVersion>().is_some(),
+            _ => false,
+        };
+        is_clear
+            && !shell.is_choosing_place()
+            && shell.searched(cx).is_none()
+            && shell.typed.rests(cx.background_executor().now())
     }
 
     /// Before the window goes away: what the person only read ends, such as a conversation, and what
@@ -695,18 +813,84 @@ impl Shell {
 
     fn choose_found(&mut self, cx: &mut Context<Self>) {
         cx.notify();
+        if let Some(key) = self.found(cx).into_iter().next() {
+            self.choose(key, cx);
+        }
+    }
+
+    /// In the order of the board. None without a search.
+    fn found(&self, cx: &App) -> Vec<TaskKey> {
         let Some(words) = self.searched(cx) else {
-            return;
+            return Vec::new();
         };
-        let snapshot = Nook::read(cx).snapshot().clone();
-        let all = self.board(&snapshot).in_list_order();
-        let found = all.into_iter().find(|spot| {
+        let snapshot = Nook::read(cx).snapshot();
+        let all = self.board(snapshot).in_list_order().into_iter();
+        let found = all.filter(|spot| {
             let task = snapshot.at(*spot);
             task.is_some_and(|(_, task)| task.title().to_lowercase().contains(&words))
         });
-        if let Some(key) = found.and_then(|spot| snapshot.key(spot)) {
+        found.filter_map(|spot| snapshot.key(spot)).collect()
+    }
+
+    /// From the chosen task on, and from the last one to the first.
+    fn next_found(&mut self, by: isize, cx: &mut Context<Self>) {
+        if self.searched(cx).is_none() {
+            // Its key can be that of something else then.
+            return cx.propagate();
+        }
+        let found = self.found(cx);
+        if let Some(key) = next_of(&found, self.chosen.as_ref(), by) {
             self.choose(key, cx);
         }
+    }
+
+    /// The first press only asks, as long as nothing else is pressed.
+    fn leave_nook(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let touches = self.typed.touches();
+        if self.down.as_ref().is_some_and(|it| it.is_held) {
+            // That was nothing else than the press before.
+            if let Some((before, _)) = &mut self.wants_to_leave {
+                *before = touches;
+            }
+            return;
+        }
+        let keys = self.leave_keys(cx);
+        // Two keys can be one after the other.
+        let pressed = { keys.iter() }.map(|it| if it.then.is_some() { 2 } else { 1 });
+        let most = pressed.max().unwrap_or(1);
+        let is_asked = { self.wants_to_leave.as_ref() }.is_some_and(|(before, asks)| {
+            let is_shown = self.said.as_ref().is_some_and(|said| said.text == *asks);
+            is_shown && touches <= before + most
+        });
+        if is_asked {
+            self.wants_to_leave = None;
+            return window.dispatch_action(Box::new(keys::CloseWindow), cx);
+        }
+        let asks = say!(
+            "Press {key} again to leave nook. The tasks keep running.",
+            key = keys.first().map_or_else(String::new, ToString::to_string)
+        );
+        let asks = SharedString::from(asks);
+        self.wants_to_leave = Some((touches, asks.clone()));
+        self.say(asks, false, cx);
+    }
+
+    fn leave_keys(&self, cx: &App) -> Vec<Sequence> {
+        let place = if self.is_choosing_place() {
+            ui_settings::Window::Projects
+        } else {
+            ui_settings::Window::Board
+        };
+        let keys = in_use(cx).keys().on(place);
+        keys.of(KeyAction::Leave).to_vec()
+    }
+
+    pub(crate) fn switch_sidebar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.hides_sidebar = !self.hides_sidebar;
+        if self.hides_sidebar && self.is_choosing_place() {
+            self.go_to(self.scope.clone(), window, cx);
+        }
+        cx.notify();
     }
 
     pub(crate) fn empty_find(&mut self, cx: &mut Context<Self>) {
@@ -759,17 +943,21 @@ pub fn waiting_after(task: &TaskKey, cx: &App) -> Vec<TaskKey> {
 /// From `from` on, or the first one.
 #[must_use]
 pub fn next_waiting(from: Option<&TaskKey>, by: isize, cx: &App) -> Option<TaskKey> {
-    let waiting = Nook::read(cx).snapshot().waiting();
-    let length = isize::try_from(waiting.len())
+    next_of(&Nook::read(cx).snapshot().waiting(), from, by)
+}
+
+/// After the last one comes the first.
+fn next_of(all: &[TaskKey], from: Option<&TaskKey>, by: isize) -> Option<TaskKey> {
+    let length = isize::try_from(all.len())
         .ok()
         .filter(|length| *length > 0)?;
-    let at = from.and_then(|from| waiting.iter().position(|key| key == from));
+    let at = from.and_then(|from| all.iter().position(|key| key == from));
     let next = match at {
         Some(at) => at.cast_signed().saturating_add(by).rem_euclid(length),
         None if by < 0 => length - 1,
         None => 0,
     };
-    waiting.get(next.cast_unsigned()).cloned()
+    all.get(next.cast_unsigned()).cloned()
 }
 
 #[must_use]
@@ -819,18 +1007,69 @@ fn context(name: &'static str, is_in_front: bool) -> KeyContext {
 fn clicks(cx: &Context<Shell>) -> impl IntoElement {
     let shell = cx.weak_entity();
     let listen = move |_, (), window: &mut Window, _: &mut App| {
-        window.on_mouse_event(move |_: &MouseDownEvent, phase, _, cx| {
+        window.on_mouse_event(move |_: &MouseDownEvent, phase, window, cx| {
             if phase.capture() {
-                let _ = shell.update(cx, |shell, _| shell.typed.click());
+                let now = cx.background_executor().now();
+                let _ = shell.update(cx, |shell, _| shell.typed.click(now));
+                second_key::forget(window, cx);
             }
         });
     };
     canvas(|_, _, _| {}, listen).absolute().size_0()
 }
 
+/// At the bottom, after the first of two keys.
+fn what_follows(first: &str, follows: &[Follows], cx: &App) -> Div {
+    let theme = cx.theme();
+    let follows = follows.iter().map(|it| {
+        { div().flex().items_center().gap(px(7.)) }
+            .child(mono(it.key.clone(), 12.5, theme.ink))
+            .child(words(it.does.clone(), 13., theme.muted))
+    });
+    at_the_bottom(
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(px(18.))
+            .gap_y(px(4.))
+            .child(mono(format!("{first} …"), 12.5, theme.blue))
+            .children(follows),
+        cx,
+    )
+}
+
+fn at_the_bottom(content: impl IntoElement, cx: &App) -> Div {
+    let theme = cx.theme();
+    div()
+        .absolute()
+        .bottom(px(22.))
+        .left_0()
+        .right_0()
+        .px(px(40.))
+        .flex()
+        .justify_center()
+        .child(
+            div()
+                .max_w(px(900.))
+                .min_w_0()
+                .px(px(16.))
+                .py(px(9.))
+                .rounded(px(10.))
+                .bg(if theme.is_dark {
+                    theme.chosen
+                } else {
+                    theme.panel
+                })
+                .shadow(crate::ui::sheet::lift(theme.is_dark))
+                .child(content),
+        )
+}
+
 impl Render for Shell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
+        let follows = self.what_follows(window, cx);
         let board = div()
             .key_context(context("Board", self.layers.is_empty()))
             .track_focus(&self.focus)
@@ -840,8 +1079,8 @@ impl Render for Shell {
             .on_action(cx.listener(|it, _: &keys::Right, _, cx| it.step((1, 0), cx)))
             .on_action(cx.listener(|it, _: &keys::Up, _, cx| it.step((0, -1), cx)))
             .on_action(cx.listener(|it, _: &keys::Down, _, cx| it.step((0, 1), cx)))
-            .on_action(cx.listener(|it, _: &keys::PageUp, _, cx| it.step((0, -5), cx)))
-            .on_action(cx.listener(|it, _: &keys::PageDown, _, cx| it.step((0, 5), cx)))
+            .on_action(cx.listener(|it, _: &keys::PageUp, _, cx| it.step((0, -3), cx)))
+            .on_action(cx.listener(|it, _: &keys::PageDown, _, cx| it.step((0, 3), cx)))
             .on_action(cx.listener(|it, _: &keys::First, _, cx| it.step((0, isize::MIN), cx)))
             .on_action(cx.listener(|it, _: &keys::Last, _, cx| it.step((0, isize::MAX), cx)))
             .on_action(cx.listener(|it, _: &keys::NextProject, window, cx| {
@@ -852,6 +1091,18 @@ impl Render for Shell {
             }))
             .on_action(cx.listener(|it, _: &keys::SwitchPlaces, window, cx| {
                 it.switch_places(window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::SwitchSidebar, window, cx| {
+                it.switch_sidebar(window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::Leave, window, cx| it.leave_nook(window, cx)))
+            .on_action(cx.listener(|it, _: &keys::NextFound, _, cx| it.next_found(1, cx)))
+            .on_action(cx.listener(|it, _: &keys::PreviousFound, _, cx| it.next_found(-1, cx)))
+            .on_action(cx.listener(|it, _: &keys::TalkToProject, window, cx| {
+                it.talk_to_project(window, cx);
+            }))
+            .on_action(cx.listener(|it, _: &keys::TalkToGroup, window, cx| {
+                it.talk_to_group(window, cx);
             }))
             .on_action(cx.listener(|it, number: &keys::Number, window, cx| {
                 it.go_to_number(number.0, window, cx);
@@ -880,19 +1131,24 @@ impl Render for Shell {
                     decide::open_on_github(&key, window, cx);
                 }
             }))
-            .child(self.sidebar(window, cx))
+            .children((!self.hides_sidebar).then(|| self.sidebar(window, cx)))
             .child(
-                div().flex_1().min_w_0().p(px(10.)).pl_0().child(
-                    div()
-                        .size_full()
-                        .flex()
-                        .flex_col()
-                        .rounded(px(14.))
-                        .overflow_hidden()
-                        .bg(theme.panel)
-                        .child(self.head(window, cx))
-                        .child(self.columns(window, cx)),
-                ),
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .p(px(10.))
+                    .when(!self.hides_sidebar, Styled::pl_0)
+                    .child(
+                        div()
+                            .size_full()
+                            .flex()
+                            .flex_col()
+                            .rounded(px(14.))
+                            .overflow_hidden()
+                            .bg(theme.panel)
+                            .child(self.head(window, cx))
+                            .child(self.columns(window, cx)),
+                    ),
             );
         div()
             .id("nook")
@@ -924,20 +1180,22 @@ impl Render for Shell {
             }))
             .on_action(|_: &keys::ShowUsage, window, cx| screens::usage::open(window, cx))
             .on_action(|_: &keys::ShowDevices, window, cx| screens::devices::open(window, cx))
+            .on_action(|_: &keys::LookForVersion, window, cx| {
+                screens::new_version::open(window, cx);
+            })
+            .on_action(|_: &keys::ShowSettings, window, cx| screens::settings::open(window, cx))
             .on_action(|_: &keys::ShowHelp, window, cx| screens::help::open(window, cx))
             .on_action(cx.listener(|it, _: &keys::Find, window, cx| it.open_find(window, cx)))
             .on_action(|_: &keys::CloseWindow, window, cx| crate::window::close(window, cx))
             .on_action(|_: &keys::Minimize, window, _| window.minimize_window())
             .on_action(|_: &keys::ToggleFullScreen, window, _| window.toggle_fullscreen())
             .capture_key_up(cx.listener(|shell, event: &KeyUpEvent, _, _| {
-                if event.keystroke.key == "enter" {
-                    shell.enter = None;
-                }
+                shell.down.take_if(|it| it.key.key == event.keystroke.key);
             }))
             // macOS does not say that a key went up while `cmd` was down.
             .on_modifiers_changed(cx.listener(|shell, event: &ModifiersChangedEvent, _, cx| {
                 if !event.modifiers.platform {
-                    shell.enter = None;
+                    shell.down = None;
                 }
                 shell.heed_modifiers(event.modifiers, cx);
             }))
@@ -961,36 +1219,25 @@ impl Render for Shell {
                     })
                     .child(layer.view.clone())
             }))
-            .children(self.said.as_ref().map(|said| {
-                let color = if said.is_bad { theme.red } else { theme.green };
-                div()
-                    .absolute()
-                    .bottom(px(22.))
-                    .left_0()
-                    .right_0()
-                    .px(px(40.))
-                    .flex()
-                    .justify_center()
-                    .child(
-                        div()
-                            .max_w(px(900.))
-                            .min_w_0()
-                            .px(px(16.))
-                            .py(px(9.))
-                            .rounded(px(10.))
-                            .bg(if theme.is_dark {
-                                theme.chosen
-                            } else {
-                                theme.panel
-                            })
-                            .shadow(crate::ui::sheet::lift(theme.is_dark))
-                            .child(line(said.text.clone(), 13., color)),
-                    )
-            }))
+            .children(
+                follows
+                    .as_ref()
+                    .map(|(first, follows)| what_follows(first, follows, cx)),
+            )
+            .children(
+                self.said
+                    .as_ref()
+                    .filter(|_| follows.is_none())
+                    .map(|said| {
+                        let color = if said.is_bad { theme.red } else { theme.green };
+                        at_the_bottom(line(said.text.clone(), 13., color), cx)
+                    }),
+            )
     }
 }
 
 pub(crate) mod places;
+mod second_key;
 mod typed;
 
 #[cfg(test)]

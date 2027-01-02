@@ -29,7 +29,16 @@ fn read_between(
         deleted: Some(1),
     };
     let files = changed.iter().map(change).collect();
-    read(&git, &DiffSummary { base_commit, files }, &commit).unwrap()
+    read(
+        &git,
+        &DiffSummary {
+            base_commit,
+            files,
+            skips_ci: Some(false),
+        },
+        &commit,
+    )
+    .unwrap()
 }
 
 fn lines(files: &[TestFile]) -> Vec<String> {

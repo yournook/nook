@@ -11,7 +11,7 @@ use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::Change;
 use crate::project_group::{Digits, Entry};
 use crate::terminal::Keyboard;
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

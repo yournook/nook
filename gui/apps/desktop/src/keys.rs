@@ -1,10 +1,23 @@
-//! The keys, which are those of the terminal UI, and the menu of the system.
+//! The keys, which are those of the terminal UI as far as both have the same, and the menu of the
+//! system.
 
-use gpui::{Action, App, KeyBinding, Menu, MenuItem, OsAction, actions};
+use std::rc::Rc;
+
+use gpui::{
+    Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, OsAction, actions,
+};
 use nook_app_model::action::Do;
+use nook_app_model::nook_client::ui_settings::{self, KeyAction, Window};
 use nook_words::say;
 
 use crate::ui::{field, lines, terminal};
+use in_app::context;
+pub use in_app::{does, window_of};
+pub use names::key_of;
+use names::of_gpui;
+
+mod in_app;
+mod names;
 
 actions!(
     nook,
@@ -23,21 +36,32 @@ actions!(
         NextProject,
         PreviousProject,
         SwitchPlaces,
+        SwitchSidebar,
+        Leave,
+        AddProject,
+        StopProject,
+        Fold,
         GoToBoard,
         NextReason,
         PreviousReason,
         NewTask,
         Find,
         GoToFound,
+        NextFound,
+        PreviousFound,
         ShowUsage,
         ShowClosed,
         ShowIssues,
         ShowDevices,
         ShowLead,
+        TalkToProject,
+        TalkToGroup,
+        ShowSettings,
         ReadIssue,
         OpenOnGitHub,
         ChangeView,
         ShowMenu,
+        LookForVersion,
         ShowHelp,
         Close,
         Confirm,
@@ -52,7 +76,10 @@ actions!(
         ChangeSides,
         Decided,
         Finish,
-        Clear
+        Clear,
+        ForOneOrBoth,
+        OneMoreKey,
+        ToDefault
     ]
 );
 
@@ -70,81 +97,132 @@ pub struct Number(pub char);
 pub struct Keys {
     pub about: &'static str,
     /// The keys, and what they do.
-    pub rows: Vec<(&'static str, &'static str)>,
+    pub rows: Vec<(String, &'static str)>,
 }
 
+/// With the keys in use. What has none is left out.
 #[must_use]
-pub fn help() -> [Keys; 5] {
-    [
+pub fn help(keys: &ui_settings::Keys) -> [Keys; 5] {
+    use KeyAction as Key;
+    let of = |window: Window, actions: &[KeyAction], does: &'static str| {
+        let keys = keys.on(window);
+        let first = actions.iter().filter_map(|it| keys.of(*it).first());
+        let first: Vec<_> = first.map(ToString::to_string).collect();
+        (first.join(", "), does)
+    };
+    let board = |actions: &[KeyAction], does| of(Window::Board, actions, does);
+    let task = |actions: &[KeyAction], does| of(Window::Details, actions, does);
+    let places = |actions: &[KeyAction], does| of(Window::Projects, actions, does);
+    let always = |keys: &str, does: &'static str| (keys.to_owned(), does);
+    let besides = keys.on(Window::Details).besides();
+    // As long as the person gives the key to nothing else.
+    let beside = |keys: &'static str, does: &'static str| {
+        let mut besides = besides.iter();
+        let is_there = besides.any(|(key, _)| key.to_string() == keys);
+        (
+            if is_there {
+                keys.to_owned()
+            } else {
+                String::new()
+            },
+            does,
+        )
+    };
+    let all = [
         Keys {
             about: say!("Go around"),
             rows: vec![
-                (say!("h j k l, arrows"), say!("Move between tasks")),
-                ("g, G", say!("First and last task of a column")),
-                ("enter", say!("Open the task")),
-                (
-                    "tab, shift+tab",
+                board(
+                    &[Key::Left, Key::Down, Key::Up, Key::Right],
+                    say!("Move between tasks"),
+                ),
+                board(
+                    &[Key::First, Key::Last],
+                    say!("First and last task of a column"),
+                ),
+                board(&[Key::Open], say!("Open the task")),
+                board(
+                    &[Key::NextNeeding, Key::PreviousNeeding],
                     say!("Next and previous task that needs you"),
                 ),
-                ("ctrl+f, /", say!("Find a task by its title")),
-                ("esc, q", say!("Close what is in front")),
+                board(&[Key::Find], say!("Find a task by its title")),
+                board(
+                    &[Key::NextMatch, Key::PreviousMatch],
+                    say!("Next and previous one that was found"),
+                ),
+                always("esc", say!("Close what is in front")),
             ],
         },
         Keys {
             about: say!("Go to a project"),
             rows: vec![
-                (
+                always(
                     say!("cmd+1 to cmd+9"),
                     say!("The one with this number, also with ctrl"),
                 ),
-                ("cmd+0", say!("Needs you")),
-                (say!("hold cmd or ctrl"), say!("Show the numbers")),
-                ("ctrl+j, ctrl+k", say!("Next and previous project")),
-                ("ctrl+p", say!("Choose in the sidebar, or go back")),
-                (say!("j k, 1 to 9"), say!("Choose one there")),
-                ("enter, l", say!("Go from there to its board")),
-                ("esc, h", say!("Go back to the one from before")),
+                always("cmd+0", say!("Needs you")),
+                always(say!("hold cmd or ctrl"), say!("Show the numbers")),
+                board(
+                    &[Key::NextProject, Key::PreviousProject],
+                    say!("Next and previous project"),
+                ),
+                board(&[Key::Projects], say!("Choose in the sidebar, or go back")),
+                places(&[Key::Down, Key::Up], say!("Choose one there")),
+                places(&[Key::Open], say!("Go from there to its board")),
+                places(&[Key::Left], say!("Go back to the one from before")),
+                board(&[Key::SwitchList], say!("Hide or show the sidebar")),
             ],
         },
         Keys {
             about: say!("Decide about a task"),
             rows: vec![
-                ("a", say!("Approve")),
-                ("r", say!("Reject")),
-                ("f", say!("Fix")),
-                ("t", say!("Resume")),
-                ("T", say!("Retry")),
-                ("c", say!("Check again")),
-                ("s", say!("Stop")),
-                ("D", say!("Drop")),
-                ("i, i p", say!("Talk to the agent, or to the lead")),
-                ("p", say!("Pull request")),
-                ("m", say!("Merge")),
-                ("C", say!("Change")),
+                board(&[Key::Approve], say!("Approve")),
+                board(&[Key::Reject], say!("Reject")),
+                board(&[Key::Fix], say!("Fix")),
+                board(&[Key::Resume], say!("Resume")),
+                board(&[Key::Retry], say!("Retry")),
+                board(&[Key::Recheck], say!("Check again")),
+                board(&[Key::Stop], say!("Stop")),
+                board(&[Key::Drop], say!("Drop")),
+                board(
+                    &[Key::TalkToTask, Key::TalkToProject],
+                    say!("Talk to the agent, or to the lead"),
+                ),
+                board(&[Key::PullRequest], say!("Pull request")),
+                board(&[Key::Merge], say!("Merge")),
+                board(&[Key::Change], say!("Change")),
             ],
         },
         Keys {
             about: say!("In a task"),
             rows: vec![
-                ("n, N", say!("Next and previous reason")),
-                ("w", say!("Review or all details")),
-                ("W", say!("Lines or side by side")),
-                ("o", say!("Read the issue")),
-                ("O", say!("Open on GitHub")),
+                task(
+                    &[Key::NextMatch, Key::PreviousMatch],
+                    say!("Next and previous reason"),
+                ),
+                beside("w", say!("Review or all details")),
+                beside("W", say!("Lines or side by side")),
+                task(&[Key::Asked], say!("Read the issue")),
+                task(&[Key::Page], say!("Open on GitHub")),
             ],
         },
         Keys {
             about: say!("Open"),
             rows: vec![
-                ("n", say!("New task")),
-                ("S", say!("Issues")),
-                ("v", say!("Closed tasks")),
-                ("u", say!("Usage")),
-                ("space", say!("Menu")),
-                ("?", say!("This help")),
+                board(&[Key::New], say!("New task")),
+                board(&[Key::ReadIssues], say!("Issues")),
+                board(&[Key::Closed], say!("Closed tasks")),
+                board(&[Key::Usage], say!("Usage")),
+                board(&[Key::Settings], say!("Settings", as "of nook")),
+                board(&[Key::Menu], say!("Menu")),
+                board(&[Key::Help], say!("This help")),
             ],
         },
-    ]
+    ];
+    all.map(|mut part| {
+        part.rows.retain(|(keys, _)| !keys.is_empty());
+        part
+    })
 }
 
 /// Alone, they are for the sidebar.
@@ -161,144 +239,133 @@ const DIGITS: [(char, [&str; 3]); 10] = [
     ('9', ["9", "cmd-9", "ctrl-9"]),
 ];
 
-/// Letters are for the board and for a task, and never for what is being written.
-pub fn bind(cx: &mut App) {
-    const BOARD: Option<&str> = Some("Board && !Field && !Places");
-    /// Also while the keys choose a place, because these are not about a task.
-    const PLACE: Option<&str> = Some("Board && !Field");
-    const PLACES: Option<&str> = Some("Places");
-    const TASK: Option<&str> = Some("Task && !Field");
-    const BOTH: Option<&str> = Some("(Board || Task) && !Field && !Places");
+/// What the sidebar has too while it has the keys, because it is beside the board.
+const ALSO_IN_PLACES: [KeyAction; 4] = [
+    KeyAction::Find,
+    KeyAction::Closed,
+    KeyAction::ReadIssues,
+    KeyAction::WaitingIssues,
+];
+
+/// What is in front closes with a key of its own only in these.
+const DIALOG: &str = "Layer && !Terminal && !Field && !Task && !Closed && !Talk && !Lead";
+
+/// In the place of those from before. Of two that count in the same place, the later one goes first.
+pub fn bind(keys: &ui_settings::Keys, cx: &mut App) {
+    cx.clear_key_bindings();
+    let mut all: Vec<KeyBinding> = Vec::new();
+    let mut add = |keys: &str, does: Box<dyn Action>, place: &str| {
+        let place = KeyBindingContextPredicate::parse(place).ok().map(Rc::new);
+        // The settings have read each name, and a test binds every one of them.
+        all.extend(KeyBinding::load(keys, does, place, false, None, cx));
+    };
+    for window in Window::ALL {
+        for (key, _) in keys.on(window).besides() {
+            if let Some(does) = in_app::does_besides(key) {
+                let place = format!("{} && !Field && !Terminal", context(window));
+                add(&of_gpui(key.into()), does, &place);
+            }
+        }
+    }
+    for action in ALSO_IN_PLACES {
+        for keys in keys.on(Window::Board).of(action) {
+            if let Some(does) = does(action, Window::Board) {
+                add(&of_gpui(*keys), does, context(Window::Projects));
+            }
+        }
+    }
+    for window in Window::ALL {
+        let keys = keys.on(window);
+        // If two have the same key, the first one in the table counts.
+        for &action in KeyAction::ALL.iter().rev() {
+            for keys in keys.of(action) {
+                if let Some(does) = does(action, window) {
+                    add(&of_gpui(*keys), does, context(window));
+                }
+            }
+        }
+    }
+    cx.bind_keys(all);
+    cx.bind_keys(fixed());
+    cx.bind_keys(field::bindings());
+    // After those of every field, so that they go before them.
+    cx.bind_keys([KeyBinding::new("down", GoToFound, Some("Find > Field"))]);
+    let on_board = keys.on(Window::Board);
+    let to_places = { on_board.of(KeyAction::Projects).iter() }
+        // The others write something.
+        .filter(|keys| keys.then.is_none() && (keys.first.ctrl || keys.first.cmd));
+    let to_places = to_places.filter_map(|keys| {
+        let place = KeyBindingContextPredicate::parse("Find > Field").ok()?;
+        let (does, place) = (Box::new(SwitchPlaces), Some(Rc::new(place)));
+        KeyBinding::load(&of_gpui(*keys), does, place, false, None, cx).ok()
+    });
+    cx.bind_keys(to_places.collect::<Vec<_>>());
+    cx.bind_keys(lines::bindings());
+    cx.bind_keys(terminal::bindings());
+}
+
+/// Nobody can change these.
+fn fixed() -> Vec<KeyBinding> {
     const LIST: Option<&str> = Some("List && !Field");
-    cx.bind_keys([
-        KeyBinding::new("h", Left, BOARD),
-        KeyBinding::new("left", Left, BOARD),
-        KeyBinding::new("j", Down, BOTH),
-        KeyBinding::new("down", Down, BOTH),
-        KeyBinding::new("k", Up, BOTH),
-        KeyBinding::new("up", Up, BOTH),
-        KeyBinding::new("l", Right, BOARD),
-        KeyBinding::new("right", Right, BOARD),
-        KeyBinding::new("g", First, BOTH),
-        KeyBinding::new("home", First, BOTH),
-        KeyBinding::new("shift-g", Last, BOTH),
-        KeyBinding::new("end", Last, BOTH),
-        KeyBinding::new("ctrl-d", PageDown, BOTH),
-        KeyBinding::new("ctrl-u", PageUp, BOTH),
-        KeyBinding::new("pagedown", PageDown, BOTH),
-        KeyBinding::new("pageup", PageUp, BOTH),
-        KeyBinding::new("enter", OpenTask, BOARD),
-        KeyBinding::new("tab", NextWaiting, BOTH),
-        KeyBinding::new("shift-tab", PreviousWaiting, BOTH),
-        KeyBinding::new("ctrl-j", NextProject, PLACE),
-        KeyBinding::new("ctrl-down", NextProject, PLACE),
-        KeyBinding::new("ctrl-k", PreviousProject, PLACE),
-        KeyBinding::new("ctrl-up", PreviousProject, PLACE),
-        KeyBinding::new("n", NewTask, BOARD),
-        KeyBinding::new("/", Find, PLACE),
-        KeyBinding::new("u", ShowUsage, PLACE),
-        KeyBinding::new("v", ShowClosed, PLACE),
-        KeyBinding::new("shift-s", ShowIssues, PLACE),
-        KeyBinding::new("space", ShowMenu, BOARD),
-        KeyBinding::new("?", ShowHelp, Some("(Board || Task) && !Field")),
-        KeyBinding::new("shift-/", ShowHelp, Some("(Board || Task) && !Field")),
-        KeyBinding::new("o", ReadIssue, BOTH),
-        KeyBinding::new("shift-o", OpenOnGitHub, BOTH),
-        KeyBinding::new("n", NextReason, TASK),
-        KeyBinding::new("shift-n", PreviousReason, TASK),
-        KeyBinding::new("w", ChangeView, TASK),
-        KeyBinding::new("shift-w", ChangeSides, TASK),
-        KeyBinding::new("enter", Confirm, TASK),
-        KeyBinding::new("a", Act(Do::Approve), BOTH),
-        KeyBinding::new("r", Act(Do::Reject), BOTH),
-        KeyBinding::new("f", Act(Do::Fix), BOTH),
-        KeyBinding::new("t", Act(Do::Resume), BOTH),
-        KeyBinding::new("shift-t", Act(Do::Retry), BOTH),
-        KeyBinding::new("c", Act(Do::Recheck), BOTH),
-        KeyBinding::new("s", Act(Do::Stop), BOTH),
-        KeyBinding::new("shift-d", Act(Do::Drop), BOTH),
-        KeyBinding::new("i", Act(Do::Talk), BOTH),
-        KeyBinding::new("i t", Act(Do::Talk), BOARD),
-        KeyBinding::new("i p", ShowLead, BOARD),
-        KeyBinding::new("shift-e", Act(Do::EditPrompt), BOTH),
-        KeyBinding::new("shift-u", Act(Do::Update), BOTH),
-        KeyBinding::new("shift-x", Act(Do::ClosePullRequest), BOTH),
-        KeyBinding::new("p", Act(Do::OpenPullRequest), BOTH),
-        KeyBinding::new("m", Act(Do::Merge), BOTH),
-        KeyBinding::new("shift-c", Act(Do::Change), BOTH),
-    ]);
-    cx.bind_keys([
+    let mut all = vec![
         KeyBinding::new("j", Down, LIST),
         KeyBinding::new("down", Down, LIST),
         KeyBinding::new("k", Up, LIST),
         KeyBinding::new("up", Up, LIST),
         KeyBinding::new("g", First, LIST),
+        KeyBinding::new("home", First, LIST),
         KeyBinding::new("shift-g", Last, LIST),
+        KeyBinding::new("end", Last, LIST),
         KeyBinding::new("enter", Confirm, LIST),
         KeyBinding::new("escape", Close, Some("Layer && !Terminal")),
         // Empties the search first.
         KeyBinding::new("escape", Close, Some("Board")),
-        KeyBinding::new("q", Close, Some("Layer && !Terminal && !Field")),
+        KeyBinding::new("q", Close, Some(DIALOG)),
         KeyBinding::new("cmd-enter", Confirm, Some("Layer && !Terminal")),
         KeyBinding::new("enter", Confirm, Some("Dialog && !Field")),
         KeyBinding::new("tab", NextPart, Some("Dialog")),
         KeyBinding::new("shift-tab", PreviousPart, Some("Dialog")),
         KeyBinding::new("right", NextPart, Some("Dialog && !Field")),
         KeyBinding::new("left", PreviousPart, Some("Dialog && !Field")),
-        KeyBinding::new("enter", Confirm, Some("Talk && !Terminal")),
-        KeyBinding::new("i", Confirm, Some("Talk && !Terminal")),
-        KeyBinding::new("a", Decided, Some("Talk && !Terminal")),
-        KeyBinding::new("f", Finish, Some("Talk && !Terminal")),
-        KeyBinding::new("c", Clear, Some("Talk && !Terminal")),
-        KeyBinding::new("pageup", PageUp, Some("Talk && !Terminal")),
-        KeyBinding::new("pagedown", PageDown, Some("Talk && !Terminal")),
         KeyBinding::new("cmd-n", NewTask, None),
         KeyBinding::new("cmd-f", Find, Some("Board")),
-        KeyBinding::new("ctrl-f", Find, PLACE),
+        KeyBinding::new("cmd-f", Find, Some("Settings")),
+        KeyBinding::new("ctrl-f", Find, Some("Settings && !Field")),
+        KeyBinding::new("/", Find, Some("Settings && !Field")),
+        KeyBinding::new("pagedown", PageDown, Some("Settings && !Field")),
+        KeyBinding::new("pageup", PageUp, Some("Settings && !Field")),
+        KeyBinding::new("ctrl-d", PageDown, Some("Settings && !Field")),
+        KeyBinding::new("ctrl-u", PageUp, Some("Settings && !Field")),
+        KeyBinding::new("l", NextPart, Some("Settings && !Field")),
+        KeyBinding::new("h", PreviousPart, Some("Settings && !Field")),
+        KeyBinding::new("space", Confirm, Some("Settings && !Field")),
+        KeyBinding::new("o", ForOneOrBoth, Some("Settings && !Field")),
+        KeyBinding::new("+", OneMoreKey, Some("Settings && !Field")),
+        KeyBinding::new("d", ToDefault, Some("Settings && !Field")),
+        KeyBinding::new("cmd-,", ShowSettings, None),
         KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", Minimize, None),
         KeyBinding::new("cmd-h", Hide, None),
         KeyBinding::new("alt-cmd-h", HideOthers, None),
         KeyBinding::new("ctrl-cmd-f", ToggleFullScreen, None),
         KeyBinding::new("cmd-q", Quit, None),
-    ]);
-    cx.bind_keys([
-        KeyBinding::new("j", NextProject, PLACES),
-        KeyBinding::new("down", NextProject, PLACES),
-        KeyBinding::new("k", PreviousProject, PLACES),
-        KeyBinding::new("up", PreviousProject, PLACES),
-        KeyBinding::new("g", First, PLACES),
-        KeyBinding::new("home", First, PLACES),
-        KeyBinding::new("shift-g", Last, PLACES),
-        KeyBinding::new("end", Last, PLACES),
-        KeyBinding::new("enter", GoToBoard, PLACES),
-        KeyBinding::new("l", GoToBoard, PLACES),
-        KeyBinding::new("right", GoToBoard, PLACES),
-        KeyBinding::new("h", Close, PLACES),
-        KeyBinding::new("left", Close, PLACES),
-        KeyBinding::new("ctrl-p", SwitchPlaces, Some("Board")),
-    ]);
+    ];
     for (digit, [alone, cmd, ctrl]) in DIGITS {
-        cx.bind_keys([
-            KeyBinding::new(alone, Number(digit), PLACES),
+        all.extend([
+            KeyBinding::new(alone, Number(digit), Some("Places")),
             KeyBinding::new(cmd, Number(digit), Some("Board")),
             KeyBinding::new(ctrl, Number(digit), Some("Board")),
         ]);
     }
-    cx.bind_keys(field::bindings());
-    // After those of every field, so that they go before them.
-    cx.bind_keys([
-        KeyBinding::new("down", GoToFound, Some("Find > Field")),
-        KeyBinding::new("ctrl-p", SwitchPlaces, Some("Find > Field")),
-    ]);
-    cx.bind_keys(lines::bindings());
-    cx.bind_keys(terminal::bindings());
+    all
 }
 
 /// In the language of now.
 pub fn set_menus(cx: &App) {
     cx.set_menus([
         Menu::new("nook").items([
+            MenuItem::action(say!("Settings…"), ShowSettings),
+            MenuItem::separator(),
             MenuItem::action(say!("Devices"), ShowDevices),
             MenuItem::action(say!("Usage"), ShowUsage),
             MenuItem::separator(),
@@ -334,3 +401,6 @@ pub fn set_menus(cx: &App) {
     ]);
     cx.set_dock_menu(vec![MenuItem::action(say!("New Task"), NewTask)]);
 }
+
+#[cfg(test)]
+mod tests;

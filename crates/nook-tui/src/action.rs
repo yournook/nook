@@ -8,7 +8,7 @@ use crate::card::has_other_commits;
 use crate::parts::Button;
 use crate::prompt_form;
 use crate::theme::Hue;
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 use nook_protocol::task::{TaskId, TaskState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

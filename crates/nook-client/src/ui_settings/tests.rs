@@ -1,5 +1,4 @@
 use std::fs;
-use std::os::unix::fs::symlink;
 
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
@@ -7,14 +6,14 @@ use nook_words::Language;
 
 use super::Setting::{Copy, Desktop, Hints, Motion, Sound};
 use super::Value::On;
-use super::{InUse, Look, Said, Setting, Source, Value, check, look, system_says};
+use super::{Appearance, InUse, Interface, Look, Said, Setting, Source, Value, check, look};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
 }
 
 fn begin(file: &str) -> InUse {
-    InUse::begin(&text(file)).0
+    InUse::begin(&text(file), Interface::Terminal).0
 }
 
 fn off(settings: &InUse) -> Vec<Setting> {
@@ -53,22 +52,6 @@ fn each_setting_is_on_until_its_own_line_turns_it_off() {
     }
 }
 
-#[test]
-fn the_first_variable_that_says_something_is_the_language_of_the_system() {
-    let says = |all: &[(&str, &str)]| {
-        system_says(|name| {
-            let found = all.iter().find(|(it, _)| *it == name);
-            found.map(|(_, said)| (*said).to_owned())
-        })
-    };
-    let lang = ("LANG", "de_DE.UTF-8");
-    assert_eq!(says(&[]), None);
-    assert_eq!(says(&[("LC_ALL", ""), lang]).unwrap(), lang.1);
-    let messages = ("LC_MESSAGES", "ja_JP.UTF-8");
-    assert_eq!(says(&[lang, messages]).unwrap(), messages.1);
-    assert_eq!(says(&[lang, messages, ("LC_ALL", "C")]).unwrap(), "C");
-}
-
 /// `docs/terminal-ui/settings.md#the-language`
 #[test]
 fn the_language_is_one_that_nook_has_or_that_of_the_system() {
@@ -82,7 +65,7 @@ fn the_language_is_one_that_nook_has_or_that_of_the_system() {
     for language in Language::ALL {
         let file = line(&format!("{:?}", language.tag()));
         assert_eq!(chosen(&file), Value::Language(Some(language)));
-        assert_eq!(begin(&file).language(), language);
+        assert_eq!(begin(&file).language(), Some(language));
         assert_eq!(problems(&file), [""; 0]);
     }
     for (value, why) in [
@@ -104,9 +87,16 @@ fn the_language_is_one_that_nook_has_or_that_of_the_system() {
 }
 
 #[test]
-fn a_value_comes_from_the_file_then_from_the_default() {
+fn the_appearance_is_that_of_the_system_or_the_one_in_the_file() {
+    let of = |text: &str| begin(text).appearance();
+    assert_eq!(of(""), Appearance::System);
+    assert_eq!(of("[screen]\nappearance = \"dark\"\n"), Appearance::Dark);
+}
+
+#[test]
+fn a_value_comes_of_the_file_then_from_the_default() {
     let file = text("[notify]\nsound = true\n\n[screen]\nhints = false\n");
-    let (settings, wrong) = InUse::begin(&file);
+    let (settings, wrong) = InUse::begin(&file, Interface::Terminal);
     assert_eq!(wrong, [""; 0]);
     assert_eq!(
         sources(&settings),
@@ -117,9 +107,12 @@ fn a_value_comes_from_the_file_then_from_the_default() {
             "screen.motion = true: the default",
             "screen.hints = false: ~/.nook/ui.toml, line 5",
             "screen.language = \"system\": the default",
+            "screen.appearance = \"system\": the default",
+            "menu_bar.keep = true: the default",
         ]
     );
-    assert_eq!(InUse::begin(&Look::Missing), (InUse::default(), Vec::new()));
+    let begun = InUse::begin(&Look::Missing, Interface::Terminal);
+    assert_eq!(begun, (InUse::new(Interface::Terminal), Vec::new()));
 }
 
 #[test]
@@ -138,15 +131,15 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
         "~/.nook/ui.toml, line 4: notify.sound: expected a boolean, found integer",
         "~/.nook/ui.toml, line 5: notify.volume: unknown name, expected one of: desktop, sound",
         "~/.nook/ui.toml, line 7: tui.notfy: unknown name, expected one of: notify, clipboard, \
-         screen, keys",
+         screen, menu_bar, keys",
         "~/.nook/ui.toml, line 10: gui.keys.new: unknown name, expected one of: board, details, \
          closed, talk, lead, projects",
         "~/.nook/ui.toml, line 11: colors: unknown name, expected one of: notify, clipboard, \
-         screen, keys, tui, gui",
+         screen, menu_bar, keys, tui, gui",
         "~/.nook/ui.toml, line 12: clipboard: expected a table, found array",
     ];
     assert_eq!(problems(file), expected);
-    let (settings, wrong) = InUse::begin(&text(file));
+    let (settings, wrong) = InUse::begin(&text(file), Interface::Terminal);
     assert_eq!(wrong, expected);
     assert_eq!(off(&settings), [Desktop, Hints]);
 }
@@ -154,7 +147,7 @@ fn a_line_that_is_wrong_is_named_and_left_out_and_the_others_count() {
 #[test]
 fn a_file_that_is_no_toml_names_the_line_and_leaves_what_there_is_without_it() {
     let file = "[notify]\nsound = false\ndesktop = = false\n";
-    let (settings, wrong) = InUse::begin(&text(file));
+    let (settings, wrong) = InUse::begin(&text(file), Interface::Terminal);
     assert_eq!(off(&settings), []);
     assert_eq!(wrong, problems(file));
     assert_eq!(wrong.len(), 1);
@@ -283,7 +276,7 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
 
 /// `docs/terminal-ui/settings.md#for-only-one-of-the-two`
 #[test]
-fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() {
+fn a_value_for_only_one_wins_there_and_the_other_one_only_checks_it() {
     let common = "[notify]\nsound = false\ndesktop = false\n[screen]\nhints = true\n";
     let own = "[tui.notify]\nsound = true\n[tui.screen]\nhints = false\n[tui.clipboard]\n\
                copy = false\n";
@@ -292,6 +285,8 @@ fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() 
     for file in [[common, own, gui].concat(), [gui, own, common].concat()] {
         assert_eq!(problems(&file), [""; 0]);
         assert_eq!(off(&begin(&file)), [Desktop, Copy, Hints], "{file}");
+        let (app, _) = InUse::begin(&text(&file), Interface::App);
+        assert_eq!(off(&app), [Desktop, Motion], "{file}");
     }
     let sources = sources(&begin(&[common, own].concat()));
     let line = |setting, line| format!("{setting}: ~/.nook/ui.toml, line {line}");
@@ -311,10 +306,10 @@ fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() 
              sound",
             "~/.nook/ui.toml, line 5: tui.screen: expected a table, found integer",
             "~/.nook/ui.toml, line 7: gui.screen.hint: unknown name, expected one of: motion, \
-             hints, language",
+             hints, language, appearance",
             "~/.nook/ui.toml, line 8: gui.screen.motion: expected a boolean, found string",
             "~/.nook/ui.toml, line 9: gui.colors: unknown name, expected one of: notify, \
-             clipboard, screen, keys",
+             clipboard, screen, menu_bar, keys",
         ]
     );
 }
@@ -396,31 +391,4 @@ fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
         });
         assert!(first.and_then(next).is_right_again);
     }
-}
-
-#[test]
-fn a_look_tells_a_missing_file_from_one_that_cannot_be_read() {
-    let home = TempHome::new();
-    let nook = NookDir::new(home.path());
-    assert_eq!(look(&nook), Look::Missing);
-    fs::write(nook.ui_file(), "[notify]\n").unwrap();
-    assert_eq!(look(&nook), text("[notify]\n"));
-
-    fs::write(nook.ui_file(), b"[notify]\n# caf\xe9\n").unwrap();
-    let Look::Unreadable(problem) = look(&nook) else {
-        panic!("it is not UTF-8");
-    };
-    let expected = "~/.nook/ui.toml, line 2: the text is not valid UTF-8";
-    assert_eq!(problem.to_string(), expected);
-
-    fs::remove_file(nook.ui_file()).unwrap();
-    symlink("nowhere", nook.ui_file()).unwrap();
-    let Look::Unreadable(problem) = look(&nook) else {
-        panic!("the link leads nowhere");
-    };
-    let problem = problem.to_string();
-    assert!(
-        problem.starts_with("~/.nook/ui.toml cannot be read: "),
-        "{problem}"
-    );
 }

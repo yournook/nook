@@ -20,6 +20,11 @@ pub struct ConfigRecorded {
     pub forbid: Rules,
     pub risk: Vec<RiskRule>,
     pub auto_pull_request: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_merge: bool,
+    /// The one that the run was made for. An older nook did not record it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_branch: Option<String>,
     /// The rule that was recorded first counts for every run of the task.
     #[serde(default, skip_serializing_if = "RetryRule::is_off")]
     pub retry: RetryRule,
@@ -42,6 +47,8 @@ impl From<&LoadedConfig> for ConfigRecorded {
             forbid: config.forbid.clone(),
             risk: config.risk.clone(),
             auto_pull_request: config.auto_pull_request,
+            auto_merge: config.auto_merge,
+            base_branch: Some(loaded.base_branch().to_owned()),
             retry: config.retry.clone(),
             worktree: config.worktree.clone(),
             env: config.env.keys().cloned().collect(),
@@ -107,6 +114,8 @@ pub mod samples {
                 file: ConfigFile::Home,
             }],
             auto_pull_request: true,
+            auto_merge: true,
+            base_branch: Some("main".to_owned()),
             retry: RetryRule {
                 max: 2,
                 wait: Duration::from_mins(1),

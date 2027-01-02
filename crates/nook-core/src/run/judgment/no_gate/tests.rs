@@ -12,6 +12,7 @@ fn only_a_task_without_a_gate_was_not_checked() {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     facts(&changes, |facts| {
         let found: Vec<_> = detect(facts).iter().map(|signal| signal.kind).collect();

@@ -9,9 +9,9 @@ use crate::system::supervisor::Role;
 const TASK: (i32, Role) = (10, Role::Task);
 const LEAD: (i32, Role) = (60, Role::Lead { asks: true });
 
-/// Everything but `agents` leads a group and a session of its own, except 30, whose parent has
+/// Returns whether a person asks. Everything but `agents` leads a group and a session of its own, except 30, whose parent has
 /// ended and which is in the group of the agent of the task, and 31, which is in its session.
-fn ask(peer: Option<i32>, allowed: &Allowed, agents: &[(i32, Role)]) -> Result<(), String> {
+fn ask(peer: Option<i32>, allowed: &Allowed, agents: &[(i32, Role)]) -> Result<bool, String> {
     let parents = HashMap::from([
         (1, 0),
         (5, 1),
@@ -51,7 +51,7 @@ fn what_an_agent_started_is_refused_and_everything_else_is_not() {
     }
     // 5 is the daemon, which started the agent.
     for id in [1, 5, 20, 21, 40, 50] {
-        assert_eq!(ask(Some(id), &Allowed::ToLeads, &[TASK]), Ok(()), "{id}");
+        assert_eq!(ask(Some(id), &Allowed::ToLeads, &[TASK]), Ok(true), "{id}");
     }
 }
 
@@ -62,9 +62,9 @@ fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
     let does_not_ask = (60, Role::Lead { asks: false });
     for id in [60, 61, 62] {
         for lead in [LEAD, does_not_ask] {
-            assert_eq!(ask(Some(id), &Allowed::ToLeads, &[TASK, lead]), Ok(()));
+            assert_eq!(ask(Some(id), &Allowed::ToLeads, &[TASK, lead]), Ok(false));
         }
-        assert_eq!(ask(Some(id), &decides, &[TASK, LEAD]), Ok(()));
+        assert_eq!(ask(Some(id), &decides, &[TASK, LEAD]), Ok(false));
         let refused = ask(Some(id), &decides, &[TASK, does_not_ask]).unwrap_err();
         assert!(
             refused.contains("they can run `nook task merge 7 --pr 9` in"),
@@ -75,7 +75,7 @@ fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
         let refused = ask(Some(id), &decides, &[TASK, LEAD]).unwrap_err();
         assert!(refused.starts_with("an agent cannot do this"), "{refused}");
     }
-    assert_eq!(ask(Some(20), &decides, &[TASK, does_not_ask]), Ok(()));
+    assert_eq!(ask(Some(20), &decides, &[TASK, does_not_ask]), Ok(true));
 }
 
 #[test]
@@ -84,9 +84,9 @@ fn a_process_that_has_ended_or_was_never_known_is_refused() {
         let error = ask(peer, &Allowed::ToLeads, &[LEAD, TASK]).unwrap_err();
         let ended = "the program that asked for this has ended";
         assert!(error.starts_with(ended), "{peer:?}: {error}");
-        assert_eq!(ask(peer, &Allowed::ToLeads, &[LEAD]), Ok(()), "{peer:?}");
+        assert_eq!(ask(peer, &Allowed::ToLeads, &[LEAD]), Ok(false), "{peer:?}");
         let decides = Allowed::WithYes("nook task merge 7 --pr 9".to_owned());
-        assert_eq!(ask(peer, &decides, &[LEAD]), Ok(()), "{peer:?}");
+        assert_eq!(ask(peer, &decides, &[LEAD]), Ok(false), "{peer:?}");
         let does_not_ask = (60, Role::Lead { asks: false });
         let error = ask(peer, &decides, &[LEAD, does_not_ask]).unwrap_err();
         assert!(error.starts_with(ended), "{peer:?}: {error}");

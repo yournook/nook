@@ -1,0 +1,71 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ These settings hold for the app and the terminal.                        │m
+  │                                                                          │m
+  │  General   Notifications   Copying   Keys                                │h
+  │                                                                          │h
+  │ Language                 Follow the system                               │m
+  │ Appearance               As the terminal                                 │h
+ W│ Moving marks             On                                              │
+  │ The row of keys          On                                              │s
+  │                                                                          │m
+  │ Take over from the app…                                                  │m
+  │                                                                          │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │                                                                          │d
+  │                                                                          │
+  │                                                                          │
+  │  enter Change   o Only in the terminal   esc Close         tab Next part │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space More   enter Open   i Talk…   n New
+--- looks
+nooonpuppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnfnffnfnfffffffn
+.sbbnccccccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbb..
+ptbnfffffnffffffffnffffnfffnfffnfffnfffnfffnfffffffffnnnnnnnnnnnnnnnnnnnnnnnnbgp
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnliiiiiiilnpppppppppppppppnpppppppppnppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bpqqqqqqqqpppppppppppppppppqqqqqqpqqqpqqqqqqpppppppppppppppppppppppppppppppbd.
+..bnffffffffffnnnnnnnnnnnnnnnffnfffnffffffffnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.abnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnbbbbnbbbbnbbbbnbbbnbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.ebnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+.hbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnmjjjjjmjjjjjjmnpuppppppppppppppppppppppnpuuupppppppnnnnnnnnfffnffffnffffnb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+npuuuuuppppppnpuuuuuppppppnpupppppppnpupppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on blue bold
+j ink on green bold
+k ink on yellow bold
+l on blue
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow bold
+t yellow on surface
+u yellow on surface bold

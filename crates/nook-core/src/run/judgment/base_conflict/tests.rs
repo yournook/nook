@@ -12,6 +12,7 @@ fn a_conflict_with_the_base_branch_is_a_signal_that_names_the_branch_the_files_a
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let mut conflict = sample_base_conflict();
     conflict.files.push("src/main.rs".to_owned());

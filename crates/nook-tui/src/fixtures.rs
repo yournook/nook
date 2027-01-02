@@ -236,6 +236,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         queue_hold: None,
         stopped_by: None,
         not_closed: None,
+        merging: Box::default(),
     }
 }
 
@@ -506,6 +507,7 @@ pub(crate) fn changed(
     results.details.diff = Some(DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: files.collect(),
+        skips_ci: Some(false),
     });
     results
 }

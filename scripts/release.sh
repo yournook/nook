@@ -4,6 +4,7 @@
 #     scripts/release.sh tag REF RUN
 #     scripts/release.sh check PROGRAM
 #     scripts/release.sh package PROGRAM TARGET DIRECTORY LICENSES
+#     scripts/release.sh package-app APP DIRECTORY
 #     scripts/release.sh assemble DIRECTORY
 #     scripts/release.sh notes TAG
 #     scripts/release.sh draft TAG DIRECTORY
@@ -18,8 +19,11 @@
 # `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY, with the
 # license of Nook and with LICENSES, the file that scripts/licenses.py wrote.
 #
-# `assemble` adds what else a release has to the three archives in DIRECTORY: install.sh,
-# the formula for Homebrew, and the checksums of all files.
+# `package-app` does the same for APP, a nook.app that gui/apps/desktop/bundle.sh made for a
+# release, which has the licenses in it.
+#
+# `assemble` adds what else a release has to the archives in DIRECTORY: install.sh, the
+# formula for Homebrew, and the checksums of all files.
 #
 # `notes` prints the notes of a release: the subjects of the commits since the last one.
 #
@@ -33,6 +37,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 # Only the version of the workspace is at the beginning of a line.
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
 targets=(aarch64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl)
+app=nook-app-aarch64-apple-darwin.tar.gz
 
 fail() {
     echo "error: $1" >&2
@@ -68,6 +73,16 @@ package() {
     COPYFILE_DISABLE=1 tar -czf "$3/nook-$2.tar.gz" -C "$stage" nook LICENSE THIRD-PARTY-LICENSES.txt
 }
 
+package-app() {
+    local about="$1/Contents/Info.plist"
+    grep -q '<key>NookRelease</key>' "$about" || fail "$1 was not built for a release"
+    grep -qF "<string>$version</string>" "$about" || fail "$1 is not nook $version"
+    [ -s "$1/Contents/Resources/THIRD-PARTY-LICENSES.txt" ] ||
+        fail "there are no licenses of the libraries in $1"
+    mkdir -p "$2"
+    COPYFILE_DISABLE=1 tar -czf "$2/$app" -C "$(dirname "$1")" nook.app
+}
+
 # Prints the checksums of the files in the current directory that are given.
 sums() {
     if command -v sha256sum >/dev/null; then
@@ -87,6 +102,7 @@ assemble() {
         sum="$(sums "nook-$target.tar.gz")"
         formula="${formula//@$target@/${sum%% *}}"
     done
+    [ -f "$app" ] || fail "there is no $app"
     # Without the comment about the template.
     sed '/^#/d' <<<"$formula" >nook.rb
     cp "$root/scripts/install.sh" install.sh
@@ -120,9 +136,9 @@ draft() {
 }
 
 case "$#:${1:-}" in
-    3:tag | 2:check | 5:package | 2:assemble | 2:notes | 3:draft) "$@" ;;
+    3:tag | 2:check | 5:package | 3:package-app | 2:assemble | 2:notes | 3:draft) "$@" ;;
     *)
-        echo "usage: scripts/release.sh tag REF RUN | check PROGRAM | package PROGRAM TARGET DIRECTORY LICENSES | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
+        echo "usage: scripts/release.sh tag REF RUN | check PROGRAM | package PROGRAM TARGET DIRECTORY LICENSES | package-app APP DIRECTORY | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
         exit 64
         ;;
 esac

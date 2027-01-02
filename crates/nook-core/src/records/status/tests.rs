@@ -609,6 +609,7 @@ fn after_a_conversation_in_which_nothing_happened_all_is_as_it_was_before() {
     let summary = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     { fixture.store.record_diff_summary(fixture.task.id, summary) }.unwrap();
     fixture.check(1, 1, "test", Some(CheckOutcome::Passed));

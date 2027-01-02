@@ -14,7 +14,7 @@ use crate::keys::fill;
 use crate::motion::Mark;
 use crate::text::sentence;
 use crate::then::Then;
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct Status {

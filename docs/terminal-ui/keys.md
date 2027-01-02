@@ -1,6 +1,6 @@
 # Change the keys
 
-You can change the keys of the board and of every window in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md). A few lines are enough: what the file leaves out keeps its default.
+You can change the keys of the board and of every window [on a screen](settings.md#change-them-on-a-screen): press `,`, and go to `Keys`. They hold for the terminal UI and for [the app](#in-the-app). They are in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md), which you can also write yourself. A few lines are enough: what the file leaves out keeps its default.
 
 ```toml
 [keys.board]                           # for the board and all windows
@@ -59,7 +59,7 @@ After the first key, the last row names what can follow it, even with [`hints = 
 
 - **Any other key cancels this and does nothing else,** such as `esc` or a number. A click elsewhere and pasted text do the same.
 - **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
-- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. Only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, even if you choose another task.
+- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. In the terminal UI, only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, even if you choose another task.
 - **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys don't.
 - **In the same window, a key can't be both an action and the beginning of two keys.** The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
 
@@ -106,7 +106,30 @@ If a line of `[keys.board]` uses the default key of another action, it takes the
 
 ## For only one of the two
 
-Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for a graphical UI, which doesn't exist yet: `nook ui --check` only checks how their keys are written. There, `cmd+` is possible too.
+Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for the app. There, `cmd+` is possible too, except for [the keys that the app keeps for itself](#in-the-app), such as `cmd+c` and `cmd+q`. They can't be the second of two keys either.
+
+## In the app
+
+A name does the same in the app as in the terminal UI, with these differences:
+
+- **Only in the terminal UI** are `command`, `issue_from_note`, `other_output`, `other_part`, `edit_project`, and `remove_project`. In the app, `find` finds a task on the board, and in the details of a task `next_match` and `previous_match` go to the next reason and to the one before.
+- **These do nothing in some windows of the app:** `menu` works on the board and in the sidebar, `left` and `right` don't work in the details of a task, and `find`, `next_match`, and `previous_match` don't work in the list of closed tasks.
+- **After the first of two keys,** choose the second one with the keyboard. A click cancels, also on a name in the last row, and so does another task that becomes the chosen one.
+- **These keys are only in the app, and you can't change them:**
+
+| Key | What it does |
+|---|---|
+| `cmd+n`, `cmd+f` | a new task, and find |
+| `cmd+enter` | confirms a dialog |
+| `cmd+0`, `cmd+1` to `cmd+9`, and the same with `ctrl` | goes to what needs you in any project, or to the project or group with the number |
+| `esc` | goes back, or closes what is in front |
+| `cmd+,` | the settings |
+| `cmd+w`, `cmd+m`, `ctrl+cmd+f` | closes the window, minimizes it, or makes it full screen |
+| `cmd+h`, `alt+cmd+h`, `cmd+q` | hides nook, hides the other apps, or quits nook |
+| `cmd+z`, `cmd+Z`, `cmd+x`, `cmd+c`, `cmd+v`, `cmd+a`, `ctrl+cmd+space` | undo, redo, cut, copy, paste, select all, and emoji |
+
+- **These are free for you**, because a line of yours wins over them, also one with two keys that begins with them: `pageup` and `pagedown` scroll, and in the details of a task `w` changes between the review and all details, and `W` between lines and side by side.
+- **In a dialog, `tab` and the arrows go through its parts, and `enter` confirms it.** In a list, `j`, `k`, `g`, `G`, and the arrows move.
 
 ## Every name
 
@@ -136,6 +159,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `closed` | `v` | the closed tasks | board, closed |
 | `usage` | `u` | the usage of your plan | board, projects |
 | `update_nook` | `V` | update nook, or look for a new version | board, projects |
+| `settings` | `,` | the settings and the keys | board, projects |
 | `waiting_issues` | `A` | the issues that wait for you | board |
 | `read_issues` | `S` | read the issues now | board |
 | `find` | `/`, `ctrl+f` | find | board, details, closed |

@@ -8,9 +8,11 @@ use gpui::{
     Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use nook_app_model::card::{Mark, Tone};
+use nook_app_model::nook_client::ui_settings::Setting;
 
 use super::fonts;
 use super::theme::Theme;
+use crate::settings::is_on;
 
 impl Theme {
     #[must_use]
@@ -45,6 +47,11 @@ struct Pulse {
 
 struct ThePulse(Entity<Pulse>);
 
+/// As the person wants it, here or for the whole system.
+fn stands_still(cx: &App) -> bool {
+    cx.reduce_motion() || !is_on(Setting::Motion, cx)
+}
+
 impl Global for ThePulse {}
 
 impl Pulse {
@@ -57,7 +64,7 @@ impl Pulse {
         let now = pulse.read(cx);
         now.is_read.set(true);
         let (step, stands) = (now.step, now.beats.is_none());
-        if stands && !cx.reduce_motion() {
+        if stands {
             // Not while the window is being drawn.
             cx.defer(move |cx| pulse.update(cx, Pulse::beat));
         }
@@ -110,7 +117,7 @@ impl RenderOnce for Sign {
             .h(height * 1.3)
             .flex()
             .items_center();
-        if self.mark == Mark::Turns && !cx.reduce_motion() {
+        if self.mark == Mark::Turns && !stands_still(cx) {
             let dots = TURNS[Pulse::step(cx)];
             let drawn = canvas(
                 |_, _, _| {},
@@ -150,5 +157,39 @@ pub fn dot(color: Hsla, is_hollow: bool) -> gpui::Div {
         dot.border(px(1.5)).border_color(color)
     } else {
         dot.bg(color)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+    use nook_app_model::nook_protocol::task::TaskState;
+
+    use super::{STEP, ThePulse};
+    use crate::fake::{Fake, window};
+    use crate::settings::tests::with_file;
+
+    #[gpui::test]
+    fn the_mark_of_what_works_turns_only_if_the_person_wants_it(cx: &mut TestAppContext) {
+        let fake = Fake::new();
+        fake.state().phase = TaskState::Running;
+        let (_shell, _files, cx) = window(&fake, cx);
+        let turns = |cx: &mut VisualTestContext| {
+            let step = |cx: &mut VisualTestContext| {
+                cx.update(|_, cx| cx.global::<ThePulse>().0.read(cx).step)
+            };
+            // What was drawn before it had to stop goes on for one more.
+            for _ in 0..2 {
+                cx.executor().advance_clock(STEP);
+                cx.run_until_parked();
+            }
+            let before = step(cx);
+            cx.executor().advance_clock(STEP);
+            cx.run_until_parked();
+            step(cx) != before
+        };
+        assert!(turns(cx));
+        let _home = with_file("[screen]\nmotion = false\n", cx);
+        assert!(!turns(cx));
     }
 }

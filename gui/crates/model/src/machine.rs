@@ -15,7 +15,7 @@ use nook_words::say;
 use crate::ask::Failure;
 use crate::clean::one_line;
 use crate::open::{Carrier, NoWay, Open};
-use crate::snapshot::{Link, MachineId, Snapshot};
+use crate::snapshot::{Link, MachineId, Older, Snapshot};
 
 mod known;
 #[cfg(test)]
@@ -145,16 +145,24 @@ fn other_version(id: &MachineId, name: &str, daemon: u32) -> String {
     } else {
         name.to_owned()
     };
-    if daemon > PROTOCOL_VERSION {
-        say!(
+    match older(daemon) {
+        Older::App => say!(
             "nook on {place} is newer than this app. Update the app.",
             place
-        )
-    } else {
-        say!(
+        ),
+        Older::Nook => say!(
             "nook on {place} is older than this app. Run `nook self update` there.",
             place
-        )
+        ),
+    }
+}
+
+/// `daemon` is another version than that of the app.
+fn older(daemon: u32) -> Older {
+    if daemon > PROTOCOL_VERSION {
+        Older::App
+    } else {
+        Older::Nook
     }
 }
 
@@ -284,8 +292,10 @@ impl Shared {
                 daemon_protocol, ..
             }) => {
                 let known = &self.state().known;
-                let says = other_version(&known.id, &known.name, daemon_protocol);
-                Err(Link::OtherVersion { says })
+                Err(Link::OtherVersion {
+                    older: older(daemon_protocol),
+                    says: other_version(&known.id, &known.name, daemon_protocol),
+                })
             }
             Err(error) => Err(offline(one_line(&format!("{error:#}")))),
         }

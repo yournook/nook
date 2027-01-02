@@ -17,6 +17,13 @@ fn taken_out(id: &str, commit: &str) -> MergeQueue {
     }
 }
 
+fn by_person(id: &str, commit: &str) -> MergeQueue {
+    MergeQueue::TakenOutByPerson {
+        id: id.to_owned(),
+        commit: commit.to_owned(),
+    }
+}
+
 /// GitHub says all of this only about the last commit of the branch, which is `new` here.
 #[test]
 fn what_the_queue_did_is_about_the_commit_that_was_queued() {
@@ -49,6 +56,21 @@ fn what_the_queue_did_is_about_the_commit_that_was_queued() {
             queued("2", "new"),
         ),
         (queued("1", "old"), NotQueued, NotQueued),
+        (
+            queued("1", "old"),
+            by_person("4", "new"),
+            by_person("4", "old"),
+        ),
+        (
+            by_person("4", "old"),
+            by_person("4", "new"),
+            by_person("4", "old"),
+        ),
+        (
+            by_person("4", "old"),
+            by_person("5", "new"),
+            by_person("5", "new"),
+        ),
     ] {
         let now = at("new", said).after(&at("old", known));
         assert_eq!((&*now.commit, now.merge_queue), ("new", expected));

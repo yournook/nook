@@ -46,6 +46,11 @@ impl Gate {
         }
     }
 
+    /// Whether the device talks to an agent, or signs in to one, and can do nothing else here.
+    pub(crate) fn is_in_conversation(&self) -> bool {
+        self.due == Due::Input
+    }
+
     /// An error ends the connection.
     pub(crate) fn take(
         &mut self,

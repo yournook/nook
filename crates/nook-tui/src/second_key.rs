@@ -14,7 +14,7 @@ use crate::talk_to::TalkTo;
 use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::{Key, KeyAction, Screen};
+use nook_client::ui_settings::{Key, KeyAction, Screen};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;

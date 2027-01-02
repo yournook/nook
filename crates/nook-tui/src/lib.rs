@@ -72,6 +72,8 @@ mod screen;
 mod second_key;
 mod select;
 mod session;
+mod settings_view;
+mod settings_window;
 mod sign_in;
 mod space;
 mod talk;
@@ -84,7 +86,6 @@ mod theme;
 mod then;
 mod ui;
 mod ui_file;
-pub mod ui_settings;
 mod unheard;
 mod usage;
 mod view;
@@ -123,7 +124,7 @@ use crate::session::{Line, Sessions};
 use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
-use crate::ui_settings::Look;
+use nook_client::ui_settings::{self, Look, Settings};
 
 pub use crate::new_version::Again;
 
@@ -221,7 +222,10 @@ pub fn run(
     let look = ui_settings::look(nook);
     spawn("settings", &sender, {
         let (nook, look) = (nook.clone(), look.clone());
-        move |sender| ui_file::watch(&nook, look, &sender)
+        move |sender| {
+            let tell = |now| sender.send(Message::Settings(now)).is_ok();
+            ui_settings::watch(&nook, look, tell);
+        }
     });
     let to_worker = follow_versions(nook, &program, address, &sender);
     let open_at = with_terminal(|terminal, keyboard| {
@@ -261,7 +265,7 @@ pub fn run(
             app,
             long,
             &receiver,
-            (&readers, &todo, &to_worker),
+            (&readers, &todo, &Own { nook, to_worker }),
             &on_machines,
         )
     })?;
@@ -318,6 +322,12 @@ impl Long {
             &mut self.sessions
         }
     }
+}
+
+/// What is on the machine of the person, also if the daemon is on another one.
+struct Own<'a> {
+    nook: &'a NookDir,
+    to_worker: Sender<Work>,
 }
 
 struct OnMachines {
@@ -423,7 +433,7 @@ fn event_loop(
     mut app: App,
     mut long: Long,
     receiver: &Receiver<Message>,
-    (readers, todo, to_worker): (&Readers, &Sender<Ask>, &Sender<Work>),
+    (readers, todo, own): (&Readers, &Sender<Ask>, &Own),
     on_machines: &OnMachines,
 ) -> anyhow::Result<Option<String>> {
     let mut asked = None;
@@ -497,9 +507,12 @@ fn event_loop(
         if !app.leave {
             app.go_on_updating();
         }
+        for change in std::mem::take(&mut app.settings_window.changes) {
+            app.settings_saved(Settings::save(own.nook, &app.settings, &change));
+        }
         for work in app.new_version.to_worker.drain(..) {
             // A thread that has ended is reported as a message.
-            let _ = to_worker.send(work);
+            let _ = own.to_worker.send(work);
         }
         if app.leave {
             // What was typed before still reaches the agent.

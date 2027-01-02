@@ -390,7 +390,7 @@ async fn the_changes_of_a_successful_agent_are_committed_before_the_task_ends() 
         commits,
         [CommitRecorded {
             commit,
-            created: true
+            created: true,
         }]
     );
 }

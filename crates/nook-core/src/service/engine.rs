@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use nook_agent::Kind;
+use nook_protocol::event::StartedBy;
 use tokio::sync::watch;
 
 use crate::Error;
@@ -75,9 +76,9 @@ impl Engine {
     pub async fn handle(&self, request: Request, peer: Peer) -> Reply {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
-            peer.ensure_may_ask(&request, supervisor).await?;
+            let is_person = peer.ensure_may_ask(&request, supervisor).await?;
             let project = request.project().cloned();
-            Ok(match (self.answer(request).await?, project) {
+            Ok(match (self.answer(request, is_person).await?, project) {
                 (Reply::One(response), Some(project)) => {
                     Reply::One(self.as_of_now(project, response).await)
                 }
@@ -99,7 +100,7 @@ impl Engine {
     }
 
     #[expect(clippy::too_many_lines, reason = "it has one arm for each request")]
-    async fn answer(&self, request: Request) -> Result<Reply, Error> {
+    async fn answer(&self, request: Request, is_person: bool) -> Result<Reply, Error> {
         let s = &self.scheduler;
         let response = match request {
             Request::Hello { protocol } => hello(self, protocol),
@@ -143,7 +144,14 @@ impl Engine {
                 account,
                 without_sign_out,
             } => Response::Accounts(s.remove_account(account, without_sign_out).await?),
-            Request::Run(new) => s.request(new).await?.into(),
+            Request::Run(new) => {
+                let who = if is_person {
+                    StartedBy::Person
+                } else {
+                    StartedBy::Lead
+                };
+                s.request_for(who, new).await?.into()
+            }
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested

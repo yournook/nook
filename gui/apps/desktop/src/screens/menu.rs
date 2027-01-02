@@ -7,15 +7,15 @@ use gpui::{
 use nook_app_model::TaskKey;
 use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
-use nook_words::{Language, say};
+use nook_app_model::nook_client::update::Version;
+use nook_words::say;
 
-use crate::appearance::Appearance;
+use crate::keys;
 use crate::nook::Nook;
-use crate::shell::{self, close, warn};
+use crate::shell::{self, close};
 use crate::ui::sheet::lift;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, words};
-use crate::{keys, language, menu_bar};
 
 type Does = Box<dyn Fn(&mut Window, &mut App)>;
 
@@ -40,7 +40,7 @@ impl Item {
     }
 
     /// The same as its key does on the board.
-    fn action(name: &'static str, about: &'static str, action: impl Action) -> Self {
+    fn action(name: &'static str, about: impl Into<SharedString>, action: impl Action) -> Self {
         Self::new(name, about, move |window, cx| {
             window.dispatch_action(action.boxed_clone(), cx);
         })
@@ -71,11 +71,6 @@ impl Menu {
             let all = cx.new(|cx| Self::everything(chosen.as_ref(), button, cx));
             shell::open_menu(all, window, cx);
         };
-        let stays = if menu_bar::keeps(cx) {
-            say!("On: it stays there without a window")
-        } else {
-            say!("Off: it ends with its window")
-        };
         let mut items = vec![
             Item::action(
                 say!("Devices"),
@@ -93,45 +88,21 @@ impl Menu {
                 keys::ShowUsage,
             ),
             Item::new(
-                say!("Appearance"),
-                Appearance::chosen(cx).name(),
-                move |window, cx| {
-                    let chosen = Appearance::chosen(cx);
-                    let (title, all) = (say!("Appearance"), Appearance::ALL);
-                    let (name, choose) = (Appearance::name, Appearance::choose);
-                    let all =
-                        cx.new(|cx| Self::choices(title, all, chosen, name, choose, button, cx));
-                    shell::open_menu(all, window, cx);
-                },
-            ),
-            Item::new(say!("Keep nook in the menu bar"), stays, |window, cx| {
-                if let Err(error) = menu_bar::keep(!menu_bar::keeps(cx), cx) {
-                    warn(
-                        say!("The next time it is as before: {error}.", error),
-                        window,
-                        cx,
-                    );
-                }
-            }),
-            Item::new(
-                say!("Language"),
-                language_name(language::chosen(cx)),
-                move |window, cx| {
-                    let chosen = language::chosen(cx);
-                    let all = std::iter::once(None).chain(Language::ALL.map(Some));
-                    let (name, choose) = (language_name, language::choose);
-                    let title = say!("Language");
-                    let all =
-                        cx.new(|cx| Self::choices(title, all, chosen, name, choose, button, cx));
-                    shell::open_menu(all, window, cx);
-                },
-            ),
-            Item::new(
                 say!("Everything you can do"),
                 say!("Every action of this screen"),
                 everything,
             ),
+            Item::action(
+                say!("Settings", as "of nook"),
+                say!("Language, appearance, notifications, and keys"),
+                keys::ShowSettings,
+            ),
             Item::action(say!("Help"), say!("Words, marks, and keys"), keys::ShowHelp),
+            Item::action(
+                say!("Look for a new version"),
+                say!("This is nook {own}", own = Version::own()),
+                keys::LookForVersion,
+            ),
         ];
         if has_closed {
             let about = say!("Merged, cleaned, or dropped");
@@ -169,33 +140,11 @@ impl Menu {
         }
     }
 
-    /// One of `all`, of which the chosen one stands out.
-    fn choices<T: Copy + PartialEq + 'static>(
-        title: &'static str,
-        all: impl IntoIterator<Item = T>,
-        chosen: T,
-        name: fn(T) -> &'static str,
-        choose: fn(T, &mut App) -> std::io::Result<()>,
-        place: Point<Pixels>,
-        cx: &Context<Self>,
-    ) -> Self {
-        let all: Vec<T> = all.into_iter().collect();
-        let item = |one: T| {
-            Item::new(name(one), "", move |window, cx| {
-                if let Err(error) = choose(one, cx) {
-                    let says = say!("This is forgotten when the app closes: {error}.", error);
-                    warn(says, window, cx);
-                }
-            })
-        };
-        Self {
-            title: Some(title.into()),
-            items: all.iter().copied().map(item).collect(),
-            at: all.iter().position(|one| *one == chosen),
-            place,
-            corner: Anchor::BottomLeft,
-            focus: cx.focus_handle(),
-        }
+    /// This one is where the keys begin.
+    #[must_use]
+    pub fn with_chosen(mut self, at: Option<usize>) -> Self {
+        self.at = at;
+        self
     }
 
     fn everything(chosen: Option<&TaskKey>, place: Point<Pixels>, cx: &mut Context<Self>) -> Self {
@@ -251,11 +200,6 @@ impl Menu {
             window.defer(cx, move |window, cx| (item.does)(window, cx));
         });
     }
-}
-
-/// Each by its own name, so that a person finds theirs in any.
-fn language_name(language: Option<Language>) -> &'static str {
-    language.map_or_else(|| say!("As the system"), Language::name)
 }
 
 impl Focusable for Menu {

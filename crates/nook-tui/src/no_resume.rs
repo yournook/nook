@@ -4,7 +4,7 @@ use nook_protocol::task::{Task, TaskId};
 use nook_words::say;
 
 use crate::keys::fill;
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 
 pub(crate) fn about() -> &'static str {
     say!("Keep it from resuming")

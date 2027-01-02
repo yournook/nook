@@ -18,10 +18,13 @@ mod mac;
 pub mod menu_bar;
 pub mod nook;
 pub mod notices;
+pub mod open_at;
 pub mod screens;
+pub mod settings;
 pub mod shell;
 pub mod told;
 pub mod ui;
+pub mod updates;
 pub mod window;
 
 /// What has to be there before the first window.
@@ -30,5 +33,5 @@ pub fn set_up(cx: &mut App) {
         // The fonts of the system are then in their place.
         eprintln!("The fonts of the app cannot be read: {error:#}");
     }
-    keys::bind(cx);
+    settings::begin(cx);
 }

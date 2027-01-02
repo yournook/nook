@@ -6,7 +6,7 @@ use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_protocol::event::Verdict;
+use nook_protocol::event::{StartedBy, Verdict};
 use nook_test_support::{TempHome, TestRepo, system_path, wait_until_exists};
 use tokio::time::timeout;
 
@@ -17,6 +17,7 @@ use crate::records::task::TaskState::{NeedsReview, Preparing, Queued, Running};
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
 use crate::service::scheduler::fixture::{leaves_alone, queue_task, until, while_disk_is_away};
+use crate::service::scheduler::request::Source;
 use crate::service::scheduler::{NewTask, Scheduler, Work};
 use crate::system::logging::logged;
 use crate::system::paths::NookDir;
@@ -302,7 +303,10 @@ async fn a_queued_task_that_could_not_start_with_a_request_starts_later() {
                    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
     database.execute_batch(refuses).unwrap();
     let new = NewTask::new(passed_over.project.clone(), Work::Prompt("b2".to_owned()));
-    let requested = passed_over.fixture.scheduler.request_now(new, None);
+    let requested = passed_over
+        .fixture
+        .scheduler
+        .request_now(new, &Source::AskedBy(StartedBy::Person));
     assert_eq!(requested.unwrap().id, TaskId::new(2).unwrap());
 
     database.execute_batch("DROP TRIGGER refusal").unwrap();

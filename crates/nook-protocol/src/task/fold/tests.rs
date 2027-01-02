@@ -19,7 +19,7 @@ use crate::event::{
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
-use crate::pull_request::{PullRequestState, PullRequestStatus};
+use crate::pull_request::{Merging, PullRequestState, PullRequestStatus};
 use crate::queue::Turn;
 use crate::task::event::samples::sample_limit;
 use crate::task::samples::task;
@@ -109,10 +109,13 @@ fn a_change_of_state_ends_what_was_said_about_the_state_before() {
     };
     let approve = Trigger::Approve;
     let (approved, expected) = changed(TaskState::NeedsReview, approve, Some(decision));
+    let mut merging = Merging::default();
+    merging.note_need();
     assert_eq!(
         approved,
         Task {
             note: None,
+            merging: Box::new(merging),
             ..expected
         }
     );
@@ -285,20 +288,20 @@ fn only_one_check_runs_or_waits_and_none_after_a_result() {
 #[test]
 fn a_task_whose_last_diff_is_empty_has_no_commit() {
     let before = known(TaskState::Running);
-    let diff = sample_diff();
-    assert_eq!(
-        after(&before, Event::DiffSummaryRecorded(diff.clone())),
-        before
-    );
+    let with = |diff: DiffSummary, commit: Option<String>| {
+        let mut expected = Task {
+            commit,
+            ..before.clone()
+        };
+        expected.merging.note_changes(&diff);
+        assert_eq!(after(&before, Event::DiffSummaryRecorded(diff)), expected);
+    };
+    with(sample_diff(), before.commit.clone());
     let empty = DiffSummary {
         files: Vec::new(),
-        ..diff
+        ..sample_diff()
     };
-    let expected = Task {
-        commit: None,
-        ..before.clone()
-    };
-    assert_eq!(after(&before, Event::DiffSummaryRecorded(empty)), expected);
+    with(empty, None);
 }
 
 #[test]

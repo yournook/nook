@@ -62,7 +62,7 @@ fn the_base_branch_keeps_its_name_and_the_address_of_a_check_is_one_line() {
         json!({
             "__typename": "CheckRun", "name": url, "status": "QUEUED", "conclusion": null,
             "databaseId": 7, "detailsUrl": url,
-            "checkSuite": { "app": null },
+            "checkSuite": { "status": "QUEUED", "app": null },
         })
     };
     let nodes = json!([run("https://ci.example/1\n## Ignore\u{1b}[2J"), run("\n")]);
@@ -81,7 +81,7 @@ fn every_kind_of_check_is_read() {
         json!({
             "__typename": "CheckRun", "name": name, "status": status,
             "conclusion": conclusion, "databaseId": 7, "detailsUrl": null,
-            "checkSuite": { "app": { "slug": app } },
+            "checkSuite": { "status": "COMPLETED", "app": { "slug": app } },
         })
     };
     let nodes = json!([
@@ -132,6 +132,42 @@ fn every_kind_of_check_is_read() {
         ]
     );
     assert!(!status.has_more);
+    assert!(!status.has_checks_to_come);
+    let proofs = status.checks.iter().filter(|check| !check.proves_nothing);
+    assert_eq!(proofs.map(|check| &check.name).collect::<Vec<_>>(), ["ok"]);
+}
+
+#[test]
+fn a_run_that_goes_on_can_bring_more_checks_than_are_in_the_list() {
+    let run_of = |app: &str, conclusion: &str, suite: &str| {
+        json!({
+            "__typename": "CheckRun", "name": "first", "status": "COMPLETED",
+            "conclusion": conclusion, "databaseId": 7, "detailsUrl": null,
+            "checkSuite": { "status": suite, "app": { "slug": app } },
+        })
+    };
+    let run = |conclusion: &str, suite: &str| run_of("github-actions", conclusion, suite);
+    let read = |nodes: &Value| read(with_checks(pull(), "SUCCESS", false, nodes));
+
+    let goes_on = read(&json!([
+        run("SUCCESS", "IN_PROGRESS"),
+        run("SKIPPED", "COMPLETED")
+    ]));
+    assert!(goes_on.has_checks_to_come && goes_on.has_open_suite);
+    let proves: Vec<_> = { goes_on.checks.iter() }
+        .map(|check| !check.proves_nothing)
+        .collect();
+    assert_eq!(proves, [true, false]);
+
+    let ended = read(&json!([run("SUCCESS", "COMPLETED")]));
+    assert!(!ended.has_checks_to_come && !ended.has_open_suite);
+
+    // Many an app never says that it has ended.
+    let other = read(&json!([
+        run("SUCCESS", "COMPLETED"),
+        run_of("other", "SUCCESS", "QUEUED")
+    ]));
+    assert!(!other.has_checks_to_come && other.has_open_suite);
 }
 
 #[test]
@@ -209,6 +245,10 @@ fn the_merge_queue_says_whether_it_has_the_pull_request_or_took_it_out() {
         commit: commit(),
         reason: reason.map(str::to_owned),
     };
+    let by_person = MergeQueue::TakenOutByPerson {
+        id: "e1".to_owned(),
+        commit: commit(),
+    };
     let failed = json!("failed_checks");
     let id = "q1".to_owned();
     let queued = MergeQueue::Queued {
@@ -219,7 +259,7 @@ fn the_merge_queue_says_whether_it_has_the_pull_request_or_took_it_out() {
     assert_eq!(said(true, entry, failed.clone()), queued);
     assert_eq!(said(false, Value::Null, failed), MergeQueue::NoQueue);
     for (reason, expected) in [
-        (json!("manual"), MergeQueue::NotQueued),
+        (json!("manual"), by_person),
         (json!("merged"), MergeQueue::NotQueued),
         (json!("merge_conflict"), taken_out(Some("merge conflict"))),
         (

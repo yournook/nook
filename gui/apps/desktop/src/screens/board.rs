@@ -8,21 +8,25 @@ use gpui::{
     prelude::*, px, size,
 };
 use nook_app_model::card::{Card, Mark};
+use nook_app_model::nook_client::ui_settings::KeyAction;
+use nook_app_model::nook_client::update::Version;
 use nook_app_model::nook_protocol::board::{Board, Group};
-use nook_app_model::{Link, Scope, Snapshot, Spot};
+use nook_app_model::{Link, Older, Scope, Snapshot, Spot};
 use nook_words::say;
 
 use super::card::CardFace;
-use super::{issues, new_task, project, talk};
+use super::{issues, new_task, new_version, project, talk};
 use crate::keys;
 use crate::nook::Nook;
+use crate::settings::in_use;
 use crate::shell::{Shell, name_of};
-use crate::ui::button::{button, width_of};
+use crate::ui::button::{Button, button, width_of};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::scrollbar::scrollbar;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, strong, words};
+use crate::updates::Updates;
 
 /// How wide the columns are beside each other.
 const WIDTHS: [f32; 4] = [20., 26., 32., 22.];
@@ -78,6 +82,14 @@ fn lens(color: Hsla) -> impl IntoElement {
     canvas(|_, _, _| {}, paint).size(px(13.))
 }
 
+/// One with ctrl is known from other programs. Nobody can change the last one.
+fn key_to_find(cx: &App) -> String {
+    let keys = in_use(cx).keys().of(KeyAction::Find);
+    let with_ctrl = keys.iter().find(|keys| keys.first.ctrl);
+    let key = with_ctrl.or_else(|| keys.first());
+    key.map_or_else(|| "cmd+f".to_owned(), ToString::to_string)
+}
+
 impl Shell {
     /// Takes the room that the head has left: as a field, and if that is too narrow as an icon.
     fn find(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -101,7 +113,7 @@ impl Shell {
                     cx.stop_propagation();
                     shell.empty_find(cx);
                 }));
-            let key = mono("ctrl+f", 11., theme.dim).flex_none();
+            let key = mono(key_to_find(cx), 11., theme.dim).flex_none();
             div()
                 .id("find")
                 .key_context("Find")
@@ -221,7 +233,8 @@ impl Shell {
             .items_center()
             .gap(px(GAP))
             .h(px(44.))
-            .pl(px(34.))
+            // Without the sidebar, the buttons of the window are there.
+            .pl(px(if self.hides_sidebar { 86. } else { 34. }))
             .pr(px(12.))
             .child(strong(name_of(self.scope(), &snapshot), 18., theme.ink).truncate())
             .children(needs_you.filter(|count| *count > 0).map(|count| {
@@ -340,6 +353,16 @@ impl Shell {
 
     /// Before the first project.
     fn without_projects(snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
+        if let Some(misfit) = Misfit::of(&snapshot.link, cx) {
+            return nothing("", cx)
+                .px(px(40.))
+                .child(
+                    words(misfit.says, 16., cx.theme().body)
+                        .max_w(px(560.))
+                        .text_center(),
+                )
+                .children(misfit.button.map(|it| it.main(true)));
+        }
         match snapshot.link {
             Link::Online => nothing(say!("No projects yet."), cx).child(
                 button("add-first", say!("Add a project"))
@@ -538,7 +561,14 @@ impl Shell {
                 .child(sign(mark, color, px(13.)))
                 .child(line(text, 13., theme.body).flex_1())
         };
-        if let Some(says) = snapshot.link.says() {
+        if let Some(misfit) = Misfit::of(&snapshot.link, cx) {
+            // Without projects, it has the place of the board.
+            if !snapshot.projects.is_empty() {
+                let text = say!("{says} What you see can be old.", says = misfit.says);
+                let update = misfit.button.map(|it| it.height(px(28.)));
+                rows.push(row(Mark::Broken, theme.red, text).children(update));
+            }
+        } else if let Some(says) = snapshot.link.says() {
             let again = button(
                 "again",
                 if snapshot.link == Link::NotRunning {
@@ -586,6 +616,52 @@ impl Shell {
     }
 }
 
+/// This app and the daemon do not understand each other.
+struct Misfit {
+    says: String,
+    /// `None` if there is nothing to do but to wait.
+    button: Option<Button>,
+}
+
+impl Misfit {
+    /// Also `None` in a build for developers, which cannot do anything about it.
+    fn of(link: &Link, cx: &App) -> Option<Self> {
+        let Link::OtherVersion { older, .. } = link else {
+            return None;
+        };
+        let updates = Updates::of(cx).read(cx);
+        let (says, label) = { updates.can_update() }.then(|| misfit(*older, updates.waits()))?;
+        let button = label.map(|label| {
+            button("update-to-fit", label).on_click(|_, window, cx| new_version::update(window, cx))
+        });
+        Some(Self { says, button })
+    }
+}
+
+/// What it says, and what its button does. The daemon `waits` for its tasks before it is this
+/// version.
+fn misfit(older: Older, waits: Option<Version>) -> (String, Option<&'static str>) {
+    match (older, waits) {
+        (Older::App, _) => (
+            say!("This app is older than nook on this computer, so they do not understand each other.")
+                .to_owned(),
+            Some(say!("Update this app")),
+        ),
+        (Older::Nook, None) => (
+            say!("nook on this computer is older than this app, so they do not understand each other.")
+                .to_owned(),
+            Some(say!("Update nook", as "on a button")),
+        ),
+        (Older::Nook, Some(version)) => (
+            say!(
+                "The daemon is still the version before, because a task or a lead is active. It changes to nook {version} when nothing is active anymore.",
+                version
+            ),
+            None,
+        ),
+    }
+}
+
 fn connect_again(_: &mut Window, cx: &mut gpui::App) {
     Nook::read(cx).machine().connect_again();
 }
@@ -604,7 +680,11 @@ fn nothing(says: &'static str, cx: &Context<Shell>) -> Div {
 
 #[cfg(test)]
 mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+
     use super::*;
+    use crate::fake::{Fake, window};
+    use crate::updates::tests::Here;
 
     #[test]
     fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
@@ -632,5 +712,50 @@ mod tests {
         assert_eq!(width(180., false), Some(180.));
         assert_eq!(width(149., false), None);
         assert_eq!(width(149., true), Some(150.));
+    }
+
+    #[test]
+    fn an_app_and_a_daemon_that_do_not_fit_say_which_is_older_and_what_helps() {
+        let version = "99.0.0".parse().ok();
+        for (older, waits, begins, button) in [
+            (
+                Older::App,
+                None,
+                "This app is older",
+                Some("Update this app"),
+            ),
+            (
+                Older::App,
+                version,
+                "This app is older",
+                Some("Update this app"),
+            ),
+            (
+                Older::Nook,
+                None,
+                "nook on this computer is older",
+                Some("Update nook"),
+            ),
+            (Older::Nook, version, "The daemon is still", None),
+        ] {
+            let (says, label) = misfit(older, waits);
+            assert!(says.starts_with(begins), "{says}");
+            assert_eq!(label, button);
+        }
+    }
+    #[gpui::test]
+    fn only_an_app_that_can_be_updated_offers_it(cx: &mut TestAppContext) {
+        let (_shell, _files, cx) = window(&Fake::new(), cx);
+        let has_button = |link: &Link, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| Misfit::of(link, cx).map(|it| it.button.is_some()))
+        };
+        let misfits = Link::OtherVersion {
+            older: Older::App,
+            says: "Another version".to_owned(),
+        };
+        assert_eq!(has_button(&misfits, cx), None);
+        let _here = Here::start(cx);
+        assert_eq!(has_button(&misfits, cx), Some(true));
+        assert_eq!(has_button(&Link::Online, cx), None);
     }
 }

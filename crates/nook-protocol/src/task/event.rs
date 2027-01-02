@@ -44,6 +44,18 @@ pub struct TaskCreated {
     /// That of the user, or of the labels of the issue if `by_label`.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
+    /// `None` if it is `by_label`, or if an older Nook made the task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_by: Option<StartedBy>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StartedBy {
+    Person,
+    /// An agent that a person talks to about the project. Nook does not know whether they agreed to
+    /// this task.
+    Lead,
 }
 
 #[expect(
@@ -217,7 +229,7 @@ impl StateChanged {
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{StateChanged, TaskCreated, Unused};
+    use super::{StartedBy, StateChanged, TaskCreated, Unused};
     use crate::config::Failure;
     use crate::event::samples::change;
     use crate::event::{Decider, Decision, Event, Retry, Verdict};
@@ -284,6 +296,7 @@ pub mod samples {
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
+                    started_by: Some(StartedBy::Lead),
                 }),
             ),
             sample_recorded(

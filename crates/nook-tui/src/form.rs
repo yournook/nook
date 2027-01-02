@@ -18,8 +18,8 @@ use crate::reader::Reading;
 use crate::resume::ForResume;
 use crate::schedule::Schedule;
 use crate::text::sentence;
-use crate::ui_settings::Keys;
 use crate::{no_resume, prompt_form};
+use nook_client::ui_settings::Keys;
 
 mod answers;
 pub(crate) mod approve;

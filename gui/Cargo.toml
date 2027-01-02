@@ -5,7 +5,7 @@ resolver = "3"
 members = ["crates/model", "crates/link", "crates/ffi", "apps/desktop"]
 
 [workspace.package]
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/yournook/nook"
@@ -26,7 +26,8 @@ debug = 0
 
 [profile.release]
 strip = "debuginfo"
-lto = "thin"
+lto = true
+codegen-units = 1
 
 [workspace.lints.rust]
 unsafe_code = "deny"

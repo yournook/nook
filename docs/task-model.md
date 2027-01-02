@@ -148,6 +148,7 @@ While an agent works, others merge their changes. The gates should check what wi
 - **Only if `origin` is on GitHub.** What counts is the commit that the branch has there. nook asks for it before the gates. It fetches that one commit, and no branch of yours moves. If GitHub does not answer within one minute, nook uses the newest commit that GitHub named before. For the next minute, nook uses that commit for the other tasks of the project as well, so that they do not all wait in vain.
 - **In a repository from elsewhere, or without an `origin`,** nook takes nothing in by itself. The gates run on the commit of the task, however far the branch here has moved, because the agent can move that branch too. The same holds if nook cannot find out where `origin` is. The log of the daemon then says so.
 - **If the agent merged the base branch by itself,** the task counts as started from the newest commit that both its branch and the base branch on GitHub have. So what others changed is not in the diff, also if the rest of the base branch cannot be taken in. This does not hold if the task started with something that the base branch on GitHub does not have, such as an earlier task that is not merged yet. Then the diff has what others changed, too.
+- **If nook did not find such a merge out,** for example because GitHub did not answer, the diff can hide that the agent took back what others did. GitHub would merge that as well. So nook looks again before it merges the pull request, and [leaves the merge to GitHub](terminal-ui/pull-requests.md#merge-or-close-it) then.
 - **If the base branch conflicts,** nook [asks the agent once](#a-conflict-with-the-base-branch) to solve the conflict. If the conflict is still there afterwards, or the agent cannot be asked, the gates run anyway, and the task needs review, with a signal that names the files. You can then let the agent merge the base branch with [a fix](terminal-ui/fix.md), or approve the task to leave it as it is. A new commit alone does not end the conflict: the task needs review until its branch has the base branch or until you approve it. Until then, an update with newer changes of an earlier task is refused.
 - **No failure holds the task up.** If the base branch cannot be taken in, the gates run on the commit of the task alone, and the log of the daemon says why. The same holds if asking GitHub and making the merge together take longer than 90 seconds. So a slow network costs each run 90 seconds at most, once.
 - **nook does not stop while the branch gets the merge.** At that point Git only has to write files, which usually takes moments. If you stop the task or the daemon in the meantime, the stop waits for the merge. nook stops Git only if a disk hangs, after 10 minutes.
@@ -170,7 +171,7 @@ nook does not take the base branch in where that would do harm, or where Git wou
 - The merge would add a file whose path differs from another one only in upper and lower case, such as `readme.md` beside `README.md`, on a disk that does not tell the two apart, as is usual on macOS.
 - Somebody else changed or committed something in the worktree after the agent had ended.
 
-To turn all of this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. This also applies to the next run of a task that has already started.
+To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started.
 
 ### A conflict with the base branch
 
@@ -271,6 +272,16 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 - **A conversation starts all the same,** and nook tells you if the disk is short.
 - **What nook cannot measure counts as enough.** The log of the daemon says so once.
 
+## What nook merges by itself
+
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files. nook does not do this yet: the code decides whether it may, and a later change acts on it.
+
+1. Only the gates lead to such a merge. nook merges the commit on which the gates of the task passed last, and only if the task was never in Needs review. What a person had to look at once is merged by a person, whether they approved it, asked for a fix, or let the gates run again.
+2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it. These are two holds, and the end of one leaves the other.
+3. Nothing is merged while the project is stopped or the setting is off.
+
+The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. For example, a person merges a change of the files that say what CI does, and a commit whose message tells GitHub to run no checks. And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
+
 ## What is proved and what is tested
 
 | Rule | Proved about the model | Tested in the code |
@@ -290,6 +301,7 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Running again, 2 and 4 | Yes | Through the table |
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
+| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They perform random actions and check all five rules after each one. The actions run on the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 
@@ -298,6 +310,7 @@ The tests of the project are in [rules.rs](../crates/nook-core/src/service/sched
 The model is proved, and tests show that the code follows the same table. nook itself is not proved. These points are outside the proofs:
 
 - **What a trigger means.** The model takes two things for granted: that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
+- **Who releases a task.** The model takes for granted that only a person does.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a separate condition, and a test in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) checks it for every way to start a run.
 - **That the agent is asked only once** to solve [a conflict with the base branch](#a-conflict-with-the-base-branch). The table lets a task go from Verifying to Running and back as often as it likes. The code uses the record to decide whether the agent was asked, and tests check that.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. So does one that nook began to run again by itself, if [a person commits](terminal-ui/by-hand.md#what-starts-by-itself) before its agent starts. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, nook first removes the worktree that the retry made, as a drop does. The model has this as a separate event, `nothingHappened`.

@@ -54,27 +54,14 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
         return;
     };
     let (show, of_issues, to_change) = (key.clone(), key.clone(), key.clone());
-    let change = if project.stop().is_some() {
-        Item::new(
-            say!("Start"),
-            say!("Lets agents and gates start again"),
-            move |window, cx| {
-                let key = to_change.clone();
-                shell::with(window, cx, move |_, window, cx| start(key, window, cx));
-            },
-        )
+    let (name, about) = if project.stop().is_some() {
+        (say!("Start"), say!("Lets agents and gates start again"))
     } else {
-        Item::new(
-            say!("Stop"),
-            say!("No agent and no gate starts"),
-            move |window, cx| {
-                let key = to_change.clone();
-                let view = cx.new(|cx| StopProject::new(key, window, cx));
-                let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
-                shell::open_to_write(view, has_text, window, cx);
-            },
-        )
+        (say!("Stop"), say!("No agent and no gate starts"))
     };
+    let change = Item::new(name, about, move |window, cx| {
+        stop_or_start(&to_change, window, cx);
+    });
     let items = vec![
         Item::new(
             say!("Show"),
@@ -99,8 +86,23 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
     shell::open_menu(menu, window, cx);
 }
 
+/// Asks before it stops.
+pub fn stop_or_start(key: &ProjectKey, window: &mut Window, cx: &mut App) {
+    let project = { Nook::read(cx).snapshot().project(&key.project) };
+    let Some(is_stopped) = project.map(|it| it.stop().is_some()) else {
+        return;
+    };
+    let key = key.clone();
+    if is_stopped {
+        return shell::with(window, cx, move |_, window, cx| start(key, window, cx));
+    }
+    let view = cx.new(|cx| StopProject::new(key, window, cx));
+    let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
+    shell::open_to_write(view, has_text, window, cx);
+}
+
 /// Lets agents and gates of the project start again.
-pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
+pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &mut Context<V>) {
     order(
         move |machine| machine.start_project(&key),
         |_, answer, window, cx| {
@@ -115,7 +117,7 @@ pub fn start<V: 'static>(key: ProjectKey, window: &Window, cx: &Context<V>) {
     );
 }
 
-struct StopProject {
+pub(crate) struct StopProject {
     key: ProjectKey,
     why: Entity<Field>,
     sending: Sending,

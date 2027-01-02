@@ -11,8 +11,8 @@ use crate::parts::{Button, columns, out_of_view, scrolled};
 use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::{KeyAction, Window};
 use crate::view::list::{project_width, widths};
+use nook_client::ui_settings::{KeyAction, Window};
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;

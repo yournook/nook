@@ -6,17 +6,22 @@
     reason = "AppKit calls back what it knows only by its name"
 )]
 
+use std::cell::RefCell;
+use std::time::Duration;
+
 use async_channel::{Receiver, Sender};
-use gpui::{App, Window};
+use gpui::{App, Global, Task, Window};
+use objc2::ffi::class_addMethod;
 use objc2::rc::Retained;
-use objc2::runtime::{NSObjectProtocol, ProtocolObject};
+use objc2::runtime::{AnyClass, AnyObject, Imp, NSObjectProtocol, ProtocolObject, Sel};
 use objc2::{
     AnyThread as _, DefinedClass as _, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     sel,
 };
 use objc2_app_kit::{
-    NSCellImagePosition, NSImage, NSMenu, NSMenuDelegate, NSMenuItem, NSStatusBar, NSStatusItem,
-    NSVariableStatusItemLength, NSView, NSWindow, NSWindowDidExitFullScreenNotification,
+    NSApplicationTerminateReply, NSCellImagePosition, NSImage, NSMenu, NSMenuDelegate, NSMenuItem,
+    NSStatusBar, NSStatusItem, NSVariableStatusItemLength, NSView, NSWindow,
+    NSWindowDidExitFullScreenNotification,
 };
 use objc2_foundation::{
     NSActivityOptions, NSData, NSNotification, NSNotificationCenter, NSObject, NSProcessInfo,
@@ -27,6 +32,9 @@ use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 const MARK: &[u8] = include_bytes!("../assets/bundle/menu-bar.svg");
 /// In points, as macOS has its own.
 const MARK_SIZE: f64 = 18.;
+
+/// Leaving a full screen takes about one second.
+const LONGEST_ANIMATION: Duration = Duration::from_secs(5);
 
 /// What a row of a menu says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -219,8 +227,13 @@ impl EndOfFullScreen {
     }
 }
 
+/// A window that leaves its full screen before it goes away.
+struct Going(#[expect(dead_code, reason = "ends with it")] Task<()>);
+
+impl Global for Going {}
+
 /// Takes the window away without closing it. `activate_window` brings it back.
-pub fn hide(window: &Window, cx: &App) {
+pub fn hide(window: &Window, cx: &mut App) {
     let Some(native) = native(window) else {
         return;
     };
@@ -229,14 +242,94 @@ pub fn hide(window: &Window, cx: &App) {
         window.toggle_fullscreen();
         EndOfFullScreen::of(&native)
     });
+    let (keeps, ended) = full_screen.unzip();
+    go(
+        ended,
+        move || {
+            drop(keeps);
+            native.orderOut(None);
+        },
+        cx,
+    );
+}
+
+/// Whether it is nowhere, as after [`hide`]. [`Window::is_visible`] says something else: it is false
+/// too while another window covers this one.
+#[must_use]
+pub fn is_away(window: &Window) -> bool {
+    native(window).is_some_and(|native| !native.isVisible() && !native.isMiniaturized())
+}
+
+/// After a full screen has `ended`, if there is one. If that does not happen, the window stays.
+fn go(ended: Option<Receiver<()>>, away: impl FnOnce() + 'static, cx: &mut App) {
     // Not at once, because GPUI hears of it while it goes.
-    cx.spawn(async move |_| {
-        if let Some((_keeps, ended)) = full_screen {
-            let _ = ended.recv().await;
+    let going = cx.spawn(async move |cx| {
+        if let Some(ended) = ended {
+            let gives_up = ended.clone();
+            let executor = cx.background_executor().clone();
+            let _patience = cx.spawn(async move |_| {
+                executor.timer(LONGEST_ANIMATION).await;
+                gives_up.close();
+            });
+            if ended.recv().await.is_err() {
+                return;
+            }
         }
-        native.orderOut(None);
-    })
-    .detach();
+        away();
+    });
+    cx.set_global(Going(going));
+}
+
+/// The person wants the window, so it does not go away anymore.
+pub fn keep(cx: &mut App) {
+    if cx.has_global::<Going>() {
+        cx.remove_global::<Going>();
+    }
+}
+
+thread_local! {
+    /// Whether the app may end now.
+    static MAY_END: RefCell<Option<Box<dyn Fn() -> bool>>> = RefCell::default();
+}
+
+type ShouldTerminate =
+    extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject) -> NSApplicationTerminateReply;
+
+/// Asks this before every end of the app, also one that comes from the Dock, or with that of the
+/// computer. GPUI does not, so its delegate gets the method here.
+pub fn ask_before_end(may_end: impl Fn() -> bool + 'static) {
+    MAY_END.with_borrow_mut(|it| *it = Some(Box::new(may_end)));
+    if let Some(delegate) = AnyClass::get(c"GPUIApplicationDelegate") {
+        add_should_terminate(delegate);
+    }
+}
+
+fn add_should_terminate(delegate: &AnyClass) {
+    let method: ShouldTerminate = should_terminate;
+    // SAFETY: The types are those of `applicationShouldTerminate:`, which takes an object and
+    // returns an unsigned integer, and AppKit calls it on the main thread. If the class has the
+    // method already, this changes nothing.
+    unsafe {
+        class_addMethod(
+            std::ptr::from_ref(delegate).cast_mut(),
+            sel!(applicationShouldTerminate:),
+            std::mem::transmute::<ShouldTerminate, Imp>(method),
+            c"Q@:@".as_ptr(),
+        );
+    }
+}
+
+extern "C-unwind" fn should_terminate(
+    _: &AnyObject,
+    _: Sel,
+    _: *mut AnyObject,
+) -> NSApplicationTerminateReply {
+    let may_end = MAY_END.with_borrow(|it| it.as_ref().is_none_or(|may_end| may_end()));
+    if may_end {
+        NSApplicationTerminateReply::TerminateNow
+    } else {
+        NSApplicationTerminateReply::TerminateCancel
+    }
 }
 
 /// There is none behind the windows of tests and pictures.
@@ -248,3 +341,6 @@ fn native(window: &Window) -> Option<Retained<NSWindow>> {
     // SAFETY: GPUI gives its own view, which is there as long as the window.
     unsafe { handle.ns_view.cast::<NSView>().as_ref() }.window()
 }
+
+#[cfg(test)]
+mod tests;

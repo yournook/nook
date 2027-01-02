@@ -11,6 +11,7 @@
 //! ├── daemon.log
 //! ├── nook.toml                        # the user's settings for every project
 //! ├── ui.toml                          # what the user chose for the screen
+//! ├── ui.toml.lock                      # held while a screen writes ui.toml
 //! ├── projects.toml                     # internal project name → repository
 //! ├── projects.toml.lock                # held while projects.toml is rewritten
 //! ├── accounts.toml                     # the accounts of the agents, without a login
@@ -20,6 +21,7 @@
 //! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
 //! ├── update.lock                       # held while the program is replaced
+//! ├── replaced-app/                     # the app for the Mac before the last update
 //! ├── replaced-nook                     # the program before the last update
 //! ├── daemon-nook                       # a copy of that of the daemon, on macOS
 //! ├── trace.pipe                        # there for a moment when a step starts, on macOS
@@ -120,6 +122,11 @@ impl NookDir {
     }
 
     #[must_use]
+    pub fn ui_lock(&self) -> PathBuf {
+        self.root.join("ui.toml.lock")
+    }
+
+    #[must_use]
     pub fn projects_file(&self) -> PathBuf {
         self.root.join("projects.toml")
     }
@@ -173,6 +180,13 @@ impl NookDir {
     #[must_use]
     pub fn replaced_program(&self) -> PathBuf {
         self.root.join("replaced-nook")
+    }
+
+    /// The app for the Mac from before the last update. Its name does not end with `.app`, so that
+    /// macOS does not take it for the installed one.
+    #[must_use]
+    pub fn replaced_app(&self) -> PathBuf {
+        self.root.join("replaced-app")
     }
 
     #[must_use]

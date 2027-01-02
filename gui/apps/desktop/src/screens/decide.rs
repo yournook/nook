@@ -147,9 +147,9 @@ impl Made {
     }
 }
 
-pub(super) struct Asking {
+pub(crate) struct Asking {
     pub(super) key: TaskKey,
-    pub(super) by: Do,
+    pub(crate) by: Do,
     /// The window of the task, if that asks and the person is done with the task then.
     pub(super) from: Option<WeakEntity<TaskWindow>>,
     title: SharedString,
@@ -270,11 +270,13 @@ impl Asking {
     }
 
     fn has_text(&self, cx: &App) -> bool {
-        self.asked.as_ref().is_some_and(|asked| {
-            let (now, first) = (asked.field.as_ref(), asked.question.field.as_ref());
-            let pair = now.zip(first);
-            pair.is_some_and(|(now, first)| now.read(cx).text() != first.text)
-        })
+        // Between two questions, the text is in none of them.
+        self.written.is_some()
+            || self.asked.as_ref().is_some_and(|asked| {
+                let (now, first) = (asked.field.as_ref(), asked.question.field.as_ref());
+                let pair = now.zip(first);
+                pair.is_some_and(|(now, first)| now.read(cx).text() != first.text)
+            })
     }
 
     fn take(&mut self, answer: Answer<Question>, window: &mut Window, cx: &mut Context<Self>) {

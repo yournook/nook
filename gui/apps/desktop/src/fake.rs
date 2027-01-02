@@ -1,14 +1,18 @@
 //! A daemon with two projects, in each of which two tasks need a review, as far as the screens ask
 //! it.
 
+use std::collections::HashMap;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixStream;
+use std::net::Shutdown;
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
+use nook_app_model::nook_protocol::decision::event::Verdict;
 use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::features;
@@ -33,12 +37,21 @@ use nook_app_model::{MachineId, NoWay, Open, ProjectKey, TaskKey};
 use tempfile::TempDir;
 
 use crate::nook::Nook;
+use crate::open_at::OpenAt;
 use crate::shell::Shell;
+use crate::updates;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tells {
     AtOnce,
     WithTheNext,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Daemon {
+    Runs,
+    /// Until somebody starts it.
+    Ended,
 }
 
 pub struct State {
@@ -65,10 +78,12 @@ pub struct State {
     pub groups: Vec<ProjectGroup>,
     /// What is asked about a task is refused.
     pub fails: bool,
+    daemon: Daemon,
+    pub starts: usize,
     /// Whatever was asked about a task, such as `details 1`.
     pub asked: Vec<String>,
     news: u64,
-    pub decided: Vec<(ProjectName, TaskId)>,
+    pub decided: HashMap<(ProjectName, TaskId), TaskState>,
     followers: Vec<(ProjectName, UnixStream)>,
     /// Those who follow which projects and groups there are.
     watchers: Vec<UnixStream>,
@@ -117,7 +132,7 @@ fn task_of(id: TaskId, state: &State, phase: TaskState) -> (Task, TaskDetails) {
     let run = state.run;
     (now.id, now.runs) = (id, run);
     // A decision is an event too.
-    now.state_event = 2 * u64::from(run) + u64::from(phase == TaskState::Passed);
+    now.state_event = 2 * u64::from(run) + u64::from(phase != TaskState::NeedsReview);
     now.interactive = state.waits;
     now.activity = state.waits.then_some(Activity {
         last_output: None,
@@ -178,9 +193,11 @@ impl Fake {
             log: "",
             groups: Vec::new(),
             fails: false,
+            daemon: Daemon::Runs,
+            starts: 0,
             asked: Vec::new(),
             news: 0,
-            decided: Vec::new(),
+            decided: HashMap::new(),
             followers: Vec::new(),
             watchers: Vec::new(),
         })))
@@ -207,6 +224,30 @@ impl Fake {
             let of = |news: &&Response| matches!(news, Response::Followed { project: of, .. } if of == project);
             send(follower, news.iter().find(of).unwrap());
         }
+    }
+
+    /// Ends like a daemon that is stopped.
+    pub fn leave(&self) {
+        let mut state = self.state();
+        state.daemon = Daemon::Ended;
+        let followers = std::mem::take(&mut state.followers);
+        let followers = followers.into_iter().map(|(_, stream)| stream);
+        for stream in followers.chain(std::mem::take(&mut state.watchers)) {
+            // The app can be gone.
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+
+    /// Also for those who come over a socket in the file system.
+    pub fn listen(&self, socket: &Path) {
+        let listener = UnixListener::bind(socket).unwrap();
+        let fake = self.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let (fake, stream) = (fake.clone(), stream.unwrap());
+                std::thread::spawn(move || fake.serve(stream));
+            }
+        });
     }
 
     /// Changes the groups, and tells those who follow them.
@@ -242,12 +283,8 @@ impl Fake {
         state.news += 1;
         let mut tasks = Vec::from([1, 2].map(|id| {
             let id = TaskId::new(id).unwrap();
-            let is_decided = state.decided.contains(&(project.clone(), id));
-            let now = if is_decided {
-                TaskState::Passed
-            } else {
-                state.phase
-            };
+            let decided = state.decided.get(&(project.clone(), id)).copied();
+            let now = decided.unwrap_or(state.phase);
             let (mut task, _) = task_of(id, &state, now);
             task.prompt = Some(state.titles[usize::from(id.get() == 2)].to_owned());
             task
@@ -398,7 +435,17 @@ impl Fake {
                 self.state().asked.push(format!("clear lead {of}"));
                 Response::LeadCleared { was_there: true }
             }
-            Request::DecideTask { project, task, .. } => {
+            Request::DecideTask {
+                project,
+                task,
+                verdict,
+                ..
+            } => {
+                let after = match verdict {
+                    Verdict::Approved { .. } => TaskState::Passed,
+                    // Its agent goes on.
+                    Verdict::Rejected { .. } => TaskState::Running,
+                };
                 let of = if project.as_str() == "app" {
                     String::new()
                 } else {
@@ -406,12 +453,14 @@ impl Fake {
                 };
                 let answer = self.about_task(&format!("decide {of}{task}"), |state| {
                     Response::TaskDecided {
-                        task: Box::new(task_of(task, state, TaskState::Passed).1.task),
+                        task: Box::new(task_of(task, state, after).1.task),
                         is_pushed: false,
                     }
                 });
                 if matches!(answer, Response::TaskDecided { .. }) {
-                    self.change(|state| state.decided.push((project, task)));
+                    self.change(|state| {
+                        state.decided.insert((project, task), after);
+                    });
                 }
                 answer
             }
@@ -443,10 +492,20 @@ impl Fake {
 
 impl Open for Fake {
     fn open(&self) -> Result<UnixStream, NoWay> {
+        if self.state().daemon == Daemon::Ended {
+            return Err(NoWay::NotRunning);
+        }
         let (app, daemon) = UnixStream::pair().unwrap();
         let fake = self.clone();
         std::thread::spawn(move || fake.serve(daemon));
         Ok(app)
+    }
+
+    fn start(&self) -> Result<(), NoWay> {
+        let mut state = self.state();
+        state.starts += 1;
+        state.daemon = Daemon::Runs;
+        Ok(())
     }
 }
 
@@ -463,6 +522,16 @@ pub fn until(cx: &mut VisualTestContext, is: impl Fn(&mut VisualTestContext) -> 
     panic!("it did not happen");
 }
 
+/// As [`window`], after the app has started again from there.
+pub fn window_at<'a>(
+    fake: &Fake,
+    from: OpenAt,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Shell>, TempDir, &'a mut VisualTestContext) {
+    cx.update(|cx| cx.set_global(from));
+    window(fake, cx)
+}
+
 /// Its window is in front, and it knows the tasks. The files are in the directory.
 pub fn window<'a>(
     fake: &Fake,
@@ -473,6 +542,7 @@ pub fn window<'a>(
     cx.update(|cx| {
         crate::set_up(cx);
         Nook::start_with(Arc::new(fake.clone()), files.path(), cx);
+        updates::start_with(None, cx);
     });
     let (shell, cx) = cx.add_window_view(Shell::new);
     cx.update(|window, _| window.activate_window());

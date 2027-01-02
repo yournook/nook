@@ -164,12 +164,14 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
                 let unreachable = task.pull_request_unreachable.as_mut();
                 let unreachable = unreachable.map(|it| &mut it.detail);
                 let not_started = task.start_failed.as_mut().map(|it| &mut it.detail);
-                failed.into_iter().chain(unreachable).chain(not_started)
+                let texts = failed.into_iter().chain(unreachable).chain(not_started);
+                texts.chain(task.merging.refusal_mut())
             });
             texts.collect()
         }
         Response::Event(recorded) => match &mut recorded.event {
             Event::PushFailed(failed) => vec![&mut failed.detail],
+            Event::MergeFailed(failed) => vec![&mut failed.detail],
             Event::PullRequestUnreachable(unreachable) => vec![&mut unreachable.detail],
             Event::StartFailed(failed) => vec![&mut failed.detail],
             _ => Vec::new(),

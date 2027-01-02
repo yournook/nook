@@ -1,9 +1,11 @@
 //! Draws the app to a file, without a window: `picture OUT.png [dark] [WIDTHxHEIGHT] [KEY…]`.
 //! It follows the daemon in `NOOK_APP_HOME`. `text:WORDS` types words, `click:X,Y`
 //! clicks there, `hold:cmd` holds that key, `wait` waits for answers, and `pair:NAME` is a phone that scans a new code and then
-//! connects.
+//! connects. `NOOK_PICTURE_UPDATE` is a program that says what `nook self` would, and without it the
+//! app is a build for developers.
 
 use std::os::unix::net::UnixStream;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,8 +20,11 @@ use nook_app::nook::Nook;
 use nook_app::screens::quit::quit;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
-use nook_app::{keys, language, set_up};
+use nook_app::updates::{self, Installed};
+use nook_app::{keys, set_up, settings};
 use nook_app_link::{PrivateKey, RemoteComputer};
+use nook_app_model::LocalDaemon;
+use nook_app_model::nook_client::update::{Program, Version};
 
 /// A daemon of the same computer has answered by then.
 const WAIT: Duration = Duration::from_millis(900);
@@ -46,9 +51,10 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
-        language::start(&own_files(&home), cx);
+        settings::start(LocalDaemon::new(&home).nook(), &own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
+        updates::start_with(installed(&home), cx);
         cx.on_action(|_: &keys::Quit, cx| quit(cx));
     });
     let window = cx.open_window(size(px(width), px(height)), |window, cx| {
@@ -90,6 +96,22 @@ fn main() -> anyhow::Result<()> {
     wait(window, &mut cx);
     cx.capture_screenshot(window)?.save(&out)?;
     Ok(())
+}
+
+/// The app of the picture is never replaced, and never starts again.
+fn installed(home: &Path) -> Option<Installed> {
+    let program = PathBuf::from(std::env::var_os("NOOK_PICTURE_UPDATE")?);
+    Some(Installed {
+        nook: LocalDaemon::new(home).nook().clone(),
+        app: home.join("nook.app"),
+        own: Program {
+            path: program.clone(),
+            version: Version::own(),
+            can_be_replaced: true,
+        },
+        program,
+        opens: Box::new(|_| Ok(())),
+    })
 }
 
 fn wait(window: AnyWindowHandle, cx: &mut HeadlessAppContext) {

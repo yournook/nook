@@ -4,6 +4,8 @@
 //! old, and once more afterwards. Something that was done already, for example before an answer got
 //! lost, is not done again.
 
+use nook_protocol::event::MergeFailed;
+
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::records::pull_request::{
@@ -63,6 +65,7 @@ impl Scheduler {
                          merged; look at it again"
                     )));
                 }
+                this.take_over_merge(&project, id, &target)?;
                 let github = this.github(&target.repository);
                 let number = target.number;
                 if target.into_queue {
@@ -77,6 +80,25 @@ impl Scheduler {
             this.after_the_end(&project, id)
         })
         .await
+    }
+
+    /// Nook can have asked for the merge before, without an answer. GitHub has not done that, as it
+    /// said just now.
+    fn take_over_merge(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        target: &MergeTarget,
+    ) -> Result<(), Error> {
+        let mut store = self.open_store(project)?;
+        if !store.task(id)?.has_begun_to_merge() {
+            return Ok(());
+        }
+        let failed = MergeFailed {
+            commit: target.commit.clone(),
+            detail: "a person merges it now".to_owned(),
+        };
+        store.record_merge_failed(id, failed)
     }
 
     /// Closes the pull request without a merge, after `reason` was written there as a comment. The
@@ -116,7 +138,7 @@ impl Scheduler {
     }
 
     /// If GitHub does not answer, what was done stays done, and GitHub is asked again later.
-    fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+    pub(super) fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         if let Err(error) = self.ask_about(project, id) {
             tracing::warn!(
                 task = %id,
@@ -141,7 +163,7 @@ impl Scheduler {
         Ok(is_the_one && status.is_some_and(|status| status.state == state))
     }
 
-    fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
+    pub(super) fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
         GitHub {
             environment: &self.0.environment,
             repository,

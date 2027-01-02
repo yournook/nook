@@ -14,7 +14,8 @@ namespace Nook
 /-- Why a task is held back. Each of them is a hold of its own. -/
 inductive Hold where
   | person
-  /-- No person started the task, or gave it what it was asked last. -/
+  /-- No person started the task, or gave it what it was asked last, or not only its agent wrote
+  it. -/
   | nobody
   deriving DecidableEq
 

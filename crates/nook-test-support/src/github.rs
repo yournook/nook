@@ -36,6 +36,28 @@ pub enum Merge {
     Rebase,
 }
 
+/// What an app does for a commit, also if it has no check.
+#[derive(Debug, Clone, Copy)]
+pub struct Suite {
+    pub app: &'static str,
+    /// In the words of GitHub, such as `CANCELLED`, or `None` while it is queued.
+    pub ended: Option<&'static str>,
+    /// The name of the workflow, if the app is GitHub Actions.
+    pub workflow: Option<&'static str>,
+}
+
+impl Suite {
+    fn json(&self) -> Value {
+        let run = { self.workflow }.map(|name| json!({ "workflow": { "name": name } }));
+        json!({
+            "status": if self.ended.is_some() { "COMPLETED" } else { "QUEUED" },
+            "conclusion": self.ended,
+            "app": { "slug": self.app },
+            "workflowRun": run,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct LabeledIssue {
     pub number: u64,
@@ -128,6 +150,7 @@ impl FakeGitHub {
         fs::write(home.join(".profile"), profile).expect("the profile should be written");
         let github = Self::at(home);
         github.allow_merges([true; 3], "MERGE");
+        github.write_for_the_queue("Merge it", "\"SQUASH\"");
         github
     }
 
@@ -434,7 +457,7 @@ impl FakeGitHub {
         self.set("loses-labels", loses.then_some(""));
     }
 
-    /// The answers about comments, labels, and runs of failed jobs get lost after GitHub has done
+    /// The answers about comments, labels, merges, and runs of failed jobs get lost after GitHub has done
     /// what was asked, until it is called with `false`.
     pub fn lose_answers(&self, loses: bool) {
         self.set("loses-answers", loses.then_some(""));
@@ -507,7 +530,31 @@ impl FakeGitHub {
             })
         };
         let nodes: Vec<Value> = checks.iter().map(check).collect();
-        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
+        let outcomes = checks.iter().map(|check| check.2);
+        self.set_rollup(number, outcomes, &nodes);
+    }
+
+    /// GitHub says for all of them together what the worst one says.
+    fn set_rollup<'a>(
+        &self,
+        number: u64,
+        outcomes: impl Iterator<Item = Option<&'a str>>,
+        nodes: &[Value],
+    ) {
+        let (mut has_failed, mut runs) = (false, false);
+        for outcome in outcomes {
+            match outcome {
+                Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => {}
+                None | Some("PENDING" | "EXPECTED") => runs = true,
+                Some(_) => has_failed = true,
+            }
+        }
+        let state = match (has_failed, runs) {
+            (true, _) => "FAILURE",
+            (false, true) => "PENDING",
+            (false, false) => "SUCCESS",
+        };
+        let rollup = json!({ "state": state, "contexts": list(nodes) });
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
@@ -535,10 +582,7 @@ impl FakeGitHub {
             })
         };
         let nodes: Vec<Value> = statuses.iter().map(status).collect();
-        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
-        let head = self.branch(&self.head(number));
-        let head = head.expect("the branch of the pull request should exist");
-        self.set_part(number, &format!("checks-{head}"), &rollup);
+        self.set_rollup(number, statuses.iter().map(|it| Some(it.1)), &nodes);
     }
 
     pub fn set_draft(&self, number: u64, is_draft: bool) {
@@ -684,6 +728,60 @@ impl FakeGitHub {
         self.lines("merges").into_iter().map(parse).collect()
     }
 
+    /// How often GitHub was asked for a merge, past the queue, whatever it answered.
+    #[must_use]
+    pub fn merge_tries(&self) -> usize {
+        self.lines("merge-tries").len()
+    }
+
+    /// The commits that `gh` put into the merge queue.
+    #[must_use]
+    pub fn queuings(&self) -> Vec<String> {
+        self.lines("queuings")
+    }
+
+    /// GitHub does not merge or queue what it is asked for, and `gh` says `why`, as for a fault of
+    /// GitHub.
+    pub fn lose_merges(&self, why: Option<&str>) {
+        self.set("merge-loses", why);
+    }
+
+    /// The same for this pull request alone, and not for the merge queue.
+    pub fn lose_merges_of(&self, number: u64, why: &str) {
+        self.write_whole(&self.part(number, "loses"), why);
+    }
+
+    /// The `text` of the messages that GitHub would write for a merge, and how the queue merges,
+    /// as JSON.
+    pub fn write_for_the_queue(&self, text: &str, method: &str) {
+        let texts = ["MERGE", "SQUASH", "REBASE"].map(|method| {
+            let text = json!(text);
+            format!("\"title_{method}\":{text},\"text_{method}\":\"\"")
+        });
+        let queue = format!("{{\"configuration\":{{\"mergeMethod\":{method}}}}}");
+        let rest = format!("{}}},\"mergeQueue\":{queue}}}}}}}\n", texts.join(","));
+        self.set("merge-texts", Some(&rest));
+    }
+
+    /// The process that asks GitHub is killed once it comes to `point`: `question-1` for the next
+    /// question about pull requests, and `question-2` for the one after it, `methods` for the ways
+    /// of merging, and `before-merge` or `after-merge`, which also stand for the merge queue.
+    pub fn kill_at(&self, point: &str) {
+        self.set("kills-at", Some(point));
+    }
+
+    /// They are for every commit of the pull request.
+    pub fn set_suites(&self, number: u64, suites: &[Suite]) {
+        let nodes: Vec<Value> = suites.iter().map(Suite::json).collect();
+        self.set_part(number, "suites", &list(&nodes));
+    }
+
+    /// The pull requests whose runs GitHub was asked for, once for each question.
+    #[must_use]
+    pub fn suites_asked(&self) -> Vec<String> {
+        self.lines("suites-asked")
+    }
+
     pub fn refuse_merges(&self, why: Option<&str>) {
         self.set("refuses-merges", why);
     }
@@ -730,7 +828,7 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// The next question about pull requests, or for the log of a job, is answered with what is
+    /// The next question about pull requests, for the ways of merging, or for the log of a job, is answered with what is
     /// true when it is asked, but only once [`hand_out`](Self::hand_out) is called with `name`. The
     /// answer waits as soon as [`held`](Self::held) is there. Questions that come later are
     /// answered meanwhile.

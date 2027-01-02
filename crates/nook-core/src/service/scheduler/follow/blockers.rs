@@ -144,7 +144,7 @@ fn statuses_of(
     let (issues, base_commit) = match read {
         Ok(read) => read,
         Err(error) => {
-            let why = detail_of(error);
+            let why = detail_of(&error);
             let status = |&number| (number, BlockerStatus::Unreadable { why: why.clone() });
             return numbers.iter().map(status).collect();
         }

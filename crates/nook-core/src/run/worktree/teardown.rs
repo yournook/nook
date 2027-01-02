@@ -277,6 +277,7 @@ impl Teardown<'_> {
     pub(super) fn remove_rest(&self, store: &EventStore, task: &Task) -> Option<String> {
         // Usually there is none.
         let _ = fs::remove_file(self.nook.setup_again(self.project, task.id));
+        let _ = fs::remove_file(self.nook.files_left(self.project, task.id));
         let needed_by = if self.is_empty.load(Ordering::Relaxed) {
             NeededBy::Nothing
         } else {

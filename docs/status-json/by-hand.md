@@ -12,6 +12,7 @@
 | `from_base` | boolean | Whether the branch also has newer commits of the base branch that came without a merge commit, for example through a rebase. They are not included in `commits` and `count`. |
 | `lost` | array | The commits of the task that the branch no longer has, the oldest first, at most the newest 100. Empty if the branch was not moved back or rewritten. |
 | `after_run` | boolean | Whether the branch may have moved after the agent had ended. False if the last run did not reach its checks and the branch is where that run left it, or where the next daemon found it. While it is true, nook does not retry or resume the task by itself. |
+| `is_from_run` | boolean | Whether the last run certainly left the branch like this: its agent, or its setup if the task had no agent yet. |
 
 Each item of `commits` and `lost`:
 

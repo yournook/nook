@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, Links, look};
 use crate::event::{
-    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent,
+    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, Origin, PullRequest, RecordedEvent,
     Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
@@ -150,6 +150,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            not_merged: None,
         }
     }
 
@@ -193,7 +194,7 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
-            Event::MergeHeld(change) => self.merging.change_hold(*change),
+            Event::MergeHeld(change) => self.merging.change_hold(change),
             Event::MergeStarted(started) => self.merging.start(started),
             Event::MergeFailed(failed) => self.merging.fail(failed),
             Event::ConfigRecorded(config) => {
@@ -219,7 +220,7 @@ impl Task {
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
-                self.merging.hold_for_nobody();
+                self.merging.hold_because(Origin::Issue);
             }
             Event::PromptChanged(changed) => {
                 self.prompt.clone_from(&changed.prompt);
@@ -259,6 +260,9 @@ impl Task {
     fn find_commits(&mut self, found: &CommitsFound) {
         // A run that prepares goes on with them, so there is nothing to take over.
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
+        if let Some(origin) = found.by_hand.as_ref().and_then(|it| it.origin_of_others()) {
+            self.merging.hold_because(origin);
+        }
     }
 
     fn has_no_changes(&mut self) {
@@ -285,7 +289,7 @@ impl Task {
 
     fn observe_pull_request(&mut self, status: &PullRequestStatus) {
         self.note_closing(status);
-        self.merging.note_queue(status);
+        self.merging.note_status(status);
         self.pull_request_status = Some(status.clone());
         self.pull_request_unreachable = None;
     }
@@ -346,6 +350,9 @@ impl Task {
             self.turn = Some(Box::new(Turn::new(at)));
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
+        }
+        if change.to == TaskState::Running {
+            self.merging.start_agent();
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

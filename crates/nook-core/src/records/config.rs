@@ -32,7 +32,8 @@ pub fn load(nook: &NookDir, repo: &Path, branch: &str) -> Result<LoadedConfig, E
     load_at(nook, repo, branch, resolve_branch(repo, branch)?)
 }
 
-fn load_at(
+/// The `config_commit` is of the `branch`, but need not be the last one that is here.
+pub(crate) fn load_at(
     nook: &NookDir,
     repo: &Path,
     branch: &str,

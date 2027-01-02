@@ -496,7 +496,7 @@ async fn the_branch_is_quiet_once_nothing_of_the_last_step_runs() {
                 mark: None,
             };
             store.record_process_group(id, started).unwrap();
-            let looks = left::look_within(DEADLINE, &store, &repo, id, had_terminal);
+            let looks = left::look_within(DEADLINE, &store, &repo, id, (had_terminal, None));
             looks.record(&mut store).await;
             let fails =
                 StateChanged::new(TaskState::Running, Trigger::AgentFailed, "no".to_owned());

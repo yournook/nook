@@ -14,7 +14,9 @@ mod answers;
 mod blockers;
 mod issues;
 mod label;
+mod merge;
 mod not_closed;
+mod not_merged;
 mod priority;
 
 use std::collections::{BTreeMap, HashMap};
@@ -31,13 +33,14 @@ pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
 use self::issues::Reading;
 pub(crate) use self::not_closed::Unclosed;
+pub(crate) use self::not_merged::Unmerged;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::records::config::{IssueLabels, load_project};
 use crate::records::pull_request::merged::unknown;
 use crate::records::pull_request::{
-    self, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
-    PullRequestUnreachable,
+    self, Asked as AskedAbout, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState,
+    PullRequestStatus, PullRequestUnreachable,
 };
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
@@ -189,11 +192,14 @@ impl Scheduler {
         let Some(has_database) = self.look_for_database(name) else {
             return true;
         };
-        let loaded = load_project(&self.0.nook, name);
-        let labels = loaded.map(|(_, loaded)| {
-            let config = loaded.config;
-            config.reads_issues.then_some(config.issue_labels)
-        });
+        let (loaded, labels) = match load_project(&self.0.nook, name) {
+            Ok((_, loaded)) => {
+                let config = &loaded.config;
+                let labels = config.reads_issues.then(|| config.issue_labels.clone());
+                (Some(loaded), Ok(labels))
+            }
+            Err(error) => (None, Err(error)),
+        };
         // Without a task, only the issues are a reason to have a database.
         if !has_database && !matches!(labels, Ok(Some(_))) {
             return true;
@@ -204,7 +210,8 @@ impl Scheduler {
         } else {
             self.0.stores.create(name)
         };
-        let asked = store.and_then(|store| {
+        let asked = store.and_then(|mut store| {
+            self.note_merge_settings(&project, loaded.as_ref(), &mut store)?;
             let mut round = Round {
                 scheduler: self,
                 project: name,
@@ -212,7 +219,8 @@ impl Scheduler {
                 store,
                 log_tries: &mut memory.log_tries,
             };
-            round.ask(&mut memory.pace, labels)
+            round.ask(&mut memory.pace, labels)?;
+            self.merge_what_passed(&project)
         });
         if let Err(error) = asked {
             tracing::error!(
@@ -227,29 +235,39 @@ impl Scheduler {
     /// A pull request that was closed can be open again. What is recorded when this returns is this
     /// answer, or one that was asked for later, so the caller can decide by it.
     pub(super) fn ask_about(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        self.ask_anew(project, id).map(drop)
+    }
+
+    /// The same. Returns the answer as GitHub gave it, without what is known from before, or `None`
+    /// if there is nothing to ask for or to see.
+    pub(super) fn ask_anew(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+    ) -> Result<Option<PullRequestStatus>, Error> {
         let registry = Registry::load(&self.0.nook)?;
         let registered = registry.find_by_name(project)?;
         let store = self.open_store(project)?;
         let task = store.task(id)?;
         let known = task.pull_request_status.as_ref().map(|known| known.state);
         let Some(pull_request) = task.pull_request.clone() else {
-            return Ok(());
+            return Ok(None);
         };
         if task.state.is_closed() || known == Some(PullRequestState::Merged) {
-            return Ok(());
+            return Ok(None);
         }
         let Some(repository) = pull_request::repository_with(&pull_request) else {
-            return Ok(());
+            return Ok(None);
         };
         let github = GitHub {
             environment: &self.0.environment,
             repository: &repository,
         };
         let to = self.new_question();
-        let mut answers = github.status_of(&[pull_request.number])?;
-        let Some(status) = answers.remove(&pull_request.number) else {
-            return Ok(());
+        let Some(status) = github.status_of(asked_about(&task, &pull_request))? else {
+            return Ok(None);
         };
+        let answer = Answer { to, status };
         let mut round = Round {
             scheduler: self,
             project,
@@ -257,8 +275,9 @@ impl Scheduler {
             store,
             log_tries: &mut HashMap::new(),
         };
-        round.observe(id, &pull_request, &Answer { to, status })?;
-        round.complete(&[(github, id, &pull_request)])
+        round.observe(id, &pull_request, &answer)?;
+        round.complete(&[(github, id, &pull_request)])?;
+        Ok(Some(answer.status))
     }
 
     /// The `pull_request` was merged with the commit `merged`. `_pushing` keeps the task from being
@@ -422,8 +441,8 @@ impl<'r> Round<'r> {
                 ];
                 let asked = asked.map(|(name, chunks)| {
                     let tasks = chunks.next().unwrap_or_default();
-                    let numbers = tasks.iter().map(|(_, it)| it.number);
-                    (name, tasks, numbers.collect::<Vec<u64>>())
+                    let numbers = tasks.iter().map(|(task, it)| asked_about(task, it));
+                    (name, tasks, numbers.collect::<Vec<AskedAbout>>())
                 });
                 let mut parts = reading.as_ref().map_or_default(|reading| reading.parts());
                 let asks_for_issues = !parts.is_empty();
@@ -448,7 +467,7 @@ impl<'r> Round<'r> {
                     Some(detail) => Err(detail),
                     None => github.ask(&parts).map_err(|error| {
                         let is_away = error.is_no_answer();
-                        let detail = detail_of(error);
+                        let detail = detail_of(&error);
                         round.no_answer = is_away.then(|| detail.clone());
                         detail
                     }),
@@ -467,7 +486,8 @@ impl<'r> Round<'r> {
                     }
                     let statuses = answers.as_mut().map_err(|detail| detail.clone());
                     let statuses = statuses.and_then(|answers| {
-                        pull_request::read_statuses(answers, name, &numbers).map_err(detail_of)
+                        pull_request::read_statuses(answers, name, &numbers)
+                            .map_err(|error| detail_of(&error))
                     });
                     match &statuses {
                         Ok(_) => pace.last_answer = Some(SystemTime::now()),
@@ -597,12 +617,12 @@ impl<'r> Round<'r> {
         }
         if !status.had_time_for_checks {
             let now = SystemTime::now();
-            let since = if status.commit == pull_request.commit {
+            let pushed = if status.commit == pull_request.commit {
                 self.last_recorded(task, |event| matches!(event, Event::PullRequestRecorded(_)))?
             } else {
                 self.first_named(task, &status.commit)?.unwrap_or(now)
             };
-            status.settle_checks(since, now);
+            status.settle_checks(pushed, now);
         }
         if let Some(known) = known {
             take_over_details(&mut status, known);
@@ -610,11 +630,12 @@ impl<'r> Round<'r> {
         Ok(status)
     }
 
-    /// Gets the logs of the failed jobs, and then the files in conflict. Each ends for this round
-    /// at the first one without an answer, because each try can take minutes.
+    /// Gets the logs of the failed jobs, then the files in conflict, and then what Nook has to know
+    /// to merge by itself. Each ends for this round at the first one without an answer, because
+    /// each try can take minutes.
     fn complete(&mut self, answered: &[Answered<'_>]) -> Result<(), Error> {
-        let details: [fn(&mut Self, &Answered<'_>, &mut PullRequestStatus) -> _; 2] =
-            [Self::keep_logs, Self::find_conflict];
+        let details: [fn(&mut Self, &Answered<'_>, &mut PullRequestStatus) -> _; 3] =
+            [Self::keep_logs, Self::find_conflict, Self::look_at_base];
         for get in details {
             for of @ (_, id, pull_request) in answered {
                 let Some((_, mut found)) = self.followed_status(*id, pull_request)? else {
@@ -771,6 +792,25 @@ impl<'r> Round<'r> {
         }
     }
 
+    /// Only for a task that Nook may merge by itself. Returns `false` if the remote does not answer.
+    fn look_at_base(&mut self, (_, id, _): &Answered<'_>, status: &mut PullRequestStatus) -> bool {
+        if status.state != PullRequestState::Open {
+            return true;
+        }
+        let Some(task) = { self.store.task(*id).ok() }.filter(Task::asks_nook_to_merge) else {
+            return true;
+        };
+        let environment = &self.scheduler.0.environment;
+        match merge::look(self.repo, environment, &task, status) {
+            Ok(()) => true,
+            Err(error) => {
+                self.scheduler
+                    .note_not_merged_yet(self.project, &task, &error);
+                !error.is_no_answer()
+            }
+        }
+    }
+
     /// Returns `false` if GitHub does not answer.
     fn keep_logs(
         &mut self,
@@ -864,7 +904,15 @@ impl<'r> Round<'r> {
     }
 }
 
-/// Takes over the logs of the same jobs, and the files of the same conflict.
+fn asked_about(task: &Task, pull_request: &PullRequest) -> AskedAbout {
+    AskedAbout {
+        number: pull_request.number,
+        for_a_merge: task.asks_nook_to_merge(),
+    }
+}
+
+/// Takes over the logs of the same jobs, the files of the same conflict, and what the same commits
+/// of the two branches have.
 fn take_over_details(status: &mut PullRequestStatus, known: &PullRequestStatus) {
     for check in &mut status.checks {
         if check.log.is_none() {
@@ -880,16 +928,28 @@ fn take_over_details(status: &mut PullRequestStatus, known: &PullRequestStatus) 
     {
         conflict.files.clone_from(&before.files);
     }
+    if status.base_now.is_none()
+        && status.commit == known.commit
+        && status.base_commit == known.base_commit
+    {
+        status.base_now.clone_from(&known.base_now);
+    }
+    if let (Some(more), Some(before)) = (&mut status.if_nook_merges, &known.if_nook_merges)
+        && more.default_branch == before.default_branch
+        && before.settings.is_some()
+    {
+        more.settings.clone_from(&before.settings);
+    }
 }
 
 fn is_same(repository: &str, other: &str) -> bool {
     repository.eq_ignore_ascii_case(other)
 }
 
-pub(super) fn detail_of(error: Error) -> String {
+pub(super) fn detail_of(error: &Error) -> String {
     match error {
-        Error::GitHub { detail } | Error::NoAnswer { detail, .. } => detail,
-        error => describe(&error),
+        Error::GitHub { detail } | Error::NoAnswer { detail, .. } => detail.clone(),
+        error => describe(error),
     }
 }
 

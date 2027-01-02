@@ -269,7 +269,7 @@ impl Client {
     }
 }
 
-fn all_of(project: &str) -> [String; 6] {
+fn all_of(project: &str) -> [String; 7] {
     [
         "snapshot",
         "slots",
@@ -277,6 +277,7 @@ fn all_of(project: &str) -> [String; 6] {
         "issue_sync",
         "no_room",
         "tasks_not_closed",
+        "tasks_not_merged",
     ]
     .map(|news| format!("{project} {news}"))
 }

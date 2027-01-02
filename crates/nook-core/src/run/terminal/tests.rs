@@ -1,3 +1,4 @@
+use std::num::NonZeroU16;
 use std::os::unix::fs::PermissionsExt as _;
 
 use nook_test_support::TempHome;
@@ -33,6 +34,38 @@ async fn a_late_and_slow_client_gets_the_whole_recording() {
     }
 
     assert_eq!(got, expected);
+}
+
+#[tokio::test]
+async fn the_size_is_that_of_who_came_or_typed_last_and_goes_back_when_they_leave() {
+    let size = |cols| TerminalSize {
+        rows: NonZeroU16::new(40).unwrap(),
+        cols: NonZeroU16::new(cols).unwrap(),
+    };
+    let (host, terminal) = channel();
+    let cols = || host.size.borrow().cols.get();
+
+    let mac = terminal.attach(size(120));
+    let phone = terminal.attach(size(44));
+    assert_eq!(cols(), 44);
+
+    mac.keyboard.send(b"y".to_vec()).await;
+    assert_eq!(cols(), 120);
+    // It turned around, which counts once somebody types there.
+    phone.keyboard.resize(size(90));
+    assert_eq!(cols(), 120);
+    phone.keyboard.send(b"n".to_vec()).await;
+    assert_eq!(cols(), 90);
+    phone.keyboard.resize(size(44));
+    assert_eq!(cols(), 44);
+
+    mac.keyboard.resize(size(100));
+    drop(phone);
+    assert_eq!(cols(), 100);
+    drop(mac);
+    assert_eq!(cols(), 100);
+    terminal.attach(size(80));
+    assert_eq!(cols(), 80);
 }
 
 #[test]

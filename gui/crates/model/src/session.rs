@@ -1,14 +1,19 @@
 //! The terminal of an agent, while somebody talks with it.
 
+use std::io::ErrorKind;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::thread;
 
 use nook_client::{SessionWriter, Subscription, unexpected};
 use nook_protocol::protocol::{Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
+use nook_words::say;
 
 use crate::Machine;
 use crate::ask::{Answer, Failure};
 use crate::clean::one_line;
+use crate::open::Carrier;
 use crate::snapshot::{LeadKey, TaskKey};
 
 /// In this order from the start of the session, so that the screen is the same for everybody.
@@ -27,6 +32,13 @@ pub enum Shown {
 /// To drop it leaves the conversation. The agent goes on, and still gets what was typed.
 pub struct Session {
     writer: Option<SessionWriter>,
+    carrier: Option<Arc<dyn Carrier>>,
+}
+
+/// Something that was typed, until the machine has it.
+pub struct OnItsWay {
+    /// `None` once it was written to the connection.
+    written: Option<Receiver<()>>,
 }
 
 impl Session {
@@ -36,6 +48,25 @@ impl Session {
             // It fails only if the session has ended, which the reading thread tells.
             let _ = writer.input(bytes);
         }
+    }
+
+    /// Like [`Session::type_in`], for what the person has to know about if it does not arrive.
+    #[must_use]
+    pub fn send(&self, bytes: &[u8]) -> OnItsWay {
+        self.type_in(bytes);
+        let written = self.writer.as_ref().map(SessionWriter::written);
+        OnItsWay { written }
+    }
+
+    #[must_use]
+    pub fn has_arrived(&self, sent: &mut OnItsWay) -> bool {
+        if let Some(written) = &sent.written {
+            match written.try_recv() {
+                Ok(()) => sent.written = None,
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => return false,
+            }
+        }
+        self.carrier.as_ref().is_none_or(|it| it.has_all())
     }
 
     pub fn resize(&self, size: TerminalSize) {
@@ -63,9 +94,10 @@ impl Machine {
         size: TerminalSize,
         show: impl FnMut(Shown) + Send + 'static,
     ) -> Answer<Session> {
-        let daemon = self.connect_to(&key.machine)?;
+        self.must_be(&key.machine)?;
+        let (daemon, carrier) = self.connect_carried()?;
         let opened = daemon.attach(key.project.clone(), key.task, size);
-        Ok(follow(opened.map_err(Failure::from)?, show))
+        Ok(follow(opened.map_err(Failure::from)?, carrier, show))
     }
 
     /// Like [`Machine::attach`], with a lead, which has to run.
@@ -75,14 +107,16 @@ impl Machine {
         size: TerminalSize,
         show: impl FnMut(Shown) + Send + 'static,
     ) -> Answer<Session> {
-        let daemon = self.connect_to(&key.machine)?;
+        self.must_be(&key.machine)?;
+        let (daemon, carrier) = self.connect_carried()?;
         let opened = daemon.attach_lead(key.of.clone(), size);
-        Ok(follow(opened.map_err(Failure::from)?, show))
+        Ok(follow(opened.map_err(Failure::from)?, carrier, show))
     }
 }
 
 fn follow(
     (mut reader, writer): (Subscription, SessionWriter),
+    carrier: Option<Arc<dyn Carrier>>,
     mut show: impl FnMut(Shown) + Send + 'static,
 ) -> Session {
     thread::spawn(move || {
@@ -92,6 +126,9 @@ fn follow(
                 Ok(Response::SessionResized(size)) => Shown::Resized(size),
                 Ok(Response::SessionEnded) => Shown::Ended,
                 Ok(other) => Shown::Lost(one_line(&unexpected(other).to_string())),
+                Err(error) if error.kind() == ErrorKind::UnexpectedEof => {
+                    Shown::Lost(say!("the connection ended").to_owned())
+                }
                 Err(error) => Shown::Lost(one_line(&error.to_string())),
             };
             let is_last = matches!(shown, Shown::Ended | Shown::Lost(_));
@@ -103,5 +140,6 @@ fn follow(
     });
     Session {
         writer: Some(writer),
+        carrier,
     }
 }

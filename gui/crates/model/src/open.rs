@@ -4,6 +4,7 @@ use std::io::{self, Read as _};
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::Arc;
 
 use nook_protocol::paths::NookDir;
 use nook_words::say;
@@ -13,11 +14,23 @@ use nook_words::say;
 pub trait Open: Send + Sync {
     fn open(&self) -> Result<UnixStream, NoWay>;
 
+    /// For a conversation, in which the person has to know whether something has arrived. A way that
+    /// carries the bytes over a network itself gives what knows that.
+    fn open_carried(&self) -> Result<(UnixStream, Option<Arc<dyn Carrier>>), NoWay> {
+        self.open().map(|stream| (stream, None))
+    }
+
     /// Before the first connection, and when a person asks to connect again, if [`Open::open`] said
     /// [`NoWay::NotRunning`]. A daemon that somebody stopped is not started by itself.
     fn start(&self) -> Result<(), NoWay> {
         Err(NoWay::NotRunning)
     }
+}
+
+/// Of one connection.
+pub trait Carrier: Send + Sync {
+    /// Whether the machine has everything that was written to the stream so far.
+    fn has_all(&self) -> bool;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

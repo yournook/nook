@@ -336,11 +336,19 @@ impl SessionWriter {
     /// The agent goes on and still gets what was typed, unless so much input is waiting that the
     /// daemon does not take the rest soon.
     pub fn detach(&self) {
-        let (done, flushed) = mpsc::channel();
-        // Both fail only if the connection has ended already, or on the timeout.
-        let _ = self.queue.send(Outgoing::Flush(done));
-        let _ = flushed.recv_timeout(Self::LAST_INPUT);
+        // It fails only if the connection has ended already, or on the timeout.
+        let _ = self.written().recv_timeout(Self::LAST_INPUT);
         let _ = self.stream.shutdown(Shutdown::Both);
+    }
+
+    /// Tells once all input before this was written to the connection. It is disconnected instead
+    /// if the connection has ended.
+    #[must_use]
+    pub fn written(&self) -> mpsc::Receiver<()> {
+        let (done, written) = mpsc::channel();
+        // Without the other thread, `done` is dropped here.
+        let _ = self.queue.send(Outgoing::Flush(done));
+        written
     }
 
     fn send(&self, input: &SessionInput) -> io::Result<()> {

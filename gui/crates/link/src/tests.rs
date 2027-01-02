@@ -10,7 +10,11 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use nook_client::{Attempt, Connection, attempt_over};
-use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
+use nook_protocol::protocol::{
+    ErrorCode, ListedProject, PROTOCOL_VERSION, Place, ProjectList, Request, Response, Snapshot,
+};
+use nook_protocol::task::TaskState;
+use nook_protocol::task::samples::task;
 use tempfile::TempDir;
 
 use crate::host::lock;
@@ -22,6 +26,7 @@ mod link;
 mod pairing;
 mod revoking;
 mod store;
+mod talking;
 
 /// Longer than anything here takes. Only a test that fails waits for it.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -121,8 +126,10 @@ impl Fake {
     }
 
     fn next(&self) -> Got {
+        let deadline = soon();
         loop {
-            match self.got.recv_timeout(PATIENCE).unwrap() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            match self.got.recv_timeout(left).unwrap() {
                 Got::Line(line) if line.contains(r#""type":"hello""#) => {}
                 got => return got,
             }
@@ -180,10 +187,34 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
                 }
                 say(&Response::Pong);
             }
+            Ok(Request::WatchProjects) => say(&projects()),
+            Ok(Request::Subscribe { project, .. }) => {
+                let mut task = task(TaskState::Running);
+                task.interactive = true;
+                let tasks = vec![task];
+                let news = Box::new(Response::Snapshot(Snapshot { seq: 5, tasks }));
+                say(&Response::Followed { project, news });
+            }
+            Ok(Request::Attach { size, .. }) => say(&Response::SessionResized(size)),
             // What takes over the connection, and the input after it, has no answer.
             _ => {}
         }
     }
+}
+
+fn projects() -> Response {
+    let project = serde_json::json!({
+        "name": "app", "display_name": "app", "git_dir": "/home/me/app/.git",
+    });
+    Response::Projects(ProjectList {
+        projects: vec![ListedProject {
+            project: serde_json::from_value(project).unwrap(),
+            label: "app".to_owned(),
+        }],
+        groups: Vec::new(),
+        place: Place::Elsewhere,
+        home: None,
+    })
 }
 
 fn paired(host: &Host) -> (PrivateKey, ComputerRecord) {

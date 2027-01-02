@@ -5,10 +5,12 @@ use std::sync::mpsc::{Receiver, channel};
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
-    ErrorCode, ListedProject, Place, ProjectList, Request, Response, Snapshot as Tasks,
+    ErrorCode, ListedProject, Place, ProjectList, Request, Response, SessionInput,
+    Snapshot as Tasks,
 };
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::terminal::TerminalSize;
 
 use super::*;
 use crate::snapshot::{ProjectKey, Scope, TaskKey};
@@ -37,6 +39,12 @@ struct FakeState {
     /// Those that follow the projects, to tell them more.
     watchers: Vec<UnixStream>,
     streams: Vec<UnixStream>,
+    /// The conversations that were opened, and what was typed in each.
+    talks: Vec<(UnixStream, Vec<SessionInput>)>,
+    /// Nothing that is typed reaches the daemon.
+    is_stuck: bool,
+    /// Somebody who was away gets everything again.
+    forgets: bool,
 }
 
 impl Fake {
@@ -55,6 +63,9 @@ impl Fake {
                 answer: None,
                 watchers: Vec::new(),
                 streams: Vec::new(),
+                talks: Vec::new(),
+                is_stuck: false,
+                forgets: false,
             }),
         })
     }
@@ -76,7 +87,7 @@ impl Fake {
         self.state.lock().unwrap()
     }
 
-    fn hang_up(&self) {
+    pub(crate) fn hang_up(&self) {
         for stream in self.state().streams.drain(..) {
             let _ = stream.shutdown(Shutdown::Both);
         }
@@ -90,9 +101,61 @@ impl Fake {
         }
     }
 
+    /// To the conversation that was opened last.
+    pub(crate) fn say(&self, message: &Response) {
+        let mut state = self.state();
+        send(&mut state.talks.last_mut().unwrap().0, message);
+    }
+
+    /// The connections of conversations end, without a word.
+    pub(crate) fn cut(&self) {
+        for (stream, _) in &self.state().talks {
+            let _ = stream.shutdown(Shutdown::Both);
+        }
+    }
+
+    pub(crate) fn be_stuck(&self, is_stuck: bool) {
+        self.state().is_stuck = is_stuck;
+    }
+
+    pub(crate) fn be_unreachable(&self, why: Option<&str>) {
+        self.state().no_way = why.map(|why| NoWay::Failed(why.to_owned()));
+    }
+
+    /// What was typed in each conversation.
+    pub(crate) fn typed(&self) -> Vec<Vec<SessionInput>> {
+        let state = self.state();
+        state.talks.iter().map(|(_, typed)| typed.clone()).collect()
+    }
+
+    /// For those who come back.
+    pub(crate) fn go_on_with(&self, tasks: Vec<Task>) {
+        let mut state = self.state();
+        (state.tasks, state.forgets) = (tasks, true);
+    }
+
+    /// Takes over the connection, as the daemon does it.
+    fn talk(&self, size: TerminalSize, lines: impl Iterator<Item = String>, stream: &UnixStream) {
+        let at = {
+            let mut state = self.state();
+            let talk = (stream.try_clone().unwrap(), Vec::new());
+            state.talks.push(talk);
+            state.talks.len() - 1
+        };
+        send(
+            &mut stream.try_clone().unwrap(),
+            &Response::SessionResized(size),
+        );
+        for line in lines {
+            let typed = serde_json::from_str(&line).unwrap();
+            self.state().talks[at].1.push(typed);
+        }
+    }
+
     fn serve(&self, mut stream: UnixStream) {
         let lines = BufReader::new(stream.try_clone().unwrap()).lines();
-        for line in lines.map_while(Result::ok) {
+        let mut lines = lines.map_while(Result::ok);
+        while let Some(line) = lines.next() {
             let request: Request = serde_json::from_str(&line).unwrap();
             let mut state = self.state();
             let answer = match request {
@@ -117,7 +180,7 @@ impl Fake {
                     let refuses = state.refuses.contains(project.as_str());
                     let news = if refuses {
                         Response::error(ErrorCode::RequestFailed, "its database is broken")
-                    } else if after.is_some() {
+                    } else if after.is_some() && !state.forgets {
                         continue;
                     } else {
                         let tasks = state.tasks.clone();
@@ -125,6 +188,13 @@ impl Fake {
                     };
                     let news = Box::new(news);
                     Response::Followed { project, news }
+                }
+                Request::Attach { size, .. } | Request::AttachLead { size, .. }
+                    if state.answers.is_empty() && state.answer.is_none() =>
+                {
+                    state.requests.push(request);
+                    drop(state);
+                    return self.talk(size, lines, &stream);
                 }
                 other => {
                     state.requests.push(other);
@@ -170,7 +240,18 @@ fn send(stream: &mut UnixStream, message: &Response) {
 
 struct Way(Arc<Fake>);
 
+impl Carrier for Way {
+    fn has_all(&self) -> bool {
+        !self.0.state().is_stuck
+    }
+}
+
 impl Open for Way {
+    fn open_carried(&self) -> Result<(UnixStream, Option<Arc<dyn Carrier>>), NoWay> {
+        let carrier = Arc::new(Self(Arc::clone(&self.0)));
+        Ok((self.open()?, Some(carrier)))
+    }
+
     fn open(&self) -> Result<UnixStream, NoWay> {
         let mut state = self.0.state();
         match &state.no_way {
@@ -196,7 +277,7 @@ impl Open for Way {
 }
 
 pub(crate) struct Followed {
-    pub(crate) machine: Machine,
+    pub(crate) machine: Arc<Machine>,
     changed: Receiver<()>,
 }
 
@@ -209,16 +290,20 @@ impl Followed {
         let way = Arc::new(Way(Arc::clone(fake)));
         let id = MachineId::this_computer();
         let machine = Machine::follow(id, "My Mac", way, Follow::default(), tell);
+        let machine = Arc::new(machine);
         Self { machine, changed }
     }
 
     pub(crate) fn until(&self, is_so: impl Fn(&Snapshot) -> bool) -> Arc<Snapshot> {
+        let deadline = Instant::now() + PATIENCE;
         loop {
             let snapshot = self.machine.snapshot();
             if is_so(&snapshot) {
                 return snapshot;
             }
-            { self.changed.recv_timeout(PATIENCE) }.expect("the app should hear of it");
+            let left = deadline.saturating_duration_since(Instant::now());
+            let heard = self.changed.recv_timeout(left);
+            heard.unwrap_or_else(|_| panic!("it does not come: {snapshot:?}"));
         }
     }
 
@@ -234,7 +319,7 @@ fn app() -> ProjectKey {
     }
 }
 
-fn first() -> TaskKey {
+pub(crate) fn first() -> TaskKey {
     app().task(TaskId::new(1).unwrap())
 }
 
@@ -294,7 +379,7 @@ fn what_was_known_stays_and_goes_on_after_the_last_event() {
 }
 
 /// For what the app does not hear of.
-fn wait_for(is_so: impl Fn() -> bool) {
+pub(crate) fn wait_for(is_so: impl Fn() -> bool) {
     let start = Instant::now();
     while !is_so() {
         assert!(start.elapsed() < PATIENCE, "it should happen");

@@ -12,7 +12,7 @@ use std::io::{self, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt as _;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pty_process::{Pts, Pty};
@@ -58,15 +58,65 @@ pub(crate) struct Host {
 #[derive(Debug, Clone)]
 pub(crate) struct Terminal {
     pub(crate) watch: Watch,
-    keyboard: Keyboard,
+    clients: Arc<Mutex<Clients>>,
+    input: mpsc::Sender<Vec<u8>>,
     finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
 }
 
+/// Of one client.
 #[derive(Debug, Clone)]
 pub(crate) struct Keyboard {
-    size: watch::Sender<TerminalSize>,
+    client: u64,
+    clients: Arc<Mutex<Clients>>,
     input: mpsc::Sender<Vec<u8>>,
+}
+
+/// The terminal has one size for all clients: that of the one who came or typed last. Once that one
+/// leaves, it is the size of the one before.
+#[derive(Debug)]
+struct Clients {
+    size: watch::Sender<TerminalSize>,
+    next: u64,
+    /// The one whose size counts is last.
+    all: Vec<(u64, TerminalSize)>,
+}
+
+impl Clients {
+    fn come(&mut self, size: TerminalSize) -> u64 {
+        self.next += 1;
+        self.all.push((self.next, size));
+        self.follow_last();
+        self.next
+    }
+
+    fn typed(&mut self, client: u64) {
+        if let Some(at) = self.all.iter().position(|(it, _)| *it == client) {
+            let client = self.all.remove(at);
+            self.all.push(client);
+            self.follow_last();
+        }
+    }
+
+    fn resize(&mut self, client: u64, size: TerminalSize) {
+        if let Some((_, known)) = self.all.iter_mut().find(|(it, _)| *it == client) {
+            *known = size;
+            self.follow_last();
+        }
+    }
+
+    fn leave(&mut self, client: u64) {
+        self.all.retain(|(it, _)| *it != client);
+        self.follow_last();
+    }
+
+    /// Without any client, the terminal stays as it is.
+    fn follow_last(&self) {
+        if let Some(&(_, size)) = self.all.last() {
+            self.size
+                .send_if_modified(|now| std::mem::replace(now, size) != size);
+        }
+    }
 }
 
 pub(crate) fn channel() -> (Host, Terminal) {
@@ -84,7 +134,12 @@ pub(crate) fn channel() -> (Host, Terminal) {
     };
     let terminal = Terminal {
         watch,
-        keyboard: Keyboard { size, input },
+        clients: Arc::new(Mutex::new(Clients {
+            size,
+            next: 0,
+            all: Vec::new(),
+        })),
+        input,
         finished: finish,
         recorded: recording,
     };
@@ -93,9 +148,13 @@ pub(crate) fn channel() -> (Host, Terminal) {
 
 impl Terminal {
     pub(crate) fn attach(&self, size: TerminalSize) -> Attachment {
-        self.keyboard.resize(size);
+        let client = lock(&self.clients).come(size);
         Attachment {
-            keyboard: self.keyboard.clone(),
+            keyboard: Keyboard {
+                client,
+                clients: Arc::clone(&self.clients),
+                input: self.input.clone(),
+            },
             recorded: self.recorded.clone(),
             sent: 0,
         }
@@ -108,16 +167,21 @@ impl Terminal {
 
 impl Keyboard {
     pub(crate) fn resize(&self, size: TerminalSize) {
-        self.size
-            .send_if_modified(|now| std::mem::replace(now, size) != size);
+        lock(&self.clients).resize(self.client, size);
     }
 
     pub(crate) async fn send(&self, bytes: Vec<u8>) {
+        lock(&self.clients).typed(self.client);
         // The session has ended if this fails, and nobody reads the input.
         let _ = self.input.send(bytes).await;
     }
 }
 
+fn lock(clients: &Mutex<Clients>) -> MutexGuard<'_, Clients> {
+    clients.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// To drop it is to leave.
 #[derive(Debug)]
 pub struct Attachment {
     pub(crate) keyboard: Keyboard,
@@ -145,6 +209,12 @@ impl Attachment {
                 return Ok(None);
             }
         }
+    }
+}
+
+impl Drop for Attachment {
+    fn drop(&mut self) {
+        lock(&self.keyboard.clients).leave(self.keyboard.client);
     }
 }
 

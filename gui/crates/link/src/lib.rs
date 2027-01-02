@@ -2,12 +2,13 @@
 //! for what it protects and what it does not.
 //!
 //! On the computer, a [`Host`] listens and joins each connection of a device to the Unix socket of
-//! the daemon. It reads every line of a device and passes on what it has understood, without
-//! what only the computer itself does. On the device, [`pair`] uses a code once, and a [`RemoteComputer`] then opens streams that
-//! behave like connections to the socket of the daemon.
+//! the daemon. It reads every line of a device and passes on what it has understood, without what
+//! only the computer itself does. On the device, [`pair`] uses a code once, and a
+//! [`RemoteComputer`] then opens streams that behave like connections to the socket of the daemon.
 //!
 //! Every call blocks, and each has a limit.
 
+mod carried;
 mod code;
 mod device;
 mod error;

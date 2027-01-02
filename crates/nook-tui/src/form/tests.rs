@@ -709,6 +709,8 @@ fn what_is_pressed_before_the_refusal_was_drawn_does_nothing_and_does_not_hide_i
         matches!(sent, Request::DecideTask { run: Some(4), .. }),
         "{sent:?}"
     );
+    let shown = screen(&mut app, (120, 34));
+    assert!(!shown.contains(SAYS), "it is about run 4 now: {shown}");
 
     let project = app.spaces.shown().project.clone();
     let lost = Err("the connection was lost".to_owned());

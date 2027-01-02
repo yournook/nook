@@ -61,13 +61,13 @@ merges() {
     esac
     return "$code"
 }
-# Sets `into` to the commit of the branch that the pull request goes into. It is that of `main` if a
-# test only names another one.
+# Sets `into` to the commit of the branch that the pull request goes into. Without the rule, it is
+# that of `main`, into which everything is merged here whatever name a test gave.
 base_of_pull() {
     part base main
-    commit_of main
+    [ -e "$dir/needs-up-to-date" ] || part=main
+    commit_of "$part"
     into=$commit
-    [ ! -e "$dir/app.git/refs/heads/$part" ] || { commit_of "$part" && into=$commit; }
 }
 # Whether the branch at $1 lacks commits of the base branch at $2, and a rule asks for them.
 is_behind() {

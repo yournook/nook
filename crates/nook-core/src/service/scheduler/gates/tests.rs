@@ -567,6 +567,21 @@ async fn nook_looks_again_as_long_as_a_lead_has_the_clone() {
     }
 }
 
+#[tokio::test]
+async fn nook_looks_again_as_long_as_another_task_runs() {
+    let on = on_github();
+    let home = on.app.home.path();
+    let stays = wait_until_exists(&format!("'{}'", home.join("go").display()));
+    let runs = home.join("runs");
+    let script = format!("echo a > a\n: > '{}'\n{stays}", runs.display());
+    let id = request(&on, &script).await;
+    until("the agent runs", || runs.exists()).await;
+    on.app.scheduler.look_at_gates_after(&on.app.project).await;
+    assert!(Known::read(&on.app.nook, &on.app.project).is_watched);
+    ends(&on);
+    on.app.end(id).await;
+}
+
 /// The commit as it is named in the reason of a stop.
 fn of_commit(commit: &str) -> String {
     format!("the nook.toml of commit {commit}")

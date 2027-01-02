@@ -513,18 +513,27 @@ async fn an_agent_that_moves_an_updated_branch_further_needs_a_person() {
     assert!(signals.iter().any(|it| it.contains("main")), "{signals:?}");
 }
 
-/// The commit of `main` that counts if GitHub said `first`, and then `then`.
-fn named_last(on: &OnGitHub, [first, then]: [(&String, SystemTime); 2]) -> String {
+/// What nook knows once GitHub has named these commits for `main`.
+fn known_from<'a>(
+    on: &OnGitHub,
+    answers: impl IntoIterator<Item = (&'a String, SystemTime)>,
+) -> Known {
     let (nook, project, repo) = (&on.app.nook, &on.app.project, on.app.repo.path());
-    git(repo, &["fetch", "-q", "../others", "main"]);
     let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
     let remote = whom_to_ask(nook, project, repo, &environment).unwrap();
     let origin = remote.unwrap().origin;
-    for (commit, at) in [first, then] {
+    for (commit, at) in answers {
         let named = BTreeMap::from([("main".to_owned(), commit.clone())]);
         heard(nook, project, &origin, &named, at).unwrap();
     }
-    let known = Known::read(nook, project).on_github(repo, "main", &on.main());
+    Known::read(nook, project)
+}
+
+/// The commit of `main` that counts if GitHub said `first`, and then `then`.
+fn named_last(on: &OnGitHub, [first, then]: [(&String, SystemTime); 2]) -> String {
+    let repo = on.app.repo.path();
+    git(repo, &["fetch", "-q", "../others", "main"]);
+    let known = known_from(on, [first, then]).on_github(repo, "main", &on.main());
     known.unwrap().unwrap().commit
 }
 
@@ -534,6 +543,27 @@ fn nothing_that_was_asked_before_counts_after_a_later_answer() {
     let (old, new) = (on.main(), on.others_push("code", "theirs\n"));
     let at = |seconds| UNIX_EPOCH + Duration::from_secs(seconds);
     assert_eq!(named_last(&on, [(&new, at(2)), (&old, at(1))]), new);
+    assert_eq!(named_last(&on, [(&old, at(3)), (&new, at(3))]), new);
+}
+
+#[test]
+fn a_commit_that_github_names_again_and_again_takes_the_place_of_no_other() {
+    let on = OnGitHub::new();
+    let [first, then] = ["1", "2"].map(|digit| digit.repeat(40));
+    let at = |seconds| UNIX_EPOCH + Duration::from_secs(seconds);
+    let again = (2..200).map(|second| (&then, at(second)));
+    let known = known_from(&on, std::iter::once((&first, at(1))).chain(again));
+    assert!(known.has_named("main", &first));
+    assert_eq!(known.last("main"), Some(&*then));
+}
+
+#[test]
+fn a_commit_of_github_that_git_has_lost_is_not_known() {
+    let on = OnGitHub::new();
+    let lost = "1".repeat(40);
+    let known = known_from(&on, [(&lost, SystemTime::now())]);
+    let on_github = known.on_github(on.app.repo.path(), "main", &on.main());
+    assert_eq!(on_github.unwrap(), None);
 }
 
 #[test]

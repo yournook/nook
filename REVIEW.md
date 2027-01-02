@@ -2,7 +2,7 @@
 
 ## Verdict
 
-**It can go in after corrections, not as it is.** A plain commit in the clone is caught, as the tests say. But `docs/security-model.md:124` promises more: that the gates of a later task cannot change "behind your back". Findings 1 to 5 each break that: a task passed with weakened gates and the project was not stopped.
+**It can go in after corrections, not as it is.** A plain commit in the clone is caught. But `docs/security-model.md:124` promises that the gates of a later task cannot change "behind your back", and findings 1 to 6 each break that.
 
 "Ran" means a temporary test in `gates/tests.rs` with the fake GitHub. Weak gates show as `echo weak` in `ConfigRecorded`.
 
@@ -11,7 +11,7 @@
 **1. An agent can answer for GitHub, for good and without a trace.** `scheduler/base.rs:80-103`, `config.rs:132`, `refs/pulled.rs:107`. Ran.
 1. Task A sets `core.sshCommand` in the repository to a script that serves another repository with weak gates. `is_from_github` looks only at the address, so it still says yes.
 2. Task B starts beside it. nook asks, keeps the false commit as named by GitHub, and B passes with the weak gates.
-3. A moves `main` here to that commit and puts the setting back. A passes too: the setting is as before, and the move counts as a pull.
+3. A moves `main` here to that commit and puts the setting back. A passes too, because the move counts as a pull.
 4. Task C asks the real GitHub and still gets the weak gates, because `has_named` excuses the commit here. Nothing stops.
 
 *Proposal:* keep a hash of the shared Git settings with `nook_toml` while somebody works. If it differs before or after a question, drop the answer and stop the project.
@@ -47,11 +47,11 @@
 ## Checked and found right
 
 - A weak commit by an agent or a lead stops the project: before the next start, at the end, and after a killed daemon. The 36 tests of `gates` and `base` pass.
-- The agent of a task may not send `StartProject` or `UpdateBase`, and a lead cannot start a project that nook stopped. Removing and adding the project again keeps the stop (read).
-- Git runs without replace refs, grafts, and the commit graph. Tags cannot stand in for the branch (read).
+- The agent of a task may not send `StartProject` or `UpdateBase`, and a lead cannot start a project that nook stopped. (Read.)
+- Replace refs, grafts, the commit graph, and tags change nothing (read).
 - A merge by nook needs the setting in the file here and on GitHub (read).
 - Names and messages of Git are escaped in the command line, the terminal UI, and the app (read).
 
 ## Not looked at
 
-The merge by itself beyond its settings, `B` beside other Git commands, the looks of the apps, the translations, the proofs, macOS, a real GitHub, and the full test suite. Overwritten Git objects are a documented gap.
+The merge by itself beyond its settings, `B` beside other Git commands, the apps, translations, proofs, macOS, a real GitHub, and the full test suite. Overwritten Git objects are a documented gap.

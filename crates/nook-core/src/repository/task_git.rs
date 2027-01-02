@@ -28,7 +28,7 @@ use crate::Error;
 use crate::repository::git::{
     Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
 };
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::{FROM_SYSTEM, LeftOut, is_left_out};
 pub(crate) use crate::repository::task_git::blobs::Blobs;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::system::error::describe;
@@ -56,6 +56,8 @@ enum Compared {
     Files,
     /// Everything that would be lost with the worktree, also what is staged.
     All,
+    /// The same, but without what somebody has committed in there.
+    NotCommitted,
 }
 
 #[derive(Debug)]
@@ -328,9 +330,11 @@ impl TaskGit {
         // Git does not read what is excluded, which can be a lot. The submodules are staged
         // already.
         let excluded = excluded.into_iter().map(|path| excluding(path));
+        let from_system = FROM_SYSTEM.map(|pattern| format!(":(exclude,top,glob){pattern}"));
         let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
         let all = self.git(["add", "--all", "--", ":/"]);
-        all.args(excluded).args(submodules).run()?;
+        let all = all.args(excluded).args(submodules).args(from_system);
+        all.run()?;
         self.leave_out(left_out.placed())
     }
 
@@ -494,17 +498,15 @@ impl TaskGit {
             ];
             let status = self.git(args).attributes_from(commit).entries()?;
             let left_out = left_out.paths_in(&self.worktree);
-            let is_left_out = |path: &Path| is_below(&left_out, path);
-            changes.extend(
-                status
-                    .into_iter()
-                    .filter(|record| !untracked_path(record).is_some_and(is_left_out)),
-            );
+            changes.extend(status);
             let entries = self.git(["ls-files", "--stage", "-z"]).text()?;
             for (path, commit) in gitlinks(&entries) {
                 let path = known_path(path)?;
                 self.compare_submodule(path, commit, Compared::Files, &mut changes)?;
             }
+            changes.retain(|change| {
+                !untracked_path(change).is_some_and(|path| is_left_out(&left_out, path))
+            });
         } else {
             changes.push(format!("HEAD is {head}"));
         }
@@ -551,7 +553,7 @@ impl TaskGit {
         if fs::symlink_metadata(dir.join(".git")).is_err() {
             match compared {
                 Compared::Files => changes.push(format!("?? {}/", path.display())),
-                Compared::All => {
+                Compared::All | Compared::NotCommitted => {
                     let files = self.files_without_repository(path)?.into_iter();
                     changes.extend(files.map(|file| format!("?? {}", file.display())));
                 }
@@ -564,11 +566,18 @@ impl TaskGit {
                 "the submodule {path} could not be compared: {error}"
             ))
         };
+        let own = match compared {
+            Compared::Files | Compared::All => None,
+            Compared::NotCommitted => self.checked_out_in(path)?,
+        };
+        let commit = own.as_deref().unwrap_or(commit);
         let found = self.look_into_submodule(path, commit);
         let found = found.map_err(not_compared)?;
         let mut staged = match compared {
             Compared::Files => Vec::new(),
-            Compared::All => self.staged_in(path, commit).map_err(not_compared)?,
+            Compared::All | Compared::NotCommitted => {
+                self.staged_in(path, commit).map_err(not_compared)?
+            }
         };
         staged.retain(|file| !found.modified.contains(file) && !found.untracked.contains(file));
         let kinds = [

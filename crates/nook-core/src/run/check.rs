@@ -45,7 +45,7 @@ use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
-use crate::run::by_hand::files::FilesAt;
+use crate::run::by_hand::files::{self, FilesAt};
 use crate::run::interruption::lasting;
 use crate::run::judgment::{self, EndedCheck, Facts};
 use crate::run::refs::{self, GitSettings};
@@ -168,12 +168,15 @@ pub async fn run(
     store.record_checks_planned(id, ChecksPlanned { checks })?;
     let mut cancel = pin!(lasting(cancel));
     let ran = run_all(supervisor, store, &run, &gates, cancel.as_mut()).await;
-    if ran.is_err() {
-        // A gate can have waited, and nothing of the task ran meanwhile.
-        by_hand::files::hold_if_changed(store, id, run.place.as_ref()).await;
-    }
+    // The files of a gate that had its end are kept already, and later changes are not from it.
+    let is_cut_off = store
+        .history(id)?
+        .runs
+        .last()
+        .is_some_and(|run| run.running.is_some());
+    let place = run.place.as_ref().filter(|_| is_cut_off);
     // It is recorded before anybody can see that the task ends.
-    let left = by_hand::left::look(store, run.git.common_dir(), id, run.place.as_ref());
+    let left = by_hand::left::look(store, run.git.common_dir(), id, place);
     let checks = match ran {
         Ok(ended) => {
             left.record(store).await;
@@ -385,6 +388,8 @@ async fn run_one(
         {
             continue;
         }
+        // Here, because the gate can have waited.
+        files::hold_if_changed(store, run.task.id, run.place.as_ref()).await;
         let (git, settings) = (run.git.clone(), run.settings.clone());
         let commit = run.commit.to_owned();
         let left_out = LeftOut::new(&run.config.config.worktree, run.prepared);
@@ -434,6 +439,7 @@ async fn run_one(
         ),
         End::Interrupted | End::Finished => return Err(interrupted(&check.name)),
     };
+    files::keep(store, run.task.id, run.place.as_ref()).await?;
     // The result would say something about the gate that is not so.
     if failure.is_some() && stopped_too(supervisor, store, run.task.id, cancel).await {
         return Err(Error::daemon_stopping());

@@ -93,7 +93,7 @@ impl Fixture {
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
         let (store, base, config) = (&mut self.store, &self.base, &self.config);
-        let (recorded, _) = commit::run(store, task, base, config, git, &diff).await?;
+        let (recorded, _) = commit::run(store, task, base, config, git, &diff, None).await?;
         Ok(recorded)
     }
 

@@ -21,9 +21,6 @@ const COMMIT: &str = "c0ffee";
 
 /// With an event of an older Nook, which did not say what it was.
 const UNKNOWN: Held<'_> = Held::By(&Origin::Unknown);
-const BY_PERSON: Held<'_> = Held::ByPerson {
-    may_be_merged: false,
-};
 
 fn after(events: impl IntoIterator<Item = Event>) -> Task {
     let events = recorded(events);
@@ -425,10 +422,28 @@ fn hold(held: bool, by: HoldBy) -> Event {
     })
 }
 
+fn because(held: bool, origin: &Origin) -> Event {
+    Event::MergeHeld(MergeHeld {
+        held,
+        by: HoldBy::Nobody,
+        what: Some(origin.clone()),
+    })
+}
+
+fn files_by_hand(names: &[&str]) -> Origin {
+    Origin::Files {
+        names: names.iter().map(ToString::to_string).collect(),
+        more: 0,
+    }
+}
+
 #[track_caller]
 fn why_held(task: &Task) -> Vec<Held<'_>> {
     match answer(task) {
-        ByNook::Held(why) => why,
+        ByNook::Held { by, may_be_merged } => {
+            assert!(!may_be_merged, "nothing was sent");
+            by
+        }
         ByNook::Now => Vec::new(),
         other => panic!("{other:?}"),
     }
@@ -438,7 +453,7 @@ fn why_held(task: &Task) -> Vec<Held<'_>> {
 fn each_hold_ends_alone() {
     let holds = [
         (HoldBy::Nobody, UNKNOWN),
-        (HoldBy::Person, BY_PERSON),
+        (HoldBy::Person, Held::ByPerson),
         (HoldBy::Settings, Held::TurnedOff),
     ];
     for (by, why) in holds {
@@ -453,11 +468,11 @@ fn each_hold_ends_alone() {
     let all = with(&ready(), holds.map(|(by, _)| hold(true, by)));
     assert_eq!(why_held(&all), holds.map(|(_, why)| why));
     let stopped = all.merge_by_nook(true);
-    let ByNook::Held(why) = stopped else {
+    let ByNook::Held { by, .. } = stopped else {
         panic!("{stopped:?}");
     };
-    assert_eq!(why.last(), Some(&Held::ProjectStopped));
-    assert_eq!(why.len(), 4);
+    assert_eq!(by.last(), Some(&Held::ProjectStopped));
+    assert_eq!(by.len(), 4);
 }
 
 #[test]
@@ -481,7 +496,7 @@ fn a_task_that_no_person_started_waits_for_one() {
 
         // A person holds it, and takes that back.
         let task = with(&task, [hold(true, HoldBy::Person)]);
-        assert_eq!(why_held(&task), [Held::By(&origin), BY_PERSON]);
+        assert_eq!(why_held(&task), [Held::By(&origin), Held::ByPerson]);
         let task = with(&task, [hold(false, HoldBy::Person)]);
         assert_eq!(why_held(&task), [Held::By(&origin)]);
 
@@ -537,22 +552,72 @@ fn what_no_run_left_is_held_until_a_person_releases_it() {
     }
 }
 
-/// What came after it can be from the same.
+/// A person who releases the task has to hear of each of them.
 #[test]
-fn the_first_reason_for_a_hold_is_kept() {
-    let because = |what: Origin| {
-        Event::MergeHeld(MergeHeld {
-            held: true,
-            by: HoldBy::Nobody,
-            what: Some(what),
-        })
+fn each_reason_is_kept_once_in_the_order_in_which_they_came() {
+    let files = files_by_hand(&["code"]);
+    let others = files_by_hand(&["other"]);
+    let reasons = [&files, &Origin::Lead, &files, &others, &Origin::Lead];
+    let task = with(&ready(), reasons.map(|it| because(true, it)));
+    let expected = [&files, &Origin::Lead, &others];
+    assert_eq!(why_held(&task), expected.map(Held::By));
+    assert_eq!(task.others_in_it(), expected.map(Clone::clone));
+}
+
+/// What came after they were shown holds the task again.
+#[test]
+fn a_release_is_for_the_reasons_that_the_person_was_shown() {
+    let files = files_by_hand(&["code"]);
+    let task = with(
+        &ready(),
+        [&Origin::Lead, &files].map(|it| because(true, it)),
+    );
+    let released = |shown: Option<&[Origin]>| {
+        let changes = task.change_merge_holds(false, shown);
+        let after = with(&task, changes.iter().cloned().map(Event::MergeHeld));
+        (changes, after.others_in_it().to_vec())
     };
-    let files = || Origin::Files {
-        names: vec!["code".to_owned()],
-        more: 0,
+    let by_nobody = |origin: &Origin| MergeHeld {
+        held: false,
+        by: HoldBy::Nobody,
+        what: Some(origin.clone()),
     };
-    let task = with(&ready(), [because(files()), because(Origin::Lead)]);
-    assert_eq!(why_held(&task), [Held::By(&files())]);
+    let (lead, both) = (by_nobody(&Origin::Lead), [Origin::Lead, files.clone()]);
+    assert_eq!(
+        released(Some(&[Origin::Lead])),
+        (vec![lead.clone()], vec![files.clone()])
+    );
+    let all = (vec![lead, by_nobody(&files)], Vec::new());
+    assert_eq!(released(Some(&both)), all);
+    assert_eq!(released(None), all);
+    assert_eq!(released(Some(&[])), (Vec::new(), both.to_vec()));
+}
+
+#[test]
+fn only_some_reasons_say_what_a_comparison_of_the_files_would() {
+    let commit = Origin::Commit {
+        hash: COMMIT.to_owned(),
+        by: CommitBy::Unknown,
+    };
+    let unseen = Origin::Unseen {
+        why: "no answer".to_owned(),
+    };
+    for (origin, expected) in [
+        (Origin::Issue, false),
+        (Origin::Lead, false),
+        (Origin::Unknown, true),
+        (Origin::Unwatched, true),
+        (commit, true),
+        (files_by_hand(&["code"]), true),
+        (unseen, true),
+    ] {
+        let task = with(
+            &ready(),
+            [&Origin::Lead, &origin].map(|it| because(true, it)),
+        );
+        assert_eq!(task.is_held_for_its_files(), expected, "{origin:?}");
+    }
+    assert!(!ready().is_held_for_its_files());
 }
 
 #[test]
@@ -804,6 +869,7 @@ fn what_github_refused_is_not_tried_again_with_the_same_commit() {
     let refused = Event::MergeFailed(MergeFailed {
         commit: COMMIT.to_owned(),
         detail: "a rule".to_owned(),
+        was_held: false,
     });
     let task = with(&ready(), [refused]);
     assert_eq!(answer(&task), ByNook::Never(Never::Refused("a rule")));
@@ -930,6 +996,7 @@ fn a_merge_is_by_nook_if_it_had_begun_to_merge_that_commit() {
         Event::MergeFailed(MergeFailed {
             commit: COMMIT.to_owned(),
             detail: "no".to_owned(),
+            was_held: false,
         })
     };
     let is_by_nook = |events: Vec<Event>| with(&ready(), events).was_merged_by_nook();
@@ -942,20 +1009,9 @@ fn a_merge_is_by_nook_if_it_had_begun_to_merge_that_commit() {
     let task = with(&ready(), [started()]);
     assert_eq!(answer(&task), ByNook::Now);
     let held = || [started(), hold(true, HoldBy::Person)];
-    let late = with(&ready(), held());
-    let may_be_merged = true;
-    assert_eq!(why_held(&late), [Held::ByPerson { may_be_merged }]);
     assert!(is_by_nook(
         held().into_iter().chain([merged(COMMIT)]).collect()
     ));
-    // The merge can leave the task open.
-    for (over, what) in [
-        (merged(COMMIT), "merged"),
-        (moved(TaskState::Passed, TaskState::Dropped), "dropped"),
-    ] {
-        assert!(late.is_held_too_late());
-        assert!(!with(&late, [over]).is_held_too_late(), "{what}");
-    }
     let given_up = held().into_iter().chain([refused(), merged(COMMIT)]);
     assert!(!is_by_nook(given_up.collect()), "GitHub had it open");
 
@@ -997,6 +1053,68 @@ fn a_merge_is_by_nook_if_it_had_begun_to_merge_that_commit() {
     assert!(is_by_nook(vec![started(), queued(), gone, merged(COMMIT)]));
 }
 
+/// Nobody here can keep GitHub from it.
+#[test]
+fn every_hold_after_nook_had_asked_for_the_merge_says_that_it_can_still_come() {
+    let started = || {
+        Event::MergeStarted(MergeStarted {
+            number: 40,
+            commit: COMMIT.to_owned(),
+            base: "main".into(),
+            method: None,
+        })
+    };
+    let merged = || {
+        observed(PullRequestStatus {
+            state: PullRequestState::Merged,
+            ..status()
+        })
+    };
+    let asked = with(&ready(), [started()]);
+    assert!(!asked.is_held_too_late(false), "nothing holds it");
+    let holds = [
+        (Some(hold(true, HoldBy::Person)), false, Held::ByPerson),
+        (Some(hold(true, HoldBy::Settings)), false, Held::TurnedOff),
+        (
+            Some(because(true, &Origin::Lead)),
+            false,
+            Held::By(&Origin::Lead),
+        ),
+        (None, true, Held::ProjectStopped),
+    ];
+    for (event, is_stopped, why) in holds {
+        let held = |may_be_merged| ByNook::Held {
+            by: vec![why],
+            may_be_merged,
+        };
+        let early = with(&ready(), event.clone());
+        assert_eq!(early.merge_by_nook(is_stopped), held(false));
+        let late = with(&asked, event);
+        assert_eq!(late.merge_by_nook(is_stopped), held(true));
+        // The merge can leave the task open.
+        for (over, what) in [
+            (merged(), "merged"),
+            (moved(TaskState::Passed, TaskState::Dropped), "dropped"),
+        ] {
+            assert!(late.is_held_too_late(is_stopped));
+            let over = with(&late, [over]);
+            assert!(!over.is_held_too_late(is_stopped), "{what}");
+        }
+
+        // GitHub has it open, and refused nothing.
+        let ended = Event::MergeFailed(MergeFailed {
+            commit: COMMIT.to_owned(),
+            detail: "held back".to_owned(),
+            was_held: true,
+        });
+        let ended = with(&late, [ended]);
+        assert_eq!(ended.merge_by_nook(is_stopped), held(false));
+        let back = [HoldBy::Person, HoldBy::Settings, HoldBy::Nobody];
+        let back = with(&ended, back.map(|by| hold(false, by)));
+        assert_eq!(answer(&back), ByNook::Now);
+    }
+}
+
 #[test]
 fn a_setting_that_was_turned_off_counts_until_the_next_run_starts_with_it_on() {
     let off = MergeHeld {
@@ -1005,7 +1123,13 @@ fn a_setting_that_was_turned_off_counts_until_the_next_run_starts_with_it_on() {
         what: None,
     };
     let task = with(&ready(), [Event::MergeHeld(off)]);
-    assert_eq!(answer(&task), ByNook::Held(vec![Held::TurnedOff]));
+    assert_eq!(
+        answer(&task),
+        ByNook::Held {
+            by: vec![Held::TurnedOff],
+            may_be_merged: false,
+        }
+    );
     let on = with(&task, [Event::ConfigRecorded(config(true))]);
     assert_eq!(answer(&on), ByNook::Now);
     let off = with(&task, [Event::ConfigRecorded(config(false))]);
@@ -1025,30 +1149,35 @@ fn a_release_is_for_each_hold_and_for_what_github_refused() {
         ..change(true, HoldBy::Nobody)
     };
     let (person, nobody) = (HoldBy::Person, HoldBy::Nobody);
+    let of_unknown = MergeHeld {
+        what: Some(Origin::Unknown),
+        ..change(false, nobody)
+    };
     let task = ready();
-    assert_eq!(task.change_merge_holds(false), []);
-    assert_eq!(task.change_merge_holds(true), [change(true, person)]);
+    assert_eq!(task.change_merge_holds(false, None), []);
+    assert_eq!(task.change_merge_holds(true, None), [change(true, person)]);
     assert_eq!(task.hold_merge_because(Origin::Lead), Some(by_lead));
 
     let held = [person, nobody, HoldBy::Settings].map(|by| hold(true, by));
     let task = with(&task, held);
-    assert_eq!(task.change_merge_holds(true), []);
-    assert_eq!(task.hold_merge_because(Origin::Lead), None);
+    assert_eq!(task.change_merge_holds(true, None), []);
+    assert_eq!(task.hold_merge_because(Origin::Unknown), None);
     // The settings are not theirs to release.
-    let released = [change(false, nobody), change(false, person)];
-    assert_eq!(task.change_merge_holds(false), released);
+    let released = [of_unknown.clone(), change(false, person)];
+    assert_eq!(task.change_merge_holds(false, None), released);
 
     let refused = MergeFailed {
         commit: ready().commit.unwrap(),
         detail: "Not allowed".to_owned(),
+        was_held: false,
     };
     // A person holds it back already, and only that counts.
     let held = with(&ready(), [hold(true, person)]);
     let held = with(&held, [Event::MergeFailed(refused.clone())]);
-    assert_eq!(why_held(&held), [BY_PERSON]);
+    assert_eq!(why_held(&held), [Held::ByPerson]);
     for (held, released) in [
         (None, change(false, person)),
-        (Some(hold(true, nobody)), change(false, nobody)),
+        (Some(hold(true, nobody)), of_unknown),
     ] {
         let events = held
             .into_iter()
@@ -1056,7 +1185,7 @@ fn a_release_is_for_each_hold_and_for_what_github_refused() {
         let task = with(&ready(), events);
         assert!(matches!(answer(&task), ByNook::Never(Never::Refused(_))));
         assert_eq!(
-            task.change_merge_holds(false),
+            task.change_merge_holds(false, None),
             std::slice::from_ref(&released)
         );
         let task = with(&task, [Event::MergeHeld(released)]);

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use super::clean::not_removed;
 use crate::Error;
 use crate::repository::git::{Git, listed};
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::{LeftOut, is_left_out};
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 
@@ -22,7 +22,7 @@ pub(super) fn check_nothing_only_staged(
     // A staged deletion holds nothing.
     let staged = ["diff-index", "--cached", "--diff-filter=AMT"];
     let mut staged = changed(git.git_with_its_index(&staged))?;
-    staged.retain(|path| !is_below(ours, Path::new(path)));
+    staged.retain(|path| !is_left_out(ours, Path::new(path)));
     if staged.is_empty() {
         return Ok(());
     }

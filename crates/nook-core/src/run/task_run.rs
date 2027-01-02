@@ -38,7 +38,7 @@ use crate::repository::task_git::sparse::staged::{Expected, Merging};
 use crate::run::account::Accounts;
 use crate::run::agent::{self, AgentRun, Left, Ran, Ready, Talked};
 use crate::run::by_hand;
-use crate::run::by_hand::files::FilesAt;
+use crate::run::by_hand::files::{FilesAt, hold_if_changed};
 use crate::run::check::{self, CheckRun};
 use crate::run::commit;
 use crate::run::interruption::Interruption;
@@ -359,7 +359,7 @@ impl TaskRun<'_> {
             nook: self.nook,
             project: self.project,
             repo: &self.git_dir,
-            config: &self.loaded.config.worktree,
+            in_gates: false,
         }
     }
 
@@ -647,9 +647,11 @@ impl TaskRun<'_> {
         task: &Task,
         loaded: &LoadedConfig,
     ) -> Result<Task, Error> {
+        let place = Some(self.place());
+        hold_if_changed(store, task.id, place.as_ref()).await;
         let before = self.look_before(task).await?;
         let set_up = self.set_up_again(store, task, loaded, &before.git).await;
-        by_hand::left::note(store, &self.git_dir, task.id, Some(&self.place())).await;
+        by_hand::left::note(store, &self.git_dir, task.id, place.as_ref()).await;
         let changed = self.changed_refs(task, &before).await;
         if let Err(error) = set_up {
             // Why the setup failed is the reason of the task.
@@ -904,7 +906,9 @@ impl TaskRun<'_> {
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let diff = self.diff(task);
-        commit::run(store, task, base_commit, config, &before.git, &diff).await
+        let place = Some(self.place());
+        let git = &before.git;
+        commit::run(store, task, base_commit, config, git, &diff, place.as_ref()).await
     }
 
     async fn run_checks(
@@ -918,7 +922,10 @@ impl TaskRun<'_> {
         let run = CheckRun {
             task,
             project: self.project,
-            place: Some(self.place()),
+            place: Some(FilesAt {
+                in_gates: true,
+                ..self.place()
+            }),
             config: checked.loaded,
             prepared: history.placed.as_ref(),
             commit: checked.commit,

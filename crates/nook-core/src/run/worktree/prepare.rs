@@ -270,7 +270,11 @@ async fn made_by_others(
         let look = move || {
             let ours = prepared::unchanged(&before, &worktree);
             let there = made::untracked(&worktree)?.into_iter().map(PathBuf::from);
-            Ok::<Vec<_>, Error>(there.filter(|path| !made::is_below(&ours, path)).collect())
+            Ok::<Vec<_>, Error>(
+                there
+                    .filter(|path| !made::is_left_out(&ours, path))
+                    .collect(),
+            )
         };
         let there = spawn_blocking(look).await;
         others.extend(there.expect("looking for files does not panic")?);

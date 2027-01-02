@@ -156,6 +156,7 @@ fn a_failed_merge_is_kept_only_for_the_commit_of_an_open_task_that_is_not_merged
         let failed = MergeFailed {
             commit: commit.to_owned(),
             detail: "no".to_owned(),
+            was_held: false,
         };
         store.record_merge_failed(id, failed).unwrap();
         let recorded = store.events(id).unwrap().len() - before;

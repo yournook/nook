@@ -60,8 +60,8 @@ impl Scheduler {
         let store = self.open_store(name)?;
         let is_stopped = store.stop()?.is_some();
         let tasks = store.tasks()?;
-        for task in tasks.iter().filter(|task| task.is_held_too_late()) {
-            self.find_end_of_merge(name, task)?;
+        for task in tasks.iter().filter(|it| it.is_held_too_late(is_stopped)) {
+            self.find_end_of_merge(name, task, is_stopped)?;
         }
         let of = |is_it: fn(&ByNook<'_>) -> bool| {
             let tasks = tasks.iter();
@@ -92,9 +92,14 @@ impl Scheduler {
         Ok(())
     }
 
-    /// Nook asked for the merge before a person held `task` back, and sends nothing more. Once GitHub
-    /// says that the pull request is open, only that person merges it.
-    fn find_end_of_merge(&self, project: &ProjectName, task: &Task) -> Result<(), Error> {
+    /// Nook asked for the merge before `task` was held back, and sends nothing more. Once GitHub says
+    /// that the pull request is open, nothing comes of that merge anymore.
+    fn find_end_of_merge(
+        &self,
+        project: &ProjectName,
+        task: &Task,
+        is_stopped: bool,
+    ) -> Result<(), Error> {
         let status = match self.ask_anew(project, task.id) {
             Ok(Some(status)) => status,
             Ok(None) => return Ok(()),
@@ -110,11 +115,12 @@ impl Scheduler {
         }
         let ended = Event::MergeFailed(MergeFailed {
             commit: status.commit,
-            detail: "GitHub has not merged it, and a person holds it back".to_owned(),
+            detail: "GitHub has not merged it, and it is held back".to_owned(),
+            was_held: true,
         });
         let mut store = self.open_store(project)?;
         // It can be merged, or they can have released it meanwhile.
-        store.record_if(task.id, vec![ended], Task::is_held_too_late)
+        store.record_if(task.id, vec![ended], |now| now.is_held_too_late(is_stopped))
     }
 
     /// Returns whether GitHub was asked for the merge and has decided. Then a next round can begin
@@ -305,6 +311,7 @@ fn failed(target: &MergeTarget, detail: &str) -> MergeFailed {
     MergeFailed {
         commit: target.commit.clone(),
         detail: one_line(detail),
+        was_held: false,
     }
 }
 

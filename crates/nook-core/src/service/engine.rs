@@ -325,7 +325,8 @@ impl Engine {
                 project,
                 task,
                 held,
-            } => s.hold_merge(project, task, held).await?.into(),
+                shown,
+            } => s.hold_merge(project, task, held, shown).await?.into(),
             Request::ClosePullRequest {
                 project,
                 task,

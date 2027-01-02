@@ -203,7 +203,7 @@ pub async fn run(
     let (trigger, reason) = if !failures.is_empty() {
         let reason = format!("checks failed: {}", failures.join(", "));
         (Trigger::CheckFailed, reason)
-    } else if let Some(unfinished) = unfinished_and_retried(store, id)? {
+    } else if let Some(unfinished) = unfinished_and_retried(store, id, &checks)? {
         (
             Trigger::WorkUnfinished,
             work_unfinished::describe(unfinished),
@@ -255,11 +255,19 @@ pub async fn run(
 }
 
 /// The run whose work may be unfinished, if nook goes on with it by itself, as after a run that its
-/// limit ended. After a conversation or a recheck, a person is there and decides.
-fn unfinished_and_retried(store: &mut EventStore, id: TaskId) -> Result<Option<u32>, Error> {
+/// limit ended. It does not if something waits for a person, who decides about all of it at once.
+/// After a conversation or a recheck, that person is there.
+fn unfinished_and_retried(
+    store: &mut EventStore,
+    id: TaskId,
+    checks: &[EndedCheck],
+) -> Result<Option<u32>, Error> {
     let history = store.history(id)?;
     let is_by_agent = history.agent_started() && !history.talks();
-    let is_retried = is_by_agent && store.task(id)?.retries.would_follow(Failure::Timeout);
+    let asks_for_review = |check: &EndedCheck| check.failure_with(OnFail::Review).is_some();
+    let needs_person = !history.unread_notes.is_empty() || checks.iter().any(asks_for_review);
+    let is_retried =
+        is_by_agent && !needs_person && store.task(id)?.retries.would_follow(Failure::Timeout);
     Ok(history.unfinished.filter(|_| is_retried))
 }
 

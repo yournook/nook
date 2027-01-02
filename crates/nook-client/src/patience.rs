@@ -91,7 +91,7 @@ impl Patience {
             | Request::StartLead { .. }
             | Request::OpenTerminal { .. }
             | Request::CloseTerminal { .. }
-            | Request::CloseTerminalsOfDevice { .. }
+            | Request::CloseTerminalsOfDevices { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping

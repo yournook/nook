@@ -621,10 +621,10 @@ pub enum Request {
         #[serde(flatten)]
         of: TerminalOf,
     },
-    /// Like [`Request::CloseTerminal`], for each one that this paired device has opened. It does not
-    /// wait for the end of what runs in them.
-    CloseTerminalsOfDevice {
-        device: String,
+    /// Like [`Request::CloseTerminal`], for each one that this paired device has opened, or for those
+    /// of all paired devices. It does not wait for the end of what runs in them.
+    CloseTerminalsOfDevices {
+        only: Option<String>,
     },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
@@ -754,7 +754,7 @@ impl Request {
             Self::OpenTerminal { .. }
             | Self::AttachTerminal { .. }
             | Self::CloseTerminal { .. }
-            | Self::CloseTerminalsOfDevice { .. } => Allowed::ToPeople,
+            | Self::CloseTerminalsOfDevices { .. } => Allowed::ToPeople,
         }
     }
 }

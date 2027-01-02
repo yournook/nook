@@ -167,7 +167,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     let expected = [
         "attach_terminal",
         "close_terminal",
-        "close_terminals_of_device",
+        "close_terminals_of_devices",
         "open_terminal",
     ];
     assert_eq!(for_people, expected.map(str::to_owned).into());

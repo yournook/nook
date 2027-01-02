@@ -150,7 +150,9 @@ impl Gate {
 fn is_for_the_computer(request: &Request) -> bool {
     matches!(
         request,
-        Request::HearAgent { .. } | Request::RestartDaemon | Request::CloseTerminalsOfDevice { .. }
+        Request::HearAgent { .. }
+            | Request::RestartDaemon
+            | Request::CloseTerminalsOfDevices { .. }
     )
 }
 

@@ -537,16 +537,36 @@ pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
     Ok(names)
 }
 
-/// It differs from an earlier one if the process has run in between. `None` if that has ended, or if
-/// the system does not say it.
-pub(crate) fn run_time(id: i32) -> io::Result<Option<String>> {
+/// It differs from an earlier one if the process has run in between. `None` if it runs just now or
+/// wants to, which on a busy computer can take long without any time of its own. Also `None` if it
+/// has ended, or if the system does not say it.
+pub(crate) fn run_time_if_it_waits(id: i32) -> io::Result<Option<String>> {
     #[cfg(target_os = "linux")]
-    let time = unless_ended(std::fs::read(format!("/proc/{id}/schedstat")))?;
-    #[cfg(target_os = "linux")]
-    let time = time.map(|time| String::from_utf8_lossy(&time).into_owned());
+    {
+        let read = |file| unless_ended(std::fs::read(format!("/proc/{id}/{file}")));
+        let time = read("schedstat")?;
+        let waits = read("stat")?.is_some_and(|stat| state_in(&stat).is_some_and(|it| it != "R"));
+        Ok(time.filter(|_| waits)).map(|time| time.map(|it| String::from_utf8_lossy(&it).into()))
+    }
     #[cfg(not(target_os = "linux"))]
-    let time = list(&["-o", "time=", "-p", &id.to_string()]).map(Some)?;
-    Ok(time)
+    {
+        let said = list(&["-o", "state=,time=", "-p", &id.to_string()])?;
+        let said = said.trim().split_once(char::is_whitespace);
+        let waits = said.filter(|(state, _)| !state.starts_with('R'));
+        Ok(waits.map(|(_, time)| time.trim().to_owned()))
+    }
+}
+
+/// From `/proc/<id>/stat` on Linux.
+#[cfg(target_os = "linux")]
+fn state_in(stat: &[u8]) -> Option<&str> {
+    after_name(stat)?.split_whitespace().next()
+}
+
+/// The state follows the name, which can contain any byte.
+#[cfg(any(target_os = "linux", test))]
+fn after_name(stat: &[u8]) -> Option<&str> {
+    str::from_utf8(stat.rsplit(|&byte| byte == b')').next()?).ok()
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -575,9 +595,7 @@ fn unless_ended(read: io::Result<Vec<u8>>) -> io::Result<Option<Vec<u8>>> {
 /// From `/proc/<id>/stat` on Linux. `None` if the process has exited.
 #[cfg(any(target_os = "linux", test))]
 fn parent_in(stat: &[u8]) -> Option<i32> {
-    // The state follows the name, which can contain any byte.
-    let after_name = stat.rsplit(|&byte| byte == b')').next()?;
-    let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
+    let mut fields = after_name(stat)?.split_whitespace();
     match fields.next()? {
         "Z" | "X" => None,
         _ => fields.next()?.parse().ok(),

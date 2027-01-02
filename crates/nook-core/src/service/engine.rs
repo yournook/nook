@@ -417,8 +417,8 @@ impl Engine {
             Request::CloseTerminal { of } => Response::TerminalClosed {
                 was_open: s.close_terminal(of).await?,
             },
-            Request::CloseTerminalsOfDevice { device } => Response::TerminalClosed {
-                was_open: s.close_terminals_of_device(&device).await,
+            Request::CloseTerminalsOfDevices { only } => Response::TerminalClosed {
+                was_open: s.close_terminals_of_devices(only.as_deref()),
             },
             Request::HearAgent { secret, message } => {
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));

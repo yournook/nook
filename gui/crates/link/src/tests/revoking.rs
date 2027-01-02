@@ -31,7 +31,21 @@ fn a_revoked_device_loses_the_terminals_that_it_opened() {
     let host = fake.host();
     let (key, _) = paired(&host);
     host.revoke(key.public()).unwrap();
-    assert_eq!(fake.closed.try_recv(), Ok(key.public().to_string()));
+    assert_eq!(fake.closed.try_recv(), Ok(Some(key.public().to_string())));
+}
+
+#[test]
+fn all_devices_lose_the_terminals_that_they_opened_when_devices_are_turned_off() {
+    let fake = Fake::new();
+    let host = fake.host();
+    paired(&host);
+    host.stop().unwrap();
+    assert_eq!(fake.closed.try_recv(), Ok(None));
+    host.start().unwrap();
+    fake.refuses.store(true, Ordering::Relaxed);
+    let error = host.stop().unwrap_err();
+    assert!(matches!(error, Error::TerminalsStay { .. }), "{error}");
+    assert_eq!(host.state(), State::Off);
 }
 
 #[test]

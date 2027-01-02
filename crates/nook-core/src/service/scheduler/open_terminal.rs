@@ -3,8 +3,10 @@
 use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
+use nook_protocol::event::ProcessGroupStarted;
 use nook_protocol::open_terminal::{self, BusyTerminal, OpenTerminals, Opened, TerminalOf};
 use nook_protocol::task::event::StartedBy;
 use tokio::sync::{oneshot, watch};
@@ -14,15 +16,25 @@ use crate::Error;
 use crate::records::config::load_project;
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::{Project, ProjectName, Registry};
+use crate::run::recovery::{self, event::Leader};
 use crate::run::seats::{Alone, Seat};
 use crate::run::shell::programs::Line;
 use crate::run::shell::{self, HANG_UP_TIME, Shell};
 use crate::run::terminal::{self, Attachment, Host, Screen, TerminalSize};
 use crate::run::worktree::main_worktree;
+use crate::system::boot::boot_id;
 use crate::system::error::describe;
+use crate::system::left::{Trace, group};
 use crate::system::private;
 use crate::system::supervisor::Spawned;
 use crate::system::supervisor::hang_up::hang_up;
+
+/// The paired device that opens one.
+struct Device {
+    device: String,
+    /// How often terminals of devices had been closed when it asked.
+    closed: u64,
+}
 
 struct Running<'h> {
     process: Spawned,
@@ -38,6 +50,8 @@ impl Scheduler {
         of: TerminalOf,
         device: Option<String>,
     ) -> Result<Opened, Error> {
+        let closed = self.0.devices_closed.load(Ordering::SeqCst);
+        let by = device.map(|device| Device { device, closed });
         let seat = self.0.terminals.seat(&of);
         let alone = seat.alone().await;
         // Looked up now, because whoever removes a worktree holds the seat.
@@ -54,9 +68,7 @@ impl Scheduler {
             shell.until_over().await;
         }
         let (tell, told) = oneshot::channel();
-        let runs = self
-            .clone()
-            .run_shell(of, (dir, device), (seat, alone), tell);
+        let runs = self.clone().run_shell(of, (dir, by), (seat, alone), tell);
         self.0.terminals.run(runs)?;
         // Without an answer, the daemon has ended it.
         let started = told.await.unwrap_or_else(|_| Err(Error::daemon_stopping()));
@@ -86,20 +98,19 @@ impl Scheduler {
         Ok(shell.is_some())
     }
 
-    /// Returns whether there was one. Nobody can type in them anymore then, but what runs in them
-    /// can take a moment to end.
-    pub async fn close_terminals_of_device(&self, device: &str) -> bool {
-        let mut was_open = false;
-        for seat in self.0.terminals.all() {
-            // One that opens just now counts too.
-            let _alone = seat.alone().await;
-            let shell = seat.program().filter(|shell| shell.is_of_device(device));
-            if let Some(shell) = shell {
-                shell.stop();
-                was_open = true;
-            }
+    /// Those that `only` this paired device has opened, or any. Returns whether there was one.
+    /// Nobody can type in them anymore then, but what runs in them can take a moment to end.
+    ///
+    /// This waits for no seat, because whoever removes a worktree can hold one for minutes. One that
+    /// opens just now ends [by itself](Self::run_shell).
+    pub fn close_terminals_of_devices(&self, only: Option<&str>) -> bool {
+        self.0.devices_closed.fetch_add(1, Ordering::SeqCst);
+        let all = self.0.terminals.programs().into_iter();
+        let of_devices: Vec<_> = all.filter(|(_, shell)| shell.is_of_device(only)).collect();
+        for (_, shell) in &of_devices {
+            shell.stop();
         }
-        was_open
+        !of_devices.is_empty()
     }
 
     /// Changes each time that one opens or closes.
@@ -149,8 +160,9 @@ impl Scheduler {
         load_project(&self.0.nook, &of.project)?;
         let store = self.open_store(&of.project)?;
         let (task, history) = (store.task(id)?, store.history(id)?);
-        if !history.has_recorded_worktree() || !task.worktree.is_dir() {
-            return Err(Error::other(no_worktree(&task)));
+        let has_one = history.has_recorded_worktree();
+        if !has_one || !task.worktree.is_dir() {
+            return Err(Error::other(no_worktree(&task, has_one)));
         }
         let agent_works = open_terminal::agent_works(task.state);
         Ok((task.worktree, agent_works))
@@ -170,12 +182,13 @@ impl Scheduler {
     async fn run_shell(
         self,
         of: TerminalOf,
-        (dir, device): (PathBuf, Option<String>),
+        (dir, by): (PathBuf, Option<Device>),
         (seat, alone): (Arc<Seat<Shell>>, Alone),
         tell: oneshot::Sender<Result<(), Error>>,
     ) {
         // Dropped last, because the session is over for the clients then.
         let (mut host, terminal) = terminal::channel();
+        let (device, closed) = by.map(|by| (by.device, by.closed)).unzip();
         let shell = Shell::new(terminal, device);
         let running = match self.start_shell(&of, dir, &mut host).await {
             Ok(running) => running,
@@ -193,6 +206,10 @@ impl Scheduler {
         } = running;
         shell.has_started(process.pgid, line);
         seat.set_program(Some(Arc::clone(&shell)));
+        // Also if another device was meant: that one can open it again.
+        if closed.is_some_and(|closed| closed != self.0.devices_closed.load(Ordering::SeqCst)) {
+            shell.stop();
+        }
         self.0.terminals_changed.send_replace(());
         drop(alone);
         let _ = tell.send(Ok(()));
@@ -239,11 +256,32 @@ impl Scheduler {
         let line = { screen.line() }.map_err(|error| Error::failed("could not use it", error))?;
         let command = shell::command(&self.0.environment, &dir);
         let process = self.0.supervisor.spawn(command, Some(pts))?;
+        if let Err(error) = self.record_shell(&process).await {
+            // Nobody reads the output, so the process could not finish its exit.
+            drop(screen);
+            self.0.supervisor.stop(process.pgid).await?;
+            return Err(error);
+        }
         Ok(Running {
             process,
             line,
             screen,
         })
+    }
+
+    /// So that the next daemon finds what goes on if this one is killed.
+    async fn record_shell(&self, process: &Spawned) -> Result<(), Error> {
+        let boot_id =
+            boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
+        let pgid = process.pgid;
+        let leader = Leader {
+            pgid,
+            started: group::started(pgid).await,
+            mark: process.trace.as_ref().and_then(Trace::mark),
+        };
+        let started = ProcessGroupStarted::new(leader, boot_id);
+        self.blocking(move |this| recovery::terminal::record(&this.0.nook, &started))
+            .await
     }
 
     /// Nothing that the shell has started runs after this, unless it left its session.
@@ -275,8 +313,13 @@ impl Scheduler {
             stopped = ends => stopped,
             never = screen.forever() => match never {},
         };
-        if let Err(error) = stopped {
-            tracing::error!(?of, %error, "something of a terminal may still run");
+        match stopped {
+            Ok(()) => {
+                self.blocking(move |this| recovery::terminal::forget(&this.0.nook, pgid))
+                    .await;
+            }
+            // The next daemon tries it again.
+            Err(error) => tracing::error!(?of, %error, "something of a terminal may still run"),
         }
         if let Err(error) = screen.finish() {
             tracing::error!(?of, %error, "could not record the end of a terminal");
@@ -284,12 +327,25 @@ impl Scheduler {
     }
 }
 
-fn no_worktree(task: &Task) -> String {
+/// `is_gone` if it had one.
+fn no_worktree(task: &Task, is_gone: bool) -> String {
     let id = task.id;
     if task.state.is_closed() {
         return format!(
             "task {id} is closed, so it has no worktree anymore; `nook terminal` opens a terminal in \
              the clone"
+        );
+    }
+    if is_gone {
+        return format!(
+            "the worktree of task {id} is not there anymore; `nook terminal` opens a terminal in \
+             the clone"
+        );
+    }
+    if !task.state.is_pending() && !task.state.is_active() {
+        return format!(
+            "task {id} has no worktree, because it ended before nook made one; `nook terminal` \
+             opens a terminal in the clone"
         );
     }
     format!(

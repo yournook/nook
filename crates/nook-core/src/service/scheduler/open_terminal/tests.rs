@@ -17,6 +17,7 @@ use crate::system::error::describe_now;
 use crate::system::launch::Output;
 use crate::system::supervisor::{GRACE, Role, Supervisor};
 
+mod devices;
 mod in_use;
 mod lead;
 
@@ -92,6 +93,12 @@ impl Terminals {
         let shell = self.shell(of);
         until("it runs", || !shell.state().unwrap().programs.is_empty()).await;
         client
+    }
+
+    async fn open_from(&self, device: &str, of: &TerminalOf) -> Opened {
+        let device = Some(device.to_owned());
+        let opens = self.app.scheduler.open_terminal(of.clone(), device);
+        opens.await.unwrap()
     }
 
     fn shell(&self, of: &TerminalOf) -> Arc<Shell> {
@@ -450,33 +457,6 @@ async fn a_project_is_removed_only_if_nobody_uses_its_terminals() {
     app.scheduler.remove_project(project).await.unwrap();
     assert!(!terminals.is_open(&terminals.of_clone()));
     assert!(!terminals.is_open(&terminals.of_task()));
-}
-
-#[tokio::test]
-async fn a_device_that_is_removed_takes_only_its_own_terminals_with_it() {
-    let terminals = Terminals::new(DO_NOTHING).await;
-    let scheduler = &terminals.app.scheduler;
-    let (of_phone, of_person) = (terminals.of_task(), terminals.of_clone());
-    let open = async |of: &TerminalOf, device: &str| {
-        let opens = scheduler.open_terminal(of.clone(), Some(device.to_owned()));
-        opens.await.unwrap()
-    };
-    open(&of_phone, "phone").await;
-    terminals.try_open(&of_person).await.unwrap();
-    // To look at one that is there makes it nobody else's.
-    assert!(open(&of_person, "phone").await.was_open);
-    let _program = terminals.runs_a_program(&of_phone).await;
-    let shell = terminals.shell(&of_phone);
-
-    assert!(!scheduler.close_terminals_of_device("tablet").await);
-    assert!(scheduler.close_terminals_of_device("phone").await);
-
-    assert!(shell.attach(SIZE).is_none());
-    timeout(DEADLINE, shell.until_over())
-        .await
-        .expect("it ends");
-    let open = scheduler.open_terminals(&terminals.app.project);
-    assert!(open.clone && open.tasks.is_empty());
 }
 
 #[tokio::test]

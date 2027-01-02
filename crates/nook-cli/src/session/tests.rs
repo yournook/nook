@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use nook_core::run::terminal::TerminalSize;
 
-use super::{Keys, REDRAW, Typed, View, blank, is_to_draw, text_of};
+use super::{Below, Keys, REDRAW, Typed, View, blank, is_to_draw, text_of};
 
 fn size(rows: u16, cols: u16) -> TerminalSize {
     TerminalSize {
@@ -22,7 +22,7 @@ fn a_session_is_drawn_once_nothing_more_has_arrived_or_the_last_time_is_long_ago
 fn only_what_changed_is_drawn_until_the_size_of_the_terminal_or_the_window_does() {
     const CLEAR: &str = "\x1b[2J";
     let window = size(10, 40);
-    let mut view = View::new(size(3, 20));
+    let mut view = View::new(size(3, 20), Below(None));
     view.parser.process(b"first\r\nsecond");
     let drawn = view.changes(window);
     assert!(drawn.contains(CLEAR), "{drawn:?}");
@@ -55,9 +55,33 @@ fn only_what_changed_is_drawn_until_the_size_of_the_terminal_or_the_window_does(
 }
 
 #[test]
+fn what_is_said_below_has_the_last_row_and_as_much_of_it_as_fits() {
+    let below = Below(Some("the agent works here"));
+    let shown = |window: TerminalSize| {
+        let room = below.room_in(window);
+        let mut view = View::new(room, below);
+        for row in 0..room.rows.get() {
+            view.parser
+                .process(format!("\x1b[{};1Hr{row}", row + 1).as_bytes());
+        }
+        let mut of_person = blank(window.rows, window.cols);
+        of_person.process(view.changes(window).as_bytes());
+        let screen = of_person.screen();
+        let rows = screen.rows(0, window.cols.get());
+        (rows.collect::<Vec<_>>(), screen.cursor_position())
+    };
+    let (rows, cursor) = shown(size(3, 30));
+    assert_eq!(rows, ["r0", "r1", "the agent works here"]);
+    assert_eq!(cursor, (1, 2));
+    assert_eq!(shown(size(2, 9)).0, ["r0", "the agent"]);
+    assert_eq!(shown(size(1, 30)).0, ["r0"]);
+    assert_eq!(Below(None).room_in(size(3, 30)), size(3, 30));
+}
+
+#[test]
 fn the_cursor_is_shown_unless_the_agent_hides_it() {
     const SHOW: &str = "\x1b[?25h";
-    let mut view = View::new(TerminalSize::DEFAULT);
+    let mut view = View::new(TerminalSize::DEFAULT, Below(None));
     assert!(view.changes(TerminalSize::DEFAULT).ends_with(SHOW));
     view.parser.process(b"\x1b[?25l");
     assert!(!view.changes(TerminalSize::DEFAULT).contains(SHOW));

@@ -24,7 +24,7 @@ fn a_paired_device_can_do_all_but_what_the_computer_itself_does_and_another_one_
         raw.send(&sent.to_string());
         if matches!(
             name.as_str(),
-            "hear_agent" | "restart_daemon" | "close_terminals_of_device"
+            "hear_agent" | "restart_daemon" | "close_terminals_of_devices"
         ) {
             let answer = raw.answer();
             let is_refusal = matches!(

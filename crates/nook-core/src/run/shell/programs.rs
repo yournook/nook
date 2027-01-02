@@ -21,7 +21,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use crate::run::terminal::unread;
-use crate::system::supervisor::{names, run_time};
+use crate::system::supervisor::{names, run_time_if_it_waits};
 
 /// The longest that the first thing that a person types waits for the end of the profile. The
 /// profile can itself wait for a line, and nothing shows that.
@@ -184,11 +184,12 @@ impl AtPrompt {
 /// The next best thing if the terminal says nothing, such as for `sh`. Without control of its jobs,
 /// a shell waits for programs that are in its own group.
 fn is_idle(shell: i32) -> io::Result<bool> {
-    let before = run_time(shell)?;
+    let before = run_time_if_it_waits(shell)?;
     thread::sleep(SAMPLE);
     let group = |id: i32| getpgid(Some(Pid::from_raw(id))).map(Pid::as_raw);
     let mut others = others_in_session(shell)?.into_keys();
-    Ok(before.is_some() && run_time(shell)? == before && !others.any(|id| group(id) == Ok(shell)))
+    let has_not_run = before.is_some() && run_time_if_it_waits(shell)? == before;
+    Ok(has_not_run && !others.any(|id| group(id) == Ok(shell)))
 }
 
 impl Open {

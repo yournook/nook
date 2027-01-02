@@ -1,5 +1,5 @@
 use nook_protocol::open_terminal::{OpenTerminals, TerminalOf};
-use nook_protocol::protocol::Snapshot;
+use nook_protocol::protocol::{ErrorCode, Snapshot};
 use nook_protocol::task::{Task, TaskState};
 
 use super::*;
@@ -93,6 +93,18 @@ fn the_window_closes_with_its_shell() {
         press(&mut app, KeyCode::Char(char));
     }
     assert!(app.asks.is_empty() && app.form.is_none());
+}
+
+#[test]
+fn what_else_ends_the_window_is_said() {
+    let mut app = of_task();
+    let why = "could not read the recording";
+    tell_lead(
+        &mut app,
+        What::Message(Response::error(ErrorCode::RequestFailed, why)),
+    );
+    assert!(app.console.is_none());
+    assert_eq!(said(&app), why);
 }
 
 /// Its daemon knows no such terminal after it came back, so to open one would begin a new shell.

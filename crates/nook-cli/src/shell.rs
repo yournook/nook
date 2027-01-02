@@ -5,7 +5,7 @@ use nook_core::records::task::TaskId;
 use nook_core::service::protocol::{Request, Response};
 use nook_protocol::open_terminal::{TerminalOf, agent_works_too};
 
-use crate::session::{self, Left};
+use crate::session::{self, Below, Left};
 use crate::{Here, host};
 
 /// Open a terminal in the worktree of a task, or in the clone of the current project.
@@ -65,11 +65,9 @@ fn open(mut here: Here, of: TerminalOf, what: &str) -> anyhow::Result<()> {
          ctrl+g\n\
          `{again}` comes back to it, and `{again} --close` ends it"
     );
-    if opened.agent_works {
-        println!("{}", agent_works_too());
-    }
-    let session = { here.connection }.attach_terminal(of, session::window_size())?;
-    match session::show(session, false)? {
+    let below = Below(opened.agent_works.then(agent_works_too));
+    let session = { here.connection }.attach_terminal(of, below.room())?;
+    match session::show(session, below, false)? {
         Left::Detached => println!("left {what}, which stays open"),
         Left::Ended(_) => println!("{what} is closed"),
     }

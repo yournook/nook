@@ -273,7 +273,8 @@ impl Host {
         Err(Error::PortTaken { port: first })
     }
 
-    /// Turns devices off, and remembers it. Every connection is closed when this returns.
+    /// Turns devices off, and remembers it. Every connection and every terminal that a device opened
+    /// is closed when this returns.
     pub fn stop(&self) -> Result<()> {
         let (listening, saved) = {
             let mut inner = lock(&self.shared.inner);
@@ -284,7 +285,13 @@ impl Host {
         };
         end(listening);
         (self.shared.on_change)();
-        saved
+        self.close_terminals(None, saved)
+    }
+
+    /// Also if the change that made it necessary could not be saved.
+    fn close_terminals(&self, only: Option<PublicKey>, saved: Result<()>) -> Result<()> {
+        let closed = serve::close_terminals(&self.shared.settings.daemon, only);
+        saved.and(closed.map_err(|source| Error::TerminalsStay { source }))
     }
 
     #[must_use]
@@ -403,8 +410,7 @@ impl Host {
         if !matches!(removed, Ok(()) | Err(Error::NotSaved { .. })) {
             return removed;
         }
-        let closed = serve::close_terminals(&self.shared.settings.daemon, device);
-        removed.and(closed.map_err(|source| Error::TerminalsStay { source }))
+        self.close_terminals(Some(device), removed)
     }
 
     /// What was taken away stays so while this app runs, also if it could not be saved.

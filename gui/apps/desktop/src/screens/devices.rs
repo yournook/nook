@@ -265,6 +265,11 @@ impl Render for DevicesDialog {
                     },
                 );
                 dialog = dialog.child(switch);
+                if is_on {
+                    let says =
+                        say!("Turning this off also closes the terminals that devices opened.");
+                    dialog = dialog.child(words(says, 12.5, theme.muted));
+                }
                 match state {
                     State::Off => {
                         let when = say!(
@@ -378,11 +383,14 @@ impl Render for Remove {
         self.sending.draw(cx);
         let theme = cx.theme().clone();
         let says = say!("It is disconnected at once, and can come back only with a new code.");
-        let mut dialog = Dialog::new(say!("Remove {name}?", name = self.name)).child(words(
-            says,
-            14.,
-            theme.muted,
-        ));
+        let of_terminals = say!(
+            "The terminals that it opened close, with what runs in them. One that you opened on \
+             this Mac stays, even if the device typed in it. Close that yourself."
+        );
+        let mut dialog = Dialog::new(say!("Remove {name}?", name = self.name));
+        dialog = { [says, of_terminals].into_iter() }.fold(dialog, |dialog, it| {
+            dialog.child(words(it, 14., theme.muted))
+        });
         let remove = button("do", say!("Remove")).harsh(true);
         let remove = remove.on_click(cx.listener(|view, _, window, cx| view.remove(window, cx)));
         dialog.buttons = vec![cancel(), remove];

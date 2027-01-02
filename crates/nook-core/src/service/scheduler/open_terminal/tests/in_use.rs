@@ -133,3 +133,36 @@ async fn no_terminal_opens_in_a_project_while_it_is_removed() {
     drop(held);
     terminals.close(&of[1]).await;
 }
+
+/// If this daemon is killed, the next one finds what goes on in the terminal by it.
+#[tokio::test]
+async fn a_terminal_has_a_record_until_nothing_runs_in_it_anymore() {
+    let terminals = Terminals::new(DO_NOTHING).await;
+    let (of, records) = (terminals.of_task(), terminals.app.nook.terminals());
+    terminals.try_open(&of).await.unwrap();
+    let files = files_in(&records);
+    let [record] = files.as_slice() else {
+        panic!("{files:?}");
+    };
+    let started: ProcessGroupStarted = serde_json::from_slice(&fs::read(record).unwrap()).unwrap();
+    assert_eq!(*record, terminals.app.nook.terminal_record(started.pgid));
+    assert_eq!(started.boot_id, boot_id().unwrap());
+    assert!(started.leader_started.is_some() && started.mark.is_some());
+    terminals.close(&of).await;
+    assert_eq!(files_in(&records), [""; 0].map(PathBuf::from));
+}
+
+#[tokio::test]
+async fn no_terminal_opens_without_a_record() {
+    let terminals = Terminals::new(DO_NOTHING).await;
+    let of = terminals.of_task();
+    fs::write(terminals.app.nook.terminals(), "not a directory").unwrap();
+    fs::write(
+        terminals.app.home.path().join(".profile"),
+        script_of_a_program(),
+    )
+    .unwrap();
+    let refused = terminals.try_open(&of).await.unwrap_err();
+    assert!(refused.contains("could not write"), "{refused}");
+    assert!(!terminals.is_open(&of));
+}

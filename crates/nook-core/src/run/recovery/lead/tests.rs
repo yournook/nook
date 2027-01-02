@@ -13,17 +13,25 @@ use crate::system::boot::boot_id;
 use crate::system::left;
 use crate::system::paths::NookDir;
 
-struct Runs(Child);
+pub(crate) struct Runs(Child);
 
 impl Runs {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let mut command = Command::new("/bin/sh");
         command.args(["-c", &format!("exec {}", run_until_stopped())]);
         command.process_group(0).stdin(Stdio::null());
         Self(crate::system::spawn::spawn_blocking(&mut command).unwrap())
     }
 
-    fn is_there(&mut self) -> bool {
+    pub(crate) fn id(&self) -> u32 {
+        self.0.id()
+    }
+
+    pub(crate) fn until_ended(&mut self) {
+        self.0.wait().unwrap();
+    }
+
+    pub(crate) fn is_there(&mut self) -> bool {
         self.0.try_wait().unwrap().is_none()
     }
 }
@@ -42,7 +50,7 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
     let repo = TestRepo::init(home.path().join("repo"));
     let boot = boot_id().unwrap();
     let mut processes = [(); 4].map(|()| Runs::new());
-    let ids = [0, 1, 2, 3].map(|number: usize| processes[number].0.id());
+    let ids = [0, 1, 2, 3].map(|number: usize| processes[number].id());
     let started = left::group::started(ids[0]).await;
     assert!(started.is_some());
     let earlier = Some("earlier".to_owned());
@@ -71,7 +79,7 @@ async fn only_what_is_the_program_for_sure_is_stopped() {
 
     recover(&nook).await.unwrap();
 
-    processes[0].0.wait().unwrap();
+    processes[0].until_ended();
     assert!(processes[1..].iter_mut().all(Runs::is_there));
     let own = Record::read(&nook.lead_record(&LeadOf::Project("own".parse().unwrap())));
     assert!(own.unwrap().unwrap().conversation().is_some());
@@ -89,7 +97,7 @@ async fn what_nobody_could_say_anything_of_at_the_start_is_looked_at_again() {
     let project = LeadOf::Project(projects[0].clone());
     let mut processes = [(); 2].map(|()| Runs::new());
     for (of, process) in [&project, &group].into_iter().zip(&processes) {
-        let pgid = process.0.id();
+        let pgid = process.id();
         let started = left::group::started(pgid).await;
         assert!(started.is_some());
         let leader = Leader {
@@ -109,7 +117,7 @@ async fn what_nobody_could_say_anything_of_at_the_start_is_looked_at_again() {
 
     unsaid.look_again(|_, _| false, |_| ()).await;
     for process in &mut processes {
-        process.0.wait().unwrap();
+        process.until_ended();
     }
 }
 
@@ -127,7 +135,7 @@ async fn the_lead_of_a_group_that_is_gone_is_stopped_and_forgotten() {
     let [gone, unproven] = [gone, unproven].map(|id| LeadOf::Group(id.parse().unwrap()));
     let mut processes = [(); 3].map(|()| Runs::new());
     for (of, process) in [&there, &gone, &unproven].into_iter().zip(&processes) {
-        let pgid = process.0.id();
+        let pgid = process.id();
         let started = left::group::started(pgid).await;
         let leader = Leader {
             pgid,
@@ -143,8 +151,8 @@ async fn the_lead_of_a_group_that_is_gone_is_stopped_and_forgotten() {
 
     recover(&nook).await.unwrap();
 
-    processes[0].0.wait().unwrap();
-    processes[1].0.wait().unwrap();
+    processes[0].until_ended();
+    processes[1].until_ended();
     assert!(nook.lead(&there).exists());
     assert!(!nook.lead(&gone).exists());
     assert!(processes[2].is_there());

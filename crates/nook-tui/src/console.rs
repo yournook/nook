@@ -350,6 +350,12 @@ impl App {
                 }
             }
             What::Message(Response::SessionCaughtUp) => {}
+            What::Message(last @ Response::Error { .. })
+                if matches!(console.whom, Whom::Shell(_)) =>
+            {
+                self.close_console();
+                self.tell(Bottom::Wrong(why_not(Ok(last))));
+            }
             What::Message(_) if matches!(console.whom, Whom::Shell(_)) => self.shell_is_over(),
             What::Message(last) => {
                 console.end();

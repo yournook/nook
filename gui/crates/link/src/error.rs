@@ -41,7 +41,7 @@ pub enum Error {
     NotSaved {
         source: Box<Error>,
     },
-    /// The device is removed.
+    /// No device that they belong to has access anymore.
     TerminalsStay {
         source: io::Error,
     },
@@ -110,8 +110,8 @@ impl fmt::Display for Error {
                 error = source
             ),
             Self::TerminalsStay { source } => &say!(
-                "the device is removed, but a terminal that it opened can still be open; close it \
-                 in nook ({error})",
+                "the access is ended, but a terminal that a device opened can still be open; close \
+                 it in nook ({error})",
                 error = source
             ),
             Self::InUse { dir } => &say!(

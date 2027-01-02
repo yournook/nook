@@ -28,9 +28,10 @@ pub fn all() -> Samples {
             },
             Request::AttachTerminal { of: of(0), size },
             Request::CloseTerminal { of: of(0) },
-            Request::CloseTerminalsOfDevice {
-                device: "the key of a phone".to_owned(),
+            Request::CloseTerminalsOfDevices {
+                only: Some("the key of a phone".to_owned()),
             },
+            Request::CloseTerminalsOfDevices { only: None },
         ],
         responses: vec![
             Response::TerminalOpened(Opened {

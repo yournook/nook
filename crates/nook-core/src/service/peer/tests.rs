@@ -134,8 +134,8 @@ fn no_agent_gets_to_a_terminal_of_a_person_and_no_yes_changes_that() {
                 size,
             },
             Request::CloseTerminal { of },
-            Request::CloseTerminalsOfDevice {
-                device: "a phone".to_owned(),
+            Request::CloseTerminalsOfDevices {
+                only: Some("a phone".to_owned()),
             },
         ];
         for allowed in requests.map(|request| request.allowed()) {

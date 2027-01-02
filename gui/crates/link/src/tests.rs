@@ -49,7 +49,7 @@ struct Fake {
     dir: TempDir,
     got: Receiver<Got>,
     /// The devices whose terminals it was told to close.
-    closed: Receiver<String>,
+    closed: Receiver<Option<String>>,
     /// It closes none of them.
     refuses: Arc<AtomicBool>,
     changed: Receiver<()>,
@@ -166,7 +166,7 @@ fn answer(
     mut client: &UnixStream,
     version: u32,
     tell: &Sender<Got>,
-    (close, refuses): (&Sender<String>, &AtomicBool),
+    (close, refuses): (&Sender<Option<String>>, &AtomicBool),
 ) {
     let mut lines = BufReader::new(client);
     let mut say = |response: &Response| {
@@ -185,7 +185,7 @@ fn answer(
             return;
         }
         let request = serde_json::from_str(&line);
-        if let Ok(Request::CloseTerminalsOfDevice { device }) = request {
+        if let Ok(Request::CloseTerminalsOfDevices { only }) = request {
             if !is_greeted {
                 say(&Response::error(
                     ErrorCode::HandshakeRequired,
@@ -193,7 +193,7 @@ fn answer(
                 ));
                 return;
             }
-            let _ = close.send(device);
+            let _ = close.send(only);
             say(&if refuses.load(Ordering::Relaxed) {
                 Response::error(ErrorCode::RequestFailed, "it cannot")
             } else {

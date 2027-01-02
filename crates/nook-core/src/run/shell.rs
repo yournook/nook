@@ -2,7 +2,7 @@
 //! a project.
 //!
 //! It is no agent. [`crate::service::peer`] takes what runs in it for a person, so only a person may
-//! open it, type in it, or read it. Nothing of it is kept: neither what it prints nor that it ran.
+//! open it, type in it, or read it. Nothing of it is kept: neither what it prints nor, once it is over, that it ran.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::process::CommandExt as _;
@@ -138,8 +138,10 @@ impl Shell {
         }
     }
 
-    pub(crate) fn is_of_device(&self, device: &str) -> bool {
-        self.device.as_deref() == Some(device)
+    /// Whether `only` this paired device has opened it, or any.
+    pub(crate) fn is_of_device(&self, only: Option<&str>) -> bool {
+        let device = self.device.as_deref();
+        device.is_some_and(|device| only.is_none_or(|only| only == device))
     }
 
     pub(crate) fn is_ending(&self) -> bool {

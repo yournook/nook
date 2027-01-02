@@ -379,8 +379,8 @@ fn ask(mut daemon: &UnixStream, request: &Request) -> io::Result<Response> {
     Ok(serde_json::from_slice(&line)?)
 }
 
-/// What a device that is not trusted anymore has started in them would go on otherwise.
-pub(super) fn close_terminals(daemon: &Path, device: PublicKey) -> io::Result<()> {
+/// What `only` this device has started in them would go on otherwise, or what any device has.
+pub(super) fn close_terminals(daemon: &Path, only: Option<PublicKey>) -> io::Result<()> {
     let Ok(daemon) = UnixStream::connect(daemon) else {
         // No terminal is open without a daemon.
         return Ok(());
@@ -391,8 +391,8 @@ pub(super) fn close_terminals(daemon: &Path, device: PublicKey) -> io::Result<()
     }
     daemon.set_read_timeout(Some(START_TIMEOUT))?;
     ask(&daemon, &Request::Hello { protocol })?;
-    let device = device.to_string();
-    match ask(&daemon, &Request::CloseTerminalsOfDevice { device })? {
+    let only = only.map(|device| device.to_string());
+    match ask(&daemon, &Request::CloseTerminalsOfDevices { only })? {
         // The second one is a daemon of an earlier version, which has no terminals.
         Response::TerminalClosed { .. }
         | Response::Error {

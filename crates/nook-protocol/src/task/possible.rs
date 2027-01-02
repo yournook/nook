@@ -59,8 +59,8 @@ impl Task {
         allows(self.state, Trigger::Talk) && !self.is_bare()
     }
 
-    /// Why it has no worktree for a terminal of a person. Only the daemon knows it for sure, and
-    /// says so then.
+    /// Why it has no worktree for a terminal of a person. Of any other task, only the daemon knows
+    /// whether it has one, and says so.
     #[must_use]
     pub fn why_no_terminal(&self) -> Option<String> {
         if self.has_terminal {
@@ -72,7 +72,7 @@ impl Task {
                 task = self.id
             ));
         }
-        (self.never_ran() || self.is_bare()).then(|| {
+        self.never_ran().then(|| {
             say!(
                 "Task {task} has no worktree yet. Open the terminal once its agent has started.",
                 task = self.id

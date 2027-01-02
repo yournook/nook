@@ -13,6 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -127,6 +128,8 @@ struct Inner {
     leads: Leads,
     terminals: Arc<Terminals>,
     terminals_changed: watch::Sender<()>,
+    /// How often the terminals of paired devices were closed.
+    devices_closed: AtomicU64,
     ended: watch::Sender<()>,
     projects_changed: watch::Sender<()>,
     stores: Stores,
@@ -265,6 +268,7 @@ impl Scheduler {
             leads: Leads::default(),
             terminals: Arc::default(),
             terminals_changed: watch::Sender::default(),
+            devices_closed: AtomicU64::default(),
             ended: watch::Sender::new(()),
             projects_changed: watch::Sender::new(()),
             looks: Mutex::default(),

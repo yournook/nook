@@ -69,7 +69,7 @@ const BETWEEN: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone)]
 pub(super) struct Group {
-    /// `None` for a [lead](super::lead).
+    /// `None` for a [lead](super::lead) and a [terminal](super::terminal).
     task: Option<TaskId>,
     step: Step,
     orphan: ProcessGroup,

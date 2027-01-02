@@ -117,7 +117,7 @@ fn a_device_cannot_say_that_another_one_opens_a_terminal_and_closes_only_by_name
         assert_eq!(device.as_ref(), Some(&me));
     }
 
-    let close = r#"{"type":"close_terminals_of_device","device":"another"}"#;
+    let close = r#"{"type":"close_terminals_of_devices","only":"another"}"#;
     let (passed, answers, _) = taken(&lines(&[close]));
     assert_eq!(passed, [""; 0]);
     assert!(

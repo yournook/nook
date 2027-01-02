@@ -48,7 +48,11 @@ pub fn sign_in(
         "{} signs in, and gets every key but ctrl+g: ctrl+g q cancels it",
         kind.title()
     );
-    match show(connection.sign_in(kind, name, window_size())?, false)? {
+    match show(
+        connection.sign_in(kind, name, window_size())?,
+        Below(None),
+        false,
+    )? {
         Left::Ended(last) => match *last {
             Response::AccountAdded(account) => Ok(account),
             other => Err(unexpected(other)),
@@ -66,7 +70,7 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
          `{again}` comes back to it"
     );
     let session = here.connection.attach(project.clone(), id, window_size())?;
-    match show(session, false)? {
+    match show(session, Below(None), false)? {
         Left::Detached => println!("left the agent of task {id}, which goes on"),
         // Not `connect`, which would start a daemon if this one has stopped.
         Left::Ended(_) => match client::attempt(&here.daemon)? {
@@ -84,6 +88,38 @@ pub fn attach(here: Here, id: TaskId) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// What the last row of the window says while the session is shown, if there is something. The
+/// session has the rows above, so that it gets each click where it was.
+#[derive(Clone, Copy)]
+pub struct Below(pub Option<&'static str>);
+
+impl Below {
+    /// What the session has of the window.
+    pub fn room(self) -> TerminalSize {
+        self.room_in(window_size())
+    }
+
+    fn room_in(self, window: TerminalSize) -> TerminalSize {
+        let rows = NonZeroU16::new(window.rows.get() - 1).filter(|_| self.0.is_some());
+        TerminalSize {
+            rows: rows.unwrap_or(window.rows),
+            ..window
+        }
+    }
+
+    /// What of it fits in the last row of the `window`.
+    fn draw(self, window: TerminalSize) -> String {
+        let Some(says) = self.0.filter(|_| self.room_in(window) != window) else {
+            return String::new();
+        };
+        // The rows after the first one have the rest.
+        let mut parser = blank(TerminalSize::DEFAULT.rows, window.cols);
+        parser.process(says.as_bytes());
+        let row = { parser.screen().rows(0, window.cols.get()) }.next();
+        format!("\x1b[{};1H\x1b[7m{}", window.rows, row.unwrap_or_default())
+    }
+}
+
 pub enum Left {
     Ended(Box<Response>),
     Detached,
@@ -93,6 +129,7 @@ pub enum Left {
 /// only the agent has said why. So it does after every end if it `stays`.
 pub fn show(
     (mut session, writer): (Subscription, SessionWriter),
+    below: Below,
     stays: bool,
 ) -> anyhow::Result<Left> {
     // Until the agent starts, the terminal stays as it is, so ctrl+c ends nook.
@@ -102,10 +139,10 @@ pub fn show(
         last @ Response::SessionEnded => return Ok(Left::Ended(Box::new(last))),
         other => return Err(unexpected(other)),
     };
-    let mut display = Display::open(size)?;
+    let mut display = Display::open(size, below)?;
     let writer = Arc::new(writer);
     let detached = Arc::new(AtomicBool::new(false));
-    follow_signals(&writer, &detached)?;
+    follow_signals(&writer, below, &detached)?;
     follow_keys(&writer, &detached);
     let mut drawn = Instant::now();
     loop {
@@ -150,17 +187,21 @@ fn is_to_draw(has_more: bool, since_drawn: Duration) -> bool {
 }
 
 /// Leaves the session when the process is asked to end, so that the terminal is given back.
-fn follow_signals(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) -> anyhow::Result<()> {
+fn follow_signals(
+    writer: &Arc<SessionWriter>,
+    below: Below,
+    detached: &Arc<AtomicBool>,
+) -> anyhow::Result<()> {
     let mut signals =
         Signals::new([SIGWINCH, SIGTERM, SIGHUP]).context("could not listen for signals")?;
     // The window may have changed before the signals were listened for.
-    let _ = writer.resize(window_size());
+    let _ = writer.resize(below.room());
     let (writer, detached) = (Arc::clone(writer), Arc::clone(detached));
     thread::spawn(move || {
         for signal in signals.forever() {
             if signal == SIGWINCH {
                 // It fails if the session has ended, which the main thread notices.
-                let _ = writer.resize(window_size());
+                let _ = writer.resize(below.room());
             } else {
                 detach(&writer, &detached);
             }
@@ -245,14 +286,16 @@ fn blank(rows: NonZeroU16, cols: NonZeroU16) -> Parser {
 /// What the window shows of the terminal of the agent.
 struct View {
     parser: Parser,
+    below: Below,
     /// What was drawn last, and how large the window was then.
     shown: Option<(Screen, TerminalSize)>,
 }
 
 impl View {
-    fn new(size: TerminalSize) -> Self {
+    fn new(size: TerminalSize, below: Below) -> Self {
         Self {
             parser: blank(size.rows, size.cols),
+            below,
             shown: None,
         }
     }
@@ -262,7 +305,8 @@ impl View {
     fn changes(&mut self, window: TerminalSize) -> String {
         let mut screen = self.parser.screen().clone();
         let (rows, cols) = screen.size();
-        let (rows, cols) = (rows.min(window.rows), cols.min(window.cols));
+        let room = self.below.room_in(window);
+        let (rows, cols) = (rows.min(room.rows), cols.min(room.cols));
         screen.set_size(rows, cols);
 
         let mut out = String::from("\x1b[?25l");
@@ -273,6 +317,7 @@ impl View {
             }
             before => {
                 out += "\x1b[m\x1b[2J";
+                out += &self.below.draw(window);
                 let modes = before.map_or_else(|| blank.clone(), |(shown, _)| shown);
                 (blank, modes)
             }
@@ -303,14 +348,14 @@ struct Display {
 }
 
 impl Display {
-    fn open(size: TerminalSize) -> anyhow::Result<Self> {
+    fn open(size: TerminalSize, below: Below) -> anyhow::Result<Self> {
         let settings =
             tcgetattr(io::stdin()).context("could not read the settings of the terminal")?;
         let mut raw = settings.clone();
         raw.make_raw();
         // Made first, so that it undoes what the next steps did if one fails.
         let display = Self {
-            view: View::new(size),
+            view: View::new(size, below),
             settings,
             leaves: String::new(),
         };

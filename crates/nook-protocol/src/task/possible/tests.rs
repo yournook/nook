@@ -50,11 +50,12 @@ fn a_terminal_needs_a_worktree_or_is_open_already() {
         ..task(TaskState::Queued)
     };
     assert_eq!(why(&again), None, "the worktree of the run before stays");
-    let bare = Task {
+    let after_setup = Task {
         previous_state: Some(TaskState::Preparing),
         ..task(TaskState::Error)
     };
-    assert!(why(&bare).is_some());
+    let says = "a person can look there why the setup failed";
+    assert_eq!(why(&after_setup), None, "{says}");
 }
 
 #[test]

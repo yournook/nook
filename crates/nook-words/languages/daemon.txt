@@ -241,6 +241,8 @@ no terminal was opened, because the clone {dir} is not there
 no terminal was opened: {why}
 task {id} is closed, so it has no worktree anymore; `nook terminal` opens a terminal in the clone
 task {id} is {state} and has no worktree yet; open the terminal once its agent has started, or use `nook terminal` for the clone
+task {id} has no worktree, because it ended before nook made one; `nook terminal` opens a terminal in the clone
+the worktree of task {id} is not there anymore; `nook terminal` opens a terminal in the clone
 the worktree of task {id} is not free: {why}; `{command}` ends that
 pull request #{number} cannot be merged now: {why}
 its checks still run

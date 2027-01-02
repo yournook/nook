@@ -43,19 +43,16 @@ impl Chosen {
             Asked::NotOnGitHub | Asked::No => Known::default(),
         };
         let is_from_now = asked == Asked::Answered;
-        let here = match find_branch(repo, &branch)? {
-            Some(here) => here,
-            None => {
-                let Some(commit) = known.only_on_github(repo, &branch)? else {
-                    return Err(Error::BranchNotFound { branch });
-                };
-                let from = StartedFrom::OnlyOnGitHub { is_from_now };
-                return Ok(Self {
-                    branch,
-                    commit,
-                    from,
-                });
-            }
+        let Some(here) = find_branch(repo, &branch)? else {
+            let Some(commit) = known.only_on_github(repo, &branch)? else {
+                return Err(Error::BranchNotFound { branch });
+            };
+            let from = StartedFrom::OnlyOnGitHub { is_from_now };
+            return Ok(Self {
+                branch,
+                commit,
+                from,
+            });
         };
         let on_github = known.on_github(repo, &branch, &here)?;
         let why = match (asked, on_github) {

@@ -426,8 +426,8 @@ async fn a_client_hears_of_an_update_at_once() {
         while !client.next().await.unwrap().iter().any(is_theirs) {}
         Instant::now()
     };
-    let ((), heard) = tokio::join!(update, hears);
-    assert_eq!(heard, since.unwrap());
+    let ((), told) = tokio::join!(update, hears);
+    assert_eq!(told, since.unwrap());
 }
 
 /// Every client has it read every second while a task runs.

@@ -333,6 +333,7 @@ fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
 
 fn preparing_task() -> TaskReport {
     TaskReport {
+        tokens: None,
         id: first_task(),
         branch: "nook/1".to_owned(),
         state: TaskState::Preparing,
@@ -384,7 +385,7 @@ fn fake_daemon(
                             version: "test".to_owned(),
                         }),
                         Request::FindProject { .. } => Some(found.clone()),
-                        Request::Run { .. } => Some(Response::Task(preparing_task())),
+                        Request::Run { .. } => Some(Response::Task(Box::new(preparing_task()))),
                         other => answer(other),
                     };
                     if let Some(response) = response {
@@ -438,7 +439,7 @@ fn an_interrupt_is_answered_before_nook_ends_if_the_task_would_go_on_by_itself()
             Request::Wait { .. } => {
                 let interrupted = is_interrupted.lock().unwrap().recv_timeout(LONG);
                 interrupted.expect("the task should be interrupted");
-                Some(Response::Task(ended.clone()))
+                Some(Response::Task(Box::new(ended.clone())))
             }
             Request::Interrupt { .. } => {
                 interrupts.send(()).unwrap();

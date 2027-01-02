@@ -139,7 +139,7 @@ fn look_for(
 }
 
 fn is_remembered(path: &Path, session: &str, resume: Resume) -> io::Result<bool> {
-    let Some(file) = record::open(path)? else {
+    let Some(file) = nook_agent::open_file(path)? else {
         return Ok(false);
     };
     (resume.remembers)(session, &mut BufReader::new(file.take(RECORD_LIMIT)))

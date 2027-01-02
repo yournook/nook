@@ -24,6 +24,7 @@ use crate::queue::Turn;
 use crate::task::event::samples::sample_limit;
 use crate::task::samples::task;
 use crate::task::{LimitStop, Task, TaskId, TaskState};
+use crate::tokens::Tokens;
 use crate::transition::Trigger;
 
 fn known(state: TaskState) -> Task {
@@ -98,9 +99,12 @@ fn a_change_of_state_ends_what_was_said_about_the_state_before() {
     let (verifying, expected) = changed(TaskState::Running, Trigger::AgentSucceeded, None);
     let expected = Task {
         checks_passed: None,
+        // Nothing says that its agent started, but it succeeded.
+        tokens: verifying.tokens.clone(),
         ..expected
     };
     assert_eq!(verifying, expected);
+    assert_eq!(verifying.tokens.sum(), Some(Tokens::UNKNOWN));
 
     let decision = Decision {
         by: Decider::User,

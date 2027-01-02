@@ -223,7 +223,11 @@ impl Daemon {
         let accounts = self.scheduler.accounts().clone();
         let unfinished = accounts.unfinished();
         reclaiming.spawn(accounts.finish(unfinished));
-        let Recovered { to_check, unsaid } = std::mem::take(&mut self.recovered);
+        let Recovered {
+            to_check,
+            unsaid,
+            uncounted,
+        } = std::mem::take(&mut self.recovered);
         reclaiming.spawn(self.scheduler.look_again(unsaid));
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
@@ -234,7 +238,13 @@ impl Daemon {
         // Dropping it aborts it too. A start that goes on finds the scheduler closed.
         let mut starting = JoinSet::new();
         let scheduler = self.scheduler.clone();
-        starting.spawn(scheduler.start_planned_tasks(std::time::SystemTime::now));
+        starting.spawn(async move {
+            // The next run of such a task would write into what is read.
+            scheduler.count_left(uncounted).await;
+            scheduler
+                .start_planned_tasks(std::time::SystemTime::now)
+                .await;
+        });
         let scheduler = self.scheduler.clone();
         on_github.spawn(scheduler.report_to_issues(self.follow_interval));
         // By itself, so that no other round that hangs on a disk holds up a start.

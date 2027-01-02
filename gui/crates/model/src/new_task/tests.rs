@@ -88,7 +88,7 @@ fn a_task_that_did_not_arrive_or_has_another_prompt_is_sent() {
     let followed = Followed::new(&fake);
     let sent = lose_the_answer(&fake, &followed);
 
-    fake.answer_in_turn([list(&[1]), Response::Task(report(2))]);
+    fake.answer_in_turn([list(&[1]), Response::Task(Box::new(report(2)))]);
     let made = followed
         .machine
         .make_task(sort_it(), Some(sent.clone()), |_| {});
@@ -99,7 +99,7 @@ fn a_task_that_did_not_arrive_or_has_another_prompt_is_sent() {
         work: Work::Prompt("Name it".to_owned()),
         ..sort_it()
     };
-    fake.answer_in_turn([list(&[1, 2]), Response::Task(report(3))]);
+    fake.answer_in_turn([list(&[1, 2]), Response::Task(Box::new(report(3)))]);
     let made = followed.machine.make_task(other, Some(sent), |_| {});
     assert!(!made.unwrap().was_there);
     assert_eq!(runs(&fake), 3);

@@ -1,6 +1,8 @@
 //! A person can have pulled since the run read the refs. See
 //! `docs/security-model.md#what-nook-protects`.
 
+use std::cell::Cell;
+
 use nook_test_support::{FakeGitHub, write_executable};
 
 use super::*;
@@ -349,7 +351,7 @@ fn a_pull_before_a_kept_end_is_recorded_needs_nobody_once_the_agent_has_ended() 
         let _ = agent.kill();
         agent.wait().unwrap();
 
-        assert!(recorded.unwrap());
+        assert!(recorded.unwrap().0);
         assert_eq!(cloned.was_asked(), !still_runs);
         let main = vec![MAIN.to_owned()];
         let expected = if still_runs {

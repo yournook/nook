@@ -1,4 +1,4 @@
-use nook_protocol::event::{AgentStarted, ProcessGroupStarted, StateChanged};
+use nook_protocol::event::{AgentStarted, Event, ProcessGroupStarted, StateChanged};
 
 use crate::records::config::Failure;
 use crate::records::limit_wait::LimitStep;
@@ -170,5 +170,38 @@ fn an_agent_counts_as_started_if_its_kept_end_or_whoever_ends_the_run_says_so() 
         let still_waits = found.limit_step == Some(LimitStep::StillWaits);
         assert_eq!(still_waits, waits, "{kept:?} {has_run}");
         assert_eq!(found.failure.is_none(), waits, "{kept:?} {has_run}");
+    }
+}
+
+/// The error that ends the run can be that of the store, which says nothing about the agent.
+#[test]
+fn a_start_that_was_missed_is_recorded_once_if_the_kept_end_says_that_the_agent_ran() {
+    use TaskState::{Error, Preparing, Running, Verifying};
+    for (kept, is_recorded, starts) in [
+        (None, false, 0),
+        (Some(change(Running, Error, "it broke off")), false, 0),
+        (Some(change(Running, Verifying, "it is done")), false, 1),
+        (Some(change(Running, Verifying, "it is done")), true, 1),
+    ] {
+        let mut store = Fixture::new().open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let ready = change(Preparing, Running, "ready");
+        store.change_state(id, ready).unwrap();
+        store.record_process_group(id, group(7, None)).unwrap();
+        if is_recorded {
+            let started = AgentStarted { pgid: 7 };
+            store.record_agent_started(id, started).unwrap();
+        }
+        if let Some(kept) = &kept {
+            store.keep_end(id, kept);
+        }
+
+        store.record_missed_start(id).unwrap();
+
+        let events = store.events(id).unwrap().into_iter();
+        let started = events.filter(|it| matches!(it.event, Event::AgentStarted(_)));
+        assert_eq!(started.count(), starts, "{kept:?} {is_recorded}");
+        let sum = store.task(id).unwrap().tokens.sum();
+        assert_eq!(sum.is_some(), starts == 1, "{kept:?} {is_recorded}");
     }
 }

@@ -11,6 +11,7 @@ use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::pull_request::{PullRequestStatus, Readiness, you_decide};
 use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskId, TaskState};
+use nook_protocol::tokens::in_short;
 use nook_words::{said_by_daemon, say};
 
 use crate::clean::{one_line, sentence};
@@ -105,6 +106,8 @@ pub struct Card {
     pub pull_request: Option<u64>,
     /// Counted from 1.
     pub run: u32,
+    /// How many tokens its agents used, as far as that is known.
+    pub tokens: Option<String>,
 }
 
 impl Card {
@@ -125,6 +128,7 @@ impl Card {
             by_label: task.by_label,
             pull_request: task.pull_request.as_ref().map(|open| open.number),
             run: task.runs,
+            tokens: task.tokens.sum().as_ref().and_then(in_short),
         }
     }
 }

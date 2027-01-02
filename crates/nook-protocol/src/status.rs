@@ -26,10 +26,12 @@ use crate::pattern::PathPattern;
 use crate::pull_request::{
     self, MergeReport, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
 };
+use crate::purpose::Purpose;
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::task::{Task, TaskId, TaskState};
+use crate::tokens::Tokens;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskReport {
@@ -59,6 +61,9 @@ pub struct TaskReport {
     /// `None` if it needs nobody. Only `Scheduler::tasks` and `Scheduler::task_details` know it.
     #[serde(default)]
     pub needs_you: Option<Box<NeedsYou>>,
+    /// The sum of all its agents so far. `None` if none has started.
+    #[serde(default)]
+    pub tokens: Option<Box<Tokens>>,
     #[serde(flatten)]
     pub merge: Box<MergeReport>,
 }
@@ -81,6 +86,7 @@ impl From<Task> for TaskReport {
             activity: task.activity,
             by_hand: task.by_hand,
             needs_you: None,
+            tokens: task.tokens.sum().map(Box::new),
         }
     }
 }
@@ -308,6 +314,8 @@ impl StartedAt {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentReport {
     pub run: u32,
+    #[serde(default)]
+    pub purpose: Purpose,
     pub agent: String,
     /// As it was called then. `None` for the one that every agent finds by itself, and until it
     /// starts.
@@ -332,6 +340,9 @@ pub struct AgentReport {
     /// The ID of its last conversation, if Nook chose it or the agent told it.
     pub session: Option<String>,
     pub operations: Operations,
+    /// What its agent used so far, with its subagents. `None` if it has not started.
+    #[serde(default)]
+    pub tokens: Option<Tokens>,
 }
 
 /// They are what the agent says, so nothing about the task is decided from them.
@@ -397,6 +408,7 @@ impl AgentReport {
     pub fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
             run,
+            purpose: Purpose::First,
             agent,
             account: None,
             has_account: false,
@@ -410,6 +422,34 @@ impl AgentReport {
             issue: None,
             session: None,
             operations: Operations::default(),
+            tokens: None,
+        }
+    }
+
+    /// Whether its conversation is new, in one word. A new one costs other tokens than one that goes
+    /// on, whatever the run was started for.
+    #[must_use]
+    pub fn conversation(&self) -> &'static str {
+        if self.resumed {
+            say!("resumed")
+        } else {
+            say!("new", as "a conversation of an agent")
+        }
+    }
+
+    /// The same with the number of the run, for beside what it was started for. The number comes last,
+    /// because a narrow line cuts off the end, and the order of the runs says it too.
+    #[must_use]
+    pub fn conversation_and_run(&self) -> String {
+        let (conversation, run) = (self.conversation(), self.run);
+        say!("{conversation}, run {run}", conversation, run)
+    }
+
+    /// Nook began a new conversation although it was to go on in the old one.
+    pub fn begin_anew(&mut self) {
+        self.resumed = false;
+        if self.purpose == Purpose::Resume {
+            self.purpose = Purpose::Retry;
         }
     }
 

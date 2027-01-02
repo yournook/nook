@@ -9,7 +9,6 @@ use nook_protocol::text::last_bytes;
 use crate::records::conversation::{self, how_it_ended};
 use crate::records::note::end_of;
 use crate::records::status::TaskDetails;
-use crate::run::resume::record;
 
 pub(super) const OUTPUT_LIMIT: usize = 4096;
 
@@ -79,7 +78,7 @@ impl FailedGate {
         let mut outputs = Vec::new();
         for (name, path) in named.into_iter().flatten() {
             // Reading a pipe in place of the file would not end.
-            if !record::open(path).is_ok_and(|file| file.is_some()) {
+            if !nook_agent::open_file(path).is_ok_and(|file| file.is_some()) {
                 continue;
             }
             // The agent is told where it is, also if it cannot be read.

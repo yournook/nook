@@ -111,7 +111,8 @@ impl Scheduler {
                 let mut store = this.open_store(&open.project)?;
                 open.settle(&this.0.nook, &mut store, &this.0.environment)
             };
-            let task = self.until_store_works(id, FAILURE, settle).await?;
+            let (task, uncounted) = self.until_store_works(id, FAILURE, settle).await?;
+            self.count_left(uncounted).await;
             if task.state != TaskState::Verifying {
                 return Ok(false);
             }

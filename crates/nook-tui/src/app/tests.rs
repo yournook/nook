@@ -289,9 +289,9 @@ fn an_answer_for_a_hidden_project_names_it_and_one_for_the_shown_project_does_no
             0,
             name(project),
             Purpose::New,
-            Ok(Box::new(Response::Task(
+            Ok(Box::new(Response::Task(Box::new(
                 task(3, TaskState::Running, "r", 1).into(),
-            ))),
+            )))),
         )
     };
 

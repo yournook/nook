@@ -3,11 +3,12 @@
 //! `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`.
 //!
 //! The merge is an [update](crate::run::earlier) like one with the changes of earlier tasks: the
-//! gates run on it, and the end of that run pushes it. If the base branch moves again meanwhile,
-//! GitHub says so after the push, and a later round begins anew with what is the newest then.
+//! gates run on it, and the end of that run pushes it. If the base branch has moved again by then,
+//! the newest one is brought in first. If it moves after the push, GitHub says so, and a later round
+//! begins anew.
 
 use nook_protocol::event::{PushFailed, Update};
-use nook_protocol::pull_request::{BaseTurn, base_turn};
+use nook_protocol::pull_request::{BaseTurn, PullRequestStatus, base_turn};
 
 use super::detail_of;
 use crate::Error;
@@ -96,7 +97,7 @@ impl Scheduler {
         }
         let update = self.merge_base(project, loaded, task.id)?;
         let update = update.ok_or(NotNow::Needless("the pull request has all of it"))?;
-        let reason = format!("its pull request has to be up to date with {base}");
+        let reason = has_to_have(base);
         let name = &project.name;
         let begun = self.run_again_if_over(name, task.id, |task, history, _, _| {
             again(task, history, &update, &reason)
@@ -122,6 +123,41 @@ impl Scheduler {
         })
     }
 
+    /// Whether the gates run once more instead of the push of a merge that is not the newest anymore:
+    /// GitHub would run its checks for a commit that it cannot merge. If that is not possible, what
+    /// passed is pushed, and a later round finds out why.
+    pub(in crate::service::scheduler) fn brings_newer_base_in(
+        &self,
+        name: &ProjectName,
+        id: TaskId,
+    ) -> bool {
+        let begin = || -> Result<bool, Error> {
+            let task = self.open_store(name)?.task(id)?;
+            let has_queue = { task.pull_request_status.as_ref() }
+                .is_some_and(PullRequestStatus::has_merge_queue);
+            if has_queue || !task.has_base_to_push() {
+                return Ok(false);
+            }
+            let (project, loaded) = load_project(&self.0.nook, name)?;
+            let Some(update) = self.merge_base(&project, &loaded, id)? else {
+                return Ok(false);
+            };
+            let Some(base) = &update.base else {
+                return Ok(false);
+            };
+            let reason = has_to_have(base);
+            self.run_again_if_over(name, id, |task, history, _, _| {
+                again(task, history, &update, &reason)
+            })?;
+            Ok(true)
+        };
+        begin().unwrap_or_else(|error| {
+            let error = detail_of(&error);
+            tracing::info!(task = %id, error, "the newest base branch is not brought in yet");
+            false
+        })
+    }
+
     /// `None` if the task has all of the base branch. Nothing moves and nothing is recorded.
     fn merge_base(
         &self,
@@ -131,7 +167,7 @@ impl Scheduler {
     ) -> Result<Option<Update>, Error> {
         let store = self.open_store(&project.name)?;
         let (task, history) = (store.task(id)?, store.history(id)?);
-        ensure_updatable(&task, &history)?;
+        ensure_may_get_base(&task, &history)?;
         let (commit, changes) = recheck::verified(id, &history)?;
         let Some((base, _)) = base_and_commit(&task) else {
             return Err(Error::other(format!("task {id} has no open pull request")));
@@ -186,11 +222,27 @@ fn base_and_commit(task: &Task) -> Option<(BaseBranch, String)> {
     Some((status.base.clone(), task.commit.clone()?))
 }
 
+fn has_to_have(base: &BaseBranch) -> String {
+    format!("its pull request has to be up to date with {base}")
+}
+
+/// Also with a merge that is not pushed yet.
+fn may_get_base(task: &Task) -> bool {
+    task.may_bring_base_in() || task.has_base_to_push()
+}
+
+fn ensure_may_get_base(task: &Task, history: &History) -> Result<(), Error> {
+    if may_get_base(task) {
+        return Ok(());
+    }
+    ensure_updatable(task, history)
+}
+
 fn again(task: &Task, history: &History, update: &Update, reason: &str) -> Result<Again, Error> {
     let id = task.id;
-    ensure_updatable(task, history)?;
+    ensure_may_get_base(task, history)?;
     let (now, _) = recheck::verified(id, history)?;
-    if now != update.commit || !task.may_bring_base_in() {
+    if now != update.commit || !may_get_base(task) {
         return Err(Error::other(format!(
             "task {id} has changed by now, so it was not updated; try again"
         )));

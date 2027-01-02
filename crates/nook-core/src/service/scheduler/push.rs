@@ -127,6 +127,9 @@ impl Scheduler {
     }
 
     pub(super) fn push_unasked(&self, project: &ProjectName, id: TaskId) {
+        if self.brings_newer_base_in(project, id) {
+            return;
+        }
         let Ok(mut pushing) = Pushing::new(self, project, id) else {
             return;
         };

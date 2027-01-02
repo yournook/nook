@@ -152,6 +152,42 @@ async fn a_base_branch_that_moves_again_is_brought_in_again_and_counted() {
     assert_eq!(said, "nook brought main in 3 times");
 }
 
+/// GitHub would run the checks for a commit that it cannot merge.
+#[tokio::test]
+async fn a_base_branch_that_moves_while_the_gates_run_is_brought_in_before_the_push() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    let own = fixture.task().commit;
+    let push = |this: &Scheduler| this.push_unasked(&project(), id(1));
+    fixture.others_merge("one");
+    fixture.round().await;
+    let newest = fixture.others_merge("two");
+    let first = fixture.over(1).await.commit.unwrap();
+    fixture.scheduler.blocking(push).await;
+    let task = fixture.over(1).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let second = task.commit.unwrap();
+    assert_eq!(fixture.parents(&second), format!("{first} {newest}"));
+    assert_eq!(
+        fixture.github.branch("nook/1"),
+        own,
+        "nothing is pushed yet"
+    );
+    assert_eq!(fixture.times(1), 2);
+    fixture.push_by_itself(1).await;
+}
+
+/// The next round finds out what is wrong, and the person hears it from there.
+#[tokio::test]
+async fn what_passed_is_pushed_if_the_newest_base_branch_cannot_be_brought_in() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    fixture.round().await;
+    fixture.others_merge("code");
+    fixture.over(1).await;
+    fixture.push_by_itself(1).await;
+    assert_eq!(fixture.times(1), 1);
+}
+
 /// GitHub has not seen the conflict when it says that the pull request is behind.
 #[tokio::test]
 async fn a_conflict_needs_the_person_and_is_not_tried_again() {
@@ -301,6 +337,40 @@ impl Fixture {
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
         assert_eq!(task.brought_in, None);
     }
+}
+
+/// The place of a signal is another one then, and it says the same.
+#[tokio::test]
+async fn an_approval_stays_if_others_add_lines_above_it() {
+    const OTHERS: &str = "pub fn two() -> u8 {\n    2\n}\n\n";
+    const TEST: &str = "pub fn one() -> u8 {\n    1\n}\n\n#[test]\nfn is_one() {\n    \
+                        assert_eq!(one(), 1);\n}\n";
+    let mut fixture = Fixture::with_gate("true");
+    fixture.repo.write("src/one.rs", TEST).commit("a test");
+    let remote = fixture.github.repository();
+    let push = ["push", "-q", remote.to_str().unwrap(), "main"];
+    fixture.repo.git(&push);
+    let task = fixture.run("sed -i.old 's/#.test./&#[ignore]/' src/one.rs; rm src/one.rs.old");
+    let task = task.await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let lines = async |it: &Fixture| -> Vec<_> {
+        let signals = it.details().await.signals.into_iter();
+        signals.map(|it| it.subject.unwrap().to_string()).collect()
+    };
+    let before = lines(&fixture).await;
+    fixture.approve(1).await;
+    fixture.push(id(1)).await;
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    fixture.commit_on_github(|main| {
+        main.write("src/one.rs", format!("{OTHERS}{TEST}"));
+    });
+
+    fixture.round().await;
+    let task = fixture.over(1).await;
+    assert_eq!(fixture.times(1), 1);
+    assert_ne!(lines(&fixture).await, before);
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
 }
 
 #[tokio::test]

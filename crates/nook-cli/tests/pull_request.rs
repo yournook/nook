@@ -285,7 +285,6 @@ put pull request #1 into the merge queue; task 1 is closed once GitHub has merge
     assert!(status.contains("in the merge queue"), "{status}");
 }
 
-/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 /// Protects `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`.
 #[test]
 fn a_pull_request_that_is_behind_is_merged_without_a_visit_to_github() {
@@ -320,6 +319,7 @@ fn a_pull_request_that_is_behind_is_merged_without_a_visit_to_github() {
     fixture.assert_merged(&merged, "merge");
 }
 
+/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
 #[test]
 fn a_failed_check_stops_the_merge_command_and_the_key() {
     let fixture = GitHubProject::new();

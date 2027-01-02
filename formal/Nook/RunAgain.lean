@@ -262,8 +262,9 @@ theorem interrupted_task_goes_on : ∃ project after,
 
 /-- What changes a task in Needs review or Passed is something that a person did to that very task,
 or that its pull request was merged. `Trigger.isByPerson` names the only exception: Nook updates a
-Passed task before it pushes it or to bring its pull request up to date, which starts no agent. So no retry, no limit that is over, and no
-restart of the daemon moves it, and nothing that happens to another task or to the project. -/
+Passed task before it pushes it or to bring its pull request up to date, which starts no agent. So
+no retry, no limit that is over, and no restart of the daemon moves it, and nothing that happens to
+another task or to the project. -/
 theorem reviewed_and_passed_wait_for_person {before after : Project} {event : ProjectEvent}
     {id : Nat} {old new : Entry} (happens : Step before event after)
     (was : before.tasks[id]? = some old) (is : after.tasks[id]? = some new)

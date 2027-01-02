@@ -2,7 +2,7 @@
 //! [`Signal`](event::Signal), and how much harm it does if it is wrong is its
 //! [`Risk`](risk::event::Risk).
 
-use event::{Signal, SignalKind};
+use event::{Signal, SignalKind, Subject};
 
 pub use no_gate::NOTHING_CHECKED;
 
@@ -31,7 +31,35 @@ pub fn reason_of(signals: &[Signal]) -> String {
 pub fn are_known(signals: &[Signal], known: &[Signal]) -> bool {
     let is_about_the_commit =
         |kind| matches!(kind, SignalKind::GateNotPassed | SignalKind::ResultChanged);
-    { signals.iter() }.all(|signal| !is_about_the_commit(signal.kind) && known.contains(signal))
+    let mut left: Vec<_> = known.iter().map(without_lines).collect();
+    signals.iter().all(|signal| {
+        let signal = without_lines(signal);
+        let at = left.iter().position(|it| *it == signal);
+        // Each of them is known once, so a second one that looks the same is new.
+        !is_about_the_commit(signal.kind) && at.map(|at| left.swap_remove(at)).is_some()
+    })
+}
+
+/// What others add above a place moves it to another line, and it is the same place.
+fn without_lines(signal: &Signal) -> Signal {
+    let mut signal = signal.clone();
+    match &mut signal.subject {
+        Some(subject @ Subject::File { line: Some(_), .. }) => {
+            let place = subject.to_string();
+            if let Subject::File { path, line } = subject {
+                signal.detail = signal.detail.replace(&place, path);
+                *line = None;
+            }
+        }
+        Some(Subject::MovedTests { tests }) => {
+            for test in tests {
+                test.from.line = 0;
+                test.to.line = 0;
+            }
+        }
+        _ => {}
+    }
+    signal
 }
 
 #[must_use]

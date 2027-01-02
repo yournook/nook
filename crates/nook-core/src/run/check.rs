@@ -267,7 +267,7 @@ fn unfinished_and_retried(
     let asks_for_review = |check: &EndedCheck| check.failure_with(OnFail::Review).is_some();
     let needs_person = !history.unread_notes.is_empty() || checks.iter().any(asks_for_review);
     let is_retried =
-        is_by_agent && !needs_person && store.task(id)?.retries.would_follow(Failure::Timeout);
+        is_by_agent && !needs_person && store.task(id)?.would_be_retried(Failure::Timeout);
     Ok(history.unfinished.filter(|_| is_retried))
 }
 

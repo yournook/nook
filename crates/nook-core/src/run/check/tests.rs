@@ -1,7 +1,9 @@
 use nook_protocol::config::event::samples::sample_config;
 use nook_protocol::event::{
-    AgentNote, AgentStarted, CheckResult, ConfigRecorded, Retry, StateChanged,
+    AgentNote, AgentStarted, CheckResult, ConfigRecorded, Event, Retry, StateChanged,
 };
+use nook_protocol::pull_request::event::samples::sample_status;
+use nook_protocol::pull_request::{PullRequestState, PullRequestStatus};
 
 use super::unfinished_and_retried;
 use crate::records::config::{Failure, OnFail, RetryRule};
@@ -109,4 +111,26 @@ fn nook_does_not_go_on_with_unfinished_work_if_something_waits_for_a_person() {
     store.record_note(id, note).unwrap();
     let unfinished = unfinished_and_retried(&mut store, id, &[]).unwrap();
     assert_eq!(unfinished, None, "nobody has read the note");
+}
+
+/// It would be an Error that nothing retries.
+#[test]
+fn nook_does_not_go_on_with_unfinished_work_once_the_pull_request_was_closed() {
+    let fixture = Fixture::new();
+    let (mut store, id) = begun(&fixture, 1, vec![Failure::Timeout]);
+    fire(&mut store, id, &[Trigger::PreparationSucceeded]);
+    runs_until_told(&mut store, id);
+    for (state, goes_on) in [
+        (PullRequestState::Open, true),
+        (PullRequestState::Closed, false),
+    ] {
+        let status = PullRequestStatus {
+            state,
+            ..sample_status()
+        };
+        let observed = Event::PullRequestObserved(Box::new(status));
+        store.record(id, observed).unwrap();
+        let unfinished = unfinished_and_retried(&mut store, id, &[]).unwrap();
+        assert_eq!(unfinished.is_some(), goes_on, "{state:?}");
+    }
 }

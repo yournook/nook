@@ -167,9 +167,9 @@ impl AutoRetries {
         { self.stop.failed_twice.first() }.filter(|_| self.failure() == Some(Failure::Check))
     }
 
-    /// Whether one would follow if the task stopped now with this `failure`.
-    #[must_use]
-    pub fn would_follow(&self, failure: Failure) -> bool {
+    /// Whether one would follow if the task stopped now with this `failure`, as far as the retries
+    /// know. [`Task::would_be_retried`](crate::task::Task::would_be_retried) knows the rest.
+    pub(crate) fn would_follow(&self, failure: Failure) -> bool {
         let needs_person = self.stop.changed_settings || self.stop.by_hand;
         let rule = self.rule.as_ref().filter(|_| !needs_person);
         rule.is_some_and(|rule| self.had < rule.max && rule.on.contains(&failure))

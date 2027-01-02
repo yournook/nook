@@ -101,10 +101,11 @@ fn the_reviews_of_operations_count_once() {
         review(12, "resp_3", completed),
         // The reviewer can have a record of its own, with the same answer.
         answer(12, "resp_3", 800),
-        review(13, "resp_4", "token_count"),
+        review(13, "resp_4", completed),
+        review(14, "resp_5", "token_count"),
     ];
     dir.write(RECORD, &lines.concat());
-    assert_eq!(shown(&read(&dir, true)), "1900 400 1200 200 100 40");
+    assert_eq!(shown(&read(&dir, true)), "2750 500 1800 300 150 60");
 }
 
 #[test]

@@ -268,3 +268,23 @@ fn a_daemon_that_does_not_answer_the_first_hello_in_time_is_not_stopping() {
 
     assert_eq!(error.to_string(), "the handshake with the daemon failed");
 }
+
+/// The enter must not come before the end of a text that takes several messages.
+#[test]
+fn a_long_text_is_submitted_once_with_its_last_part() {
+    let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");
+    let text = vec![b'x'; SessionWriter::MAX_INPUT + 1];
+
+    SessionWriter::new(client).submit(&text).unwrap();
+
+    let sent: Vec<SessionInput> = BufReader::new(daemon)
+        .lines()
+        .take(2)
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    let first = SessionInput::Input {
+        bytes: vec![b'x'; SessionWriter::MAX_INPUT],
+    };
+    let last = SessionInput::Submit { bytes: vec![b'x'] };
+    assert!(sent == [first, last], "it was sent in other parts");
+}

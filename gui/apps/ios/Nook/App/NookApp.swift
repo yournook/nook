@@ -55,7 +55,9 @@ struct RootView: View {
         .onChange(of: phase) { _, phase in
             if phase == .active { home.openChosen() }
             switch phase {
-            case .background: wasAway = true
+            case .background:
+                wasAway = true
+                home.open?.leave()
             case .active where wasAway:
                 wasAway = false
                 home.open?.comeBack()

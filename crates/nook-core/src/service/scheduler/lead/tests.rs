@@ -95,7 +95,7 @@ impl Talks {
     async fn types(&self, line: &str) {
         let (scheduler, size) = (&self.app.scheduler, TerminalSize::DEFAULT);
         let attached = scheduler.attach_lead(self.of.clone(), size).await;
-        let keyboard = attached.unwrap().keyboard;
+        let keyboard = &attached.unwrap().keyboard;
         keyboard.send(format!("{line}\r").into_bytes()).await;
     }
 

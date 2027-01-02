@@ -25,8 +25,8 @@ struct ComputerView: View {
                 }
             } else {
                 PhoneBoard(computer: computer, extra: $extra)
-                    .fullScreenCover(item: $computer.task) { task in
-                        TaskPage(computer: computer, task: task).id(task.id)
+                    .cover(computer.task) { computer.task = nil } page: { task in
+                        TaskPage(computer: computer, task: task).talk(of: computer, if: true)
                     }
             }
         }
@@ -34,6 +34,7 @@ struct ComputerView: View {
             // An open task says it itself, where it is not over the buttons.
             if computer.task == nil { Toast(computer: computer) }
         }
+        .talk(of: computer, if: width == .regular || computer.task == nil)
         .sheet(item: $extra) { extra in
             switch extra {
             case .places: PlacesView(computer: computer)
@@ -135,6 +136,9 @@ struct MoreMenu: View {
     var body: some View {
         Menu {
             Button(say("New task"), systemImage: "plus") { extra = .newTask }
+            if let lead = computer.board.lead {
+                Button(lead, systemImage: "bubble.left") { computer.openLead() }
+            }
             Button(say("Closed tasks"), systemImage: "archivebox") { extra = .closed }
             Button(say("Computers"), systemImage: "desktopcomputer") { extra = .computers }
             AppearancePicker().pickerStyle(.menu)

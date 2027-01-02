@@ -25,6 +25,7 @@ pub(crate) fn talk_to(app: &mut App, id: u64, size: (u16, u16), output: &[u8]) {
     let size: TerminalSize = given.expect("the session was opened");
     tell(app, What::Message(Response::SessionResized(size)));
     print(app, output);
+    tell(app, What::Message(Response::SessionCaughtUp));
 }
 
 pub(crate) fn print(app: &mut App, output: &(impl AsRef<[u8]> + ?Sized)) {

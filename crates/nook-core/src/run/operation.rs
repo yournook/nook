@@ -323,9 +323,10 @@ impl Asking<'_> {
         lock(&self.run).ending = Some(Ending::new(Instant::now(), limit));
     }
 
-    /// What the agent did last, for a person. `None` if it told of no operation.
-    pub(crate) fn latest(&self) -> Option<String> {
-        lock(&self.run).latest.describe()
+    /// What the agent did last, for a person. `tells_ends` is that of its [`Hook`]. `None` if it
+    /// told of no operation.
+    pub(crate) fn latest(&self, tells_ends: bool) -> Option<String> {
+        lock(&self.run).latest.describe(tells_ends)
     }
 
     /// `known` is recorded already.

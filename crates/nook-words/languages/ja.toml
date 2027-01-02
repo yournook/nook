@@ -1765,6 +1765,8 @@
 "the agent solves the conflict with {tasks}" = "エージェントが{tasks}との衝突を解決中"
 "The agent starts anew on the same branch. Then all gates run." = "エージェントが同じブランチで最初から始めます。その後、すべての検査を実行します。"
 "the agent timed out after {time}" = "エージェントが制限時間({time})を超えました"
+"the agent timed out after {time}, and left nothing that is not committed" = "エージェントが制限時間({time})を超えましたが、コミットされていない変更はありません"
+"the agent timed out after {time}, and left nothing that is not committed; what it did last, the latest first: {did}" = "エージェントが制限時間({time})を超えましたが、コミットされていない変更はありません。最後に行った操作(新しい順): {did}"
 "the agent timed out after {time}; what it did last, the latest first: {did}" = "エージェントが制限時間({time})を超えました。最後に行った操作(新しい順): {did}"
 "the agent waits for your answer" = "エージェントがあなたの返事を待っています"
 "the agent was interrupted by the user" = "あなたがエージェントを停止しました"

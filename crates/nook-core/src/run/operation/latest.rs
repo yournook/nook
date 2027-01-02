@@ -6,11 +6,11 @@ use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use nook_protocol::operation::{Answer, Operation, OperationEnd};
-use nook_protocol::text::{cut, short_line};
+use nook_protocol::text::{is_invisible, short_line};
 
 const MOST: usize = 3;
 
-/// In characters, for the text of one operation.
+/// In characters, for the text of one operation with what is escaped in it.
 const LONGEST: usize = 100;
 
 #[derive(Debug)]
@@ -18,14 +18,13 @@ pub(super) struct Latest {
     worktree: PathBuf,
     /// The latest is the last.
     operations: VecDeque<Seen>,
-    /// Whether the agent says at all how an operation ends. Not every kind does.
-    tells_ends: bool,
 }
 
 #[derive(Debug)]
 struct Seen {
     call: Option<String>,
     kind: &'static str,
+    /// In its quotes.
     about: String,
     state: State,
 }
@@ -42,7 +41,6 @@ impl Latest {
         Self {
             worktree: worktree.to_owned(),
             operations: VecDeque::with_capacity(MOST),
-            tells_ends: false,
         }
     }
 
@@ -63,24 +61,22 @@ impl Latest {
     }
 
     pub(super) fn ended(&mut self, call: &str, end: OperationEnd) {
-        self.tells_ends = true;
         let mut operations = self.operations.iter_mut().rev();
         if let Some(seen) = operations.find(|seen| seen.call.as_deref() == Some(call)) {
             seen.state = State::Ended(end);
         }
     }
 
-    /// On one line, the latest first. What the agent said stands in quotes that it cannot end, with
-    /// everything escaped that could change a terminal.
-    pub(super) fn describe(&self) -> Option<String> {
+    /// On one line, the latest first. `tells_ends` is that of the [`Hook`](nook_agent::Hook).
+    pub(super) fn describe(&self, tells_ends: bool) -> Option<String> {
         let operations = self.operations.iter().rev().map(|seen| {
             let state = match seen.state {
                 State::Refused => " (refused)",
                 State::Ended(OperationEnd::Failed) => " (failed)",
-                State::Begun if self.tells_ends => " (no end reported)",
+                State::Begun if tells_ends => " (no end reported)",
                 State::Begun | State::Ended(OperationEnd::Succeeded) => "",
             };
-            format!("{} {:?}{state}", seen.kind, seen.about)
+            format!("{} {}{state}", seen.kind, seen.about)
         });
         let operations: Vec<_> = operations.collect();
         (!operations.is_empty()).then(|| operations.join(", "))
@@ -98,9 +94,7 @@ impl Latest {
             .describe(),
             other => other.describe(),
         };
-        let mut about = short_line(&about);
-        cut(&mut about, LONGEST);
-        about
+        quoted(&short_line(&about))
     }
 
     /// A path in the worktree is seen from there.
@@ -111,6 +105,27 @@ impl Latest {
             _ => path.to_owned(),
         }
     }
+}
+
+/// The agent wrote `text`, so it can neither end the quotes nor change the terminal, and what nobody
+/// would see is written out.
+fn quoted(text: &str) -> String {
+    let mut quoted = "\"".to_owned();
+    let mut length = 0;
+    for char in text.chars() {
+        let shown = match char {
+            '"' | '\\' => format!("\\{char}"),
+            char if char.is_control() || is_invisible(char) => char.escape_unicode().to_string(),
+            char => char.to_string(),
+        };
+        length += shown.chars().count();
+        if length > LONGEST {
+            quoted.push('…');
+            break;
+        }
+        quoted.push_str(&shown);
+    }
+    quoted + "\""
 }
 
 #[cfg(test)]

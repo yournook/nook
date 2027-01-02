@@ -9,6 +9,8 @@ the agent exited with code {code}
 the agent was killed by signal {code}
 the agent timed out after {time}
 the agent timed out after {time}; what it did last, the latest first: {did}
+the agent timed out after {time}, and left nothing that is not committed
+the agent timed out after {time}, and left nothing that is not committed; what it did last, the latest first: {did}
 the agent was interrupted by the user
 the task was interrupted by the user
 the user finished the conversation

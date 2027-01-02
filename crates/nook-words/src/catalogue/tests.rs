@@ -272,4 +272,16 @@ fn what_an_agent_did_before_its_time_was_over_stays_as_it_is() {
         said,
         format!("エージェントが制限時間(3600s)を超えました。最後に行った操作(新しい順): {did}")
     );
+    let text = format!(
+        "the agent timed out after 3600s, and left nothing that is not committed; what it did \
+         last, the latest first: {did}"
+    );
+    let said = in_japanese(|| said_by_daemon(&text).into_owned());
+    assert_eq!(
+        said,
+        format!(
+            "エージェントが制限時間(3600s)を超えましたが、コミットされていない変更はありません。\
+             最後に行った操作(新しい順): {did}"
+        )
+    );
 }

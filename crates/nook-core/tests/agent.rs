@@ -13,7 +13,7 @@ use nook_core::records::transition::Trigger;
 use nook_core::repository::project::ProjectName;
 use nook_core::run::account::Accounts;
 use nook_core::run::agent::{self, AgentRun, Ran, Ready};
-use nook_core::run::operation::{Hooks, Message, RefWatch, Said};
+use nook_core::run::operation::{Answer, Hooks, Message, RefWatch, Said};
 use nook_core::run::usage::LimitKind;
 use nook_core::system::environment::Environment;
 use nook_core::system::paths::NookDir;
@@ -159,6 +159,18 @@ impl Fixture {
 
     async fn run_to_end(&mut self) -> Task {
         self.run("a prompt", std::future::pending()).await
+    }
+
+    /// A conflict with the base branch, before the gates.
+    fn is_asked_to_solve(&mut self) {
+        for (from, trigger) in [
+            (TaskState::Preparing, Trigger::PreparationSucceeded),
+            (TaskState::Running, Trigger::AgentSucceeded),
+            (TaskState::Verifying, Trigger::ConflictToSolve),
+        ] {
+            let change = StateChanged::new(from, trigger, "a reason".to_owned()).unwrap();
+            self.task = self.store.change_state(self.task.id, change).unwrap();
+        }
     }
 
     fn last_change(&self) -> StateChanged {
@@ -329,6 +341,48 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         ended.unwrap_err().to_string(),
         "no agent that runs now has this secret"
     );
+}
+
+/// The list is the end of the reason, so that nothing of nook looks like a part of it.
+#[tokio::test]
+async fn what_the_agent_did_last_comes_after_all_that_nook_says_about_its_end() {
+    for (solves, reason, state) in [
+        (false, "the agent timed out after 5s", TaskState::Error),
+        (
+            true,
+            "the agent timed out after 5s, and left nothing that is not committed",
+            TaskState::Verifying,
+        ),
+    ] {
+        let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+        let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+        fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+        fixture.agent.timeout = Duration::from_secs(5);
+        if solves {
+            fixture.is_asked_to_solve();
+        }
+        let hook = Kind::new(&OTHER_AGENT).hook().unwrap();
+        let message = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
+        let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+        let asks = fixture.task.worktree.join("asks");
+        let while_it_runs = async {
+            while !asks.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message);
+            assert_eq!(answer.unwrap().answer, Answer::Allow);
+            std::future::pending::<()>().await;
+        };
+
+        let instead = Some(Trigger::SolvingFailed);
+        let task = fixture
+            .run_unless_unchanged("a prompt", while_it_runs, instead)
+            .await;
+
+        assert_eq!(task.state, state);
+        let did = "what it did last, the latest first: command \"ls\"";
+        assert_eq!(task.reason, format!("{reason}; {did}"));
+    }
 }
 
 #[tokio::test]

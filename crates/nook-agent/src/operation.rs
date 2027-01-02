@@ -172,6 +172,9 @@ pub struct Hook {
     /// Whether an agent that works can still never run it, for a usual reason such as something
     /// that the user has to do first. [`Start::if_unheard`](crate::Start::if_unheard) says which.
     pub is_often_silent: bool,
+    /// Whether the agent says how an operation [ended](Said::Ended). Without that, nobody knows
+    /// whether one still runs.
+    pub tells_ends: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

@@ -40,12 +40,12 @@ In a Linux container on x86-64, as root. Tests that failed as root ran again as 
 | --- | --- |
 | `cargo fmt --all --check`, also in `gui/` | Clean |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Clean |
-| `nook-core`, unit tests | 2,486 passed and 13 failed as root. These 13 passed as a normal user. This run was **before** the last small change to `unsaved.rs` and its new test |
-| `nook-core`, `--test all` | 272 passed, before the same change |
-| All other crates of the workspace | 28 tests failed as root: 20 had no `ssh`, which I then installed, and the others need a normal user. All 28 passed as a normal user with `ssh`; three of them also needed `umask 022` and build files that this user owns |
+| `nook-core`, unit tests | 2,489 passed and 12 failed as root. These 12 passed as a normal user |
+| `nook-core`, `--test all` | 272 passed |
+| All other crates of the workspace, before the last small change to `nook-core` | 28 tests failed as root: 20 had no `ssh`, which I then installed, and the others need a normal user. All 28 passed as a normal user with `ssh`; three of them also needed `umask 022` and build files that this user owns |
 | `e2e_script -- --include-ignored` | 5 passed, with all 30 cases, as a normal user |
 | `gui/` without `nook-app`: clippy and tests | Clippy is clean. Two tests of `nook-app-link` failed as root and passed as a normal user, the rest passed |
-| `scripts/mutants.py 13a9e7249` | Not finished yet |
+| `scripts/mutants.py 13a9e7249` | 164 mutants: 134 caught, **none missed**, 26 do not compile, 4 cannot be tried on this system. The first run missed three: one got a test, and the code of the other two was not needed and is gone |
 
 What each step costs, in milliseconds, for files of about 2.5 kB. Optimized build without LTO, 4 cores, files in the cache of the system:
 
@@ -63,7 +63,6 @@ The record has 0.5, 5, and 21 MB. To read one file of 1 GiB takes 0.7 s. The tes
 
 ## What is missing
 
-- The unit tests of `nook-core` once more on the last commit, and the result of the mutants.
 - Nothing ran on macOS, on a network disk, or with files that the system has not cached. The app for the Mac was not built.
 - `formal/` is unchanged, and I did not build it. Its model has one hold for all reasons of nook, without the list of reasons and what was shown.
 

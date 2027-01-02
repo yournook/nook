@@ -183,7 +183,8 @@
           "subject": "Add the name"
         }
       ],
-      "after_run": true
+      "after_run": true,
+      "is_from_run": false
     },
     "needs_you": {
       "causes": [
@@ -446,6 +447,25 @@
   "data": {
     "held": true,
     "by": "settings"
+  }
+}
+{
+  "type": "event",
+  "seq": 27,
+  "task": 7,
+  "recorded_at_ms": 1700000000027,
+  "kind": "merge_held",
+  "data": {
+    "held": true,
+    "by": "nobody",
+    "what": {
+      "files": {
+        "names": [
+          "src/lib.rs"
+        ],
+        "more": 2
+      }
+    }
   }
 }
 {

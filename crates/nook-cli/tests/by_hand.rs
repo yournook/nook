@@ -63,7 +63,7 @@ fn a_recheck_names_the_commits_of_a_person_and_takes_them_over() {
     });
     let found = json!({
         "commit": commit, "commits": [line], "count": 1, "from_base": false, "lost": [],
-        "after_run": true,
+        "after_run": true, "is_from_run": false,
     });
     assert_eq!(details["by_hand"], found);
     assert_eq!(details["commit"], recorded);

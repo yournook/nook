@@ -751,6 +751,13 @@ impl History {
         self.runs.last().is_some_and(|run| run.agent_started)
     }
 
+    /// Nothing else ran for the task yet.
+    pub(crate) fn was_left_by_setup(&self, commit: &str) -> bool {
+        let left = self.left.as_ref();
+        let is_quiet = left.is_some_and(|left| left.is_quiet && left.commit == commit);
+        is_quiet && !self.runs.iter().any(|run| run.agent_started)
+    }
+
     /// A conflict with the base branch, before the gates.
     pub(crate) fn solves(&self) -> bool {
         self.runs.last().is_some_and(|run| run.solves)

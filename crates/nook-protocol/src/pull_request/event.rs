@@ -3,6 +3,8 @@
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
+use crate::by_hand::CommitBy;
+
 use super::{BaseBranch, MergeMethod};
 
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
@@ -57,11 +59,46 @@ impl PushFailed {
 
 /// Whether Nook may merge the task by itself has changed. Each of [`HoldBy`] is a hold of its own,
 /// and the end of one leaves the others.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeHeld {
     /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
+    /// What [`HoldBy::Nobody`] is about.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what: Option<Origin>,
+}
+
+/// Where the last thing in a task came from that decides who may merge it: what it was asked, or
+/// what was written in its worktree.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// An older Nook did not record it.
+    #[default]
+    Unknown,
+    /// A person asked for all of it, and only an agent of Nook wrote it, as far as Nook knows. Or a
+    /// person has allowed the merge since.
+    Person,
+    /// An issue with a label.
+    Issue,
+    /// A lead started the task or its agent, or wrote a text for it.
+    Lead,
+    /// Nook cannot say that a run of the task left the branch at this commit. `by` is a person if
+    /// they made it after the run.
+    Commit { hash: String, by: CommitBy },
+    /// Somebody changed them between two steps of the task.
+    Files {
+        /// The first ones, relative to the worktree and safe to print in a terminal. An unfinished
+        /// merge is one of them.
+        names: Vec<String>,
+        /// How many others there are.
+        more: usize,
+    },
+    /// Nook could not look whether somebody changed something.
+    Unseen { why: String },
+    /// An agent ran without the setting, so Nook did not look.
+    Unwatched,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,7 +139,7 @@ pub struct MergeFailed {
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, PushFailed};
+    use super::{HoldBy, MergeFailed, MergeHeld, MergeStarted, Origin, PullRequest, PushFailed};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -269,6 +306,18 @@ pub mod samples {
                 Event::MergeHeld(MergeHeld {
                     held: true,
                     by: HoldBy::Settings,
+                    what: None,
+                }),
+            ),
+            sample_recorded(
+                27,
+                Event::MergeHeld(MergeHeld {
+                    held: true,
+                    by: HoldBy::Nobody,
+                    what: Some(Origin::Files {
+                        names: vec!["src/lib.rs".to_owned()],
+                        more: 2,
+                    }),
                 }),
             ),
             sample_recorded(28, Event::MergeStarted(sample_merge_started())),

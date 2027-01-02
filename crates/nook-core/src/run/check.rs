@@ -168,6 +168,10 @@ pub async fn run(
     store.record_checks_planned(id, ChecksPlanned { checks })?;
     let mut cancel = pin!(lasting(cancel));
     let ran = run_all(supervisor, store, &run, &gates, cancel.as_mut()).await;
+    if ran.is_err() {
+        // A gate can have waited, and nothing of the task ran meanwhile.
+        by_hand::files::hold_if_changed(store, id, run.place.as_ref()).await;
+    }
     // It is recorded before anybody can see that the task ends.
     let left = by_hand::left::look(store, run.git.common_dir(), id, run.place.as_ref());
     let checks = match ran {

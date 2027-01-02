@@ -17,7 +17,7 @@ use super::{
     PullRequestState, PullRequestStatus, ReviewVerdict, SettingsThere,
 };
 use crate::event::{
-    ConfigRecorded, DiffSummary, HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest,
+    ConfigRecorded, DiffSummary, HoldBy, MergeFailed, MergeHeld, MergeStarted, Origin, PullRequest,
     StartedBy,
 };
 use crate::task::{Task, TaskId, TaskState};
@@ -30,7 +30,7 @@ pub enum ByNook<'a> {
     /// A person can still merge it.
     Never(Never<'a>),
     /// All that keep it, and never none.
-    Held(Vec<Held>),
+    Held(Vec<Held<'a>>),
     NotYet(Wait<'a>),
     /// Once GitHub, asked again, has said the same.
     Now,
@@ -70,13 +70,14 @@ pub enum Never<'a> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Held {
-    ByPerson,
-    /// Not all of it is from a person who asked for it and an agent of Nook who wrote it: no person
-    /// started the task in Nook, or gave it what it was asked last, or the branch or the worktree
-    /// had something by hand when an agent or the gates started. It is also so if Nook could not
-    /// look, or an older Nook made the task.
-    NobodyStarted,
+pub enum Held<'a> {
+    ByPerson {
+        /// Nook had asked GitHub for the merge before, and GitHub has not said since that the pull
+        /// request is open. So it can still be merged, and nobody here can keep GitHub from that.
+        may_be_merged: bool,
+    },
+    /// Not all of it is from a person who asked for it and an agent of Nook who wrote it.
+    By(&'a Origin),
     /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
     /// another branch now.
     TurnedOff,
@@ -127,9 +128,8 @@ pub enum Wait<'a> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Merging {
-    /// A person asked for all of it, and only an agent of Nook wrote it, as far as Nook knows. Or a
-    /// person has allowed the merge since.
-    is_from_person: bool,
+    /// The first other one stays until a person allows the merge.
+    from: Origin,
     is_held_by_person: bool,
     /// When the last run started.
     is_on: bool,
@@ -159,8 +159,14 @@ struct Compared {
 
 impl Merging {
     pub(crate) fn new(started_by: Option<StartedBy>, by_label: bool) -> Self {
+        let from = match started_by {
+            _ if by_label => Origin::Issue,
+            Some(StartedBy::Person) => Origin::Person,
+            Some(StartedBy::Lead) => Origin::Lead,
+            None => Origin::Unknown,
+        };
         Self {
-            is_from_person: started_by == Some(StartedBy::Person) && !by_label,
+            from,
             ..Self::default()
         }
     }
@@ -182,20 +188,17 @@ impl Merging {
         self.is_turned_off = false;
     }
 
-    pub(crate) fn change_hold(&mut self, change: MergeHeld) {
+    pub(crate) fn change_hold(&mut self, change: &MergeHeld) {
         match change.by {
             HoldBy::Settings => {
                 self.is_turned_off = change.held;
                 return;
             }
-            HoldBy::Person => {
-                self.is_held_by_person = change.held;
-                if change.held {
-                    // What Nook sent before had no answer. From now on, a person merges it.
-                    self.started = None;
-                }
+            HoldBy::Person => self.is_held_by_person = change.held,
+            HoldBy::Nobody if change.held => {
+                self.hold_because(change.what.clone().unwrap_or_default());
             }
-            HoldBy::Nobody => self.is_from_person = !change.held,
+            HoldBy::Nobody => self.from = Origin::Person,
         }
         if !change.held {
             self.refused = None;
@@ -205,13 +208,15 @@ impl Merging {
     /// Without the setting, Nook does not look whether somebody else changed the files before.
     pub(crate) fn start_agent(&mut self) {
         if !self.is_on {
-            self.hold_for_nobody();
+            self.hold_because(Origin::Unwatched);
         }
     }
 
     /// Something in the task is not known to be from the person who started it or from its agent.
-    pub(crate) fn hold_for_nobody(&mut self) {
-        self.is_from_person = false;
+    pub(crate) fn hold_because(&mut self, origin: Origin) {
+        if self.from == Origin::Person {
+            self.from = origin;
+        }
     }
 
     /// Nothing takes this back, also not a retry, which forgets the decision itself.
@@ -245,7 +250,7 @@ impl Merging {
             // Whoever merges it now does it anew. GitHub says `NotQueued` of one that the queue
             // merged.
             MergeQueue::TakenOut { commit, .. } | MergeQueue::TakenOutByPerson { commit, .. }
-                if self.queued.as_ref() == Some(commit) =>
+                if { self.started.as_ref() }.is_some_and(|it| it.commit == *commit) =>
             {
                 self.started = None;
             }
@@ -258,9 +263,10 @@ impl Merging {
         self.refused = None;
     }
 
+    /// A person who ends their hold would end the refusal too.
     pub(crate) fn fail(&mut self, failed: &MergeFailed) {
         self.started = None;
-        self.refused = Some(failed.clone());
+        self.refused = (!self.is_held_by_person).then(|| failed.clone());
     }
 }
 
@@ -310,31 +316,47 @@ impl Task {
         pushed.is_some() && self.merging.started.as_ref().map(|it| &it.commit) == pushed
     }
 
+    /// Nook has asked GitHub for the merge before a person held the task back, and nobody knows yet
+    /// what became of that.
+    #[must_use]
+    pub fn is_held_too_late(&self) -> bool {
+        let status = self.pull_request_status.as_ref();
+        let is_merged = status.is_some_and(|it| it.state == PullRequestState::Merged);
+        let is_over = is_merged || self.state.is_closed();
+        !is_over && self.merging.is_held_by_person && self.has_begun_to_merge()
+    }
+
     /// What is to be recorded if a person holds the merge back, or lets Nook do it from now on. The
     /// hold of the settings is theirs alone.
     #[must_use]
     pub fn change_merge_holds(&self, held: bool) -> Vec<MergeHeld> {
         let merging = &self.merging;
-        let change = |by| MergeHeld { held, by };
+        let change = |by| MergeHeld {
+            held,
+            by,
+            what: None,
+        };
         if held {
             let is_new = !merging.is_held_by_person;
             return is_new.then(|| change(HoldBy::Person)).into_iter().collect();
         }
-        let is_refused = merging.refused.is_some() && merging.is_from_person;
+        let is_refused = merging.refused.is_some() && merging.from == Origin::Person;
         let holds = [
-            (!merging.is_from_person, HoldBy::Nobody),
+            (merging.from != Origin::Person, HoldBy::Nobody),
             (merging.is_held_by_person || is_refused, HoldBy::Person),
         ];
         let holds = holds.into_iter().filter(|(is_so, _)| *is_so);
         holds.map(|(_, by)| change(by)).collect()
     }
 
-    /// What is to be recorded if the task is asked something that is not from a person.
+    /// What is to be recorded if something in the task is from `origin`, and not from a person who
+    /// asked for it or from its agent.
     #[must_use]
-    pub fn hold_merge_for_nobody(&self) -> Option<MergeHeld> {
-        self.merging.is_from_person.then_some(MergeHeld {
+    pub fn hold_merge_because(&self, origin: Origin) -> Option<MergeHeld> {
+        (self.merging.from == Origin::Person).then_some(MergeHeld {
             held: true,
             by: HoldBy::Nobody,
+            what: Some(origin),
         })
     }
 
@@ -434,11 +456,12 @@ impl Task {
             .filter(|status| status.state == PullRequestState::Open)
     }
 
-    fn merge_held(&self, project_is_stopped: bool) -> Vec<Held> {
+    fn merge_held(&self, project_is_stopped: bool) -> Vec<Held<'_>> {
         let merging = &self.merging;
+        let may_be_merged = self.is_held_too_late();
         let holds = [
-            (!merging.is_from_person, Held::NobodyStarted),
-            (merging.is_held_by_person, Held::ByPerson),
+            (merging.from != Origin::Person, Held::By(&merging.from)),
+            (merging.is_held_by_person, Held::ByPerson { may_be_merged }),
             (merging.is_turned_off, Held::TurnedOff),
             (project_is_stopped, Held::ProjectStopped),
         ];
@@ -450,7 +473,7 @@ impl Task {
         if self.state != TaskState::Passed {
             return Some(Wait::Verdict);
         }
-        if self.needs_person() {
+        if !self.needs_from_person().is_empty() {
             return Some(Wait::Person);
         }
         let mut earlier = self.earlier.iter();
@@ -613,12 +636,13 @@ pub fn skips_ci(message: &str) -> bool {
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
     use super::{Compared, Merging};
+    use crate::event::Origin;
     use crate::pull_request::event::samples::{sample_merge_failed, sample_merge_started};
 
     #[must_use]
     pub fn sample_merging() -> Merging {
         Merging {
-            is_from_person: true,
+            from: Origin::Person,
             is_held_by_person: true,
             is_on: true,
             base: Some("main".to_owned()),

@@ -19,6 +19,14 @@ const MERGES: &str = "git checkout -q -b side && echo side > side && git add sid
 /// For [`update_events`]: the two minutes are over.
 const SECOND_IS_EARLIER: &str = "recorded_at = recorded_at - 180000 \
                                  WHERE task_id = 2 AND kind = 'pull_request_recorded'";
+const HELD: Held<'_> = Held::ByPerson {
+    may_be_merged: false,
+};
+/// Nook has sent the merge before, and nobody knows what became of it.
+const HELD_LATE: Held<'_> = Held::ByPerson {
+    may_be_merged: true,
+};
+const BAD_GATEWAY: &str = "gh: Bad Gateway (HTTP 502)";
 const ON: &str = "[pull_request]\nauto_merge = true\n";
 
 impl Fixture {
@@ -123,7 +131,7 @@ impl Fixture {
     }
 
     #[track_caller]
-    fn assert_held(&self, by: Held, why: &str) {
+    fn assert_held(&self, by: Held<'_>, why: &str) {
         let held = ByNook::Held(vec![by]);
         assert_eq!(self.task().merge_by_nook(false), held, "{why}");
     }
@@ -244,7 +252,11 @@ async fn a_file_that_does_not_ask_for_it_anymore_or_cannot_be_read_keeps_nook_fr
         let by = HoldBy::Settings;
         assert_eq!(
             fixture.changed_holds(),
-            [MergeHeld { held: true, by }],
+            [MergeHeld {
+                held: true,
+                by,
+                what: None
+            }],
             "{why}"
         );
     }
@@ -343,7 +355,7 @@ async fn a_person_can_hold_it_back_or_stop_the_project_until_it_begins() {
         })
         .await;
     fixture.assert_not_merged("held by a person");
-    fixture.assert_held(Held::ByPerson, "held by a person");
+    fixture.assert_held(HELD, "held by a person");
     hold(&fixture, false).await;
 
     let stop = async |it: &Fixture| {
@@ -538,43 +550,192 @@ async fn the_wait_goes_on_if_something_else_keeps_nook_from_the_merge_for_a_mome
     assert_eq!(fixture.reasons(), [(1, why.to_owned())]);
 }
 
-/// Otherwise a person relies on it, and the pull request is merged all the same.
+impl Fixture {
+    async fn ask(&self) {
+        let scheduler = self.scheduler.clone();
+        let ask = move || scheduler.ask_about(&project(), id(1));
+        spawn_blocking(ask).await.unwrap().unwrap();
+    }
+
+    async fn hold_back(&self, held: bool) -> Task {
+        let held = self.scheduler.hold_merge(project(), id(1), held);
+        held.await.unwrap()
+    }
+}
+
+/// It counts for everything that Nook would still send. That the merge may be under way already is
+/// said until GitHub says that the pull request is open.
 #[tokio::test]
-async fn a_hold_after_a_merge_without_an_answer_counts_only_if_github_says_that_it_is_open() {
-    let hold = async |it: &Fixture| it.scheduler.hold_merge(project(), id(1), true).await;
-    let may_be_merged = |held: Result<Task, crate::Error>| {
-        let refused = held.unwrap_err().to_string();
-        assert!(
-            refused.contains("the merge may be under way already"),
-            "{refused}"
-        );
-    };
+async fn a_hold_after_a_merge_without_an_answer_keeps_nook_from_sending_it_again() {
     let mut fixture = Fixture::about_to_merge().await;
-    let lost = Some("gh: Bad Gateway (HTTP 502)");
-    fixture.github.lose_merges(lost);
+    fixture.github.lose_merges(Some(BAD_GATEWAY));
     fixture.round().await;
-    fixture.github.fail(lost);
-    may_be_merged(hold(&fixture).await);
-    assert!(fixture.task().has_begun_to_merge());
-    assert_eq!(fixture.changed_holds(), []);
+    fixture.github.fail(Some(BAD_GATEWAY));
+    fixture.hold_back(true).await;
+    fixture.assert_held(HELD_LATE, "GitHub does not answer");
+    fixture.round().await;
+    fixture.assert_held(HELD_LATE, "it still does not");
 
     fixture.github.fail(None);
-    hold(&fixture).await.unwrap();
-    assert!(!fixture.task().has_begun_to_merge());
-    fixture.assert_held(Held::ByPerson, "it is open");
     fixture.github.lose_merges(None);
     fixture.round().await;
+    fixture.assert_held(HELD, "it is open");
+    assert!(!fixture.task().has_begun_to_merge());
+    let (events, questions) = (fixture.events(), fixture.github.requests().len());
+    fixture.round().await;
+    assert_eq!(fixture.events(), events);
+    assert_eq!(fixture.github.requests().len(), questions + 1);
     assert_eq!(fixture.github.merges().len(), 0);
 
+    fixture.hold_back(false).await;
+    fixture.round().await;
+    fixture.assert_merged_once("the person released it");
+}
+
+#[tokio::test]
+async fn a_merge_that_came_before_the_hold_is_still_one_by_nook() {
     let mut fixture = Fixture::about_to_merge().await;
     fixture.github.lose_answers(true);
     fixture.round().await;
     fixture.github.lose_answers(false);
-    assert!(!fixture.task().state.is_closed());
-    may_be_merged(hold(&fixture).await);
-    assert_eq!(fixture.changed_holds(), []);
+    fixture.hold_back(true).await;
+    fixture.assert_held(HELD_LATE, "only the answer was lost");
     fixture.round().await;
-    fixture.assert_merged_once("only the answer was lost");
+    fixture.assert_merged_once("it was merged before the hold");
+    assert!(
+        !fixture.task().is_held_too_late(),
+        "there is no more to find out"
+    );
+}
+
+/// Nook has asked about all pull requests by then, and not yet about this one again.
+#[tokio::test]
+async fn a_merge_and_a_release_that_come_in_the_middle_of_a_round_count() {
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.github.lose_merges(Some(BAD_GATEWAY));
+    fixture.round().await;
+    fixture.hold_back(true).await;
+    let merge = async |it: &Fixture| it.github.merge(1, Merge::Squash);
+    fixture.round_with_change(1, merge).await;
+    fixture.round().await;
+    let task = fixture.task();
+    assert_eq!(task.state, TaskState::Merged, "{}", task.reason);
+    assert!(
+        task.was_merged_by_nook(),
+        "it can be the one without an answer"
+    );
+
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.github.lose_merges(Some(BAD_GATEWAY));
+    fixture.round().await;
+    fixture.github.lose_merges(None);
+    fixture.hold_back(true).await;
+    let release = async |it: &Fixture| drop(it.hold_back(false).await);
+    fixture.round_with_change(2, release).await;
+    fixture.round().await;
+    fixture.assert_merged_once("the person released it");
+}
+
+/// GitHub has the merge then, and only the queue says what becomes of it.
+#[tokio::test]
+async fn a_hold_while_it_waits_in_the_merge_queue_counts_once_it_is_out_again() {
+    for is_merged in [true, false] {
+        let mut fixture = Fixture::about_to_merge().await;
+        fixture.github.have_merge_queue();
+        fixture.github.lose_answers(true);
+        fixture.round().await;
+        fixture.github.lose_answers(false);
+        fixture.hold_back(true).await;
+        for _ in 0..2 {
+            fixture.round().await;
+            fixture.assert_held(HELD_LATE, "it is in the queue");
+            assert_eq!(fixture.readiness(), "▸ in the merge queue");
+        }
+        let commits = [fixture.task().commit.unwrap()];
+        assert_eq!(fixture.github.queuings(), commits);
+
+        if is_merged {
+            fixture.github.merge_queued(1);
+            fixture.round().await;
+            assert!(fixture.task().was_merged_by_nook());
+        } else {
+            fixture.github.take_out(1, "manual");
+            fixture.round().await;
+            assert!(!fixture.task().has_begun_to_merge());
+            fixture.round().await;
+            assert_eq!(fixture.github.queuings(), commits);
+        }
+    }
+}
+
+/// Whoever lets Nook merge it again does not want to wait until the next try was to be.
+#[tokio::test]
+async fn after_a_release_nook_tries_at_once() {
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.github.lose_merges(Some(BAD_GATEWAY));
+    for _ in 0..2 {
+        fixture.round().await;
+        assert_eq!(fixture.github.merge_tries(), 1, "it waits a minute");
+    }
+    fixture.github.lose_merges(None);
+    fixture.hold_back(true).await;
+    fixture.hold_back(false).await;
+    fixture.round().await;
+    fixture.assert_merged_once("the person released it");
+}
+
+/// The base branch is asked for in each round, and without a connection, each try takes its time.
+#[tokio::test]
+async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only() {
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.pass_and_push("echo two > two").await;
+    fixture.commit_on_github(|main| {
+        main.write("other", "theirs\n");
+    });
+    let asked = fixture.home.path().join("fetches");
+    for (said, expected) in [
+        (
+            "ssh: connect to host github.com port 22: Connection refused",
+            1,
+        ),
+        ("git@github.com: Permission denied (publickey).", 2),
+    ] {
+        fs::write(&asked, "").unwrap();
+        fixture.connect_with(&format!(
+            "echo one >> {asked:?}\necho '{said}' >&2\nexit 255"
+        ));
+        fixture.round().await;
+        let fetches = fs::read_to_string(&asked).unwrap();
+        assert_eq!(fetches.lines().count(), expected, "{said}");
+        fixture.assert_not_merged(said);
+    }
+}
+
+/// There is nothing to ask for, and nothing to see.
+#[tokio::test]
+async fn github_is_not_asked_about_a_task_that_is_closed_or_merged() {
+    let fixture = Fixture::with_pull_request(MINE).await;
+    let asked = || fixture.github.requests().len();
+    let before = asked();
+    fixture.ask().await;
+    assert!(asked() > before);
+    // The conversation goes on, so the task stays open.
+    fixture.talk().await;
+    fixture.github.merge(1, Merge::Commit);
+    fixture.ask().await;
+    let task = fixture.task();
+    assert_eq!(fixture.status().state, PullRequestState::Merged);
+    assert!(!task.state.is_closed(), "{}", task.reason);
+    let before = asked();
+    fixture.ask().await;
+    assert_eq!(asked(), before, "merged");
+
+    let fixture = Fixture::with_pull_request(MINE).await;
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None);
+    dropped.await.unwrap();
+    let before = fixture.github.requests().len();
+    fixture.ask().await;
+    assert_eq!(fixture.github.requests().len(), before, "dropped");
 }
 
 /// The clock stands still while GitHub is asked, and moves on when nothing else is left to do.
@@ -668,6 +829,18 @@ async fn whatever_keeps_nook_from_trying_is_said_to_those_who_follow_the_project
             matches!(&reasons[..], [(1, why)] if why.contains(expected)),
             "{reasons:?}"
         );
+    }
+}
+
+#[tokio::test]
+async fn those_who_follow_the_project_are_woken_only_for_another_reason() {
+    let fixture = Fixture::with_pull_request(MINE).await;
+    let (scheduler, task) = (&fixture.scheduler, fixture.task());
+    let mut told = scheduler.unmerged();
+    for (why, is_news) in [("a fault", true), ("a fault", false), ("a limit", true)] {
+        scheduler.note_not_merged_yet(&project(), &task, &crate::Error::other(why));
+        assert_eq!(told.has_changed().unwrap(), is_news, "{why}");
+        told.mark_unchanged();
     }
 }
 
@@ -836,10 +1009,6 @@ async fn it_goes_into_the_merge_queue_once_and_never_again_after_a_person_took_i
     let commits = [fixture.task().commit.unwrap()];
     assert_eq!(fixture.github.queuings(), commits);
     assert_eq!(fixture.readiness(), "▸ in the merge queue");
-    let refused = fixture.scheduler.hold_merge(project(), id(1), true).await;
-    let refused = refused.unwrap_err().to_string();
-    assert!(refused.contains("is in the merge queue"), "{refused}");
-
     fixture.github.take_out(1, "manual");
     fixture.round().await;
     fixture.round().await;

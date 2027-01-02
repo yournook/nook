@@ -241,13 +241,7 @@ impl NookDir {
         self.project_dir(project).join(format!("files-{id}"))
     }
 
-    #[must_use]
-    pub fn files_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
-        self.project_dir(project)
-            .join(format!("files-{id}.objects"))
-    }
-
-    /// The tree that the last step of the task left. It goes with the worktree.
+    /// What the files of the task were after its last step. It goes with the worktree.
     #[must_use]
     pub fn files_left(&self, project: &ProjectName, id: TaskId) -> PathBuf {
         self.project_dir(project).join(format!("files-{id}.left"))

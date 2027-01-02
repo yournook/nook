@@ -183,7 +183,8 @@
             "subject": "Add the name"
           }
         ],
-        "after_run": true
+        "after_run": true,
+        "is_from_run": false
       },
       "pull_request": {
         "number": 40,
@@ -308,7 +309,7 @@
       },
       "closed_undecided": true,
       "merging": {
-        "is_from_person": true,
+        "from": "person",
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",
@@ -586,7 +587,8 @@
             "subject": "Add the name"
           }
         ],
-        "after_run": true
+        "after_run": true,
+        "is_from_run": false
       },
       "pull_request": {
         "number": 40,
@@ -711,7 +713,7 @@
       },
       "closed_undecided": true,
       "merging": {
-        "is_from_person": true,
+        "from": "person",
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",

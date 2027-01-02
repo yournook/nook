@@ -196,7 +196,11 @@ impl Task {
     }
 
     fn is_held_by_person(&self) -> bool {
-        matches!(self.merge_by_nook(false), ByNook::Held(holds) if holds.contains(&Held::ByPerson))
+        let ByNook::Held(holds) = self.merge_by_nook(false) else {
+            return false;
+        };
+        let is_it = |hold: &Held<'_>| matches!(hold, Held::ByPerson { .. });
+        holds.iter().any(is_it)
     }
 
     /// After a push, GitHub has not said it again yet.

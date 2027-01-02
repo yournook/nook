@@ -3,8 +3,8 @@
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{IpAddr, Shutdown, TcpStream};
 use std::os::unix::net::UnixStream;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -231,7 +231,8 @@ impl Registered {
         let connection = &self.connection;
         thread::scope(|scope| {
             thread::Builder::new().spawn_scoped(scope, || {
-                let sent = send_all(daemon, &connection.device, &mut sealer, Some(&aside));
+                let device = &connection.device;
+                let sent = send_all(daemon, device, &mut sealer, Some(&aside), &Mutex::default());
                 match sent {
                     // The device reads what is on its way, and closes.
                     Ok(()) => drop(connection.device.shutdown(Shutdown::Write)),

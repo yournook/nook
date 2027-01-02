@@ -5,10 +5,11 @@
 
 use std::path::Path;
 
-use nook_protocol::event::{Event, StateChanged};
+use nook_protocol::event::{Event, Origin, StateChanged};
+use nook_protocol::text::one_line;
 use tokio::task::spawn_blocking;
 
-use super::files::FilesAt;
+use super::files::{FilesAt, hold};
 use super::{ByHand, find};
 use crate::Error;
 use crate::records::store::EventStore;
@@ -43,31 +44,32 @@ pub(crate) async fn ensure_may_start(
                 let is_known = is_known(&found, &history);
                 (found, is_known)
             });
-            (found, files.is_none_or(|files| files.are_as_left()))
+            (found, files.and_then(|files| files.changed_by_others()))
         })
     };
-    let (looked, are_as_left) = looked.await.expect("reading the branch does not panic");
+    let (looked, changed) = looked.await.expect("reading the branch does not panic");
     if let Some(stop) = stop
         && let Some(why) = why_not(looked.as_ref().map(|(found, _)| found.by_hand.as_deref()))
     {
         give_back(store, &task, stop.change, &why)?;
         return Err(Error::other(why));
     }
-    if !are_as_left || looked.is_err() {
-        store.record_checked(id, |task| {
-            Ok(task.hold_merge_for_nobody().map(Event::MergeHeld))
-        })?;
-    }
+    let not_looked = looked.as_ref().err().map(|error| Origin::Unseen {
+        why: one_line(&describe(error)),
+    });
     match looked {
-        Ok((_, true)) => Ok(()),
-        Ok((found, false)) => store.record(id, Event::CommitsFound(found)),
+        Ok((_, true)) => {}
+        // First, because a commit says more than the files in it.
+        Ok((found, false)) => store.record(id, Event::CommitsFound(found))?,
         Err(error) => {
             // The agent can work without this look.
             let error = describe(&error);
             tracing::warn!(task = %id, error, "could not look for new commits");
-            Ok(())
         }
     }
+    changed
+        .or(not_looked)
+        .map_or(Ok(()), |origin| hold(store, id, &origin))
 }
 
 /// Only for an agent that nook starts by itself.

@@ -84,6 +84,7 @@ pub(crate) fn talk_to_lead(app: &mut App, of: impl Into<Entry>, size: (u16, u16)
     let given = attached(app).expect("nobody attached");
     tell_lead(app, What::Message(Response::SessionResized(given)));
     print_lead(app, output);
+    tell_lead(app, What::Message(Response::SessionCaughtUp));
 }
 
 /// The lead of the project `app` has made a task.

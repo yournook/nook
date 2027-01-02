@@ -92,8 +92,12 @@ fn told(task: Task, change: impl FnOnce(&mut PullRequestStatus)) -> Task {
 }
 
 fn held(task: &Task) -> Task {
-    let by = HoldBy::Person;
-    with(task, [Event::MergeHeld(MergeHeld { held: true, by })])
+    let held = MergeHeld {
+        held: true,
+        by: HoldBy::Person,
+        what: None,
+    };
+    with(task, [Event::MergeHeld(held)])
 }
 
 fn prepared(merged: &str, for_pull_request: bool) -> Event {

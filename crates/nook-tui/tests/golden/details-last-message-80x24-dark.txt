@@ -1,7 +1,7 @@
  app  ? Help                                         7 need you  4 of 4 running
  ┏━ 5 of 7  Use the new logger in the mailer ━━━━━━━━━━ Task 11 · 5h ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
- ┃ ? Undecided  1 reason, all looked at                                       ┃
+ ┃ ? Undecided  1 of 1 looked at                                              ┃
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   ✓ test                                                            2.3s │┃
  ┃│ Commits  1                                                               │┃

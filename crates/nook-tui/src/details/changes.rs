@@ -5,7 +5,7 @@ use nook_words::say;
 
 use super::heading;
 use super::item::{Item, ItemId, Show, Tone};
-use super::{Section, by_hand, section};
+use super::{Details, Section, by_hand, section};
 use crate::patch::counts_of;
 use crate::reader::{Results, Source};
 
@@ -84,6 +84,18 @@ pub(super) fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
         ),
     };
     section(&title, Tone::Busy, files.collect())
+}
+
+impl Details {
+    /// Such as `+2 -1`, if the chosen item shows what changed in a file.
+    pub(crate) fn counts(&self) -> Option<String> {
+        let Show::Read(Source::File { path, .. }) = &self.current()?.show else {
+            return None;
+        };
+        let diff = self.reading.results.as_ref()?.details.diff.as_ref()?;
+        let file = diff.files.iter().find(|file| file.path == *path)?;
+        Some(counts_of(file.added, file.deleted))
+    }
 }
 
 pub(super) fn patch_of(details: &TaskDetails, path: &str) -> Show {

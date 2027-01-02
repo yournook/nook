@@ -1,78 +1,72 @@
  shop group of 2  ? Help                             8 need you  5 of 8 running
  ┏━ 1 of 8  Add rate limiting to the login e… ━━ Task 18 · app · 12m ━ ? ━ ✕ ━┓
- ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
- ┃ ? Undecided  5 reasons, 4 not looked at                                    ┃
- ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
- ┃│ Asked  from GitHub                                                       │┃
- ┃│   #52 Login has no rate limit                                     claude │┃
- ┃│ Look at  ━━────────  1 of 5                                              │┃
- ┃│ ▸ Protected file changed  Specs are approved by humans                   │┃
- ┃│   docs/spec/auth.md:20                                                   │┃
- ┃│ ● Protected file changed  Tests are not deleted                          │┃
- ┃│   tests/legacy_login.rs                                                  │┃
- ┃╰────────────────────────────────────────────────────────────── ↓ 24 more ─╯┃
- ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
- ┃│ Protected file changed: Specs are approved by humans                     │┃
- ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
- ┃│ a minute.                                                                │┃
- ┃│                                                                          │┃
- ┃│  The answer never says whether the email address exists.                 │┃
- ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ─────── 6-8 of 11 ─╯┃
  ┃                                                                            ┃
- ┃  Then  a Approve  r Reject   space More   q Close   tab Next   i Talk      ┃
+ ┃ Protected file changed                                              1 of 5 ┃
+ ┃ Specs are approved by humans                                               ┃
+ ┃ docs/spec/auth.md:20  +2 -2                                                ┃
+ ┃                                                                            ┃
+ ┃ @@ -18,9 +18,9 @@ ## Login                                                 ┃
+ ┃  A login needs an email address and a password.                            ┃
+ ┃                                                                            ┃
+ ┃ -After 5 failed attempts the account is locked for 15 minutes, and an emai ┃
+ ┃ l is sent.                                                                 ┃
+ ┃▸+After 10 failed attempts in a minute, further attempts are refused for a  ┃
+ ┃ minute.                                                                    ┃
+ ┃                                                                            ┃
+ ┃  The answer never says whether the email address exists.                   ┃
+ ┃                                                                            ┃
+ ┃ -Example: the sixth attempt with a correct password is refused.            ┃
+ ┃ +Example: the eleventh attempt within a minute is refused.                 ┃
+ ┃ Neither what was asked nor what the agent said names this file.            ┃
+ ┃                                                                            ┃
+ ┃  w All details   q Close             a Approve all 5   enter Next, 4 left  ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
-mbbbbmkkkkkmkkmkmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
-.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xx.ww.gggg.gg.g.ggg.g.ggg.wtBtwtutww.
-nw.i.iiiii.l.v.vvvvv.l.x.xxx.l.g.gg...........ggggggg.gggg.ggg.gggg.gggg.gggg.wn
-.wrzrzzzzzzzzzrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrw.
-.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-.ww.eeeee..eeee.eeeeee.......................................................ww.
-.ww...................................................................gggggg.ww.
-.ww.xxxx.xx..wwllllllll..g.gg.g..............................................ww.
-.wwtAtBBBBBBBBBtBBBBtBBBBBBBtthhhhhthhhthhhhhhhhthhthhhhhhtttttttttttttttttttww.
-.wwttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttww.
-.ww.w.xxxxxxxxx.xxxx.xxxxxxx..ggggg.ggg.ggg.ggggggg..........................ww.
-.ww..........................................................................ww.
-.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.g.gg.gggg.www.
-.wll.eeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllllllllw.
-.wlqyyyyyyyyyqyyyyqyyyyyyyyqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqqqqqqqqqqqqqqqqqqqqqlw.
-.wlxjjjjjjpjjpjjjjjjpjjjjjjjjpjjpjpjjjjjjjpjjjjjjjpjjjjjjjjpjjjpjjjjjjjpjjjp.lw.
-.wl.jpjjjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.lw.
-.wl..........................................................................lw.
-.wl..........................................................................lw.
-.wll.gggg.w.fffffffff.ffff.fffffff........................lllllll.ggg.gg.gg.llw.
-.w............................................................................w.
-.wrrssssrrzrrrrrrrrrrzrrrrrrrrrtBBBBBttttttrtBtttttttrtBBBttttttrtBttttttrrrrrw.
-.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
-mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
+kbbbbkiiiiikiikikldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.tt.u.uu.u..uuu.uuuu.uuuuuuuu.uu.uuu.uuuuu.uu.tt.gggg.gg.g.ggg.g.ggg.tpvptpqptt.
+lt............................................................................tl
+.t.ttttttttt.tttt.ttttttt..............................................g.gg.g.t.
+.t............................................................................t.
+.t.eeeeeeeeeeeeeeeeeeee..gg.gg................................................t.
+.t............................................................................t.
+.t.ff.fffff.fffff.ff.ff.fffff.................................................t.
+.t............................................................................t.
+.t............................................................................t.
+.t.ssssssosossssssossssssssosssosssssssossossssssosssossossssssssosssossossss.t.
+.t.sossosssssoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.t.
+.tuhhhhhhnhhnhhhhhhnhhhhhhhhnhhnhnhhhhhhhnhhhhhhhnhhhhhhhhnhhhnhhhhhhhnhhhnhn.t.
+.t.hhhhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.t.
+.t............................................................................t.
+.t............................................................................t.
+.t............................................................................t.
+.t.sssssssssosssosssssosssssssossssososssssssossssssssossossssssssooooooooooo.t.
+.t.hhhhhhhhhnhhhnhhhhhhhhnhhhhhhhnhhhhhhnhnhhhhhhnhhnhhhhhhhhnnnnnnnnnnnnnnnn.t.
+.t.ggggggg.gggg.ggg.ggggg.ggg.gggg.ggg.ggggg.gggg.ggggg.gggg.ggggg............t.
+.t............................................................................t.
+.t.pvppppppppppppp.pvppppppp...........pvppppppppppppppp.rjjjjjrjjjjjrjrjjjjr.t.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
 c #5b5e73 on #252536
 d #6b635b on #252536 bold
-e blue bold
-f bold
+e bold
+f cyan
 g dim
-h dim on surface
-i green
-j green on added
-k hover on #1c1c2b
-l line
-m on #1c1c2b
-n on #252536
-o on #6b635b
-p on added
-q on note
-r on panel
-s on panel bold
-t on surface
-u on surface bold
-v red bold
-w yellow
-x yellow bold
-y yellow on note bold
-z yellow on panel bold
-A yellow on surface
-B yellow on surface bold
+h green on added
+i hover on #1c1c2b
+j ink on yellow bold
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on added
+o on removed
+p on surface
+q on surface bold
+r on yellow
+s red on removed
+t yellow
+u yellow bold
+v yellow on surface bold

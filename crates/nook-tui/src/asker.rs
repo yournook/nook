@@ -84,6 +84,10 @@ pub(crate) enum Then {
     },
     Lead(AboutLead),
     Sync(AboutSync),
+    /// That reasons were looked at, of which nothing is said.
+    Looked,
+    /// That a note is settled, or open again, which its line shows.
+    Settled,
     /// Nothing but what went wrong, which is said at the bottom.
     Tried,
 }

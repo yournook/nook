@@ -220,15 +220,15 @@ impl Do {
         })
     }
 
-    /// For a button. `reasons` is how many an approval is about.
+    /// For a button. `things` is how many an approval is about.
     #[must_use]
-    pub fn name(self, task: &Task, reasons: usize) -> String {
+    pub fn name(self, task: &Task, things: usize) -> String {
         let status = task.pull_request_status.as_ref();
         let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
         let name = match self {
             Self::Talk if task.has_open_talk() => say!("Go on talking"),
             Self::Talk => say!("Talk to the agent"),
-            Self::Approve if reasons > 1 => return say!("Approve all {reasons}", reasons),
+            Self::Approve if things > 1 => return say!("Approve all {count}", count = things),
             Self::Approve => say!("Approve"),
             Self::Reject => say!("Reject"),
             Self::Stop => say!("Stop"),
@@ -351,10 +351,10 @@ pub struct Step {
 }
 
 impl Step {
-    fn of(by: Do, task: &Task, reasons: usize) -> Self {
+    fn of(by: Do, task: &Task, things: usize) -> Self {
         Self {
             by: Some(by),
-            name: by.name(task, reasons),
+            name: by.name(task, things),
             does: by.does().to_owned(),
             goes_on: false,
             is_small: by.is_small(task),
@@ -386,9 +386,9 @@ pub fn possible(task: &Task) -> Vec<Step> {
 }
 
 /// What the core says that helps comes first, in its order, and then what is possible besides.
-/// `reasons` is how many an approval is about.
+/// `things` is how many an approval is about.
 #[must_use]
-pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step> {
+pub fn that_help(task: &Task, needs_you: &NeedsYou, things: usize) -> Vec<Step> {
     let mut steps: Vec<Step> = Vec::new();
     for action in &needs_you.actions {
         let by = Do::of(action.kind);
@@ -407,7 +407,7 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
             }
             None => steps.push(Step {
                 by,
-                name: by.map_or_else(String::new, |by| by.name(task, reasons)),
+                name: by.map_or_else(String::new, |by| by.name(task, things)),
                 does,
                 goes_on: action.goes_on,
                 is_small: by.is_some_and(|by| by.is_small(task)),
@@ -420,14 +420,14 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
     let can_talk = !helps(ActionKind::CorrectSettings) || helps(ActionKind::Resume);
     if can_talk && Do::Talk.is_possible(task) && !has(&steps, Do::Talk) {
         let at = steps.iter().take_while(|step| step.goes_on).count();
-        steps.insert(at, Step::of(Do::Talk, task, reasons));
+        steps.insert(at, Step::of(Do::Talk, task, things));
     }
     for by in Do::ALL {
         // What the core knows and does not name would be refused or does not help. Without any
         // name, it could not find out what helps.
         let is_left_out = by.kind().is_some() && by != Do::Change && !needs_you.actions.is_empty();
         if !is_left_out && by.is_possible(task) && !has(&steps, by) {
-            steps.push(Step::of(by, task, reasons));
+            steps.push(Step::of(by, task, things));
         }
     }
     if !steps.iter().any(|step| step.goes_on) {

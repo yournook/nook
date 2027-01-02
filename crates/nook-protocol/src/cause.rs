@@ -108,6 +108,15 @@ pub enum CauseKind {
 }
 
 impl CauseKind {
+    /// Whether the signals say why, if there are some.
+    #[must_use]
+    pub fn is_about_signals(self) -> bool {
+        matches!(
+            self,
+            Self::Review | Self::NoteLeft | Self::NothingChanged | Self::ResultChanged
+        )
+    }
+
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {

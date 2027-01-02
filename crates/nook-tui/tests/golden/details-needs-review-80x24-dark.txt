@@ -1,7 +1,7 @@
  app  ? Help                                         4 need you  3 of 4 running
  ┏━ 1 of 4  Task number 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
- ┃ ? Undecided  4 reasons, 3 not looked at                                    ┃
+ ┃ ? Undecided  1 of 4 looked at                                              ┃
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ Asked                                                                    │┃
  ┃│   Task number 18                                                  claude │┃

@@ -386,7 +386,7 @@ fn the_details_say_whether_the_pull_request_can_be_merged_and_the_button_why_not
                     }
                 }
                 assert!(app.form.is_none());
-                assert!(app.asks.is_empty(), "{:?}", app.asks);
+                assert!(answers::all(&app.asks).is_empty(), "{:?}", app.asks);
                 let said = format!("Pull request #40 cannot be merged now: {why}");
                 assert_eq!(app.bottom, Bottom::Wrong(said));
             }

@@ -2,7 +2,7 @@
  N╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
  ▌│ These settings hold for the app and the terminal.                        │m
   │ ! ~/.nook/ui.toml, line 3: notify.volume: unknown name, expected one of: │m
-  │ desktop, sound. `nook ui` lists 1 more.                                  │h
+  │ desktop, sound. `nook ui` lists 2 more.                                  │h
   │                                                                          │h
   │  General   Notifications   Copying   Keys                                │m
   │                                                                          │h
@@ -19,7 +19,7 @@
   │                                                                          │
   │                                                                          │
   │  enter Set   + Add   o Only here   esc Close               tab Next part │
-  ╰───────────────────────────────────────────────────────── ↑ 0  ↓ 68 more ─╯
+  ╰───────────────────────────────────────────────────────── ↑ 0  ↓ 71 more ─╯
 
   space More   enter Open   i Talk…   n New
 --- looks

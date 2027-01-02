@@ -177,6 +177,7 @@ pub(crate) fn said(
     let text = match purpose {
         // It has an answer of its own.
         Purpose::Issue(_) => return unexpected(response),
+        Purpose::NoteLine(_) => say!("Changed your notes on the lines of task {id}.", id),
         Purpose::New => said_of_new(task, waits.then_some(&*why)),
         Purpose::Act(Action::Approve, _) if is_pushed => {
             say!(

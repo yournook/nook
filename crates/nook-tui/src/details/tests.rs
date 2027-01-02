@@ -434,7 +434,7 @@ fn a_click_on_the_chosen_card_opens_it_and_the_wheel_moves_what_it_is_over() {
         place(&shown, "Look at"),
     );
     answer(&mut app, &long);
-    assert!(screen(&mut app).contains("2 not looked at"));
+    assert!(screen(&mut app).contains("2 of 4 looked at"));
 }
 
 #[test]
@@ -675,7 +675,7 @@ fn the_details_of_a_failed_task_say_what_became_of_its_retries() {
         let mut app = of_pull_request(overview.clone());
         screen(&mut app);
         let details = app.details.as_ref().unwrap();
-        let looked = &app.spaces.shown().looked;
+        let looked = &app.spaces.shown().looked(details.task);
         let keys = app.settings.keys();
         let status = super::Status::of(&overview, details, looked, here(), keys);
         (status.more, status.next)
@@ -722,7 +722,7 @@ fn of_a_conversation_and_of_an_agent_that_waits_only_how_long_it_is_quiet_is_sai
         let mut app = of_pull_request(overview.clone());
         screen(&mut app);
         let details = app.details.as_ref().unwrap();
-        let looked = &app.spaces.shown().looked;
+        let looked = &app.spaces.shown().looked(details.task);
         let keys = app.settings.keys();
         let status = super::Status::of(&overview, details, looked, here(), keys);
         assert_eq!(status.more, more, "{interactive} {waits_for_user}");

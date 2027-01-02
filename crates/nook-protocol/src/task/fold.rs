@@ -164,6 +164,8 @@ impl Task {
             stopped_by: None,
             not_closed: None,
             not_merged: None,
+            line_notes: Vec::new(),
+            seen_reasons: Vec::new(),
             project_is_stopped: false,
         }
     }
@@ -243,6 +245,10 @@ impl Task {
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(recorded.seq, found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
+            Event::LineNoted(noted) => self.note_line(recorded.seq, noted),
+            Event::LineNoteSettled(change) => self.settle_note(change),
+            Event::LineNotesFollowed(followed) => self.follow_lines(followed),
+            Event::ReasonsSeen(seen) => self.seen_reasons.extend_from_slice(&seen.reasons),
             Event::TaskCreated(_)
             | Event::ProcessGroupStarted(_)
             | Event::ProcessesLeft(_)
@@ -354,6 +360,7 @@ impl Task {
         self.interactive = change.interactive().unwrap_or(self.interactive);
         if change.starts_run() {
             self.run_event = number;
+            self.seen_reasons.clear();
             self.unasked_runs = if change.is_unasked() {
                 self.unasked_runs + 1
             } else {

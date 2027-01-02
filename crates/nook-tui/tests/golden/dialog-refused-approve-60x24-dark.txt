@@ -1,5 +1,5 @@
  app  ? Help                     6 need you  4 of 4 running
- ┏╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┓
+ ┏╭─ Approve task 18? ─────────────────────────────── ✕ ─╮┓
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
  ┃│ ○ Protected file changed  docs/spec/auth.md:20       │┃
@@ -24,7 +24,7 @@
   space More   enter Open   a Approve   r Reject   i Talk…
 --- looks
 jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.sffngggggggnggggnggnggggngggngnggggggggnffffffffffffpqpffs.
+.sffngggggggnggggngggnfffffffffffffffffffffffffffffffpqpffs.
 ksfnooonoooonoooooooonoonooonooooonoooooooonnnnnnnnnnnnnnfsk
 .sfnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnfs.
 .sfneneeeeeeeeeneeeeneeeeeeenneeeeeeeeeeeeeeeeeeeennnnnnnfs.

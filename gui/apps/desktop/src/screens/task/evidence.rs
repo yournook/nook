@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    App, AppContext as _, Context, Entity, EventEmitter, Focusable as _, FontWeight, Pixels,
+    App, AppContext as _, Context, Div, Entity, EventEmitter, Focusable as _, FontWeight, Pixels,
     Render, RenderOnce, SharedString, Task, Window, div, prelude::*, px,
 };
 use nook_app_model::TaskKey;
@@ -16,7 +16,7 @@ use nook_app_model::diff::Patch;
 use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_client::history::{Part, Room, of_task};
 use nook_app_model::nook_protocol::timeline::Timeline;
-use nook_app_model::notes::{Notes, Side};
+use nook_app_model::notes::LinePlace;
 use nook_app_model::review::{Attempt, Evidence};
 use nook_words::say;
 
@@ -31,6 +31,7 @@ use crate::ui::mark::{dot, sign};
 use crate::ui::scrollbar::Tick;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, mono, strong, words};
+use crate::written::{self, Notes, Written};
 
 /// How often a log that still grows is read again.
 const GROWS: Duration = Duration::from_millis(700);
@@ -127,8 +128,7 @@ struct Log {
 /// What is being written on a line.
 struct Writing {
     attempt: Attempt,
-    path: String,
-    place: (Side, u32),
+    place: LinePlace,
     row: usize,
     field: Entity<Field>,
 }
@@ -136,22 +136,34 @@ struct Writing {
 pub enum ViewerEvent {
     /// It is on the screen now, as it is in this attempt.
     Shown(Shown, Attempt),
-    /// The person goes on to this reason.
+    /// The person goes on to this thing.
     Next(usize),
+    /// They go to the line of a reason, which this evidence of the same thing shows.
+    Line(usize),
 }
 
-/// What the evidence is for, if it is not said above it.
+/// What the evidence is for.
 #[derive(Clone, Debug)]
 pub struct About {
-    pub title: String,
-    pub says: Option<String>,
+    pub whys: Vec<Why>,
+    /// Which file, gate, or branch it is.
+    pub name: Option<String>,
     pub is_bad: bool,
 }
 
-/// The reason to look at after this one.
+#[derive(Clone, Debug)]
+pub struct Why {
+    pub title: String,
+    pub says: Option<String>,
+    /// Only if the reasons are about more than one.
+    pub line: Option<u32>,
+    pub evidence: usize,
+}
+
+/// What to look at after this.
 #[derive(Clone, Debug)]
 pub struct Next {
-    pub reason: usize,
+    pub thing: usize,
     pub title: String,
     pub about: Option<String>,
 }
@@ -204,7 +216,7 @@ impl Viewer {
             is_split: false,
             takes_notes: false,
             writing: None,
-            notes: Notes::default(),
+            notes: Notes::new(),
             about: None,
             next: None,
             asked: 0,
@@ -408,12 +420,14 @@ impl Viewer {
         attempt.filter(|_| self.takes_notes && is_whole)
     }
 
-    /// Another window of the task can have written or sent some.
+    fn notes_now(&self, cx: &App) -> Notes {
+        let of = self.notes_of();
+        of.map_or_else(Notes::new, |of| Nook::read(cx).notes(&self.task, of))
+    }
+
+    /// Another window of the task can have written or sent some, and so can another device.
     pub fn follow_notes(&mut self, cx: &mut Context<Self>) {
-        let notes = self
-            .notes_of()
-            .and_then(|of| Nook::read(cx).notes(&self.task, of));
-        if notes.map_or(!self.notes.is_empty(), |notes| *notes != self.notes) {
+        if self.notes_now(cx) != self.notes {
             self.draw_patch(false, cx);
         }
     }
@@ -484,10 +498,8 @@ impl Viewer {
             _ => None,
         };
         let mut diff = Diff::new(Arc::clone(patch), self.is_split, place);
-        let of = self.notes_of();
-        let notes = of.and_then(|of| Nook::read(cx).notes(&self.task, of));
-        let notes = notes.cloned().unwrap_or_default();
-        if of.is_some() {
+        let notes = self.notes_now(cx);
+        if self.notes_of().is_some() {
             diff.takes_notes = true;
             let places = Diff::new(Arc::clone(patch), self.is_split, None);
             let writing = self.writing.as_ref().map(|it| (it.row, it.field.clone()));
@@ -496,10 +508,8 @@ impl Viewer {
             diff.below = Box::new(move |row| {
                 let writes = writing.as_ref().filter(|(at, _)| *at == row);
                 let field = writes.map(|(_, field)| field.clone());
-                let (file, place) = places.place(row)?;
-                let text = notes
-                    .on(file, place)
-                    .map(|text| SharedString::from(text.to_owned()));
+                let text = written::on(&notes, &places.place(row)?);
+                let text = text.map(|text| SharedString::from(text.to_owned()));
                 if field.is_none() && text.is_none() {
                     return None;
                 }
@@ -542,18 +552,13 @@ impl Viewer {
             return;
         };
         let diff = Diff::new(Arc::clone(patch), self.is_split, None);
-        let Some((file, place)) = diff.place(row) else {
+        let Some(place) = diff.place(row) else {
             return;
         };
-        let file = file.to_owned();
-        let notes = Nook::read(cx).notes(&self.task, &attempt);
-        let text = notes
-            .and_then(|notes| notes.on(&file, place))
-            .unwrap_or_default()
-            .to_owned();
+        let text = written::on(&self.notes_now(cx), &place).map(str::to_owned);
         let field = cx.new(|cx| {
             let mut field = Field::new(|| say!("What should change here?"), cx).rows(2, 10);
-            field.set_text(text, cx);
+            field.set_text(text.unwrap_or_default(), cx);
             field
         });
         cx.subscribe_in(&field, window, |viewer, _, event, window, cx| match event {
@@ -567,7 +572,6 @@ impl Viewer {
         window.focus(&field.focus_handle(cx), cx);
         self.writing = Some(Writing {
             attempt,
-            path: file,
             place,
             row,
             field,
@@ -585,11 +589,13 @@ impl Viewer {
     /// Before something else takes the place of the note that is open.
     fn keep_note(&mut self, cx: &mut App) {
         if let Some(writing) = self.writing.take() {
-            let text = writing.field.read(cx).text().to_owned();
-            let write = |notes: &mut Notes| notes.write(&writing.path, writing.place, &text);
-            Nook::of(cx).update(cx, |nook, cx| {
-                nook.change_notes(&self.task, &writing.attempt, write, cx);
-            });
+            let note = Written {
+                task: self.task.clone(),
+                attempt: writing.attempt,
+                place: writing.place,
+                text: writing.field.read(cx).text().to_owned(),
+            };
+            Nook::of(cx).update(cx, |nook, cx| nook.write_note(note, cx));
         }
     }
 
@@ -712,6 +718,11 @@ impl Render for Viewer {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let title = self.shown.as_ref().map_or_else(String::new, Shown::title);
+        let ground = if theme.is_dark {
+            theme.card_hover
+        } else {
+            theme.card
+        };
         let view = cx.entity().downgrade();
         let sides = matches!(&self.content, Content::Patch(_)).then(|| {
             let chosen = usize::from(self.is_split);
@@ -738,37 +749,23 @@ impl Render for Viewer {
                 ..
             })
         );
-        let about = self.about.clone().map(|about| {
-            let (ground, color) = if about.is_bad {
-                (theme.removed, theme.red)
-            } else {
-                (theme.marked, theme.yellow)
-            };
-            div()
-                .flex()
-                .flex_none()
-                .gap(px(9.))
-                .mx(px(14.))
-                .mt(px(4.))
-                .mb(px(6.))
-                .px(px(12.))
-                .py(px(8.))
-                .rounded(px(8.))
-                .bg(ground)
-                .child(strong(about.title, 13., color).flex_none())
-                .children(about.says.map(|says| words(says, 13., theme.ink)))
-        });
+        let whys = self
+            .about
+            .as_ref()
+            .map(|about| Self::whys(about, &title, cx));
         let next = self.next.clone().map(|next| {
             let hovered = theme.card_hover;
-            let reason = next.reason;
+            let thing = next.thing;
             div()
-                .id("next-reason")
+                .id("next-thing")
                 .flex()
                 .flex_none()
                 .items_center()
                 .gap(px(9.))
                 .h(px(42.))
                 .px(px(16.))
+                .rounded(px(10.))
+                .bg(ground)
                 .cursor_pointer()
                 .hover(move |style| style.bg(hovered))
                 .child(words(say!("Next to look at"), 12.5, theme.muted).flex_none())
@@ -781,8 +778,21 @@ impl Render for Viewer {
                         line(about, 12.5, theme.muted)
                     }
                 }))
+                .child(div().flex_1())
                 .child(words("›", 13., theme.ink).flex_none())
-                .on_click(cx.listener(move |_, _, _, cx| cx.emit(ViewerEvent::Next(reason))))
+                .on_click(cx.listener(move |_, _, _, cx| cx.emit(ViewerEvent::Next(thing))))
+        });
+        let changed = match (&self.shown, &self.content) {
+            (Some(Shown::File { .. }), Content::Patch(patch)) => patch.files.first(),
+            _ => None,
+        };
+        let changed = changed.map(|file| {
+            div()
+                .flex()
+                .flex_none()
+                .gap(px(6.))
+                .child(mono(format!("+{}", file.added), 11.5, theme.green))
+                .child(mono(format!("−{}", file.removed), 11.5, theme.red))
         });
         let failure = self.marked.filter(|_| is_log).map(|at| {
             button("failure", say!("First failure"))
@@ -839,18 +849,15 @@ impl Render for Viewer {
             }
             _ => self.lines.clone().into_any_element(),
         };
-        div()
+        let card = div()
             .flex()
             .flex_col()
-            .size_full()
+            .flex_1()
             .min_h_0()
             .rounded(px(10.))
             .overflow_hidden()
-            .bg(if theme.is_dark {
-                theme.card_hover
-            } else {
-                theme.card
-            })
+            .bg(ground)
+            .children(whys)
             .child(
                 div()
                     .flex()
@@ -860,18 +867,73 @@ impl Render for Viewer {
                     .h(px(36.))
                     .px(px(16.))
                     .children(has_failed.then(|| sign(Mark::Bad, theme.red, px(11.))))
-                    .child(
-                        line(title, 11.5, theme.body)
-                            .font(fonts::mono(FontWeight::MEDIUM))
-                            .flex_1(),
-                    )
+                    .child(line(title, 11.5, theme.body).font(fonts::mono(FontWeight::MEDIUM)))
+                    .children(changed)
+                    .child(div().flex_1())
                     .children(sides)
                     .children(failure)
                     .children(count.map(|count| mono(count, 11., theme.muted).flex_none())),
             )
-            .children(about)
-            .child(div().flex_1().min_h_0().child(content))
+            .child(div().flex_1().min_h_0().child(content));
+        div()
+            .flex()
+            .flex_col()
+            .size_full()
+            .min_h_0()
+            .gap(px(14.))
+            .child(card)
             .children(next)
+    }
+}
+
+impl Viewer {
+    /// The head of the card: every reason to look at what is below.
+    fn whys(about: &About, title: &str, cx: &mut Context<Self>) -> Div {
+        let theme = cx.theme().clone();
+        let color = if about.is_bad {
+            theme.red
+        } else {
+            theme.yellow
+        };
+        let whys = about.whys.iter().enumerate().map(|(at, why)| {
+            let to_line = why.line.map(|number| {
+                let evidence = why.evidence;
+                div()
+                    .id(("line-of-reason", at))
+                    .role(gpui::Role::Button)
+                    .flex_none()
+                    .cursor_pointer()
+                    .child(mono(say!("line {number}", number), 12., theme.blue))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        cx.emit(ViewerEvent::Line(evidence));
+                    }))
+            });
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    div()
+                        .flex()
+                        .items_baseline()
+                        .gap(px(10.))
+                        .child(strong(why.title.clone(), 15., color).truncate())
+                        .children(to_line),
+                )
+                .children(
+                    { why.says.clone() }.map(|says| words(says, 13.5, theme.ink).line_clamp(3)),
+                )
+        });
+        // Otherwise the line above the evidence has it.
+        let name = about.name.as_ref().filter(|name| !title.contains(*name));
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(6.))
+            .px(px(16.))
+            .pt(px(12.))
+            .children(whys.collect::<Vec<_>>())
+            .children(name.map(|name| mono(name.clone(), 12.5, theme.body).truncate()))
     }
 }
 

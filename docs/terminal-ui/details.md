@@ -1,5 +1,7 @@
 # The details of a task
 
+A task that waits for you opens with [its review](review.md), and `w` shows all details. This page is about those.
+
 The details open over the board. The list has everything you can look at, and the text beside or below it shows the chosen item. The most important item is chosen first: if the task needs you, the first reason [to look at](#why-a-task-needs-you), and otherwise the pull request or the log that is being written.
 
 | Key | What it does |
@@ -12,7 +14,11 @@ The details open over the board. The list has everything you can look at, and th
 | `ctrl+d`, `ctrl+u` | Scrolls the text by half of its height, even from the list |
 | `/`, `ctrl+f` | Finds something in the text, even from the list |
 | `n`, `N` after `/` | Goes to the next or the previous line that has it, until `esc` ends the search |
+| `n`, `N` in the text | If [several reasons](#why-a-task-needs-you) are about lines of this file, goes to the line of the next or the previous one |
 | `n` | Starts a new task |
+| `L` | Chooses a line of the changes for [a note](review.md#notes-on-lines) |
+| `x` | Settles the chosen note on a line, or opens it again |
+| `w` | Shows [the review](review.md) of a task that waits for you, and back |
 | `i` | [Talks with the agent](talking.md): continues the conversation, or starts one about a task that has stopped |
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the task](actions.md) |
 | `o` | Chooses [what was asked](#what-was-asked) in every run, with what nook added |
@@ -38,7 +44,7 @@ Drag over the text or over the reason above it to [copy it](copying.md).
 
 ## Why a task needs you
 
-If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
+If a task needs you, `Look at` lists [what there is to look at](../task-model.md#what-there-is-to-look-at), with all reasons for it, and [`Then`](actions.md#what-helps-first) in the rows below says what helps. Both are the same as in [`nook status <task-id>`](../status-json/needs-you.md).
 
 ```text
 │ Look at  ━━────────  1 of 5                │ │  A login needs an email address and a password. │
@@ -49,9 +55,9 @@ If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-h
 ╰────────────────────────────────────────────╯ ╰─ Next ● Protected file changed  tests/legacy_l… ╯
 ```
 
-- **What you have seen.** The bar has one part for each reason, thick for one that you have looked at and thin for one that you haven't. If there are too many for the room, only the numbers are there. In the list, `●` marks a reason that you haven't looked at and `○` one that you have. A reason counts as looked at once the text has shown it.
+- **What you have seen.** The bar has one part for each thing, thick for one that you have looked at and thin for one that you haven't. If there are too many for the room, only the numbers are there. In the list, `●` marks one that you haven't looked at and `○` one that you have. It counts as looked at once the text has shown it.
 - **The next one** is in the lower line of the text. While the text has the keys, `enter` goes there, and so does a click on it. Once you have seen all of them, the line says `All looked at`, and what you can do then if there is room for it.
-- **For how long.** nook remembers what you have seen until you leave `nook`. After a new commit, a recheck, a retry, or a conversation, you have to look again. The same applies if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
+- **For how long.** The daemon [keeps what you have seen](../task-model.md#what-was-seen), also for your other devices. After a recheck, a retry, or a conversation, you have to look again. The same applies if something else was recorded about the reason, a check on GitHub failed again, or somebody asked for changes in another review.
 - **What the text shows:** the log of the gate that failed, the change that a signal is about, the message of the agent, or the state of the pull request. If nook can't show something here, such as a file or a worktree, it names the path, and the machine if the task is on another one. To open the page of a check on GitHub in the browser, click it in the list or press `enter` there.
 - **A long reason** is cut off above a log or a pull request. `The whole reason` below it in the list has all of it.
 - **While the details are open,** the list follows the task, and what helps also follows the tasks that this one needs. If the reason that you have chosen goes away, the next one is chosen. If you have to correct the settings of nook first, nook checks every few seconds whether you did.

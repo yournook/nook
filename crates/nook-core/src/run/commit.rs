@@ -34,6 +34,7 @@ use crate::system::error::describe;
 use crate::system::private;
 
 pub(crate) mod event;
+mod line_notes;
 mod messages;
 mod unsolved;
 
@@ -181,7 +182,9 @@ async fn commit_and_record(
     if let Some((files, others)) = files {
         files.record(store, others)?;
     }
-    store.record_result(task.id, taken, (&recorded, found), &summary)?;
+    let now = store.task(task.id)?;
+    let lines = line_notes::follow(&now, git, (&summary, &recorded.commit)).await;
+    store.record_result(task.id, taken, (&recorded, found), &summary, lines)?;
     Ok((recorded, summary))
 }
 
@@ -194,16 +197,18 @@ pub(crate) async fn compare_with(
     (built_on, commit): (BuiltOn, &str),
     diff: &Path,
 ) -> Result<DiffSummary, Error> {
-    let (git, start) = (git.clone(), built_on.start.clone());
-    let (commit, diff) = (commit.to_owned(), diff.to_path_buf());
+    let (of, start) = (git.clone(), built_on.start.clone());
+    let (now, diff) = (commit.to_owned(), diff.to_path_buf());
     let compared = spawn_blocking(move || {
-        let summary = diff_summary(&git, start, &commit)?;
-        write_diff(&git, &summary.base_commit, &commit, &diff)?;
+        let summary = diff_summary(&of, start, &now)?;
+        write_diff(&of, &summary.base_commit, &now, &diff)?;
         Ok::<_, Error>(summary)
     });
     let summary = compared.await.expect("comparing does not panic")?;
-    let unsolved = store.task(id)?.update_conflict.map(|it| *it);
-    store.record_start_found_later(id, (built_on, unsolved), summary.clone())?;
+    let now = store.task(id)?;
+    let lines = line_notes::follow(&now, git, (&summary, commit)).await;
+    let unsolved = now.update_conflict.map(|it| *it);
+    store.record_start_found_later(id, (built_on, unsolved), summary.clone(), lines)?;
     Ok(summary)
 }
 

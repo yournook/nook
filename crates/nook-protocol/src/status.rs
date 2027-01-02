@@ -20,6 +20,7 @@ use crate::event::{
 use crate::fix::Fault;
 use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
+use crate::line_note::LineNote;
 use crate::next_start::StartReport;
 use crate::note::LastMessage;
 use crate::pattern::PathPattern;
@@ -161,6 +162,9 @@ pub struct TaskDetails {
     /// The changes of all runs against the base, once the agent has ended. A retry starts without
     /// it.
     pub diff: Option<DiffSummary>,
+    /// As in [`Task::line_notes`]. A client that follows the project has newer ones in the task.
+    #[serde(default)]
+    pub line_notes: Vec<LineNote>,
     /// It stays when the task runs again.
     pub pull_request: Option<PullRequest>,
     pub pull_request_status: Option<PullRequestStatus>,

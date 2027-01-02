@@ -3,7 +3,7 @@
 ╭─ What you can do here ───────────────────────────────────────────────────╮12m
 │ Task 18                             Go                                   │50m
 │  enter     Open                      i         Open a conversation       │ 1h
-│  a         Approve all 5 reasons     tab       Next that needs you       │ 2h
+│  a         Approve all 5             tab       Next that needs you       │ 2h
 │  r         Reject                    shift+tab The one before            │25m
 │  c         Run the gates again       n         New task                  │ 1h
 │  D         Drop                      / ctrl+f  Find a task               │

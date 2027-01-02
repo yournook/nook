@@ -11,14 +11,14 @@ use nook_app_model::card::{Card, Now, TimeZone};
 use nook_app_model::nook_client::text::quiet;
 use nook_app_model::nook_protocol::stop::Stop;
 use nook_app_model::nook_protocol::task::Task as TaskOfNook;
-use nook_app_model::notes::Notes;
-use nook_app_model::review::{Attempt, Reason, Review, Seen};
+use nook_app_model::review::Attempt;
 use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
 use nook_words::say;
 
 use crate::home::own_files;
 use crate::screens::project::stopped;
+use crate::written::{Unsaid, Written};
 
 #[derive(Debug, Clone)]
 pub enum NookEvent {
@@ -33,9 +33,7 @@ pub enum NookEvent {
 pub struct Nook {
     machine: Arc<Machine>,
     snapshot: Arc<Snapshot>,
-    seen: Seen,
-    /// Those on lines, for the attempt that they are about.
-    notes: HashMap<(TaskKey, Attempt), Notes>,
+    pub(crate) unsaid: Unsaid,
     drafts: HashMap<TaskKey, Draft>,
     /// With the event that each was in when the person decided. The answer to a decision can come
     /// before the news about it, and until then the task still looks as if it needed them.
@@ -68,19 +66,17 @@ struct Draft {
 #[derive(Debug, Clone)]
 pub struct Rejection {
     pub task: TaskKey,
-    pub attempt: Attempt,
-    pub notes: Notes,
+    /// The notes that the daemon does not have yet. It adds all notes by itself.
+    pub notes: Vec<Written>,
     pub text: String,
+    /// The daemon has notes that go along.
+    pub has_others: bool,
 }
 
 impl Rejection {
-    /// The notes on lines, and what was written below them.
     #[must_use]
-    pub fn reason(&self) -> String {
-        let notes = self.notes.reason();
-        let parts = [notes.as_str(), self.text.trim()];
-        let parts = parts.into_iter().filter(|part| !part.is_empty());
-        parts.collect::<Vec<_>>().join("\n")
+    pub fn is_empty(&self) -> bool {
+        self.notes.is_empty() && !self.has_others && self.text.trim().is_empty()
     }
 }
 
@@ -120,8 +116,7 @@ impl Nook {
             Self {
                 snapshot: machine.snapshot(),
                 machine: Arc::new(machine),
-                seen: Seen::read(&files.join("seen.json")),
-                notes: HashMap::new(),
+                unsaid: Unsaid::default(),
                 drafts: HashMap::new(),
                 done: HashMap::new(),
                 rejected: HashSet::new(),
@@ -152,7 +147,7 @@ impl Nook {
             { now.task(key) }.is_some_and(|task| task.state.is_done() || task.state.is_closed())
         };
         self.drafts.retain(|key, _| !is_over(key));
-        self.notes.retain(|(key, _), _| !is_over(key));
+        self.unsaid.notes.retain(|note| !is_over(&note.task));
         self.now = SystemTime::now();
         if !waiting.is_empty() {
             cx.emit(NookEvent::Waiting(waiting));
@@ -274,48 +269,6 @@ impl Nook {
         cx.notify();
     }
 
-    #[must_use]
-    pub fn has_seen(&self, task: &TaskKey, review: &Review, reason: &Reason) -> bool {
-        self.seen.has(task, review, reason)
-    }
-
-    #[must_use]
-    pub fn left_to_see(&self, task: &TaskKey, review: &Review) -> usize {
-        self.seen.left(task, review)
-    }
-
-    /// As soon as the evidence of the reason is on the screen.
-    pub fn note_seen(
-        &mut self,
-        task: &TaskKey,
-        review: &Review,
-        reason: &Reason,
-        cx: &mut Context<Self>,
-    ) {
-        if self.seen.note(task, review, reason) {
-            // If it cannot be kept, the person looks once more after the next start.
-            let _ = self.seen.write(&self.files.join("seen.json"));
-            cx.notify();
-        }
-    }
-
-    #[must_use]
-    pub fn notes(&self, task: &TaskKey, attempt: &Attempt) -> Option<&Notes> {
-        self.notes.get(&(task.clone(), attempt.clone()))
-    }
-
-    pub fn change_notes(
-        &mut self,
-        task: &TaskKey,
-        attempt: &Attempt,
-        change: impl FnOnce(&mut Notes),
-        cx: &mut Context<Self>,
-    ) {
-        let of = (task.clone(), attempt.clone());
-        change(self.notes.entry(of).or_default());
-        cx.notify();
-    }
-
     /// What should change about the task, as far as it is written.
     #[must_use]
     pub fn draft(&self, task: &TaskKey) -> &str {
@@ -326,17 +279,15 @@ impl Nook {
     #[must_use]
     pub fn has_written(&self, task: &TaskKey) -> bool {
         let runs = self.snapshot.task(task).map(|task| task.runs);
-        let mut notes = self.notes.iter();
+        let mut notes = self.unsaid.notes.iter();
         !self.draft(task).trim().is_empty()
-            || notes.any(|((of, attempt), notes)| {
-                of == task && Some(attempt.run) == runs && !notes.is_empty()
-            })
+            || notes.any(|note| note.task == *task && Some(note.attempt.run) == runs)
     }
 
     /// The same about any task that is still there. This is the first of them.
     #[must_use]
     pub fn unsent(&self) -> Option<&TaskKey> {
-        let with_notes = self.notes.keys().map(|(task, _)| task);
+        let with_notes = self.unsaid.notes.iter().map(|note| &note.task);
         let tasks = self.drafts.keys().chain(with_notes);
         let can_be_sent = |task: &&TaskKey| self.snapshot.task(task).is_some();
         let tasks = tasks.filter(can_be_sent);
@@ -394,9 +345,8 @@ impl Nook {
     pub fn end_rejection(&mut self, sent: &Rejection, is_done: bool, cx: &mut Context<Self>) {
         self.rejected.remove(&sent.task);
         if is_done {
-            let of = (sent.task.clone(), sent.attempt.clone());
-            if self.notes.get(&of) == Some(&sent.notes) {
-                self.notes.remove(&of);
+            for note in &sent.notes {
+                self.forget_note(note);
             }
             if self.draft(&sent.task) == sent.text {
                 self.drafts.remove(&sent.task);

@@ -320,7 +320,7 @@ struct TaskButtons: View {
 
     private func nextButton(_ next: UInt32) -> some View {
         let isOnlyOne = !large.contains { $0.step.weight == .standsOut }
-        let left = view.reasons.count { !$0.isSeen }
+        let left = view.things.count { !$0.isSeen }
         return Button { onNext?(next) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(say("Next to look at"))
@@ -328,7 +328,7 @@ struct TaskButtons: View {
             }
         }
         .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal, isInRow: true))
-        .accessibilityHint(view.reasons[Int(next)].title)
+        .accessibilityHint(view.things[Int(next)].title)
     }
 
     private func button(_ choice: Choice) -> some View {

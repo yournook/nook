@@ -28,6 +28,7 @@ pub(crate) mod drop;
 pub(crate) mod fix;
 pub(crate) mod issue;
 mod keys;
+pub(crate) mod line_note;
 pub(crate) mod merge;
 pub(crate) mod merge_hold;
 pub(crate) mod new_task;
@@ -37,6 +38,7 @@ pub(crate) mod said;
 
 use fix::ForFix;
 use issue::ForIssue;
+use line_note::ForLineNote;
 use merge::ForMerge;
 use merge_hold::ForRelease;
 use pull_request::ForPullRequest;
@@ -46,13 +48,14 @@ pub(crate) enum Purpose {
     New,
     Act(Action, TaskId),
     Issue(TaskId),
+    NoteLine(TaskId),
 }
 
 impl Purpose {
     pub(crate) fn task(self) -> Option<TaskId> {
         match self {
             Self::New => None,
-            Self::Act(_, task) | Self::Issue(task) => Some(task),
+            Self::Act(_, task) | Self::Issue(task) | Self::NoteLine(task) => Some(task),
         }
     }
 
@@ -114,6 +117,7 @@ pub(crate) struct Form {
     pub(crate) resume: ForResume,
     pub(crate) expects: Option<Expected>,
     pub(crate) issue: ForIssue,
+    pub(crate) line_note: Option<ForLineNote>,
     pub(crate) schedule: Schedule,
     pub(crate) way: Way,
     pub(crate) picker: Picker,
@@ -175,6 +179,7 @@ impl Form {
             resume: ForResume::default(),
             expects: None,
             issue: ForIssue::default(),
+            line_note: None,
             schedule: Schedule::default(),
             way: Way::Write,
             picker: Picker::new(),
@@ -244,7 +249,8 @@ impl Form {
             Purpose::Act(
                 Action::Approve | Action::Reject | Action::Prompt | Action::Close | Action::Drop,
                 _,
-            ) => &[Row::Text],
+            )
+            | Purpose::NoteLine(_) => &[Row::Text],
             Purpose::Act(Action::Resume, _) if self.resume.has_field() => &[Row::Text],
             Purpose::Act(Action::PullRequest, _) if self.opens_one() => &[Row::Text, Row::Draft],
             Purpose::Act(Action::Recheck, _) if self.more_time => &[Row::Text],
@@ -274,7 +280,7 @@ impl Form {
             Purpose::Act(Action::Merge, _) => &self.merge.plan,
             Purpose::Act(Action::Fix, _) => &self.fix.plan,
             Purpose::Issue(_) => &self.issue.draft,
-            Purpose::New | Purpose::Act(..) => return None,
+            Purpose::New | Purpose::Act(..) | Purpose::NoteLine(_) => return None,
         })
     }
 
@@ -285,7 +291,7 @@ impl Form {
             Purpose::Act(Action::Merge, _) => &mut self.merge.plan,
             Purpose::Act(Action::Fix, _) => &mut self.fix.plan,
             Purpose::Issue(_) => &mut self.issue.draft,
-            Purpose::New | Purpose::Act(..) => return None,
+            Purpose::New | Purpose::Act(..) | Purpose::NoteLine(_) => return None,
         })
     }
 
@@ -320,7 +326,10 @@ impl Form {
     pub(crate) fn was_drawn(&mut self) {
         if let Some(refusal) = &mut self.ran_again {
             refusal.was_drawn = true;
-            self.run = Some(refusal.last);
+            // The line of a note can be another one in the next run.
+            if !matches!(self.purpose, Purpose::NoteLine(_)) {
+                self.run = Some(refusal.last);
+            }
         }
     }
 

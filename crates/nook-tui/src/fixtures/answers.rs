@@ -146,8 +146,10 @@ pub(crate) enum Asked {
     Other,
 }
 
+/// Without the notice of what the person looked at, which goes out by itself.
 pub(crate) fn all(asks: &[Ask]) -> Vec<(u64, Asked)> {
-    asks.iter().map(|ask| asked(ask.clone())).collect()
+    let asks = asks.iter().filter(|ask| !matches!(ask.then, Then::Looked));
+    asks.map(of).collect()
 }
 
 pub(crate) fn of(ask: &Ask) -> (u64, Asked) {

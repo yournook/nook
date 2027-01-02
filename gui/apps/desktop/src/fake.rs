@@ -14,6 +14,7 @@ use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
 use nook_app_model::nook_protocol::decision::event::Verdict;
 use nook_app_model::nook_protocol::lead::LeadOf;
+use nook_app_model::nook_protocol::line_note::{LineNote, LinePlace};
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::features;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
@@ -27,6 +28,7 @@ use nook_app_model::nook_protocol::pull_request::event::samples::{
 use nook_app_model::nook_protocol::pull_request::{
     MergeMethod, MergeQueue, Mergeability, PullRequestStatus, Rules,
 };
+use nook_app_model::nook_protocol::reason::ReasonId;
 use nook_app_model::nook_protocol::requests::{AskedBy, AskedPart};
 use nook_app_model::nook_protocol::scheduler::Work;
 use nook_app_model::nook_protocol::status::TaskDetails;
@@ -85,6 +87,9 @@ pub struct State {
     /// Whatever was asked about a task, such as `details 1`.
     pub asked: Vec<String>,
     news: u64,
+    pub notes: HashMap<(ProjectName, TaskId), Vec<LineNote>>,
+    /// Of one run each.
+    seen: HashMap<(ProjectName, TaskId, u32), Vec<ReasonId>>,
     pub decided: HashMap<(ProjectName, TaskId), TaskState>,
     followers: Vec<(ProjectName, UnixStream)>,
     /// Those who follow which projects and groups there are.
@@ -205,6 +210,8 @@ impl Fake {
             starts: 0,
             asked: Vec::new(),
             news: 0,
+            notes: HashMap::new(),
+            seen: HashMap::new(),
             decided: HashMap::new(),
             followers: Vec::new(),
             watchers: Vec::new(),
@@ -294,6 +301,10 @@ impl Fake {
             let decided = state.decided.get(&(project.clone(), id)).copied();
             let now = decided.unwrap_or(state.phase);
             let (mut task, _) = task_of(id, &state, now);
+            let notes = state.notes.get(&(project.clone(), id));
+            task.line_notes = notes.cloned().unwrap_or_default();
+            let seen = state.seen.get(&(project.clone(), id, state.run));
+            task.seen_reasons = seen.cloned().unwrap_or_default();
             task.prompt = Some(state.titles[usize::from(id.get() == 2)].to_owned());
             task
         }));
@@ -330,6 +341,26 @@ impl Fake {
             return Response::error(ErrorCode::RequestFailed, "the disk is full");
         }
         answer(&state)
+    }
+
+    fn note_line(&self, of: (ProjectName, TaskId), place: LinePlace, text: String) {
+        self.change(|state| {
+            let note = LineNote {
+                number: state.news,
+                place,
+                code: state.added.to_owned(),
+                commit: "c0de".to_owned(),
+                run: state.run,
+                text,
+                is_settled: false,
+                is_gone: false,
+            };
+            let notes = state.notes.entry(of).or_default();
+            notes.retain(|it| it.place != note.place);
+            if !note.text.is_empty() {
+                notes.push(note);
+            }
+        });
     }
 
     fn answer(&self, request: Request) -> Option<Response> {
@@ -418,6 +449,52 @@ impl Fake {
             Request::Run(_) => self.about_task("run", |state| {
                 Response::Task(task_of(TaskId::new(7).unwrap(), state, state.phase).1.task)
             }),
+            Request::NoteLine {
+                project,
+                task,
+                place,
+                text,
+                ..
+            } => {
+                let answer = self.about_task("note", |state| {
+                    Response::Task(task_of(task, state, state.phase).1.task)
+                });
+                if matches!(answer, Response::Task(_)) {
+                    self.note_line((project, task), place, text);
+                }
+                answer
+            }
+            Request::SettleNote {
+                project,
+                task,
+                number,
+                settled,
+            } => {
+                let answer = self.about_task("settle", |state| {
+                    Response::Task(task_of(task, state, state.phase).1.task)
+                });
+                self.change(|state| {
+                    let notes = state.notes.entry((project, task)).or_default();
+                    for note in notes.iter_mut().filter(|it| it.number == number) {
+                        note.is_settled = settled;
+                    }
+                });
+                answer
+            }
+            // No test waits for it, or counts it.
+            Request::SeeReasons {
+                project,
+                task,
+                run,
+                reasons,
+            } => {
+                self.change(|state| {
+                    let of = (project, task, run.unwrap_or(state.run));
+                    state.seen.entry(of).or_default().extend(reasons);
+                });
+                let state = self.state();
+                Response::Task(task_of(task, &state, state.phase).1.task)
+            }
             Request::PlanMerge { .. } => {
                 let samples = features().into_iter().flat_map(|(_, it)| it.responses);
                 { samples }.find(|it| matches!(it, Response::MergePlan(_)))?

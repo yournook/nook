@@ -11,14 +11,14 @@
           │ Groups of projects     │             gets them all.                                              │eature… │
           │ The line of a task     │ d           Shows the changes, or goes back.                            │        │
           │ Gates                  │ a           Marks it as decided, for yourself.                          │·PR ────╯
-          │ Approve, reject, drop  │ f           Ends the conversation. Then the gates run, and if they      │
-          │ Talking to the agent   │             pass, a PR opens. If you said nothing and nothing changed,  │
-          │ Talking to the lead    │             all is as before.                                           │
-          │ GitHub                 │ q           Only leaves. The agent goes on.                             │
-          │ Issues                 │                                                                         │
-          │ Agents                 │ ⠹ Working   The agent is busy.                                          │
-          │ Keys                   │ ? Undecided The agent is quiet: your turn.                              │
-          │                        │ ✓ Decided   You pressed a.                                              │
+          │ The review             │ f           Ends the conversation. Then the gates run, and if they      │
+          │ Approve, reject, drop  │             pass, a PR opens. If you said nothing and nothing changed,  │
+          │ Talking to the agent   │             all is as before.                                           │
+          │ Talking to the lead    │ q           Only leaves. The agent goes on.                             │
+          │ GitHub                 │                                                                         │
+          │ Issues                 │ ⠹ Working   The agent is busy.                                          │
+          │ Agents                 │ ? Undecided The agent is quiet: your turn.                              │
+          │ Keys                   │ ✓ Decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -47,8 +47,8 @@ kyyAqqAyffyykkyyooyyyrr................r.r.................r.Eyzzzyzzzzyzzzzzzzz
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc........r.
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwchhh.rrrrr.
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
-..........cygggggggyggygggygggggyywswwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
+..........cygggggggyggygggygggggyywswwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswDwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........
 ..........cwwwwwwwwwwwwwwwwwwwwwwwwswuwuuuuuuuwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwc..........

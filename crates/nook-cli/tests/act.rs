@@ -227,5 +227,5 @@ fn a_task_that_changed_since_the_dialog_was_opened_is_refused_and_the_dialog_say
 fn open_first(terminal: &Terminal) {
     terminal.wait_for_text(LONG, "? 1 ");
     terminal.send(b"\r");
-    terminal.wait_for_text(LONG, "Undecided");
+    terminal.wait_for_text(LONG, "Look at  1 of 1");
 }

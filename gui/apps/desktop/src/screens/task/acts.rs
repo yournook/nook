@@ -3,7 +3,8 @@
 
 use gpui::{Context, Div, IntoElement, div, prelude::*, px};
 use nook_app_model::action::{Do, Step};
-use nook_app_model::review::{Lead, Reason};
+use nook_app_model::notes::LineNote;
+use nook_app_model::review::Lead;
 use nook_words::say;
 
 use super::{TaskWindow, decide, evidence::Shown, next_task_switch};
@@ -36,15 +37,10 @@ impl TaskWindow {
             return empty;
         };
         let review = &read.review;
-        let notes = self.notes(cx).cloned().unwrap_or_default();
-        let (left, lead) = {
-            let nook = Nook::read(cx);
-            let is_seen = |reason: &Reason| nook.has_seen(&self.key, review, reason);
-            (
-                nook.left_to_see(&self.key, review),
-                review.lead(self.reason, &notes, is_seen),
-            )
+        let Some(task) = self.task(cx).cloned() else {
+            return empty;
         };
+        let (left, lead) = (review.left(&task), review.lead(self.thing, &task));
         let is_lead = |by: Option<Do>| matches!(lead, Some(Lead::Do(step)) if step.by == by);
         // What takes the task on and the rejection are buttons, and the rest are words below.
         let is_large =
@@ -58,13 +54,13 @@ impl TaskWindow {
             .filter_map(|step| self.button_of(step, is_lead(step.by), cx))
             .collect();
         match &lead {
-            Some(Lead::Next { reason }) => {
-                let reason = *reason;
-                let next = button("next", Lead::Next { reason }.name())
+            Some(next @ Lead::Next { thing }) => {
+                let thing = *thing;
+                let next = button("next", next.name())
                     .after(Some(say!("{number} left", number = left)))
                     .main(true)
                     .on_click(cx.listener(move |view, _, window, cx| {
-                        view.show_reason(reason, window, cx);
+                        view.show_thing(thing, window, cx);
                     }));
                 buttons.push(next);
             }
@@ -113,7 +109,8 @@ impl TaskWindow {
                 .flex_1()
                 .into_any_element()
         };
-        let notes = (!notes.is_empty()).then(|| Self::notes_row(&notes, cx));
+        let notes = task.open_notes();
+        let notes = (can_reject && !notes.is_empty()).then(|| Self::notes_row(&notes, cx));
         let is_old = can_reject && {
             let of = self.attempt();
             of.is_some_and(|now| Nook::read(cx).is_draft_old(&self.key, &now))
@@ -171,11 +168,11 @@ impl TaskWindow {
             return div();
         };
         let review = &read.review;
-        let nook = Nook::read(cx);
-        let left = nook.left_to_see(&self.key, review);
-        let notes = self.notes(cx).cloned().unwrap_or_default();
-        let is_seen = |reason: &Reason| nook.has_seen(&self.key, review, reason);
-        let lead = match review.lead(self.reason, &notes, is_seen) {
+        let Some(task) = self.task(cx) else {
+            return div();
+        };
+        let left = review.left(task);
+        let lead = match review.lead(self.thing, task) {
             Some(Lead::Do(step)) => step.by,
             Some(Lead::Reject { .. }) => Some(Do::Reject),
             Some(Lead::Next { .. }) | None => None,
@@ -259,27 +256,38 @@ impl TaskWindow {
         })
     }
 
-    /// The notes on lines so far, each of which leads to its line.
-    fn notes_row(notes: &nook_app_model::notes::Notes, cx: &mut Context<Self>) -> Div {
+    /// The notes that go along with a rejection, each of which leads to its line.
+    fn notes_row(notes: &[&LineNote], cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let rows = notes.iter().take(3).enumerate().map(|(at, note)| {
             let place = Shown::File {
-                path: note.path.clone(),
-                line: Some(note.line),
+                path: note.place.path.clone(),
+                line: Some(note.place.line),
             };
-            let name = nook_app_model::clean::one_line(&note.path);
+            let number = note.number;
+            let name = nook_app_model::clean::one_line(&note.place.path);
+            let color = if note.is_gone {
+                theme.muted
+            } else {
+                theme.yellow
+            };
             div()
                 .id(("note", at))
                 .flex()
+                .items_center()
                 .gap(px(10.))
-                .h(px(22.))
+                .min_h(px(24.))
                 .cursor_pointer()
-                .child(mono(format!("{name}:{}", note.line), 11.5, theme.yellow).flex_none())
-                .child(line(
-                    nook_app_model::clean::one_line(&note.text),
-                    12.5,
-                    theme.body,
-                ))
+                .child(mono(format!("{name}:{}", note.place.line), 11.5, color).flex_none())
+                .child(
+                    line(
+                        nook_app_model::clean::one_line(&note.text),
+                        12.5,
+                        theme.body,
+                    )
+                    .flex_1(),
+                )
+                .child(Self::settle_button(number, true, cx))
                 .on_click(cx.listener(move |view, _, window, cx| {
                     let place = place.clone();
                     view.viewer
@@ -300,5 +308,23 @@ impl TaskWindow {
                     theme.muted,
                 ))
             })
+    }
+
+    /// Settles the note with the `number`, or opens it again.
+    pub(super) fn settle_button(number: u64, settles: bool, cx: &mut Context<Self>) -> Button {
+        let name = if settles {
+            say!("Settled", as "a button at a note on a line")
+        } else {
+            say!("Open again", as "a button at a note on a line")
+        };
+        button(("settle", number), name)
+            .height(px(22.))
+            .quiet()
+            .on_click(cx.listener(move |view, _, _, cx| {
+                cx.stop_propagation();
+                Nook::of(cx).update(cx, |nook, cx| {
+                    nook.settle_note(&view.key, number, settles, cx);
+                });
+            }))
     }
 }

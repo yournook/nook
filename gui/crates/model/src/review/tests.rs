@@ -1,26 +1,25 @@
-use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::activity::Activity;
 use nook_protocol::cause::{Action, ActionKind, CauseKind, NeedsYou, Place};
-use nook_protocol::event::HoldBy;
+use nook_protocol::event::{HoldBy, Signal, SignalKind, Subject};
+use nook_protocol::line_note::event::samples::sample_notes;
 use nook_protocol::protocol::Response;
 use nook_protocol::protocol::samples::status::{all, sample_task};
 use nook_protocol::pull_request::merger::samples::{
     sample_hold, sample_hold_of_gate, sample_task_to_merge,
 };
+use nook_protocol::reason::event::samples::sample_reasons;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState, Tried};
 use nook_words::{Language, with_language};
 
-use super::{Evidence, Lead, Reading, Review, Seen, has_news, is_current};
+use super::{Evidence, Lead, Reading, Review, has_news, is_current};
 use crate::action::Do;
 use crate::card::{Now, TimeZone};
 use crate::diff::Patch;
-use crate::notes::{Notes, Side};
-use crate::snapshot::{MachineId, ProjectKey, TaskKey};
+use crate::notes::Side;
 
 /// A task of run 2 with a signal of every kind of subject.
 fn needs_review() -> (Task, TaskDetails) {
@@ -53,26 +52,18 @@ fn needs_review() -> (Task, TaskDetails) {
     (now, details)
 }
 
-fn key(task: &Task) -> TaskKey {
-    let project = ProjectKey {
-        machine: MachineId::this_computer(),
-        project: "app".parse().unwrap(),
-    };
-    project.task(task.id)
-}
-
 #[test]
-fn each_signal_is_a_reason_with_what_shows_it() {
+fn each_thing_is_there_once_with_what_shows_it() {
     let (task, details) = needs_review();
     assert!(is_current(&task, &details));
     let review = Review::of(&task, &details);
 
-    assert_eq!(review.reasons.len(), details.signals.len());
-    let titles = review.reasons.iter().map(|it| it.evidence[0].title());
+    let whys = review.things.iter().map(|thing| thing.whys.len());
+    assert_eq!(whys.sum::<usize>(), details.signals.len());
+    let titles = review.things.iter().map(|it| it.evidence[0].title());
     let expected = [
         "Why",
         "src/lib.rs:12",
-        "src/lib.rs",
         "Moved tests",
         "Log of test",
         "refs/heads/main",
@@ -80,28 +71,103 @@ fn each_signal_is_a_reason_with_what_shows_it() {
     ];
     assert_eq!(titles.take(expected.len()).collect::<Vec<_>>(), expected);
     assert!(matches!(
-        &review.reasons[4].evidence[0],
+        &review.things[3].evidence[0],
         Evidence::Log { step, .. } if step == "check-1"
     ));
-    assert_eq!(review.reasons[0].title, "Nothing changed");
+    assert_eq!(review.things[0].title(), "Nothing changed");
+}
+
+fn of_file(kind: SignalKind, line: Option<u32>, detail: &str) -> Signal {
+    Signal {
+        kind,
+        subject: Some(Subject::File {
+            path: "src/lib.rs".to_owned(),
+            line,
+        }),
+        detail: detail.to_owned(),
+    }
+}
+
+/// Protects `docs/task-model.md#what-there-is-to-look-at`.
+#[test]
+fn all_reasons_about_a_file_are_over_its_changes() {
+    let (mut task, mut details) = needs_review();
+    details.signals = vec![
+        of_file(
+            SignalKind::ProtectedFileChanged,
+            None,
+            "the protected file src/lib.rs changed (Ask first)",
+        ),
+        of_file(SignalKind::HighRisk, None, ""),
+        of_file(
+            SignalKind::TestWeakened,
+            Some(12),
+            "the test a at src/lib.rs:12 is ignored",
+        ),
+        of_file(
+            SignalKind::TestWeakened,
+            Some(40),
+            "the test b at src/lib.rs:40 is ignored",
+        ),
+    ];
+    let review = Review::of(&task, &details);
+    let [thing] = &review.things[..] else {
+        panic!("{:?}", review.things);
+    };
+    assert_eq!(
+        thing.title(),
+        "Protected file changed, High risk, Test weakened"
+    );
+    assert_eq!(thing.about.as_deref(), Some("src/lib.rs"));
+    let says: Vec<_> = thing.whys.iter().map(|why| why.says.as_deref()).collect();
+    let weakened = |name, line| format!("The test {name} at line {line} is ignored");
+    let (first, second) = (weakened("a", 12), weakened("b", 40));
+    assert_eq!(
+        says,
+        [Some("Ask first"), None, Some(&*first), Some(&*second)]
+    );
+
+    // It opens at the first line, and each reason leads to its own.
+    assert!(thing.has_lines() && thing.is_file());
+    let titles: Vec<_> = thing.evidence.iter().map(Evidence::title).collect();
+    assert_eq!(titles, ["src/lib.rs:12", "src/lib.rs:40"]);
+    let places: Vec<_> = thing.whys.iter().map(|why| why.evidence).collect();
+    assert_eq!(places, [0, 0, 0, 1]);
+
+    // One that is new makes it something to look at again.
+    let ids = thing.whys.iter().map(|why| why.id.clone());
+    task.seen_reasons = ids.skip(1).collect();
+    assert_eq!((review.seen(&task), review.left(&task)), (vec![false], 1));
+    task.seen_reasons.push(thing.whys[0].id.clone());
+    assert_eq!((review.seen(&task), review.left(&task)), (vec![true], 0));
 }
 
 #[test]
-fn the_button_goes_through_the_reasons_and_then_decides() {
-    let (task, details) = needs_review();
+fn one_line_is_nothing_to_go_through() {
+    let (task, mut details) = needs_review();
+    details.signals = vec![
+        of_file(SignalKind::TestWeakened, Some(12), "a"),
+        of_file(SignalKind::TestWeakened, Some(12), "b"),
+    ];
+    assert!(!Review::of(&task, &details).things[0].has_lines());
+}
+
+#[test]
+fn the_button_goes_through_the_things_and_then_decides() {
+    let (mut task, details) = needs_review();
     let review = Review::of(&task, &details);
-    let (key, mut seen, notes) = (key(&task), Seen::default(), Notes::default());
-    let count = review.reasons.len();
+    let count = review.things.len();
 
     // From the third one to the end, and then to those that were left out.
     let mut at = 2;
     for left in (0..count).rev() {
-        seen.note(&key, &review, &review.reasons[at]);
-        let lead = review.lead(Some(at), &notes, |it| seen.has(&key, &review, it));
-        match lead.unwrap() {
-            Lead::Next { reason } => {
-                assert_eq!(reason, (at + 1) % count);
-                at = reason;
+        let ids = review.things[at].whys.iter().map(|why| why.id.clone());
+        task.seen_reasons.extend(ids);
+        assert_eq!(review.left(&task), left);
+        match review.lead(Some(at), &task).unwrap() {
+            Lead::Next { thing } => {
+                assert_eq!(thing, (at + 1) % count);
+                at = thing;
             }
             Lead::Do(step) => {
                 assert_eq!((left, step.by), (0, Some(Do::Approve)));
@@ -110,45 +176,29 @@ fn the_button_goes_through_the_reasons_and_then_decides() {
             Lead::Reject { .. } => panic!("there is no note"),
         }
     }
-    assert_eq!(seen.left(&key, &review), 0);
 }
 
 #[test]
 fn a_note_on_a_line_makes_it_a_rejection() {
-    let (task, details) = needs_review();
+    let (mut task, details) = needs_review();
     let review = Review::of(&task, &details);
-    let mut notes = Notes::default();
-    notes.write("src/lib.rs", (Side::New, 12), "Why?");
-    let lead = review.lead(None, &notes, |_| false).unwrap();
+    let mut note = sample_notes().remove(0);
+    (note.run, note.is_settled) = (task.runs, false);
+    task.line_notes = vec![note];
+    let lead = review.lead(None, &task).unwrap();
     assert_eq!(lead, Lead::Reject { notes: 1 });
     assert_eq!(lead.name(), "Reject with 1 note");
-}
 
-#[test]
-fn what_was_seen_counts_for_its_run_and_commit_only() {
-    let (task, mut details) = needs_review();
-    let review = Review::of(&task, &details);
-    let (key, reason) = (key(&task), &review.reasons[0]);
-    let mut seen = Seen::default();
-    assert!(seen.note(&key, &review, reason));
-    assert!(!seen.note(&key, &review, reason));
-
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("new/seen.json");
-    assert_eq!(Seen::read(&file), Seen::default());
-    seen.write(&file).unwrap();
-    assert_eq!(Seen::read(&file), seen);
-    let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
-    let modes = (mode(file.parent().unwrap()), mode(&file));
-    assert_eq!(modes, (0o700, 0o600));
-    std::fs::write(&file, "broken").unwrap();
-    assert_eq!(Seen::read(&file), Seen::default());
-
-    details.commit = Some("another".to_owned());
-    let next = Review::of(&task, &details);
-    assert!(!seen.has(&key, &next, reason));
-    assert!(seen.note(&key, &next, reason));
-    assert!(!seen.has(&key, &review, reason));
+    // Nothing waits for a decision while the agent works.
+    let working = Task {
+        state: TaskState::Running,
+        ..task.clone()
+    };
+    let review = Review::of(&working, &details);
+    assert!(!matches!(
+        review.lead(None, &working),
+        Some(Lead::Reject { .. })
+    ));
 }
 
 #[test]
@@ -163,9 +213,10 @@ fn details_from_before_offer_nothing_that_the_daemon_would_refuse() {
     assert!(!review.has(Do::Approve));
 }
 
-/// Otherwise the details would be read again each time that the agent prints something.
+/// Otherwise the details would be read again each time that the agent prints something or the person
+/// looks at the next reason.
 #[test]
-fn what_the_agent_does_now_is_no_news() {
+fn what_the_agent_does_now_and_what_a_person_looked_at_is_no_news() {
     let before = task(TaskState::Running);
     let mut now = before.clone();
     now.activity = Some(Activity {
@@ -173,6 +224,8 @@ fn what_the_agent_does_now_is_no_news() {
         last_operation: None,
         waits_for_user: false,
     });
+    now.line_notes = sample_notes();
+    now.seen_reasons = sample_reasons().into_iter().collect();
     assert!(!has_news(&before, &now));
 }
 
@@ -208,7 +261,7 @@ fn a_cause_shows_first_what_can_be_shown() {
         Place::Diff,
     ];
     let review = Review::of(&task, &details);
-    let evidence = &review.reasons[0].evidence;
+    let evidence = &review.things[0].evidence;
     assert_eq!(evidence[0], Evidence::Changes);
     // A page that is not on GitHub is only a text.
     assert!(matches!(&evidence[1], Evidence::Text { text, .. } if text.contains("example.com")));
@@ -230,20 +283,18 @@ fn why_it_stopped_says_what_did_not_help() {
         ..task(TaskState::Failed)
     };
     details.task.needs_you.as_mut().unwrap().causes = task.causes();
-    let reasons = Review::of(&task, &details).reasons;
-    assert_eq!(
-        reasons[0].says.as_deref(),
-        Some("The agent changed nothing")
-    );
-    let says = |at: usize| reasons[at].says_now(&task, now);
-    assert_eq!(says(0).unwrap(), "The agent changed nothing, 2m ago");
-    let in_german = with_language(Language::German, || says(0).unwrap());
+    let things = Review::of(&task, &details).things;
+    let why = &things[0].whys[0];
+    assert_eq!(why.says.as_deref(), Some("The agent changed nothing"));
+    let says = || why.says_now(&task, now);
+    assert_eq!(says().unwrap(), "The agent changed nothing, 2m ago");
+    let in_german = with_language(Language::German, || says().unwrap());
     assert_eq!(in_german, "Der Agent hat nichts geändert, vor 2 Min.");
     let other = Task {
         reason: "another one".to_owned(),
         ..task.clone()
     };
-    assert_eq!(reasons[0].says_now(&other, now), reasons[0].says);
+    assert_eq!(why.says_now(&other, now), why.says);
 }
 
 /// The detail of the cause is in the English of the daemon.
@@ -253,11 +304,16 @@ fn a_merge_that_is_up_to_the_person_says_why_in_their_language() {
     let task = sample_task_to_merge([sample_hold(HoldBy::Person, None)]);
     details.task.needs_you.as_mut().unwrap().causes = task.causes();
     details.task.merge.merger = task.merger();
-    let [reason] = &Review::of(&task, &details).reasons[..] else {
+    let [thing] = &Review::of(&task, &details).things[..] else {
         panic!("{:?}", task.causes());
     };
-    assert_eq!(reason.title, "nook leaves the merge to you");
-    let says = || Review::of(&task, &details).reasons.remove(0).says.unwrap();
+    assert_eq!(thing.title(), "nook leaves the merge to you");
+    let says = || {
+        Review::of(&task, &details).things[0].whys[0]
+            .says
+            .clone()
+            .unwrap()
+    };
     assert_eq!(says(), "You merge it, because you hold it back");
     let in_german = with_language(Language::German, says);
     assert_eq!(in_german, "Du mergst ihn, denn du hältst ihn zurück");
@@ -280,7 +336,7 @@ fn the_files_that_a_reason_names_are_shown_together_and_before_the_pull_request(
         let mut causes = task.causes();
         causes[0].look_at = places;
         details.task.needs_you.as_mut().unwrap().causes = causes;
-        Review::of(&task, &details).reasons.remove(0).evidence
+        Review::of(&task, &details).things.remove(0).evidence
     };
     let on_github = || Evidence::Page {
         url: url.to_owned(),
@@ -327,29 +383,29 @@ fn what_was_asked_for_before_the_task_went_on_is_neither_shown_nor_seen() {
 }
 
 #[test]
-fn the_same_reason_stays_open_only_within_an_attempt() {
+fn the_same_thing_stays_open_only_within_an_attempt() {
     let (task, details) = needs_review();
     let first = Reading::after(None, task.clone(), details.clone());
-    assert_eq!(first.open_reason(None, None, &task), Some(0));
+    assert_eq!(first.open_thing(None, None, &task), Some(0));
 
     // One reason fewer, so the others have other places.
     let mut fewer = details.clone();
     fewer.signals.remove(0);
     let second = Reading::after(Some(&first), task.clone(), fewer);
-    assert_eq!(second.open_reason(Some(&first), Some(2), &task), Some(1));
-    assert_eq!(second.open_reason(Some(&first), Some(0), &task), None);
+    assert_eq!(second.open_thing(Some(&first), Some(2), &task), Some(1));
+    assert_eq!(second.open_thing(Some(&first), Some(0), &task), None);
     // The person closed it.
-    assert_eq!(second.open_reason(Some(&first), None, &task), None);
+    assert_eq!(second.open_thing(Some(&first), None, &task), None);
 
     // It had none while it ran.
     let mut none = details.clone();
     none.task.needs_you = None;
     let runs = Reading::after(None, task.clone(), none);
-    assert_eq!(runs.open_reason(None, None, &task), None);
-    assert_eq!(first.open_reason(Some(&runs), None, &task), Some(0));
+    assert_eq!(runs.open_thing(None, None, &task), None);
+    assert_eq!(first.open_thing(Some(&runs), None, &task), Some(0));
 
     let mut another = details;
     another.commit = Some("another".to_owned());
     let third = Reading::after(Some(&first), task.clone(), another);
-    assert_eq!(third.open_reason(Some(&first), Some(2), &task), Some(0));
+    assert_eq!(third.open_thing(Some(&first), Some(2), &task), Some(0));
 }

@@ -54,6 +54,8 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Changes { .. }, _) => "Changes",
         (Then::Lead(_), _) => "Lead",
         (Then::Sync(_), _) => "Sync",
+        (Then::Looked, _) => "Looked",
+        (Then::Settled, _) => "Settle",
         (Then::Tried, Want::Open(_)) => "Open",
         (Then::Tried, Want::Daemon(_, request)) if matches!(**request, Request::UseAccount(_)) => {
             "UseAccount"
@@ -378,6 +380,13 @@ fn a_click_on_what_to_look_at_next_or_on_what_then_is_for_what_is_drawn_there() 
     map_of("details-look-at", &sizes, state_of, |_| {
         six_reasons(Scheme::Plain)
     });
+}
+
+#[test]
+fn a_click_in_the_review_is_for_the_thing_the_line_or_the_button_that_is_drawn_there() {
+    let shown = |size| review(Scheme::Plain, size, two_notes());
+    map("review", shown);
+    map("review-line", after(shown, "L"));
 }
 
 #[test]

@@ -1,7 +1,7 @@
  app  ? Hilfe                                 6 warten auf dich  4 von 4 laufen
  ┏━ 1 von 6  Add rate limiting to the login… ━━ Aufgabe 18 · 12 Min. ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✗ Prüfung ─ ? Du ─ · PR                                          ┃
- ┃ ? Unentschieden  5 Gründe, 4 nicht angesehen                               ┃
+ ┃ ? Unentschieden  1 von 5 angesehen                                         ┃
  ┃╭─ Aufgabe ────────────────────────────────────────────────────────────────╮┃
  ┃│ Auftrag  von GitHub                                                      │┃
  ┃│   #52 Login has no rate limit                                     claude │┃
@@ -17,7 +17,7 @@
  ┃│ a minute.                                                                │┃
  ┃│                                                                          │┃
  ┃│  The answer never says whether the email address exists.                 │┃
- ┃╰─ Weiter ● Geschützte Datei geändert  tests/legacy_login.rs ─ 6-8 von 11 ─╯┃
+ ┃╰─ Weiter ● Geschützte Datei geändert  tests/legacy_login.rs ─ 5-7 von 10 ─╯┃
  ┃                                                                            ┃
  ┃  Danach  a Annehmen  r Zurückschicken   space Mehr   q Schließen           ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

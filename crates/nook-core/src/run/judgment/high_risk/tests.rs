@@ -40,4 +40,6 @@ fn each_file_of_a_high_rule_has_one_signal_with_the_reason_of_every_high_rule() 
             "the risk is high because b.yml changed (CI; deploys)",
         ]
     );
+    // The screens show only the rest beside the path.
+    assert_eq!(found[1].special().as_deref(), Some("CI; deploys"));
 }

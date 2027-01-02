@@ -487,8 +487,13 @@ impl<'a> Reader<'a> {
 
     fn file(&mut self, of: &Wanted, path: &str) -> anyhow::Result<[Piece; 2]> {
         let path = path.to_owned();
+        let name = patch::file_line(&path);
         let changed = self.text(of, &TaskText::File { path })?;
-        Ok(whole(patch::readable(&changed.bytes)))
+        let text = patch::readable(&changed.bytes);
+        // It stands above the text already.
+        let rest = text.strip_prefix(name.as_slice());
+        let rest = rest.filter(|rest| !rest.is_empty()).map(<[u8]>::to_vec);
+        Ok(whole(rest.unwrap_or(text)))
     }
 
     fn commit(&mut self, of: &Wanted, commit: &TaskCommit) -> anyhow::Result<[Piece; 2]> {

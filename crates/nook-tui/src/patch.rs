@@ -33,6 +33,11 @@ pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
     out
 }
 
+/// What [`readable`] has for the header of this file.
+pub(crate) fn file_line(path: &str) -> Vec<u8> {
+    format!("{FILE}{path}\n").into_bytes()
+}
+
 /// The `patch` is the output of `commit_patch` of `nook-core`.
 pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
     // The spaces keep a list in the message from looking like a patch.

@@ -1,19 +1,19 @@
  app  ? Help                                         6 need you  4 of 4 running
  N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
- ▌│ The columns            │ ● ○         A reason not seen yet, a seen one.  │m
-  │ The projects           │ a Approve   Accepts every reason. Its branch is │m
-  │ Groups of projects     │             then pushed, never merged.          │h
-  │ The line of a task     │ r Reject    Says what is wrong. The task stays. │h
-  │ Gates                  │ f Fix       The agent fixes what is wrong.      │m
-  │ Approve, reject, drop  │ t Resume    The agent goes on and remembers.    │h
- W│ Talking to the agent   │ T Retry     It starts over, on the same files.  │
-  │ Talking to the lead    │ c Recheck   Gates only, also on your commits.   │s
-  │ GitHub                 │ C Change    Its priority and earlier tasks.     │m
-  │ Issues                 │ E Edit, add What it or its next retry is told.  │m
-  │ Agents                 │ s Stop      Stops a run, or a planned resume.   │m
- Q│ Keys                   │ D Drop      Ends it. Keeps its branch and logs. │
-  │                        │ o           What every run was asked and told.  │m
- R│                        │ e           Shows the other output of a log.    │
+ ▌│ The columns            │ a Approve   Accepts every reason. Its branch is │m
+  │ The projects           │             then pushed, never merged.          │m
+  │ Groups of projects     │ r Reject    Says what is wrong. The task stays. │h
+  │ The line of a task     │ f Fix       The agent fixes what is wrong.      │h
+  │ Gates                  │ t Resume    The agent goes on and remembers.    │m
+  │ The review             │ T Retry     It starts over, on the same files.  │h
+ W│ Approve, reject, drop  │ c Recheck   Gates only, also on your commits.   │
+  │ Talking to the agent   │ C Change    Its priority and earlier tasks.     │s
+  │ Talking to the lead    │ E Edit, add What it or its next retry is told.  │m
+  │ GitHub                 │ s Stop      Stops a run, or a planned resume.   │m
+  │ Issues                 │ D Drop      Ends it. Keeps its branch and logs. │m
+ Q│ Agents                 │ o           What every run was asked and told.  │
+  │ Keys                   │ e           Shows the other output of a log.    │m
+ R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/actions.md                         │
@@ -25,20 +25,20 @@
 --- looks
 pqqqpryrrrrrrppppppppppppppppppppppppppppppppppppppptmtmmmmtmmmtphphhphphhhhhhhp
 .vbbpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbb..
-rxbppppppppppppppppppppppppnpwpwpppppppppppppppppppppppppppppppppppppppppppppbir
-..bppppppppppppppppppppppppnpkpkkkkkkkpppppppppppppppppppppppppppppppppppppppbf.
+rxbppppppppppppppppppppppppnpkpkkkkkkkpppppppppppppppppppppppppppppppppppppppbir
 ..bppppppppppppppppppppppppnpppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppnpupuuuuuuppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppnpcpcccpppppppppppppppppppppppppppppppppppppppppppbf.
-..breeeeeeeereeeeeeereeeerpnpcpccccccppppppppppppppppppppppppppppppppppppppppbf.
-.abppppppppppppppppppppppppnpcpcccccpppppppppppppppppppppppppppppppppppppppppb..
-..bppppppppppppppppppppppppnpcpcccccccpppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppnpcpccccccppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppnpcpcccccpppppppppppppppppppppppppppppppppppppppppbf.
+.abreeeeeeeereeeeeeereeeerpnpcpcccccccpppppppppppppppppppppppppppppppppppppppb..
 ..bppppppppppppppppppppppppnpcpccccccppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppnpcpcccccpcccpppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppnpupuuuuppppppppppppppppppppppppppppppppppppppppppbf.
-.gbppppppppppppppppppppppppnpupuuuuppppppppppppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppnpupuuuuppppppppppppppppppppppppppppppppppppppppppbf.
+.gbppppppppppppppppppppppppnpwpppppppppppppppppppppppppppppppppppppppppppppppb..
 ..bppppppppppppppppppppppppnpwpppppppppppppppppppppppppppppppppppppppppppppppbf.
-.jbppppppppppppppppppppppppnpwpppppppppppppppppppppppppppppppppppppppppppppppb..
+.jbppppppppppppppppppppppppnpppppppppppppppppppppppppppppppppppppppppppppppppb..
 ..bppppppppppppppppppppppppnpppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppnpdddddddddddddddddddddddddddddddddddddddddddddddpbf.
 ..bppppppppppppppppppppppppnpdddddddddddddddddddddddpppppppppppppppppppppppppb..

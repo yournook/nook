@@ -1,0 +1,22 @@
+{
+  "type": "see_reasons",
+  "project": "app",
+  "task": 7,
+  "reasons": [
+    "08ff6c9ccfade565",
+    "d6cc1b638b92b4c9"
+  ]
+}
+{
+  "type": "event",
+  "seq": 84,
+  "task": 7,
+  "recorded_at_ms": 1700000000084,
+  "kind": "reasons_seen",
+  "data": {
+    "reasons": [
+      "08ff6c9ccfade565",
+      "d6cc1b638b92b4c9"
+    ]
+  }
+}

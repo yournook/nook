@@ -7,12 +7,12 @@ use nook_protocol::task::{Task, TaskState};
 use nook_words::say;
 
 use super::item::{Item, ItemId, Show, Tone};
-use super::signals::Looked;
 use super::{Details, Section, section};
 use crate::by_hand::{self, note};
 use crate::card::{has_other_commits, on_its_own, reason, standing};
 use crate::keys::fill;
 use crate::motion::Mark;
+use crate::seen::Looked;
 use crate::text::sentence;
 use crate::then::Then;
 use nook_client::ui_settings::Keys;
@@ -48,12 +48,11 @@ impl Status {
                 match (total, left) {
                     // The results were not read yet.
                     (0, _) => String::new(),
-                    (_, 0) => {
-                        say!(one "{count} reason, all looked at", many "{count} reasons, all looked at", count = total)
-                    }
-                    _ => {
-                        say!(one "{count} reason, {left} not looked at", many "{count} reasons, {left} not looked at", count = total, left)
-                    }
+                    _ => say!(
+                        "{seen} of {count} looked at",
+                        seen = total - left,
+                        count = total
+                    ),
                 }
             }
             TaskState::Passed

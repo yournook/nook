@@ -11,14 +11,14 @@
           │ Groups of projects     │ on_fail     What happens if it does not pass.                           │eature… │
           │ The line of a task     │ "fail"      The task is Failed.                                         │        │
           │ Gates                  │ "review"    You judge the result. It runs after the other gates passed. │·PR ────╯
-          │ Approve, reject, drop  │ exclusive   With true, it waits while another such gate runs, in any    │
-          │ Talking to the agent   │             project.                                                    │
-          │ Talking to the lead    │ No gate     Nothing was checked: you decide.                            │
-          │ GitHub                 │                                                                         │
-          │ Issues                 │ Settings    ~/.nook/nook.toml is for every project. A project with      │
-          │ Agents                 │             gates of its own uses only those.                           │
+          │ The review             │ exclusive   With true, it waits while another such gate runs, in any    │
+          │ Approve, reject, drop  │             project.                                                    │
+          │ Talking to the agent   │ No gate     Nothing was checked: you decide.                            │
+          │ Talking to the lead    │                                                                         │
+          │ GitHub                 │ Settings    ~/.nook/nook.toml is for every project. A project with      │
+          │ Issues                 │             gates of its own uses only those.                           │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │

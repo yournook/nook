@@ -41,7 +41,7 @@ extension Shown {
     }
 }
 
-/// Writes notes on lines, which are sent with a rejection.
+/// Writes notes on lines, which go along with a rejection.
 @MainActor
 struct NoteWriter {
     let task: TaskModel
@@ -63,7 +63,7 @@ struct NoteWriter {
 
     func note(_ path: String, _ row: RowView) -> NoteView? {
         guard let (side, line) = row.place else { return nil }
-        return notes.first { $0.path == path && $0.side == side && $0.line == line }
+        return notes.first { !$0.isGone && $0.path == path && $0.side == side && $0.line == line }
     }
 }
 
@@ -348,10 +348,10 @@ private struct ChangesView: View {
     private func write(_ path: String, _ row: RowView) {
         guard let notes, let (side, line) = row.place else { return }
         let text = row.parts.map(\.text).joined()
-        let before = notes.note(path, row)?.text ?? ""
+        let before = notes.note(path, row)
         notes.open(NoteTarget(
             task: notes.task, attempt: notes.attempt, path: path, side: side, line: line,
-            code: text, before: before
+            code: text, before: before?.text ?? "", number: before?.number
         ))
     }
 }
@@ -493,6 +493,8 @@ struct NoteTarget: Identifiable {
     let line: UInt32
     let code: String
     let before: String
+    /// That of the note, if there is one.
+    let number: UInt64?
 }
 
 struct NoteSheet: View {
@@ -501,6 +503,7 @@ struct NoteSheet: View {
     let target: NoteTarget
     @State private var text = ""
     @State private var problem: String?
+    @State private var isSending = false
 
     var body: some View {
         FittedSheet(problem: problem) {
@@ -512,17 +515,22 @@ struct NoteSheet: View {
                     .lineLimit(3)
                 WritingField(prompt: say("What should change here?"), text: $text, lines: 3)
                     .focused($isWriting)
-                Text(say("The notes are sent when you reject the task."))
+                Text(say("The agent gets it with the next rejection."))
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
             }
         } buttons: {
-            if !target.before.isEmpty {
-                Button(say("Remove")) { write("") }.buttonStyle(WideButton())
+            if let number = target.number {
+                Button(say("Remove")) { send { try await write("") } }
+                    .buttonStyle(WideButton())
+                    .disabled(isSending)
+                Button(say("Settled | a button at a note on a line")) { send { try await target.task.settle(number, true) } }
+                    .buttonStyle(WideButton())
+                    .disabled(isSending)
             }
-            Button(say("Keep the note")) { write(text) }
+            Button(say("Keep the note")) { send { try await write(text) } }
                 .buttonStyle(WideButton(weight: .strong))
-                .disabled(text.allSatisfy(\.isWhitespace))
+                .disabled(isSending || text.allSatisfy(\.isWhitespace))
         }
         .interactiveDismissDisabled(text != target.before)
         .onAppear {
@@ -540,15 +548,24 @@ struct NoteSheet: View {
         }
     }
 
-    private func write(_ text: String) {
-        do {
-            try target.task.write(
-                note: text, of: target.attempt, path: target.path, side: target.side,
-                line: target.line
-            )
-            dismiss()
-        } catch {
-            problem = error.says
+    private func write(_ text: String) async throws {
+        try await target.task.write(
+            note: text, of: target.attempt, path: target.path, side: target.side, line: target.line
+        )
+    }
+
+    /// The computer keeps the note, so the sheet stays until it has it.
+    private func send(_ work: @escaping () async throws -> Void) {
+        isSending = true
+        problem = nil
+        Task {
+            do {
+                try await work()
+                dismiss()
+            } catch {
+                problem = error.says
+            }
+            isSending = false
         }
     }
 }

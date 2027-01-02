@@ -1,0 +1,103 @@
+ app  ? Help                                                                                 1 need you  0 of 4 running
+                     │
+  Pr┏━ 1 of 1  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 0
+    ┃                                                                                                              ┃──
+▌ 1 ┃ Look at  1 of 5            Protected file changed :20                                                        ┃
+▌   ┃                            Specs are approved by humans                                                      ┃
+    ┃ ▌ Protected file change…   High risk :24                                                                     ┃
+    ┃   docs/spec/auth.md        It is about logins                                                                ┃
+    ┃ ● Protected file changed   docs/spec/auth.md  +2 -2                                                          ┃
+    ┃   tests/legacy_login.rs                                                                                      ┃
+    ┃ ● High risk                @@ -18,9 +18,9 @@ ## Login                                                        ┃
+    ┃   Cargo.lock                A login needs an email address and a password.                                   ┃
+    ┃ ● Gate not passed                                                                                            ┃
+    ┃   mutation                 -After 5 failed attempts the account is locked for 15 minutes, and an email is se ┃
+    ┃ ● Result changed           nt.                                                                               ┃
+    ┃   test                    ▸+After 10 failed attempts in a minute, further attempts are refused for a minute. ┃
+    ┃                                5, as in the contract                                                         ┃
+    ┃                                                                                                              ┃
+    ┃                             The answer never says whether the email address exists.                          ┃
+    ┃                                                                                                              ┃
+    ┃                            -Example: the sixth attempt with a correct password is refused.                   ┃
+    ┃                            +Example: the eleventh attempt within a minute is refused.                        ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                            Neither what was asked nor what the agent said names this file.                   ┃
+    ┃                                                                                                              ┃
+    ┃  enter Change the note   x Settled   q Back                                                         j k Line ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+sfffsthtggggtsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuauaaaauaaauspsppspsppppppps
+.....................b..................................................................................................
+..eeDD.E.EE.E..EEE.EEEE.EEEEEEEE.EE.EEE.EEEEE.EEEEEEEE.DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.llll.ll.l.lll.DzGzDzAzDD.d..
+....D..............................................................................................................Dcc..
+qtqtD.EEEE.EE..l.ll.l............EEEEEEEEE.EEEE.EEEEEEE.iii........................................................D....
+qttuD..............................................................................................................D....
+....D.D.EEEEEEEEE.EEEE.EEEEEEE...EEEE.EEEE.iii.....................................................................D....
+....D...lllllllllllllllll..........................................................................................D....
+....D.D.jjjjjjjjj.jjjj.jjjjjjj...jjjjjjjjjjjjjjjjj..ll.ll..........................................................D....
+....D...lllllllllllllllllllll......................................................................................D....
+....D.D.jjjj.jjjj................kk.kkkkk.kkkkk.kk.kk.kkkkk........................................................D....
+....D...llllllllll.................................................................................................D....
+....D.D.jjjj.jjj.jjjjjj............................................................................................D....
+....D...llllllll.................CCCCCCyCyCCCCCCyCCCCCCCCyCCCyCCCCCCCyCCyCCCCCCyCCCyCCyCCCCCCCCyCCCyCCyCCCCCyCCyCC.D....
+....D.D.jjjjjj.jjjjjjj...........CCCyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy.D....
+....D...llll....................Ennnnnnvnnvnnnnnnvnnnnnnnnvnnvnvnnnnnnnvnnnnnnnvnnnnnnnnvnnnvnnnnnnnvnnnvnvnnnnnnn.D....
+....D............................wwwwFFwFFwFFwFFFwFFFFFFFFwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D............................CCCCCCCCCyCCCyCCCCCyCCCCCCCyCCCCyCyCCCCCCCyCCCCCCCCyCCyCCCCCCCCyyyyyyyyyyyyyyyyyy.D....
+....D............................nnnnnnnnnvnnnvnnnnnnnnvnnnnnnnvnnnnnnvnvnnnnnnvnnvnnnnnnnnvvvvvvvvvvvvvvvvvvvvvvv.D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D..............................................................................................................D....
+....D............................lllllll.llll.lll.lllll.lll.llll.lll.lllll.llll.lllll.llll.lllll...................D....
+....D..............................................................................................................D....
+....DxBrrrrrBrrrrrrBrrrBrrrrBxzGzzzzzzzzzxzGzzzzzzxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxmxmxmmmmxD....
+....DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD....
+..o.ooo.o.ooooooo....b..................................................................................................
+sthhhhhtggggtsthhhhhtggggtsthtgggggggtsthtggggggtsthtgggggtsthtgggtsssssssssssssssssssssssssssssssssssssssssssssssssssss
+
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue
+j bold
+k cyan
+l dim
+m dim on panel
+n green on added
+o hover
+p hover on #1c1c2b
+q hover on #252536
+r ink on yellow bold
+s on #1c1c2b
+t on #252536
+u on #6b635b
+v on added
+w on note
+x on panel
+y on removed
+z on surface
+A on surface bold
+B on yellow
+C red on removed
+D yellow
+E yellow bold
+F yellow on note bold
+G yellow on surface bold

@@ -333,6 +333,7 @@ fn the_details_of_a_task_are_shown_on_another_machine() {
     terminal.send(b"\r");
 
     terminal.wait_for_text(LONG, "one warning");
+    terminal.send(b"w");
     terminal.wait_for_text(LONG, "Commits  2");
     for (row, text) in [("Add two", "+two"), ("one.txt", "+one")] {
         go_down_to(&terminal, row);

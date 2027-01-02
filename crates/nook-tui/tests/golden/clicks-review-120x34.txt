@@ -1,0 +1,63 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaa.......................................................................................................bbb.aaa..aaaa
+aaaa................................................................................................................aaaa
+aaaa.cccccccccccccccccccccccccc.ddddddddddddddddddddddddeeedddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cccccccccccccccccccccccccc.dddddddddddfffddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cggggggggggggggggggggggggc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.cggggggggggggggggggggggggc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.chhhhhhhhhhhhhhhhhhhhhhhhc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cjjjjjjjjjjjjjjjjjjjjjjjjc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.ckkkkkkkkkkkkkkkkkkkkkkkkc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.aaaa
+aaaa.cccccccccccccccccccccccccc.ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.aaaa
+aaaa................................................................................................................aaaa
+aaaa..................aaaaaaaaa................lllllllllllllllllllll.mmmmmmmmmmmmmmmmm.nnnnnnnnnnnnnnnnnnnnnnnnnnn..aaaa
+aaaa................................................................................................................aaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Review)
+  wheel: 
+c click: 
+  wheel: item Some(2); text from None
+d click: pane Text
+  wheel: text from Some((8, 0))
+e click: pane Text; text from Some((4, 0))
+  wheel: 
+f click: pane Text; text from Some((8, 0))
+  wheel: 
+g click: item Some(2); text from None
+  wheel: item Some(2); text from None
+h click: item Some(3); text from None
+  wheel: item Some(2); text from None
+i click: pane Text; selects Some(Text)
+  wheel: text from Some((8, 0))
+j click: item Some(4); text from None
+  wheel: item Some(2); text from None
+k click: item Some(5); text from None
+  wheel: item Some(2); text from None
+l click: bottom Message("Starting a conversation about task 18."); asks for ["Looked", "Talk"]
+  wheel: 
+m click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+n click: form Some(Act(Reject, TaskId(18)))
+  wheel: 

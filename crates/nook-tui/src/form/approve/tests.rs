@@ -110,11 +110,11 @@ fn an_approval_from_the_list_waits_until_the_reasons_were_shown() {
     give_results(&mut app, results);
     let shown = screen(&mut app, size);
     for line in [
-        "Approve task 18 with all 4 reasons?",
+        "Approve task 18?",
         "● Protected file changed  tests/login.rs",
         "● High risk",
         "● Gate not passed         lint",
-        "● No gate                 The task has no gate",
+        "● No gate                 Nothing was checked",
         "You have not looked at 4 of 4 (●).",
         "Nothing is merged.",
     ] {
@@ -151,7 +151,7 @@ fn an_approval_from_the_board_waits_until_its_dialog_has_shown_the_reasons() {
     for line in [
         "The reasons have just been read. Look at them first.",
         "● Protected file changed  tests/login.rs",
-        "● No gate                 The task has no gate",
+        "● No gate                 Nothing was checked",
     ] {
         assert!(shown.contains(line), "{line}: {shown}");
     }
@@ -216,7 +216,7 @@ fn every_reason_can_be_reached_when_there_are_more_than_rows() {
     let one = results.details.signals[3].clone();
     results.details.signals = (0..30)
         .map(|number| nook_protocol::event::Signal {
-            detail: format!("reason {number}."),
+            detail: format!("Reason {number}."),
             ..one.clone()
         })
         .collect();
@@ -230,7 +230,7 @@ fn every_reason_can_be_reached_when_there_are_more_than_rows() {
         let shown = screen(&mut app, (80, 24));
         assert!(shown.contains("enter Approve"), "{shown}");
         assert!(shown.contains("You have not looked at 30 of 30"), "{shown}");
-        seen.extend((0..30).filter(|number| shown.contains(&format!("reason {number}."))));
+        seen.extend((0..30).filter(|number| shown.contains(&format!("Reason {number}."))));
         press(&mut app, KeyCode::Down);
     }
     assert_eq!(seen.len(), 30);

@@ -2,7 +2,7 @@
  W╭─ Einstellungen ────────────────────────────────────────────────────── ✕ ─╮
  ▌│ Diese Einstellungen gelten für die App und das Terminal.                 │.
   │ ! ~/.nook/ui.toml, Zeile 3: notify.volume: unbekannter Name, möglich     │.
-  │ sind: desktop, sound. `nook ui` zeigt 1 weitere.                         │.
+  │ sind: desktop, sound. `nook ui` zeigt 2 weitere.                         │.
   │                                                                          │.
   │  Allgemein   Mitteilungen   Kopieren   Tasten                            │.
   │                                                                          │.
@@ -19,7 +19,7 @@
   │                                                                          │
   │                                                                          │
   │  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 68 weitere ─╯
+  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 71 weitere ─╯
 
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks

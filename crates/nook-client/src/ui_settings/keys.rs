@@ -169,6 +169,10 @@ actions! {
     ClosePullRequest "close_pull_request" ["X"], TASK, say!("close the pull request");
     Drop "drop" ["D"], TASK, say!("drop the task");
     OtherOutput "other_output" ["e"], &[Details], say!("the other output of a log");
+    // The app has a button at each line, and a fixed key for its review.
+    NoteLine "note_line" ["L"], &[Details], say!("write a note on a line of a change");
+    SettleNote "settle_note" ["x"], &[Details], say!("settle your note on a line, or open it again");
+    AllDetails "all_details" ["w"], &[Details], say!("all details, or only the review");
     OtherPart "other_part" ["d"], PARTS, say!("the changes, or the terminal again");
     Decided "decided" ["a"], &[Screen::Talk], say!("mark the task as decided, or not");
     Finish "finish" ["f"], &[Screen::Talk], say!("end the conversation");
@@ -196,6 +200,9 @@ impl KeyAction {
                     | Self::IssueFromNote
                     | Self::OtherOutput
                     | Self::OtherPart
+                    | Self::NoteLine
+                    | Self::SettleNote
+                    | Self::AllDetails
                     | Self::EditProject
                     | Self::RemoveProject
             )

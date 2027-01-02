@@ -8,7 +8,7 @@ use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
 use crate::card::standing;
 use crate::details::Status;
-use crate::dialog::{Head, frame_in, pager_rows, pane_border, still_in, window};
+use crate::dialog::{Head, Title, frame_in, pager_rows, pane_border, still_in, window};
 use crate::form::Known;
 use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
@@ -45,13 +45,15 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Drawn
     };
     let (status, status_hue, next) = status(app, overview, app.now());
     let head = Head {
-        overview,
-        project: app.names(space),
-        place: ui.look.motion.symbol(mark).to_owned(),
-        run,
-        hue: match talk.phase {
-            Phase::Ended => hue,
-            _ => Hue::Mauve,
+        title: Title {
+            overview,
+            project: app.names(space),
+            place: ui.look.motion.symbol(mark).to_owned(),
+            run,
+            hue: match talk.phase {
+                Phase::Ended => hue,
+                _ => Hue::Mauve,
+            },
         },
         status,
         status_hue,
@@ -196,7 +198,7 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
     let keys = &app.settings.keys().on(Window::Talk);
     let of_task = || {
         let details = app.details.as_ref();
-        let looked = &app.spaces.shown().looked;
+        let looked = &app.spaces.shown().looked(overview.id);
         details.map(|details| Status::of(overview, details, looked, now, keys))
     };
     let talk = app.talk.as_ref();

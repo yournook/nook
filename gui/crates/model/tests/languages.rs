@@ -177,9 +177,9 @@ fn a_language_changes_no_decision() {
                 (bys(&possible(task)), bys(&review.steps), helps),
                 is_current(task, &details),
                 review
-                    .reasons
+                    .things
                     .iter()
-                    .map(|it| it.id.clone())
+                    .flat_map(|it| it.whys.iter().map(|why| why.id.clone()))
                     .collect::<Vec<_>>(),
                 [Do::Approve, Do::Merge, Do::Resume].map(|by| by.why_not(task).is_some()),
                 (

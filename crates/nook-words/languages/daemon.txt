@@ -294,3 +294,7 @@ cancelled before it started
 kept the branch because the task's worktree was not found
 found no worktree or branch to remove
 closed as merged
+say why task {id} is rejected, or write a note on a line
+task {id} has no such note anymore
+{path} has no line {line} in the changes
+the notes on task {id} would be too long for its agent, {most} KiB at most; settle one, or write less

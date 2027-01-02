@@ -1,0 +1,76 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃                                                                            ┃
+ ┃ Protected file changed :20                                          1 of 5 ┃
+ ┃ Specs are approved by humans                                               ┃
+ ┃ High risk :24                                                              ┃
+ ┃╭─ Note on docs/spec/auth.md:20 ─────────────────────────────────────── ✕ ─╮┃
+ ┃│ After 10 failed attempts in a minute, further attempts are refused for … │┃
+ ┃│                                                                          │┃
+ ┃│ The agent gets it with the next rejection.                               │┃
+ ┃│  5, as in the contract                                                   │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter Keep it   esc Cancel   ctrl+j New line                            │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃ -Example: the sixth attempt with a correct password is refused.            ┃
+ ┃ +Example: the eleventh attempt within a minute is refused.                 ┃
+ ┃ Neither what was asked nor what the agent said names this file.            ┃
+ ┃                                                                            ┃
+ ┃  enter Write a note   q Back                                      j k Line ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.vv.w.ww.w..www.wwww.wwwwwwww.ww.www.wwwww.wwwwwwww.vv.ffff.ff.f.fff.vrzrvrsrvv.
+lv............................................................................vl
+.v.wwwwwwwww.wwww.wwwwwww.eee..........................................f.ff.f.v.
+.v............................................................................v.
+.v.wwww.wwww.eee..............................................................v.
+.vxxoyyyyoyyoyyyyyyyyyyyyyyyyyyyyoxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxrsrxxv.
+.vxopppppoppoppppppoppppppppoppopopppppppopppppppoppppppppopppopppppppopppopoxv.
+.vxooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooxv.
+.vxogggogggggoggggoggoggggogggoggggoggggggggggoooooooooooooooooooooooooooooooxv.
+.vxorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroxv.
+.vxorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroxv.
+.vxorrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroxv.
+.vxooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooxv.
+.vxooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooxv.
+.vxotjjjjjtjjjjtjjtorzzzrrrrrrrrooggggggogggoggggooooooooooooooooooooooooooooxv.
+.vxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxv.
+.v.uuuuuuuuuquuuquuuuuquuuuuuuquuuuququuuuuuuquuuuuuuuquuquuuuuuuuqqqqqqqqqqq.v.
+.v.hhhhhhhhhnhhhnhhhhhhhhnhhhhhhhnhhhhhhnhnhhhhhhnhhnhhhhhhhhnnnnnooooooooooo.v.
+.v.fffffff.ffff.fff.fffff.fff.ffff.fff.fffff.ffff.fffff.ffff.fffff............v.
+.v............................................................................v.
+.votjjjjjtjjjjjtjtjjjjtorzrrrrrrooooooooooooooooooooooooooooooooooooogogoggggov.
+.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv.
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkk
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f dim
+g dim on panel
+h green on added
+i hover on #1c1c2b
+j ink on yellow bold
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on added
+o on panel
+p on panel bold
+q on removed
+r on surface
+s on surface bold
+t on yellow
+u red on removed
+v yellow
+w yellow bold
+x yellow on panel
+y yellow on panel bold
+z yellow on surface bold

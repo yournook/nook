@@ -31,13 +31,13 @@ b click: help Some(Decisions)
 c click: 
   wheel: item Some(2); text from None
 d click: pane Text
-  wheel: text from Some((9, 0))
+  wheel: text from Some((8, 0))
 e click: pane Text; selects Some(Note)
-  wheel: text from Some((9, 0))
+  wheel: text from Some((8, 0))
 f click: item Some(0); text from Some((0, 0))
   wheel: item Some(2); text from None
 g click: pane Text; selects Some(Text)
-  wheel: text from Some((9, 0))
+  wheel: text from Some((8, 0))
 h click: item Some(2); text from None
   wheel: item Some(2); text from None
 i click: item Some(3); text from None
@@ -47,7 +47,7 @@ j click: item Some(4); text from None
 k click: item Some(5); text from None
   wheel: item Some(2); text from None
 l click: item Some(2); text from None
-  wheel: text from Some((9, 0))
+  wheel: text from Some((8, 0))
 m click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 n click: form Some(Act(Reject, TaskId(18)))
@@ -56,11 +56,11 @@ o click: menu Some(0)
   wheel: 
 p click: chosen Some(TaskId(16)); details of 16; item None; text from None
   wheel: 
-q click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+q click: bottom Message("Starting a conversation about task 18."); asks for ["Looked", "Talk"]
   wheel: 
-r click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+r click: form Some(Act(Resume, TaskId(18))); asks for ["Looked", "Task"]
   wheel: 
 s click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
-t click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+t click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Looked", "Open"]
   wheel: 

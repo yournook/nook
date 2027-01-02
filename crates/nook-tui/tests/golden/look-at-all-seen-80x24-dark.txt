@@ -1,23 +1,23 @@
  app  ? Help                                         6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
- ┃ ? Undecided  5 reasons, all looked at                                      ┃
+ ┃ ? Undecided  5 of 5 looked at                                              ┃
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│   tests/legacy_login.rs                                                  │┃
  ┃│ ○ High risk  A dependency changed                                        │┃
  ┃│   Cargo.lock                                                             │┃
- ┃│ ○ Gate not passed  mutation: exit code 2                                 │┃
+ ┃│ ○ Gate not passed  the gate exited with code 2                           │┃
  ┃│   mutation                                                               │┃
- ┃│ ▸ Result changed  test: exit code 101 before, passed now                 │┃
+ ┃│ ▸ Result changed  the check failed in run 1 and passed in this run, on … │┃
  ┃│   test                                                                   │┃
  ┃╰───────────────────────────────────────────────────────── ↑ 6  ↓ 18 more ─╯┃
  ┃╭─ Log of test, standard output ───────────────────────────────────────────╮┃
- ┃│ Result changed: test: exit code 101 before, passed now                   │┃
- ┃│ test export_has_a_header ... FAILED                                      │┃
+ ┃│ Result changed: the check failed in run 1 and passed in this run, on the │┃
+ ┃│ same commit                                                              │┃
  ┃│ test login_works ... ok                                                  │┃
  ┃│                                                                          │┃
  ┃│ error: test failed, to rerun pass `--lib`                                │┃
- ┃╰─ All looked at  Then  a Approve  r Reject ───────────────── 15-18 of 18 ─╯┃
+ ┃╰─ All looked at  Then  a Approve  r Reject ───────────────── 16-18 of 18 ─╯┃
  ┃                                                                            ┃
  ┃  Then  a Approve  r Reject   space More   q Back   tab Next   i Talk       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -31,14 +31,14 @@ nw.j.jjjjj.l.v.vvvvv.l.x.xxx.l.h.hh...........hhhhhhh.hhhh.hhh.hhhh.hhhh.hhhh.wn
 .wl..........................................................................lw.
 .wl.h.xxxx.xxxx..h.hhhhhhhhhh.hhhhhhh........................................lw.
 .wl..........................................................................lw.
-.wl.h.xxxx.xxx.xxxxxx..hhhhhhhhh.hhhh.hhhh.h.................................lw.
+.wl.h.xxxx.xxx.xxxxxx..hhh.hhhh.hhhhhh.hhhh.hhhh.h...........................lw.
 .wl..........................................................................lw.
-.wlsAsBBBBBBsBBBBBBBssiiiiisiiiisiiiisiiisiiiiiiisiiiiiisiiissssssssssssssssslw.
+.wlsAsBBBBBBsBBBBBBBssiiisiiiiisiiiiiisiisiiisisiiisiiiiiisiisiiiisiiiisiisislw.
 .wlsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssslw.
 .wllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.h.h..h.hh.hhhh.llw.
 .wee.fff.ff.fffff.ffffffff.ffffff.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeew.
-.wepyyyyyypyyyyyyyypyyyyypyyyypyyyypyyypyyyyyyypyyyyyypyyypppppppppppppppppppew.
-.we.uuuu.uuuuuuuuuuuuuuuuuuu.uuu.uuuuuu......................................ew.
+.wepyyyyyypyyyyyyyypyyypyyyyypyyyyyypyypyyypypyyypyyyyyypyypyyyypyyyypyypyyypew.
+.wepyyyypyyyyyyppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppew.
 .we..........................................................................ew.
 .we..........................................................................ew.
 .we.uuuuuu.uuuu.uuuuuuu.uu.uuuuu.uuuu.uuuuuuu................................ew.

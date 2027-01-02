@@ -47,6 +47,9 @@ impl Request {
             | Self::MergePullRequest { project, .. }
             | Self::HoldMerge { project, .. }
             | Self::ClosePullRequest { project, .. }
+            | Self::NoteLine { project, .. }
+            | Self::SettleNote { project, .. }
+            | Self::SeeReasons { project, .. }
             | Self::DraftIssue { project, .. }
             | Self::OpenIssue { project, .. }
             | Self::Subscribe { project, .. }

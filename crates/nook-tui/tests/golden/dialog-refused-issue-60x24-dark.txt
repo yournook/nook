@@ -1,7 +1,7 @@
  app  ? Help                     1 need you  0 of 4 running
  ┏━ 1 of 1  Use the new logger … ━━ Task 11 · 5h ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✓ Gates ─ ? You ─ · PR                       ┃
- ┃ ? Undecided  1 reason, all looked at                   ┃
+ ┃ ? Undecided  1 of 1 looked at                          ┃
  ┃╭─ Task ───────────────────────────────────────────────╮┃
  ┃│ Asked                                                │┃
  ┃│   Use the new logger in the mailer            claude │┃

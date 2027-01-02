@@ -1,0 +1,41 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.....................................................................bbb.aaa..a
+a..............................................................................a
+a.ccccccccccccccccccccccccdddccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ccccccccccceeecccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a..............................................................................a
+a..................aaaaaaaaa....ggggggggggggggggg.hhhhhhhhhhhhhhhhhhhhhhhhhhh..a
+a..............................................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Review)
+  wheel: 
+c click: pane Text
+  wheel: text from Some((8, 0))
+d click: pane Text; text from Some((4, 0))
+  wheel: 
+e click: pane Text; text from Some((8, 0))
+  wheel: 
+f click: pane Text; selects Some(Text)
+  wheel: text from Some((8, 0))
+g click: form Some(Act(Approve, TaskId(18)))
+  wheel: 
+h click: form Some(Act(Reject, TaskId(18)))
+  wheel: 

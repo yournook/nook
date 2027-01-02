@@ -102,14 +102,17 @@ pub enum TaskCommand {
     /// records that you rejected it, with your reason, and the commit that the
     /// checks ran against.
     ///
+    /// Your notes on lines of the changes that are not settled go along with the
+    /// reason. With such a note, you need no reason.
+    ///
     /// A rejected task is Failed and keeps its worktree and branch, until you
     /// retry, drop, or clean it.
     Reject {
         /// The ID of the task to reject.
         task_id: TaskId,
         /// Why you reject the task.
-        #[arg(long, required = true, value_parser = NonEmptyStringValueParser::new())]
-        reason: String,
+        #[arg(long, value_parser = NonEmptyStringValueParser::new())]
+        reason: Option<String>,
     },
     /// Stop an active task, so that it ends in an error.
     ///
@@ -324,6 +327,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             println!("approved task {task_id}");
         }
         TaskCommand::Reject { task_id, reason } => {
+            let reason = reason.unwrap_or_default();
             decide(&mut here, task_id, Verdict::Rejected { reason })?;
             println!("rejected task {task_id}");
         }

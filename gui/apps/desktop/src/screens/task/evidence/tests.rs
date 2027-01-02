@@ -1,6 +1,5 @@
 use gpui::{AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext, px, size};
 use nook_app_model::action::Do;
-use nook_app_model::notes::Notes;
 use nook_app_model::review::Attempt;
 
 use super::super::TaskWindow;
@@ -41,7 +40,7 @@ fn added(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> Option<String
 fn with_changes(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> usize {
     let is_read = |shown| matches!(shown, Some(Shown::File { .. } | Shown::Changes));
     cx.update(|_, cx| {
-        let mut reasons = view.read(cx).reasons().iter();
+        let mut reasons = view.read(cx).things().iter();
         let at = reasons.position(|it| is_read(it.evidence.first().map(Shown::from)));
         at.unwrap()
     })
@@ -49,8 +48,8 @@ fn with_changes(view: &Entity<TaskWindow>, cx: &mut VisualTestContext) -> usize 
 
 fn has_seen(view: &Entity<TaskWindow>, at: usize, cx: &mut VisualTestContext) -> bool {
     cx.update(|_, cx| {
-        let review = &view.read(cx).read.as_ref().unwrap().review;
-        Nook::read(cx).has_seen(&key(1), review, &review.reasons[at])
+        let snapshot = Nook::read(cx).snapshot();
+        view.read(cx).things()[at].was_seen(snapshot.task(&key(1)).unwrap())
     })
 }
 
@@ -65,10 +64,10 @@ fn a_window_that_stays_open_shows_and_marks_only_what_is_of_the_new_run(cx: &mut
     let view = open(&shell, cx);
     let at = with_changes(&view, cx);
     change(&view, cx, |view, window, cx| {
-        view.show_reason(at, window, cx);
+        view.show_thing(at, window, cx);
     });
     until(cx, |cx| added(&view, cx).as_deref() == Some("old"));
-    assert!(has_seen(&view, at, cx));
+    until(cx, |cx| has_seen(&view, at, cx));
 
     // The daemon answers about the new run, and then not yet with its changes.
     fake.change(|state| (state.run, state.added, state.holds) = (3, "new", Some("text")));
@@ -77,7 +76,7 @@ fn a_window_that_stays_open_shows_and_marks_only_what_is_of_the_new_run(cx: &mut
     assert_ne!(added(&view, cx).as_deref(), Some("old"));
     fake.state().holds = None;
     until(cx, |cx| added(&view, cx).as_deref() == Some("new"));
-    assert!(has_seen(&view, at, cx));
+    until(cx, |cx| has_seen(&view, at, cx));
 }
 
 #[gpui::test]
@@ -88,12 +87,8 @@ fn what_was_read_for_another_run_is_not_marked(cx: &mut TestAppContext) {
     let at = with_changes(&view, cx);
     fake.state().holds = Some("");
     change(&view, cx, |view, window, cx| {
-        view.show_reason(at, window, cx);
-        let shown = view.reasons()[at]
-            .evidence
-            .first()
-            .map(Shown::from)
-            .unwrap();
+        view.show_thing(at, window, cx);
+        let shown = view.things()[at].evidence.first().map(Shown::from).unwrap();
         let mut attempt = Attempt::of(&view.read.as_ref().unwrap().details);
         attempt.run -= 1;
         view.note_seen(&shown, &attempt, window, cx);
@@ -111,7 +106,7 @@ fn what_is_shown_behind_another_app_is_marked_once_the_person_is_back(cx: &mut T
     let at = with_changes(&view, cx);
     cx.deactivate_window();
     change(&view, cx, |view, window, cx| {
-        view.show_reason(at, window, cx);
+        view.show_thing(at, window, cx);
     });
     until(cx, |cx| added(&view, cx).is_some());
     assert!(!has_seen(&view, at, cx));
@@ -216,7 +211,10 @@ fn an_open_note_is_kept_when_another_one_is_opened_and_none_is_on_a_commit(
     let view = open(&shell, cx);
     let notes = |cx: &mut VisualTestContext| {
         change(&view, cx, |view, _, cx| {
-            view.notes(cx).map_or_else(String::new, Notes::reason)
+            let attempt = view.attempt().unwrap();
+            let notes = Nook::read(cx).notes(&view.key, &attempt);
+            let notes = notes.into_iter().map(|(_, text)| text);
+            notes.collect::<Vec<_>>()
         })
     };
     let viewer = change(&view, cx, |view, _, _| view.viewer.clone());
@@ -253,11 +251,11 @@ fn an_open_note_is_kept_when_another_one_is_opened_and_none_is_on_a_commit(
     assert!(write(rows[0], "first", cx));
     assert!(write(rows[1], "second", cx));
     assert!(shell.read_with(cx, crate::shell::Shell::has_text));
-    assert!(notes(cx).contains("first"));
+    assert!(notes(cx).contains(&"first".to_owned()));
     // So does another thing that is shown.
     let (hash, title) = ("c0ffee".to_owned(), "A commit".to_owned());
     show(Shown::Commit { hash, title }, cx);
-    assert!(notes(cx).contains("second"));
+    assert!(notes(cx).contains(&"second".to_owned()));
     assert!(!write(rows[0], "third", cx));
 }
 
@@ -338,14 +336,13 @@ fn a_reason_is_looked_at_once_its_line_is_on_the_screen(cx: &mut TestAppContext)
     let view = open(&shell, cx);
     let at = with_changes(&view, cx);
     change(&view, cx, |view, window, cx| {
-        view.show_reason(at, window, cx);
+        view.show_thing(at, window, cx);
     });
     until(cx, |cx| added(&view, cx).is_some());
     cx.run_until_parked();
     assert!(!has_seen(&view, at, cx));
     cx.simulate_resize(size(px(900.), px(800.)));
-    cx.run_until_parked();
-    assert!(has_seen(&view, at, cx));
+    until(cx, |cx| has_seen(&view, at, cx));
 }
 
 #[gpui::test]

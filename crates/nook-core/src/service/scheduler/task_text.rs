@@ -95,7 +95,7 @@ impl Scheduler {
 }
 
 /// The commit that the changes are compared with, and the one with the changes.
-fn ends(store: &EventStore, id: TaskId) -> Result<Option<[String; 2]>, Error> {
+pub(super) fn ends(store: &EventStore, id: TaskId) -> Result<Option<[String; 2]>, Error> {
     store.task(id)?;
     let found = store.history(id)?.found;
     Ok(found
@@ -104,7 +104,7 @@ fn ends(store: &EventStore, id: TaskId) -> Result<Option<[String; 2]>, Error> {
         .map(|(diff, commit)| [diff.base_commit, commit]))
 }
 
-fn no_commit(id: TaskId) -> Error {
+pub(super) fn no_commit(id: TaskId) -> Error {
     Error::other(format!("task {id} has no commit to show"))
 }
 

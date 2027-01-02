@@ -75,6 +75,7 @@ mod queue;
 mod relations;
 mod resume;
 mod retry;
+mod review;
 mod room;
 mod schedule;
 mod signals;
@@ -241,6 +242,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         not_merged: None,
         merging: Box::default(),
         project_is_stopped: false,
+        line_notes: Vec::new(),
+        seen_reasons: Vec::new(),
         gate_cut_off: false,
     }
 }
@@ -270,6 +273,8 @@ pub(crate) fn blank_app(scheme: Scheme) -> App {
         Theme::new(scheme, Depth::Exact),
     );
     app.here().accounts = no_added_account();
+    // Most tests are about all details. Those of the review switch to it.
+    app.shows_all = true;
     app
 }
 
@@ -463,6 +468,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         signals: Vec::new(),
         decision: None,
         diff: None,
+        line_notes: Vec::new(),
         pull_request: overview.pull_request.clone(),
         pull_request_status: overview.pull_request_status.clone(),
         pull_request_unreachable: overview.pull_request_unreachable.clone(),

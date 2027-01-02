@@ -13,11 +13,13 @@ fn a_long_reason_ends_one_column_before_the_end_of_the_status_line() {
     let row = Rect::new(0, 0, 30, 1);
     let mut buffer = Buffer::empty(row);
     let head = Head {
-        overview: &task(1, TaskState::Passed, "", 1),
-        project: None,
-        place: String::new(),
-        run: None,
-        hue: Hue::Green,
+        title: Title {
+            overview: &task(1, TaskState::Passed, "", 1),
+            project: None,
+            place: String::new(),
+            run: None,
+            hue: Hue::Green,
+        },
         status: Status {
             mark: Mark::Still("✓"),
             name: "ready".to_owned(),

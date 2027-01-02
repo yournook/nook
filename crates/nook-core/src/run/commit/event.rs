@@ -1,4 +1,4 @@
-use nook_protocol::event::{BuiltOn, CommitsFound, Event};
+use nook_protocol::event::{BuiltOn, CommitsFound, Event, LineNotesFollowed};
 
 use crate::Error;
 use crate::records::store::EventStore;
@@ -15,12 +15,14 @@ impl EventStore {
         built_on: Option<(BuiltOn, Option<UpdateConflict>)>,
         (commit, found): (&CommitRecorded, Option<CommitsFound>),
         summary: &DiffSummary,
+        lines: Option<LineNotesFollowed>,
     ) -> Result<(), Error> {
         let mut events =
             built_on.map_or_else(Vec::new, |(built_on, unsolved)| taken(built_on, unsolved));
         events.push(Event::CommitRecorded(commit.clone()));
         events.extend(found.map(Event::CommitsFound));
         events.push(Event::DiffSummaryRecorded(summary.clone()));
+        events.extend(lines.map(Event::LineNotesFollowed));
         self.record_if(id, events, |_| true)
     }
 
@@ -30,9 +32,11 @@ impl EventStore {
         id: TaskId,
         (built_on, unsolved): (BuiltOn, Option<UpdateConflict>),
         summary: DiffSummary,
+        lines: Option<LineNotesFollowed>,
     ) -> Result<(), Error> {
         let mut events = taken(built_on, unsolved);
         events.push(Event::DiffSummaryRecorded(summary));
+        events.extend(lines.map(Event::LineNotesFollowed));
         self.record_if(id, events, |_| true)
     }
 

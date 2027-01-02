@@ -255,7 +255,7 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
         }
         Purpose::Act(Action::Prompt, _) => resume_view::FIELD_ROWS,
         Purpose::Act(Action::Fix, _) if form.fix.edits => 7,
-        Purpose::Act(Action::Reject, _) => 3,
+        Purpose::Act(Action::Reject, _) | Purpose::NoteLine(_) => 3,
         Purpose::Act(Action::Recheck, _) if form.more_time => 3,
         Purpose::Act(Action::Approve | Action::Close | Action::Drop, _) => 1,
         Purpose::Act(Action::PullRequest, _) => u16::from(!form.rows().is_empty()),
@@ -439,6 +439,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, String) {
         }
         Purpose::Issue(_) if form.lacks_something() => (Hue::Green, say!("Try again")),
         Purpose::Issue(_) => (Hue::Green, say!("Open issue")),
+        Purpose::NoteLine(_) => (Hue::Yellow, say!("Keep it")),
     };
     (hue, verb.to_owned())
 }

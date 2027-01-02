@@ -29,6 +29,7 @@ use nook_protocol::event::{
     PushFailed, Risk, Signal, Subject, Verdict,
 };
 use nook_protocol::limit;
+use nook_protocol::line_note::{LineNote, LinePlace, Side};
 use nook_protocol::pattern::PathPattern;
 use nook_protocol::requests::AskedPart;
 use serde::Serialize;
@@ -440,6 +441,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         signals,
         decision,
         diff,
+        line_notes,
         pull_request: _,
         pull_request_status: _,
         pull_request_unreachable: _,
@@ -482,8 +484,32 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     if let Some(diff) = diff {
         let _ = write!(text, "\n{}", changes(diff));
     }
+    text += &notes_section(line_notes);
     text += &logs_section(logs);
     text
+}
+
+/// Those that are settled are in the JSON only.
+fn notes_section(notes: &[LineNote]) -> String {
+    let open = notes.iter().filter(|note| !note.is_settled);
+    let rows: Vec<_> = open
+        .map(|note| {
+            let LinePlace { path, line, side } = &note.place;
+            let what = match side {
+                _ if note.is_gone => " (an earlier version)",
+                Side::Old => " (removed)",
+                Side::New => "",
+            };
+            [
+                one_line(&format!("{path}:{line}{what}")),
+                one_line(&note.text),
+            ]
+        })
+        .collect();
+    if rows.is_empty() {
+        return String::new();
+    }
+    section("notes on lines, which go along with a rejection", &rows)
 }
 
 /// The rows about `signals`, each with what it is about below it.

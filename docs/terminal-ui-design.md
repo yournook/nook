@@ -95,6 +95,12 @@ Both have the background `panel`.
 
 Text selected by dragging with the mouse is `ink` on `blue`, instead of its own colors. Without color, it is reversed and underlined, because the text of an agent can already be reversed. Only the characters of the text are highlighted, not the empty rest of a row. When the button is released, the highlight disappears, and a message says for 4 seconds how many lines were sent to the clipboard of the terminal.
 
+### The review of a task that waits
+
+- The window has the place of the details. The list is 26 columns wide at most and has no frame. Each entry has its reasons in one line, and what they are about in `dim` below it. `●` in `yellow` marks one that was not looked at, `○` in `dim` one that was, and `▌` the chosen one. Below 100 columns there is no list.
+- Beside it, the title of each reason is in bold `yellow`, with the line that it is about in `blue` if the lines differ. Below it is what is special about the reason, without the title and the path. The path or the name of the gate comes once, in bold, and right below it what shows it.
+- One button in the last row is filled: that of `enter`. It is `yellow` while something is left to look at.
+
 ### Long lines
 
 Text in the details and in the fields is broken into rows between words. Both use the same rules, `break_between_words` in `text.rs`. Whether a row can end inside a stretch without spaces depends on how the script is written, not on how wide a character is:

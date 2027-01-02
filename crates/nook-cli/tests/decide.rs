@@ -57,14 +57,14 @@ fn a_rejection_needs_a_reason_that_says_something() {
     fixture.task_that_needs_review();
     let before = fixture.every_event();
 
-    // A missing reason is a wrong command line.
-    fixture.nook(&["task", "reject", "1"], 2);
     fixture.nook(&["task", "reject", "1", "--reason", ""], 2);
     assert_eq!(fixture.every_event(), before);
 
-    // A blank one is only found by the daemon.
+    // Only the daemon finds out that it is blank, or that there is no note that says why.
+    let message = fixture.refused(&["task", "reject", "1"]);
+    assert!(message.contains("say why task 1 is rejected"), "{message}");
     let message = fixture.refused(&["task", "reject", "1", "--reason", "  "]);
-    assert!(message.contains("needs a reason"), "{message}");
+    assert!(message.contains("say why task 1 is rejected"), "{message}");
     let message = fixture.refused(&["task", "approve", "1", "--reason", "  "]);
     assert!(message.contains("needs a reason"), "{message}");
 

@@ -1,7 +1,7 @@
  app  ? Help                     6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate limiting … ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                       ┃
- ┃╭─ Approve task 18 with all 5 reasons? ──────────── ✕ ─╮┃
+ ┃╭─ Approve task 18? ─────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
  ┃│ ○ Protected file changed  docs/spec/auth.md:20       │┃
@@ -26,7 +26,7 @@
 mbbbmndnccccnmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomjmjjmjmjjjjjjjm
 .vv.w.ww.w..www.wwww.wwwwwwww.w.vv.eeee.ee.e.eee.vszsvstsvv.
 nv.g.ggggg.l.u.uuuuu.l.w.www.l.e.ee.......................vn
-.vhhqiiiiiiiqiiiiqiiqiiiiqiiiqiqiiiiiiiiqhhhhhhhhhhhhstshhv.
+.vhhqiiiiiiiqiiiiqiiiqhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhstshhv.
 .vhqrrrqrrrrqrrrrrrrrqrrqrrrqrrrrrqrrrrrrrrqqqqqqqqqqqqqqhv.
 .vhqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqhv.
 .vhqfqfffffffffqffffqfffffffqqffffffffffffffffffffqqqqqqqhv.

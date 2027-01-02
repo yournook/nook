@@ -14,6 +14,7 @@ use nook_protocol::pull_request::{
     HoldChange, MergeHold, MergeMethod, MergePlan, Plan as PullRequestPlan, reviews_said,
 };
 use nook_protocol::queue::{Priority, Reschedule, Turn};
+use nook_protocol::reason::thing::things_to_approve;
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::{Task, TaskState};
 use nook_protocol::worktree::DropOutcome;
@@ -545,15 +546,25 @@ fn simple(task: &Task, details: &TaskDetails, by: Do) -> Question {
             say!("The agent goes on in its conversation, and waits for what you type."),
             say!("The gates run once the conversation ends."),
         ]),
-        Do::Reject => Question {
-            plan: Plan::Run(details.runs),
-            ..new(say!("Reject task {id}", id), say!("Reject"))
+        Do::Reject => {
+            let question = new(say!("Reject task {id}", id), say!("Reject"))
                 .says(&[say!(
                     "What is wrong? You can resume it or talk about it afterwards."
                 )])
-                .field(say!("What is wrong?"), "")
-                .needs_text()
-        },
+                .field(say!("What is wrong?"), "");
+            let question = match task.open_notes().len() {
+                0 => question.needs_text(),
+                count => question.says(&[&say!(
+                    one "{count} note on a line goes along.",
+                    many "{count} notes on lines go along.",
+                    count = count
+                )]),
+            };
+            Question {
+                plan: Plan::Run(details.runs),
+                ..question
+            }
+        }
         Do::Stop => new(say!("Stop task {id}?", id), say!("Stop")).says(&[say!(
             "Every process of the task is stopped. The worktree stays."
         )]),
@@ -604,17 +615,13 @@ fn unfinished(details: &TaskDetails) -> Vec<String> {
 }
 
 fn approve(task: &Task, details: &TaskDetails, left: usize) -> Question {
-    let (id, count) = (task.id, details.signals.len());
-    let title = if count > 1 {
-        say!("Approve task {id} with all {count} reasons?", id, count)
-    } else {
-        say!("Approve task {id}?", id)
-    };
+    let (id, count) = (task.id, things_to_approve(&details.signals).len());
+    let title = say!("Approve task {id}?", id);
     let mut question = Question::new(task, Do::Approve, title, &Do::Approve.name(task, count));
     question.plan = Plan::Run(details.runs);
     match (count, left) {
         (0, _) => {}
-        (_, 0) => question = question.says(&[say!("You have looked at every reason.")]),
+        (_, 0) => question = question.says(&[say!("You have looked at everything.")]),
         _ => {
             let warning = say!("You have not looked at {left} of {count}.", left, count);
             question.warns.push(warning);

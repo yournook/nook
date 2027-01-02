@@ -1,0 +1,100 @@
+ app  ? Help                                                                                 6 need you  4 of 4 running
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
+          ╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
+          │                        │                                                                         │·PR ────╯
+          │ The columns            │ ● ○         Not looked at yet, or looked at.                            │
+          │ The projects           │ j k         What there is to look at.                                   │─── 1d ─╮
+          │ Groups of projects     │ enter       The next of it. After the last, what you would do then.     │eature… │
+          │ The line of a task     │ n N         The line of the next reason, in the changes.                │        │
+          │ Gates                  │ w           All details, or only the review.                            │·PR ────╯
+          │ The review             │                                                                         │
+          │ Approve, reject, drop  │ L           Then choose a line, and enter writes a note on it.          │
+          │ Talking to the agent   │ x           Your note is settled. Again, and it is open.                │
+          │ Talking to the lead    │ r           The agent gets every note that is not settled.              │
+          │ GitHub                 │                                                                         │
+          │ Issues                 │                                                                         │
+          │ Agents                 │                                                                         │
+          │ Keys                   │                                                                         │
+          │                        │                                                                         │
+          │                        │                                                                         │
+          │                        │                                                                         │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/review.md   │
+          │                        │                                                                         │
+          │  enter Read more   esc Close   j k  Topic                                                        │
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │                                         ↓ 1 more
+                     │
+                     │
+                     │
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+uvvvuwDwwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuypyppppypppyujujjujujjjjjjju
+.....................q..................................................................................................
+..ssssssss...........q.iiiiii.........i...bbbbbbb.........b...AAAAA.AAA...............A...mmmmm......................m..
+.....................q.hhhhhhhhhhhhhhhh...aaaaaaaaaaaaaaaaa...zzzzzzzzzzzzzzzzzzzzzzzzz...llllllllllllllllllllllllllll..
+kwkwxxxwwwwwwwwwwwwwwqqq.i.hh.qqqq.hh.qq.qq.b.hh.qqqqq.hh.qq.CCwDwkkwCwkkkwCCCCCCwkkkwCC.qq.m.hh.qqqqqqqqqqqqqqqq.hh.qq.
+kwwyppywffwwkkwwnnwwwqq................q.q.................q.CwxxxwxxxxwxxxxxxxxwxxwxxwC.q............................q.
+..........ccudddducccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccwxwcc........q.
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuchhh.qqqqq.
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuucqqq.hh.qq.
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBBBBBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc........q.
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc........q.
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuchhh.qqqqq.
+..........cwgggwggggggwwwwwwwwwwwwuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuurueeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeuuuc..........
+..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cutoooootooootooootuwDDDwwwwwwwuujujuujjjjjuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..........
+.....................q.........................................h.h.hhhh.................................................
+.....................q..................................................................................................
+.....................q..................................................................................................
+.....................q..................................................................................................
+..h.hhh.h.hhhhhhh....q..................................................................................................
+uwDDDDDwwwwwwuwDDDDDwwwwwwuwDwwwwwwwwwuwDwwwwwwwwuwDwwwwwwwuwDwwwwwuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+
+a blue
+b blue bold
+c blue on panel
+d blue on panel bold
+e blue on panel underlined
+f blue on surface
+g blue on surface bold
+h dim
+i dim bold
+j dim on panel
+k dim on surface
+l green
+m green bold
+n green on surface
+o ink on blue bold
+p ink on yellow bold
+q line
+r line on panel
+s mauve bold
+t on blue
+u on panel
+v on panel bold
+w on surface
+x on surface bold
+y on yellow
+z yellow
+A yellow bold
+B yellow on panel bold
+C yellow on surface
+D yellow on surface bold

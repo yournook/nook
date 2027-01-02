@@ -5,7 +5,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use nook_app_model::card::{Card, Mark};
 use nook_app_model::nook_protocol::terminal::TerminalSize;
-use nook_app_model::notes::Notes;
 use nook_app_model::talk::{self, Phase, Talk, Texts, Typed, Whom};
 use nook_app_model::terminal::keys::Modifiers;
 use nook_app_model::terminal::{self, Colors, Rgb, Viewed};
@@ -327,12 +326,12 @@ impl TalkScreen {
     /// What the person has written and not sent, also from an earlier time.
     pub fn draft(&self) -> String {
         let kept = self.computer.kept();
-        kept.text(&self.about(), "", &Notes::default())
+        kept.text(&self.about(), "")
     }
 
     pub fn keep_draft(&self, text: &str) {
         let mut kept = self.computer.kept();
-        kept.set_text(self.about(), None, "", Notes::default(), text);
+        kept.set_text(self.about(), None, "", text);
     }
 
     /// The person has read what may not have arrived.

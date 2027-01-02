@@ -47,5 +47,5 @@ k click: form Some(Act(Reject, TaskId(18)))
   wheel: 
 l click: menu Some(0)
   wheel: 
-m click: usage true; asks for ["RefreshUsage"]
+m click: usage true; asks for ["Looked", "RefreshUsage"]
   wheel: 

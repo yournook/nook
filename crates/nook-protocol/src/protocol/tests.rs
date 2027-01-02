@@ -133,10 +133,10 @@ fn a_request_that_acts_on_a_task_can_name_the_run_that_was_seen() {
     let shows = ["attach"];
     // No client but the command line asks for it, and that only of a closed task.
     let by_command = ["delete_logs"];
-    let without: BTreeSet<&str> = [&only_reads[..], &confirmed, &shows, &by_command]
-        .concat()
-        .into_iter()
-        .collect();
+    // The number is of one note, whatever the task does.
+    let of_a_note = ["settle_note"];
+    let without = [&only_reads[..], &confirmed, &shows, &by_command, &of_a_note];
+    let without: BTreeSet<&str> = without.concat().into_iter().collect();
 
     let (mut about_tasks, mut with_run) = (BTreeSet::new(), BTreeSet::new());
     for request in sample_requests() {
@@ -161,7 +161,7 @@ fn a_request_that_acts_on_a_task_can_name_the_run_that_was_seen() {
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     let (mut for_agents, mut for_leads) = (BTreeSet::new(), BTreeSet::new());
-    let mut with_yes = BTreeSet::new();
+    let (mut with_yes, mut for_people) = (BTreeSet::new(), BTreeSet::new());
     for request in sample_requests() {
         let json = serde_json::to_value(&request).unwrap();
         let name = json["type"].as_str().unwrap().to_owned();
@@ -169,6 +169,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
             Allowed::ToAgents => drop(for_agents.insert(name)),
             Allowed::ToLeads => drop(for_leads.insert(name)),
             Allowed::WithYes(command) => drop(with_yes.insert((name, command))),
+            Allowed::ToPeople => drop(for_people.insert(name)),
         }
     }
 
@@ -211,6 +212,8 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     assert_eq!(named, expected.into(), "{with_yes:?}");
     let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
     assert!(ways.count() >= 2, "{with_yes:?}");
+    let expected = ["note_line", "see_reasons", "settle_note"];
+    assert_eq!(for_people, expected.map(str::to_owned).into());
     for name in ["run", "attach", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }

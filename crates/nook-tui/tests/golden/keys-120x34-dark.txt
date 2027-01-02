@@ -14,7 +14,7 @@
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ Task 18                             Move                                Go                                     │
 │  enter     Open                      h l       Column                    i         Open a conversation         │
-│  a         Approve all 5 reasons     j k       Task                      tab       Next that needs you         │
+│  a         Approve all 5             j k       Task                      tab       Next that needs you         │
 │  r         Reject                    gg G      First, last task          shift+tab The one before              │
 │  c         Run the gates again       ctrl+d/u  3 tasks down, up          n         New task                    │
 │  D         Drop                      0-9       A task by its number      / ctrl+f  Find a task                 │

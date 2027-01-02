@@ -1,10 +1,12 @@
 //! Each request that acts on a task, with the run that the client showed.
 
 use crate::event::Verdict;
+use crate::line_note::{LinePlace, Side};
 use crate::prompt::NewPrompt;
 use crate::protocol::samples::Samples;
 use crate::protocol::{ErrorCode, Request, Response};
 use crate::queue::{Priority, Reschedule};
+use crate::reason::event::samples::sample_reasons;
 use crate::task::TaskId;
 
 #[must_use]
@@ -63,6 +65,17 @@ pub fn all() -> Samples {
         seen!(HoldMerge {
             held: false,
             shown: Vec::new(),
+        }),
+        seen!(NoteLine {
+            place: LinePlace {
+                path: "src/lib.rs".to_owned(),
+                line: 12,
+                side: Side::New,
+            },
+            text: "Name it.".to_owned(),
+        }),
+        seen!(SeeReasons {
+            reasons: sample_reasons(),
         }),
         seen!(ClosePullRequest {
             number: 41,

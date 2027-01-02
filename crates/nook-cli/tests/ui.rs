@@ -95,7 +95,7 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         "ui.toml",
         "[notify]\nsound = false\n[screen]\nmotion = 1\n[keys.board]\napprove = \"r\"\n\
          [keys.lead]\ndown = \"e\"\nclear = \"x\"\n[tui.screen]\nhints = false\n\
-         [gui.screen]\nmotion = false\n[tui.keys.board]\ntalk = \"w\"\n",
+         [gui.screen]\nmotion = false\n[tui.keys.board]\ntalk = \"W\"\n",
     );
     let used = "\
         notify.desktop = true         the default\n\
@@ -129,7 +129,7 @@ fn the_settings_are_listed_with_where_each_comes_from() {
         assert!(keys.contains(&clear));
         // It follows the key of `talk`.
         assert!(
-            keys.contains(&default("talk_to_task = \"w t\"")),
+            keys.contains(&default("talk_to_task = \"W t\"")),
             "{keys:?}"
         );
     }

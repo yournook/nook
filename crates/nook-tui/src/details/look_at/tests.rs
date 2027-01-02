@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use nook_protocol::config::OnFail;
-use nook_protocol::event::{AgentNote, SignalKind, StartFailed, Subject};
+use nook_protocol::event::{AgentNote, Signal, SignalKind, StartFailed, Subject};
 use nook_protocol::next_start::StartReason;
 use nook_protocol::note::LastMessage;
 use nook_protocol::pull_request::{PullRequestCheckOutcome, ReviewVerdict};
@@ -172,7 +172,7 @@ fn if_the_chosen_reason_goes_away_the_next_one_is_chosen() {
 }
 
 #[test]
-fn another_cause_is_seen_until_a_new_run_a_new_commit_or_something_else_is_recorded() {
+fn a_cause_is_seen_until_a_new_run_or_something_else_is_recorded() {
     let overview = |why: &str| task(1, TaskState::Failed, why, 60);
     let of = |why: &str, runs: u32, commit: &str| {
         let mut results = checked(results(&overview(why)), "test", 101, OnFail::Fail);
@@ -184,7 +184,7 @@ fn another_cause_is_seen_until_a_new_run_a_new_commit_or_something_else_is_recor
     for (what, why, runs, commit, is_seen) in [
         ("the same", first, 1, "c0de", true),
         ("another run", first, 2, "c0de", false),
-        ("another commit", first, 1, "f00d", false),
+        ("another commit", first, 1, "f00d", true),
         ("another reason", "test: exit code 1", 1, "c0de", false),
     ] {
         let mut app = details_of(Scheme::Dark, overview(first), of(first, 1, "c0de"));
@@ -590,7 +590,7 @@ fn a_check_that_fails_again_and_another_review_are_new() {
         with_needs(&overview, &mut now.details);
         give_results(&mut app, now);
         let details = app.details.as_ref().unwrap();
-        let seen = details.seen(&app.spaces.shown().looked);
+        let seen = details.seen(&app.spaces.shown().looked(details.task));
         assert_eq!(seen, [is_seen], "{what}");
     }
 }
@@ -603,10 +603,10 @@ fn nothing_says_that_all_was_looked_at_while_the_last_text_is_read() {
     press(&mut app, KeyCode::Enter);
     let screen = shown(&mut app);
     assert!(screen.contains("1 of 2"), "{screen}");
-    assert!(!screen.to_lowercase().contains("all looked at"), "{screen}");
+    assert!(!screen.contains("2 of 2"), "{screen}");
     read(&mut app);
     let screen = shown(&mut app);
-    assert!(screen.contains("all looked at"), "{screen}");
+    assert!(screen.contains("2 of 2"), "{screen}");
 }
 
 #[test]

@@ -5,7 +5,7 @@ use crate::action::Action;
 use crate::app::App;
 use crate::form::merge_hold;
 use crate::form::{
-    Form, Purpose, approve, drop, fix, issue, merge, new_task, pull_request, recheck,
+    Form, Purpose, approve, drop, fix, issue, line_note, merge, new_task, pull_request, recheck,
 };
 use crate::preview::Preview;
 use crate::resume_view::Drawn;
@@ -119,6 +119,7 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Purpose::Act(Action::Merge, task) => return merge::says(form, task, theme, room),
         Purpose::Act(Action::Fix, task) => return fix::says(form, task, theme, room),
         Purpose::Issue(task) => return issue::says(app, form, task, theme, room),
+        Purpose::NoteLine(_) => return line_note::says(form, theme, room),
         Purpose::Act(action, task) => (action, task),
     };
     let overview = app.spaces.shown().live.task(task);
@@ -140,6 +141,9 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             says.title = say!("Reject task {task}", task);
             let asks = say!("What is wrong? You can run the task again afterwards.");
             says.line(asks, text);
+            if let Some(overview) = overview {
+                line_note::says_of_rejection(overview, &mut says, theme);
+            }
         }
         Action::Stop => {
             says.title = say!("Stop task {task}?", task);

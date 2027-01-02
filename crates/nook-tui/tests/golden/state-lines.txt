@@ -7,7 +7,7 @@
  ✗ Failed  Checks failed: test exited with code 101          tab Next task
  ! Stopped  The agent exited with code 1                     tab Next task
  - Cleaned  Removed the worktree and deleted the merged br…  tab Next task
- ? Undecided  4 reasons, 3 not looked at
+ ? Undecided  1 of 4 looked at
  ✗ Rejected by you  Keep the old limit                       tab Next task
  ✓ Ready  Approved by you                                    tab Next task
  ✓ Ready  PR #40 ▸ waits for GitHub                          tab Next task
@@ -21,7 +21,7 @@
  ✗ Failed  Checks failed: test exited with code 101                                            tab Next task
  ! Stopped  The agent exited with code 1                                                       tab Next task
  - Cleaned  Removed the worktree and deleted the merged branch                                 tab Next task
- ? Undecided  4 reasons, 3 not looked at
+ ? Undecided  1 of 4 looked at
  ✗ Rejected by you  Keep the old limit                                                         tab Next task
  ✓ Ready  Approved by you                                                                      tab Next task
  ✓ Ready  PR #40 ▸ waits for GitHub                                                            tab Next task

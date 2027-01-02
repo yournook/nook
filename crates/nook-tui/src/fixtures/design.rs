@@ -189,27 +189,27 @@ fn results_like_the_design(chosen: &Task) -> Results {
         signal(
             SignalKind::ProtectedFileChanged,
             Some(spec),
-            "Specs are approved by humans",
+            "the protected file docs/spec/auth.md changed (Specs are approved by humans)",
         ),
         signal(
             SignalKind::ProtectedFileChanged,
             Some(file("tests/legacy_login.rs")),
-            "Tests are not deleted",
+            "the protected file tests/legacy_login.rs changed (Tests are not deleted)",
         ),
         signal(
             SignalKind::HighRisk,
             Some(file("Cargo.lock")),
-            "A dependency changed",
+            "the risk is high because Cargo.lock changed (A dependency changed)",
         ),
         signal(
             SignalKind::GateNotPassed,
             check("mutation"),
-            "mutation: exit code 2",
+            "the gate \"mutation\" exited with code 2",
         ),
         signal(
             SignalKind::ResultChanged,
             check("test"),
-            "test: exit code 101 before, passed now",
+            "the check \"test\" failed in run 1 and passed in this run, on the same commit",
         ),
     ];
     results
@@ -218,8 +218,7 @@ fn results_like_the_design(chosen: &Task) -> Results {
 pub(crate) fn text_like_the_design(source: &Source) -> [String; 2] {
     let text = match source {
         Source::File { .. } => {
-            "file docs/spec/auth.md\n\
-             @@ -18,9 +18,9 @@ ## Login\n \
+            "@@ -18,9 +18,9 @@ ## Login\n \
              A login needs an email address and a password.\n \n\
              -After 5 failed attempts the account is locked for 15 minutes, and an email is sent.\n\
              +After 10 failed attempts in a minute, further attempts are refused for a minute.\n \n \

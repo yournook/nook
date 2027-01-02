@@ -38,7 +38,7 @@ final class Walk: XCTestCase {
         try begin()
         picture("board")
         press("Add rate limiting")
-        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
+        XCTAssert(button("Approve all 4").waitForExistence(timeout: 10))
         wait(for: "Initial test run succeeded")
         picture("task")
         press("Protected file changed")
@@ -128,16 +128,60 @@ final class Walk: XCTestCase {
         XCTAssertFalse(text("LIMIT = 5").exists)
     }
 
-    func testCountsAReasonOnlyOnceItsLineIsOnTheScreen() throws {
+    func testCountsAThingOnlyOnceItIsOnTheScreen() throws {
         try begin()
         press("Add rate limiting")
-        // Its log is short, so its end is in sight.
-        wait(for: "2 survived")
-        wait(for: "Look at, 1 of 6 looked at")
+        XCTAssert(text(lookAt).waitForExistence(timeout: 10))
+        let unseen = app.buttons.matching(NSPredicate(format: "value == %@", said("Not looked at")))
+        // The computer keeps what was seen, so there is more if another test was here before. The
+        // one that is open now counts too.
+        let isCounted = NSPredicate { [self] _, _ in
+            let (seen, count) = progress
+            return seen > 0 && unseen.count == count - seen
+        }
+        wait(for: [XCTNSPredicateExpectation(predicate: isCounted, object: nil)], timeout: 15)
+        let before = progress.seen
+        unseen.firstMatch.tap()
+        let isSeen = NSPredicate { [self] _, _ in progress.seen == before + 1 }
+        wait(for: [XCTNSPredicateExpectation(predicate: isSeen, object: nil)], timeout: 15)
+    }
+
+    private let lookAt = "Look at, {seen} of {count} looked at"
+
+    private var progress: (seen: Int, count: Int) {
+        let numbers = text(lookAt).label.matches(of: /\d+/).compactMap { Int($0.output) }.sorted()
+        return numbers.count == 2 ? (numbers[0], numbers[1]) : (0, 0)
+    }
+
+    func testSettlesANoteAndOpensItAgain() throws {
+        try begin()
+        press("Add rate limiting")
         press("Protected file changed")
-        wait(for: "ten failed")
-        XCTAssert(text("ten failed").isHittable)
-        wait(for: "Look at, 2 of 6 looked at")
+        press(said("Added line") + " 3")
+        write("Why ten?")
+        button("Keep the note").tap()
+        XCTAssert(find(text("Your note: {note}")))
+        press(said("Added line") + " 3")
+        XCTAssert(button("Remove").waitForExistence(timeout: 10))
+        picture("note-again")
+        settle("Settled | a button at a note on a line")
+        XCTAssert(text("Your note: {note}").waitForNonExistence(timeout: 20))
+
+        // It stays in the list of all notes, and can go along again.
+        settle("Open again | a button at a note on a line")
+        picture("notes")
+        settle("Settled | a button at a note on a line")
+        XCTAssert(find(name("Open again | a button at a note on a line")))
+    }
+
+    /// Without the words that tell translators where it is.
+    private func name(_ text: String) -> XCUIElement {
+        button(String(text.prefix { $0 != "|" }.dropLast()))
+    }
+
+    private func settle(_ text: String) {
+        XCTAssert(find(name(text)), "no button \(text)")
+        name(text).tap()
     }
 
     func testAsksAboutALinkAlsoOverASheet() throws {
@@ -155,7 +199,7 @@ final class Walk: XCTestCase {
         XCTAssert(button("Connect").waitForNonExistence(timeout: 10))
 
         press("Add rate limiting")
-        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
+        XCTAssert(button("Approve all 4").waitForExistence(timeout: 10))
         app.open(link)
         XCTAssert(button("Connect").waitForExistence(timeout: 20))
         button("Cancel").tap()
@@ -342,7 +386,7 @@ final class Walk: XCTestCase {
     func testComesBackFromTheBackground() throws {
         try begin()
         press("Add rate limiting")
-        XCTAssert(button("Approve all 6").waitForExistence(timeout: 10))
+        XCTAssert(button("Approve all 4").waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home)
         let isAway = NSPredicate(format: "state != %d", XCUIApplication.State.runningForeground.rawValue)
         wait(for: [XCTNSPredicateExpectation(predicate: isAway, object: app)], timeout: 10)
@@ -350,7 +394,7 @@ final class Walk: XCTestCase {
         try say("on")
         app.activate()
         // The same task is still open, and what it shows is alive again.
-        XCTAssert(button("Approve all 6").waitForExistence(timeout: 20))
+        XCTAssert(button("Approve all 4").waitForExistence(timeout: 20))
         XCTAssert(text("No connection, trying again: {why}.").waitForNonExistence(timeout: 60))
     }
 

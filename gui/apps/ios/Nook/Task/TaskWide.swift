@@ -4,7 +4,7 @@ import SwiftUI
 struct TaskWide: View {
     let computer: OpenComputer
     let task: TaskModel
-    /// `nil` while the open reason is shown.
+    /// `nil` while the open thing is shown.
     @State private var item: OpenLook?
     @State private var showsSeldom = false
 
@@ -22,7 +22,7 @@ struct TaskWide: View {
                             .overlay(alignment: .bottom) { Toast(computer: computer) }
                         TaskButtons(view: view, acting: task.acting) { next in
                             item = nil
-                            task.open(reason: next)
+                            task.open(next)
                         } begin: {
                             task.acting.begin($0, of: task, in: computer)
                         }
@@ -62,38 +62,19 @@ struct TaskWide: View {
 
     private func list(_ view: TaskView) -> some View {
         LazyVStack(alignment: .leading, spacing: 2) {
-            if !view.reasons.isEmpty { LookAtHead(view: view) }
-            ForEach(Array(view.reasons.enumerated()), id: \.offset) { at, reason in
+            if !view.things.isEmpty { LookAtHead(view: view) }
+            ForEach(Array(view.things.enumerated()), id: \.offset) { at, thing in
                 let isOpen = item == nil && view.current == UInt32(at)
-                Button {
+                ThingRow(thing: thing) {
                     item = nil
-                    task.open(reason: UInt32(at))
-                } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Dot(isSeen: reason.isSeen)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(reason.title).face(.medium, 15).foregroundStyle(Palette.ink)
-                            if let about = reason.about {
-                                Text(about)
-                                    .face(reason.aboutIsPath ? .mono : .regular, 12.5)
-                                    .foregroundStyle(Palette.dim)
-                                    .lineLimit(1)
-                                    .truncationMode(.head)
-                            }
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(10)
-                    .background(isOpen ? Palette.pick : .clear, in: .rect(cornerRadius: 9))
-                    .contentShape(.rect)
+                    task.open(UInt32(at))
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
+                .background(isOpen ? Palette.pick : .clear, in: .rect(cornerRadius: 9))
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
             }
             ForEach(Array(view.sections.enumerated()), id: \.offset) { _, section in
                 if !section.isSeldom || showsSeldom {
-                    SectionBlock(section: section) { item = $0 }
+                    SectionBlock(task: task, section: section) { item = $0 }
                 }
             }
             if !showsSeldom, view.sections.contains(where: \.isSeldom) {
@@ -119,22 +100,8 @@ struct TaskWide: View {
                     .background(Palette.card, in: .rect(cornerRadius: 12))
                     .id(item.id)
             } else if let current = view.current {
-                let reason = view.reasons[Int(current)]
-                Flow(gap: 8) {
-                    Text(reason.title)
-                        .face(.bold, 22)
-                        .foregroundStyle(reason.isBad ? Palette.red : Palette.yellow)
-                    if let about = reason.about {
-                        Text(about).face(.regular, 21).foregroundStyle(Palette.ink)
-                    }
-                }
-                if let says = reason.says {
-                    Text(says).face(.regular, 15).foregroundStyle(Palette.body)
-                }
-                EvidenceBlock(
-                    task: task, view: view, reason: current, isCovered: false, onNext: nil
-                )
-                .id(current)
+                ThingCard(task: task, view: view, thing: current, isCovered: false, close: nil)
+                    .id(current)
             } else if view.isRead || view.problem != nil {
                 StatusBlock(status: view.status)
                 if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }

@@ -874,6 +874,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "strum",
  "thiserror",
  "unicode-normalization",

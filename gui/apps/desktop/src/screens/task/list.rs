@@ -8,7 +8,7 @@ use nook_app_model::status::Status;
 use nook_words::say;
 
 use super::TaskWindow;
-use super::evidence::{About, Next};
+use super::evidence::{About, Next, Why};
 use super::review::is_path;
 use crate::nook::Nook;
 use crate::screens::card;
@@ -47,15 +47,15 @@ impl TaskWindow {
     pub(super) fn everything(&self, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let stands = self.task(cx).map(|task| {
-            let nook = Nook::read(cx);
             let read = self
                 .read
                 .as_ref()
                 .map(|read| (&*read.details, &read.review));
-            let left = read.map_or(0, |(_, review)| nook.left_to_see(&self.key, review));
-            where_it_stands(task, Status::of(task, read, left, nook.now()), cx)
+            let left = read.map_or(0, |(_, review)| review.left(task));
+            let now = Nook::read(cx).now();
+            where_it_stands(task, Status::of(task, read, left, now), cx)
         });
-        self.surround(cx);
+        self.surround(true, cx);
         let ground = if theme.is_dark {
             theme.card_hover
         } else {
@@ -77,7 +77,7 @@ impl TaskWindow {
                     .size_full()
                     .px(px(8.))
                     .py(px(10.))
-                    .children(self.reason_items(cx))
+                    .children(self.things_to_look_at(cx))
                     .children(self.sections(cx)),
             )
             .child(scrollbar(
@@ -104,21 +104,29 @@ impl TaskWindow {
             .child(self.acts_with_captions(cx))
     }
 
-    /// Says over the evidence what it is for, and under it what comes next.
-    fn surround(&self, cx: &mut Context<Self>) {
+    /// Says over the evidence what it is for, and below it what comes next, if `has_next`.
+    pub(super) fn surround(&self, has_next: bool, cx: &mut Context<Self>) {
         let is_bad = { self.task(cx) }.is_some_and(|task| standing(task).1 == Tone::Stopped);
-        let reason = self.reason.and_then(|at| self.reasons().get(at));
-        let about = reason.map(|reason| About {
-            title: reason.title.clone(),
-            says: self.says(reason, cx).or_else(|| reason.about.clone()),
-            is_bad,
+        let thing = self.thing.and_then(|at| self.things().get(at));
+        let about = thing.map(|thing| {
+            let whys = thing.whys.iter().map(|why| Why {
+                title: why.title.clone(),
+                says: self.says(why, cx),
+                line: why.line.filter(|_| thing.has_lines()),
+                evidence: why.evidence,
+            });
+            About {
+                whys: whys.collect(),
+                name: thing.about.clone(),
+                is_bad,
+            }
         });
-        let next = self.next_unseen(cx).filter(|at| Some(*at) != self.reason);
+        let next = { self.next_unseen(cx) }.filter(|at| has_next && Some(*at) != self.thing);
         let next = next.and_then(|at| {
-            let reason = self.reasons().get(at)?;
-            let (title, about) = (reason.title.clone(), reason.about.clone());
+            let thing = self.things().get(at)?;
+            let (title, about) = (thing.title(), thing.about.clone());
             Some(Next {
-                reason: at,
+                thing: at,
                 title,
                 about,
             })
@@ -127,16 +135,13 @@ impl TaskWindow {
             .update(cx, |viewer, _| viewer.surround(about, next));
     }
 
-    fn reason_items(&self, cx: &mut Context<Self>) -> Option<Div> {
+    fn things_to_look_at(&self, cx: &mut Context<Self>) -> Option<Div> {
         let theme = cx.theme().clone();
         let review = &self.read.as_ref()?.review;
-        if review.reasons.is_empty() {
+        if review.things.is_empty() {
             return None;
         }
-        let nook = Nook::read(cx);
-        let seen: Vec<bool> = { review.reasons.iter() }
-            .map(|reason| nook.has_seen(&self.key, review, reason))
-            .collect();
+        let seen = review.seen(self.task(cx)?);
         let is_stop = { self.task(cx) }.is_some_and(|task| standing(task).1 == Tone::Stopped);
         let count = seen.iter().filter(|seen| **seen).count();
         let meter = seen.iter().map(|is_seen| {
@@ -153,13 +158,13 @@ impl TaskWindow {
             .gap(px(3.))
             .children(meter.collect::<Vec<_>>());
         let rows = review
-            .reasons
+            .things
             .iter()
             .zip(&seen)
             .enumerate()
-            .map(|(at, (reason, is_seen))| {
-                let is_shown = self.reason == Some(at);
-                let about = reason.about.clone().map(|about| {
+            .map(|(at, (thing, is_seen))| {
+                let is_shown = self.thing == Some(at);
+                let about = thing.about.clone().map(|about| {
                     if is_path(&about) {
                         mono(about, 11.5, theme.muted).truncate()
                     } else {
@@ -171,8 +176,11 @@ impl TaskWindow {
                 } else {
                     theme.yellow_line
                 };
+                // What it is about says more.
+                let says = thing.whys.first().filter(|_| thing.about.is_none());
+                let says = says.and_then(|why| self.says(why, cx));
                 let name = if is_stop { theme.red } else { theme.ink };
-                row(("reason-item", at), is_shown, cx)
+                row(("thing", at), is_shown, cx)
                     .items_start()
                     .py(px(6.))
                     .child(div().pt(px(6.)).child(dot(color, *is_seen || is_shown)))
@@ -188,20 +196,17 @@ impl TaskWindow {
                                     .gap(px(8.))
                                     .min_w_0()
                                     .child(
-                                        strong(reason.title.clone(), 13., name)
+                                        strong(thing.title(), 13., name)
                                             .flex_none()
                                             .max_w_full()
                                             .truncate(),
                                     )
-                                    .children(
-                                        self.says(reason, cx)
-                                            .map(|says| line(says, 13., theme.body)),
-                                    ),
+                                    .children(says.map(|says| line(says, 13., theme.body))),
                             )
                             .children(about),
                     )
                     .on_click(
-                        cx.listener(move |view, _, window, cx| view.show_reason(at, window, cx)),
+                        cx.listener(move |view, _, window, cx| view.show_thing(at, window, cx)),
                     )
             });
         let rows: Vec<_> = rows.collect();
@@ -339,6 +344,8 @@ impl TaskWindow {
             _ => { item.right.clone() }.map(|right| mono(right, 11.5, theme.muted).flex_none()),
         };
         let look = item.look.clone();
+        let settle = item.note.as_ref();
+        let settle = settle.map(|it| Self::settle_button(it.number, !it.is_settled, cx));
         row(("item", at), is_shown, cx)
             .aria_label(SharedString::from(item.name.clone()))
             .children(
@@ -347,6 +354,7 @@ impl TaskWindow {
             )
             .child(name)
             .children(counts)
+            .children(settle)
             .on_click(cx.listener(move |view, _, window, cx| {
                 view.show_look(look.clone(), window, cx);
             }))
@@ -360,25 +368,25 @@ impl TaskWindow {
         let Some(read) = &self.read else {
             return;
         };
-        let reasons = read.review.reasons.len();
+        let things = read.review.things.len();
         let sections =
             { read.sections.iter() }.filter(|section| !section.is_seldom || self.shows_seldom);
         let looks: Vec<&Look> = sections
             .flat_map(|it| &it.items)
             .map(|it| &it.look)
             .collect();
-        let at = self.reason.or_else(|| {
+        let at = self.thing.or_else(|| {
             let look = self.look.as_ref()?;
-            Some(reasons + looks.iter().position(|it| *it == look)?)
+            Some(things + looks.iter().position(|it| *it == look)?)
         });
-        let last = (reasons + looks.len()).saturating_sub(1);
+        let last = (things + looks.len()).saturating_sub(1);
         let to = at.map_or(0, |at| at.saturating_add_signed(by).min(last));
-        match to.checked_sub(reasons).and_then(|at| looks.get(at)) {
+        match to.checked_sub(things).and_then(|at| looks.get(at)) {
             Some(look) => {
                 let look = (*look).clone();
                 self.show_look(look, window, cx);
             }
-            None => self.show_reason(to, window, cx),
+            None => self.show_thing(to, window, cx),
         }
     }
 }

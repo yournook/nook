@@ -1,0 +1,76 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
+ ┃ ? Undecided  1 of 5 looked at                                              ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Your notes on lines  3                                                   │┃
+ ┃│   Why not 15?                                           the line is gone │┃
+ ┃│   docs/spec/auth.md:11                                                   │┃
+ ┃│   5, as in the contract                                                  │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ▸ Keep the old name                                                      │┃
+ ┃│   src/auth/login.rs:7                                                    │┃
+ ┃╰──────────────────────────────────────────────────────── ↑ 13  ↓ 20 more ─╯┃
+ ┃╭─ src/auth/login.rs:7 ────────────────────────────────────────────────────╮┃
+ ┃│ @@ -18,9 +18,9 @@ ## Login                                               │┃
+ ┃│  A login needs an email address and a password.                          │┃
+ ┃│                                                                          │┃
+ ┃│ -After 5 failed attempts the account is locked for 15 minutes, and an em │┃
+ ┃│ ail is sent.                                                             │┃
+ ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ─────── 1-4 of 10 ─╯┃
+ ┃                                                                            ┃
+ ┃  Then  a Approve  r Reject   space More   q Close   i Talk   t Resume      ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.iiii.ii.i.iii.wszswstsww.
+nw.j.jjjjj.l.u.uuuuu.l.x.xxx.l.i.ii...........iiiiiii.iiii.iii.iiii.iiii.iiii.wn
+.wpypyyyyyyyyyppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppw.
+.www.xxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.ww.xxxx.xxxxx.xx.xxxxx..x...................................................ww.
+.ww.........................................................iii.iiii.ii.iiii.ww.
+.ww..........................................................................ww.
+.ww..........................................................................ww.
+.ww..........................................................................ww.
+.wwsfsttttstttstttsttttssssssssssssssssssssssssssssssssssssssssssssssssssssssww.
+.wwssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssww.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.i.ii..i.ii.iiii.www.
+.wll.eeeeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllllllw.
+.wl.hh.hhhhh.hhhhh.hh.hh.hhhhh...............................................lw.
+.wl..........................................................................lw.
+.wl..........................................................................lw.
+.wl.vvvvvvrvrvvvvvvrvvvvvvvvrvvvrvvvvvvvrvvrvvvvvvrvvvrvvrvvvvvvvvrvvvrvvrvv.lw.
+.wl.vvvrvvrvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.lw.
+.wll.iiii.w.ggggggggg.gggg.ggggggg........................lllllll.iii.ii.ii.llw.
+.w............................................................................w.
+.wppqqqqppyppppppppppypppppppppszzzzzsssssspszssssssspszsssssspszsssssssspppppw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f blue on surface
+g bold
+h cyan
+i dim
+j green
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on panel bold
+r on removed
+s on surface
+t on surface bold
+u red bold
+v red on removed
+w yellow
+x yellow bold
+y yellow on panel bold
+z yellow on surface bold

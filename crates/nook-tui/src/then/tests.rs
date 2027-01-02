@@ -404,7 +404,7 @@ fn the_button_to_approve_counts_only_what_is_approved() {
     };
     let mut app = details_of(Scheme::Dark, overview, results);
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("6 reasons"), "{shown}");
+    assert!(shown.contains("1 of 6 looked at"), "{shown}");
     assert!(row_of(&shown).starts_with("a Approve all 5 "), "{shown}");
     assert_eq!(app.reasons(), Some(5));
 }

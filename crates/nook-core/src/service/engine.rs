@@ -366,6 +366,31 @@ impl Engine {
                 .hold_merge(project, Seen { task, run }, held, shown)
                 .await?
                 .into(),
+            Request::NoteLine {
+                project,
+                task,
+                run,
+                place,
+                text,
+            } => s
+                .note_line(project, Seen { task, run }, place, text)
+                .await?
+                .into(),
+            Request::SettleNote {
+                project,
+                task,
+                number,
+                settled,
+            } => s.settle_note(project, task, number, settled).await?.into(),
+            Request::SeeReasons {
+                project,
+                task,
+                run,
+                reasons,
+            } => s
+                .see_reasons(project, Seen { task, run }, reasons)
+                .await?
+                .into(),
             Request::ClosePullRequest {
                 project,
                 task,

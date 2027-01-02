@@ -32,6 +32,7 @@ pub use crate::judgment::event::*;
 pub use crate::judgment::risk::event::*;
 pub use crate::left::event::*;
 pub use crate::limit_wait::event::*;
+pub use crate::line_note::event::*;
 pub use crate::next_start::event::*;
 pub use crate::note::event::*;
 pub use crate::note_issue::event::*;
@@ -41,6 +42,7 @@ pub use crate::prompt::event::*;
 pub use crate::pull_request::event::*;
 use crate::pull_request::{PullRequestStatus, PullRequestUnreachable};
 pub use crate::queue::event::*;
+pub use crate::reason::event::*;
 pub use crate::recovery::event::*;
 pub use crate::refs::event::*;
 pub use crate::retry::event::*;
@@ -108,6 +110,10 @@ pub enum Event {
     BranchLeft(BranchLeft),
     CommitsFound(CommitsFound),
     CommitsTaken(Box<ByHand>),
+    LineNoted(LineNoted),
+    LineNoteSettled(LineNoteSettled),
+    LineNotesFollowed(LineNotesFollowed),
+    ReasonsSeen(ReasonsSeen),
 }
 
 /// On the wire it reads

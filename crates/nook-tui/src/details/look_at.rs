@@ -3,21 +3,19 @@
 
 use nook_client::text::one_line;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
-use nook_protocol::event::Signal;
-use nook_protocol::pull_request::{
-    PullRequestCheck, PullRequestCheckOutcome, Review, ReviewVerdict,
-};
-use nook_protocol::status::{TaskDetails, TaskReport};
+use nook_protocol::reason::thing::{Why, things};
+use nook_protocol::reason::{ReasonId, next_unseen};
+use nook_protocol::status::TaskReport;
 use nook_protocol::task::Task;
 use nook_words::{said_by_daemon, say};
 
 use super::changes::patch_of;
 use super::gates::step_name;
-use super::{
-    Details, Item, ItemId, Looked, Section, Show, Told, Tone, pull_request, section, signal,
-};
+use super::item::Said;
+use super::{Details, Item, ItemId, Section, Show, Told, Tone, pull_request, section, signal};
 use crate::issues::GITHUB;
 use crate::reader::{Results, Source};
+use crate::seen::Looked;
 use crate::text::sentence;
 use crate::then;
 
@@ -25,70 +23,71 @@ pub(crate) fn heading() -> &'static str {
     say!("Look at")
 }
 
-/// As it is remembered once it was seen.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum Reason {
-    Signal(Signal),
-    /// Has what was recorded about it, and which jobs or reviews on GitHub it is from: the next
-    /// ones can fail or say the same again.
-    Cause(CauseKind, Option<String>, Vec<String>),
-}
-
 /// How long what was recorded about a cause can be before it gets an item of its own. In 80 columns,
 /// about as much fits above another text.
 const SHORT: usize = 100;
 
-fn is_about_signals(kind: CauseKind) -> bool {
-    matches!(
-        kind,
-        CauseKind::Review
-            | CauseKind::NoteLeft
-            | CauseKind::NothingChanged
-            | CauseKind::ResultChanged
-    )
-}
-
 pub(super) fn has_the_signals(needs_you: &NeedsYou) -> bool {
-    { needs_you.causes.iter() }.any(|cause| is_about_signals(cause.kind))
+    { needs_you.causes.iter() }.any(|cause| cause.kind.is_about_signals())
 }
 
-/// Each signal to decide about is a reason of its own.
+/// An item for each thing that there is to look at, with every reason that is about it.
 pub(super) fn reasons(results: &Results, needs_you: &NeedsYou, told: &Told) -> Section {
-    let signals = &results.details.signals;
     let mut items: Vec<Item> = Vec::new();
-    for (at, cause) in needs_you.causes.iter().enumerate() {
-        let same = |other: &&Cause| other.kind == cause.kind;
-        let nth = needs_you.causes[..at].iter().filter(same).count();
-        let before = items.len();
-        if is_about_signals(cause.kind) {
-            items.extend(signals.iter().map(|found| signal(&results.details, found)));
-        }
-        let places = cause.look_at.iter();
-        let mut places: Vec<_> = places
-            .map(|place| (place, of_place(results, place, told)))
-            .collect();
-        // What the text can only name comes after what it shows.
-        places.sort_by_key(|(_, (_, is_shown))| !is_shown);
-        let mut places = places.into_iter();
-        if items.len() == before {
-            let first = places.next().map(|(_, (item, _))| item);
-            let whole = first.as_ref().and_then(|_| whole(cause, nth));
-            items.push(of_cause(results, cause, nth, first));
-            items.extend(whole);
-        }
-        for (place, (item, _)) in places {
-            // The list has the files that changed anyway, and each signal has its own already.
-            let is_below = match place {
-                Place::Diff => true,
-                Place::File { .. } => is_about_signals(cause.kind),
-                _ => false,
-            };
-            if !is_below && items.iter().all(|other| other.show != item.show) {
-                items.push(item);
+    for whys in things(&results.details, needs_you) {
+        let mut others = Vec::new();
+        let same = whys.into_iter().map(|why| match why {
+            Why::Signal(found) => signal(&results.details, found),
+            Why::Cause(cause, nth) => {
+                let mut places = places_of(results, cause, told).into_iter();
+                let first = places.next().map(|(_, item)| item);
+                others.extend(first.as_ref().and_then(|_| whole(cause, nth)));
+                others.extend(elsewhere(places));
+                of_cause(results, cause, nth, first)
             }
-        }
+        });
+        items.extend(same.reduce(|mut all, item| {
+            all.join(item);
+            all
+        }));
+        add_new(&mut items, others);
+    }
+    // Each signal has what shows it already, but for example not what the agent said.
+    let of_signals = needs_you
+        .causes
+        .iter()
+        .filter(|cause| cause.kind.is_about_signals() && !results.details.signals.is_empty());
+    for cause in of_signals {
+        let places = places_of(results, cause, told).into_iter();
+        let places = places.filter(|(place, _)| !matches!(place, Place::File { .. }));
+        add_new(&mut items, elsewhere(places).collect());
     }
     section(heading(), Tone::Waits, items)
+}
+
+/// What the text can only name comes after what it shows.
+fn places_of<'a>(results: &Results, cause: &'a Cause, told: &Told) -> Vec<(&'a Place, Item)> {
+    let places = cause.look_at.iter();
+    let mut places: Vec<_> = places
+        .map(|place| (place, of_place(results, place, told)))
+        .collect();
+    places.sort_by_key(|(_, (_, is_shown))| !is_shown);
+    let places = places.into_iter();
+    places.map(|(place, (item, _))| (place, item)).collect()
+}
+
+/// The list has the files that changed anyway.
+fn elsewhere<'a>(places: impl Iterator<Item = (&'a Place, Item)>) -> impl Iterator<Item = Item> {
+    let places = places.filter(|(place, _)| !matches!(place, Place::Diff));
+    places.map(|(_, item)| item)
+}
+
+fn add_new(items: &mut Vec<Item>, others: Vec<Item>) {
+    for item in others {
+        if items.iter().all(|other| other.show != item.show) {
+            items.push(item);
+        }
+    }
 }
 
 fn whole(cause: &Cause, nth: usize) -> Option<Item> {
@@ -113,26 +112,6 @@ pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
     });
     let items: Vec<Item> = items.collect();
     (!items.is_empty()).then(|| section(say!("To do yourself"), Tone::Waits, items))
-}
-
-fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
-    let status = details.pull_request_status.iter();
-    let jobs = |is: fn(&PullRequestCheck) -> bool| {
-        let checks = { status.clone() }.flat_map(|status| &status.checks);
-        let failed = checks.filter(move |check| is(check));
-        failed.map(|check| format!("{:?} {:?}", check.job, check.url))
-    };
-    match kind {
-        CauseKind::CiFailed => {
-            jobs(|check| check.outcome == PullRequestCheckOutcome::Failed).collect()
-        }
-        CauseKind::ChangesRequested => {
-            let reviews = { status.clone() }.flat_map(|status| &status.reviews);
-            let asks = |it: &&Review| it.verdict == ReviewVerdict::ChangesRequested;
-            reviews.filter(asks).map(|it| it.id.clone()).collect()
-        }
-        _ => Vec::new(),
-    }
 }
 
 /// The `text` can begin with the name of a check or a person, which stays as it is.
@@ -186,15 +165,20 @@ fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -
         item.text = say!("The review on PR #{number}", number = open.number);
         item.about = None;
     }
-    let detail = cause.detail.clone();
-    let said = detail.as_deref().map(|it| one_line(&said(cause.kind, it)));
+    let said = { cause.detail.as_deref() }.map(|it| one_line(&said(cause.kind, it)));
     // Without a place, there is a line of its own for it.
     match item.about {
-        None if !item.is_pull_request => item.about = said.map(|it| capital(cause.kind, &it)),
-        _ => item.beside = said.unwrap_or_default(),
+        None if !item.is_pull_request => {
+            item.about = said.as_ref().map(|it| capital(cause.kind, it));
+        }
+        _ => item.beside = said.clone().unwrap_or_default(),
     }
-    let from = on_github(&results.details, cause.kind);
-    item.reason = Some(Reason::Cause(cause.kind, detail, from));
+    item.whys = vec![Said {
+        id: ReasonId::of_cause(&results.details, cause),
+        title: item.text.clone(),
+        says: said.map_or_else(String::new, |it| capital(cause.kind, &it)),
+        line: None,
+    }];
     item
 }
 
@@ -286,14 +270,15 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
 }
 
 impl Details {
-    fn reasons(&self) -> impl Iterator<Item = (usize, &Item)> {
+    /// What there is to look at, with the places in the whole list.
+    pub(crate) fn reasons(&self) -> impl Iterator<Item = (usize, &Item)> {
         let items = { self.sections.iter() }.flat_map(|section| {
             let is_here = section.title == heading();
             section.items.iter().map(move |item| (is_here, item))
         });
         let items = items.enumerate();
         items.filter_map(|(at, (is_here, item))| {
-            (is_here && item.reason.is_some()).then_some((at, item))
+            (is_here && !item.whys.is_empty()).then_some((at, item))
         })
     }
 
@@ -308,17 +293,29 @@ impl Details {
     pub(crate) fn seen(&self, looked: &Looked) -> Vec<bool> {
         let reasons = self.reasons();
         reasons
-            .map(|(_, item)| self.was_looked_at(item, looked))
+            .map(|(_, item)| item.was_looked_at(looked))
             .collect()
     }
 
     /// Returns its place too. After the last one, the first one is next.
     pub(crate) fn next_reason(&self, looked: &Looked) -> Option<(usize, &Item)> {
+        let next = next_unseen(&self.seen(looked), self.chosen_reason())?;
+        self.reasons().nth(next)
+    }
+
+    /// Its place among the reasons.
+    pub(crate) fn chosen_reason(&self) -> Option<usize> {
         let at = self.at()?;
-        let is_left = |(of, item): &(usize, &Item)| *of != at && !self.was_looked_at(item, looked);
-        // From the chosen one on, and around the end.
-        let left = self.reasons().filter(is_left);
-        left.min_by_key(|(of, _)| of.wrapping_sub(at))
+        self.reasons().position(|(of, _)| of == at)
+    }
+
+    /// Or the last one, if there are not so many.
+    pub(crate) fn choose_reason(&mut self, reason: usize) {
+        let last = self.reasons().count().saturating_sub(1);
+        let at = self.reasons().nth(reason.min(last)).map(|(at, _)| at);
+        if let Some(at) = at {
+            self.choose(at);
+        }
     }
 
     pub(super) fn reasons_after(&self) -> Vec<ItemId> {
@@ -345,7 +342,7 @@ impl Results {
         let is_same = |(now, read): (&Cause, &Cause)| {
             // Only the details know more than that the task needs a review, or that a gate failed.
             let known = match read.kind {
-                kind if is_about_signals(kind) => CauseKind::Review,
+                kind if kind.is_about_signals() => CauseKind::Review,
                 CauseKind::GateTimedOut => CauseKind::GateFailed,
                 kind => kind,
             };

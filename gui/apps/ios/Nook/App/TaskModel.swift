@@ -8,10 +8,10 @@ enum Loaded {
     case failed(String)
 }
 
-/// A piece of evidence of a reason, as the reasons were read in the edition.
+/// A piece of what shows a thing to look at, as the things were read in the edition.
 struct EvidenceKey: Hashable {
     let edition: UInt64
-    let reason: UInt32
+    let thing: UInt32
     let at: UInt32
 }
 
@@ -83,8 +83,8 @@ final class TaskModel: Identifiable {
         draw()
     }
 
-    func open(reason: UInt32?) {
-        core.openReason(at: reason)
+    func open(_ thing: UInt32?) {
+        core.open(at: thing)
         draw()
     }
 
@@ -97,7 +97,7 @@ final class TaskModel: Identifiable {
         let loaded: Loaded
         do {
             loaded = .ready(try await offMain {
-                try core.evidence(edition: key.edition, reason: key.reason, at: key.at)
+                try core.evidence(edition: key.edition, thing: key.thing, at: key.at)
             })
         } catch {
             loaded = .failed(error.says)
@@ -107,8 +107,11 @@ final class TaskModel: Identifiable {
 
     /// The person had it on the screen.
     func saw(_ key: EvidenceKey) {
-        core.saw(edition: key.edition, reason: key.reason)
-        draw()
+        let core = core
+        Task {
+            _ = try? await offMain { core.saw(edition: key.edition, thing: key.thing) }
+            draw()
+        }
     }
 
     /// Goes on as long as the step writes its log, and until then only for a log.
@@ -144,8 +147,18 @@ final class TaskModel: Identifiable {
 
     func write(
         note: String, of attempt: Attempt, path: String, side: Side, line: UInt32
-    ) throws {
-        try core.writeNote(attempt: attempt, path: path, side: side, line: line, text: note)
+    ) async throws {
+        let core = core
+        try await offMain {
+            try core.writeNote(attempt: attempt, path: path, side: side, line: line, text: note)
+        }
+        draw()
+    }
+
+    /// A note that is settled does not go along with a rejection.
+    func settle(_ number: UInt64, _ settled: Bool) async throws {
+        let core = core
+        try await offMain { try core.settleNote(number: number, settled: settled) }
         draw()
     }
 }

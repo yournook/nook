@@ -1,4 +1,5 @@
 use nook_protocol::board::Group;
+use nook_protocol::reason::thing::things_to_approve;
 use nook_protocol::task::Task;
 use nook_words::say;
 
@@ -159,7 +160,7 @@ impl App {
     pub(crate) fn reasons(&self) -> Option<usize> {
         let count = match &self.details {
             Some(details) => details.to_approve(),
-            None => self.glance()?.details.signals.len(),
+            None => things_to_approve(&self.glance()?.details.signals).len(),
         };
         (count > 0).then_some(count)
     }
@@ -266,7 +267,7 @@ impl App {
             for action in actions {
                 let name = match action {
                     Action::Approve => match self.reasons() {
-                        Some(count) if count > 1 => say!("Approve all {count} reasons", count),
+                        Some(count) if count > 1 => say!("Approve all {reasons}", reasons = count),
                         _ => say!("Approve").to_owned(),
                     },
                     Action::Change => say!("Priority, earlier tasks").to_owned(),
@@ -383,7 +384,23 @@ impl App {
             return entries;
         }
         match &self.details {
-            Some(details) => moves_of(details, keys),
+            Some(details) => {
+                let mut entries = moves_of(details, keys);
+                let overview = self.spaces.shown().live.task(details.task);
+                if overview.is_some_and(|task| details.chosen_line_note(task).is_some()) {
+                    let settles = say!("Your note is settled, or not");
+                    entries.push(acts(keys, KeyAction::SettleNote, settles));
+                }
+                if self.has_review() {
+                    let other = if self.reviews() {
+                        say!("All details")
+                    } else {
+                        say!("Only the review")
+                    };
+                    entries.push(acts(keys, KeyAction::AllDetails, other));
+                }
+                entries
+            }
             None if self.chosen().is_none() => Vec::new(),
             None if self.closed.is_some() => {
                 let mut entries = moves_with(keys, STEPS, say!("Task"));
@@ -583,6 +600,10 @@ fn moves_of(details: &Details, keys: &Keys) -> Vec<Entry> {
             say!("The standard error")
         };
         all.push(acts(keys, KeyAction::OtherOutput, other));
+    }
+    if details.shows_lines() {
+        let name = say!("A note on a line");
+        all.push(acts(keys, KeyAction::NoteLine, name));
     }
     all
 }

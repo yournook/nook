@@ -13,6 +13,7 @@ use nook_protocol::event::{PullRequest, Verdict};
 use nook_protocol::fix::FixPlan;
 use nook_protocol::issue::{NamedIssue, OpenIssues};
 use nook_protocol::limit::GateLimit;
+use nook_protocol::line_note::LinePlace;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
@@ -30,6 +31,7 @@ use nook_words::{said_by_daemon, say};
 use crate::Machine;
 use crate::clean::{one_line, sentence};
 use crate::diff::Patch;
+use crate::review::Thing;
 use crate::snapshot::{LeadKey, MachineId, ProjectKey, TaskKey};
 
 /// Why there is no answer, in a sentence for a person.
@@ -243,13 +245,56 @@ impl Machine {
         self.decide(key, run, Verdict::Approved { reason })
     }
 
+    /// The notes on lines that are not settled go along. Without any, it needs a `reason`.
     pub fn reject(&self, key: &TaskKey, run: u32, reason: &str) -> Answer<Decided> {
-        let Some(reason) = some(reason) else {
-            return Err(Failure::new(say!(
-                "Say why, so that the next attempt can do better."
-            )));
-        };
+        let reason = reason.trim().to_owned();
         self.decide(key, run, Verdict::Rejected { reason })
+    }
+
+    /// Replaces the note on the line. A blank `text` removes it.
+    pub fn note_line(
+        &self,
+        key: &TaskKey,
+        run: u32,
+        place: LinePlace,
+        text: &str,
+    ) -> Answer<TaskReport> {
+        self.ask_task(
+            key,
+            &Request::NoteLine {
+                project: key.project.clone(),
+                task: key.task,
+                run: Some(run),
+                place,
+                text: text.to_owned(),
+            },
+        )
+    }
+
+    /// The `number` is that of the note. One that is not `settled` is open again.
+    pub fn settle_note(&self, key: &TaskKey, number: u64, settled: bool) -> Answer<TaskReport> {
+        self.ask_task(
+            key,
+            &Request::SettleNote {
+                project: key.project.clone(),
+                task: key.task,
+                number,
+                settled,
+            },
+        )
+    }
+
+    /// The thing was on the screen, so every device shows all its reasons as seen.
+    pub fn see(&self, key: &TaskKey, run: u32, thing: &Thing) -> Answer<TaskReport> {
+        self.ask_task(
+            key,
+            &Request::SeeReasons {
+                project: key.project.clone(),
+                task: key.task,
+                run: Some(run),
+                reasons: thing.whys.iter().map(|why| why.id.clone()).collect(),
+            },
+        )
     }
 
     /// Starts the agent anew. [`Task::text_for_retry`](nook_protocol::task::Task::text_for_retry) is

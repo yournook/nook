@@ -8,7 +8,8 @@ use nook_words::say;
 use super::approve::Seen;
 use super::recheck::more_time;
 use super::{
-    Form, Known, Place, Purpose, Row, fix, issue, merge, merge_hold, new_task, pull_request,
+    Form, Known, Place, Purpose, Row, fix, issue, line_note, merge, merge_hold, new_task,
+    pull_request,
 };
 use crate::action::Action;
 use crate::app::{App, Link};
@@ -53,7 +54,7 @@ impl App {
             },
             Purpose::Act(Action::PullRequest, task) => Request::PlanPullRequest { project, task },
             Purpose::Act(Action::Merge, task) => Request::PlanMerge { project, task },
-            Purpose::New | Purpose::Act(..) => return,
+            Purpose::New | Purpose::Act(..) | Purpose::NoteLine(_) => return,
         };
         let error = self.ensure_same_version(&form.project).err();
         let can_ask = error.is_none();
@@ -77,6 +78,13 @@ impl App {
             .into());
         }
         Ok(())
+    }
+
+    /// They go along with a rejection, and say enough.
+    fn has_open_notes(&self, form: &Form) -> bool {
+        let space = self.spaces.by_project(&form.project);
+        let overview = form.task().and_then(|task| space?.live.task(task));
+        overview.is_some_and(|overview| !overview.open_notes().is_empty())
     }
 
     /// Only what the user has to fill in is checked here.
@@ -148,6 +156,7 @@ impl App {
         let (action, task) = match form.purpose {
             Purpose::Act(action, task) => (action, task),
             Purpose::Issue(task) => return issue::request(form, project, task),
+            Purpose::NoteLine(task) => return line_note::request(form, project, task),
             Purpose::New => {
                 let label = &self.spaces.shown().label;
                 return new_task::request(form, project, label, agent());
@@ -155,7 +164,7 @@ impl App {
         };
         Ok(match action {
             Action::Approve => return self.approval(form, project, task),
-            Action::Reject if is_empty => {
+            Action::Reject if is_empty && !self.has_open_notes(form) => {
                 return Err(say!("Say why, so that the next attempt can do better.").to_owned());
             }
             Action::Reject => Request::DecideTask {

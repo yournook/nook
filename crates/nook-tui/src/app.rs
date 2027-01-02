@@ -131,6 +131,8 @@ pub(crate) struct App {
     pub(crate) digits: Option<Digits>,
     pub(crate) closed: Option<Closed>,
     pub(crate) details: Option<Details>,
+    /// The person wants all details also of a task that waits, and not its [review](crate::review).
+    pub(crate) shows_all: bool,
     /// Is open in place of the details of its task, which are behind it.
     pub(crate) talk: Option<Talk>,
     /// Never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
@@ -205,6 +207,7 @@ impl App {
             digits: None,
             closed: None,
             details: None,
+            shows_all: false,
             talk: None,
             lead: None,
             unheard: None,
@@ -332,6 +335,10 @@ impl App {
                 Response::Snapshot { .. }
                 | Response::ProjectStop { .. }
                 | Response::NoRoom { .. } => true,
+                // The task itself has it.
+                Response::Event(recorded) if matches!(recorded.event, Event::ReasonsSeen(_)) => {
+                    false
+                }
                 // What helps can wait for a task that this one needs.
                 Response::Event(recorded) => with_needed(live, task).contains(&recorded.task),
                 Response::TasksNotClosed { tasks } => {

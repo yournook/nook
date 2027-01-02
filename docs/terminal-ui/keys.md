@@ -4,7 +4,7 @@ You can change the keys of the board and of every window [on a screen](settings.
 
 ```toml
 [keys.board]                           # for the board and all windows
-approve = "w"                          # one key
+approve = "y"                          # one key
 next_project = ["ctrl+n", "ctrl+down"] # or several
 usage = []                             # or none
 
@@ -50,22 +50,22 @@ If you put a space between two keys, an action needs both. The first one does no
 
 ```toml
 [keys.board]
-approve = "x a"
-reject = "x r"
-retry = ["T", "x t"]
+approve = "y a"
+reject = "y r"
+retry = ["T", "y t"]
 ```
 
 After the first key, the last row names what can follow it, even with [`hints = false`](settings.md#without-the-row-of-keys). A click on a name there does the same as its key. nook waits as long as you want.
 
 - **Any other key cancels this and does nothing else,** such as `esc` or a number. A click elsewhere and pasted text do the same.
-- **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
+- **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `y` also presses `"y y"`, because a terminal sends the same for both.
 - **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. In the terminal UI, only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, even if you choose another task.
 - **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys don't.
 - **In the same window, a key can't be both an action and the beginning of two keys.** The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
 
 ## Who to talk to
 
-On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task`, `talk_to_project`, and `talk_to_group` are `i t`, `i p`, and `i g`, and they follow the key of `talk`: with `talk = "w"`, they are `w t`, `w p`, and `w g`. Each can have another key, after `talk` or without it:
+On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task`, `talk_to_project`, and `talk_to_group` are `i t`, `i p`, and `i g`, and they follow the key of `talk`: with `talk = "W"`, they are `W t`, `W p`, and `W g`. Each can have another key, after `talk` or without it:
 
 ```toml
 [keys.board]
@@ -112,7 +112,7 @@ Each table can also exist for only the terminal UI, such as `[tui.keys.board]` o
 
 A name does the same in the app as in the terminal UI, with these differences:
 
-- **Only in the terminal UI** are `command`, `issue_from_note`, `other_output`, `other_part`, `edit_project`, and `remove_project`. In the app, `find` finds a task on the board, and in the details of a task `next_match` and `previous_match` go to the next reason and to the one before.
+- **Only in the terminal UI** are `command`, `issue_from_note`, `other_output`, `note_line`, `settle_note`, `all_details`, `other_part`, `edit_project`, and `remove_project`. In the app, `find` finds a task on the board, and in the details of a task `next_match` and `previous_match` go to the next reason and to the one before.
 - **These do nothing in some windows of the app:** `menu` works on the board and in the sidebar, `left` and `right` don't work in the details of a task, and `find`, `next_match`, and `previous_match` don't work in the list of closed tasks.
 - **After the first of two keys,** choose the second one with the keyboard. A click cancels, also on a name in the last row, and so does another task that becomes the chosen one.
 - **These keys are only in the app, and you can't change them:**
@@ -190,6 +190,9 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `close_pull_request` | `X` | close the pull request | board, details, closed, talk |
 | `drop` | `D` | drop the task | board, details, closed, talk |
 | `other_output` | `e` | the other output of a log | details |
+| `note_line` | `L` | write a note on a line of a change | details |
+| `settle_note` | `x` | settle your note on a line, or open it again | details |
+| `all_details` | `w` | all details, or only the review | details |
 | `other_part` | `d` | the changes, or the terminal again | talk |
 | `decided` | `a` | mark the task as decided, or not | talk |
 | `finish` | `f` | end the conversation | talk |

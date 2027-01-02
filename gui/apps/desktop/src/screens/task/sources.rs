@@ -7,7 +7,7 @@ use gpui::{AnyElement, SharedString};
 use nook_app_model::diff::{FileDiff, LineKind, Patch};
 use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_protocol::task_log::reports_failure;
-use nook_app_model::notes;
+use nook_app_model::notes::LinePlace;
 use nook_words::say;
 
 use crate::ui::lines::{Cell, Line, Side, Source};
@@ -82,7 +82,7 @@ impl Diff {
 
     /// The file and the line in it, for a note.
     #[must_use]
-    pub fn place(&self, row: usize) -> Option<(&str, (notes::Side, u32))> {
+    pub fn place(&self, row: usize) -> Option<LinePlace> {
         let (file, hunk, line) = match *self.rows.get(row)? {
             Row::Line { file, hunk, line } => (file, hunk, line),
             Row::Pair {
@@ -94,7 +94,9 @@ impl Diff {
             Row::File(_) | Row::Without(_) | Row::Hunk { .. } => return None,
         };
         let file = &self.patch.files[file];
-        Some((&file.path, file.hunks[hunk].lines[line].place()?))
+        let (side, line) = file.hunks[hunk].lines[line].place()?;
+        let path = file.path.clone();
+        Some(LinePlace { path, line, side })
     }
 
     fn line_cell(
@@ -516,7 +518,7 @@ index 1..2 100644
     fn a_note_is_on_the_new_line_unless_that_is_gone() {
         let diff = diff(true, 99);
         let places: Vec<_> = (0..diff.count())
-            .map(|row| diff.place(row).map(|it| it.1))
+            .map(|row| diff.place(row).map(|it| (it.side, it.line)))
             .collect();
         let new = |line| Some((NoteSide::New, line));
         let old = |line| Some((NoteSide::Old, line));

@@ -2,6 +2,7 @@ use nook_protocol::config::{OnFail, RiskLevel};
 use nook_protocol::event::{
     MatchedRiskRule, MovedTest, Place, RefChange, Risk, Signal, SignalKind, Subject,
 };
+use nook_protocol::judgment::NOTHING_CHECKED;
 use nook_protocol::task::{Task, TaskState};
 
 use super::*;
@@ -121,11 +122,19 @@ pub(crate) fn several_signals() -> (Task, Results) {
         signal(
             SignalKind::ProtectedFileChanged,
             Some(file("tests/login.rs")),
-            "The tests are protected",
+            "the protected file tests/login.rs changed (The tests are protected)",
         ),
-        signal(SignalKind::HighRisk, Some(file(login)), "Signing in"),
-        signal(SignalKind::GateNotPassed, Some(check), "lint: exit code 1"),
-        signal(SignalKind::NoGate, None, "The task has no gate"),
+        signal(
+            SignalKind::HighRisk,
+            Some(file(login)),
+            &format!("the risk is high because {login} changed (Signing in)"),
+        ),
+        signal(
+            SignalKind::GateNotPassed,
+            Some(check),
+            "the gate \"lint\" exited with code 1",
+        ),
+        signal(SignalKind::NoGate, None, NOTHING_CHECKED),
     ];
     (overview, results)
 }

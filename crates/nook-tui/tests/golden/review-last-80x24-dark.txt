@@ -1,0 +1,71 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃                                                                            ┃
+ ┃╭─ Approve task 18? ─────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint                                  │┃
+ ┃│                                                                          │┃
+ ┃│ ○ Protected file changed, High risk  docs/spec/auth.md                   │┃
+ ┃│ ○ Protected file changed             tests/legacy_login.rs               │┃
+ ┃│ ○ High risk                          Cargo.lock                          │┃
+ ┃│ ○ Gate not passed                    mutation                            │┃
+ ┃│ ○ Result changed                     test                                │┃
+ ┃│ You have looked at everything.                                           │┃
+ ┃│ Nothing is merged. Merging stays with you.                               │┃
+ ┃│                                                                          │┃
+ ┃│ Note, if you want to keep one                                            │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter Approve   esc Cancel                                              │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃                                                                            ┃
+ ┃  w All details   q Close                       r Reject   a Approve all 5  ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.ss.t.tt.t..ttt.tttt.tttttttt.tt.ttt.ttttt.tttttttt.ss.eeee.ee.e.eee.squqsqrqss.
+ls............................................................................sl
+.sggohhhhhhhohhhhohhhogggggggggggggggggggggggggggggggggggggggggggggggggggqrqggs.
+.sgopppoppppoppppppppoppopppopppppoppppppppoooooooooooooooooooooooooooooooooogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgofofffffffffoffffoffffffffoffffoffffoofffffffffffffffffooooooooooooooooooogs.
+.sgofofffffffffoffffofffffffooooooooooooofffffffffffffffffffffooooooooooooooogs.
+.sgofoffffoffffooooooooooooooooooooooooooffffffffffoooooooooooooooooooooooooogs.
+.sgofoffffofffoffffffooooooooooooooooooooffffffffoooooooooooooooooooooooooooogs.
+.sgofoffffffofffffffoooooooooooooooooooooffffoooooooooooooooooooooooooooooooogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgofffffffoffofffffffofffffffofffffoffffoffffooooooooooooooooooooooooooooooogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogs.
+.sgonjjjjjnjjjjjjjnoquuuqqqqqqqqooooooooooooooooooooooooooooooooooooooooooooogs.
+.sggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggs.
+.s............................................................................s.
+.s.quqqqqqqqqqqqqq.quqqqqqqq.....................quqqqqqqqq.njnjjjjjjjnjjjnjn.s.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+kldddddlcccclkldddddlcccclkldlccccccclkldlcccccclkldlccccclkldlccclkkkkkkkkkkkkk
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e dim
+f dim on panel
+g green on panel
+h green on panel bold
+i hover on #1c1c2b
+j ink on green bold
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on green
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s yellow
+t yellow bold
+u yellow on surface bold

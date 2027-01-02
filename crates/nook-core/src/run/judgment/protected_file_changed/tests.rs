@@ -53,6 +53,8 @@ fn a_new_file_has_the_reasons_of_the_rules_that_do_not_ignore_it() {
             "the protected file tests/changed changed (all)",
         ]
     );
+    // The screens show only the rest beside the path.
+    assert_eq!(found[1].special().as_deref(), Some("all; specs"));
 }
 
 #[test]

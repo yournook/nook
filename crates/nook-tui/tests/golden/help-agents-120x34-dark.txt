@@ -11,14 +11,14 @@
           │ Groups of projects     │ Run 2       The task went back to an agent or to the gates.             │eature… │
           │ The line of a task     │ Note        The agent has to tell you something. The task goes on once  │        │
           │ Gates                  │             you approve it.                                             │·PR ────╯
-          │ Approve, reject, drop  │                                                                         │
-          │ Talking to the agent   │ {task}      Stands for what you write, in the prompt there.             │
-          │ Talking to the lead    │ {prompt}    Stands for the whole text, in the arguments there.          │
-          │ GitHub                 │ To talk     An agent needs interactive_args.                            │
+          │ The review             │                                                                         │
+          │ Approve, reject, drop  │ {task}      Stands for what you write, in the prompt there.             │
+          │ Talking to the agent   │ {prompt}    Stands for the whole text, in the arguments there.          │
+          │ Talking to the lead    │ To talk     An agent needs interactive_args.                            │
+          │ GitHub                 │                                                                         │
           │ Issues                 │                                                                         │
           │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
@@ -51,8 +51,8 @@ kwwyppywffwwkkwwnnwwwqq................q.q.................q.Cwxxxwxxxxwxxxxxxxx
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruBBBBBBBBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruBBuBBBBuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
-..........cwggggggwwwwwwwwwwwwwwwwuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
+..........cwggggggwwwwwwwwwwwwwwwwuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........
 ..........cuuuuuuuuuuuuuuuuuuuuuuuuruuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuc..........

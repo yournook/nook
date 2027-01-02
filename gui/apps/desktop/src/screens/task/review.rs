@@ -1,17 +1,14 @@
-//! One reason at a time, large, with what shows it.
+//! One thing to look at at a time, with every reason that is about it and what shows it.
 
-use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
-use nook_app_model::card::{Tone, standing};
-use nook_app_model::review::{Evidence, Reason};
+use gpui::{Context, Div, SharedString, Stateful, div, prelude::*, px};
+use nook_app_model::review::{Evidence, Thing};
 use nook_words::say;
 
 use super::TaskWindow;
 use super::evidence::Shown;
-use crate::nook::Nook;
-use crate::ui::fonts;
 use crate::ui::mark::dot;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong, words};
+use crate::ui::words::{line, medium, mono, words};
 
 /// A path or a name from code, in the font for that.
 pub(in crate::screens) fn is_path(text: &str) -> bool {
@@ -25,21 +22,18 @@ pub(super) fn last_part(path: &str) -> &str {
 }
 
 impl TaskWindow {
-    /// The reasons as a list to go through. With only one, there is no list.
+    /// What there is to look at, as a list to go through. With only one thing, there is no list.
     fn rail(&self, cx: &mut Context<Self>) -> Option<Div> {
         let theme = cx.theme().clone();
         let read = self.read.as_ref()?;
         let review = &read.review;
-        if review.reasons.len() < 2 {
+        if review.things.len() < 2 {
             return None;
         }
-        let nook = Nook::read(cx);
-        let is_seen: Vec<bool> = { review.reasons.iter() }
-            .map(|reason| nook.has_seen(&self.key, review, reason))
-            .collect();
+        let is_seen = review.seen(self.task(cx)?);
         let seen = is_seen.iter().filter(|seen| **seen).count();
-        let rows = review.reasons.iter().zip(is_seen).enumerate();
-        let rows = rows.map(|(at, (reason, is_seen))| self.reason_row(at, reason, is_seen, cx));
+        let rows = review.things.iter().zip(is_seen).enumerate();
+        let rows = rows.map(|(at, (thing, is_seen))| self.thing_row(at, thing, is_seen, cx));
         Some(
             div()
                 .flex()
@@ -60,14 +54,14 @@ impl TaskWindow {
                         .pb(px(8.))
                         .child(words(say!("Look at"), 12.5, theme.muted))
                         .child(words(
-                            say!("{seen} of {total}", seen, total = review.reasons.len()),
+                            say!("{seen} of {total}", seen, total = review.things.len()),
                             12.5,
                             theme.muted,
                         )),
                 )
                 .child(
                     div()
-                        .id("reasons")
+                        .id("things")
                         .track_scroll(&self.list)
                         .overflow_y_scroll()
                         .flex()
@@ -79,16 +73,18 @@ impl TaskWindow {
         )
     }
 
-    fn reason_row(
+    fn thing_row(
         &self,
         at: usize,
-        reason: &Reason,
+        thing: &Thing,
         is_seen: bool,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let theme = cx.theme().clone();
-        let is_shown = self.reason == Some(at);
-        let about = reason.about.clone().or_else(|| self.says(reason, cx));
+        let is_shown = self.thing == Some(at);
+        let title = thing.title();
+        let about = thing.about.clone();
+        let about = about.or_else(|| self.says(&thing.whys[0], cx));
         let hovered = theme.pick.opacity(0.55);
         let color = if is_seen && !is_shown {
             theme.line
@@ -96,9 +92,9 @@ impl TaskWindow {
             theme.yellow_line
         };
         div()
-            .id(("reason", at))
+            .id(("thing", at))
             .role(gpui::Role::Button)
-            .aria_label(SharedString::from(reason.title.clone()))
+            .aria_label(SharedString::from(title.clone()))
             .flex()
             .flex_none()
             .gap(px(10.))
@@ -116,7 +112,7 @@ impl TaskWindow {
                     .flex_1()
                     .min_w_0()
                     .child(
-                        medium(reason.title.clone(), 13., theme.ink)
+                        medium(title, 13., theme.ink)
                             .when(is_seen && !is_shown, |it| it.text_color(theme.muted)),
                     )
                     .children(about.map(|about| {
@@ -127,64 +123,14 @@ impl TaskWindow {
                         }
                     })),
             )
-            .on_click(cx.listener(move |view, _, window, cx| view.show_reason(at, window, cx)))
+            .on_click(cx.listener(move |view, _, window, cx| view.show_thing(at, window, cx)))
     }
 
     pub(super) fn review(&self, cx: &mut Context<Self>) -> Div {
-        let theme = cx.theme().clone();
-        let reason = self.reason.and_then(|at| self.reasons().get(at));
-        let is_stop = { self.task(cx) }.is_some_and(|task| standing(task).1 == Tone::Stopped);
-        let say = reason.map(|reason| {
-            let color = if is_stop { theme.red } else { theme.ink };
-            let about = reason.about.as_ref().map(|about| {
-                let shown = if is_path(about) {
-                    last_part(about)
-                } else {
-                    about
-                };
-                div()
-                    .min_w_0()
-                    .truncate()
-                    .text_size(px(21.))
-                    .line_height(px(30.))
-                    .text_color(theme.ink)
-                    .font(if is_path(about) {
-                        fonts::mono(FontWeight::NORMAL)
-                    } else {
-                        fonts::sans(FontWeight::NORMAL)
-                    })
-                    .when(is_path(about), |it| it.text_size(px(18.)))
-                    .child(SharedString::from(shown.to_owned()))
-            });
-            div()
-                .flex()
-                .flex_col()
-                .flex_none()
-                .gap(px(2.))
-                .pb(px(14.))
-                .child(
-                    div()
-                        .flex()
-                        .items_baseline()
-                        .gap(px(8.))
-                        .min_w_0()
-                        .child(
-                            strong(reason.title.clone(), 21., color)
-                                .font(fonts::sans(FontWeight::BOLD))
-                                .max_h(px(62.))
-                                .overflow_hidden(),
-                        )
-                        .children(about),
-                )
-                .children(
-                    self.says(reason, cx)
-                        .map(|says| words(says, 14.5, theme.body).line_clamp(3)),
-                )
-        });
-        // The reason stands over it in large letters.
-        self.viewer
-            .update(cx, |viewer, _| viewer.surround(None, None));
-        let others = self.others(reason, cx);
+        // The button that stands out goes on to the next one.
+        self.surround(false, cx);
+        let thing = self.thing.and_then(|at| self.things().get(at));
+        let others = self.others(thing, cx);
         let main = div()
             .flex()
             .flex_col()
@@ -192,7 +138,6 @@ impl TaskWindow {
             .min_w_0()
             .px(px(24.))
             .pt(px(20.))
-            .children(say)
             .child(div().flex_1().min_h_0().child(self.viewer.clone()))
             .child(others)
             .child(self.acts(cx));
@@ -204,13 +149,18 @@ impl TaskWindow {
             .child(main)
     }
 
-    /// What else shows the reason, and what was asked, each in one line.
-    fn others(&self, reason: Option<&Reason>, cx: &mut Context<Self>) -> Div {
+    /// What else shows the thing, and what was asked, each in one line.
+    fn others(&self, thing: Option<&Thing>, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let shown = self.viewer.read(cx).shown().cloned();
-        let evidence = reason
+        // A click on a reason goes to its line.
+        let is_line = |it: &&Evidence| {
+            thing.is_some_and(Thing::is_file) && matches!(it, Evidence::File { .. })
+        };
+        let evidence = thing
             .into_iter()
-            .flat_map(|reason| &reason.evidence)
+            .flat_map(|thing| &thing.evidence)
+            .filter(|it| !is_line(it))
             .map(|evidence| {
                 let name = match evidence {
                     Evidence::File { .. } | Evidence::Files { .. } => say!("Code"),

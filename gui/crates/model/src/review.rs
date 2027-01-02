@@ -5,48 +5,52 @@ use nook_client::text::why_it_stopped;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
 use nook_protocol::event::{Signal, Subject};
 use nook_protocol::note::NOTE_LEFT;
-use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestStatus, ReviewVerdict};
+use nook_protocol::pull_request::PullRequestStatus;
+use nook_protocol::reason::thing::{Why, things, things_to_approve};
+use nook_protocol::reason::{ReasonId, StandsOut, next_unseen};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::Task;
 use nook_words::{Language, said_by_daemon, say, with_language};
-use serde::{Deserialize, Serialize};
 
 use crate::action::{Do, Step, possible, that_help};
 use crate::card::Now;
 use crate::clean::{everything, one_line, sentence};
 use crate::details::{name_of_step, of_run};
-use crate::notes::Notes;
 
 mod reading;
-mod seen;
 
 pub use reading::{Attempt, Reading};
-pub use seen::Seen;
 
 const GITHUB: &str = "https://github.com/";
 
-/// As it is remembered once it was seen. The same reason of another run is not seen.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct ReasonId(String);
-
-/// Every text is cleaned, except for the paths and steps that a request needs.
+/// A file, a gate, or something else to look at, with every reason that is about it, see
+/// [`things`]. Every text is cleaned, except for the paths and steps that a request needs.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Reason {
+pub struct Thing {
+    /// In the order of the daemon, and at least one.
+    pub whys: Vec<Said>,
+    /// Which file, gate, or branch it is.
+    pub about: Option<String>,
+    /// What shows it best is first. An app shows that one large.
+    pub evidence: Vec<Evidence>,
+}
+
+/// One reason why the task needs the person.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Said {
     pub id: ReasonId,
     /// Why it stopped. The largest text on the screen.
     pub title: String,
-    /// Which file, gate, or branch it is about.
-    pub about: Option<String>,
-    /// More about it, in a sentence.
+    /// What is special about it, without the title and what the thing is.
     pub says: Option<String>,
-    /// What shows it best is first. An app shows that one large.
-    pub evidence: Vec<Evidence>,
+    pub line: Option<u32>,
+    /// The place of what shows it among the [`evidence`](Thing::evidence).
+    pub evidence: usize,
     /// As the daemon has it.
     detail: Option<String>,
 }
 
-impl Reason {
+impl Said {
     /// As [`says`](Self::says). If that is why the task stopped, also whether it was tried to help
     /// with it since, and when.
     #[must_use]
@@ -56,6 +60,75 @@ impl Reason {
             return Some(one_line(&everything(&why)));
         }
         self.says.clone()
+    }
+}
+
+impl Thing {
+    /// The reasons in one line, each title once.
+    #[must_use]
+    pub fn title(&self) -> String {
+        let mut titles: Vec<&str> = Vec::new();
+        for why in &self.whys {
+            if !titles.contains(&why.title.as_str()) {
+                titles.push(&why.title);
+            }
+        }
+        titles.join(", ")
+    }
+
+    /// Whether the person has looked at it with all of its reasons, on whatever device.
+    #[must_use]
+    pub fn was_seen(&self, task: &Task) -> bool {
+        self.whys.iter().all(|why| task.was_seen(&why.id))
+    }
+
+    /// Whether the changes of a file show it. They have its path above them.
+    #[must_use]
+    pub fn is_file(&self) -> bool {
+        matches!(self.evidence.first(), Some(Evidence::File { .. }))
+    }
+
+    /// Whether the reasons are about more than one line, so that a person goes from one to another.
+    #[must_use]
+    pub fn has_lines(&self) -> bool {
+        let mut lines = self.whys.iter().filter_map(|why| why.line);
+        let first = lines.next();
+        lines.any(|line| Some(line) != first)
+    }
+
+    /// Whether they have a reason in common. One of them can have more since.
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
+        let mut whys = self.whys.iter();
+        whys.any(|why| other.whys.iter().any(|it| it.id == why.id))
+    }
+
+    /// A file without a line is shown at the first line that another reason is about.
+    fn lead_to(&mut self, first: Option<u32>) {
+        for evidence in &mut self.evidence {
+            if let Evidence::File { line, .. } = evidence {
+                *line = line.or(first);
+            }
+        }
+    }
+
+    fn join(mut self, other: Self) -> Self {
+        let place = self
+            .evidence
+            .iter()
+            .position(|own| *own == other.evidence[0]);
+        let place = place.unwrap_or(self.evidence.len());
+        for evidence in other.evidence {
+            if !self.evidence.contains(&evidence) {
+                self.evidence.push(evidence);
+            }
+        }
+        let whys = other.whys.into_iter();
+        self.whys.extend(whys.map(|why| Said {
+            evidence: place,
+            ..why
+        }));
+        self
     }
 }
 
@@ -109,9 +182,8 @@ impl Evidence {
 pub struct Review {
     /// The run that the person sees, for [`Machine::approve`](crate::Machine::approve).
     pub run: u32,
-    commit: Option<String>,
     /// What matters most is first. Empty if the task needs nobody.
-    pub reasons: Vec<Reason>,
+    pub things: Vec<Thing>,
     /// What goes on is first.
     pub steps: Vec<Step>,
     /// The pull request on GitHub.
@@ -121,13 +193,13 @@ pub struct Review {
 /// The one button that stands out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Lead<'a> {
-    /// With the notes on lines, and how many there are.
+    /// With the notes on lines. So many were written about what is shown.
     Reject {
         notes: usize,
     },
-    /// To the reason with this place, which was not seen.
+    /// To the thing with this place, which was not seen.
     Next {
-        reason: usize,
+        thing: usize,
     },
     Do(&'a Step),
 }
@@ -156,49 +228,50 @@ impl Review {
         let needs_you = details.task.needs_you.as_deref();
         let is_current = is_current(task, details);
         let steps = match needs_you.filter(|_| is_current) {
-            Some(needs_you) => that_help(task, needs_you, details.signals.len()),
+            Some(needs_you) => {
+                that_help(task, needs_you, things_to_approve(&details.signals).len())
+            }
             None => possible(task),
         };
         let page = details.pull_request.as_ref().map(|open| open.url.clone());
         Self {
             run: details.runs,
-            commit: details.commit.clone(),
-            reasons: needs_you.map_or_else(Vec::new, |it| reasons(details, it)),
+            things: needs_you.map_or_else(Vec::new, |it| to_look_at(details, it)),
             steps,
             page: page.filter(|url| url.starts_with(GITHUB)),
         }
     }
 
-    /// The first one after `current` that was not seen, and around the end.
+    /// Whether the person has looked at each thing.
     #[must_use]
-    pub fn next_unseen(
-        &self,
-        current: Option<usize>,
-        is_seen: impl Fn(&Reason) -> bool,
-    ) -> Option<usize> {
-        let count = self.reasons.len();
-        let start = current.map_or(0, |at| at + 1);
-        let all = (0..count).map(|after| (start + after) % count);
-        let mut others = all.filter(|&at| Some(at) != current);
-        others.find(|&at| !is_seen(&self.reasons[at]))
+    pub fn seen(&self, task: &Task) -> Vec<bool> {
+        self.things.iter().map(|it| it.was_seen(task)).collect()
     }
 
-    /// `current` is the reason that is shown, if one is.
+    /// How many were not seen.
     #[must_use]
-    pub fn lead(
-        &self,
-        current: Option<usize>,
-        notes: &Notes,
-        is_seen: impl Fn(&Reason) -> bool,
-    ) -> Option<Lead<'_>> {
-        if !notes.is_empty() && self.has(Do::Reject) {
-            return Some(Lead::Reject { notes: notes.len() });
+    pub fn left(&self, task: &Task) -> usize {
+        self.seen(task).iter().filter(|seen| !**seen).count()
+    }
+
+    /// The first one after `current` that was not seen, and around the end.
+    #[must_use]
+    pub fn next_unseen(&self, current: Option<usize>, task: &Task) -> Option<usize> {
+        next_unseen(&self.seen(task), current)
+    }
+
+    /// `current` is the thing that is shown, if one is.
+    #[must_use]
+    pub fn lead(&self, current: Option<usize>, task: &Task) -> Option<Lead<'_>> {
+        let (notes, can_reject) = (task.new_notes(), self.has(Do::Reject));
+        match StandsOut::of(notes, can_reject, &self.seen(task), current) {
+            StandsOut::Reject { notes } => Some(Lead::Reject { notes }),
+            StandsOut::Next { thing } => Some(Lead::Next { thing }),
+            StandsOut::GoOn => {
+                let first = self.steps.iter().find(|step| step.goes_on)?;
+                first.by.map(|_| Lead::Do(first))
+            }
         }
-        if let Some(reason) = self.next_unseen(current, is_seen) {
-            return Some(Lead::Next { reason });
-        }
-        let first = self.steps.iter().find(|step| step.goes_on)?;
-        first.by.map(|_| Lead::Do(first))
     }
 
     #[must_use]
@@ -208,15 +281,17 @@ impl Review {
 }
 
 /// Whether something happened to the task, so that its details have to be read again. What its agent
-/// does just now is not in the details, but that it waits for an answer is.
+/// does just now is not in the details, but that it waits for an answer is. What a person wrote on
+/// lines and has looked at is known without them.
 #[must_use]
 pub fn has_news(before: &Task, now: &Task) -> bool {
-    let without_activity = |task: &Task| Task {
+    let in_details = |task: &Task| Task {
         activity: None,
+        line_notes: Vec::new(),
+        seen_reasons: Vec::new(),
         ..task.clone()
     };
-    before.waits_for_user() != now.waits_for_user()
-        || without_activity(before) != without_activity(now)
+    before.waits_for_user() != now.waits_for_user() || in_details(before) != in_details(now)
 }
 
 /// Whether the `details` say why the `task` needs a person as it is now.
@@ -232,7 +307,7 @@ pub fn is_current(task: &Task, details: &TaskDetails) -> bool {
     let is_same = |(now, read): (&Cause, &Cause)| {
         // Only the details know more than that the task needs a review, or that a gate failed.
         let known = match read.kind {
-            kind if is_about_signals(kind) => CauseKind::Review,
+            kind if kind.is_about_signals() => CauseKind::Review,
             CauseKind::GateTimedOut => CauseKind::GateFailed,
             kind => kind,
         };
@@ -241,33 +316,28 @@ pub fn is_current(task: &Task, details: &TaskDetails) -> bool {
     now.len() == read.len() && now.iter().zip(read).all(is_same)
 }
 
-fn is_about_signals(kind: CauseKind) -> bool {
-    matches!(
-        kind,
-        CauseKind::Review
-            | CauseKind::NoteLeft
-            | CauseKind::NothingChanged
-            | CauseKind::ResultChanged
-    )
-}
-
-/// Each signal to decide about is a reason of its own.
-fn reasons(details: &TaskDetails, needs_you: &NeedsYou) -> Vec<Reason> {
-    let mut reasons: Vec<Reason> = Vec::new();
-    for cause in &needs_you.causes {
-        let places = cause.look_at.iter().map(|place| of_place(details, place));
-        let mut places: Vec<(Evidence, bool)> = places.collect();
-        // What a text can only name comes after what can be shown.
-        places.sort_by_key(|(_, is_shown)| !is_shown);
-        let places = places.into_iter().map(|(evidence, _)| evidence);
-        if is_about_signals(cause.kind) && !details.signals.is_empty() {
-            let signals = details.signals.iter();
-            reasons.extend(signals.map(|signal| of_signal(details, signal)));
-        } else {
-            reasons.push(of_cause(details, cause, together(places.collect())));
+/// What a reason without the others would be. [`things`] says which ones are about the same.
+fn to_look_at(details: &TaskDetails, needs_you: &NeedsYou) -> Vec<Thing> {
+    let each = |why| match why {
+        Why::Signal(signal) => of_signal(details, signal),
+        Why::Cause(cause, _) => {
+            let places = cause.look_at.iter().map(|place| of_place(details, place));
+            let mut places: Vec<(Evidence, bool)> = places.collect();
+            // What a text can only name comes after what can be shown.
+            places.sort_by_key(|(_, is_shown)| !is_shown);
+            let places = places.into_iter().map(|(evidence, _)| evidence);
+            of_cause(details, cause, together(places.collect()))
         }
-    }
-    reasons
+    };
+    let things = things(details, needs_you).into_iter().filter_map(|whys| {
+        let mut same: Vec<Thing> = whys.into_iter().map(each).collect();
+        let first = same.iter().find_map(|it| it.whys[0].line);
+        for it in &mut same {
+            it.lead_to(first);
+        }
+        same.into_iter().reduce(Thing::join)
+    });
+    things.collect()
 }
 
 /// Several files are shown at once, as those of a commit are.
@@ -286,12 +356,7 @@ fn together(evidence: Vec<Evidence>) -> Vec<Evidence> {
     others
 }
 
-/// A reason is remembered by everything that was said about it.
-fn id_of(parts: &impl Serialize) -> ReasonId {
-    ReasonId(serde_json::to_string(parts).unwrap_or_default())
-}
-
-fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -> Reason {
+fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -> Thing {
     let status = details.pull_request_status.as_ref();
     if let Some(said) = status.and_then(|status| on_github(cause.kind, status)) {
         evidence.insert(0, said);
@@ -328,33 +393,21 @@ fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -
             text: text.unwrap_or_else(|| sentence(cause.kind.text())),
         });
     }
-    // The next jobs and reviews can fail or say the same again.
-    let of_github = status.map(|status| sources(cause.kind, status));
-    Reason {
-        id: id_of(&(cause.kind, &cause.detail, of_github)),
-        title: sentence(cause.kind.text()),
-        about: None,
-        says: detail.map(|(_, whole)| one_line(&whole)),
+    let (about, line) = match &evidence[0] {
+        Evidence::File { path, line } => (Some(one_line(path)), *line),
+        _ => (None, None),
+    };
+    Thing {
+        whys: vec![Said {
+            id: ReasonId::of_cause(details, cause),
+            title: sentence(cause.kind.text()),
+            says: detail.map(|(_, whole)| one_line(&whole)),
+            line,
+            evidence: 0,
+            detail: cause.detail.clone(),
+        }],
+        about,
         evidence,
-        detail: cause.detail.clone(),
-    }
-}
-
-fn sources(kind: CauseKind, status: &PullRequestStatus) -> Vec<String> {
-    match kind {
-        CauseKind::CiFailed => {
-            let failed = { status.checks.iter() }
-                .filter(|check| check.outcome == PullRequestCheckOutcome::Failed);
-            failed
-                .map(|check| format!("{:?} {:?}", check.job, check.url))
-                .collect()
-        }
-        CauseKind::ChangesRequested => {
-            let asks = { status.reviews.iter() }
-                .filter(|review| review.verdict == ReviewVerdict::ChangesRequested);
-            asks.map(|review| review.id.clone()).collect()
-        }
-        _ => Vec::new(),
     }
 }
 
@@ -441,7 +494,7 @@ fn message(details: &TaskDetails, run: u32) -> Option<Evidence> {
     })
 }
 
-fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
+fn of_signal(details: &TaskDetails, signal: &Signal) -> Thing {
     let detail = one_line(&said_by_daemon(&signal.detail));
     let text = |title: &str, text: String| {
         let title = title.to_owned();
@@ -457,9 +510,8 @@ fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
             | Subject::Note { .. },
         ) => None,
         Some(Subject::Check { name }) => Some(one_line(name)),
-        Some(subject @ (Subject::File { .. } | Subject::Ref { .. })) => {
-            Some(one_line(&subject.to_string()))
-        }
+        Some(Subject::File { path, .. }) => Some(one_line(path)),
+        Some(subject @ Subject::Ref { .. }) => Some(one_line(&subject.to_string())),
     };
     let evidence = match &signal.subject {
         Some(Subject::File { path, line }) if has_changed(details, path) => Evidence::File {
@@ -494,13 +546,22 @@ fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
         Some(Subject::File { .. } | Subject::Agent { .. }) | None => why(),
     };
     let note = signal.detail.strip_prefix(NOTE_LEFT).map(one_line);
-    Reason {
-        id: id_of(signal),
-        title: signal.kind.words().to_owned(),
+    let special = || Some(sentence(&one_line(&signal.special()?)));
+    let line = match &evidence {
+        Evidence::File { line, .. } => *line,
+        _ => None,
+    };
+    Thing {
+        whys: vec![Said {
+            id: ReasonId::of_signal(signal),
+            title: signal.kind.words().to_owned(),
+            says: note.or_else(special),
+            line,
+            evidence: 0,
+            detail: None,
+        }],
         about,
-        says: Some(note.unwrap_or_else(|| sentence(&detail))),
         evidence: vec![evidence],
-        detail: None,
     }
 }
 

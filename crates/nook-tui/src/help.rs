@@ -20,6 +20,7 @@ pub(crate) enum Topic {
     Groups,
     Card,
     Gates,
+    Review,
     Decisions,
     Talking,
     Lead,
@@ -277,7 +278,6 @@ fn gates() -> Groups {
 
 fn decisions() -> Groups {
     vec![vec![
-        says("● ○", say!("A reason not seen yet, a seen one.")),
         colored(
             say!("<approve> Approve"),
             say!("Accepts every reason. Its branch is then pushed, never merged."),
@@ -331,6 +331,38 @@ fn decisions() -> Groups {
         says("<asked>", say!("What every run was asked and told.")),
         says("<other_output>", say!("Shows the other output of a log.")),
     ]]
+}
+
+fn review() -> Groups {
+    vec![
+        vec![
+            says("● ○", say!("Not looked at yet, or looked at.")),
+            says("<down> <up>", say!("What there is to look at.")),
+            says(
+                "<open>",
+                say!("The next of it. After the last, what you would do then."),
+            ),
+            says(
+                "<next_match> <previous_match>",
+                say!("The line of the next reason, in the changes."),
+            ),
+            says("<all_details>", say!("All details, or only the review.")),
+        ],
+        vec![
+            says(
+                "<note_line>",
+                say!("Then choose a line, and <open> writes a note on it."),
+            ),
+            says(
+                "<settle_note>",
+                say!("Your note is settled. Again, and it is open."),
+            ),
+            says(
+                "<reject>",
+                say!("The agent gets every note that is not settled."),
+            ),
+        ],
+    ]
 }
 
 fn talking() -> Groups {
@@ -542,12 +574,13 @@ fn keys() -> Groups {
 
 impl Topic {
     /// From top to bottom in the list.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::Columns,
         Self::Projects,
         Self::Groups,
         Self::Card,
         Self::Gates,
+        Self::Review,
         Self::Decisions,
         Self::Talking,
         Self::Lead,
@@ -564,6 +597,7 @@ impl Topic {
             Self::Groups => say!("Groups of projects"),
             Self::Card => say!("The line of a task"),
             Self::Gates => say!("Gates"),
+            Self::Review => say!("The review"),
             Self::Decisions => say!("Approve, reject, drop"),
             Self::Talking => say!("Talking to the agent"),
             Self::Lead => say!("Talking to the lead"),
@@ -583,6 +617,7 @@ impl Topic {
             Self::Groups => "terminal-ui/groups.md",
             Self::Card => "terminal-ui/board.md#the-marks-on-a-card",
             Self::Gates => "terminal-ui/gates.md",
+            Self::Review => "terminal-ui/review.md",
             Self::Decisions => "terminal-ui/actions.md",
             Self::Talking => "terminal-ui/talking.md",
             Self::Lead => "terminal-ui/lead.md",
@@ -600,6 +635,7 @@ impl Topic {
             Self::Groups => groups(),
             Self::Card => card(),
             Self::Gates => gates(),
+            Self::Review => review(),
             Self::Decisions => decisions(),
             Self::Talking => talking(),
             Self::Lead => lead(),
@@ -633,6 +669,8 @@ impl App {
             }
         } else if self.talk.is_some() {
             Topic::Talking
+        } else if self.reviews() {
+            Topic::Review
         } else if self.details.is_some() || self.closed.is_some() {
             Topic::Decisions
         } else {

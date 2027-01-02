@@ -12,7 +12,7 @@ use nook_app_model::ask::{Answer, Failure};
 use nook_app_model::clean::one_line;
 use nook_app_model::dialog::{Choice, Given, Picked, Question};
 use nook_app_model::nook_protocol::status::TaskDetails;
-use nook_app_model::review::{Reason, Review};
+use nook_app_model::review::{Review, Thing};
 use nook_words::say;
 
 use super::sending::{Sending, Sends};
@@ -64,7 +64,7 @@ pub fn reject(
     cx: &mut Context<TaskWindow>,
 ) {
     let nook = Nook::of(cx);
-    let (key, reason) = (sent.task.clone(), sent.reason());
+    let (key, notes, text) = (sent.task.clone(), sent.notes.clone(), sent.text.clone());
     let Some(task) = nook.read(cx).snapshot().task(&key).cloned() else {
         return warn(gone(), window, cx);
     };
@@ -74,9 +74,16 @@ pub fn reject(
     let turn = Turn::of(cx.weak_entity(), &key, cx);
     order(
         move |machine| {
-            let question = machine.question(&key, &task, &details, 0, Do::Reject)?;
+            for note in &notes {
+                note.send(machine)?;
+            }
+            let mut question = machine.question(&key, &task, &details, 0, Do::Reject)?;
+            if let Some(field) = &mut question.field {
+                // The notes say why, and the daemon knows all of them.
+                field.is_needed = false;
+            }
             let given = Given {
-                text: reason,
+                text,
                 ..Given::default()
             };
             machine.perform(&key, &question, &given)
@@ -159,7 +166,7 @@ pub(crate) struct Asking {
     does: FocusHandle,
     pub(super) asked: Option<Asked>,
     /// What an approval is about, and whether it was looked at.
-    reasons: Vec<(Reason, bool)>,
+    things: Vec<(Thing, bool)>,
     /// For the next question, because the task has gone on since the last one.
     written: Option<String>,
     pub(super) sending: Sending,
@@ -214,7 +221,7 @@ impl Asking {
             cancel: cx.focus_handle(),
             does: cx.focus_handle(),
             asked: None,
-            reasons: Vec::new(),
+            things: Vec::new(),
             written: None,
             sending: Sending::default(),
         };
@@ -245,13 +252,10 @@ impl Asking {
                     Err(failure) => return asking.fail(said(&failure), cx),
                 };
                 let review = Review::of(&task, &details);
-                let nook = Nook::read(cx);
-                let seen = review.reasons.iter();
-                let seen = seen.map(|reason| nook.has_seen(&key, &review, reason));
-                let seen: Vec<bool> = seen.collect();
-                let left = seen.iter().filter(|seen| !**seen).count();
+                let now = Nook::read(cx).snapshot().task(&key).unwrap_or(&task);
+                let (seen, left) = (review.seen(now), review.left(now));
                 if by == Do::Approve {
-                    asking.reasons = review.reasons.into_iter().zip(seen).collect();
+                    asking.things = review.things.into_iter().zip(seen).collect();
                 }
                 ask(
                     move |machine| machine.question(&key, &task, &details, left, by),
@@ -445,10 +449,11 @@ impl Asking {
         );
     }
 
-    fn reasons(&self, cx: &App) -> impl IntoElement + use<> {
+    fn things(&self, cx: &App) -> impl IntoElement + use<> {
         let theme = cx.theme().clone();
-        let rows = self.reasons.iter().map(move |(reason, is_seen)| {
-            let about = reason.about.clone().or_else(|| reason.says.clone());
+        let rows = self.things.iter().map(move |(thing, is_seen)| {
+            let about = thing.about.clone();
+            let about = about.or_else(|| thing.whys[0].says.clone());
             div()
                 .flex()
                 .items_center()
@@ -462,7 +467,7 @@ impl Asking {
                     },
                     *is_seen,
                 ))
-                .child(strong(reason.title.clone(), 14., theme.ink).flex_none())
+                .child(strong(thing.title(), 14., theme.ink).flex_none())
                 .children(about.map(|about| {
                     if is_path(&about) {
                         mono(about, 11.5, theme.muted).truncate()
@@ -508,8 +513,8 @@ impl Render for Asking {
         let question = &asked.question;
         let mut dialog = Dialog::new(question.title.clone())
             .child(words(self.title.clone(), 14., theme.ink).line_clamp(2));
-        if !self.reasons.is_empty() {
-            dialog = dialog.child(self.reasons(cx));
+        if !self.things.is_empty() {
+            dialog = dialog.child(self.things(cx));
         }
         if !question.facts.is_empty() {
             let facts = question.facts.iter().map(|fact| {

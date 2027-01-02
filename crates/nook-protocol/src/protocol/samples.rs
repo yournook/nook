@@ -17,12 +17,14 @@ pub mod group;
 pub mod issue;
 mod lead;
 mod limit_wait;
+mod line_note;
 mod note_issue;
 mod operation;
 mod project;
 mod prompt;
 mod pull_request;
 pub mod queue;
+mod reason;
 mod recheck;
 mod restart;
 mod resume;
@@ -75,6 +77,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("lead", lead::all()),
         ("left", Samples::of_events(crate::left::event::samples::all())),
         ("limit_wait", limit_wait::all()),
+        ("line_note", line_note::all()),
         ("next_start", Samples::of_events(crate::next_start::event::samples::all())),
         ("note", Samples::of_events(crate::note::event::samples::all())),
         ("note_issue", note_issue::all()),
@@ -85,6 +88,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("prompt", prompt::all()),
         ("pull_request", pull_request::all()),
         ("queue", queue::all()),
+        ("reason", reason::all()),
         ("recheck", recheck::all()),
         ("recovery", Samples::of_events(crate::recovery::event::samples::all())),
         ("refs", Samples::of_events(crate::refs::event::samples::all())),

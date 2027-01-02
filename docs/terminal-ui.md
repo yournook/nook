@@ -31,6 +31,7 @@ Each feature has its own page:
 - [Resume or retry](terminal-ui/resume.md): let the agent of a stopped task continue, in the same conversation or in a new one
 - [Projects](terminal-ui/projects.md): the list of your projects, and how to add and remove one
 - [Groups of projects](terminal-ui/groups.md): the tasks of several projects on one board
+- [The review of a task that waits for you](terminal-ui/review.md): what there is to look at, and notes on lines
 - [The details of a task](terminal-ui/details.md): everything you can look at, and what was asked
 - [Every stop and start of a task](terminal-ui/history.md): when and why it stopped and continued
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note

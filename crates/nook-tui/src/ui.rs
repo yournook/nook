@@ -8,6 +8,7 @@ use nook_protocol::task::TaskId;
 
 use crate::canvas::{Border, Canvas, THICK, THIN};
 use crate::details::Pane;
+use crate::doc::LineOf;
 use crate::form::Row;
 use crate::help::Topic;
 use crate::keys::Press;
@@ -34,6 +35,8 @@ pub(crate) enum Does {
     /// Also opens the list if it was hidden.
     OpenProjects,
     Projects,
+    /// The place in the evidence that a reason is about.
+    Line(LineOf),
     Show(Entry),
     Fold(MachineGroup),
     AddProject,

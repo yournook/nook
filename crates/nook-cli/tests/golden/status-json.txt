@@ -1205,6 +1205,7 @@ $ nook status 1 --json
     "signals": [],
     "decision": null,
     "diff": null,
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -1306,6 +1307,7 @@ $ nook status 2 --json
     "signals": [],
     "decision": null,
     "diff": null,
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -1422,6 +1424,7 @@ $ nook status 3 --json
     "signals": [],
     "decision": null,
     "diff": null,
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -1574,6 +1577,7 @@ $ nook status 4 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -1735,6 +1739,7 @@ $ nook status 5 --json
       "files": [],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -2007,6 +2012,7 @@ $ nook status 6 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -2197,6 +2203,7 @@ $ nook status 7 --json
     "signals": [],
     "decision": null,
     "diff": null,
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -2327,6 +2334,7 @@ $ nook status 8 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -2599,6 +2607,7 @@ $ nook status 9 --json
       "files": [],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -2827,6 +2836,7 @@ $ nook status 10 --json
       "files": [],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -3089,6 +3099,7 @@ $ nook status 11 --json
       "files": [],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -3314,6 +3325,7 @@ $ nook status 12 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -3549,6 +3561,7 @@ $ nook status 13 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -3753,6 +3766,7 @@ $ nook status 14 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": {
       "number": 40,
       "url": "https://github.com/yournook/app/pull/40",
@@ -3947,6 +3961,7 @@ $ nook status 15 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": {
       "number": 40,
       "url": "https://github.com/yournook/app/pull/40",
@@ -4168,6 +4183,7 @@ $ nook status 16 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -4341,6 +4357,7 @@ $ nook status 17 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -4519,6 +4536,7 @@ $ nook status 18 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -4764,6 +4782,7 @@ $ nook status 19 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -5022,6 +5041,7 @@ $ nook status 20 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -5208,6 +5228,7 @@ $ nook status 21 --json
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,
@@ -5407,6 +5428,7 @@ $ nook status 22 --json
     "signals": [],
     "decision": null,
     "diff": null,
+    "line_notes": [],
     "pull_request": null,
     "pull_request_status": null,
     "pull_request_unreachable": null,

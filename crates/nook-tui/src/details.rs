@@ -19,10 +19,12 @@ mod asked;
 mod beside;
 mod by_hand;
 mod changes;
+mod elsewhere;
 mod gates;
 mod history;
 mod item;
 mod kept_output;
+mod line_notes;
 mod look_at;
 mod more;
 mod notes;
@@ -45,9 +47,10 @@ use status::not_pushed;
 use text::{Text, doc_of};
 
 pub(crate) use item::{Item, Tone};
-pub(crate) use look_at::{Reason, heading as look_at_heading};
+pub(crate) use line_notes::name_of as name_of_place;
+pub(crate) use look_at::heading as look_at_heading;
 pub(crate) use relations::LeadsTo;
-pub(crate) use signals::{Looked, fit_about, kind_of, was_looked_at};
+pub(crate) use signals::to_approve;
 pub(crate) use status::Status;
 pub(crate) use text::TextState;
 
@@ -350,6 +353,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let shown: Vec<Show> = shown.map(|item| item.show.clone()).collect();
     all.extend(look_at);
     all.extend(look_at::yourself(&details.task));
+    all.extend(line_notes::notes(details));
     if !details.signals.is_empty() && !has_the_signals {
         let items = details.signals.iter().map(|found| signal(details, found));
         all.push(section(

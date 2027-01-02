@@ -117,6 +117,13 @@ fn everywhere() -> Vec<(String, App)> {
     all.push(("the board of a group".to_owned(), group.clone()));
     press(&mut group, control('p'));
     all.push(("a group in the list".to_owned(), group));
+    let reviewed = |keys: &str| {
+        let mut app = review(Scheme::Plain, SIZE, two_notes());
+        press_keys(&mut app, keys);
+        app
+    };
+    all.push(("a review".to_owned(), reviewed("")));
+    all.push(("a line with a note".to_owned(), reviewed("L")));
     // What only such a task has.
     for (name, overview) in [
         ("a note", with_a_note().0),
@@ -372,6 +379,7 @@ fn no_screen_and_no_list_names_a_default_key_that_was_changed() {
                 "A project",
                 "A word",
                 "A larger",
+                "A login",
             ];
             let shown = articles
                 .iter()
@@ -557,13 +565,13 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     use KeyAction::{First, Leave, NextProject, PreviousProject, Projects, Retry, SwitchList};
     let default = Keys::default();
     let changed = keys(
-        "first = \"w\"\nretry = \"ctrl+r\"\nfix = []\nnext_project = \"]\"\nprojects = \"f2\"\n\
+        "first = \"H\"\nretry = \"ctrl+r\"\nfix = []\nnext_project = \"]\"\nprojects = \"f2\"\n\
          leave = \"Q\"\nfind = \"ctrl+f\"\n",
     );
     let without = keys(&none());
     let labels = |action| [&default, &changed, &without].map(|keys| label(keys, action));
     let names = |action| [&default, &changed, &without].map(|keys| name(keys, action));
-    assert_eq!(labels(First), ["gg", "ww", ""]);
+    assert_eq!(labels(First), ["gg", "HH", ""]);
     assert_eq!(label(&keys("first = \"f3\""), First), "f3");
     assert_eq!(labels(Retry), ["T", "ctrl+r", ""]);
     assert_eq!(names(Retry), ["T", "ctrl+r", ":retry"]);
@@ -584,9 +592,9 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     assert_eq!(start(&default), "ctrl+p and then s starts it.");
     assert_eq!(start(&changed), "f2 and then s starts it.");
     // Whichever window asks, each key is that of where it is pressed.
-    let of_both = "projects = \"f2\"\n[keys.projects]\nprojects = \"f3\"\nstop_project = \"x\"";
+    let of_both = "projects = \"f2\"\n[keys.projects]\nprojects = \"f3\"\nstop_project = \"K\"";
     let of_both = keys(of_both).on(Window::Projects);
-    assert_eq!(start(&of_both), "f2 and then x starts it.");
+    assert_eq!(start(&of_both), "f2 and then K starts it.");
     let in_words = "In the list of projects, s starts it.";
     assert_eq!(start(&keys("projects = []")), in_words);
 
@@ -613,10 +621,10 @@ fn a_text_names_the_key_in_use_or_what_else_does_it() {
     assert_eq!(fill(&changed, text), "ctrl+r or t, ] ctrl+k too.");
     assert_eq!(fill(&default, "nothing"), "nothing");
     // The key of a window, whichever keys are given.
-    let in_lead = keys("[keys.lead]\ntalk = \"x\"");
+    let in_lead = keys("[keys.lead]\ntalk = \"K\"");
     let text = "<talk>, <lead.talk>, <board.down/up>";
-    assert_eq!(fill(&in_lead, text), "i, x, j k");
-    assert_eq!(fill(&in_lead.on(Window::Lead), text), "x, x, j k");
+    assert_eq!(fill(&in_lead, text), "i, K, j k");
+    assert_eq!(fill(&in_lead.on(Window::Lead), text), "K, K, j k");
 }
 
 /// Only the command for the agent of a task does not help there.
@@ -794,7 +802,7 @@ fn a_button_is_never_cut_in_its_key() {
 
 #[test]
 fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
-    let to_y = "[keys.board]\napprove = \"y\"\nleave = \"x\"\n";
+    let to_y = "[keys.board]\napprove = \"y\"\nleave = \"K\"\n";
 
     // A dialog stays with what was written.
     let mut app = board();
@@ -848,12 +856,12 @@ fn a_change_of_the_file_counts_at_once_in_whatever_is_open() {
     type_keys(&mut app, "q");
     save(&mut app, to_y);
     let shown = screen(&mut app, SIZE);
-    assert!(shown.contains("Press x again to leave nook."), "{shown}");
+    assert!(shown.contains("Press K again to leave nook."), "{shown}");
     let mut other = app.clone();
     type_keys(&mut other, "q");
     assert!(!other.leave && other.bottom != Bottom::Leave(LeaveKey::Q));
     let mut without = app.clone();
-    type_keys(&mut app, "x");
+    type_keys(&mut app, "K");
     assert!(app.leave);
     save(&mut without, "[keys.board]\nleave = []\n");
     let shown = screen(&mut without, SIZE);
@@ -900,7 +908,7 @@ fn a_person_can_always_go_back_and_leave() {
 
 #[test]
 fn the_key_to_leave_is_pressed_twice_whichever_it_is() {
-    for (line, label) in [("leave = \"x\"", "x x"), ("leave = \"f10\"", "f10 x2")] {
+    for (line, label) in [("leave = \"K\"", "K K"), ("leave = \"f10\"", "f10 x2")] {
         let mut app = board();
         set(&mut app, line);
         let mut entries = app.sections().into_iter().flat_map(|it| it.entries);
@@ -939,8 +947,8 @@ fn the_help_says_only_what_is_true_with_the_keys_in_use() {
         says.contains("gg G Go to the first, and to the last."),
         "{says}"
     );
-    let says = help(Topic::Keys, "up = \"w\"");
-    assert!(says.contains("h j w l Move. "), "{says}");
+    let says = help(Topic::Keys, "up = \"H\"");
+    assert!(says.contains("h j H l Move. "), "{says}");
     assert!(!says.contains("like the arrows"), "{says}");
 
     // This one is as wide as the room before the text, which is in the next row then.
@@ -979,7 +987,7 @@ fn the_help_names_the_keys_of_the_window_that_a_text_is_about() {
         let words: Vec<&str> = words.filter(|word| !word.is_empty()).collect();
         words.join(" ")
     };
-    let other = "leave = \"x\"\ntalk = \"y\"";
+    let other = "leave = \"K\"\ntalk = \"y\"";
     let keys = says(Topic::Keys, other);
     assert!(keys.contains("On the board, q q too."), "{keys}");
     let github = says(Topic::GitHub, other);
@@ -1174,13 +1182,13 @@ fn a_message_after_an_action_names_a_key_only_if_it_acts_on_that_task() {
 /// The list of projects can have a key of its own for the lead.
 #[test]
 fn who_leaves_a_lead_reads_the_key_that_goes_back_to_it_from_there() {
-    let in_list = "talk = []\n[keys.projects]\ntalk = \"x\"";
-    let in_lead = "[keys.lead]\ntalk = \"x\"";
+    let in_list = "talk = []\n[keys.projects]\ntalk = \"K\"";
+    let in_lead = "[keys.lead]\ntalk = \"K\"";
     for (lines, from_the_list, says) in [
         ("talk = \"f1\"", false, " f1 goes back to it."),
         ("talk = \"f1\"", true, " f1 goes back to it."),
-        (in_list, false, " ctrl+p and then x goes back to it."),
-        (in_list, true, " x goes back to it."),
+        (in_list, false, " ctrl+p and then K goes back to it."),
+        (in_list, true, " K goes back to it."),
         // The one in the conversation is no help outside of it.
         (in_lead, false, " i goes back to it."),
         ("talk = []", false, ""),
@@ -1252,7 +1260,7 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
 fn the_key_of_the_help_closes_it_unless_it_does_something_there() {
     for (key, event, closes) in [
         ("tab", KeyCode::Tab.into(), false),
-        ("w", KeyCode::Char('w').into(), true),
+        ("H", KeyCode::Char('H').into(), true),
         // Without `ctrl`, this one goes to the next topic.
         ("ctrl+j", control('j'), true),
     ] {
@@ -1451,8 +1459,8 @@ fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {
 
 #[test]
 fn a_line_of_a_window_wins_there_over_one_for_all() {
-    let lines = "approve = \"y\"\n[keys.details]\napprove = \"w\"\n[keys.closed]\nopen = \"w\"";
-    for (window, key, other) in [(Window::Board, 'y', 'w'), (Window::Details, 'w', 'y')] {
+    let lines = "approve = \"y\"\n[keys.details]\napprove = \"H\"\n[keys.closed]\nopen = \"H\"";
+    for (window, key, other) in [(Window::Board, 'y', 'H'), (Window::Details, 'H', 'y')] {
         let mut app = in_window(window);
         set(&mut app, lines);
         let row = screen(&mut app, LARGE);
@@ -1464,7 +1472,7 @@ fn a_line_of_a_window_wins_there_over_one_for_all() {
     }
     let mut app = in_window(Window::Closed);
     set(&mut app, lines);
-    type_keys(&mut app, "w");
+    type_keys(&mut app, "H");
     assert!(app.details.is_some());
 }
 
@@ -1503,21 +1511,21 @@ fn esc_goes_back_from_every_window_without_any_key_in_the_file() {
 #[test]
 fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
     let mut app = beside(Window::Talk);
-    set(&mut app, "[keys.talk]\ndecided = \"y\"\nfinish = \"w\"");
+    set(&mut app, "[keys.talk]\ndecided = \"y\"\nfinish = \"H\"");
     type_keys(&mut app, "i");
     let row = screen(&mut app, LARGE);
     assert!(row.contains(" ctrl+g y It is decided "), "{row}");
     press(&mut app, control('g'));
     type_keys(&mut app, "yi");
     let row = screen(&mut app, LARGE);
-    assert!(row.contains(" ctrl+g w End talk, run gates "), "{row}");
+    assert!(row.contains(" ctrl+g H End talk, run gates "), "{row}");
 
     // In a conversation, `enter` is of the program, whatever opens it.
     let mut lead = beside(Window::Lead);
-    set(&mut lead, "[keys.lead]\nopen = \"w\"\ntalk = \"y\"");
+    set(&mut lead, "[keys.lead]\nopen = \"H\"\ntalk = \"y\"");
     type_keys(&mut lead, "i");
     assert!(!lead.types_to_the_lead());
-    type_keys(&mut lead, "w");
+    type_keys(&mut lead, "H");
     assert!(lead.types_to_the_lead());
     press(&mut lead, control('g'));
     type_keys(&mut lead, "y");

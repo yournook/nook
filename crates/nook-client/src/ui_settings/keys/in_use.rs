@@ -234,11 +234,11 @@ impl Found {
     /// defaults that no line took.
     pub(in crate::ui_settings) fn settle(
         &mut self,
-        own: Interface,
+        interface: Interface,
         line_of: impl Fn(usize) -> usize,
     ) -> Keys {
         let mut lines = std::mem::take(&mut self.lines);
-        lines.retain(|line| line.of != For::Only(own.other()));
+        lines.retain(|line| line.of != For::Only(interface.other()));
         // A line for only this one wins.
         lines.sort_by_key(|line| (line.of == For::Both, line.at));
         let (for_all, own): (Vec<&Line>, Vec<&Line>) =
@@ -285,7 +285,9 @@ impl Found {
                 };
                 let defaults = action.defaults(&of_talk);
                 let (free, gone) = without_the_taken(action, &defaults, taken_by);
-                if let Some((at, what)) = gone.filter(|_| action.windows().contains(&window)) {
+                if let Some((at, what)) =
+                    gone.filter(|_| action.windows().contains(&window) && action.is_for(interface))
+                {
                     lost.push((window, Lost { action, at, what }));
                 }
                 used.push((free, Source::Default));

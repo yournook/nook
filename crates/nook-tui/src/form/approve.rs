@@ -7,11 +7,11 @@ use super::recheck::unfinished;
 use super::{Form, Known, Purpose};
 use crate::action::Action;
 use crate::app::App;
-use crate::details::{fit_about, kind_of, was_looked_at};
+use crate::details::to_approve;
 use crate::form_view::says::Says;
 use crate::keys::fill;
 use crate::machine::ProjectKey;
-use crate::text::{fit, fit_end, width};
+use crate::text::{fit, sentence, width};
 use crate::theme::{Hue, Theme};
 
 /// What a dialog has to have shown before it can be answered.
@@ -82,41 +82,38 @@ pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
         }
         Known::Results(results) => {
             let details = &results.details;
-            let signals = &details.signals;
-            let kinds: Vec<String> = signals.iter().map(kind_of).collect();
-            let widest = kinds.iter().map(|kind| width(kind)).max().unwrap_or(0);
+            let items = to_approve(details);
+            let widest = items.iter().map(|item| width(&item.text)).max();
+            // A path is there too, whatever the reasons for looking at it are.
+            let widest = widest.unwrap_or(0).min(room / 2);
+            let looked = app.spaces.shown().looked(task);
             let mut left = 0;
-            for (signal, kind) in signals.iter().zip(&kinds) {
-                let (mark, style) = if was_looked_at(details, signal, &app.spaces.shown().looked) {
+            for item in &items {
+                let (mark, style) = if item.was_looked_at(&looked) {
                     ("○", dim)
                 } else {
                     left += 1;
                     ("●", theme.fg(Hue::Yellow))
                 };
-                let gap = " ".repeat(widest - width(kind));
+                let names = fit(&item.text, widest);
+                let gap = " ".repeat(widest - width(&names));
                 let room_for_about = room.saturating_sub(widest + 4);
-                let about = fit_about(signal, room_for_about)
-                    .unwrap_or_else(|| fit_end(&signal.detail, room_for_about));
-                let line = format!("{mark} {kind}{gap}  {about}");
+                let about = { item.fit_about(room_for_about) }
+                    .unwrap_or_else(|| fit(&sentence(&item.beside), room_for_about));
+                let line = format!("{mark} {names}{gap}  {about}");
                 says.reasons.push((fit(&line, room), style));
             }
-            let count = signals.len();
-            if count > 1 {
-                says.title = say!(
-                    "Approve task {id} with all {count} reasons?",
-                    id = task,
-                    count
-                );
-            }
+            let count = items.len();
             match (count, left) {
                 (0, _) => {}
-                (_, 0) => says.after(say!("You have looked at every reason."), text),
+                (_, 0) => says.after(say!("You have looked at everything."), text),
                 _ => {
                     let line = say!("You have not looked at {left} of {count} (●).", left, count);
                     says.after(&line, theme.bold(Hue::Text));
                 }
             }
-            if signals
+            if details
+                .signals
                 .iter()
                 .any(|signal| signal.kind == SignalKind::NoteLeft)
             {

@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nook_app_model::action::{Do, Step};
 use nook_app_model::dialog::{Choice, Given, Picked, Question};
-use nook_app_model::notes::Notes;
 use nook_app_model::review::{Lead, Review};
 use nook_words::say;
 
@@ -146,8 +145,6 @@ pub struct Asked {
     /// What was in the field at first.
     begins: String,
     run: u32,
-    /// Those that the reason of a rejection began with.
-    notes: Notes,
     /// One for each choice of the question.
     picked: Mutex<Vec<Picked>>,
 }
@@ -164,7 +161,7 @@ impl TaskScreen {
             return Err(Problem::new(why));
         }
         let review = Review::of(&task, &details);
-        let left = self.computer.kept().seen.left(&self.key, &review);
+        let left = review.left(&task);
         let machine = &self.computer.machine;
         let question = machine.question(&self.key, &task, &details, left, action.into())?;
         Ok(Arc::new(Asked::new(self, question, details.runs)))
@@ -188,7 +185,7 @@ impl Asked {
     /// What is in the field now. A sheet that is made anew begins with it.
     pub fn text(&self) -> String {
         let kept = self.screen.computer.kept();
-        kept.text(&self.about(), &self.begins, &self.notes)
+        kept.text(&self.about(), &self.begins)
     }
 
     /// As the person has left them.
@@ -216,8 +213,7 @@ impl Asked {
     /// What the person has written so far. It is there again after the question was closed.
     pub fn keep(&self, text: &str) {
         let mut kept = self.screen.computer.kept();
-        let notes = self.notes.clone();
-        kept.set_text(self.about(), Some(self.run), &self.begins, notes, text);
+        kept.set_text(self.about(), Some(self.run), &self.begins, text);
     }
 
     /// Does it, with what the person wrote and chose. Returns what to say. It blocks.
@@ -228,38 +224,23 @@ impl Asked {
             text: text.trim_end().to_owned(),
             chosen: self.picked().iter().map(|picked| picked.chosen).collect(),
         };
-        // What was kept can still be without the notes that were written since.
         self.keep(text);
         let said = computer.machine.perform(task, &self.question, &given)?;
-        let mut kept = computer.kept();
-        kept.sent_text(&self.about(), text);
-        if self.question.by == Do::Reject {
-            kept.sent(task, self.run, &self.notes);
-        }
+        computer.kept().sent_text(&self.about(), text);
         Ok(said)
     }
 }
 
 impl Asked {
     pub(crate) fn new(screen: Arc<TaskScreen>, question: Question, run: u32) -> Self {
-        let notes = if question.by == Do::Reject {
-            screen.notes(run)
-        } else {
-            Notes::default()
-        };
-        let begins = match &question.field {
-            // What the person writes is no part of the last note.
-            Some(_) if !notes.is_empty() => notes.reason() + "\n\n",
-            Some(field) => field.text.clone(),
-            None => String::new(),
-        };
+        let field = question.field.as_ref();
+        let begins = field.map_or_else(String::new, |field| field.text.clone());
         let picked = question.choices.iter().map(Choice::begin).collect();
         Self {
             screen,
             question,
             begins,
             run,
-            notes,
             picked: Mutex::new(picked),
         }
     }

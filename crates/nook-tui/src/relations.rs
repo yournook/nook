@@ -182,8 +182,9 @@ pub(crate) fn why_it_waits(task: &Task) -> String {
 impl App {
     /// The part that has the keys keeps them. Returns whether there is such a reason.
     pub(crate) fn show_next_reason(&mut self) -> bool {
-        let looked = &self.spaces.shown().looked;
-        let next = { self.details.as_ref() }.and_then(|details| details.next_reason(looked));
+        let space = self.spaces.shown();
+        let next = { self.details.as_ref() }
+            .and_then(|details| details.next_reason(&space.looked(details.task)));
         let Some((at, _)) = next else {
             return false;
         };

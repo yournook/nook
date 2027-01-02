@@ -106,6 +106,28 @@
   "shown": []
 }
 {
+  "type": "note_line",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "place": {
+    "path": "src/lib.rs",
+    "line": 12,
+    "side": "new"
+  },
+  "text": "Name it."
+}
+{
+  "type": "see_reasons",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "reasons": [
+    "08ff6c9ccfade565",
+    "d6cc1b638b92b4c9"
+  ]
+}
+{
   "type": "close_pull_request",
   "project": "app",
   "task": 7,

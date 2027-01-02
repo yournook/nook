@@ -10,7 +10,8 @@ use nook_app_model::nook_protocol::pull_request::merger::samples::{
     sample_hold, sample_task_to_merge,
 };
 use nook_app_model::nook_protocol::task::TaskState;
-use nook_app_model::notes::Side;
+use nook_app_model::notes::{LinePlace, Side};
+use nook_app_model::review::Attempt;
 
 use super::{TaskWindow, open};
 use crate::fake::{Fake, Tells, key, key_in, until, window};
@@ -19,6 +20,7 @@ use crate::screens::decide::{self, Asking};
 use crate::screens::talk::Talk;
 use crate::shell::tests::said;
 use crate::shell::{Shell, close};
+use crate::written::Written;
 
 /// Longer than an enter takes to come again.
 const READ: Duration = Duration::from_secs(3);
@@ -237,6 +239,19 @@ fn what_was_sent_leaves_every_window_of_the_task(cx: &mut TestAppContext) {
     );
 }
 
+fn note(attempt: &Attempt, (path, line): (&str, u32), text: &str) -> Written {
+    Written {
+        task: key(1),
+        attempt: attempt.clone(),
+        place: LinePlace {
+            path: path.to_owned(),
+            line,
+            side: Side::New,
+        },
+        text: text.to_owned(),
+    }
+}
+
 #[gpui::test]
 fn a_note_is_drawn_in_every_window_of_the_task(cx: &mut TestAppContext) {
     let fake = Fake::new();
@@ -254,10 +269,8 @@ fn a_note_is_drawn_in_every_window_of_the_task(cx: &mut TestAppContext) {
     let attempt = first.read_with(cx, |view, _| view.attempt().unwrap());
     let change = |text: &'static str, cx: &mut VisualTestContext| {
         cx.update(|_, cx| {
-            let write = |notes: &mut super::Notes| notes.write("src/lib.rs", (Side::New, 1), text);
-            Nook::of(cx).update(cx, |nook, cx| {
-                nook.change_notes(&key(1), &attempt, write, cx);
-            });
+            let note = note(&attempt, ("src/lib.rs", 1), text);
+            Nook::of(cx).update(cx, |nook, cx| nook.write_note(note, cx));
         });
     };
     change("Why?", cx);
@@ -469,7 +482,7 @@ fn an_enter_that_is_doubled_or_held_decides_nothing_about_the_next_task(cx: &mut
         until(cx, is_read);
         let shown = |cx: &mut VisualTestContext| {
             let asks = shell.read_with(cx, |shell, _| shell.front::<Asking>().is_some());
-            (view.read_with(cx, |view, _| view.reason), asks)
+            (view.read_with(cx, |view, _| view.thing), asks)
         };
         let before = shown(cx);
         if how == "held" {
@@ -513,10 +526,8 @@ fn what_is_written_while_a_rejection_is_sent_stays(cx: &mut TestAppContext) {
     let attempt = view.read_with(cx, |view, _| view.attempt().unwrap());
     let note = |line: u32, text: &'static str, cx: &mut VisualTestContext| {
         cx.update(|_, cx| {
-            let write = |notes: &mut super::Notes| notes.write("a.rs", (Side::New, line), text);
-            Nook::of(cx).update(cx, |nook, cx| {
-                nook.change_notes(&key(1), &attempt, write, cx);
-            });
+            let note = note(&attempt, ("a.rs", line), text);
+            Nook::of(cx).update(cx, |nook, cx| nook.write_note(note, cx));
         });
     };
     note(1, "Why?", cx);
@@ -529,12 +540,17 @@ fn what_is_written_while_a_rejection_is_sent_stays(cx: &mut TestAppContext) {
     write(&view, "wrong, and more", cx);
     fake.state().holds = None;
     until(cx, |cx| said(&shell, cx).starts_with("Rejected task 1"));
-    cx.update(|_, cx| {
-        let nook = Nook::read(cx);
-        let notes = nook.notes(&key(1), &attempt).unwrap();
-        assert_eq!(notes.reason(), "a.rs:1  Why 3?\na.rs:2  And this?");
-        assert_eq!(nook.draft(&key(1)), "wrong, and more");
-    });
+    let expected = [(1, "Why 3?".to_owned()), (2, "And this?".to_owned())];
+    let notes = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let notes = Nook::read(cx).notes(&key(1), &attempt).into_iter();
+            let notes = notes.map(|(place, text)| (place.line, text));
+            notes.collect::<Vec<_>>()
+        })
+    };
+    // The daemon has both by now, and says so a moment later.
+    until(cx, |cx| notes(cx) == expected);
+    cx.update(|_, cx| assert_eq!(Nook::read(cx).draft(&key(1)), "wrong, and more"));
 }
 
 #[gpui::test]
@@ -563,7 +579,7 @@ fn an_agent_that_waits_is_answered_in_its_conversation(cx: &mut TestAppContext) 
     let view = open_task(&key(1), &shell, cx);
     view.read_with(cx, |view, _| {
         let review = &view.read.as_ref().unwrap().review;
-        assert_eq!(review.reasons[0].title, "The agent waits for your answer");
+        assert_eq!(review.things[0].title(), "The agent waits for your answer");
         let first = &review.steps[0];
         assert_eq!(
             (first.by, first.name.as_str()),

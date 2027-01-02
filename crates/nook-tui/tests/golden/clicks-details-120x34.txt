@@ -71,15 +71,15 @@ r click: form Some(Act(Approve, TaskId(18)))
   wheel: 
 s click: form Some(Act(Reject, TaskId(18)))
   wheel: 
-t click: bottom Message("Starting a conversation about task 18."); asks for ["Talk"]
+t click: bottom Message("Starting a conversation about task 18."); asks for ["Looked", "Talk"]
   wheel: 
-u click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Open"]
+u click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; asks for ["Looked", "Open"]
   wheel: 
 v click: menu Some(0)
   wheel: 
 w click: chosen Some(TaskId(16)); details of 16; item None; text from None
   wheel: 
-x click: form Some(Act(Resume, TaskId(18))); asks for ["Task"]
+x click: form Some(Act(Resume, TaskId(18))); asks for ["Looked", "Task"]
   wheel: 
 y click: form Some(Act(Recheck, TaskId(18)))
   wheel: 
@@ -87,5 +87,5 @@ z click: item Some(0)
   wheel: 
 A click: form Some(Act(Drop, TaskId(18)))
   wheel: 
-B click: usage true; asks for ["RefreshUsage"]
+B click: usage true; asks for ["Looked", "RefreshUsage"]
   wheel: 

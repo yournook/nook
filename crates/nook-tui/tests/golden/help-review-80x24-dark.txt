@@ -1,0 +1,73 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Help ─────────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ The columns            │ ● ○         Not looked at yet, or looked at.    │m
+  │ The projects           │ j k         What there is to look at.           │m
+  │ Groups of projects     │ enter       The next of it. After the last,     │h
+  │ The line of a task     │             what you would do then.             │h
+  │ Gates                  │ n N         The line of the next reason, in the │m
+  │ The review             │             changes.                            │h
+ W│ Approve, reject, drop  │ w           All details, or only the review.    │
+  │ Talking to the agent   │                                                 │s
+  │ Talking to the lead    │ L           Then choose a line, and enter       │m
+  │ GitHub                 │             writes a note on it.                │m
+  │ Issues                 │ x           Your note is settled. Again, and it │m
+ Q│ Agents                 │             is open.                            │
+  │ Keys                   │ r           The agent gets every note that is   │m
+ R│                        │             not settled.                        │
+  │                        │                                                 │h
+  │                        │ https://github.com/yournook/nook/blob/main/docs │d
+  │                        │ /terminal-ui/review.md                          │
+  │                        │                                                 │
+  │  enter Read more   esc Close   j k  Topic                                │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
+.tbboccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
+qvboooooooooooooooooooooooomououooooooooooooooooooooooooooooooooooooooooooooobiq
+..boooooooooooooooooooooooomououooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomououooooooooooooooooooooooooooooooooooooooooooooobf.
+..bqeeeqeeeeeeqqqqqqqqqqqqomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+.aboooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+.gboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+.jboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomodddddddddddddddddddddddddddddddddddddddddddddddobf.
+..boooooooooooooooooooooooomoddddddddddddddddddddddoooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
+..bonkkkkknkkkknkkkknoqwwwqqqqqqqoohohoohhhhhoooooooooooooooooooooooooooooooob..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+oqwwwwwqqqqqqoqwwwwwqqqqqqoqwqqqqqqqqqoqwqqqqqqqqoqwqqqqqqqoqwqqqqqooooooooooooo
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d blue on panel underlined
+e blue on surface bold
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green bold
+k ink on blue bold
+l ink on yellow bold
+m line on panel
+n on blue
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t yellow bold
+u yellow on panel bold
+v yellow on surface
+w yellow on surface bold

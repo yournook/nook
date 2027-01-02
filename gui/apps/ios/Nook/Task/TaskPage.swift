@@ -14,7 +14,7 @@ struct TaskPage: View {
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 6) {
-                            content(view) { scroll.scrollTo("reasons", anchor: .top) }
+                            content(view) { scroll.scrollTo("things", anchor: .top) }
                         }
                         .padding(.horizontal, 16)
                         .padding(.bottom, 24)
@@ -71,19 +71,27 @@ struct TaskPage: View {
             Button(say("Try again")) { task.read() }.buttonStyle(WideButton(fills: false))
         }
         if let asked = view.sections.first { AskedView(section: asked, more: view.askedMore) }
-        if view.reasons.isEmpty {
+        if view.things.isEmpty {
             StatusBlock(status: view.status)
         } else {
-            LookAtHead(view: view).id("reasons")
-            ForEach(Array(view.reasons.enumerated()), id: \.offset) { at, reason in
+            LookAtHead(view: view).id("things")
+            ForEach(Array(view.things.enumerated()), id: \.offset) { at, thing in
                 let at = UInt32(at)
-                ReasonRow(reason: reason, isOpen: view.current == at) {
-                    task.open(reason: view.current == at ? nil : at)
-                }
                 if view.current == at {
-                    EvidenceBlock(
-                        task: task, view: view, reason: at, isCovered: open != nil, onNext: onNext
+                    ThingCard(
+                        task: task, view: view, thing: at, isCovered: open != nil,
+                        close: { task.open(nil) }
                     )
+                    if let next = view.next {
+                        NextThing(thing: view.things[Int(next)]) {
+                            task.open(next)
+                            onNext()
+                        }
+                        .padding(.top, 12)
+                        .padding(.bottom, 16)
+                    }
+                } else {
+                    ThingRow(thing: thing) { task.open(at) }
                 }
             }
         }
@@ -92,7 +100,7 @@ struct TaskPage: View {
         }
         ForEach(Array(view.sections.dropFirst().enumerated()), id: \.offset) { _, section in
             if !section.isSeldom || showsSeldom {
-                SectionBlock(section: section) { open = $0 }
+                SectionBlock(task: task, section: section) { open = $0 }
             }
         }
         if !showsSeldom, view.sections.contains(where: \.isSeldom) {
@@ -195,13 +203,13 @@ struct LookAtHead: View {
                 .face(.semibold, 14)
                 .foregroundStyle(Palette.yellow)
             HStack(spacing: 3) {
-                ForEach(Array(view.reasons.enumerated()), id: \.offset) { _, reason in
+                ForEach(Array(view.things.enumerated()), id: \.offset) { _, thing in
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(reason.isSeen ? Palette.yellowMark : Palette.line)
+                        .fill(thing.isSeen ? Palette.yellowMark : Palette.line)
                         .frame(maxWidth: 14, maxHeight: 5)
                 }
             }
-            Text(verbatim: say("{seen} of {count}", ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]))
+            Text(verbatim: say("{seen} of {count}", ["seen": "\(view.seen)", "count": "\(view.things.count)"]))
                 .face(.regular, 14)
                 .foregroundStyle(Palette.dim)
         }
@@ -210,54 +218,49 @@ struct LookAtHead: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(say(
             "Look at, {seen} of {count} looked at",
-            ["seen": "\(view.seen)", "count": "\(view.reasons.count)"]
+            ["seen": "\(view.seen)", "count": "\(view.things.count)"]
         ))
         .accessibilityAddTraits(.isHeader)
     }
 }
 
-struct ReasonRow: View {
-    let reason: ReasonView
-    let isOpen: Bool
+/// One that is not open: its reasons in one line, and below them what they are about.
+struct ThingRow: View {
+    let thing: ThingView
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Dot(isSeen: reason.isSeen)
+                Dot(isSeen: thing.isSeen)
                 VStack(alignment: .leading, spacing: 2) {
-                    Flow(gap: 8, rowGap: 1) {
-                        Text(reason.title)
-                            .face(isOpen ? .bold : .semibold, isOpen ? 18 : 15)
-                            .foregroundStyle(titleColor)
-                        if let says = reason.says, isOpen || says.count < 40 {
-                            Text(says).face(.regular, 15).foregroundStyle(Palette.body)
-                        }
-                    }
-                    if let about = reason.about {
-                        Text(about)
-                            .face(reason.aboutIsPath ? .mono : .regular, 13)
-                            .foregroundStyle(Palette.dim)
-                            .lineLimit(isOpen ? nil : 1)
-                            .truncationMode(.head)
+                    Text(thing.title).face(.semibold, 15).foregroundStyle(Palette.ink)
+                    if let about = thing.about {
+                        AboutThing(thing: thing, about: about).foregroundStyle(Palette.dim)
                     }
                 }
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, isOpen ? 12 : 8)
-            .background(isOpen ? Palette.button : .clear, in: .rect(cornerRadius: 9))
+            .padding(.vertical, 8)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
-        .accessibilityAddTraits(isOpen ? [.isButton, .isSelected] : .isButton)
+        .accessibilityValue(thing.isSeen ? say("Looked at") : say("Not looked at"))
     }
+}
 
-    private var titleColor: Color {
-        guard isOpen else { return Palette.ink }
-        return reason.isBad ? Palette.red : Palette.yellow
+/// The path of a file, or the name of a gate, in one line.
+struct AboutThing: View {
+    let thing: ThingView
+    let about: String
+
+    var body: some View {
+        Text(about)
+            .face(thing.isFile ? .mono : .regular, 13)
+            .lineLimit(1)
+            .truncationMode(.head)
     }
 }
 
@@ -273,37 +276,43 @@ struct Dot: View {
     }
 }
 
-struct EvidenceBlock: View {
+/// A thing to look at: why, and right below that what shows it.
+struct ThingCard: View {
     let task: TaskModel
     let view: TaskView
-    let reason: UInt32
+    let thing: UInt32
     /// Something else is over it.
     let isCovered: Bool
-    /// `nil` if the way to the next reason is somewhere else.
-    let onNext: (() -> Void)?
+    /// `nil` if it is always open.
+    let close: (() -> Void)?
     @Environment(\.scenePhase) private var phase
     @State private var chosen: UInt32 = 0
     @State private var open: OpenLook?
-    /// That whose part about the reason is on the screen.
+    /// That whose part about the thing is on the screen.
     @State private var sight: EvidenceKey?
 
-    /// The reason can have less evidence once it is read again.
+    /// The thing can have less evidence once it is read again.
     private var at: UInt32 { chosen < names.count ? chosen : 0 }
     private var key: EvidenceKey {
-        EvidenceKey(edition: view.edition ?? 0, reason: reason, at: at)
+        EvidenceKey(edition: view.edition ?? 0, thing: thing, at: at)
     }
-    private var names: [String] { view.reasons[Int(reason)].evidence }
+    private var shown: ThingView { view.things[Int(thing)] }
+    private var names: [String] { shown.evidence }
+
+    /// The line of a reason leads to what shows it, so only the rest needs a button.
+    private var others: [UInt32] {
+        let byLine = Set(shown.whys.filter { $0.line != nil }.map(\.evidence))
+        let all = names.indices.map { UInt32($0) }.filter { !byLine.contains($0) }
+        return all.count + min(byLine.count, 1) > 1 ? all : []
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if names.count > 1 {
+            head
+            if !others.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        ForEach(Array(names.enumerated()), id: \.offset) { at, name in
-                            choice(UInt32(at), name)
-                        }
-                    }
-                    .padding(10)
+                    HStack(spacing: 6) { ForEach(others, id: \.self) { choice($0) } }
+                        .padding(.horizontal, 10)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -319,13 +328,10 @@ struct EvidenceBlock: View {
             }
             // So that what is on the screen is told anew for each.
             .id(key)
-            .padding(.vertical, names.count > 1 ? 0 : 10)
             .padding(.bottom, 10)
-            if let next = view.next, let onNext { nextBar(next, onNext) }
         }
         .background(Palette.card)
         .clipShape(.rect(cornerRadius: 14))
-        .padding(.bottom, 10)
         // What was read is thrown away when the task goes on, and what failed when the connection
         // is back.
         .task(id: Need(key: key, isMissing: task.evidence[key] == nil)) { await task.load(key) }
@@ -341,7 +347,7 @@ struct EvidenceBlock: View {
     /// What the person has in front of them now.
     private var seen: EvidenceKey? {
         guard sight == key, phase == .active, !isCovered, open == nil, task.writing == nil,
-              task.acting.question == nil, case .ready = task.evidence[key]
+              task.acting.question == nil, case .ready = task.evidence[key], !shown.isSeen
         else { return nil }
         return key
     }
@@ -350,8 +356,47 @@ struct EvidenceBlock: View {
         NoteWriter(task, showing: view.attempt) { task.writing = $0 }
     }
 
-    private func choice(_ at: UInt32, _ name: String) -> some View {
-        Button(name) { chosen = at }
+    private var head: some View {
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(shown.whys.enumerated()), id: \.offset) { _, why in reason(why) }
+                // The changes of a file have its path above them.
+                if let about = shown.about, !shown.isFile {
+                    Text(about).face(.regular, 15).foregroundStyle(Palette.body)
+                }
+            }
+            .padding(.vertical, 14)
+            Spacer(minLength: 0)
+            if let close { SquareButton(symbol: "chevron.up", label: say("Show less"), action: close) }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, close == nil ? 18 : 4)
+    }
+
+    private func reason(_ why: WhyView) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(why.title)
+                    .face(.bold, 18)
+                    .foregroundStyle(shown.isBad ? Palette.red : Palette.yellow)
+                    .accessibilityAddTraits(.isHeader)
+                if let line = why.line {
+                    Button(say("line {line}", ["line": "\(line)"])) { chosen = why.evidence }
+                        .face(.mono, 13)
+                        .foregroundStyle(at == why.evidence ? Palette.ink : Palette.dim)
+                        .underline(at != why.evidence)
+                        .frame(minHeight: 32)
+                        .accessibilityAddTraits(at == why.evidence ? .isSelected : [])
+                }
+            }
+            if let says = why.says {
+                Text(says).face(.regular, 15).foregroundStyle(Palette.body)
+            }
+        }
+    }
+
+    private func choice(_ at: UInt32) -> some View {
+        Button(names[Int(at)]) { chosen = at }
             .face(.medium, 13)
             .lineLimit(1)
             .foregroundStyle(at == self.at ? Palette.ink : Palette.dim)
@@ -360,37 +405,32 @@ struct EvidenceBlock: View {
             .background(at == self.at ? Palette.button : .clear, in: .rect(cornerRadius: 7))
             .accessibilityAddTraits(at == self.at ? .isSelected : [])
     }
+}
 
-    private func nextBar(_ next: UInt32, _ onNext: @escaping () -> Void) -> some View {
-        let reason = view.reasons[Int(next)]
-        return Button {
-            task.open(reason: next)
-            onNext()
-        } label: {
+/// Below the card of the open thing, and not a part of it.
+private struct NextThing: View {
+    let thing: ThingView
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Flow(gap: 8) {
-                        Text(say("Next to look at")).face(.regular, 14)
-                        HStack(spacing: 8) {
-                            Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
-                            Text(reason.title).face(.semibold, 15)
-                        }
+                    Text(say("Next to look at")).face(.regular, 13)
+                    HStack(spacing: 8) {
+                        Circle().fill(Palette.yellowMark).frame(width: 8, height: 8)
+                        Text(thing.title).face(.semibold, 15).multilineTextAlignment(.leading)
                     }
-                    if let about = reason.about {
-                        Text(about)
-                            .face(reason.aboutIsPath ? .mono : .regular, 13)
-                            .lineLimit(1)
-                            .truncationMode(.head)
-                    }
+                    if let about = thing.about { AboutThing(thing: thing, about: about) }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
             }
             .foregroundStyle(Palette.onInk)
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.vertical, 10)
             .frame(minHeight: 48)
-            .background(Palette.ink)
+            .background(Palette.ink, in: .rect(cornerRadius: 12))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -398,6 +438,7 @@ struct EvidenceBlock: View {
 }
 
 struct SectionBlock: View {
+    let task: TaskModel
     let section: SectionView
     let open: (OpenLook) -> Void
 
@@ -416,14 +457,53 @@ struct SectionBlock: View {
             .padding(.top, 18)
             .padding(.bottom, 4)
             ForEach(Array(section.items.enumerated()), id: \.offset) { _, item in
-                Button {
-                    open(OpenLook(title: item.name, source: .look(item.look)))
-                } label: {
-                    ItemRow(item: item)
+                HStack(spacing: 0) {
+                    Button {
+                        open(OpenLook(title: item.name, source: .look(item.look)))
+                    } label: {
+                        ItemRow(item: item)
+                    }
+                    .buttonStyle(.plain)
+                    if let note = item.note { SettleButton(task: task, note: note) }
                 }
-                .buttonStyle(.plain)
             }
         }
+    }
+}
+
+/// Whether a note of the person goes along with a rejection.
+private struct SettleButton: View {
+    let task: TaskModel
+    let note: SettledView
+    @State private var isSending = false
+    @State private var problem: String?
+
+    var body: some View {
+        Button(note.isSettled ? say("Open again | a button at a note on a line") : say("Settled | a button at a note on a line")) {
+            isSending = true
+            Task {
+                do {
+                    try await task.settle(note.number, !note.isSettled)
+                } catch {
+                    problem = error.says
+                }
+                isSending = false
+            }
+        }
+        .face(.medium, 14)
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 40)
+        .disabled(isSending)
+        .alert(say("The note stays as it is."), isPresented: isWrong) {
+            Button(say("Close")) {}
+        } message: {
+            Text(problem ?? "")
+        }
+    }
+
+    private var isWrong: Binding<Bool> {
+        Binding { problem != nil } set: { if !$0 { problem = nil } }
     }
 }
 

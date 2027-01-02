@@ -253,6 +253,9 @@ impl App {
     }
 
     pub(crate) fn details_does(&mut self, action: KeyAction) -> bool {
+        if self.line_does(action) || self.review_does(action) {
+            return true;
+        }
         let reads = { self.details.as_ref() }.is_some_and(|details| details.pane == Pane::Text);
         if action == KeyAction::Open && (reads && self.show_next_reason() || self.follow_item()) {
             return true;
@@ -277,6 +280,27 @@ impl App {
             KeyAction::Left => details.pane = Pane::List,
             KeyAction::OtherOutput => details.switch_stream(),
             _ => return false,
+        }
+        true
+    }
+
+    /// Returns whether that was for the line of a note, which the person may be choosing.
+    fn line_does(&mut self, action: KeyAction) -> bool {
+        match action {
+            KeyAction::NoteLine => self.note_line(),
+            KeyAction::SettleNote => self.settle_line_note(),
+            _ => {
+                let Some(pager) = self.details.as_mut().and_then(Details::choosing) else {
+                    return false;
+                };
+                match action {
+                    KeyAction::Open => self.note_line(),
+                    KeyAction::Back => pager.stop_choosing(),
+                    KeyAction::Down => pager.step_line(true),
+                    KeyAction::Up => pager.step_line(false),
+                    _ => return false,
+                }
+            }
         }
         true
     }
@@ -456,7 +480,7 @@ impl App {
     }
 
     fn click(&mut self, place: Option<(Rect, Does)>) {
-        let does = place.map_or(Does::Nothing, |(_, does)| does);
+        let (area, does) = place.unwrap_or((Rect::ZERO, Does::Nothing));
         self.digits = None;
         self.look_at_the_board();
         if self.click_after(&does) {
@@ -508,11 +532,23 @@ impl App {
                 }
                 self.follow_item();
             }
+            Does::Line(line) => {
+                if let Some(details) = &mut self.details {
+                    details.lead_to(line);
+                }
+            }
             Does::NextReason => {
                 self.show_next_reason();
             }
             Does::Pane(pane) => self.choose_pane(pane),
-            Does::Text(Place::Note | Place::Text) => self.choose_pane(Pane::Text),
+            Does::Text(place @ (Place::Note | Place::Text)) => {
+                let row = self.pointer.map_or(0, |at| at.y.saturating_sub(area.y));
+                self.choose_pane(Pane::Text);
+                let pager = self.details.as_mut().and_then(Details::choosing);
+                if let Some(pager) = pager.filter(|_| place == Place::Text) {
+                    pager.choose_row(row.into());
+                }
+            }
             Does::Changes | Does::Text(Place::Changes) => self.choose_changes(),
             Does::Page => self.open_page_of_window(),
             Does::Topic(topic) => self.help = Some(topic),
@@ -600,6 +636,15 @@ impl App {
             Does::Column(group) => self.wheel_over_column(*group, steps),
             // Also beside the list of the closed tasks.
             Does::Nothing | Does::Close if self.top() == Top::Closed => self.step_closed(steps),
+            Does::Pane(Pane::List) if self.reviews() => {
+                let to = if steps > 0 {
+                    KeyAction::Down
+                } else {
+                    KeyAction::Up
+                };
+                self.choose_pane(Pane::List);
+                self.review_does(to);
+            }
             Does::Pane(Pane::List) => {
                 if let Some(details) = &mut self.details {
                     details.step(steps);

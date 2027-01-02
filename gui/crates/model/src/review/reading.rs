@@ -21,7 +21,7 @@ impl Attempt {
     }
 }
 
-/// The details of a task as they were read once. A reason is named by its place among the reasons,
+/// The details of a task as they were read once. A thing to look at is named by its place among them,
 /// so what was asked for in one edition says nothing in another.
 #[derive(Debug, Clone)]
 pub struct Reading {
@@ -75,22 +75,22 @@ impl Reading {
         self.edition == edition && !self.is_old(now)
     }
 
-    /// Which reason stays open when this replaces `before`. Those of another attempt are others, so
+    /// Which thing stays open when this replaces `before`. Those of another attempt are others, so
     /// it begins with the first one, also if the attempt had none while it ran.
     #[must_use]
-    pub fn open_reason(
+    pub fn open_thing(
         &self,
         before: Option<&Self>,
         open: Option<usize>,
         now: &Task,
     ) -> Option<usize> {
-        let reasons = self.review(now).reasons;
+        let things = self.review(now).things;
         let before = before.filter(|it| it.attempt() == self.attempt());
-        let before = before.map_or_else(Vec::new, |it| it.review(now).reasons);
+        let before = before.map_or_else(Vec::new, |it| it.review(now).things);
         if before.is_empty() {
-            return (!reasons.is_empty()).then_some(0);
+            return (!things.is_empty()).then_some(0);
         }
-        let open = before.into_iter().nth(open?)?.id;
-        reasons.iter().position(|reason| reason.id == open)
+        let open = before.into_iter().nth(open?)?;
+        things.iter().position(|thing| thing.is_same(&open))
     }
 }

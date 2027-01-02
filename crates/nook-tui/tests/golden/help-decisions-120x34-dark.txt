@@ -6,20 +6,20 @@
 ▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
           ╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮        │
           │                        │                                                                         │·PR ────╯
-          │ The columns            │ ● ○         A reason not seen yet, a seen one.                          │
-          │ The projects           │ a Approve   Accepts every reason. Its branch is then pushed, never      │─── 1d ─╮
-          │ Groups of projects     │             merged.                                                     │eature… │
-          │ The line of a task     │ r Reject    Says what is wrong. The task stays.                         │        │
-          │ Gates                  │ f Fix       The agent fixes what is wrong.                              │·PR ────╯
-          │ Approve, reject, drop  │ t Resume    The agent goes on and remembers.                            │
-          │ Talking to the agent   │ T Retry     It starts over, on the same files.                          │
-          │ Talking to the lead    │ c Recheck   Gates only, also on your commits.                           │
-          │ GitHub                 │ C Change    Its priority and earlier tasks.                             │
-          │ Issues                 │ E Edit, add What it or its next retry is told.                          │
-          │ Agents                 │ s Stop      Stops a run, or a planned resume.                           │
-          │ Keys                   │ D Drop      Ends it. Keeps its branch and logs.                         │
-          │                        │ o           What every run was asked and told.                          │
-          │                        │ e           Shows the other output of a log.                            │
+          │ The columns            │ a Approve   Accepts every reason. Its branch is then pushed, never      │
+          │ The projects           │             merged.                                                     │─── 1d ─╮
+          │ Groups of projects     │ r Reject    Says what is wrong. The task stays.                         │eature… │
+          │ The line of a task     │ f Fix       The agent fixes what is wrong.                              │        │
+          │ Gates                  │ t Resume    The agent goes on and remembers.                            │·PR ────╯
+          │ The review             │ T Retry     It starts over, on the same files.                          │
+          │ Approve, reject, drop  │ c Recheck   Gates only, also on your commits.                           │
+          │ Talking to the agent   │ C Change    Its priority and earlier tasks.                             │
+          │ Talking to the lead    │ E Edit, add What it or its next retry is told.                          │
+          │ GitHub                 │ s Stop      Stops a run, or a planned resume.                           │
+          │ Issues                 │ D Drop      Ends it. Keeps its branch and logs.                         │
+          │ Agents                 │ o           What every run was asked and told.                          │
+          │ Keys                   │ e           Shows the other output of a log.                            │
+          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui/actions.md  │
@@ -41,20 +41,20 @@ kxkxyyyxxxxxxxxxxxxxxrrr.i.hh.rrrr.hh.rr.rr.b.hh.rrrrr.hh.rr.EExFxkkxExkkkxEEEEE
 kxxzqqzxffxxkkxxooxxxrr................r.r.................r.ExyyyxyyyyxyyyyyyyyxyyxyyxE.r............................r.
 ..........ccvddddvcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccxyxcc........r.
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvchhh.rrrrr.
-..........cvvvvvvvvvvvvvvvvvvvvvvvvsvDvDvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
-..........cvvvvvvvvvvvvvvvvvvvvvvvvsvnvnnnnnnnvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvcrrr.hh.rr.
-..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc........r.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvsvnvnnnnnnnvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvcrrr.hh.rr.
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvAvAAAAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc........r.
-..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvdddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvchhh.rrrrr.
-..........cxggggggggxgggggggxggggxvsvdvddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvdddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc........r.
+..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvchhh.rrrrr.
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvdddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
-..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvdddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cxggggggggxgggggggxggggxvsvdvdddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvddddddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvdvdddddvdddvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvAvAAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvAvAAAAvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvDvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvDvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
+..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvc..........
 ..........cvvvvvvvvvvvvvvvvvvvvvvvvsveeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeevvc..........

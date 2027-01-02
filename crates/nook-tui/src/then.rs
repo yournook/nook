@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use nook_client::text::one_line;
 use nook_protocol::cause::{self, ActionKind, NeedsYou};
+use nook_protocol::reason::thing::things_to_approve;
 use nook_protocol::status::TaskReport;
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
@@ -14,10 +15,11 @@ use nook_words::{said_by_daemon, say};
 
 use crate::action::Action;
 use crate::app::App;
-use crate::details::{Details, Looked};
+use crate::details::Details;
 use crate::dialog::name_of;
 use crate::parts::{Button, columns};
 use crate::reader::{Reading, Results};
+use crate::seen::Looked;
 use crate::talk;
 use crate::text::sentence;
 use crate::theme::Hue;
@@ -235,7 +237,7 @@ impl<'a> Then<'a> {
         Some(Self {
             overview,
             steps,
-            reasons: results.details.signals.len(),
+            reasons: things_to_approve(&results.details.signals).len(),
             left,
             keys,
         })
@@ -252,6 +254,18 @@ impl<'a> Then<'a> {
     fn large(&self) -> impl Iterator<Item = &Step> {
         let is_large = |step: &&Step| step.goes_on || !step.by.is_small(self.overview);
         self.steps.iter().filter(is_large)
+    }
+
+    /// The one that stands out, once everything was looked at.
+    pub(crate) fn first(&self) -> Option<(Button, Hue)> {
+        let (large, _, hue) = self.button(self.goes_on().next()?)?;
+        Some((large, hue))
+    }
+
+    /// Each with its whole name, and what goes on first.
+    pub(crate) fn ways(&self) -> Vec<(By, Button)> {
+        let all = { self.large() }.filter_map(|step| Some((step.by, self.button(step)?.0)));
+        all.collect()
     }
 
     pub(crate) fn next(&self) -> String {

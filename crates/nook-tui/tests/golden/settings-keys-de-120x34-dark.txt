@@ -2,7 +2,7 @@
                      │╭─ Einstellungen ────────────────────────────────────────────────────── ✕ ─╮
   Projekte           ││ Diese Einstellungen gelten für die App und das Terminal.                 │                   2
                      ││ ! ~/.nook/ui.toml, Zeile 3: notify.volume: unbekannter Name, möglich     │────────────────────
-▌ 1 app              ││ sind: desktop, sound. `nook ui` zeigt 1 weitere.                         │─────────── 5 Std. ─╮
+▌ 1 app              ││ sind: desktop, sound. `nook ui` zeigt 2 weitere.                         │─────────── 5 Std. ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││                                                                          │ new logger in the… │
                      ││  Allgemein   Mitteilungen   Kopieren   Tasten                            │üfungen bestanden   │
                      ││                                                                          │✓Prüfung -Du ·PR ───╯
@@ -29,7 +29,7 @@
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 58 weitere ─╯
+                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 61 weitere ─╯
   + Neues Projekt    │
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks

@@ -1,35 +1,22 @@
 //! The signals of a task, and which of them the user has seen.
 
-use std::collections::BTreeSet;
-
 use nook_protocol::event::{Risk, Signal, Subject, Verdict};
+use nook_protocol::line_note::Side;
 use nook_protocol::note::NOTE_LEFT;
+use nook_protocol::reason::ReasonId;
+use nook_protocol::reason::thing::things_to_approve;
 use nook_protocol::status::TaskDetails;
-use nook_protocol::task::TaskId;
 use nook_words::{said_by_daemon, say, within};
 
 use super::changes::patch_of;
 use super::gates::log_of;
 use super::heading;
-use super::item::{Item, ItemId, Show, Tone};
+use super::item::{Item, ItemId, Said, Show, Tone};
 use super::notes::{above_note, beside_note};
 use super::text::TextState;
-use super::{Details, Reason, Section, of_run, section};
-use crate::text::{fit, fit_end};
-
-/// A reason counts as seen only in the run and for the commit that it was found in.
-pub(crate) type Looked = BTreeSet<LookedAt>;
-
-type LookedAt = (TaskId, u32, Option<String>, Reason);
-
-pub(crate) fn was_looked_at(details: &TaskDetails, signal: &Signal, looked: &Looked) -> bool {
-    looked.contains(&looked_key(details, &Reason::Signal(signal.clone())))
-}
-
-fn looked_key(details: &TaskDetails, reason: &Reason) -> LookedAt {
-    let commit = details.commit.clone();
-    (details.task.id, details.runs, commit, reason.clone())
-}
+use super::{Details, Section, of_run, section};
+use crate::seen::Looked;
+use crate::text::sentence;
 
 fn about_of(signal: &Signal) -> Option<String> {
     let subject = signal.subject.as_ref()?;
@@ -54,37 +41,33 @@ pub(super) fn is_about_a_sentence(signal: &Signal) -> bool {
     )
 }
 
-/// The end of a path matters most, and the beginning of a sentence.
-pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
-    let about = about_of(signal)?;
-    Some(match &signal.subject {
-        _ if is_about_a_sentence(signal) => fit(&about, room),
-        _ => fit_end(&about, room),
-    })
+/// One for each thing that an approval accepts.
+pub(crate) fn to_approve(details: &TaskDetails) -> Vec<Item> {
+    let things = things_to_approve(&details.signals).into_iter();
+    let items = things.filter_map(|signals| {
+        let items = signals.into_iter().map(|found| signal(details, found));
+        items.reduce(|mut all, item| {
+            all.join(item);
+            all
+        })
+    });
+    items.collect()
 }
 
-pub(crate) fn kind_of(signal: &Signal) -> String {
+fn kind_of(signal: &Signal) -> String {
     signal.kind.words().to_owned()
 }
 
 impl Details {
-    fn seen_as(&self, item: &Item) -> Option<LookedAt> {
-        let results = self.reading.results.as_ref()?;
-        Some(looked_key(&results.details, item.reason.as_ref()?))
+    /// Those of what is shown, with the run that they are of.
+    pub(crate) fn shown_reasons(&self) -> Option<(u32, Vec<&ReasonId>)> {
+        let is_shown = matches!(self.text(), Some(TextState::Ready(_)));
+        let results = self.reading.results.as_ref().filter(|_| is_shown)?;
+        let whys = self.current()?.whys.iter();
+        Some((results.details.runs, whys.map(|why| &why.id).collect()))
     }
 
-    /// Only if what the reason is about is shown.
-    pub(crate) fn note_looked(&self, looked: &mut Looked) {
-        if matches!(self.text(), Some(TextState::Ready(_))) {
-            looked.extend(self.current().and_then(|item| self.seen_as(item)));
-        }
-    }
-
-    pub(crate) fn was_looked_at(&self, item: &Item, looked: &Looked) -> bool {
-        self.seen_as(item).is_some_and(|key| looked.contains(&key))
-    }
-
-    /// How many reasons there are, and how many the user has not seen.
+    /// How many things there are to look at, and how many the user has not seen.
     pub(crate) fn signals(&self, looked: &Looked) -> (usize, usize) {
         let seen = self.seen(looked);
         (seen.len(), seen.iter().filter(|seen| !**seen).count())
@@ -92,7 +75,9 @@ impl Details {
 
     pub(crate) fn to_approve(&self) -> usize {
         let results = self.reading.results.as_ref();
-        results.map_or(0, |results| results.details.signals.len())
+        results.map_or(0, |results| {
+            things_to_approve(&results.details.signals).len()
+        })
     }
 
     /// `None` if it does not count anymore.
@@ -128,7 +113,12 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             about: about_of(signal),
             note: Some(above_note(note, issue)),
             right: beside_note(issue, ""),
-            reason: Some(Reason::Signal(signal.clone())),
+            whys: vec![Said {
+                id: ReasonId::of_signal(signal),
+                title: kind_of(signal),
+                says: about_of(signal).unwrap_or_default(),
+                line: None,
+            }],
             ..Item::new(
                 ItemId::Signal(signal.clone()),
                 kind_of(signal),
@@ -188,10 +178,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             | Subject::Note { .. }
             | Subject::Agent { .. },
         )
-        | None => {
-            let text = Show::Text(detail.clone());
-            (kind_of(signal), text)
-        }
+        | None => (kind_of(signal), Show::Text(sentence(&detail))),
     };
     let about = about_of(signal);
     // The next line has what a note says, how many tests moved or refs changed, and what did in
@@ -200,12 +187,27 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         signal.subject,
         Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })
     );
-    let beside = (!is_below).then_some(&detail);
+    let special = signal.special().unwrap_or_default();
+    let line = match &signal.subject {
+        Some(Subject::File { line, .. }) => line.map(|line| (Side::New, line)),
+        _ => None,
+    };
     Item {
-        beside: beside.cloned().unwrap_or_default(),
-        reason: Some(Reason::Signal(signal.clone())),
-        note: (show != Show::Text(detail.clone()))
-            .then(|| format!("{}: {detail}", kind_of(signal))),
+        beside: if is_below {
+            String::new()
+        } else {
+            special.clone()
+        },
+        note: (show != Show::Text(sentence(&detail))).then(|| match special.as_str() {
+            "" => kind_of(signal),
+            special => format!("{}: {special}", kind_of(signal)),
+        }),
+        whys: vec![Said {
+            id: ReasonId::of_signal(signal),
+            title: kind_of(signal),
+            says: special,
+            line,
+        }],
         title,
         about,
         ..Item::new(ItemId::Signal(signal.clone()), kind_of(signal), show)

@@ -363,6 +363,9 @@ impl App {
             // Only a window does these, and not in each of its states.
             KeyAction::Back
             | KeyAction::OtherOutput
+            | KeyAction::AllDetails
+            | KeyAction::NoteLine
+            | KeyAction::SettleNote
             | KeyAction::OtherPart
             | KeyAction::Decided
             | KeyAction::Finish

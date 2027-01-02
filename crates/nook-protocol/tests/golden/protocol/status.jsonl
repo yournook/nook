@@ -838,6 +838,20 @@
     ],
     "skips_ci": false
   },
+  "line_notes": [
+    {
+      "number": 80,
+      "path": "src/lib.rs",
+      "line": 12,
+      "side": "new",
+      "code": "    let a = 1;",
+      "commit": "c0ffee",
+      "run": 2,
+      "text": "Name it.",
+      "is_settled": false,
+      "is_gone": false
+    }
+  ],
   "pull_request": {
     "number": 40,
     "url": "https://github.com/yournook/app/pull/40",

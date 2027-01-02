@@ -69,6 +69,10 @@ impl App {
                         _
                     )
                 );
+                // Above its text are the notes that go along. In the text, the keys are for it.
+                let is_empty_rejection =
+                    matches!(form.purpose, Purpose::Act(Action::Reject, _)) && !form.has_text();
+                let scrolls = scrolls || is_empty_rejection;
                 let picks = form.way == Way::Pick;
                 if let KeyCode::Char(key) = code
                     && form.row.is_none()

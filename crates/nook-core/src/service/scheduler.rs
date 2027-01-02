@@ -72,6 +72,7 @@ mod issue_report;
 mod lead;
 mod leftovers;
 mod limit_wait;
+mod line_note;
 mod look_again;
 mod next_start;
 mod note_issue;

@@ -78,6 +78,16 @@ fn a_lead_may_do_what_a_person_may_and_decides_only_if_its_program_asks() {
     assert_eq!(ask(Some(20), &decides, &[TASK, does_not_ask]), Ok(true));
 }
 
+/// docs/security-model.md#the-lead-of-a-project-or-a-group
+#[test]
+fn no_agent_says_that_a_person_looked() {
+    for id in [10, 60, 61] {
+        let refused = ask(Some(id), &Allowed::ToPeople, &[TASK, LEAD]).unwrap_err();
+        assert!(refused.starts_with("an agent cannot do this"), "{refused}");
+    }
+    assert_eq!(ask(Some(20), &Allowed::ToPeople, &[TASK, LEAD]), Ok(true));
+}
+
 #[test]
 fn a_process_that_has_ended_or_was_never_known_is_refused() {
     for peer in [Some(99), Some(0), None] {

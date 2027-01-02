@@ -79,6 +79,7 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         pull_request_unreachable: task.pull_request_unreachable.clone(),
         push_failed: task.push_failed.clone(),
         issue_write_failed: None,
+        line_notes: task.line_notes.clone(),
         update_conflict: task.update_conflict.clone(),
         other_verdict: Some(task.verdict_state()).filter(|&state| state != task.state),
         issue: task.issue.clone(),

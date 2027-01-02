@@ -515,6 +515,7 @@ If the command fails, for example because the task does not exist, it prints not
       ],
       "skips_ci": false
     },
+    "line_notes": [],
     "pull_request": {
       "number": 40,
       "url": "https://github.com/yournook/app/pull/40",
@@ -663,6 +664,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`signals`](status-json/judgment.md) | array | Why a person has to look at the task although no check failed it, as found in the last run. A new run starts with none. Empty if nothing was found, if a check with `on_fail` `fail` did not pass, or if the checks have not ended. |
 | [`decision`](status-json/judgment.md) | object or null | What a person decided about the task with `nook task approve` or `nook task reject`, or null if nobody did. It stays after the task is merged, cleaned, or dropped. Null again after a retry or a fix and during a conversation, because it was about the earlier commit. |
 | `diff` | object or null | The changes of all runs of the task, or null before they are recorded. Null again when a retry or a fix starts or is queued, or a conversation starts. |
+| [`line_notes`](status-json/line-notes.md) | array | What you wrote on lines of the changes, in the order in which you did. Empty if there is nothing. |
 | [`pull_request`](status-json/pull-request.md) | object or null | The pull request that nook opened or pushed to last, or null if there is none. |
 | [`pull_request_status`](status-json/pull-request.md) | object or null | What GitHub last said about `pull_request`, or null if it has not answered yet. A problem with the pull request does not change `state`. |
 | [`pull_request_unreachable`](status-json/pull-request.md) | object or null | Why there is no news from GitHub about `pull_request`, or null if GitHub answered the last time that nook asked. |

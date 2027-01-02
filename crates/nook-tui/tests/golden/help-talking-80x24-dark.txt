@@ -5,14 +5,14 @@
   │ Groups of projects     │             Until then the agent gets them all. │h
   │ The line of a task     │ d           Shows the changes, or goes back.    │h
   │ Gates                  │ a           Marks it as decided, for yourself.  │m
-  │ Approve, reject, drop  │ f           Ends the conversation. Then the     │h
- W│ Talking to the agent   │             gates run, and if they pass, a PR   │
-  │ Talking to the lead    │             opens. If you said nothing and      │s
-  │ GitHub                 │             nothing changed, all is as before.  │m
-  │ Issues                 │ q           Only leaves. The agent goes on.     │m
-  │ Agents                 │                                                 │m
- Q│ Keys                   │ ⠹ Working   The agent is busy.                  │
-  │                        │ ? Undecided The agent is quiet: your turn.      │m
+  │ The review             │ f           Ends the conversation. Then the     │h
+ W│ Approve, reject, drop  │             gates run, and if they pass, a PR   │
+  │ Talking to the agent   │             opens. If you said nothing and      │s
+  │ Talking to the lead    │             nothing changed, all is as before.  │m
+  │ GitHub                 │ q           Only leaves. The agent goes on.     │m
+  │ Issues                 │                                                 │m
+ Q│ Agents                 │ ⠹ Working   The agent is busy.                  │
+  │ Keys                   │ ? Undecided The agent is quiet: your turn.      │m
  R│                        │ ✓ Decided   You pressed a.                      │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -31,8 +31,8 @@ sxbqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbis
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
-.abseeeeeeeseeseeeseeeeessqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
-..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
+.abqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqb..
+..bseeeeeeeseeseeeseeeeessqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqwqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.
 ..bqqqqqqqqqqqqqqqqqqqqqqqqnqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqbf.

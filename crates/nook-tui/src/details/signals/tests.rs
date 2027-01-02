@@ -1,6 +1,6 @@
 use nook_protocol::event::{SignalKind, Subject};
 use nook_protocol::status::{CheckReport, StepLog};
-use nook_protocol::task::TaskState;
+use nook_protocol::task::{Task, TaskState};
 
 use crate::details::tests::{opened, place, press_and_read, screen};
 use crate::fixtures::*;
@@ -17,21 +17,22 @@ fn looking_at_every_signal_leaves_none_that_was_not_looked_at() {
     for _ in 0..3 {
         seen.push(press_and_read(&mut app, KeyCode::Char('j')));
     }
-    for (screen, left) in seen.iter().zip(["3 not", "2 not", "1 not", "all"]) {
-        let expected = format!("4 reasons, {left} looked at");
+    for (screen, count) in seen.iter().zip(1..) {
+        let expected = format!("{count} of 4 looked at");
         assert!(screen.contains(&expected), "{screen}");
     }
 
     // Closing it forgets nothing.
     press(&mut app, KeyCode::Char('q'));
     open(&mut app, results.clone(), &named);
-    assert!(screen(&mut app).contains("all looked at"));
+    assert!(screen(&mut app).contains("4 of 4 looked at"));
 
+    // The same in another commit of the run says nothing new.
     let mut again = results;
     again.details.commit = Some("another".to_owned());
     give_results(&mut app, again);
     answer(&mut app, &named);
-    assert!(screen(&mut app).contains("4 reasons, 3 not looked at"));
+    assert!(screen(&mut app).contains("4 of 4 looked at"));
 }
 
 #[test]
@@ -42,7 +43,7 @@ fn a_signal_whose_evidence_is_not_shown_was_not_looked_at() {
     app.open_details();
     app.settle_details();
     give_results(&mut app, results);
-    assert!(screen(&mut app).contains("4 reasons, 4 not looked at"));
+    assert!(screen(&mut app).contains("0 of 4 looked at"));
 
     let reading = app.wanted().unwrap().reading;
     app.read(Read::Text {
@@ -55,7 +56,7 @@ fn a_signal_whose_evidence_is_not_shown_was_not_looked_at() {
         screen.contains("Could not read it: git has ended"),
         "{screen}"
     );
-    assert!(screen.contains("4 reasons, 4 not looked at"), "{screen}");
+    assert!(screen.contains("0 of 4 looked at"), "{screen}");
 }
 
 #[test]
@@ -115,12 +116,19 @@ fn after_a_recheck_the_signal_shows_the_log_of_the_last_run() {
 #[test]
 fn the_signals_of_another_run_have_to_be_looked_at_again() {
     let (overview, mut results) = several_signals();
-    let mut app = opened(overview, results.clone(), &named);
+    let mut app = opened(overview.clone(), results.clone(), &named);
     press_and_read(&mut app, KeyCode::Char('j'));
-    assert!(screen(&mut app).contains("2 not looked at"));
+    assert!(screen(&mut app).contains("2 of 4 looked at"));
 
     results.details.runs = 2;
+    put(
+        &mut app,
+        Task {
+            runs: 2,
+            ..overview
+        },
+    );
     give_results(&mut app, results);
 
-    assert!(screen(&mut app).contains("3 not looked at"));
+    assert!(screen(&mut app).contains("1 of 4 looked at"));
 }

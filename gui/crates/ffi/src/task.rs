@@ -6,8 +6,8 @@ use nook_app_model::details::{self, Item, Look, Section};
 use nook_app_model::nook_protocol::commits::TaskCommit;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
-use nook_app_model::notes::Notes;
-use nook_app_model::review::{self, Evidence, Lead, Reading, Reason, Review};
+use nook_app_model::notes::{self, LineNote, LinePlace};
+use nook_app_model::review::{self, Evidence, Lead, Reading, Review, Thing};
 use nook_app_model::status::Status;
 use nook_words::say;
 
@@ -30,7 +30,7 @@ pub struct TaskScreen {
 struct State {
     read: Option<Read>,
     problem: Option<String>,
-    /// The reason that is open.
+    /// The thing to look at that is open.
     current: Option<usize>,
 }
 
@@ -74,10 +74,10 @@ pub struct TaskView {
     pub attempt: Option<Attempt>,
     /// The computer has not answered yet to what was sent about this task.
     pub is_sending: bool,
-    pub reasons: Vec<ReasonView>,
+    pub things: Vec<ThingView>,
     pub current: Option<u32>,
     pub seen: u32,
-    /// The one after the open reason that was not seen.
+    /// The one after the open thing that was not seen.
     pub next: Option<u32>,
     /// The ones that go on first.
     pub steps: Vec<StepView>,
@@ -118,17 +118,31 @@ pub struct ThenView {
     pub is_early: bool,
 }
 
+/// Something to look at, with every reason that is about it.
 #[derive(Debug, uniffi::Record)]
-pub struct ReasonView {
+pub struct ThingView {
+    /// The reasons in one line.
     pub title: String,
+    /// At least one.
+    pub whys: Vec<WhyView>,
     pub about: Option<String>,
-    pub about_is_path: bool,
-    pub says: Option<String>,
+    /// The changes of a file show it, and they have its path above them.
+    pub is_file: bool,
     pub is_seen: bool,
     /// Something failed, so it is red.
     pub is_bad: bool,
     /// The names of what shows it. The first one is the best.
     pub evidence: Vec<String>,
+}
+
+#[derive(Debug, uniffi::Record)]
+pub struct WhyView {
+    pub title: String,
+    pub says: Option<String>,
+    /// Only if the reasons are about more than one.
+    pub line: Option<u32>,
+    /// The place of what shows it among the evidence of the thing.
+    pub evidence: u32,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -149,7 +163,16 @@ pub struct ItemView {
     pub more: Option<String>,
     pub right: Option<String>,
     pub file: Option<FileCounts>,
+    /// It is a note of the person on a line.
+    pub note: Option<SettledView>,
     pub look: LookView,
+}
+
+/// For [`TaskScreen::settle_note`].
+#[derive(Debug, uniffi::Record)]
+pub struct SettledView {
+    pub number: u64,
+    pub is_settled: bool,
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -174,6 +197,10 @@ pub enum LookView {
 
 #[derive(Debug, uniffi::Record)]
 pub struct NoteView {
+    /// For [`TaskScreen::settle_note`].
+    pub number: u64,
+    /// The changes of now do not have its line.
+    pub is_gone: bool,
     pub path: String,
     pub side: Side,
     pub line: u32,
@@ -196,11 +223,7 @@ impl TaskScreen {
         let read = state.read.as_ref();
         let reading = read.map(|read| &read.reading);
         let review = reading.map(|reading| reading.review(task));
-        let notes = reading.map(|reading| self.notes(reading.details().runs));
-        let notes = notes.unwrap_or_default();
-        let left = { review.as_ref() }.map_or(0, |review| {
-            self.computer.kept().seen.left(&self.key, review)
-        });
+        let left = { review.as_ref() }.map_or(0, |review| review.left(task));
         let both = reading.map(Reading::details).zip(review.as_ref());
         let status = self.computer.now(|now| Status::of(task, both, left, now));
         let sections = read.map_or_else(Vec::new, |read| {
@@ -234,7 +257,7 @@ impl TaskScreen {
             edition: reading.map(Reading::edition),
             attempt: reading.map(|reading| reading.attempt().into()),
             is_sending: self.computer.sending.has(Some(&self.key)),
-            reasons: Vec::new(),
+            things: Vec::new(),
             current: None,
             seen: 0,
             next: None,
@@ -242,15 +265,15 @@ impl TaskScreen {
             then: None,
             asked_more,
             sections: { sections.into_iter() }
-                .map(|section| section_view(section, &notes))
+                .map(|section| section_view(section, task))
                 .collect(),
             can_note: rejects,
             has_open_talk: task.has_open_talk(),
-            notes: note_views(&notes),
+            notes: task.open_notes().into_iter().map(note_view).collect(),
             page: review.as_ref().and_then(|review| review.page.clone()),
         };
         if let Some(review) = &review {
-            self.take_review(&mut view, task, review, state.current, &notes);
+            self.take_review(&mut view, task, review, state.current);
         } else {
             view.steps = step_views(&possible(task), None);
         }
@@ -285,7 +308,7 @@ impl TaskScreen {
             Ok((details, commits)) => {
                 let before = state.read.as_ref().map(|read| &read.reading);
                 let reading = Reading::after(before, task.clone(), details);
-                state.current = reading.open_reason(before, state.current, task);
+                state.current = reading.open_thing(before, state.current, task);
                 state.read = Some(Read { reading, commits });
                 state.problem = None;
             }
@@ -294,31 +317,33 @@ impl TaskScreen {
         true
     }
 
-    /// Opens another reason, or closes the open one.
-    pub fn open_reason(&self, at: Option<u32>) {
+    /// Opens another thing to look at, or closes the open one.
+    pub fn open(&self, at: Option<u32>) {
         self.state().current = at.map(|at| at as usize);
     }
 
-    /// What shows the reason in the `edition`. It fails if the task goes on meanwhile, because the
+    /// What shows the thing in the `edition`. It fails if the task goes on meanwhile, because the
     /// answer can be from after that. It blocks.
-    pub fn evidence(&self, edition: u64, reason: u32, at: u32) -> Result<Shown, Problem> {
+    pub fn evidence(&self, edition: u64, thing: u32, at: u32) -> Result<Shown, Problem> {
         let gone = || Problem::new(say!("The task has gone on since. It is read again."));
         let review = self.review_of(edition).ok_or_else(gone)?;
-        let shown = self.evidence_of(&review, reason, at)?;
+        let shown = self.evidence_of(&review, thing, at)?;
         self.review_of(edition).map(|_| shown).ok_or_else(gone)
     }
 
-    /// As soon as the evidence of the reason in the `edition` is on the screen.
-    pub fn saw(&self, edition: u64, reason: u32) {
+    /// As soon as the evidence of the thing in the `edition` is on the screen. Every device then
+    /// shows it as seen. It blocks. If it cannot be sent, the person looks once more.
+    pub fn saw(&self, edition: u64, thing: u32) {
         let Some(review) = self.review_of(edition) else {
             return;
         };
-        let Some(reason) = review.reasons.get(reason as usize) else {
+        let Some(thing) = review.things.get(thing as usize) else {
             return;
         };
-        let mut kept = self.computer.kept();
-        if kept.seen.note(&self.key, &review, reason) {
-            kept.write_seen();
+        let snapshot = self.computer.snapshot();
+        let task = snapshot.task(&self.key);
+        if task.is_some_and(|task| !thing.was_seen(task)) {
+            let _ = self.computer.machine.see(&self.key, review.run, thing);
         }
     }
 
@@ -355,7 +380,7 @@ impl TaskScreen {
         logs.any(|log| log.step == step && !log.ended)
     }
 
-    /// Replaces the note on a line of that attempt. An empty text removes it.
+    /// Replaces the note on a line of that attempt. An empty text removes it. It blocks.
     pub fn write_note(
         &self,
         attempt: &Attempt,
@@ -370,12 +395,23 @@ impl TaskScreen {
                  and open the file again."
             )));
         }
-        let mut kept = self.computer.kept();
-        let mut notes = kept.notes(&self.key, attempt.run);
-        notes.write(path, (side.into(), line), text);
-        let set = kept.set_notes(&self.key, attempt.run, notes);
-        set.map_err(|error| Problem::new(say!("The note could not be kept: {error}.", error)))?;
-        kept.sent_text(&self.about_note(attempt.run, path, side, line), text);
+        let place = LinePlace {
+            path: path.to_owned(),
+            line,
+            side: side.into(),
+        };
+        let machine = &self.computer.machine;
+        machine.note_line(&self.key, attempt.run, place, text)?;
+        let about = self.about_note(attempt.run, path, side, line);
+        self.computer.kept().sent_text(&about, text);
+        Ok(())
+    }
+
+    /// The note with the number is done, so it does not go along with a rejection, or it is open
+    /// again. It blocks.
+    pub fn settle_note(&self, number: u64, settled: bool) -> Result<(), Problem> {
+        let machine = &self.computer.machine;
+        machine.settle_note(&self.key, number, settled)?;
         Ok(())
     }
 
@@ -384,7 +420,7 @@ impl TaskScreen {
     pub fn note_text(&self, run: u32, path: &str, side: Side, line: u32, before: &str) -> String {
         let about = self.about_note(run, path, side, line);
         let kept = self.computer.kept();
-        kept.text(&about, before, &Notes::default())
+        kept.text(&about, before)
     }
 
     pub fn keep_note_text(
@@ -398,7 +434,7 @@ impl TaskScreen {
     ) {
         let about = self.about_note(run, path, side, line);
         let mut kept = self.computer.kept();
-        kept.set_text(about, None, before, Notes::default(), text);
+        kept.set_text(about, None, before, text);
     }
 }
 
@@ -433,9 +469,9 @@ impl TaskScreen {
         { reading.still_is(edition, task) }.then(|| reading.review(task))
     }
 
-    fn evidence_of(&self, review: &Review, reason: u32, at: u32) -> Result<Shown, Problem> {
-        let reason = review.reasons.get(reason as usize);
-        let evidence = reason.and_then(|reason| reason.evidence.get(at as usize));
+    fn evidence_of(&self, review: &Review, thing: u32, at: u32) -> Result<Shown, Problem> {
+        let thing = review.things.get(thing as usize);
+        let evidence = thing.and_then(|thing| thing.evidence.get(at as usize));
         let evidence = evidence.ok_or_else(|| Problem::new(say!("This is not there anymore.")))?;
         let machine = &self.computer.machine;
         Ok(match evidence {
@@ -463,19 +499,22 @@ impl TaskScreen {
         }
     }
 
-    pub(crate) fn notes(&self, run: u32) -> Notes {
-        self.computer.kept().notes(&self.key, run)
-    }
-
-    fn reason_view(&self, task: &Task, reason: &Reason, is_seen: bool) -> ReasonView {
-        ReasonView {
-            title: reason.title.clone(),
-            about: reason.about.clone(),
-            about_is_path: matches!(reason.evidence.first(), Some(Evidence::File { .. })),
-            says: self.computer.now(|now| reason.says_now(task, now)),
-            is_seen,
-            is_bad: matches!(reason.evidence.first(), Some(Evidence::Log { .. })),
-            evidence: reason.evidence.iter().map(Evidence::title).collect(),
+    fn thing_view(&self, task: &Task, thing: &Thing) -> ThingView {
+        let has_lines = thing.has_lines();
+        let whys = thing.whys.iter().map(|why| WhyView {
+            title: why.title.clone(),
+            says: self.computer.now(|now| why.says_now(task, now)),
+            line: why.line.filter(|_| has_lines),
+            evidence: count(why.evidence),
+        });
+        ThingView {
+            title: thing.title(),
+            whys: whys.collect(),
+            about: thing.about.clone(),
+            is_file: thing.is_file(),
+            is_seen: thing.was_seen(task),
+            is_bad: matches!(thing.evidence.first(), Some(Evidence::Log { .. })),
+            evidence: thing.evidence.iter().map(Evidence::title).collect(),
         }
     }
 
@@ -485,22 +524,18 @@ impl TaskScreen {
         task: &Task,
         review: &Review,
         current: Option<usize>,
-        notes: &Notes,
     ) {
-        let kept = self.computer.kept();
-        let is_seen = |reason: &_| kept.seen.has(&self.key, review, reason);
-        let left = kept.seen.left(&self.key, review);
-        let next = review.next_unseen(current, is_seen);
-        let lead = review.lead(current, notes, is_seen);
-        view.reasons = { review.reasons.iter() }
-            .map(|reason| self.reason_view(task, reason, is_seen(reason)))
+        let left = review.left(task);
+        let next = review.next_unseen(current, task);
+        let lead = review.lead(current, task);
+        view.things = { review.things.iter() }
+            .map(|thing| self.thing_view(task, thing))
             .collect();
-        view.current = current.filter(|&at| at < view.reasons.len()).map(count);
-        view.seen = count(view.reasons.len() - left);
+        view.current = current.filter(|&at| at < view.things.len()).map(count);
+        view.seen = count(view.things.len() - left);
         view.next = next.map(count);
-        drop(kept);
         view.steps = step_views(&review.steps, lead.as_ref());
-        if !view.reasons.is_empty() {
+        if !view.things.is_empty() {
             view.then = then(&view.steps, left);
         }
     }
@@ -525,18 +560,18 @@ fn then(steps: &[StepView], left: usize) -> Option<ThenView> {
     })
 }
 
-fn section_view(section: Section, notes: &Notes) -> SectionView {
+fn section_view(section: Section, task: &Task) -> SectionView {
     SectionView {
         title: section.title,
         sub: section.sub,
         items: { section.items.into_iter() }
-            .map(|item| item_view(item, notes))
+            .map(|item| item_view(item, task))
             .collect(),
         is_seldom: section.is_seldom,
     }
 }
 
-fn item_view(item: Item, notes: &Notes) -> ItemView {
+fn item_view(item: Item, task: &Task) -> ItemView {
     let file = match &item.look {
         Look::File {
             path,
@@ -547,7 +582,7 @@ fn item_view(item: Item, notes: &Notes) -> ItemView {
             is_new: *is_new,
             added: *added,
             removed: *removed,
-            notes: count(notes.count_in(path)),
+            notes: count(notes::count_in(task, path)),
         }),
         _ => None,
     };
@@ -560,6 +595,10 @@ fn item_view(item: Item, notes: &Notes) -> ItemView {
         more: item.more,
         right: item.right,
         file,
+        note: item.note.map(|note| SettledView {
+            number: note.number,
+            is_settled: note.is_settled,
+        }),
         look: match item.look {
             Look::Text(text) => LookView::Text { text },
             Look::Log { step, grows } => LookView::Log { step, grows },
@@ -571,14 +610,15 @@ fn item_view(item: Item, notes: &Notes) -> ItemView {
     }
 }
 
-fn note_views(notes: &Notes) -> Vec<NoteView> {
-    let views = notes.iter().map(|note| NoteView {
-        path: note.path.clone(),
-        side: note.side.into(),
-        line: note.line,
+fn note_view(note: &LineNote) -> NoteView {
+    NoteView {
+        number: note.number,
+        is_gone: note.is_gone,
+        path: note.place.path.clone(),
+        side: note.place.side.into(),
+        line: note.place.line,
         text: note.text.clone(),
-    });
-    views.collect()
+    }
 }
 
 #[cfg(test)]
@@ -654,9 +694,8 @@ mod tests {
             actions: Vec::new(),
         }));
         let review = Review::of(&stopped, &details);
-        let reason = &review.reasons[0];
-        let view = screen(dir.path()).reason_view(&stopped, reason, false);
-        let says = view.says.unwrap();
+        let view = screen(dir.path()).thing_view(&stopped, &review.things[0]);
+        let says = view.whys[0].says.clone().unwrap();
         assert!(says.starts_with("The agent changed nothing, "), "{says}");
         assert!(says.ends_with(" ago"), "{says}");
     }
@@ -665,27 +704,25 @@ mod tests {
     fn a_note_on_lines_that_were_read_before_the_task_went_on_is_refused() {
         let dir = tempfile::tempdir().unwrap();
         let screen = screen(dir.path());
-        let write = |attempt: &Attempt, text: &str| {
-            screen.write_note(attempt, "src/login.ts", Side::New, 12, text)
+        // Without a connection, only what is not refused here fails later.
+        let is_refused = |attempt: &Attempt| {
+            let written = screen.write_note(attempt, "src/login.ts", Side::New, 12, "Five");
+            written.unwrap_err().to_string().contains("gone on since")
         };
         let first = read(&screen, details());
-        write(&first, "Five").unwrap();
-        assert_eq!(screen.notes(first.run).len(), 1);
+        assert!(!is_refused(&first));
 
         // With another commit in the same run, the line can be another one.
         let mut later = details();
         later.commit = Some("another".to_owned());
         let second = read(&screen, later.clone());
-        assert!(write(&first, "Six").is_err());
-        let notes = screen.notes(first.run);
-        assert_eq!(notes.iter().next().unwrap().text, "Five");
-        write(&second, "Six").unwrap();
+        assert!(is_refused(&first));
+        assert!(!is_refused(&second));
 
         later.runs += 1;
         let third = read(&screen, later);
-        assert!(write(&second, "Seven").is_err());
-        assert!(screen.notes(third.run).is_empty());
-        write(&third, "Seven").unwrap();
+        assert!(is_refused(&second));
+        assert!(!is_refused(&third));
     }
 
     #[test]

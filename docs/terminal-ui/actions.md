@@ -6,7 +6,7 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
 |---|---|---|---|
 | `n` | Starts a new task | Always | `nook run` |
 | `a` | Approves the task, with a note if you write one | Needs review | `nook task approve` |
-| `r` | Rejects the task. It needs a reason | Needs review | `nook task reject` |
+| `r` | Rejects the task. It needs a reason, or [a note on a line](review.md#notes-on-lines) | Needs review | `nook task reject` |
 | `s` | Stops the setup, the agent, or the gates | Working | `nook task stop` |
 | `s` | Keeps nook from [resuming the task by itself](usage.md#a-task-that-waits-for-its-limit). The task then waits for you | Error, if it waits for the end of its usage limit | `nook task no-resume` |
 | `i` in the details, `i` `t` on the board | Starts [a conversation](talking.md#a-conversation-about-a-task-that-has-stopped) with the agent about the task, at once | Needs review, Failed, Error, or Passed | |
@@ -27,8 +27,9 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
 | `I` | Opens [an issue from a note](notes.md#an-issue-from-a-note) of the agent | If the agent left a note | |
 
 - **The daemon decides.** A dialog stays open until the daemon has answered. If the task has changed in the meantime and the daemon refuses, the dialog says why, and nothing else happens.
-- **Approve** lists every reason why the task needs you and says how many you haven't looked at. This also works from the board. You can confirm once the reasons of the last run have been shown.
+- **Approve** lists [everything that there is to look at](../task-model.md#what-there-is-to-look-at) and says how much you haven't looked at. This also works from the board. You can confirm once the reasons of the last run have been shown.
 - **What you confirm applies to the run that you saw.** If the task ran again in the meantime, for example because you ran its gates again in another terminal, nothing is done, and the dialog says so. Look at the task as it is now, and then confirm again. This holds for every action on a task in the table, except that [a stop, a push, and a merge](../task-model.md#what-you-decide-is-about-the-run-that-you-saw) have rules of their own, and that an issue is about the note, whatever the task does.
+- **Reject** lists [your notes on lines](review.md#notes-on-lines) that are not settled. They go along, and you can add a reason.
 - **Retry** takes what you want to add. The agent gets the first prompt, with the text of the issue if there is one, then what you added in earlier retries, and then your new text. After a rejection, your reason is already in the field. After [a usage limit](usage.md#when-a-limit-is-reached), the field has a text that tells the agent to continue from its changes, and the dialog says when the limit ends. If you leave the field empty, the agent gets only the first prompt again, or what you wrote last if no agent got it yet. The agent is that of the last run until you choose another one.
 - **New task** takes the prompt. After `tab`, it takes the agent, whether you [talk with it](talking.md), the name of the branch, the scope, and [when it starts](#when-a-task-starts).
   - If you don't name the branch, it is called `nook/<id>`, or after the title of the [issue](issues.md), with a number after it if that name is taken. If there is a branch `nook`, even if only on `origin`, there can't be a `nook/<id>` next to it, so the branch is called `nook-<id>`. Once the task is created, a message tells you the name.
@@ -56,7 +57,7 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
 | `ctrl+t` | For a new task, switches between writing it and the [open issues](issues.md) |
 | `left`, `right` | Chooses another agent or priority, in its row, or another way of merging |
 | `space` | Chooses whether you talk with the agent, or turns the draft on or off, in its row. In the row `After`, lists the tasks to wait for |
-| `up`, `down` | Scrolls the reasons, what is wrong, or the text of a pull request, if they don't fit |
+| `up`, `down` | Scrolls the reasons, your notes, what is wrong, or the text of a pull request, if they don't fit |
 
 A click outside closes a dialog too, unless you wrote something in it.
 

@@ -56,7 +56,10 @@ impl App {
             let keys = &self.settings.keys().on(Window::Details);
             details.relate(live, now, keys);
             details.settle(number, keys);
-            details.note_looked(&mut self.spaces.shown_mut().looked);
+            if let Some(overview) = live.task(details.task) {
+                details.put_notes(overview);
+            }
+            self.note_looked();
         }
     }
 

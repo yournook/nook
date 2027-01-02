@@ -20,12 +20,14 @@ use crate::event::{
 use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
+use crate::line_note::LineNote;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{
     self, Merging, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
 };
 use crate::queue::{Priority, PrioritySource, Turn};
+use crate::reason::ReasonId;
 use crate::retry::auto::AutoRetries;
 
 pub use lost_conversation::BeforeResume;
@@ -418,6 +420,12 @@ pub struct Task {
     /// Only a client that follows the project knows it.
     #[serde(skip)]
     pub queue_hold: Option<Box<Hold>>,
+    /// What a person wrote on lines of the changes, in the order in which they did.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub line_notes: Vec<LineNote>,
+    /// At which [reasons](crate::reason) a person has looked since the last run began.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub seen_reasons: Vec<ReasonId>,
     /// Nook tries again to close it. Only a client that follows the project knows it.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
@@ -619,6 +627,8 @@ pub mod samples {
             stopped_by: None,
             not_closed: None,
             not_merged: None,
+            line_notes: Vec::new(),
+            seen_reasons: Vec::new(),
             project_is_stopped: false,
         }
     }

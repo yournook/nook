@@ -9,6 +9,7 @@ use nook_protocol::cause::CauseKind;
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::event::{CheckOutcome, Risk, Verdict, WaitsFor};
 use nook_protocol::limit;
+use nook_protocol::line_note::LinePlace;
 use nook_protocol::requests::AskedBy;
 use nook_protocol::status::{
     AgentReport, CheckReport, LeftRunning, OperationsSource, StepLog, TaskDetails, UnfinishedCheck,
@@ -43,6 +44,15 @@ pub struct Item {
     /// At the right end, such as `1.2s`.
     pub right: Option<String>,
     pub look: Look,
+    /// It is a note of the person on a line, which they can settle.
+    pub note: Option<NoteOnLine>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NoteOnLine {
+    /// For [`Machine::settle_note`](crate::Machine::settle_note).
+    pub number: u64,
+    pub is_settled: bool,
 }
 
 /// What to show if a person chooses the item.
@@ -81,6 +91,7 @@ impl Item {
             more: None,
             right: None,
             look,
+            note: None,
         }
     }
 
@@ -116,6 +127,7 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
             details.agent.as_deref().map(one_line),
             asked(details),
         ),
+        section(say!("Your notes on lines"), None, line_notes(task)),
         section(say!("The issue"), None, about_issue(details)),
         by_hand(details),
         section(say!("In the worktree"), None, worktree(details)),
@@ -208,6 +220,31 @@ fn asked(details: &TaskDetails) -> Vec<Item> {
         items.push(Item::text(say!("The whole text for the agent"), whole));
     }
     items
+}
+
+/// Those that are settled are last.
+fn line_notes(task: &Task) -> Vec<Item> {
+    let settled = task.line_notes.iter().filter(|note| note.is_settled);
+    let notes = task.open_notes().into_iter().chain(settled);
+    let items = notes.map(|note| {
+        let LinePlace { path, line, .. } = &note.place;
+        let right = match (note.is_settled, note.is_gone) {
+            (true, _) => Some(say!("settled")),
+            (false, true) => Some(say!("the line is gone")),
+            (false, false) => None,
+        };
+        let whole = format!("{}\n\n{}", note.code.trim(), note.text);
+        Item {
+            more: Some(one_line(&note.text)),
+            right: right.map(str::to_owned),
+            note: Some(NoteOnLine {
+                number: note.number,
+                is_settled: note.is_settled,
+            }),
+            ..Item::text(format!("{}:{line}", one_line(path)), &whole)
+        }
+    });
+    items.collect()
 }
 
 fn about_issue(details: &TaskDetails) -> Vec<Item> {

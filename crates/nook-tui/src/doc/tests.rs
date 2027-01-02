@@ -1,3 +1,4 @@
+use nook_protocol::line_note::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -319,13 +320,14 @@ fn a_patch_leads_to_the_line_of_the_new_file() {
     let mut patch = Doc::new(Kind::Patch);
     patch.push(b"file a\n@@ -1,3 +1,3 @@\n one\n-two\n+2\n three\n@@ -9 +20,2 @@ fn\n+x\n y\n");
 
-    let lines = [1, 2, 3, 4, 20, 21, 22].map(|number| patch.line_of(number));
+    let lines = [1, 2, 3, 4, 20, 21, 22].map(|number| patch.line_of((Side::New, number)));
 
     assert_eq!(
         lines,
         [Some(2), Some(4), Some(5), None, Some(7), Some(8), None]
     );
-    assert_eq!(doc(b"no patch\n").line_of(1), None);
+    assert_eq!(patch.line_of((Side::Old, 2)), Some(3));
+    assert_eq!(doc(b"no patch\n").line_of((Side::New, 1)), None);
 }
 
 #[test]

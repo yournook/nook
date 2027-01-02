@@ -133,7 +133,7 @@ fn the_details_say_once_where_the_task_stands_and_what_changed() {
     for (state, says) in [
         (
             TaskState::NeedsReview,
-            format!("Undecided  1 reason, all looked at · {change}"),
+            format!("Undecided  1 of 1 looked at · {change}"),
         ),
         (
             TaskState::Passed,

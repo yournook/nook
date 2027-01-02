@@ -43,13 +43,10 @@ fn an_approval_says_what_was_not_looked_at_and_names_the_run() {
     };
 
     let question = ask(3).unwrap();
-    let count = details.signals.len();
-    assert_eq!(
-        question.title,
-        format!("Approve task 1 with all {count} reasons?")
-    );
+    let count = things_to_approve(&details.signals).len();
+    assert_eq!(question.title, "Approve task 1?");
     assert!(question.warns[0].contains(&format!("not looked at 3 of {count}")));
-    assert_eq!(ask(0).unwrap().says[0], "You have looked at every reason.");
+    assert_eq!(ask(0).unwrap().says[0], "You have looked at everything.");
 
     fake.answer(Response::error(ErrorCode::RequestFailed, "no"));
     followed

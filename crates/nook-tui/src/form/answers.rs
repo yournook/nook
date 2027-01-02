@@ -98,8 +98,9 @@ impl App {
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
             (Then::Lead(about), got) => self.lead_answered(about, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
+            (Then::Looked, _) | (Then::Settled, Ok(Got::Response(Response::Task(_)))) => {}
             (Then::Tried, Ok(got)) if got.is_done() => {}
-            (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
+            (Then::Tried | Then::Settled, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
             // An answer of another kind than was asked for is said as an error.
             (then, Ok(other)) => {
                 let got = Err(other.unexpected());
@@ -179,6 +180,7 @@ impl App {
             Purpose::New => say!("No new task").to_owned(),
             Purpose::Act(action, task) => action.did_not_work(task),
             Purpose::Issue(task) => say!("No issue was opened from task {task}", task),
+            Purpose::NoteLine(task) => say!("The notes on task {task} are as before", task),
         };
         let wrong = Bottom::Wrong(format!("{what}: {}", one_line(&said_by_daemon(error))));
         self.tell_about(project, wrong);
@@ -272,6 +274,8 @@ impl App {
             return;
         }
         match purpose {
+            // The person goes on with the next line.
+            Purpose::NoteLine(_) => return,
             // The user sees where the task is now, or GitHub says later what it means for the task.
             Purpose::Act(Action::Change | Action::Prompt | Action::Merge | Action::Close, _) => {
                 return;

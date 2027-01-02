@@ -26,6 +26,7 @@ pub mod told;
 pub mod ui;
 pub mod updates;
 pub mod window;
+pub mod written;
 
 /// What has to be there before the first window.
 pub fn set_up(cx: &mut App) {

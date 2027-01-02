@@ -161,6 +161,8 @@ pub mod samples {
             not_closed: None,
             not_merged: None,
             project_is_stopped: false,
+            line_notes: crate::line_note::event::samples::sample_notes(),
+            seen_reasons: crate::reason::event::samples::sample_reasons(),
         }
     }
 

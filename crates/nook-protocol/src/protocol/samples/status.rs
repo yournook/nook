@@ -16,6 +16,7 @@ use crate::judgment::risk::event::samples::sample_risk;
 use crate::left::event::samples::sample_process;
 use crate::limit::GateLimit;
 use crate::limit_wait::NoResume;
+use crate::line_note::event::samples::sample_notes;
 use crate::next_start::event::samples::sample_start_failed;
 use crate::next_start::{NextStart, StartReason, StartReport};
 use crate::note::LastMessage;
@@ -207,6 +208,7 @@ pub(crate) fn sample_details() -> TaskDetails {
             },
         }),
         diff: Some(sample_diff()),
+        line_notes: sample_notes(),
         pull_request: Some(sample_pull_request()),
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),

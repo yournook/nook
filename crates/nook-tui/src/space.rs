@@ -10,9 +10,9 @@ use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::Link;
-use crate::details::Looked;
 use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_group::GroupSpace;
+use crate::seen::JustSeen;
 use crate::talk::Decided;
 
 #[derive(Debug, Clone, Copy)]
@@ -47,7 +47,7 @@ pub(crate) struct Space {
     own: Option<Choice>,
     pub(crate) scroll: [usize; 4],
     pub(crate) list_scroll: usize,
-    pub(crate) looked: Looked,
+    pub(crate) just_seen: JustSeen,
     pub(crate) decided: Decided,
     /// Those about which the daemon has not answered yet.
     pub(crate) starting: BTreeSet<TaskId>,
@@ -81,7 +81,7 @@ impl Space {
             own: None,
             scroll: [0; 4],
             list_scroll: 0,
-            looked: Looked::new(),
+            just_seen: JustSeen::new(),
             decided: Decided::new(),
             starting: BTreeSet::new(),
             follow: None,

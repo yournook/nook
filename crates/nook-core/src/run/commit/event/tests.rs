@@ -32,13 +32,13 @@ fn what_a_run_came_to_is_recorded_as_a_whole_or_not_at_all() {
     let result = || (&commit, Some(found.clone()));
     let unsolved = sample_base_conflict();
     let changes = || Some((taken.clone(), Some(unsolved.clone())));
-    let recorded = store.record_result(id, changes(), result(), &sample_diff());
+    let recorded = store.record_result(id, changes(), result(), &sample_diff(), None);
     recorded.unwrap_err();
     assert_eq!(store.events(id).unwrap().len(), 1);
 
     let accepts = store.conn().execute_batch("DROP TRIGGER refusal");
     accepts.unwrap();
-    let recorded = store.record_result(id, changes(), result(), &sample_diff());
+    let recorded = store.record_result(id, changes(), result(), &sample_diff(), None);
     recorded.unwrap();
     assert_eq!(store.task(id).unwrap().base_conflict(), Some(&unsolved));
     let events = store.events(id).unwrap().into_iter().skip(1);

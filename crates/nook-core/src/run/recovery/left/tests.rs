@@ -114,7 +114,8 @@ impl Fixture {
             files: Vec::new(),
             skips_ci: Some(false),
         };
-        let recorded = { &mut self.store }.record_result(self.id, None, (&commit, None), &summary);
+        let recorded =
+            { &mut self.store }.record_result(self.id, None, (&commit, None), &summary, None);
         recorded.unwrap();
     }
 

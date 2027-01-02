@@ -248,6 +248,7 @@ fn the_commits_are_listed_once_for_the_same_ends_and_a_patch_is_made_readable() 
     let shown = |[text, _]: [Piece; 2]| String::from_utf8(text.bytes).unwrap();
     let file = shown(reader.file(&wanted(), "a").unwrap());
     assert!(file.contains("+new"), "{file}");
+    assert!(!file.contains("file a"), "{file}");
     let commit = shown(reader.commit(&wanted(), &commits[0]).unwrap());
     assert!(
         commit.contains("Add a") && commit.contains("+1"),

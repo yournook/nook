@@ -5,9 +5,11 @@
 //! costs no more either.
 
 use std::cell::Cell;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use nook_client::text::{lines, one_line};
+use nook_protocol::line_note::Side;
 use nook_protocol::task_log::reports_failure;
 
 use crate::details::operations::REFUSED;
@@ -20,6 +22,9 @@ use unicode_segmentation::UnicodeSegmentation;
 const MAX_LINE: usize = 4096;
 
 const TAB: &str = "    ";
+
+/// The columns before a note on a line.
+const NOTE_INDENT: usize = 4;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -71,7 +76,12 @@ pub(crate) struct Doc {
     /// For [`Kind::Styled`]: where each line begins, and by how many columns its rows after the
     /// first one are indented.
     styles: Vec<(usize, LineKind, usize)>,
+    /// What a person wrote on a line. It is drawn below the line and is no part of the text.
+    notes: BTreeMap<usize, String>,
 }
+
+/// Which line of a file it is, in a patch of that file.
+pub(crate) type LineOf = (Side, u32);
 
 impl Doc {
     pub(crate) fn new(kind: Kind) -> Self {
@@ -82,6 +92,7 @@ impl Doc {
             starts: vec![0],
             formatted: Cell::new(0),
             styles: Vec::new(),
+            notes: BTreeMap::new(),
         }
     }
 
@@ -166,20 +177,50 @@ impl Doc {
         fold(&one_line(&text)).contains(needle)
     }
 
-    /// `number` is that of a line of the new file, from 1, in a patch of one file.
-    fn line_of(&self, number: u32) -> Option<usize> {
+    /// For a patch of one file. A line that both files have is one of the new one.
+    fn places(&self) -> impl Iterator<Item = (usize, LineOf)> {
         let mut next = None;
-        for line in 0..self.len() {
+        let begins = |line: &usize| *line == 0 || !self.goes_on(line - 1);
+        (0..self.len()).filter(begins).filter_map(move |line| {
             let bytes = self.line(line);
             if bytes.starts_with(b"@@") {
-                next = new_start(bytes);
-            } else if next == Some(number) && !bytes.starts_with(b"-") {
-                return Some(line);
-            } else if matches!(bytes.first(), Some(b' ' | b'+')) {
-                next = next.map(|next| next + 1);
+                next = starts(bytes);
+                return None;
             }
-        }
-        None
+            let (old, new) = next.as_mut()?;
+            let place = match bytes.first() {
+                Some(b'-') => (Side::Old, *old),
+                Some(b' ' | b'+') => (Side::New, *new),
+                _ => return None,
+            };
+            *old += u32::from(!bytes.starts_with(b"+"));
+            *new += u32::from(!bytes.starts_with(b"-"));
+            Some((line, place))
+        })
+    }
+
+    fn line_of(&self, place: LineOf) -> Option<usize> {
+        let mut places = self.places();
+        places.find(|(_, of)| *of == place).map(|(line, _)| line)
+    }
+
+    /// Replaces those that are there. One on a line that the patch does not have is left out.
+    pub(crate) fn put_notes(&mut self, notes: &[(LineOf, String)]) {
+        let mut notes = notes.to_vec();
+        notes.retain(|(_, text)| !text.is_empty());
+        let at = |(place, text): (LineOf, String)| Some((self.line_of(place)?, text));
+        self.notes = notes.into_iter().filter_map(at).collect();
+    }
+
+    fn note_rows(&self, line: usize, columns: usize) -> Vec<String> {
+        let room = columns.saturating_sub(NOTE_INDENT).max(1);
+        let text = self.notes.get(&line).map_or("", String::as_str);
+        text.lines().flat_map(|it| word_rows(it, room)).collect()
+    }
+
+    /// In rows, with the note below it.
+    fn height(&self, line: usize, columns: usize) -> usize {
+        self.rows(line, columns).len() + self.note_rows(line, columns).len()
     }
 
     /// For a text of [`Kind::Styled`]. The rest of a very long line has those of the whole.
@@ -297,10 +338,14 @@ impl Doc {
     }
 }
 
-fn new_start(header: &[u8]) -> Option<u32> {
-    let header = std::str::from_utf8(header.get(..header.len().min(64))?).ok()?;
-    let new = header.split(' ').find_map(|part| part.strip_prefix('+'))?;
-    new.split(',').next()?.parse().ok()
+/// Where a hunk begins in the old and in the new file.
+fn starts(header: &[u8]) -> Option<(u32, u32)> {
+    let header = String::from_utf8_lossy(&header[..header.len().min(64)]);
+    let start = |sign: char| {
+        let part = header.split(' ').find_map(|part| part.strip_prefix(sign))?;
+        part.split(',').next()?.parse().ok()
+    };
+    Some((start('-')?, start('+')?))
 }
 
 /// The places of `needle` in `rows`, which are one line: a match can go over the end of a row.
@@ -354,6 +399,8 @@ pub(crate) struct Row {
     pub(crate) text: String,
     /// The graphemes that were looked for.
     pub(crate) found: Vec<Range<usize>>,
+    /// Of what a person wrote on the line, which comes after all of it.
+    pub(crate) is_note: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -365,6 +412,8 @@ pub(crate) struct Pager {
     shown: (usize, usize),
     found: Option<usize>,
     about: Option<usize>,
+    /// The line that a note is to be written on, while the person chooses it.
+    chosen: Option<usize>,
     wanted: Option<usize>,
 }
 
@@ -377,6 +426,7 @@ impl Pager {
             shown: (0, 0),
             found: None,
             about: None,
+            chosen: None,
             wanted: None,
         };
         if !at_the_end {
@@ -388,7 +438,7 @@ impl Pager {
     /// The user stays where they were.
     pub(crate) fn replace(&mut self, doc: Doc) {
         self.doc = doc;
-        (self.found, self.about, self.wanted) = (None, None, None);
+        (self.found, self.about, self.chosen, self.wanted) = (None, None, None, None);
         self.shown = (0, 0);
     }
 
@@ -399,7 +449,7 @@ impl Pager {
         let line = moved(line);
         // The line can have become shorter.
         let last = match self.doc.len() {
-            len if line < len => self.doc.rows(line, self.size.0).len() - 1,
+            len if line < len => self.doc.height(line, self.size.0) - 1,
             _ => 0,
         };
         let row = row.min(last);
@@ -414,14 +464,98 @@ impl Pager {
         self.top = Top::End;
     }
 
-    /// `number` is that of a line of the new file of a patch.
-    pub(crate) fn lead_to(&mut self, number: u32) {
-        self.about = self.doc.line_of(number);
+    /// To a line of a patch.
+    pub(crate) fn lead_to(&mut self, place: LineOf) {
+        self.about = self.doc.line_of(place);
         self.wanted = self.about;
     }
 
+    /// To the one after that which it was led to last, or before it, and goes round.
+    pub(crate) fn lead_on(&mut self, places: &[LineOf], forward: bool) {
+        let count = places.len();
+        let is_here = |place: &LineOf| self.doc.line_of(*place) == self.about;
+        let at = places.iter().position(is_here).unwrap_or(0);
+        let next = if forward {
+            at + 1
+        } else {
+            at + count.max(1) - 1
+        };
+        if let Some(place) = places.get(next % count.max(1)) {
+            self.lead_to(*place);
+        }
+    }
+
+    fn marked(&self) -> Option<usize> {
+        self.chosen.or(self.found).or(self.about)
+    }
+
     pub(crate) fn points_at(&self, line: usize) -> bool {
-        self.found.or(self.about) == Some(line)
+        self.marked() == Some(line)
+    }
+
+    /// Begins with the marked line if it is in view, or else with the first one in view that can
+    /// have a note. Nothing is chosen in a patch without lines.
+    pub(crate) fn choose_a_line(&mut self) {
+        let (first, last) = self.shown;
+        let marked = self.marked().filter(|line| (first..=last).contains(line));
+        let from = marked.unwrap_or(first);
+        let mut lines = self.doc.places().map(|(line, _)| line);
+        self.chosen = lines.find(|&line| line >= from);
+    }
+
+    /// Of the chosen line, while the person chooses one.
+    pub(crate) fn chosen_place(&self) -> Option<LineOf> {
+        let chosen = self.chosen?;
+        let mut places = self.doc.places();
+        places.find(|(line, _)| *line == chosen).map(|(_, of)| of)
+    }
+
+    /// Without the sign in front of it.
+    pub(crate) fn chosen_code(&self) -> String {
+        let line = self
+            .chosen
+            .map_or_else(Vec::new, |line| self.doc.cells(line));
+        line.iter().skip(1).map(String::as_str).collect()
+    }
+
+    pub(crate) fn stop_choosing(&mut self) {
+        self.chosen = None;
+    }
+
+    /// To the next line that can have a note, or the one before, as long as there is one.
+    pub(crate) fn step_line(&mut self, forward: bool) {
+        let Some(chosen) = self.chosen else {
+            return;
+        };
+        let next = {
+            let mut lines = self.doc.places().map(|(line, _)| line);
+            if forward {
+                lines.find(|&line| line > chosen)
+            } else {
+                lines.take_while(|&line| line < chosen).last()
+            }
+        };
+        self.choose(next.unwrap_or(chosen));
+    }
+
+    /// The one in this row of what was drawn last, if it can have a note.
+    pub(crate) fn choose_row(&mut self, row: usize) {
+        let (columns, rows) = self.size;
+        let shown = self.view(columns, rows, None);
+        let line = shown.get(row).map(|row| row.line);
+        let can_be = self.doc.places().any(|(it, _)| Some(it) == line);
+        if let Some(line) = line.filter(|_| can_be) {
+            self.choose(line);
+        }
+    }
+
+    fn choose(&mut self, line: usize) {
+        self.chosen = Some(line);
+        let (first, last) = self.shown;
+        if !(first..=last).contains(&line) {
+            self.wanted = Some(line);
+            self.shown = (line, line);
+        }
     }
 
     /// Some lines above `line` are in view too.
@@ -429,7 +563,7 @@ impl Pager {
         let (columns, rows) = self.size;
         let mut room = rows / 3;
         while line > 0 {
-            let height = self.doc.rows(line - 1, columns).len();
+            let height = self.doc.height(line - 1, columns);
             if height > room {
                 break;
             }
@@ -478,6 +612,7 @@ impl Pager {
             let mut found = needle.map_or(Vec::new(), |needle| found_in(&wrapped, needle));
             found.resize(wrapped.len(), Vec::new());
             let hanging = self.doc.indent(line, columns);
+            let notes = self.doc.note_rows(line, columns);
             let mut next = 0;
             let all = wrapped.into_iter().zip(found).map(|(text, found)| {
                 let from = next;
@@ -489,8 +624,18 @@ impl Pager {
                     indent,
                     text: fit_row(&text, columns - indent),
                     found,
+                    is_note: false,
                 }
             });
+            let notes = notes.into_iter().map(|text| Row {
+                line,
+                from: 0,
+                indent: NOTE_INDENT.min(columns.saturating_sub(1)),
+                text,
+                found: Vec::new(),
+                is_note: true,
+            });
+            let all = all.chain(notes);
             shown.extend(all.skip(skip).take(rows - shown.len()));
             if shown.len() == rows {
                 break;
@@ -506,7 +651,7 @@ impl Pager {
         let (columns, rows) = self.size;
         let mut left = rows;
         for line in (0..self.doc.len()).rev() {
-            let height = self.doc.rows(line, columns).len();
+            let height = self.doc.height(line, columns);
             if height >= left {
                 let row = height - left;
                 return Place { line, row };
@@ -538,7 +683,7 @@ impl Pager {
                     break;
                 }
                 place.row += 1;
-                if place.row >= self.doc.rows(place.line, columns).len() {
+                if place.row >= self.doc.height(place.line, columns) {
                     place = Place {
                         line: place.line + 1,
                         row: 0,
@@ -548,7 +693,7 @@ impl Pager {
                 place.row -= 1;
             } else if place.line > 0 {
                 let line = place.line - 1;
-                let row = self.doc.rows(line, columns).len() - 1;
+                let row = self.doc.height(line, columns) - 1;
                 place = Place { line, row };
             } else {
                 break;

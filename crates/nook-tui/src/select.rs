@@ -131,6 +131,9 @@ impl Still {
                 }
                 let row = shown.swap_remove(row);
                 let widths: Vec<usize> = row.text.graphemes(true).map(width).collect();
+                if row.is_note {
+                    return empty(row.line, pager.doc.cells(row.line).len());
+                }
                 if below {
                     return empty(row.line, row.from + widths.len());
                 }

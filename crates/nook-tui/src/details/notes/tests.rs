@@ -17,7 +17,7 @@ fn the_note_is_the_first_choice_and_shows_all_of_it() {
     assert!(shown.contains("╭─ Note of the agent ─"), "{shown}");
     assert!(shown.contains("It needs an issue of its own."), "{shown}");
     assert!(shown.contains("and it can be wrong."), "{shown}");
-    assert!(shown.contains("1 reason, all looked at"), "{shown}");
+    assert!(shown.contains("1 of 1 looked at"), "{shown}");
     assert!(!shown.contains("The agent left a note "), "{shown}");
 }
 
@@ -29,7 +29,9 @@ fn a_long_note_keeps_its_beginning_and_a_long_path_its_end() {
             subject: Some(subject),
             detail: detail.to_owned(),
         };
-        crate::details::fit_about(&signal, 8).expect("a subject")
+        let details = results(&task(1, TaskState::NeedsReview, "a note", 1)).details;
+        let item = crate::details::signals::signal(&details, &signal);
+        item.fit_about(8).expect("a subject")
     };
 
     let noted = about(

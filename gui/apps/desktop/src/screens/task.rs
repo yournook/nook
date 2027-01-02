@@ -12,8 +12,7 @@ use nook_app_model::details::{Item, Look, Section, sections};
 use nook_app_model::nook_protocol::commits::TaskCommit;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
-use nook_app_model::notes::Notes;
-use nook_app_model::review::{Attempt, Lead, Reason, Review, has_news};
+use nook_app_model::review::{Attempt, Lead, Review, Said, Thing, has_news};
 use nook_app_model::{Scope, Snapshot, TaskKey};
 use nook_words::say;
 
@@ -207,8 +206,8 @@ pub struct TaskWindow {
     /// The task whose details are on their way.
     reading: Option<TaskKey>,
     failure: Option<Failed>,
-    /// The reason that is shown, if one is.
-    reason: Option<usize>,
+    /// What there is to look at and is shown, if something is.
+    thing: Option<usize>,
     /// Another thing that is shown.
     look: Option<Look>,
     /// Its name. A text that is read again is another one with the same name.
@@ -228,11 +227,11 @@ pub struct TaskWindow {
 }
 
 impl TaskWindow {
-    /// More about the `reason`, as of now.
-    fn says(&self, reason: &Reason, cx: &App) -> Option<String> {
+    /// More about the reason, as of now.
+    fn says(&self, why: &Said, cx: &App) -> Option<String> {
         match self.task(cx) {
-            Some(task) => reason.says_now(task, Nook::read(cx).now()),
-            None => reason.says.clone(),
+            Some(task) => why.says_now(task, Nook::read(cx).now()),
+            None => why.says.clone(),
         }
     }
 
@@ -256,7 +255,8 @@ impl TaskWindow {
             }),
             cx.subscribe_in(&viewer, window, |view, _, event, window, cx| match event {
                 ViewerEvent::Shown(shown, attempt) => view.note_seen(shown, attempt, window, cx),
-                ViewerEvent::Next(reason) => view.show_reason(*reason, window, cx),
+                ViewerEvent::Next(thing) => view.show_thing(*thing, window, cx),
+                ViewerEvent::Line(evidence) => view.show_evidence(*evidence, window, cx),
             }),
             cx.subscribe_in(&field, window, |view, _, event, window, cx| match event {
                 FieldEvent::Submitted => view.reject(window, cx),
@@ -273,7 +273,7 @@ impl TaskWindow {
             is_stale: false,
             reading: None,
             failure: None,
-            reason: None,
+            thing: None,
             look: None,
             look_name: String::new(),
             shows_seldom: false,
@@ -320,12 +320,16 @@ impl TaskWindow {
         let Some(task) = self.task(cx).cloned() else {
             return;
         };
-        if let Some(read) = &mut self.read
-            && has_news(&read.task, &task)
-        {
-            read.review = Review::of(&task, &read.details);
-            read.task = task;
-            self.is_stale = true;
+        if let Some(read) = &mut self.read {
+            let has_news = has_news(&read.task, &task);
+            if has_news {
+                read.review = Review::of(&task, &read.details);
+                self.is_stale = true;
+            }
+            if has_news || read.task.line_notes != task.line_notes {
+                read.sections = sections(&task, &read.details, &read.commits);
+                read.task = task;
+            }
         }
         let snapshot = Nook::read(cx).snapshot();
         let can_be_read =
@@ -385,23 +389,23 @@ impl TaskWindow {
             self.is_stale = true;
         }
         let before = self.read.take();
-        let id = before.as_ref().zip(self.reason);
-        let id = id.and_then(|(read, at)| Some(read.review.reasons.get(at)?.id.clone()));
+        let open = before.as_ref().zip(self.thing);
+        let open = open.and_then(|(read, at)| read.review.things.get(at));
         let (attempt, takes_notes) = (Attempt::of(&read.details), read.review.has(Do::Reject));
-        let same = id.and_then(|id| read.review.reasons.iter().position(|it| it.id == id));
-        let has_reasons = !read.review.reasons.is_empty();
+        let same = open.and_then(|open| read.review.things.iter().position(|it| it.is_same(open)));
+        let has_things = !read.review.things.is_empty();
         self.read = Some(read);
         self.viewer
             .update(cx, |viewer, cx| viewer.follow(attempt, takes_notes, cx));
         match (same, self.same_look()) {
-            (Some(at), _) => self.show_reason(at, window, cx),
+            (Some(at), _) => self.show_thing(at, window, cx),
             (None, Some(look)) => self.show_look(look, window, cx),
-            (None, None) if has_reasons => {
+            (None, None) if has_things => {
                 let first = self.next_unseen(cx).unwrap_or(0);
-                self.show_reason(first, window, cx);
+                self.show_thing(first, window, cx);
             }
             (None, None) => {
-                (self.reason, self.look) = (None, None);
+                (self.thing, self.look) = (None, None);
                 if let Some(look) = self.first_look() {
                     self.show_look(look, window, cx);
                 }
@@ -439,24 +443,25 @@ impl TaskWindow {
 
     fn next_unseen(&self, cx: &App) -> Option<usize> {
         let review = &self.read.as_ref()?.review;
-        let nook = Nook::read(cx);
-        review.next_unseen(self.reason, |reason| {
-            nook.has_seen(&self.key, review, reason)
-        })
+        review.next_unseen(self.thing, self.task(cx)?)
     }
 
-    fn reasons(&self) -> &[Reason] {
-        self.read.as_ref().map_or(&[], |read| &read.review.reasons)
+    fn things(&self) -> &[Thing] {
+        self.read.as_ref().map_or(&[], |read| &read.review.things)
     }
 
-    fn show_reason(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(reason) = self.reasons().get(at) else {
-            return;
-        };
-        let shown = reason.evidence.first().map(Shown::from);
-        self.reason = Some(at);
-        self.look = None;
-        if let Some(shown) = shown {
+    fn show_thing(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if at < self.things().len() {
+            (self.thing, self.look) = (Some(at), None);
+            self.show_evidence(0, window, cx);
+        }
+    }
+
+    /// Something else that shows the same thing, such as another line of the file.
+    fn show_evidence(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let thing = self.thing.and_then(|thing| self.things().get(thing));
+        let shown = thing.and_then(|thing| thing.evidence.get(at));
+        if let Some(shown) = shown.map(Shown::from) {
             self.viewer
                 .update(cx, |viewer, cx| viewer.show(shown, window, cx));
         }
@@ -467,7 +472,7 @@ impl TaskWindow {
         let Some((name, shown)) = self.shown_of(&look) else {
             return;
         };
-        self.reason = None;
+        self.thing = None;
         (self.look, self.look_name) = (Some(look), name);
         self.viewer
             .update(cx, |viewer, cx| viewer.show(shown, window, cx));
@@ -509,8 +514,8 @@ impl TaskWindow {
         Some((item.name.clone(), shown))
     }
 
-    /// The evidence of the reason is on the screen now. It counts once the person looks at the app,
-    /// and only if the reason is of the same attempt.
+    /// The evidence of the thing is on the screen now. It counts once the person looks at the app,
+    /// and only if it is of the same attempt.
     fn note_seen(
         &mut self,
         shown: &Shown,
@@ -518,16 +523,17 @@ impl TaskWindow {
         window: &Window,
         cx: &mut Context<Self>,
     ) {
-        let Some((read, at)) = self.read.as_ref().zip(self.reason) else {
+        let Some((read, at)) = self.read.as_ref().zip(self.thing) else {
             return;
         };
-        let Some(reason) = read.review.reasons.get(at) else {
+        let Some(thing) = read.review.things.get(at) else {
             return;
         };
-        let is_it = reason.evidence.first().map(Shown::from).as_ref() == Some(shown);
+        let mut whys = thing.whys.iter();
+        let is_it = whys.any(|why| Shown::from(&thing.evidence[why.evidence]) == *shown);
         if is_it && Attempt::of(&read.details) == *attempt && window.is_window_active() {
             Nook::of(cx).update(cx, |nook, cx| {
-                nook.note_seen(&self.key, &read.review, reason, cx);
+                nook.note_seen(&self.key, read.review.run, thing, cx);
             });
         }
     }
@@ -542,7 +548,7 @@ impl TaskWindow {
         self.keep_text(cx);
         self.key = key;
         self.follow_text(cx);
-        (self.read, self.reason, self.look) = (None, None, None);
+        (self.read, self.thing, self.look) = (None, None, None);
         self.drawn = Drawn::default();
         (self.failure, self.shows_seldom) = (None, false);
         (self.reading, self.is_stale) = (None, false);
@@ -565,7 +571,7 @@ impl TaskWindow {
                 .update(cx, |viewer, cx| viewer.finish_note(true, window, cx));
         }
         let written = self.rejection(cx).filter(|_| by == Do::Reject);
-        if let Some(written) = written.filter(|it| !it.reason().is_empty()) {
+        if let Some(written) = written.filter(|it| !it.is_empty()) {
             if written.text.trim().is_empty() || self.is_review(cx) {
                 return self.reject(window, cx);
             }
@@ -584,17 +590,16 @@ impl TaskWindow {
         Some(Attempt::of(&self.read.as_ref()?.details))
     }
 
-    fn notes<'a>(&self, cx: &'a App) -> Option<&'a Notes> {
-        Nook::read(cx).notes(&self.key, &self.attempt()?)
-    }
-
     /// Everything that the person wrote about what is shown.
     fn rejection(&self, cx: &App) -> Option<Rejection> {
+        let attempt = self.attempt()?;
+        let notes = Nook::read(cx).unsaid.notes.iter();
+        let notes = notes.filter(|it| it.task == self.key && it.attempt == attempt);
         Some(Rejection {
             task: self.key.clone(),
-            attempt: self.attempt()?,
-            notes: self.notes(cx).cloned().unwrap_or_default(),
+            notes: notes.cloned().collect(),
             text: self.field.read(cx).text().to_owned(),
+            has_others: !self.task(cx)?.open_notes().is_empty(),
         })
     }
 
@@ -609,7 +614,7 @@ impl TaskWindow {
         let Some((sent, read)) = self.rejection(cx).zip(self.read.as_ref()) else {
             return;
         };
-        if sent.reason().is_empty() {
+        if sent.is_empty() {
             return self.act(Do::Reject, window, cx);
         }
         let details = Arc::clone(&read.details);
@@ -621,14 +626,12 @@ impl TaskWindow {
         if !self.drawn.takes_enter(cx) {
             return;
         }
-        let (Some(read), notes) = (&self.read, self.notes(cx).cloned().unwrap_or_default()) else {
+        let Some((read, task)) = self.read.as_ref().zip(self.task(cx)) else {
             return;
         };
-        let nook = Nook::read(cx);
-        let is_seen = |reason: &Reason| nook.has_seen(&self.key, &read.review, reason);
-        match read.review.lead(self.reason, &notes, is_seen) {
+        match read.review.lead(self.thing, task) {
             Some(Lead::Reject { .. }) => self.reject(window, cx),
-            Some(Lead::Next { reason }) => self.show_reason(reason, window, cx),
+            Some(Lead::Next { thing }) => self.show_thing(thing, window, cx),
             Some(Lead::Do(step)) => {
                 if let Some(by) = step.by {
                     self.act(by, window, cx);
@@ -638,16 +641,16 @@ impl TaskWindow {
         }
     }
 
-    fn step_reason(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let Ok(count) = isize::try_from(self.reasons().len()) else {
+    fn step_thing(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(count) = isize::try_from(self.things().len()) else {
             return;
         };
         if count > 0 {
             let at = self
-                .reason
+                .thing
                 .map_or(0, |at| at.cast_signed() + by)
                 .rem_euclid(count);
-            self.show_reason(at.cast_unsigned(), window, cx);
+            self.show_thing(at.cast_unsigned(), window, cx);
         }
     }
 
@@ -656,9 +659,9 @@ impl TaskWindow {
             .update(cx, |viewer, cx| viewer.scroll_by(px(rows * 20.), cx));
     }
 
-    /// The reasons stand beside each other with their evidence, unless everything is shown.
+    /// What there is to look at stands beside its evidence, unless everything is shown.
     fn is_review(&self, cx: &App) -> bool {
-        !Nook::read(cx).shows_all_details() && !self.reasons().is_empty()
+        !Nook::read(cx).shows_all_details() && !self.things().is_empty()
     }
 
     fn change_view(cx: &mut Context<Self>) {
@@ -712,7 +715,7 @@ impl TaskWindow {
             )),
         };
         let view = cx.entity().downgrade();
-        let views = (!self.reasons().is_empty()).then(|| {
+        let views = (!self.things().is_empty()).then(|| {
             let shown = usize::from(!self.is_review(cx));
             switch(
                 "view",
@@ -785,10 +788,10 @@ impl Render for TaskWindow {
             .w(width)
             .h(height)
             .on_action(cx.listener(|view, _: &keys::NextReason, window, cx| {
-                view.step_reason(1, window, cx);
+                view.step_thing(1, window, cx);
             }))
             .on_action(cx.listener(|view, _: &keys::PreviousReason, window, cx| {
-                view.step_reason(-1, window, cx);
+                view.step_thing(-1, window, cx);
             }))
             .on_action(cx.listener(|view, _: &keys::NextWaiting, window, cx| {
                 view.next_task(1, window, cx);

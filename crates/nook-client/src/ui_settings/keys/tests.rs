@@ -131,21 +131,21 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
         ("\"super+a\"", format!("`super+a` {no_key}")),
         ("\"ctrl+\"", format!("`ctrl+` {no_key}")),
         (
-            "\"x y z\"",
-            "`x y z`: an action has one key, or two one after the other".to_owned(),
+            "\"K y z\"",
+            "`K y z`: an action has one key, or two one after the other".to_owned(),
         ),
-        ("\"x entre\"", format!("`entre` {no_key}")),
-        ("\"entre x\"", format!("`entre` {no_key}")),
+        ("\"K entre\"", format!("`entre` {no_key}")),
+        ("\"entre K\"", format!("`entre` {no_key}")),
         (
-            "\"x esc\"",
+            "\"K esc\"",
             "`esc`: esc always goes back, and cannot be changed".to_owned(),
         ),
-        ("\"x ctrl+up\"", format!("\"x ctrl+up\": {kept}")),
-        ("\"ctrl+up x\"", format!("\"ctrl+up x\": {kept}")),
-        ("\"7 x\"", "7 does something else on the board".to_owned()),
+        ("\"K ctrl+up\"", format!("\"K ctrl+up\": {kept}")),
+        ("\"ctrl+up K\"", format!("\"ctrl+up K\": {kept}")),
+        ("\"7 K\"", "7 does something else on the board".to_owned()),
         (
-            "[\"x\", \"x y\"]",
-            "x y begins with x, which does it already".to_owned(),
+            "[\"K\", \"K y\"]",
+            "K y begins with K, which does it already".to_owned(),
         ),
         (
             "\"cmd+a\"",
@@ -178,7 +178,7 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
             "`esc`: esc always goes back, and cannot be changed".to_owned(),
         ),
         (
-            "[\"w\", \"ctrl+c\"]",
+            "[\"H\", \"ctrl+c\"]",
             "`ctrl+c`: ctrl+c twice always leaves nook, and cannot be changed".to_owned(),
         ),
         ("\"ctrl+up\"", format!("\"ctrl+up\": {kept}")),
@@ -193,13 +193,13 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
             "expected a key or a list of keys, found integer".to_owned(),
         ),
         (
-            "[\"w\", 1]",
+            "[\"H\", 1]",
             "expected a key or a list of keys, found integer".to_owned(),
         ),
         ("\"7\"", "7 does something else on the board".to_owned()),
     ] {
-        let file = format!("[keys.board]\nmerge = \"w\"\napprove = {value}\n");
-        let file = file.replace("merge = \"w\"", "merge = \"Z\"");
+        let file = format!("[keys.board]\nmerge = \"H\"\napprove = {value}\n");
+        let file = file.replace("merge = \"H\"", "merge = \"Z\"");
         assert_eq!(
             problems(&file),
             [format!("3: keys.board.approve: {expected}")],
@@ -213,21 +213,21 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
 fn a_name_or_a_table_that_is_unknown_is_said_and_the_rest_applies() {
     let file = "\
         [keys]\n\
-        approve = \"x\"\n\
+        approve = \"K\"\n\
         [keys.board]\n\
-        aprove = \"x\"\n\
+        aprove = \"K\"\n\
         reject = \"R\"\n\
         [keys.detail]\n\
-        back = \"x\"\n\
+        back = \"K\"\n\
         [tui.notify]\n\
         sound = false\n\
         [gui]\n\
         keys = 1\n\
         [tui.keys]\n\
-        lead = \"x\"\n\
+        lead = \"K\"\n\
         [keys.details]\n\
-        aprove = \"x\"\n\
-        fold = \"x\"\n";
+        aprove = \"K\"\n\
+        fold = \"K\"\n";
     let known = "unknown name, expected one of: board, details, closed, talk, lead, projects";
     let all = "unknown name. `nook ui` lists all of them";
     assert_eq!(
@@ -252,12 +252,12 @@ fn a_name_or_a_table_that_is_unknown_is_said_and_the_rest_applies() {
 /// `docs/terminal-ui/keys.md#one-key-for-two-actions`
 #[test]
 fn of_two_lines_with_one_key_the_second_is_left_out() {
-    let file = "[keys.board]\nreject = \"x\"\napprove = [\"w\", \"x\"]\n";
+    let file = "[keys.board]\nreject = \"K\"\napprove = [\"H\", \"K\"]\n";
     assert_eq!(
         problems(file),
-        ["3: keys.board.approve: x is the key of keys.board.reject in line 2"]
+        ["3: keys.board.approve: K is the key of keys.board.reject in line 2"]
     );
-    assert_eq!(changed(file), ["reject = \"x\""]);
+    assert_eq!(changed(file), ["reject = \"K\""]);
 }
 
 #[test]
@@ -317,59 +317,59 @@ fn a_key_is_not_an_action_and_the_beginning_of_two_in_one_window() {
     };
     let of = |action| format!("of keys.board.{action} in line 2");
     refused(
-        "reject = \"x\"\napprove = \"x y\"",
-        &format!("approve: x y begins with x, the key {}", of("reject")),
+        "reject = \"K\"\napprove = \"K y\"",
+        &format!("approve: K y begins with K, the key {}", of("reject")),
     );
     refused(
-        "reject = \"x y\"\napprove = \"x\"",
-        &format!("approve: x is where x y begins, the keys {}", of("reject")),
+        "reject = \"K y\"\napprove = \"K\"",
+        &format!("approve: K is where K y begins, the keys {}", of("reject")),
     );
     refused(
-        "reject = \"x y\"\napprove = \"x y\"",
-        &format!("approve: x y is the key {}", of("reject")),
+        "reject = \"K y\"\napprove = \"K y\"",
+        &format!("approve: K y is the key {}", of("reject")),
     );
-    // They take turns only with the same keys: during a search, `x` would never wait.
+    // They take turns only with the same keys: during a search, `K` would never wait.
     refused(
-        "new = \"x\"\nnext_match = \"x y\"",
-        &format!("next_match: x y begins with x, the key {}", of("new")),
+        "new = \"K\"\nnext_match = \"K y\"",
+        &format!("next_match: K y begins with K, the key {}", of("new")),
     );
 
-    let file = "[keys.board]\napprove = \"x a\"\nreject = [\"x r\", \"a x\"]\n";
+    let file = "[keys.board]\napprove = \"K a\"\nreject = [\"K r\", \"a K\"]\n";
     assert_eq!(problems(file), [""; 0]);
     let used = keys(file);
     let after = |text| used.after(Screen::Board, key(text), false);
     assert_eq!(
-        after("x"),
+        after("K"),
         [
             (key("a"), KeyAction::Approve),
             (key("r"), KeyAction::Reject)
         ]
     );
     let alone = |text| used.action(Screen::Board, key(text), false);
-    assert_eq!((alone("x"), alone("a")), (None, None));
+    assert_eq!((alone("K"), alone("a")), (None, None));
     assert_eq!((after("r"), after("j")), (vec![], vec![]));
-    assert_eq!(used.after(Screen::Projects, key("x"), false), []);
+    assert_eq!(used.after(Screen::Projects, key("K"), false), []);
 
-    let file = "[keys.details]\nother_output = \"x y\"\n[keys.projects]\nfold = \"x\"\n";
+    let file = "[keys.details]\nother_output = \"K y\"\n[keys.projects]\nfold = \"K\"\n";
     assert_eq!(problems(file), [""; 0]);
 }
 
 /// `docs/terminal-ui/keys.md#two-keys-one-after-the-other`
 #[test]
 fn a_beginning_takes_the_default_of_another_action_and_that_is_said() {
-    let file = "[keys.board]\nretry = \"f x\"\n";
-    let lost = "it has f x now, so keys.board.fix has no key";
+    let file = "[keys.board]\nretry = \"f K\"\n";
+    let lost = "it has f K now, so keys.board.fix has no key";
     assert_eq!(
         problems(file),
         [format!("2: keys.board.retry: {lost}")],
         "{file}"
     );
-    assert_eq!(changed(file), ["fix = []", "retry = \"f x\""]);
+    assert_eq!(changed(file), ["fix = []", "retry = \"f K\""]);
     let file = "[keys.board]\nopen = \"g g\"\n";
     assert_eq!(problems(file), [""; 0]);
     assert_eq!(changed(file), ["open = \"g g\"", "first = \"home\""]);
-    let file = "[keys.board]\nnext_match = \"x n\"\n";
-    let after = |searches| keys(file).after(Screen::Board, key("x"), searches);
+    let file = "[keys.board]\nnext_match = \"K n\"\n";
+    let after = |searches| keys(file).after(Screen::Board, key("K"), searches);
     assert_eq!(after(true), [(key("n"), KeyAction::NextMatch)]);
     assert_eq!(after(false), []);
 }
@@ -388,10 +388,10 @@ fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
     };
     assert_eq!(of_each(""), ["i t", "i p", "i g"]);
     for (lines, expected) in [
-        ("talk = \"w\"", ["w t", "w p", "w g"]),
+        ("talk = \"H\"", ["H t", "H p", "H g"]),
         (
-            "talk = [\"i\", \"w\"]",
-            ["i t, w t", "i p, w p", "i g, w g"],
+            "talk = [\"i\", \"H\"]",
+            ["i t, H t", "i p, H p", "i g, H g"],
         ),
         ("talk = []", ["", "", ""]),
         (
@@ -399,21 +399,21 @@ fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
             ["i r", "L", "i g"],
         ),
         // On the board, `talk` only waits, so that others can follow it too.
-        ("waiting_issues = \"i w\"", ["i t", "i p", "i g"]),
+        ("waiting_issues = \"i H\"", ["i t", "i p", "i g"]),
     ] {
         let file = format!("[keys.board]\n{lines}\n");
         assert_eq!(problems(&file), [""; 0], "{lines}");
         assert_eq!(of_each(&file), expected, "{lines}");
     }
-    let file = "[keys.details]\ntalk = \"w x\"\n";
+    let file = "[keys.details]\ntalk = \"H K\"\n";
     assert_eq!(problems(file), [""; 0]);
     assert_eq!(of_each(file), ["i t", "i p", "i g"]);
 
-    let file = "[keys.board]\ntalk = \"w x\"\n";
+    let file = "[keys.board]\ntalk = \"H K\"\n";
     let why = "it needs a single key here, because on the board another one follows it";
     assert_eq!(
         problems(file),
-        [format!("2: keys.board.talk: `w x`: {why}")]
+        [format!("2: keys.board.talk: `H K`: {why}")]
     );
     let file = "[keys.board]\ntalk_to_project = \"i t\"\n";
     let lost = "it has i t now, so keys.board.talk_to_task has no key";
@@ -432,8 +432,8 @@ fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
     });
     assert_eq!(problems(file), lost);
     assert_eq!(of_each(file), ["", "", ""]);
-    let file = "[keys.board]\ntalk = \"w\"\ntalk_to_task = \"w\"\n";
-    let why = "w is the key of keys.board.talk in line 2";
+    let file = "[keys.board]\ntalk = \"H\"\ntalk_to_task = \"H\"\n";
+    let why = "H is the key of keys.board.talk in line 2";
     assert_eq!(
         problems(file),
         [format!("3: keys.board.talk_to_task: {why}")]
@@ -447,16 +447,16 @@ fn a_new_task_and_the_next_match_can_share_a_key_and_take_turns() {
     assert_eq!(does(&shared, "n", false), Some(KeyAction::New));
     assert_eq!(does(&shared, "n", true), Some(KeyAction::NextMatch));
     for file in [
-        "new = \"w\"\nnext_match = \"w\"",
-        "next_match = \"w\"\nnew = \"w\"",
+        "new = \"H\"\nnext_match = \"H\"",
+        "next_match = \"H\"\nnew = \"H\"",
     ] {
         let file = format!("[keys.board]\n{file}\n");
         assert_eq!(problems(&file), [""; 0]);
-        assert_eq!(does(&keys(&file), "w", false), Some(KeyAction::New));
-        assert_eq!(does(&keys(&file), "w", true), Some(KeyAction::NextMatch));
+        assert_eq!(does(&keys(&file), "H", false), Some(KeyAction::New));
+        assert_eq!(does(&keys(&file), "H", true), Some(KeyAction::NextMatch));
         assert_eq!(does(&keys(&file), "n", false), None);
     }
-    let apart = keys("[keys.board]\nnew = \"w\"\n");
+    let apart = keys("[keys.board]\nnew = \"H\"\n");
     assert_eq!(does(&apart, "n", false), None);
     assert_eq!(does(&apart, "n", true), Some(KeyAction::NextMatch));
 }
@@ -473,7 +473,7 @@ fn what_is_never_on_one_screen_can_have_one_key() {
     assert_eq!(does(Screen::Talk), Some(KeyAction::Decided));
     assert_eq!(does(Screen::Ended), Some(KeyAction::Reject));
     for action in ["stop", "close_pull_request"] {
-        let file = format!("[keys.board]\n{action} = \"a\"\napprove = \"w\"\n");
+        let file = format!("[keys.board]\n{action} = \"a\"\napprove = \"H\"\n");
         let why = "it has a now, so keys.talk.decided has no key";
         assert_eq!(problems(&file), [format!("2: keys.board.{action}: {why}")]);
     }
@@ -481,13 +481,13 @@ fn what_is_never_on_one_screen_can_have_one_key() {
     assert_eq!(problems(file), [""; 0]);
     let fold = of(&keys(file), Window::Projects, KeyAction::Fold);
     assert_eq!(fold, ["z"]);
-    let file = "[keys.board]\napprove = \"x\"\nfold = \"x\"\n";
+    let file = "[keys.board]\napprove = \"K\"\nfold = \"K\"\n";
     assert_eq!(problems(file), [""; 0]);
-    let file = "[keys.details]\nother_output = \"x\"\n[keys.projects]\nfold = \"x\"\n";
+    let file = "[keys.details]\nother_output = \"K\"\n[keys.projects]\nfold = \"K\"\n";
     assert_eq!(problems(file), [""; 0]);
     assert_eq!(
         changed(file),
-        ["details.other_output = \"x\"", "projects.fold = \"x\""]
+        ["details.other_output = \"K\"", "projects.fold = \"K\""]
     );
 }
 
@@ -496,7 +496,7 @@ fn what_is_never_on_one_screen_can_have_one_key() {
 fn a_key_of_a_window_wins_there_and_nowhere_else() {
     let file = "\
         [keys.board]\n\
-        approve = \"w\"\n\
+        approve = \"H\"\n\
         fold = \"y\"\n\
         [keys.details]\n\
         approve = \"e\"\n\
@@ -506,11 +506,11 @@ fn a_key_of_a_window_wins_there_and_nowhere_else() {
     assert_eq!(problems(file), [""; 0]);
     let used = keys(file);
     let approve = |window| of(&used, window, KeyAction::Approve);
-    assert_eq!(approve(Window::Board), ["w"]);
+    assert_eq!(approve(Window::Board), ["H"]);
     assert_eq!(approve(Window::Details), ["e"]);
     assert_eq!(approve(Window::Closed), [""; 0]);
-    assert_eq!(approve(Window::Talk), ["w"]);
-    assert_eq!(approve(Window::Lead), ["w"]);
+    assert_eq!(approve(Window::Talk), ["H"]);
+    assert_eq!(approve(Window::Lead), ["H"]);
     for window in Window::ALL {
         assert_eq!(of(&used, window, KeyAction::Fold), ["y"], "{window}");
         let other = of(&used, window, KeyAction::OtherOutput);
@@ -519,9 +519,9 @@ fn a_key_of_a_window_wins_there_and_nowhere_else() {
     let on = |screen, text| used.action(screen, key(text), false);
     assert_eq!(on(Screen::Details, "e"), Some(KeyAction::Approve));
     assert_eq!(on(Screen::Details, "a"), Some(KeyAction::OtherOutput));
-    assert_eq!(on(Screen::Details, "w"), None);
-    assert_eq!(on(Screen::Board, "w"), Some(KeyAction::Approve));
-    assert_eq!(on(Screen::Closed, "w"), None);
+    assert_eq!(on(Screen::Details, "H"), None);
+    assert_eq!(on(Screen::Board, "H"), Some(KeyAction::Approve));
+    assert_eq!(on(Screen::Closed, "H"), None);
 
     let rows: Vec<_> = { used.all() }
         .filter(|(.., source)| *source != Source::Default)
@@ -531,7 +531,7 @@ fn a_key_of_a_window_wins_there_and_nowhere_else() {
     assert_eq!(
         rows,
         [
-            line("keys.board.approve = \"w\"", 2),
+            line("keys.board.approve = \"H\"", 2),
             line("keys.details.approve = \"e\"", 5),
             line("keys.closed.approve = []", 8),
             line("keys.details.other_output = \"a\"", 6),
@@ -545,10 +545,10 @@ fn a_key_of_a_window_wins_there_and_nowhere_else() {
 fn a_key_for_all_windows_does_not_count_where_a_window_has_it_for_something_else() {
     let file = "\
         [keys.board]\n\
-        down = \"x\"\n\
+        down = \"K\"\n\
         [keys.details]\n\
-        other_output = \"x\"\n";
-    let has = "x is the key of keys.details.other_output in line 4";
+        other_output = \"K\"\n";
+    let has = "K is the key of keys.details.other_output in line 4";
     let there = "so it does not count in the details of a task";
     assert_eq!(
         problems(file),
@@ -556,14 +556,14 @@ fn a_key_for_all_windows_does_not_count_where_a_window_has_it_for_something_else
     );
     let used = keys(file);
     let down = |window| of(&used, window, KeyAction::Down);
-    assert_eq!(down(Window::Board), ["x"]);
-    assert_eq!(down(Window::Lead), ["x"]);
+    assert_eq!(down(Window::Board), ["K"]);
+    assert_eq!(down(Window::Lead), ["K"]);
     assert_eq!(down(Window::Details), ["j", "down"]);
 
-    let file = "[keys.details]\nother_output = \"x\"\napprove = \"x\"\n";
-    let has = "x is the key of keys.details.other_output in line 2";
+    let file = "[keys.details]\nother_output = \"K\"\napprove = \"K\"\n";
+    let has = "K is the key of keys.details.other_output in line 2";
     assert_eq!(problems(file), [format!("3: keys.details.approve: {has}")]);
-    assert_eq!(changed(file), ["details.other_output = \"x\""]);
+    assert_eq!(changed(file), ["details.other_output = \"K\""]);
 }
 
 /// `docs/terminal-ui/keys.md#one-key-for-two-actions`
@@ -624,22 +624,22 @@ fn a_line_for_all_windows_that_counts_in_none_takes_no_key_away() {
     assert_eq!(found.of(KeyAction::Stop), []);
     assert_eq!(wrong.len(), 1, "{wrong:?}");
 
-    let (found, wrong) = keys(&format!("{one}[keys.talk]\ndecided = \"x\"\n"));
+    let (found, wrong) = keys(&format!("{one}[keys.talk]\ndecided = \"K\"\n"));
     assert_eq!(
         found.of(KeyAction::Stop),
         Keys::default().of(KeyAction::Stop)
     );
     assert_eq!(wrong, [""; 0]);
     let in_talk = found.on(Window::Talk);
-    assert_eq!(in_talk.of(KeyAction::Decided)[0].to_string(), "x");
+    assert_eq!(in_talk.of(KeyAction::Decided)[0].to_string(), "K");
 }
 
 #[test]
 fn a_key_of_the_terminal_ui_alone_wins_over_one_of_a_window() {
     let file = "\
         [keys.details]\n\
-        approve = \"w\"\n\
-        reject = \"x\"\n\
+        approve = \"H\"\n\
+        reject = \"K\"\n\
         [tui.keys.board]\n\
         approve = \"y\"\n\
         fix = \"z\"\n\
@@ -649,7 +649,7 @@ fn a_key_of_the_terminal_ui_alone_wins_over_one_of_a_window() {
     let used = keys(file);
     let details = |action| of(&used, Window::Details, action);
     assert_eq!(details(KeyAction::Approve), ["y"]);
-    assert_eq!(details(KeyAction::Reject), ["x"]);
+    assert_eq!(details(KeyAction::Reject), ["K"]);
     assert_eq!(details(KeyAction::Fix), ["R"]);
     assert_eq!(of(&used, Window::Board, KeyAction::Fix), ["z"]);
 }
@@ -704,10 +704,10 @@ fn what_is_fixed_in_a_window_is_free_in_the_others() {
 fn a_key_for_only_one_wins_there_and_the_other_one_only_checks_it() {
     let file = "\
         [keys.board]\n\
-        approve = \"w\"\n\
-        reject = \"x\"\n\
+        approve = \"H\"\n\
+        reject = \"K\"\n\
         [tui.keys.board]\n\
-        approve = \"x\"\n\
+        approve = \"K\"\n\
         [gui.keys.board]\n\
         approve = \"cmd+k\"\n\
         reject = \"i t u\"\n\
@@ -716,22 +716,22 @@ fn a_key_for_only_one_wins_there_and_the_other_one_only_checks_it() {
     assert_eq!(
         problems(file),
         [
-            "3: keys.board.reject: x is the key of keys.board.approve in line 5",
+            "3: keys.board.reject: K is the key of keys.board.approve in line 5",
             "8: gui.keys.board.reject: `i t u`: an action has one key, or two one after the other",
             "9: gui.keys.board.nothing: unknown name. `nook ui` lists all of them",
             "10: gui.keys.board.fix: the app keeps cmd+enter for itself: confirm",
         ]
     );
-    assert_eq!(changed(file), ["approve = \"x\""]);
+    assert_eq!(changed(file), ["approve = \"K\""]);
     let (app, _) = InUse::begin(&Look::Text(file.to_owned()), Interface::App);
     let of_the_app = |action| of(app.keys(), Window::Details, action);
     assert_eq!(of_the_app(KeyAction::Approve), ["cmd+k"]);
-    assert_eq!(of_the_app(KeyAction::Reject), ["x"]);
+    assert_eq!(of_the_app(KeyAction::Reject), ["K"]);
     assert_eq!(of_the_app(KeyAction::Fix), ["f"]);
-    let file = "[tui.keys.board]\napprove = \"cmd+a\"\n[keys.board]\napprove = \"w\"\n";
-    assert_eq!(changed(file), ["approve = \"w\""]);
-    let file = "[tui.keys.board]\napprove = \"x\"\n[keys.board]\napprove = \"w\"\n";
-    assert_eq!(changed(file), ["approve = \"x\""]);
+    let file = "[tui.keys.board]\napprove = \"cmd+a\"\n[keys.board]\napprove = \"H\"\n";
+    assert_eq!(changed(file), ["approve = \"H\""]);
+    let file = "[tui.keys.board]\napprove = \"K\"\n[keys.board]\napprove = \"H\"\n";
+    assert_eq!(changed(file), ["approve = \"K\""]);
 }
 
 #[test]
@@ -742,7 +742,7 @@ fn a_default_that_is_left_and_that_macos_keeps_is_said() {
     assert_eq!(problems(file), [says]);
     let next = keys(file).of(KeyAction::NextProject).to_vec();
     assert_eq!(next, [key("ctrl+down").into()]);
-    let file = "[keys.board]\ndown = [\"x\", \"ctrl+down\"]\n";
+    let file = "[keys.board]\ndown = [\"K\", \"ctrl+down\"]\n";
     assert_eq!(problems(file), [""; 0]);
 }
 
@@ -778,10 +778,10 @@ fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     let mut change = |text: &str| settings.change(&look(text));
     let approve = |keys: &str| vec![(KeyName::from(KeyAction::Approve), keys.to_owned())];
 
-    let first = change("[keys.board]\napprove = \"w\"\n");
-    assert_eq!(first.took_keys, approve("\"w\""));
+    let first = change("[keys.board]\napprove = \"H\"\n");
+    assert_eq!(first.took_keys, approve("\"H\""));
     assert_eq!(
-        change("\n[keys.board]\napprove = \"w\"\n").took_keys,
+        change("\n[keys.board]\napprove = \"H\"\n").took_keys,
         approve("")[..0]
     );
     for gone in ["", "[keys.board\n"] {
@@ -799,10 +799,10 @@ fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     };
     let own = change("[keys.details]\napprove = \"y\"\n");
     assert_eq!(own.took_keys, of_details("\"y\""));
-    let both = change("[keys.board]\napprove = \"w\"\n[keys.details]\napprove = \"y\"\n");
-    assert_eq!(both.took_keys, approve("\"w\""));
-    let gone = change("[keys.board]\napprove = \"w\"\n");
-    assert_eq!(gone.took_keys, of_details("\"w\""));
+    let both = change("[keys.board]\napprove = \"H\"\n[keys.details]\napprove = \"y\"\n");
+    assert_eq!(both.took_keys, approve("\"H\""));
+    let gone = change("[keys.board]\napprove = \"H\"\n");
+    assert_eq!(gone.took_keys, of_details("\"H\""));
 
     let mut other = first.clone();
     let dropped = (KeyName::from(KeyAction::Drop), "\"d\"".to_owned());

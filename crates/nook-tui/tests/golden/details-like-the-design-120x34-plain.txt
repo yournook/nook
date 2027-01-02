@@ -2,23 +2,23 @@
                      │
   Pr┏━ 1 of 6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 18 · 12m ━ ? ━ ✕ ━┓ 2
     ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR                                             Approve goes on, talk goes back ┃──
-▌ 1 ┃ ? Undecided  5 reasons, 4 not looked at                                                                      ┃ ─╮
+▌ 1 ┃ ? Undecided  1 of 5 looked at                                                                                ┃ ─╮
 ▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
     ┃│ Asked  from GitHub                         │ │ Protected file changed: Specs are approved by humans        │┃  │
-    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
-    ┃│ Look at  ━━────────  1 of 5                │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
-    ┃│ ▸ Protected file changed  Specs are appro… │ │  A login needs an email address and a password.             │┃ ─╮
-    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
-    ┃│ ● Protected file changed  Tests are not d… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
-    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
-    ┃│ ● High risk  A dependency changed          │ │▸+After 10 failed attempts in a minute, further attempts are │┃
-    ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
-    ┃│ ● Gate not passed  mutation: exit code 2   │ │                                                             │┃
-    ┃│   mutation                                 │ │  The answer never says whether the email address exists.    │┃
-    ┃│ ● Result changed  test: exit code 101 bef… │ │                                                             │┃
-    ┃│   test                                     │ │ -Example: the sixth attempt with a correct password is refu │┃
-    ┃│ Gates                                      │ │ sed.                                                        │┃
-    ┃│   ✓ format                            2.3s │ │ +Example: the eleventh attempt within a minute is refused.  │┃
+    ┃│   #52 Login has no rate limit       claude │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃──╯
+    ┃│ Look at  ━━────────  1 of 5                │ │  A login needs an email address and a password.             │┃
+    ┃│ ▸ Protected file changed  Specs are appro… │ │                                                             │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │ -After 5 failed attempts the account is locked for 15 minut │┃… │
+    ┃│ ● Protected file changed  Tests are not d… │ │ es, and an email is sent.                                   │┃  │
+    ┃│   tests/legacy_login.rs                    │ │▸+After 10 failed attempts in a minute, further attempts are │┃──╯
+    ┃│ ● High risk  A dependency changed          │ │  refused for a minute.                                      │┃
+    ┃│   Cargo.lock                               │ │                                                             │┃
+    ┃│ ● Gate not passed  the gate exited with c… │ │  The answer never says whether the email address exists.    │┃
+    ┃│   mutation                                 │ │                                                             │┃
+    ┃│ ● Result changed  the check failed in run… │ │ -Example: the sixth attempt with a correct password is refu │┃
+    ┃│   test                                     │ │ sed.                                                        │┃
+    ┃│ Gates                                      │ │ +Example: the eleventh attempt within a minute is refused.  │┃
+    ┃│   ✓ format                            2.3s │ │                                                             │┃
     ┃│   ✓ lint                              2.3s │ │                                                             │┃
     ┃│   ✓ test                              2.3s │ │                                                             │┃
     ┃│   ✗ mutation  exit code 2             2.3s │ │                                                             │┃
@@ -40,17 +40,17 @@
 b.b.a.a.aaaaaaaaa..................................................................................................a.bb.
 b...aaa.aaaa.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bb.aaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbab.b.
 ....aa.aaaaa..aaaa.aaaaaa.........................a.b.aaaaaaaaa.aaaa.aaaaaaaa.aaaaa.aaa.aaaaaaaa.aa.aaaaaa........ba..b.
-....aa.....................................bbbbbb.a.b.aaaa.aaaaaaaaaaaaaaaaa......................................babbb.
+....aa.....................................bbbbbb.a.b.............................................................babbb.
 ....aa.aaaa.aa....bbbbbbbb..b.bb.b................a.b.............................................................ba....
 ....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbbbbb.a.b.............................................................ba.bb.
 ....aa............................................a.b.............................................................bab.b.
 ....aa...aaaaaaaaa.aaaa.aaaaaaa..bbbbb.bbb.bbb.bb.a.b.............................................................ba..b.
-....aa............................................a.b.............................................................babbb.
-....aa...aaaa.aaaa..b.bbbbbbbbbb.bbbbbbb..........a.ba............................................................ba....
+....aa............................................a.ba............................................................babbb.
+....aa...aaaa.aaaa..b.bbbbbbbbbb.bbbbbbb..........a.b.............................................................ba....
 ....aa............................................a.b.............................................................ba....
-....aa...aaaa.aaa.aaaaaa..bbbbbbbbb.bbbb.bbbb.b...a.b.............................................................ba....
+....aa...aaaa.aaa.aaaaaa..bbb.bbbb.bbbbbb.bbbb.bb.a.b.............................................................ba....
 ....aa............................................a.b.............................................................ba....
-....aa...aaaaaa.aaaaaaa..bbbbb.bbbb.bbbb.bbb.bbbb.a.b.............................................................ba....
+....aa...aaaaaa.aaaaaaa..bbb.bbbbb.bbbbbb.bb.bbbb.a.b.............................................................ba....
 ....aa............................................a.b.............................................................ba....
 ....aa.aaaaa......................................a.b.............................................................ba....
 ....aa...a...................................bbbb.a.b.............................................................ba....

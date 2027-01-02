@@ -2,7 +2,7 @@
 
 use super::item::{Item, ItemId, Show};
 use super::{Details, Pane, history};
-use crate::doc::{Breaks, Doc, Kind, Pager};
+use crate::doc::{Breaks, Doc, Kind, LineOf, Pager};
 use crate::reader::{Piece, Source};
 use crate::text::fold;
 
@@ -153,9 +153,27 @@ impl Details {
 
     pub(crate) fn find_again(&mut self, forward: bool) -> bool {
         let Some(needle) = self.search.clone() else {
+            self.go_on_to_line(forward);
             return true;
         };
         self.pager()
             .is_some_and(|pager| pager.find(&needle, forward))
+    }
+
+    /// To the next line that a reason for looking at this is about.
+    fn go_on_to_line(&mut self, forward: bool) {
+        let lines: Vec<_> = self
+            .current()
+            .map_or_else(Vec::new, |it| it.lines().collect());
+        if let Some(pager) = self.pager() {
+            pager.lead_on(&lines, forward);
+        }
+    }
+
+    pub(crate) fn lead_to(&mut self, line: LineOf) {
+        self.pane = Pane::Text;
+        if let Some(pager) = self.pager() {
+            pager.lead_to(line);
+        }
     }
 }

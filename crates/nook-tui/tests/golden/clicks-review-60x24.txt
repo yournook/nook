@@ -1,0 +1,39 @@
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+a.................................................bbb.aaa..a
+a..........................................................a
+a.ccccccccccccccccccccccccdddccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ccccccccccceeecccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.ffffffffffffffffffffffffffffffffffffffffffffffffffffffff.a
+a.cccccccccccccccccccccccccccccccccccccccccccccccccccccccc.a
+a..........................................................a
+a..................aaaaaaaaa..ggggggggggggggggggggggggggg..a
+a..........................................................a
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+a click: no details
+  wheel: 
+b click: help Some(Review)
+  wheel: 
+c click: pane Text
+  wheel: text from Some((4, 0))
+d click: pane Text; text from Some((4, 0))
+  wheel: 
+e click: pane Text; text from Some((8, 0))
+  wheel: 
+f click: pane Text; selects Some(Text)
+  wheel: text from Some((4, 0))
+g click: form Some(Act(Reject, TaskId(18)))
+  wheel: 

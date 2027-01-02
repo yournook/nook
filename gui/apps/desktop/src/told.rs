@@ -52,4 +52,16 @@ impl Told {
             }),
         }
     }
+
+    /// For what was asked from no particular window.
+    pub fn tell_in_front(self, cx: &mut App) {
+        // Who asks can be in the middle of a change.
+        cx.defer(move |cx| match cx.active_window() {
+            Some(front) => {
+                // It was there a moment ago.
+                let _ = front.update(cx, |_, window, cx| self.tell(Some(window), cx));
+            }
+            None => self.tell(None, cx),
+        });
+    }
 }

@@ -264,7 +264,7 @@ fn a_key_is_waited_for_and_every_other_one_is_only_that_key() {
         press_keys(&mut app, keys);
         app
     };
-    for (keys, expected) in [("\nq", "q"), ("\n,", ","), ("+w", "a, w")] {
+    for (keys, expected) in [("\nq", "q"), ("\n,", ","), ("+H", "a, H")] {
         let mut app = wait(keys);
         let open = app.settings_window.open.as_ref().unwrap();
         if let Some(Over::Taken { .. }) = open.over {
@@ -284,7 +284,7 @@ fn a_key_is_waited_for_and_every_other_one_is_only_that_key() {
     // What cannot be says why, and the next key counts.
     let mut app = wait("\n1");
     assert!(shown(&mut app).contains("1 does something else on the board."));
-    press_keys(&mut app, "w");
+    press_keys(&mut app, "H");
     assert_eq!(changes(&mut app).len(), 1);
 }
 

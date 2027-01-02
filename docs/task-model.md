@@ -100,6 +100,36 @@ Between what you read and what you press, a task can run again: nook retries it,
 - **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it. To end it is about the run that you saw, because nook can then merge what the task has.
 - **On the command line, you name only the task.** That means the task as it is when the command runs.
 
+### What there is to look at
+
+A task can need you for several reasons, and some of them are about the same thing. You look at the thing once: a file, a gate, or whatever else it is. So nook puts the reasons for it together, in the same way in the terminal UI, on the Mac, on the iPhone, and on the iPad. [thing.rs](../crates/nook-protocol/src/reason/thing.rs) decides it:
+
+- Two reasons are about the same thing if the same file shows them best, at whatever line, or the same gate.
+- A reason about several files is a thing of its own, unless another reason is about exactly the same files.
+- In doubt, nook does not put reasons together.
+- A thing has the place of its first reason in the list, and its reasons keep their order.
+
+Every number counts things, such as `Approve all 3`. An approval still agrees to every reason, and [`nook status <task-id>`](status-json/needs-you.md) lists each of them.
+
+### What was seen
+
+The daemon keeps which reasons you have looked at, for each run of a task. All your terminals and devices show it, and it stays when you close them.
+
+- **A thing counts as seen** once what shows it was on the screen: the line, the end of the log, or the text. That counts for all its reasons. If one of them is new, the thing is not seen.
+- **A new run begins with nothing seen,** whether it is a retry, a recheck, or a conversation. Within a run, a reason that says something else than before is not seen either.
+- **It is only a help for you.** You can approve a task without having looked at everything. The dialog then says how much is left.
+
+### Notes on lines
+
+You can write a note on a line of the changes, [in the terminal UI](terminal-ui/review.md#notes-on-lines) and in the apps. The daemon keeps it with the file, the line, what the line says, and the commit.
+
+- **With the next rejection,** the agent gets every note that is not settled, one line for each: `src/login.ts:12  Use five`. Your reason follows, if you write one. Without any note, a rejection needs a reason.
+- **After a new run, a note follows its line.** nook looks where the line is now. If it is gone, nook looks for an added line with the same text nearby. If there is none, the note stays with the old line, and says so. It still goes along with a rejection until you settle it.
+- **Only you settle a note.** nook cannot tell whether the agent did what you meant, so a note stays open after a rejection.
+- **The open notes of a task** have at most 60 KiB together, with their lines, because an agent gets them with its prompt. A merged, cleaned, or dropped task takes no more notes.
+
+[The JSON output](status-json/line-notes.md) has all notes.
+
 ## Where a task starts
 
 A task that needs no other task starts at the default branch here. One that needs others starts with their changes:

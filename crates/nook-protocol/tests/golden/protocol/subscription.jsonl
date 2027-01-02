@@ -439,7 +439,25 @@
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
-      }
+      },
+      "line_notes": [
+        {
+          "number": 80,
+          "path": "src/lib.rs",
+          "line": 12,
+          "side": "new",
+          "code": "    let a = 1;",
+          "commit": "c0ffee",
+          "run": 2,
+          "text": "Name it.",
+          "is_settled": false,
+          "is_gone": false
+        }
+      ],
+      "seen_reasons": [
+        "08ff6c9ccfade565",
+        "d6cc1b638b92b4c9"
+      ]
     },
     {
       "id": 7,
@@ -855,7 +873,25 @@
         "last_output_ms": null,
         "last_operation_ms": null,
         "waits_for_user": false
-      }
+      },
+      "line_notes": [
+        {
+          "number": 80,
+          "path": "src/lib.rs",
+          "line": 12,
+          "side": "new",
+          "code": "    let a = 1;",
+          "commit": "c0ffee",
+          "run": 2,
+          "text": "Name it.",
+          "is_settled": false,
+          "is_gone": false
+        }
+      ],
+      "seen_reasons": [
+        "08ff6c9ccfade565",
+        "d6cc1b638b92b4c9"
+      ]
     }
   ]
 }

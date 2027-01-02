@@ -256,6 +256,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         signals: Vec::new(),
         decision: None,
         diff: None,
+        line_notes: Vec::new(),
         pull_request: None,
         pull_request_status: None,
         pull_request_unreachable: None,

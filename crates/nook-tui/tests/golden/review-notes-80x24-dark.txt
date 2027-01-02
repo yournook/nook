@@ -1,0 +1,76 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃                                                                            ┃
+ ┃ Protected file changed :20                                          1 of 5 ┃
+ ┃ Specs are approved by humans                                               ┃
+ ┃ High risk :24                                                              ┃
+ ┃ It is about logins                                                         ┃
+ ┃ docs/spec/auth.md  +2 -2                                                   ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃ -After 5 failed attempts the account is locked for 15 minutes, and an emai ┃
+ ┃ l is sent.                                                                 ┃
+ ┃▸+After 10 failed attempts in a minute, further attempts are refused for a  ┃
+ ┃ minute.                                                                    ┃
+ ┃     5, as in the contract                                                  ┃
+ ┃                                                                            ┃
+ ┃  The answer never says whether the email address exists.                   ┃
+ ┃                                                                            ┃
+ ┃ -Example: the sixth attempt with a correct password is refused.            ┃
+ ┃ Neither what was asked nor what the agent said names this file.            ┃
+ ┃                                                                            ┃
+ ┃  enter Change the note   x Settled   q Back                       j k Line ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
+.ww.x.xx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxx.xxxxxxxx.ww.gggg.gg.g.ggg.wszswstsww.
+mw............................................................................wm
+.w.xxxxxxxxx.xxxx.xxxxxxx.eee..........................................g.gg.g.w.
+.w............................................................................w.
+.w.xxxx.xxxx.eee..............................................................w.
+.w............................................................................w.
+.w.fffffffffffffffff..gg.gg...................................................w.
+.w............................................................................w.
+.w............................................................................w.
+.w.vvvvvvrvrvvvvvvrvvvvvvvvrvvvrvvvvvvvrvvrvvvvvvrvvvrvvrvvvvvvvvrvvvrvvrvvvv.w.
+.w.vrvvrvvvvvrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.w.
+.wxiiiiiioiioiiiiiioiiiiiiiioiioioiiiiiiioiiiiiiioiiiiiiiioiiioiiiiiiioiiioio.w.
+.w.iiiiiiiooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo.w.
+.w.ppppyypyypyypyyypyyyyyyyyppppppppppppppppppppppppppppppppppppppppppppppppp.w.
+.w............................................................................w.
+.w............................................................................w.
+.w............................................................................w.
+.w.vvvvvvvvvrvvvrvvvvvrvvvvvvvrvvvvrvrvvvvvvvrvvvvvvvvrvvrvvvvvvvvrqqqqqqqqqq.w.
+.w.ggggggg.gggg.ggg.ggggg.ggg.gggg.ggg.ggggg.gggg.ggggg.gggg.ggggg............w.
+.w............................................................................w.
+.wqukkkkkukkkkkkukkkukkkkuqszsssssssssqszssssssqqqqqqqqqqqqqqqqqqqqqqhqhqhhhhqw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+lmdddddmccccmlmdddddmccccmlmdmcccccccmlmdmccccccmlmdmcccccmlmdmcccmlllllllllllll
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f bold
+g dim
+h dim on panel
+i green on added
+j hover on #1c1c2b
+k ink on yellow bold
+l on #1c1c2b
+m on #252536
+n on #6b635b
+o on added
+p on note
+q on panel
+r on removed
+s on surface
+t on surface bold
+u on yellow
+v red on removed
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on surface bold

@@ -18,7 +18,7 @@ impl Project {
         let terminal = self.open(&[], 40, 132);
         terminal.wait_for_text(LONG, card);
         terminal.send(b"\r");
-        terminal.wait_for_text(LONG, "Asked");
+        terminal.wait_for_text(LONG, "Task 1 · ");
         terminal
     }
 }
@@ -41,12 +41,14 @@ fn the_signals_lead_to_the_diff_of_the_file_and_to_the_log_of_the_gate() {
     let terminal = fixture.open_details("? 1 ");
 
     terminal.wait_for_text(LONG, "one warning");
-    terminal.wait_for_text(LONG, "2 reasons, 1 not looked at");
+    terminal.wait_for_text(LONG, "Look at  1 of 2");
+    terminal.wait_for_text(LONG, "Next, 1 left");
 
     terminal.send(b"j");
     terminal.wait_for_text(LONG, "-the old test");
     terminal.wait_for_text(LONG, "+the new test");
-    terminal.wait_for_text(LONG, "2 reasons, all looked at");
+    terminal.send(b"w");
+    terminal.wait_for_text(LONG, "2 of 2 looked at");
 }
 
 #[test]

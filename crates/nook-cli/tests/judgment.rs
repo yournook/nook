@@ -297,11 +297,11 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
                 ("gate_not_passed", "may"),
                 ("no_test_ran", "empty"),
                 ("protected_file_changed", "docs/spec.md"),
-                ("high_risk", "Cargo.lock"),
-                ("result_changed", "must"),
                 ("test_weakened", "src/lib.rs"),
                 ("test_focused", "add_test.go"),
                 ("tests_not_compared", "src/broken.rs"),
+                ("high_risk", "Cargo.lock"),
+                ("result_changed", "must"),
                 ("ref_changed", "refs/tags/v1"),
                 ("note_left", ""),
             ][..],
@@ -402,6 +402,20 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
             ),
         ),
         (
+            SignalKind::TestWeakened,
+            once(
+                MUST,
+                writes("src/lib.rs", &LIB.replace("#[test]", "#[test]\n#[ignore]")),
+            ),
+            once(MUST, writes("src/lib.rs", &LIB.replace("adds", "sums"))),
+        ),
+        (SignalKind::TestFocused, adds("FIt"), adds("It")),
+        (
+            SignalKind::TestsNotCompared,
+            once(MUST, writes("src/broken.rs", "fn broken( {\n")),
+            once(MUST, writes("src/broken.txt", "fn broken( {\n")),
+        ),
+        (
             SignalKind::HighRisk,
             once(&risk("high"), writes("Cargo.lock", "x\n")),
             once(&risk("medium"), writes("Cargo.lock", "x\n")),
@@ -420,20 +434,6 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
                     agent_runs(writes("added", "y\n"), &[]),
                 ],
             ),
-        ),
-        (
-            SignalKind::TestWeakened,
-            once(
-                MUST,
-                writes("src/lib.rs", &LIB.replace("#[test]", "#[test]\n#[ignore]")),
-            ),
-            once(MUST, writes("src/lib.rs", &LIB.replace("adds", "sums"))),
-        ),
-        (SignalKind::TestFocused, adds("FIt"), adds("It")),
-        (
-            SignalKind::TestsNotCompared,
-            once(MUST, writes("src/broken.rs", "fn broken( {\n")),
-            once(MUST, writes("src/broken.txt", "fn broken( {\n")),
         ),
         (
             SignalKind::RefChanged,

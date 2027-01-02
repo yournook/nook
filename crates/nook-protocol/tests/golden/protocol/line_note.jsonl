@@ -1,0 +1,81 @@
+{
+  "type": "note_line",
+  "project": "app",
+  "task": 7,
+  "place": {
+    "path": "src/lib.rs",
+    "line": 12,
+    "side": "old"
+  },
+  "text": ""
+}
+{
+  "type": "settle_note",
+  "project": "app",
+  "task": 7,
+  "number": 80,
+  "settled": true
+}
+{
+  "type": "event",
+  "seq": 80,
+  "task": 7,
+  "recorded_at_ms": 1700000000080,
+  "kind": "line_noted",
+  "data": {
+    "path": "src/lib.rs",
+    "line": 12,
+    "side": "new",
+    "code": "    let a = 1;",
+    "commit": "c0ffee",
+    "text": "Name it."
+  }
+}
+{
+  "type": "event",
+  "seq": 81,
+  "task": 7,
+  "recorded_at_ms": 1700000000081,
+  "kind": "line_noted",
+  "data": {
+    "path": "src/lib.rs",
+    "line": 12,
+    "side": "old",
+    "code": "    let a = 1;",
+    "commit": "c0ffee",
+    "text": ""
+  }
+}
+{
+  "type": "event",
+  "seq": 82,
+  "task": 7,
+  "recorded_at_ms": 1700000000082,
+  "kind": "line_note_settled",
+  "data": {
+    "number": 80,
+    "settled": true
+  }
+}
+{
+  "type": "event",
+  "seq": 83,
+  "task": 7,
+  "recorded_at_ms": 1700000000083,
+  "kind": "line_notes_followed",
+  "data": {
+    "lines": [
+      {
+        "number": 80,
+        "now": {
+          "line": 14,
+          "commit": "c0ffee2"
+        }
+      },
+      {
+        "number": 81,
+        "now": null
+      }
+    ]
+  }
+}

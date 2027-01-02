@@ -157,12 +157,6 @@ pub enum SignalKind {
     NoTestRan,
     /// A [`Protect`] rule matches the file, or it is the `nook.toml`.
     ProtectedFileChanged,
-    /// A [`RiskRule`] with [`RiskLevel::High`] matches a changed file, or one is outside the scope
-    /// of the task.
-    HighRisk,
-    /// A check had another outcome in an earlier run, on the same commit, with the same command and
-    /// the same environment.
-    ResultChanged,
     /// A test was removed, runs less often, or asserts less, or tests moved to other files.
     TestWeakened,
     /// A test or a group of tests was focused, so that the others do not run.
@@ -170,6 +164,12 @@ pub enum SignalKind {
     /// The tests of a changed file could not be read, so a weakened one may have been
     /// missed.
     TestsNotCompared,
+    /// A [`RiskRule`] with [`RiskLevel::High`] matches a changed file, or one is outside the scope
+    /// of the task.
+    HighRisk,
+    /// A check had another outcome in an earlier run, on the same commit, with the same command and
+    /// the same environment.
+    ResultChanged,
     /// A branch or tag other than the task branch, or a shared Git setting,
     /// changed while the task ran.
     RefChanged,
@@ -202,11 +202,11 @@ impl SignalKind {
             Self::GateNotPassed => say!("Gate not passed"),
             Self::NoTestRan => say!("No test ran"),
             Self::ProtectedFileChanged => say!("Protected file changed"),
-            Self::HighRisk => say!("High risk"),
-            Self::ResultChanged => say!("Result changed"),
             Self::TestWeakened => say!("Test weakened"),
             Self::TestFocused => say!("Test focused"),
             Self::TestsNotCompared => say!("Tests not compared"),
+            Self::HighRisk => say!("High risk"),
+            Self::ResultChanged => say!("Result changed"),
             Self::RefChanged => say!("Branch or tag changed"),
             Self::NoteLeft => say!("Note left"),
             Self::AgentUnheard => say!("Agent unheard"),

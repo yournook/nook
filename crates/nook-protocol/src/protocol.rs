@@ -79,6 +79,7 @@ use crate::issue::known::IssueSync;
 use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::lead::LeadOf;
 use crate::limit::GateLimit;
+use crate::line_note::LinePlace;
 use crate::note_issue::IssueDraft;
 use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
@@ -88,6 +89,7 @@ use crate::pull_request::{
     MergeHold, MergeMethod, MergePlan, MergeTarget, Plan, Target, command_to_release, numbers_of,
 };
 use crate::queue::{Next, Reschedule};
+use crate::reason::ReasonId;
 use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
@@ -450,6 +452,36 @@ pub enum Request {
         /// [`release_merge`](Self::release_merge).
         shown: Vec<u64>,
     },
+    /// Writes a note of a person on a line of the changes, in the place of the one that is there. The
+    /// daemon reads what the line says. Refused if there is no such line. It answers
+    /// [`Response::Task`].
+    NoteLine {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
+        place: LinePlace,
+        /// A blank one removes the note.
+        text: String,
+    },
+    /// A person says that a note is done, so that it does not go along with a rejection anymore, or
+    /// that it is open again. It answers [`Response::Task`].
+    SettleNote {
+        project: ProjectName,
+        task: TaskId,
+        /// As in [`LineNote::number`](crate::line_note::LineNote::number).
+        number: u64,
+        settled: bool,
+    },
+    /// A person has looked at these reasons for which the task needs them. It answers
+    /// [`Response::Task`].
+    SeeReasons {
+        project: ProjectName,
+        task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
+        reasons: Vec<ReasonId>,
+    },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
     /// again.
@@ -685,7 +717,8 @@ impl Request {
     /// instead of after GitHub was asked. `Attach` is refused because a client that is attached can
     /// type, and `FindRepositories` because it reads up to thousands of folders of the home
     /// directory. A lead may do what the person may who talks with it. What decides about the work
-    /// of an agent, or lets a text of a stranger reach one, needs their yes.
+    /// of an agent, or lets a text of a stranger reach one, needs their yes. That a person looked at
+    /// something or wrote a note, no agent can say.
     ///
     /// One that only reads is for every agent, also if none has a use for it: before a refusal the
     /// daemon lists all processes of the machine, which is too much for what a client asks for
@@ -734,6 +767,9 @@ impl Request {
             } => Allowed::WithYes(command_to_release(*task, shown)),
             Self::ClosePullRequest { task, .. } => {
                 Allowed::WithYes(format!("nook task close-pr {task}"))
+            }
+            Self::NoteLine { .. } | Self::SettleNote { .. } | Self::SeeReasons { .. } => {
+                Allowed::ToPeople
             }
             Self::DropTask { task, .. } => Allowed::WithYes(format!("nook task drop {task}")),
             Self::AgreeToIssue { issue, .. } => {
@@ -793,6 +829,9 @@ pub enum Allowed {
     ToLeads,
     /// Those of a lead whose program asks the person before it runs this command.
     WithYes(String),
+    /// What says that a person looked or wrote. Not even one who talks with a lead has to ask it
+    /// for that.
+    ToPeople,
 }
 
 /// Serde gives the names to the error about an unknown one, so nobody has to write them down again.

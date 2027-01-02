@@ -11,14 +11,14 @@ use crate::action::Action;
 use crate::app::{App, Bottom, Layout, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{PROJECT_NAME, age, standing, steps};
-use crate::details::{
-    Details, Item, Looked, Pane, Status, TextState, Tone, fit_about, look_at_heading,
-};
+use crate::details::{Details, Item, Pane, Status, TextState, Tone, look_at_heading};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::keys::{Press, label, moving, with_find};
 use crate::motion::{Mark, Motion};
 use crate::parts::{Button, columns, scrolled};
 use crate::project_group::Card;
+use crate::review;
+use crate::seen::Looked;
 use crate::select::{Place, Selection, Span, Spot};
 use crate::talk;
 use crate::text::{fit, fit_end, wrap_between_words};
@@ -39,7 +39,7 @@ const LIST_HEIGHT: u16 = 9;
 /// The rows of a screen from which the actions have a row of their own.
 const ROWS_WITH_ACTIONS: u16 = 26;
 
-fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
+pub(crate) fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
     match waiting.iter().position(|&other| other == card) {
         Some(at) => say!("{at} of {total}", at = at + 1, total = waiting.len()),
         None => motion.symbol(mark).to_owned(),
@@ -49,6 +49,9 @@ fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String 
 /// Returns the last row in the frame, with an empty one above it for a message. Draws nothing if
 /// there is no room or no details are open.
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect> {
+    if app.reviews() {
+        return review::draw(app, ui, screen);
+    }
     let board = app.board();
     let project = app.names(app.spaces.shown());
     let has_page = app.page().is_some();
@@ -56,6 +59,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let keys = &app.settings.keys().on(Window::Details);
     let details = app.details.as_mut()?;
     let overview = space.live.task(details.task)?;
+    let looked = &space.looked(details.task);
     let frame = frame_in(screen, app.layout, &space.link)?;
     let (mark, hue) = standing(overview);
     let waiting = board.column(Group::NeedsYou);
@@ -69,12 +73,14 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         zone: &app.zone,
     };
     let head = Head {
-        overview,
-        project,
-        place: place_of(card, mark, waiting, ui.look.motion),
-        run: None,
-        hue,
-        status: Status::of(overview, details, &space.looked, now, keys),
+        title: Title {
+            overview,
+            project,
+            place: place_of(card, mark, waiting, ui.look.motion),
+            run: None,
+            hue,
+        },
+        status: Status::of(overview, details, looked, now, keys),
         status_hue: hue,
         next: (others_wait && overview.state != TaskState::NeedsReview)
             .then(|| Button::of(keys, KeyAction::NextNeeding, say!("Next task"))),
@@ -82,7 +88,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
     let has_room = screen.height >= ROWS_WITH_ACTIONS;
-    let then = Then::of(details, overview, &space.looked, has_page, keys);
+    let then = Then::of(details, overview, looked, has_page, keys);
     let (large, small): (Vec<Action>, Vec<Action>) = Action::offered(overview)
         .into_iter()
         .partition(|&action| has_room && !action.is_small(overview));
@@ -101,11 +107,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let row_of_large = body.take_bottom(rows);
     let (list, text) = areas(body, app.layout);
     let parts = &mut ui.within(body);
-    draw_list(parts, list, details, &space.looked, hue);
+    draw_list(parts, list, details, looked, hue);
     let hint = draw_text(parts, text, details, now, app.selection.as_mut());
     let goes_on = label(keys, KeyAction::Open);
     let edge = (goes_on.as_str(), hint.as_str());
-    draw_next(parts, text, details, &space.looked, then.as_ref(), edge);
+    draw_next(parts, text, details, looked, then.as_ref(), edge);
     // A frame without a body has its status in the last row.
     if frame.height > 4 && !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let (small, page_is_small) = if let Some(then) = &then {
@@ -120,7 +126,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
             let small = small_buttons(overview, &small, has_room, keys);
             (small, has_page)
         };
-        let (all, moves) = keys_of(details, small, (others_wait, page_is_small), keys);
+        let (mut all, mut moves) = keys_of(details, small, (others_wait, page_is_small), keys);
+        if details.chosen_line().is_some() {
+            all = review::line_buttons(details, overview, keys);
+            moves = review::moves_of_lines(keys);
+        }
         let mut row = last_row;
         if let Some(then) = then.filter(|_| !has_room && ui.look.has_hints) {
             ui.fill(row, Hue::Panel);
@@ -298,12 +308,16 @@ fn keys_of(
     (all, moves)
 }
 
-pub(crate) struct Head<'a> {
+pub(crate) struct Title<'a> {
     pub(crate) overview: &'a Task,
     pub(crate) project: Option<String>,
     pub(crate) place: String,
     pub(crate) run: Option<u32>,
     pub(crate) hue: Hue,
+}
+
+pub(crate) struct Head<'a> {
+    pub(crate) title: Title<'a>,
     pub(crate) status: Status,
     pub(crate) status_hue: Hue,
     pub(crate) next: Option<Button>,
@@ -318,8 +332,8 @@ pub(crate) fn window(
     head: &Head<'_>,
     now: SystemTime,
 ) -> (Rect, Rect) {
-    let mut body = ui.window(screen, frame, ("", head.hue));
-    top_line(ui, frame, head, now);
+    let mut body = ui.window(screen, frame, ("", head.title.hue));
+    top_line(ui, frame, &head.title, now);
     let last = body.row(body.height - 1);
     let mut ui = ui.within(body);
     steps_line(&mut ui, body.take_top(1), head);
@@ -328,18 +342,18 @@ pub(crate) fn window(
     (body, last)
 }
 
-fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
-    let (theme, overview) = (ui.theme(), head.overview);
+pub(crate) fn top_line(ui: &mut Ui<'_>, frame: Rect, title: &Title<'_>, now: SystemTime) {
+    let (theme, overview) = (ui.theme(), title.overview);
     let mut row = frame.row(0);
     row.take_left(2);
     // The button of the help and the cross.
     row.take_right(9);
     let age = age(overview.state_since, now);
-    let run = head.run.map_or(String::new(), |run| {
+    let run = title.run.map_or(String::new(), |run| {
         format!("{} · ", say!("run {run}", run))
     });
     let project =
-        { head.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
+        { title.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
     let right = format!(
         " {} · {project}{run}{age} ",
         say!("Task {id}", id = overview.id)
@@ -352,16 +366,16 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
         row.take_right(2);
     }
     if row.width > 2 {
-        let heading = format!("{}  {}", head.place, overview.title());
+        let heading = format!("{}  {}", title.place, overview.title());
         let heading = format!(" {} ", fit(&heading, usize::from(row.width) - 2));
-        ui.canvas.put(row.x, row.y, &heading, theme.bold(head.hue));
+        ui.canvas.put(row.x, row.y, &heading, theme.bold(title.hue));
     }
 }
 
 fn steps_line(ui: &mut Ui<'_>, row: Rect, head: &Head<'_>) {
     let theme = ui.theme();
     let mut row = row.inset();
-    let steps = steps(head.overview, ui.look, " ");
+    let steps = steps(head.title.overview, ui.look, " ");
     for (at, (step, style)) in steps.iter().enumerate() {
         if at > 0 {
             ui.canvas.put(row.x, row.y, " ─ ", theme.fg(Hue::Line));
@@ -427,16 +441,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
         rows.push(Row::Heading(&section.title, section.tone));
         for item in &section.items {
             rows.push(Row::Item(at, item));
-            let about = item.about.as_deref().map(|about| {
-                let fitted = item.signal().and_then(|signal| fit_about(signal, room - 2));
-                let fit = if item.is_about_a_sentence() {
-                    fit
-                } else {
-                    fit_end
-                };
-                Row::About(at, fitted.unwrap_or_else(|| fit(about, room - 2)))
-            });
-            rows.extend(about);
+            rows.extend(item.fit_about(room - 2).map(|about| Row::About(at, about)));
             at += 1;
         }
     }
@@ -473,12 +478,12 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
                 ui.put(line, about, theme.fg(Hue::Text));
             }
             Row::Item(_, item) => {
-                let (pointer, hue) = match item.reason {
-                    Some(_) if is_chosen => ("▸", Hue::Yellow),
-                    None if is_chosen => ("▸", Hue::Blue),
-                    Some(_) if details.was_looked_at(item, looked) => ("○", Hue::Dim),
-                    Some(_) => ("●", Hue::Yellow),
-                    None => ("", Hue::Dim),
+                let (pointer, hue) = match item.whys[..] {
+                    [] if is_chosen => ("▸", Hue::Blue),
+                    [] => ("", Hue::Dim),
+                    _ if is_chosen => ("▸", Hue::Yellow),
+                    _ if item.was_looked_at(looked) => ("○", Hue::Dim),
+                    _ => ("●", Hue::Yellow),
                 };
                 ui.put(line, pointer, theme.fg(hue));
                 line.take_left(2);
@@ -564,12 +569,11 @@ fn draw_next(
         ui.put_next(&mut row, "●", theme.fg(Hue::Yellow));
         row.take_left(1);
         ui.put_next(&mut row, &item.text, theme.bold(Hue::Text));
-        let about = item.about.as_deref().unwrap_or(&item.beside);
+        let room = usize::from(row.width).saturating_sub(2);
+        let about = item.fit_about(room);
+        let about = about.unwrap_or_else(|| fit(&item.beside, room));
         if !about.is_empty() {
             row.take_left(2);
-            let room = usize::from(row.width);
-            let fitted = item.signal().and_then(|signal| fit_about(signal, room));
-            let about = fitted.unwrap_or_else(|| fit(about, room));
             ui.put_next(&mut row, &about, theme.fg(Hue::Text));
         }
     } else if let Some(then) = then {
@@ -592,11 +596,11 @@ fn draw_next(
 
 fn item_line(ui: &mut Ui<'_>, mut row: Rect, item: &Item, chosen: bool) {
     let (theme, motion) = (ui.theme(), ui.look.motion);
-    let mut style = match item.reason {
-        Some(_) => theme.bold(Hue::Yellow),
-        None if chosen => theme.bold(Hue::Text),
-        None if item.is_dim => theme.fg(Hue::Dim),
-        None => theme.fg(Hue::Text),
+    let mut style = match item.whys[..] {
+        [] if chosen => theme.bold(Hue::Text),
+        [] if item.is_dim => theme.fg(Hue::Dim),
+        [] => theme.fg(Hue::Text),
+        _ => theme.bold(Hue::Yellow),
     };
     if let Some((mark, tone)) = item.mark {
         ui.put(row, motion.symbol(mark), theme.bold(tone.hue()));
@@ -678,10 +682,31 @@ fn draw_text(
         return String::new();
     }
     let most = usize::from(inside.height / 2);
-    let rows = wrap_between_words(&details.note(now.at), room.width.into(), most);
+    let note = details.note(now.at);
+    // Each reason for looking at this has a line of its own.
+    let rows = note
+        .lines()
+        .flat_map(|line| wrap_between_words(line, room.width.into(), most));
+    let rows: Vec<_> = rows.take(most).collect();
     let note = inside.take_top(u16::try_from(rows.len()).unwrap_or(u16::MAX));
     draw_note(ui, note, &rows, still_in(&mut selection, Place::Note));
+    let hint = draw_evidence(ui, inside, details, selection);
+    ui.hint(area, &hint);
+    hint
+}
 
+/// Returns which lines are in view, or nothing if they are all.
+pub(crate) fn draw_evidence(
+    ui: &mut Ui<'_>,
+    inside: Rect,
+    details: &mut Details,
+    mut selection: Option<&mut Selection>,
+) -> String {
+    let theme = ui.theme();
+    let stderr = details.shows_stderr();
+    let Some(item) = details.current() else {
+        return String::new();
+    };
     let said = match details.text() {
         None | Some(TextState::Reading) => say!("Reading…").to_owned(),
         Some(TextState::Failed(error)) => say!("Could not read it: {why}", why = error),
@@ -711,10 +736,7 @@ fn draw_text(
     };
     let text = inside.inset();
     ui.hits.push((text, Does::Text(Place::Text)));
-    let marks = (search.as_deref(), span);
-    let hint = pager_rows(ui, inside, pager, marks);
-    ui.hint(area, &hint);
-    hint
+    pager_rows(ui, inside, pager, (search.as_deref(), span))
 }
 
 /// Draws the `rows` of what is said above the text in `area`, or what stands still of it.
@@ -771,7 +793,11 @@ pub(crate) fn pager_rows(
     let rows = pager.view(usize::from(area.width), usize::from(area.height), search);
     let mut last = None;
     for (row, y) in rows.iter().zip(area.y..) {
-        let (style, ground) = line_style(theme, pager.doc.line_kind(row.line));
+        let (style, ground) = if row.is_note {
+            (theme.bold(Hue::Yellow), Some(Hue::Note))
+        } else {
+            line_style(theme, pager.doc.line_kind(row.line))
+        };
         if let Some(ground) = ground {
             let row = Rect {
                 y,

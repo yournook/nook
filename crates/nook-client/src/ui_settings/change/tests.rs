@@ -115,15 +115,15 @@ fn a_key_is_taken_from_what_has_it() {
         "~/.nook/ui.toml, line 3: keys.board.approve: down is the key of keys.board.down in line 2"
     );
     // What the other interface has for itself counts too.
-    let of_the_app = "[gui.keys.board]\nusage = \"x\"\n";
+    let of_the_app = "[gui.keys.board]\nusage = \"K\"\n";
     let give = Change::Keys {
         name: name("board.approve"),
-        keys: keys("x"),
+        keys: keys("K"),
         from: Vec::new(),
     };
     let refused = Text::new(of_the_app, Terminal).after(&give).unwrap_err();
     assert!(
-        refused.contains("x is the key of keys.board.usage"),
+        refused.contains("K is the key of keys.board.usage"),
         "{refused}"
     );
 }
@@ -133,9 +133,9 @@ fn a_key_that_is_taken_for_only_one_stays_as_it_was_in_the_other_one() {
     for one in [App, Terminal] {
         let own = one.table();
         // What loses the key has a line for both, and then only its default.
-        for shared in ["usage = \"x\"\n", ""] {
+        for shared in ["usage = \"K\"\n", ""] {
             let text = format!("[keys.board]\n{shared}[{own}.keys.board]\nclosed = \"y\"\n");
-            let key = if shared.is_empty() { "u" } else { "x" };
+            let key = if shared.is_empty() { "u" } else { "K" };
             let take = Change::Keys {
                 name: name("board.closed"),
                 keys: keys(key),
@@ -171,7 +171,7 @@ fn an_action_of_one_window_can_have_its_line_in_the_table_for_all() {
 
 #[test]
 fn what_was_in_use_before_a_file_was_gone_goes_on_with_a_change() {
-    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"w\"\n[keys.details]\n\
+    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"H\"\n[keys.details]\n\
                 fix = [\"y\", \"z\"]\n[gui.screen]\nmotion = false\n\
                 [gui.keys.board]\nusage = \"cmd+u\"\nstop = []\n";
     let before = read(text, App);
@@ -217,7 +217,7 @@ fn what_an_older_app_kept_is_for_only_the_app_and_takes_no_line_away() {
 /// A mistake that is there already does not keep anybody from changing something else.
 #[test]
 fn only_a_new_problem_keeps_the_file_as_it_is() {
-    let text = "[notify]\nvolume = 3\n[keys.board]\nstop = \"x\"\ndrop = \"x\"\n";
+    let text = "[notify]\nvolume = 3\n[keys.board]\nstop = \"K\"\ndrop = \"K\"\n";
     let change = Change::Set(Setting::Sound, OFF);
     let changed = after(text, App, &change);
     assert!(changed.starts_with("[notify]\nvolume = 3\nsound = false\n"));
@@ -245,21 +245,21 @@ fn a_problem_is_new_if_it_says_something_else_and_not_if_its_line_moved() {
 
 #[test]
 fn a_key_goes_back_to_its_default_alone_or_with_all_others() {
-    let text = "[keys.board]\napprove = \"w\"\nfix = \"x\"\n\n[keys.details]\napprove = \"e\"\n\n\
+    let text = "[keys.board]\napprove = \"H\"\nfix = \"K\"\n\n[keys.details]\napprove = \"e\"\n\n\
                 [gui.keys.board]\nfix = \"y\"\n";
     let back = |it: &str, of| after(text, of, &Change::ToDefault(name(it)));
     assert_eq!(
         back("board.approve", Terminal),
-        text.replace("approve = \"w\"\n", "")
+        text.replace("approve = \"H\"\n", "")
     );
     // That of a window follows the one for all of them.
     let without = back("details.approve", Terminal);
     assert!(!without.contains("[keys.details]"));
-    assert_eq!(of(&without, Terminal, "details.approve"), "\"w\"");
+    assert_eq!(of(&without, Terminal, "details.approve"), "\"H\"");
     // Here the line for both has something else.
     let own = back("board.fix", App);
     assert_eq!(of(&own, App, "board.fix"), "\"f\"");
-    assert_eq!(of(&own, Terminal, "board.fix"), "\"x\"");
+    assert_eq!(of(&own, Terminal, "board.fix"), "\"K\"");
 
     let all = after(text, Terminal, &Change::AllKeysToDefault);
     assert_eq!(all, "[gui.keys.board]\nfix = \"y\"\n");
@@ -268,9 +268,9 @@ fn a_key_goes_back_to_its_default_alone_or_with_all_others() {
 
 #[test]
 fn each_line_that_goes_away_with_all_keys_is_shown_before() {
-    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"w\"\nusage = \"u\"\n\
+    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"H\"\nusage = \"u\"\n\
                 command = \"z\"\nmenu = \"cmd+k\"\n[keys.details]\nfix = \"e\"\n\
-                [tui.keys.board]\nother_output = \"y\"\napprove = \"x\"\n\
+                [tui.keys.board]\nother_output = \"y\"\napprove = \"K\"\n\
                 [gui.keys.board]\nstop = \"cmd+u\"\n";
     for of in [App, Terminal] {
         let change = Change::AllKeysToDefault;
@@ -295,7 +295,7 @@ fn each_line_that_goes_away_with_all_keys_is_shown_before() {
     let shown: Vec<_> = { shown.iter() }
         .map(|it| format!("{}: {} → {}", it.name, it.old, it.new))
         .collect();
-    assert!(shown.contains(&"Approve: w → a".to_owned()), "{shown:?}");
+    assert!(shown.contains(&"Approve: H → a".to_owned()), "{shown:?}");
     // The terminal keeps its own line there.
     assert!(
         !shown.iter().any(|it| it.starts_with("Terminal: Approve")),
@@ -307,10 +307,10 @@ fn each_line_that_goes_away_with_all_keys_is_shown_before() {
 
 #[test]
 fn taking_over_gives_both_the_same_and_shows_it_first() {
-    let text = "# mine\n[notify]\nsound = true\n\n[keys.board]\napprove = \"w\"\n\n\
-                [keys.details]\nfix = \"e\"\n\n\
-                [tui.notify]\nsound = false\n\n[tui.keys.board]\nfix = \"y\"\nreject = \"w\"\n\
-                approve = \"x\"\n\n\
+    let text = "# mine\n[notify]\nsound = true\n\n[keys.board]\napprove = \"H\"\n\n\
+                [keys.details]\nfix = \"R\"\n\n\
+                [tui.notify]\nsound = false\n\n[tui.keys.board]\nfix = \"y\"\nreject = \"H\"\n\
+                approve = \"K\"\n\n\
                 [gui.screen]\nmotion = false\n\n[gui.keys.board]\nusage = \"cmd+u\"\n\
                 stop = []\n";
     let differs = |of| -> Vec<String> {
@@ -325,11 +325,11 @@ fn taking_over_gives_both_the_same_and_shows_it_first() {
             "Sound: On → Off",
             "Moving marks: Off → On",
             "The usage of your plan: cmd+u → u",
-            "Approve: w → x",
-            "Reject: r → w",
+            "Approve: H → K",
+            "Reject: r → H",
             "Stop the run, or a planned resume: No key → s",
             "Let the agent fix it: f → y",
-            "Let the agent fix it in the details of a task: e → y",
+            "Let the agent fix it in the details of a task: R → y",
         ]
     );
     for of in [App, Terminal] {

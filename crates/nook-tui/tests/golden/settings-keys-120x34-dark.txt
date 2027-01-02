@@ -2,7 +2,7 @@
                      │╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
   Projects           ││ These settings hold for the app and the terminal.                        │                   2
                      ││ ! ~/.nook/ui.toml, line 3: notify.volume: unknown name, expected one of: │────────────────────
-▌ 1 app              ││ desktop, sound. `nook ui` lists 1 more.                                  │─────────────── 5h ─╮
+▌ 1 app              ││ desktop, sound. `nook ui` lists 2 more.                                  │─────────────── 5h ─╮
 ▌   ?6  ▸4  ·1  ✓2   ││                                                                          │ new logger in the… │
                      ││  General   Notifications   Copying   Keys                                │heck passed         │
                      ││                                                                          │✓Gates -You ·PR ────╯
@@ -29,7 +29,7 @@
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter Set   + Add   o Only here   esc Close               tab Next part │
-                     │╰───────────────────────────────────────────────────────── ↑ 0  ↓ 58 more ─╯
+                     │╰───────────────────────────────────────────────────────── ↑ 0  ↓ 61 more ─╯
   + Add a project    │
   space More   enter Open   i Talk…   n New
 --- looks

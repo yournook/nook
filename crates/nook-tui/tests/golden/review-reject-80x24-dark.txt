@@ -1,0 +1,73 @@
+ app  ? Help                                         1 need you  0 of 4 running
+ ┏━ 1 of 1  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
+ ┃                                                                            ┃
+ ┃ Protected file changed :20                                          1 of 5 ┃
+ ┃╭─ Reject task 18 ───────────────────────────────────────────────────── ✕ ─╮┃
+ ┃│ Add rate limiting to the login endpoint                                  │┃
+ ┃│                                                                          │┃
+ ┃│ What is wrong? You can run the task again afterwards.                    │┃
+ ┃│ 2 notes on lines go along:                                               │┃
+ ┃│ docs/spec/auth.md:20  5, as in the contract                              │┃
+ ┃│ src/auth/login.rs:7  Keep the old name                                   │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│                                                                          │┃
+ ┃│  enter Reject   esc Cancel   ctrl+j New line                             │┃
+ ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃ Neither what was asked nor what the agent said names this file.            ┃
+ ┃                                                                            ┃
+ ┃  w All details   q Close      a Approve all 5   enter Reject with 2 notes  ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
+.tt.u.uu.u..uuu.uuuu.uuuuuuuu.uu.uuu.uuuuu.uuuuuuuu.tt.ffff.ff.f.fff.tpwptpqptt.
+kt............................................................................tk
+.t.ttttttttt.tttt.ttttttt.eee..........................................f.ff.f.t.
+.trrmssssssmssssmssmrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrpqprrt.
+.trmnnnmnnnnmnnnnnnnnmnnmnnnmnnnnnmnnnnnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmvvvvvvvvvvvvvvvvvvvvmmvvmvvmvvmvvvmvvvvvvvvmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmvvvvvvvvvvvvvvvvvvvmmvvvvmvvvmvvvmvvvvmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppmrt.
+.trmppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppmrt.
+.trmppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trmoiiiiioiiiiiiompwwwppppppppmmggggggmgggmggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmrt.
+.trrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrt.
+.t.fffffff.ffff.fff.fffff.fff.ffff.fff.fffff.ffff.fffff.ffff.fffff............t.
+.t............................................................................t.
+.t.pwppppppppppppp.pwppppppp....pwppppppppppppppp.oiiiiioiiiiiioiiiioioiiiiio.t.
+.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
+jkdddddkcccckjkdddddkcccckjkdkccccccckjkdkcccccckjkdkccccckjkdkccckjjjjjjjjjjjjj
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue
+f dim
+g dim on panel
+h hover on #1c1c2b
+i ink on red bold
+j on #1c1c2b
+k on #252536
+l on #6b635b
+m on panel
+n on panel bold
+o on red
+p on surface
+q on surface bold
+r red on panel
+s red on panel bold
+t yellow
+u yellow bold
+v yellow on panel
+w yellow on surface bold

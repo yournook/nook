@@ -1,6 +1,5 @@
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::task::TaskState;
-use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::Attempt;
 
 use super::*;
@@ -83,8 +82,6 @@ fn only_what_can_still_be_sent_is_asked_about(cx: &mut TestAppContext) {
         cx.update(|_, cx| {
             Nook::of(cx).update(cx, |nook, cx| {
                 nook.keep_draft(&key(1), &about, "Use tabs", cx);
-                let note = |notes: &mut Notes| notes.write("a.rs", (Side::New, 1), "Why?");
-                nook.change_notes(&key(1), &about, note, cx);
                 nook.keep_draft(&key(99), &about, "It is gone", cx);
             });
         });

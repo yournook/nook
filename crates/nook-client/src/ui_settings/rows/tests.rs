@@ -116,6 +116,9 @@ fn only_the_terminal_has_the_actions_that_the_app_does_not_know() {
         KeyAction::Command,
         KeyAction::IssueFromNote,
         KeyAction::OtherOutput,
+        KeyAction::NoteLine,
+        KeyAction::SettleNote,
+        KeyAction::AllDetails,
         KeyAction::OtherPart,
         KeyAction::EditProject,
         KeyAction::RemoveProject,
@@ -161,7 +164,7 @@ fn what_is_on_can_be_turned_off_and_back() {
 
 #[test]
 fn the_keys_are_in_the_order_of_their_windows_and_can_be_found() {
-    let text = "[keys.details]\napprove = \"w\"\n";
+    let text = "[keys.details]\napprove = \"y\"\n";
     let settings = settings(text, Terminal);
     let rows = settings.rows(Part::Keys);
     let windows: Vec<_> = rows
@@ -174,18 +177,18 @@ fn the_keys_are_in_the_order_of_their_windows_and_can_be_found() {
     assert!(windows.is_sorted());
     assert_eq!(rows.len(), KeyAction::ALL.len() + 1);
     let found = |text: &str| lines(&settings.find(text));
-    assert_eq!(found(" appro"), ["Approve: a", "Approve: w"]);
-    // `w` is in many names, and the key of one.
-    let in_names = lines(&settings.find("W"));
+    assert_eq!(found(" appro"), ["Approve: a", "Approve: y"]);
+    // `y` is in many names, and the key of one.
+    let in_names = lines(&settings.find("Y"));
     assert!(in_names.len() > 5, "{in_names:?}");
-    let mut with_key = found("w");
+    let mut with_key = found("y");
     with_key.retain(|it| !in_names.contains(it));
-    assert_eq!(with_key, ["Approve: w"]);
+    assert_eq!(with_key, ["Approve: y"]);
     assert_eq!(found("ctrl+f"), ["Find: /, ctrl+f"]);
     let is_default = |row: &Row| row.is_default;
     let changed: Vec<_> = rows.iter().filter(|row| !is_default(row)).collect();
     assert_eq!(changed.len(), 1);
-    assert_eq!(changed[0].value, "w");
+    assert_eq!(changed[0].value, "y");
 }
 
 #[test]
@@ -195,7 +198,7 @@ fn a_pressed_key_is_free_or_taken_or_cannot_be() {
     let here = settings(text, Terminal);
     let press = |name, text: &str, also| here.press(name, key(text).into(), also);
 
-    let Pressed::Free(change) = press(board, "w", false) else {
+    let Pressed::Free(change) = press(board, "H", false) else {
         panic!("nothing has it");
     };
     let shows = |change: &Change| {
@@ -204,11 +207,11 @@ fn a_pressed_key_is_free_or_taken_or_cannot_be() {
         all.map(|it| format!("{}: {} → {}", it.name, it.old, it.new))
             .collect::<Vec<_>>()
     };
-    assert_eq!(shows(&change), ["Approve: a → w"]);
-    let Pressed::Free(change) = press(board, "w", true) else {
+    assert_eq!(shows(&change), ["Approve: a → H"]);
+    let Pressed::Free(change) = press(board, "H", true) else {
         panic!("nothing has it");
     };
-    assert_eq!(shows(&change), ["Approve: a → a, w"]);
+    assert_eq!(shows(&change), ["Approve: a → a, H"]);
 
     let taken = |name, text: &str| match press(name, text, false) {
         Pressed::Taken { says, change } => (says, shows(&change)),
@@ -250,10 +253,10 @@ fn a_default_key_that_something_else_has_now_is_taken_from_it() {
         let all = all.map(|it| format!("{}: {} → {}", it.name, it.old, it.new));
         (is_taken, all.collect::<Vec<_>>())
     };
-    let usage = "The usage of your plan: x → u";
-    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\n");
+    let usage = "The usage of your plan: K → u";
+    let (is_taken, changes) = back("[keys.board]\nusage = \"K\"\n");
     assert_eq!((is_taken, changes), (false, vec![usage.to_owned()]));
-    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\nclosed = \"u\"\n");
+    let (is_taken, changes) = back("[keys.board]\nusage = \"K\"\nclosed = \"u\"\n");
     assert!(is_taken);
     assert_eq!(changes, ["The closed tasks: u → No key", usage]);
 }
@@ -330,7 +333,7 @@ fn a_change_is_written_and_says_what_the_file_has_then() {
 #[test]
 fn without_a_file_that_can_be_used_the_rows_have_what_was_in_use_before() {
     let before = settings(
-        "[notify]\nsound = false\n[keys.board]\nusage = \"x\"\n",
+        "[notify]\nsound = false\n[keys.board]\nusage = \"K\"\n",
         App,
     );
     let sound = What::Setting(Setting::Sound);
@@ -343,7 +346,7 @@ fn without_a_file_that_can_be_used_the_rows_have_what_was_in_use_before() {
         assert_eq!(now.row(sound).value, "Off");
         assert_eq!(now.row(sound).other, None);
         let usage = What::Keys(KeyAction::Usage.into());
-        assert_eq!(now.row(usage).value, "x");
+        assert_eq!(now.row(usage).value, "K");
         let turns = Change::Set(Setting::Sound, Value::On(true));
         assert_eq!(now.turned(Setting::Sound), Some(turns));
         assert!(
@@ -374,16 +377,16 @@ fn the_app_says_what_it_does_itself_with_a_key() {
     };
     let (approve, usage) = (KeyAction::Approve.into(), KeyAction::Usage.into());
     assert_eq!(
-        says("", App, approve, "w").as_deref(),
-        Some("It is the key for: the review, or all details")
+        says("", App, approve, "W").as_deref(),
+        Some("It is the key for: lines, or side by side")
     );
     assert_eq!(
         says("", App, usage, "pageup").as_deref(),
         Some("It is the key for: one page up")
     );
     // It is the key for something only in the details.
-    assert_eq!(says("", App, usage, "w"), None);
-    assert_eq!(says("", Terminal, approve, "w"), None);
+    assert_eq!(says("", App, usage, "W"), None);
+    assert_eq!(says("", Terminal, approve, "W"), None);
     let gone = "[keys.details]\nfix = \"W\"\n";
     assert_eq!(says(gone, App, usage, "W"), None);
 }
@@ -396,10 +399,10 @@ fn what_all_keys_change_says_whether_the_other_one_has_it_too() {
         here.says_before(&change, &here.preview(&change).unwrap())
     };
     assert_eq!(says(""), "Every key is at its default.");
-    let only = "[gui.keys.board]\nusage = \"x\"\n";
+    let only = "[gui.keys.board]\nusage = \"K\"\n";
     assert_eq!(says(only), "This changes here:");
     let of_both = "This changes in the app and in the terminal:";
-    assert_eq!(says("[keys.board]\nusage = \"x\"\n"), of_both);
+    assert_eq!(says("[keys.board]\nusage = \"K\"\n"), of_both);
     // The app has no such action.
     assert_eq!(says("[keys.board]\ncommand = \"z\"\n"), of_both);
 }

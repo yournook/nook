@@ -100,7 +100,7 @@ impl Peer {
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
             | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
-            (_, Role::Task) => None,
+            (_, Role::Task) | (Allowed::ToPeople, _) => None,
         };
         Err(Error::other(match (origin, command) {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \

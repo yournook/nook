@@ -67,18 +67,12 @@ fn more(task: &Task, read: Option<(&TaskDetails, &Review)>, left: usize, now: No
         TaskState::Running if task.interactive || task.waits_for_user() => {
             quiet(task.activity, now.at).unwrap_or_default()
         }
-        TaskState::NeedsReview => match read.map_or(0, |(_, review)| review.reasons.len()) {
+        TaskState::NeedsReview => match read.map_or(0, |(_, review)| review.things.len()) {
             0 => String::new(),
-            total if left == 0 => say!(
-                one "{count} reason, all looked at",
-                many "{count} reasons, all looked at",
-                count = total
-            ),
             total => say!(
-                one "{count} reason, {left} not looked at",
-                many "{count} reasons, {left} not looked at",
-                count = total,
-                left
+                "{seen} of {count} looked at",
+                seen = total - left,
+                count = total
             ),
         },
         TaskState::Passed

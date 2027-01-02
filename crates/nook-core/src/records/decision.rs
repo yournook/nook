@@ -18,6 +18,9 @@ pub(crate) mod event;
 /// An approval also needs the task branch to still point to the last recorded commit, so that
 /// nothing that was not checked is approved.
 ///
+/// The notes on lines that are not settled go along with a rejection, so that the agent gets them
+/// whoever rejects the task, and however.
+///
 /// `lock` is that of [`NookDir::project_lock`](crate::system::paths::NookDir::project_lock). The
 /// [`ProjectLock`] is held while the task is read and changed, so that the task is not cleaned
 /// meanwhile.
@@ -40,6 +43,18 @@ pub fn decide(
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }
+    let verdict = match verdict {
+        Verdict::Rejected { reason } => {
+            let reason = task.why_rejected(&reason);
+            if reason.is_empty() {
+                return Err(Error::other(format!(
+                    "say why task {id} is rejected, or write a note on a line"
+                )));
+            }
+            Verdict::Rejected { reason }
+        }
+        approved @ Verdict::Approved { .. } => approved,
+    };
     let decision = Decision {
         by: Decider::User,
         commit,

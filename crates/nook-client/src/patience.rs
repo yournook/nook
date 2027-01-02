@@ -70,6 +70,9 @@ impl Patience {
             | Request::PlanMerge { .. }
             | Request::MergePullRequest { .. }
             | Request::HoldMerge { .. }
+            | Request::NoteLine { .. }
+            | Request::SettleNote { .. }
+            | Request::SeeReasons { .. }
             | Request::ClosePullRequest { .. }
             | Request::DraftIssue { .. }
             | Request::OpenIssue { .. }

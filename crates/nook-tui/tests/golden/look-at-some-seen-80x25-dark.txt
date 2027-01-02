@@ -1,7 +1,7 @@
  app  ? Help                                         6 need you  4 of 4 running
  ┏━ 1 of 6  Add rate limiting to the login endpoint ━━ Task 18 · 12m ━ ? ━ ✕ ━┓
  ┃ ✓ Agent ─ ✗ Gates ─ ? You ─ · PR           Approve goes on, talk goes back ┃
- ┃ ? Undecided  5 reasons, 4 not looked at                                    ┃
+ ┃ ? Undecided  1 of 5 looked at                                              ┃
  ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
  ┃│ Asked  from GitHub                                                       │┃
  ┃│   #52 Login has no rate limit                                     claude │┃
@@ -18,7 +18,7 @@
  ┃│                                                                          │┃
  ┃│  The answer never says whether the email address exists.                 │┃
  ┃│                                                                          │┃
- ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ─────── 6-9 of 11 ─╯┃
+ ┃╰─ Next ● Protected file changed  tests/legacy_login.rs ─────── 5-8 of 10 ─╯┃
  ┃                                                                            ┃
  ┃  Then  a Approve  r Reject   space More   q Close   tab Next   i Talk      ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

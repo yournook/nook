@@ -48,7 +48,7 @@ To draw what an update says, set `NOOK_PICTURE_UPDATE` to a script that answers 
 | --- | --- |
 | `~/.nook/ui.toml` | The settings and the keys |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
-| `~/Library/Application Support/nook` | What you have looked at |
+| `~/Library/Application Support/nook` | What an older app kept of your settings |
 
 ## Where the code is
 

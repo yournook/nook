@@ -167,7 +167,8 @@ If the command fails, for example because the task does not exist, it prints not
     "branch": "main",
     "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
     "on_github": null,
-    "settings": null
+    "settings": null,
+    "unfinished": null
   }
 }
 ```
@@ -209,6 +210,7 @@ If the command fails, for example because the task does not exist, it prints not
 | `here` | string | Its last commit here. |
 | `on_github` | object or null | Its last `commit` that GitHub named, when nook asked (`asked_at_ms`), how many commits the branch here has that GitHub did not have then (`ahead`), and how many it lacks (`behind`). Null if GitHub has named none yet, or if `take_in_base` is off. |
 | `settings` | object or null | Which `nook.toml` counts for [the next task](task-model.md#where-a-task-starts), if the one here does not say the same as the one on GitHub. `from` is `github`, and `newer` says how many commits the `branch` here lacks, or `from` is `here`, and `own` says how many GitHub lacks. |
+| `unfinished` | object or null | What [an update](task-model.md#updating-the-base-branch-here) of the branch here left behind: the `files` that are not as before, a `list` with a command for each of them that puts it back, and the `command` for the first one. |
 
 `stop`:
 

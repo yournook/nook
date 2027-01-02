@@ -78,9 +78,13 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
     }
 }
 
-/// How far the base branch here is behind GitHub, and how old that is. `None` if it is not.
+/// How far the base branch here is behind GitHub, and how old that is. That an update of it did not
+/// finish comes first. `None` if there is neither.
 #[must_use]
 pub fn behind(base: &BaseStatus, now: SystemTime) -> Option<String> {
+    if let Some(unfinished) = base.unfinished() {
+        return Some(unfinished);
+    }
     let (behind, on_github) = (base.behind()?, base.on_github.as_ref()?);
     let age = age(on_github.asked_at, now);
     Some(say!("{behind}, as of {age} ago", behind, age))

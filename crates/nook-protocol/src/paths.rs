@@ -28,6 +28,9 @@
 //! ├── projects/<project>/
 //! │   ├── nook.db
 //! │   ├── nook-before-update.db     # a copy from before the last update that changed it
+//! │   ├── github-base.json          # what GitHub had in the base branch, and which gates count
+//! │   ├── update-base/              # what an update of the base branch here can change, as it
+//! │   │                                # was, as long as that runs or something is not put back
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── create.lock               # held as well while a worktree is created
 //! │   ├── index-<task-id>           # the files of an active task, for git
@@ -214,6 +217,12 @@ impl NookDir {
     #[must_use]
     pub fn github_base(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("github-base.json")
+    }
+
+    /// For the update of the base branch here.
+    #[must_use]
+    pub fn base_update(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("update-base")
     }
 
     #[must_use]

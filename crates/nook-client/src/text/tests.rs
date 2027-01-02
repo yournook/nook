@@ -1,6 +1,8 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_protocol::activity::Activity;
+use nook_protocol::base::BaseStatus;
+use nook_protocol::base::samples::{base, left};
 use nook_protocol::event::LeftProcess;
 use nook_protocol::next_start::{NextStart, StartReason};
 use nook_protocol::retry::auto::samples::sample_retries;
@@ -10,7 +12,7 @@ use nook_protocol::task::{BeforeResume, Task, TaskState, Tried};
 use nook_words::{Language, with_language};
 
 use super::{
-    age, at, everything, left_command, next_start, next_start_within, one_line, quiet,
+    age, at, behind, everything, left_command, next_start, next_start_within, one_line, quiet,
     why_it_stopped,
 };
 use crate::clock::tests::friday;
@@ -238,4 +240,16 @@ fn a_character_that_is_not_shown_is_escaped_where_a_person_has_to_see_everything
     }
     let shown = "\tif x:\n\t\t変更 e\u{301} 👩 \\u{200b}\n";
     assert_eq!(everything(shown), shown);
+}
+
+#[test]
+fn an_update_that_did_not_finish_comes_before_how_far_the_branch_is_behind() {
+    let now = friday().at;
+    assert!(behind(&base(0, 3), now).unwrap().starts_with("main is 3"));
+    assert_eq!(behind(&base(0, 0), now), None);
+    let unfinished = BaseStatus {
+        unfinished: Some(left()),
+        ..base(0, 3)
+    };
+    assert_eq!(behind(&unfinished, now), unfinished.unfinished());
 }

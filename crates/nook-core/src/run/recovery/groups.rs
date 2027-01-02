@@ -44,14 +44,15 @@ use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::TaskId;
 use crate::records::task_log::Step;
+use crate::system::boot::boot_id;
 use crate::system::error::describe;
 use crate::system::left::group::{
     HOLDS, Members, Patience, Proof, Recorded, members_now, members_of, others_now,
 };
 use crate::system::left::stop::{Owner, is_same};
-use crate::system::start_time::ToStop;
+use crate::system::start_time::{StartTime, ToStop};
 use crate::system::supervisor::{ProcessGroup, wait_until_gone};
-use nook_protocol::event::{LeftProcess, ProcessesLeft};
+use nook_protocol::event::{LeftProcess, ProcessGroupStarted, ProcessesLeft};
 
 /// How long to wait before the next look. On macOS, SIGKILL can miss a process that is being forked
 /// at that moment.
@@ -248,6 +249,29 @@ impl Group {
             tracing::error!(pgid, error, "could not record that a step may still run");
         }
     }
+}
+
+/// That of a program which belongs to no task. `None` if it was in another `boot`.
+///
+/// Its environment proves nothing, because it is that of the person. No process has the directory
+/// `dir` in its own.
+pub(super) fn of_nobody(
+    ran: &ProcessGroupStarted,
+    dir: &Path,
+    boot: Option<&str>,
+) -> Option<Group> {
+    let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
+    Group::new((None, Step::Agent), here.leader(), dir)
+}
+
+/// Stops only what is proven to be the program that `ran`, see [`of_nobody`]. Returns what may
+/// still run after that.
+pub(crate) async fn stop_of_nobody(ran: &ProcessGroupStarted, dir: &Path) -> Option<String> {
+    let boot = boot_id().ok();
+    let mut left = of_nobody(ran, dir, boot.as_deref());
+    let time = StartTime::begin().to_stop();
+    stop(left.iter_mut().collect(), boot.is_some(), time).await;
+    left?.still_runs(None)
 }
 
 /// Stops all groups that are proven at once. If `knows_boot` is false, nothing is stopped.

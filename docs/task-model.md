@@ -136,8 +136,18 @@ nook moves the branch only forward, and never overwrites, stashes, or merges any
 - A file that you changed is in the way, or one that Git doesn't track, also if it is ignored. nook names the files. Other changes of yours don't matter and stay as they are.
 - A rebase of the branch is going on, or a task has the branch checked out in its worktree.
 - GitHub doesn't answer, or `origin` is not there.
+- The disk doesn't have room for the new files and for copies of the old ones.
 
-If Git cannot finish, because a hook refuses, a filter such as that of Git LFS fails, or it takes longer than 10 minutes, the clone is as it was before too: nook puts back every file that Git had changed already, and says what Git said. If something else changed one of these files at the same time, nook leaves that one and names it. Only if the daemon is killed in the middle, what Git had changed stays, and `git status` shows it.
+If Git cannot finish, because a hook refuses, a filter such as that of Git LFS fails, or it takes longer than 10 minutes, the clone is as it was before too: nook puts back every file that Git had changed already, and says what Git said. The same holds if the daemon is killed in the middle: the next one puts them back when it starts. Before Git starts, nook copies each file that the update changes to `~/.nook/projects/<project>/update-base`, and writes down what it is about to do.
+
+Some files nook leaves as they are, and names them:
+
+- One that something else changed at the same time, or that is behind a symbolic link by then.
+- One that nook cannot write. It still puts all the others back.
+- The files of an update that was cut off, if another branch or commit is checked out since then.
+- A lock of Git that was not there before, if the daemon was killed. It can be that of a Git that you run.
+
+Then the copies stay. The first row of the board and `nook status` say that the update did not finish, and `put-back.txt` in that directory has a command for each file that puts it back. Run the ones that you want, or commit what is there, and press `B` again. Until then, nook does not update the branch.
 
 If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
 

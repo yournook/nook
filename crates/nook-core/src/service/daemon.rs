@@ -225,6 +225,7 @@ impl Daemon {
         reclaiming.spawn(accounts.finish(unfinished));
         let Recovered { to_check, unsaid } = std::mem::take(&mut self.recovered);
         reclaiming.spawn(self.scheduler.look_again(unsaid));
+        reclaiming.spawn(self.scheduler.clone().finish_updates());
         self.scheduler.check_again(to_check).await;
         self.scheduler.start_queued().await;
         let mut on_github = JoinSet::new();

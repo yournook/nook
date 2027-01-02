@@ -24,6 +24,9 @@ pub struct BaseStatus {
     /// Which `nook.toml` counts for the next task. `None` if the one here says the same as that of
     /// GitHub, or if nook does not know what GitHub has.
     pub settings: Option<SettingsFrom>,
+    /// What an update of the branch here left behind, until it is put back.
+    #[serde(default)]
+    pub unfinished: Option<Left>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,10 +65,23 @@ impl BaseStatus {
         }
     }
 
-    /// Whether `Update main` can move the branch here.
+    /// That an update was cut off, and not everything is as before.
+    #[must_use]
+    pub fn unfinished(&self) -> Option<String> {
+        let files = self.unfinished.as_ref()?.files.len();
+        Some(say!(
+            one "An update of {branch} did not finish, and {count} file is not as before",
+            many "An update of {branch} did not finish, and {count} files are not as before",
+            count = files,
+            branch = self.branch
+        ))
+    }
+
+    /// Whether `Update main` can move the branch here, or finish an earlier update.
     #[must_use]
     pub fn can_update(&self) -> bool {
-        { self.on_github.as_ref() }.is_some_and(|it| it.ahead == 0 && it.behind > 0)
+        self.unfinished.is_some() || { self.on_github.as_ref() }
+            .is_some_and(|it| it.ahead == 0 && it.behind > 0)
     }
 
     /// The name of the action.
@@ -248,8 +264,19 @@ impl fmt::Display for BaseUpdated {
     }
 }
 
-/// Why the branch here stays where it is. Nothing has changed then, also no file, unless it is
-/// [`Unfinished`](WhyNotUpdated::Unfinished).
+/// The files that are not as they were before an update, which did not finish. nook could not put
+/// them back, for example because somebody else has changed them since.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Left {
+    pub files: Vec<String>,
+    /// A file with a command for each of them that puts it back. The copies are beside it.
+    pub list: String,
+    /// The one for the first file.
+    pub command: String,
+}
+
+/// Why the branch here stays where it is. Nothing has changed then, also no file, unless something
+/// is [`Left`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseRefusal {
     pub branch: String,
@@ -285,16 +312,42 @@ pub enum WhyNotUpdated {
     Git {
         said: String,
     },
-    /// Git failed halfway, and somebody else changed these files at the same time. So only they know
-    /// what belongs there. All others are as before.
+    /// The disk of the `place` is too full.
+    NoRoom {
+        place: String,
+        /// In bytes, as `free`.
+        needed: u64,
+        free: u64,
+    },
+    /// Git failed halfway.
     Unfinished {
         said: String,
-        files: Vec<String>,
+        #[serde(flatten)]
+        left: Left,
+    },
+    /// An earlier update left this, and nothing has changed since.
+    EarlierUnfinished {
+        #[serde(flatten)]
+        left: Left,
     },
 }
 
 /// So many files are named.
 const NAMED: usize = 3;
+
+const MB: u64 = 1_000_000;
+
+impl Left {
+    fn named(&self) -> String {
+        let more = if self.files.len() > NAMED {
+            ", …"
+        } else {
+            ""
+        };
+        let named: Vec<_> = self.files.iter().take(NAMED).map(String::as_str).collect();
+        named.join(", ") + more
+    }
+}
 
 impl fmt::Display for BaseRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -359,17 +412,37 @@ impl fmt::Display for BaseRefusal {
             WhyNotUpdated::Git { said } => {
                 say!("{branch} was not updated, because Git refused it: {said}", branch, said)
             }
-            WhyNotUpdated::Unfinished { said, files } => {
-                let more = if files.len() > NAMED { ", …" } else { "" };
-                let named: Vec<_> = files.iter().take(NAMED).map(String::as_str).collect();
-                say!(
-                    "{branch} was not updated, because Git refused it: {said}. Something else \
-                     changed these files at the same time, so look at them with git status: {files}",
-                    branch,
-                    said,
-                    files = named.join(", ") + more
-                )
-            }
+            WhyNotUpdated::NoRoom {
+                place,
+                needed,
+                free,
+            } => say!(
+                "{branch} was not updated, because the disk of {place} has {free} MB free, and the \
+                 update needs up to {needed} MB. Make room there, and try it again.",
+                branch,
+                place,
+                free = free / MB,
+                needed = needed.div_ceil(MB)
+            ),
+            WhyNotUpdated::Unfinished { said, left } => say!(
+                "{branch} was not updated, because Git refused it: {said}. These files are not as \
+                 before: {files}. {list} has a command for each that puts it back, such as \
+                 {command}",
+                branch,
+                said,
+                files = left.named(),
+                list = left.list,
+                command = left.command
+            ),
+            WhyNotUpdated::EarlierUnfinished { left } => say!(
+                "{branch} was not updated, because an earlier update did not finish, and these \
+                 files are not as before: {files}. Put them back or commit them, and try it again. \
+                 {list} has a command for each that puts it back, such as {command}",
+                branch,
+                files = left.named(),
+                list = left.list,
+                command = left.command
+            ),
         })
     }
 }
@@ -378,7 +451,9 @@ impl fmt::Display for BaseRefusal {
 pub mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{BaseRefusal, BaseStatus, BaseUpdated, OnGitHub, SettingsFrom, WhyNotUpdated};
+    use super::{
+        BaseRefusal, BaseStatus, BaseUpdated, Left, OnGitHub, SettingsFrom, WhyNotUpdated,
+    };
     use crate::protocol::samples::Samples;
     use crate::protocol::{Request, Response};
     use crate::task::TaskId;
@@ -408,6 +483,16 @@ pub mod samples {
                 behind,
             }),
             settings,
+            unfinished: None,
+        }
+    }
+
+    #[must_use]
+    pub fn left() -> Left {
+        Left {
+            files: ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
+            list: "/update/put-back.txt".to_owned(),
+            command: "cp -p /update/copies/0 /clone/a".to_owned(),
         }
     }
 
@@ -430,10 +515,16 @@ pub mod samples {
             WhyNotUpdated::Git {
                 said: "You have not concluded your merge".to_owned(),
             },
+            WhyNotUpdated::NoRoom {
+                place: "/clone".to_owned(),
+                needed: 12_000_001,
+                free: 3_999_999,
+            },
             WhyNotUpdated::Unfinished {
                 said: "external filter failed".to_owned(),
-                files: ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
+                left: left(),
             },
+            WhyNotUpdated::EarlierUnfinished { left: left() },
         ];
         let refusal = |why| BaseRefusal {
             branch: "main".to_owned(),
@@ -454,7 +545,17 @@ pub mod samples {
             on_github: None,
             ..base(0, 0)
         };
-        let statuses = [Some(base(0, 3)), Some(base(2, 0)), Some(here_only), None];
+        let unfinished = BaseStatus {
+            unfinished: Some(left()),
+            ..base(0, 3)
+        };
+        let statuses = [
+            Some(base(0, 3)),
+            Some(base(2, 0)),
+            Some(here_only),
+            Some(unfinished),
+            None,
+        ];
         let statuses = statuses.map(|base| Response::ProjectBase { base });
         let refused = refusals().into_iter().map(Response::BaseNotUpdated);
         Samples {

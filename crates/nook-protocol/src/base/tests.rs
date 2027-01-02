@@ -1,4 +1,4 @@
-use super::samples::{base, refusals};
+use super::samples::{base, left, refusals};
 use super::*;
 
 fn started(from: StartedFrom) -> String {
@@ -118,8 +118,15 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because task 7 has it checked out in its worktree. Check out \
              another branch there.",
             "main was not updated, because Git refused it: You have not concluded your merge",
-            "main was not updated, because Git refused it: external filter failed. Something else \
-             changed these files at the same time, so look at them with git status: a, b, c, …",
+            "main was not updated, because the disk of /clone has 3 MB free, and the update needs \
+             up to 13 MB. Make room there, and try it again.",
+            "main was not updated, because Git refused it: external filter failed. These files are \
+             not as before: a, b, c, …. /update/put-back.txt has a command for each that puts it \
+             back, such as cp -p /update/copies/0 /clone/a",
+            "main was not updated, because an earlier update did not finish, and these files are \
+             not as before: a, b, c, …. Put them back or commit them, and try it again. \
+             /update/put-back.txt has a command for each that puts it back, such as cp -p \
+             /update/copies/0 /clone/a",
         ]
     );
     let files = ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec();
@@ -145,4 +152,30 @@ fn a_command_to_copy_runs_nothing_that_the_name_of_a_branch_says() {
         says.ends_with(r"git push -u origin 'x;$(id)'\'''."),
         "{says}"
     );
+}
+
+#[test]
+fn what_an_update_left_is_said_and_can_be_finished() {
+    let mut left = left();
+    left.files.truncate(3);
+    assert_eq!(left.named(), "a, b, c");
+    let status = |files: usize| {
+        let mut left = left.clone();
+        left.files.truncate(files);
+        BaseStatus {
+            unfinished: Some(left),
+            ..base(0, 0)
+        }
+    };
+    assert_eq!(
+        status(1).unfinished().unwrap(),
+        "An update of main did not finish, and 1 file is not as before"
+    );
+    assert_eq!(
+        status(2).unfinished().unwrap(),
+        "An update of main did not finish, and 2 files are not as before"
+    );
+    assert!(status(1).can_update());
+    assert!(!base(0, 0).can_update());
+    assert_eq!(base(0, 3).unfinished(), None);
 }

@@ -227,7 +227,8 @@ impl Room {
         short
     }
 
-    fn disk(&self, path: &Path) -> Option<Disk> {
+    /// `None` if it cannot be measured.
+    pub(crate) fn disk(&self, path: &Path) -> Option<Disk> {
         let measure = self.0.measure.get()?;
         // A path that cannot be looked up cannot be measured, but what is above it can.
         let is_found = |path: &&Path| path.try_exists().unwrap_or(false);

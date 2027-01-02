@@ -1,170 +1,407 @@
-//! What an update can change in a worktree, as it was before.
+//! Keeping what an update can change in a worktree, and putting it back.
 //!
 //! Git writes the files first, then the index, and moves the branch last. If it fails in between,
 //! for example because a filter or a hook does, it leaves all of that. The next update would then
 //! take these files for changes of the person.
+//!
+//! Files are never deleted before the new one is complete: it is made beside the old one, which it
+//! then replaces. An error ends nothing, so what can be put back is put back.
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::fs::{self, File, Metadata, OpenOptions};
-use std::io::{self, ErrorKind};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, BufReader, ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::{MetadataExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
+use nook_protocol::base::WhyNotUpdated;
+use rustix::fs::{FileType, fsync};
+use tokio::time::Instant;
+
+use super::by_git::ByGit;
+use super::need::{Listed, no_room};
+use super::record::{Index, Record, Touched, Was, copy_of, copy_of_index};
 use crate::Error;
-use crate::repository::git::{Git, Hooks, git};
+use crate::repository::git::git;
+use crate::system::below::{Below, Stamp, copy};
 use crate::system::environment::Environment;
 use crate::system::files::file_error;
 use crate::system::paths::is_there;
+use crate::system::room::Room;
 
-const MISSING: &str = "000000";
-const SUBMODULE: &str = "160000";
-
-#[derive(Debug)]
-pub(super) struct Before<'a> {
-    place: &'a Path,
-    environment: &'a Environment,
-    files: Vec<Touched>,
-    /// The directories that were there, of those with one of the files.
-    dirs: BTreeSet<PathBuf>,
-    index: Option<Index>,
-    /// Git writes it before it changes the first file.
-    orig_head: Option<String>,
+/// What the update of `branch` in the worktree `place` from one commit to the other can change. The
+/// copies go into `dir`, which has [begun](super::record::begin). If there is no room for it, this
+/// says so.
+pub(super) fn keep(
+    room: &Room,
+    dir: &Path,
+    place: &Path,
+    branch: &str,
+    (from, to): (&str, &str),
+) -> Result<Result<Record, WhyNotUpdated>, Error> {
+    let args = ["diff-tree", "-r", "-z", "--no-renames", from, to];
+    let listed = git(place, args).bytes()?;
+    let listed = list(&listed)?;
+    let args = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
+    let index = git(place, args).path()?;
+    if let Some(why) = no_room(room, dir, (place, &index), &listed)? {
+        return Ok(Err(why));
+    }
+    let below = Below::new(place).map_err(|error| file_error(place, &error))?;
+    let (mut files, mut dirs) = (Vec::new(), BTreeSet::new());
+    for it in listed {
+        let was = read(&below, it.path, &copy_of(dir, files.len()));
+        let was = was.map_err(|error| file_error(&place.join(it.path), &error))?;
+        let above = { it.path.ancestors().skip(1) }.filter(|above| below.has_dir(above));
+        dirs.extend(above.map(Into::into));
+        files.push(Touched {
+            path: it.path.into(),
+            was,
+            mode: it.mode,
+            blob: it.blob,
+        });
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    Ok(Ok(Record {
+        place: place.into(),
+        branch: branch.to_owned(),
+        from: from.to_owned(),
+        to: to.to_owned(),
+        files,
+        dirs,
+        index: keep_index(&index, &copy_of_index(dir))?,
+        orig_head: orig_head(place)?,
+        id: format!("{:x}", now.unwrap_or_default().as_nanos()),
+        git: None,
+    }))
 }
 
-/// A file that the update adds, changes, or deletes.
-#[derive(Debug)]
-struct Touched {
-    /// Relative to the worktree.
-    path: PathBuf,
-    was: Was,
-    /// The mode and the blob in the commit that the branch moves to.
-    to: (String, String),
+fn list(listed: &[u8]) -> Result<Vec<Listed<'_>>, Error> {
+    let mut fields = listed.split(|byte| *byte == 0);
+    let mut files = Vec::new();
+    while let (Some(of), Some(path)) = (fields.next(), fields.next()) {
+        let of = String::from_utf8_lossy(of);
+        let of: Vec<_> = of.split(' ').collect();
+        let &[was, mode, _, blob, _] = &of[..] else {
+            return Err(Error::git("diff-tree", "unexpected output"));
+        };
+        files.push(Listed {
+            path: Path::new(OsStr::from_bytes(path)),
+            was: was.trim_start_matches(':').to_owned(),
+            mode: mode.to_owned(),
+            blob: blob.to_owned(),
+        });
+    }
+    Ok(files)
 }
 
-#[derive(Debug)]
-enum Was {
-    Missing,
-    /// The directory of a submodule, or something else of the person.
-    Dir,
-    Link(PathBuf),
-    File {
-        copy: PathBuf,
-        stamp: Stamp,
-    },
-}
-
-/// Another one says that the file may have changed.
-type Stamp = [i64; 5];
-
-#[derive(Debug)]
-struct Index {
-    path: PathBuf,
-    copy: PathBuf,
-    /// Without what Git knows of the files on the disk.
-    entries: Vec<u8>,
-    is_locked: bool,
-}
-
-impl<'a> Before<'a> {
-    /// The copies go into `copies`, which is an empty directory. The `place` has the commit `from`
-    /// checked out.
-    pub(super) fn keep(
-        place: &'a Path,
-        environment: &'a Environment,
-        copies: &Path,
-        (from, to): (&str, &str),
-    ) -> Result<Self, Error> {
-        let args = ["diff-tree", "-r", "-z", "--no-renames", from, to];
-        let listed = git(place, args).bytes()?;
-        let mut fields = listed.split(|byte| *byte == 0);
-        let (mut files, mut dirs) = (Vec::new(), BTreeSet::new());
-        while let (Some(of), Some(path)) = (fields.next(), fields.next()) {
-            let of = String::from_utf8_lossy(of);
-            let of: Vec<_> = of.split(' ').collect();
-            let &[_, mode, _, blob, _] = &of[..] else {
-                return Err(Error::git("diff-tree", "unexpected output"));
-            };
-            let path = PathBuf::from(OsStr::from_bytes(path));
-            let copy = copies.join(files.len().to_string());
-            let was = Was::read(place, &path, copy).map_err(|error| file_error(&path, &error))?;
-            let above = path.ancestors().skip(1);
-            dirs.extend(
-                above
-                    .filter(|dir| is_dir(&place.join(dir)))
-                    .map(Path::to_owned),
-            );
-            files.push(Touched {
-                path,
-                was,
-                to: (mode.to_owned(), blob.to_owned()),
-            });
+fn read(place: &Below, path: &Path, copied: &Path) -> io::Result<Was> {
+    let Some(now) = place.find(path)? else {
+        return Ok(Was::Missing);
+    };
+    Ok(match now.kind {
+        FileType::Symlink => Was::Link(place.read_link(path)?.as_path().into()),
+        FileType::RegularFile => {
+            let copied = new(copied)?;
+            copy(&place.open(path)?, &copied)?;
+            fsync(copied)?;
+            Was::File(now.stamp)
         }
-        Ok(Self {
+        _ => Was::Dir,
+    })
+}
+
+fn new(path: &Path) -> io::Result<File> {
+    OpenOptions::new().write(true).create_new(true).open(path)
+}
+
+fn keep_index(path: &Path, copied: &Path) -> Result<Option<Index>, Error> {
+    let keep = || match File::open(path) {
+        Ok(index) => {
+            let copied = new(copied)?;
+            copy(&index, &copied)?;
+            fsync(copied)?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    };
+    if !keep().map_err(|error| file_error(path, &error))? {
+        return Ok(None);
+    }
+    Ok(Some(Index {
+        path: path.into(),
+        is_locked: is_there(&lock_of(path))?,
+    }))
+}
+
+/// For when Git has ended without moving the branch.
+pub(super) struct Restore<'a> {
+    pub(super) record: &'a Record,
+    pub(super) dir: &'a Path,
+    pub(super) environment: &'a Environment,
+    /// For the filters, all together.
+    pub(super) end: Instant,
+    /// Whether this Git was just killed, so that it could not delete its lock.
+    pub(super) was_killed: bool,
+}
+
+/// What is at the path of a file.
+#[derive(Debug, PartialEq, Eq)]
+enum Now {
+    AsBefore,
+    /// `None` if nothing is there.
+    ByGit(Option<Stamp>),
+    ByOthers,
+}
+
+/// What `git ls-files` prints.
+type Entries = Vec<u8>;
+
+impl Restore<'_> {
+    /// Returns the numbers of the files that are not as before, as [`Record::leave`] takes them.
+    pub(super) fn run(&self) -> Result<Vec<usize>, Error> {
+        let (record, place) = (self.record, self.place()?);
+        self.put_orig_head_back();
+        let (mut by_git, mut left) = (Vec::new(), Vec::new());
+        for (number, file) in record.files.iter().enumerate() {
+            if let Err(error) = place.remove(&self.beside(number)) {
+                tracing::debug!(%error, "could not delete a file of an earlier try");
+            }
+            match self.look_at(&place, number) {
+                Ok(Now::AsBefore) => {}
+                Ok(Now::ByGit(stamp)) => by_git.push((number, stamp)),
+                Ok(Now::ByOthers) => left.push(number),
+                Err(error) => {
+                    warn(file, &error);
+                    left.push(number);
+                }
+            }
+        }
+        let (last, lock) = (record.files.len(), self.lock_of_git()?);
+        if let Some(lock) = &lock
+            && self.was_killed
+        {
+            let _ = fs::remove_file(lock);
+        } else if lock.is_some() {
+            // It can be that of a Git that the person runs, so only they can tell.
+            left.push(last + 1);
+        }
+        let index = self.changed_index()?;
+        if let Some((before, now)) = &index
+            && self.others_in(before) != self.others_in(now)
+        {
+            // Somebody has staged something since, and only they know what belongs together.
+            left.extend(by_git.iter().map(|(number, _)| number));
+            left.sort_unstable();
+            return Ok(left);
+        }
+        // A new file can be where a directory was, and the other way round.
+        by_git.sort_by_key(|(number, _)| !record.files[*number].was_missing());
+        for (number, seen) in by_git {
+            let file = &record.files[number];
+            match self.put_back(&place, number, seen) {
+                Ok(true) => {}
+                Ok(false) => left.push(number),
+                Err(error) => {
+                    warn(file, &error);
+                    left.push(number);
+                }
+            }
+        }
+        if index.is_some()
+            && let Err(error) = self.put_index_back()
+        {
+            tracing::warn!(%error, "could not put the index of Git back");
+            left.push(last);
+        }
+        left.sort_unstable();
+        Ok(left)
+    }
+
+    /// The branch or the worktree is elsewhere by now, so nothing is put back. Returns the files
+    /// that are still as the update left them, and that Git would show as changed.
+    pub(super) fn still_by_git(&self) -> Result<Vec<usize>, Error> {
+        let place = self.place()?;
+        let args = ["status", "--porcelain", "-z", "--no-renames", "-uall"];
+        let changed = git(&self.record.place, args).entries()?;
+        let changed: BTreeSet<_> = { changed.iter() }.filter_map(|it| it.get(3..)).collect();
+        let files = self.record.files.iter().enumerate();
+        let changed = files.filter(|(_, file)| {
+            let path = file.path.to_string_lossy();
+            changed.contains(path.as_ref())
+        });
+        let by_git = changed.filter(|(number, _)| {
+            let now = self.look_at(&place, *number);
+            matches!(now, Ok(Now::ByGit(_)))
+        });
+        Ok(by_git.map(|(number, _)| number).collect())
+    }
+
+    fn place(&self) -> Result<Below, Error> {
+        let place = &self.record.place;
+        Below::new(place).map_err(|error| file_error(place, &error))
+    }
+
+    /// A name that only this update has, in the same directory as the file.
+    fn beside(&self, number: usize) -> PathBuf {
+        let name = format!(".nook-{}-{number}", self.record.id);
+        self.record.files[number].path.with_file_name(name)
+    }
+
+    fn look_at(&self, place: &Below, number: usize) -> io::Result<Now> {
+        let file = &self.record.files[number];
+        let now = place.find(&file.path)?;
+        let is_as_before = match (&file.was, &now) {
+            (Was::Missing, None) => true,
+            (Was::Dir, Some(now)) => now.is_dir(),
+            (Was::Link(target), Some(now)) => {
+                now.kind == FileType::Symlink && place.read_link(&file.path)? == **target
+            }
+            (Was::File(stamp), Some(now)) => {
+                *stamp == now.stamp
+                    || (now.kind == FileType::RegularFile
+                        && self.is_copy(number, &place.open(&file.path)?)?)
+            }
+            _ => false,
+        };
+        if is_as_before {
+            return Ok(Now::AsBefore);
+        }
+        let by_git = ByGit {
+            record: self.record,
             place,
-            environment,
-            files,
-            dirs,
-            index: Index::keep(place, copies.join("index"))?,
-            orig_head: orig_head(place)?,
+            environment: self.environment,
+            end: self.end,
+        };
+        Ok(if by_git.is(file, now.as_ref())? {
+            Now::ByGit(now.map(|now| now.stamp))
+        } else {
+            Now::ByOthers
         })
     }
 
-    /// Git has ended without moving the branch. Returns the files that stay as they are, because
-    /// they are neither as before nor as Git writes them, so somebody else has changed them.
-    ///
-    /// Nothing else is lost: Git changes no file that is not as in the commit before.
-    pub(super) fn restore(&self, was_killed: bool) -> Result<Vec<PathBuf>, Error> {
-        if orig_head(self.place)? != self.orig_head {
-            let orig_head = match &self.orig_head {
-                Some(commit) => git(self.place, ["update-ref", "ORIG_HEAD", commit]),
-                None => git(self.place, ["update-ref", "-d", "ORIG_HEAD"]),
-            };
-            orig_head.run()?;
+    /// As after an earlier try that has put it back.
+    fn is_copy(&self, number: usize, now: &File) -> io::Result<bool> {
+        let copy = File::open(copy_of(self.dir, number))?;
+        let (was, is) = (copy.metadata()?, now.metadata()?);
+        if (was.len(), was.permissions()) != (is.len(), is.permissions()) {
+            return Ok(false);
         }
-        let (mut by_git, mut by_others) = (Vec::new(), Vec::new());
-        for file in &self.files {
-            if file.was.is_still(&self.place.join(&file.path)) {
-            } else if self.is_by_git(file)? {
-                by_git.push(file);
-            } else {
-                by_others.push(file.path.clone());
+        let mut now = BufReader::new(now).bytes();
+        for was in BufReader::new(copy).bytes() {
+            if Some(was?) != now.next().transpose()? {
+                return Ok(false);
             }
         }
-        let entries = entries(self.place)?;
-        let index = self.index.as_ref().filter(|it| it.entries != entries);
-        if by_git.is_empty() && index.is_none() {
-            return Ok(Vec::new());
-        }
-        if index.is_some_and(|index| self.others_in(&index.entries) != self.others_in(&entries)) {
-            // Somebody has staged something since, and only they know what belongs together.
-            let of_git = by_git.into_iter().map(|file| file.path.clone());
-            return Ok(of_git.chain(by_others).collect());
-        }
-        // A new file can be where a directory was, and the other way round.
-        let (new, old): (Vec<_>, Vec<_>) = { by_git.into_iter() }.partition(|it| it.is_new());
-        for file in new {
-            self.remove(&file.path)?;
-        }
-        for file in old {
-            let at = self.place.join(&file.path);
+        Ok(true)
+    }
+
+    /// Returns `false` if somebody else has changed it since it was `seen`.
+    fn put_back(&self, place: &Below, number: usize, seen: Option<Stamp>) -> io::Result<bool> {
+        let Touched { path, was, .. } = &self.record.files[number];
+        if place.has_dir(path) && place.remove_dir(path).is_err() {
             // Somebody else has put something into the directory that Git made there.
-            if is_dir(&at) {
-                by_others.push(file.path.clone());
-                continue;
+            return Ok(false);
+        }
+        let is_as_seen = || {
+            let now = place.find(path)?;
+            Ok::<_, io::Error>(now.is_none_or(|now| Some(now.stamp) == seen))
+        };
+        let beside = self.beside(number);
+        match was {
+            Was::Missing => {
+                if !is_as_seen()? {
+                    return Ok(false);
+                }
+                place.remove(path)?;
+                for dir in path.ancestors().skip(1) {
+                    // Somebody else can have put something there.
+                    if self.record.dirs.contains(dir) || place.remove_dir(dir).is_err() {
+                        break;
+                    }
+                }
+                return Ok(true);
             }
-            { file.was.put_back(&at) }.map_err(|error| file_error(&at, &error))?;
+            Was::Dir => {
+                if !is_as_seen()? {
+                    return Ok(false);
+                }
+                place.remove(path)?;
+                return place.create_dir(path).map(|()| true);
+            }
+            Was::Link(target) => {
+                create_above(place, path)?;
+                place.create_link(&beside, target)?;
+            }
+            Was::File(_) => {
+                create_above(place, path)?;
+                self.copy_to(&place.create(&beside)?, number)
+                    .inspect_err(|_| drop(place.remove(&beside)))?;
+            }
         }
-        if let Some(index) = index {
-            index.put_back(was_killed)?;
+        // Right before the rename, because to copy can take long.
+        let is_back = is_as_seen().and_then(|is_as_seen| {
+            if is_as_seen {
+                place.rename(&beside, path)?;
+            }
+            Ok(is_as_seen)
+        });
+        if !matches!(is_back, Ok(true)) {
+            place.remove(&beside)?;
         }
-        Ok(by_others)
+        is_back
+    }
+
+    fn copy_to(&self, new: &File, number: usize) -> io::Result<()> {
+        copy(&File::open(copy_of(self.dir, number))?, new)?;
+        // The copies go after this.
+        new.sync_all()
+    }
+
+    /// That of the index, if it was not there before.
+    fn lock_of_git(&self) -> Result<Option<PathBuf>, Error> {
+        let index = { self.record.index.iter() }.find(|index| !index.is_locked);
+        let Some(lock) = index.map(|index| lock_of(&index.path)) else {
+            return Ok(None);
+        };
+        Ok(is_there(&lock)?.then_some(lock))
+    }
+
+    fn put_orig_head_back(&self) {
+        let place = &self.record.place;
+        let put = || {
+            let now = orig_head(place)?;
+            if now == self.record.orig_head || now.as_ref() != Some(&self.record.from) {
+                return Ok(());
+            }
+            match &self.record.orig_head {
+                Some(commit) => git(place, ["update-ref", "ORIG_HEAD", commit]).run(),
+                None => git(place, ["update-ref", "-d", "ORIG_HEAD"]).run(),
+            }
+        };
+        if let Err(error) = put() {
+            tracing::warn!(%error, "could not put ORIG_HEAD back");
+        }
+    }
+
+    /// The entries before and now, without what Git knows of the files on the disk. `None` if they
+    /// are the same.
+    fn changed_index(&self) -> Result<Option<(Entries, Entries)>, Error> {
+        if self.record.index.is_none() {
+            return Ok(None);
+        }
+        let entries = || git(&self.record.place, ["ls-files", "--stage", "-z"]);
+        let copy = copy_of_index(self.dir);
+        let before = entries().env("GIT_INDEX_FILE", copy).bytes()?;
+        let now = entries().bytes()?;
+        Ok((before != now).then_some((before, now)))
     }
 
     /// The entries of files that the update does not touch.
     fn others_in<'e>(&self, entries: &'e [u8]) -> Vec<&'e [u8]> {
-        let touched: BTreeSet<_> = { self.files.iter() }
+        let touched: BTreeSet<_> = { self.record.files.iter() }
             .map(|file| file.path.as_os_str().as_bytes())
             .collect();
         let entries = entries.split(|byte| *byte == 0);
@@ -176,185 +413,40 @@ impl<'a> Before<'a> {
             .collect()
     }
 
-    fn is_by_git(&self, file: &Touched) -> Result<bool, Error> {
-        let at = self.place.join(&file.path);
-        let Ok(now) = at_place(self.place, &file.path) else {
-            return Ok(false);
-        };
-        // Git deletes a file before it writes the new one.
-        let Some(now) = now else {
-            return Ok(true);
-        };
-        let (mode, blob) = &file.to;
-        if now.is_dir() {
-            let has_new = |it: &Touched| it.path != file.path && it.path.starts_with(&file.path);
-            return Ok(mode == SUBMODULE || self.files.iter().any(has_new));
-        }
-        if mode == MISSING {
-            return Ok(false);
-        }
-        if now.is_symlink() {
-            let target = fs::read_link(&at).map_err(|error| file_error(&at, &error))?;
-            let written = git(self.place, ["cat-file", "blob", blob]).bytes()?;
-            return Ok(target.as_os_str().as_bytes() == written);
-        }
-        let path = file.path.as_os_str();
-        let content = Git::new(Hooks::Off, Some(self.environment), self.place)
-            .args(["hash-object", "--path"])
-            .args([path, OsStr::new("--"), path])
-            .output()?;
-        // A filter that fails now has not made the file either.
-        Ok(content.status.success() && content.stdout.trim_ascii() == blob.as_bytes())
-    }
-
-    /// With the directories that Git has made for it.
-    fn remove(&self, path: &Path) -> Result<(), Error> {
-        let at = self.place.join(path);
-        let removed = if is_dir(&at) {
-            fs::remove_dir(&at)
-        } else {
-            fs::remove_file(&at)
-        };
-        match removed {
-            Err(error) if error.kind() != ErrorKind::NotFound => {
-                return Err(file_error(&at, &error));
-            }
-            _ => {}
-        }
-        for dir in path.ancestors().skip(1) {
-            // Somebody else can have put something there.
-            if self.dirs.contains(dir) || fs::remove_dir(self.place.join(dir)).is_err() {
-                break;
-            }
-        }
-        Ok(())
-    }
-}
-
-impl Touched {
-    fn is_new(&self) -> bool {
-        matches!(self.was, Was::Missing)
-    }
-}
-
-impl Was {
-    fn read(place: &Path, path: &Path, copy: PathBuf) -> io::Result<Self> {
-        let at = place.join(path);
-        let Some(now) = at_place(place, path)? else {
-            return Ok(Self::Missing);
-        };
-        if now.is_symlink() {
-            return fs::read_link(at).map(Self::Link);
-        }
-        if now.is_file() {
-            fs::copy(at, &copy)?;
-            let stamp = stamp(&now);
-            return Ok(Self::File { copy, stamp });
-        }
-        Ok(Self::Dir)
-    }
-
-    fn is_still(&self, at: &Path) -> bool {
-        let now = fs::symlink_metadata(at);
-        match self {
-            Self::Missing => now.is_err(),
-            Self::Dir => now.is_ok_and(|now| now.is_dir()),
-            Self::Link(target) => fs::read_link(at).is_ok_and(|now| now == *target),
-            Self::File { stamp, .. } => now.is_ok_and(|now| self::stamp(&now) == *stamp),
-        }
-    }
-
-    fn put_back(&self, at: &Path) -> io::Result<()> {
-        if let Some(dir) = at.parent() {
-            fs::create_dir_all(dir)?;
-        }
-        match fs::remove_file(at) {
-            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
-            _ => {}
-        }
-        match self {
-            Self::Missing => Ok(()),
-            Self::Dir => fs::create_dir(at),
-            Self::Link(target) => symlink(target, at),
-            Self::File { copy, .. } => fs::copy(copy, at).map(drop),
-        }
-    }
-}
-
-impl Index {
-    fn keep(place: &Path, copy: PathBuf) -> Result<Option<Self>, Error> {
-        let args = ["rev-parse", "--path-format=absolute", "--git-path", "index"];
-        let path = git(place, args).path()?;
-        let index = match fs::copy(&path, &copy) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(file_error(&path, &error)),
-            Ok(_) => Self {
-                is_locked: is_there(&lock_of(&path))?,
-                path,
-                copy,
-                entries: entries(place)?,
-            },
-        };
-        Ok(Some(index))
-    }
-
     /// With the lock of Git, so that nobody else writes it meanwhile.
-    fn put_back(&self, was_killed: bool) -> Result<(), Error> {
-        let lock = lock_of(&self.path);
-        if was_killed && !self.is_locked {
-            // It is that of the Git that could not delete it anymore.
-            let _ = fs::remove_file(&lock);
-        }
+    fn put_index_back(&self) -> Result<(), Error> {
+        let Some(index) = &self.record.index else {
+            return Ok(());
+        };
+        let lock = lock_of(&index.path);
         let put = || {
-            let mut options = OpenOptions::new();
-            let new = options.write(true).create_new(true).open(&lock)?;
-            let written = File::open(&self.copy)
-                .and_then(|mut old| io::copy(&mut old, &mut &new))
-                .and_then(|_| new.set_permissions(fs::metadata(&self.copy)?.permissions()))
-                .and_then(|()| fs::rename(&lock, &self.path));
-            written.inspect_err(|_| {
-                let _ = fs::remove_file(&lock);
-            })
+            let new = new(&lock)?;
+            let written = File::open(copy_of_index(self.dir))
+                .and_then(|old| copy(&old, &new))
+                .and_then(|()| new.sync_all())
+                .and_then(|()| fs::rename(&lock, &*index.path));
+            written.inspect_err(|_| drop(fs::remove_file(&lock)))
         };
         put().map_err(|error| file_error(&lock, &error))
     }
 }
 
-fn lock_of(index: &Path) -> PathBuf {
-    index.with_added_extension("lock")
+fn create_above(place: &Below, path: &Path) -> io::Result<()> {
+    path.parent()
+        .map_or(Ok(()), |above| place.create_dir(above))
 }
 
-fn entries(place: &Path) -> Result<Vec<u8>, Error> {
-    git(place, ["ls-files", "--stage", "-z"]).bytes()
+fn warn(file: &Touched, error: &io::Error) {
+    tracing::warn!(path = %file.path.display(), %error, "could not put a file back");
+}
+
+pub(super) fn lock_of(index: &Path) -> PathBuf {
+    index.with_added_extension("lock")
 }
 
 fn orig_head(place: &Path) -> Result<Option<String>, Error> {
     git(place, ["rev-parse", "--verify", "--quiet", "ORIG_HEAD"]).line()
 }
 
-/// `None` also if a link or a file is above it, because Git writes nothing beyond that.
-fn at_place(place: &Path, path: &Path) -> io::Result<Option<Metadata>> {
-    let above = path.ancestors().skip(1);
-    if !above.map(|dir| place.join(dir)).all(|dir| is_dir(&dir)) {
-        return Ok(None);
-    }
-    match fs::symlink_metadata(place.join(path)) {
-        Ok(now) => Ok(Some(now)),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-fn is_dir(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok_and(|now| now.is_dir())
-}
-
-fn stamp(now: &Metadata) -> Stamp {
-    [
-        now.ino().cast_signed(),
-        now.size().cast_signed(),
-        now.mtime(),
-        now.mtime_nsec(),
-        now.ctime_nsec() ^ now.ctime(),
-    ]
-}
+#[cfg(test)]
+mod tests;

@@ -18,6 +18,8 @@ use nook_core::records::stop::{Stop, StoppedBy};
 use nook_core::records::task::{TaskId, TaskState};
 use nook_core::run::retry::auto::AutoRetryReport;
 use nook_core::system::paths::NookDir;
+use nook_protocol::base::BaseStatus;
+use nook_protocol::base::samples::{base, left};
 use nook_protocol::event::StartFailed;
 use nook_protocol::event::{AgentExtended, AgentNote, NoteIssue};
 use nook_protocol::requests::{AskedBy, AskedPart};
@@ -473,5 +475,21 @@ fn the_line_about_github_says_what_the_card_says() {
     assert_eq!(
         pull_request_line(&merged, &[], &Readiness::Merged),
         "merged"
+    );
+}
+
+#[test]
+fn the_command_says_what_it_does_for_the_base_branch() {
+    let daemon = Address::Local(NookDir::new("/home/.nook"));
+    let says = |base: &BaseStatus| super::base_text(&daemon, base);
+    assert!(says(&base(0, 3)).contains("ago, `nook project update-base` gets them\n"));
+    let unfinished = BaseStatus {
+        unfinished: Some(left()),
+        ..base(0, 3)
+    };
+    assert_eq!(
+        says(&unfinished),
+        "An update of main did not finish, and 4 files are not as before, \
+         `nook project update-base` says how to put it back\n\n"
     );
 }

@@ -376,7 +376,7 @@ fn on_branch(list: &[u8], branch: &str) -> Vec<PathBuf> {
 
 /// Also true if the directory of `worktree` is gone. Fails if Git left the worktree out or could
 /// have, because it cannot read an entry.
-pub(super) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
+pub(crate) fn is_listed(repo: &Path, worktree: &Path) -> Result<bool, Error> {
     is_in_list(repo, &list_worktrees(repo)?, worktree)
 }
 

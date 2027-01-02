@@ -155,6 +155,7 @@
 "an entry after {menu}" = "una entrada tras {menu}"
 "an issue needs a title" = "un issue necesita un título"
 "an issue that blocks its issue was closed as not planned" = "un issue que bloquea el suyo se cerró como no planificada"
+"An update of {branch} did not finish, and {count} files are not as before" = { one = "Una actualización de {branch} no terminó, y {count} archivo no está como antes", many = "Una actualización de {branch} no terminó, y {count} archivos no están como antes" }
 "and older ones on GitHub" = "y los más antiguos en GitHub"
 "and older ones" = "y anteriores"
 "and {count} more" = "y {count} más"
@@ -2391,13 +2392,15 @@
 "{branch} to {repository}, which has every commit already" = "{branch} a {repository}, que ya tiene todos los commits"
 "{branch} to {repository}, {commits}" = "{branch} a {repository}, {commits}"
 "{branch} to {repository}, {count} commits" = { one = "{branch} a {repository}, {count} commit", many = "{branch} a {repository}, {count} commits" }
+"{branch} was not updated, because an earlier update did not finish, and these files are not as before: {files}. Put them back or commit them, and try it again. {list} has a command for each that puts it back, such as {command}" = "{branch} no se actualizó, porque una actualización anterior no terminó y estos archivos no están como antes: {files}. Restáuralos o haz commit de ellos, e inténtalo de nuevo. {list} tiene para cada uno un comando que lo restaura, como {command}"
 "{branch} was not updated, because Git refused it: {said}" = "{branch} no se actualizó, porque Git lo rechazó: {said}"
-"{branch} was not updated, because Git refused it: {said}. Something else changed these files at the same time, so look at them with git status: {files}" = "{branch} no se actualizó, porque Git lo rechazó: {said}. Otra cosa cambió estos archivos al mismo tiempo, así que míralos con git status: {files}"
+"{branch} was not updated, because Git refused it: {said}. These files are not as before: {files}. {list} has a command for each that puts it back, such as {command}" = "{branch} no se actualizó, porque Git lo rechazó: {said}. Estos archivos no están como antes: {files}. {list} tiene para cada uno un comando que lo restaura, como {command}"
 "{branch} was not updated, because GitHub did not answer: {detail}. Try it again when you are online." = "{branch} no se actualizó, porque GitHub no respondió: {detail}. Inténtalo de nuevo cuando tengas conexión."
 "{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {word}." = "{branch} no se actualizó, porque GitHub no tiene esa rama. Súbela con git push -u origin {word}."
 "{branch} was not updated, because it has {count} commits that GitHub does not have. Push them, or take in what GitHub has with git pull --rebase." = { one = "{branch} no se actualizó, porque tiene {count} commit que GitHub no tiene. Súbelo, o incorpora lo de GitHub con git pull --rebase.", many = "{branch} no se actualizó, porque tiene {count} commits que GitHub no tiene. Súbelos, o incorpora lo de GitHub con git pull --rebase." }
 "{branch} was not updated, because origin is not a repository on GitHub. Update it with git pull." = "{branch} no se actualizó, porque origin no es un repositorio de GitHub. Actualízala con git pull."
 "{branch} was not updated, because task {task} has it checked out in its worktree. Check out another branch there." = "{branch} no se actualizó, porque la tarea {task} la tiene activa en su worktree. Cambia allí a otra rama."
+"{branch} was not updated, because the disk of {place} has {free} MB free, and the update needs up to {needed} MB. Make room there, and try it again." = "{branch} no se actualizó, porque el disco de {place} tiene {free} MB libres y la actualización necesita hasta {needed} MB. Libera espacio ahí e inténtalo de nuevo."
 "{branch} was not updated, because while an agent or a lead worked, a Git setting of the repository changed that decides how nook reaches GitHub. Look at it with git config --local --list, and start the project again." = "{branch} no se actualizó, porque mientras trabajaba un agente o un lead cambió un ajuste de Git del repositorio que decide cómo nook llega a GitHub. Míralo con git config --local --list y vuelve a iniciar el proyecto."
 "{branch} was not updated, because your changes are in the way: {files}, and {more} more. Commit them, or move them away." = "{branch} no se actualizó, porque tus cambios lo impiden: {files} y {more} más. Haz commit de ellos o muévelos a otro sitio."
 "{branch} was not updated, because your changes are in the way: {files}. Commit them, or move them away." = "{branch} no se actualizó, porque tus cambios lo impiden: {files}. Haz commit de ellos o muévelos a otro sitio."

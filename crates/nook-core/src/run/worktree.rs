@@ -29,8 +29,8 @@ pub use nook_protocol::worktree::*;
 
 pub use clean::clean;
 pub(crate) use clean::{
-    branch_commit, delete_branch, has_index, has_worktree, is_locked, is_on_another_branch,
-    worktrees_on,
+    branch_commit, delete_branch, has_index, has_worktree, is_listed, is_locked,
+    is_on_another_branch, worktrees_on,
 };
 pub(crate) use commits::unfinished;
 pub(crate) use drop_task::{
@@ -147,7 +147,7 @@ fn remove_listed(
     let name = worktree
         .to_str()
         .ok_or_else(|| Error::non_utf8_path(worktree))?;
-    let was_listed = clean::is_listed(repo, worktree)?;
+    let was_listed = is_listed(repo, worktree)?;
     let removal = git(repo, ["worktree", "remove"]).args(options).args([name]);
     let removal = removal.reads_worktrees();
     let removed = match keeper {
@@ -158,7 +158,7 @@ fn remove_listed(
         return Ok(None);
     };
     // Git refused to remove it, or it is none of the repository.
-    if !was_listed || clean::is_listed(repo, worktree)? {
+    if !was_listed || is_listed(repo, worktree)? {
         return Err(error);
     }
     Ok(rest::delete(worktree, keeper))

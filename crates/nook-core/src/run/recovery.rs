@@ -30,7 +30,7 @@ use left::Left;
 use unsaid::{OpenTask, Unsaid};
 
 pub(crate) mod event;
-mod groups;
+pub(crate) mod groups;
 pub(crate) mod lead;
 mod left;
 mod teardown;

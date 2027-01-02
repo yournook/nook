@@ -1,5 +1,6 @@
 //! What nook needs from the machine: files, locks, processes, and room on disk and in memory.
 
+pub(crate) mod below;
 pub mod boot;
 pub(crate) mod delete;
 pub(crate) mod descent;

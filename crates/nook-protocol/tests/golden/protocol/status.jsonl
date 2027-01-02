@@ -236,7 +236,8 @@
       "from": "github",
       "branch": "main",
       "newer": 3
-    }
+    },
+    "unfinished": null
   },
   "hints": [
     "the agent \"main\" has no `kind`"

@@ -319,6 +319,53 @@ async fn an_update_that_fails_halfway_leaves_everything_as_it_was() {
     }
 }
 
+/// A person hears of it in the status, until it is solved.
+#[tokio::test]
+async fn what_a_failed_update_left_is_in_the_status_and_keeps_the_next_one_from_starting() {
+    let on = OnGitHub::new();
+    on.others_push("code", "theirs\n");
+    let home = on.app.home.path().display();
+    let hook = on.app.repo.path().join(".git/hooks/reference-transaction");
+    let text = format!(
+        "#!/bin/sh\ntest \"$1\" = prepared || exit 0\ngrep -q refs/heads/main || exit 0\n\
+         cp -Rp '{home}'/.nook/projects/app/update-base '{home}/kept'\n\
+         echo mine > code; exit 1\n"
+    );
+    write_executable(&hook, &text);
+    let (app, project) = (&on.app.scheduler, &on.app.project);
+    let status = || async { app.base_status(project).await.unwrap() };
+    assert_eq!(status().await.unfinished, None);
+
+    let why = on.update().await.unwrap_err().why;
+    let WhyNotUpdated::Unfinished { left, .. } = why else {
+        panic!("{why:?}");
+    };
+    assert_eq!(left.files, ["code"]);
+    assert_eq!(status().await.unfinished.as_ref(), Some(&left));
+    let again = on.update().await.unwrap_err().why;
+    assert_eq!(
+        again,
+        WhyNotUpdated::EarlierUnfinished { left: left.clone() }
+    );
+    app.clone().finish_updates().await;
+    assert_eq!(status().await.unfinished, Some(left));
+
+    fs::remove_file(hook).unwrap();
+    on.app.repo.git(&["checkout", "-q", "code"]);
+    app.clone().finish_updates().await;
+    assert_eq!(status().await.unfinished, None);
+
+    // As if nook had been killed there.
+    let update = on.app.home.nook_dir().join("projects/app/update-base");
+    assert!(!update.exists());
+    fs::rename(on.app.home.path().join("kept"), &update).unwrap();
+    on.app.repo.write("code", "theirs\n");
+    app.clone().finish_updates().await;
+    assert!(!update.exists());
+    assert_eq!(on.app.repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(updated(&on).await.commits, 1);
+}
+
 #[tokio::test]
 async fn two_updates_at_once_take_turns() {
     let on = OnGitHub::new();

@@ -769,6 +769,13 @@ impl Supervisor {
         Ok(())
     }
 
+    /// The leader has ended, and nobody has to stop what is left of its group.
+    pub(crate) fn let_be(&self, pgid: u32) {
+        if let State::Accepting(groups) = &mut *self.lock() {
+            groups.retain(|known| known.group.id() != pgid);
+        }
+    }
+
     /// Waits until no process of a group that a shutdown has taken over, or of its session, can do
     /// anything anymore. If the shutdown cannot stop it, or nobody can find out whether it did,
     /// this never completes. Without a shutdown, it completes at once.

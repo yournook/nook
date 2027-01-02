@@ -7,13 +7,10 @@ use nook_protocol::lead::LeadOf;
 
 use super::groups::{self, Group};
 use crate::records::task::TaskId;
-use crate::records::task_log::Step;
 use crate::repository::project::Registry;
 use crate::run::lead::{Record, forget};
-use crate::system::boot::boot_id;
 use crate::system::error::describe;
 use crate::system::paths::NookDir;
-use crate::system::start_time::StartTime;
 
 const NO_TASK: Option<TaskId> = None;
 
@@ -82,11 +79,7 @@ fn group_of(
     ran: &ProcessGroupStarted,
     boot: Option<&str>,
 ) -> Option<Group> {
-    let here = Some(ran).filter(|it| boot.is_none_or(|boot| boot == it.boot_id))?;
-    // The environment of a lead proves nothing, because it is that of the person. No process has
-    // this directory in its own.
-    let dir = nook.lead(of);
-    Group::new((NO_TASK, Step::Agent), here.leader(), &dir)
+    groups::of_nobody(ran, &nook.lead(of), boot)
 }
 
 /// Stops only what is proven to be the program that `ran`. Returns what may still run after that.
@@ -95,11 +88,7 @@ pub(crate) async fn stop_left(
     of: &LeadOf,
     ran: &ProcessGroupStarted,
 ) -> Option<String> {
-    let boot = boot_id().ok();
-    let mut left = group_of(nook, of, ran, boot.as_deref());
-    let time = StartTime::begin().to_stop();
-    groups::stop(left.iter_mut().collect(), boot.is_some(), time).await;
-    left?.still_runs(NO_TASK)
+    groups::stop_of_nobody(ran, &nook.lead(of)).await
 }
 
 #[cfg(test)]

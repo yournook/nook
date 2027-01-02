@@ -5,6 +5,7 @@
 //! are read from there.
 
 use std::collections::BTreeMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
@@ -18,12 +19,13 @@ use crate::records::config::load_project;
 use crate::records::gates::Heard;
 use crate::records::github_base::{self, Known};
 use crate::records::pull_request::{FETCH_TIMEOUT, PullRequestStatus, fetch_base};
+use crate::records::task::Task;
 use crate::repository::branch::{commit_at, resolve_branch};
-use crate::repository::project::ProjectName;
+use crate::repository::project::{ProjectName, Registry};
 use crate::repository::remote::Remote;
 use crate::run::refs::pulled;
 use crate::run::start::base::Asked;
-use crate::run::update_base::{self, Update};
+use crate::run::update_base::{self, Update, left_in};
 use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
@@ -200,6 +202,7 @@ impl Scheduler {
             here,
             on_github,
             settings: loaded.settings_from,
+            unfinished: left_in(&nook.base_update(project))?,
         })
     }
 
@@ -248,6 +251,51 @@ impl Scheduler {
         Ok(Err(BaseRefusal { branch, why }))
     }
 
+    /// A daemon that was killed can have left an update in the middle. What is then not as before, a
+    /// person reads in the [status](Self::base_status).
+    pub(crate) async fn finish_updates(self) {
+        let projects = self.blocking(|this| Registry::load(&this.0.nook));
+        let projects = match projects.await {
+            Ok(registry) => registry.projects().collect::<Vec<_>>(),
+            Err(error) => {
+                let error = describe(&error);
+                return tracing::error!(error, "could not look for updates of a base branch");
+            }
+        };
+        for project in projects {
+            let turn = Arc::clone(self.updating().entry(project.name.clone()).or_default());
+            let _turn = turn.lock().await;
+            let name = project.name.clone();
+            let finished = self.blocking(move |this| {
+                let dir = this.0.nook.base_update(&project.name);
+                this.update_of(&project.git_dir, &[], &dir).finish_earlier()
+            });
+            match finished.await {
+                Ok(None) => {}
+                Ok(Some(left)) => {
+                    let files = left.files.len();
+                    tracing::warn!(project = %name, files, "an earlier update is not put back");
+                }
+                Err(error) => {
+                    let error = describe(&error);
+                    tracing::error!(project = %name, error, "could not put an update back");
+                }
+            }
+            self.0.base_changed.send_replace(());
+        }
+    }
+
+    fn update_of<'a>(&'a self, repo: &'a Path, tasks: &'a [Task], dir: &'a Path) -> Update<'a> {
+        Update {
+            repo,
+            tasks,
+            environment: &self.0.environment,
+            supervisor: &self.0.supervisor,
+            dir,
+            limit: update_base::LIMIT,
+        }
+    }
+
     /// The caller has the turn. Git makes sure that nothing of the person is lost, so this needs no
     /// other lock.
     fn move_base(
@@ -258,6 +306,15 @@ impl Scheduler {
         let nook = &self.0.nook;
         let (registered, _) = load_project(nook, project)?;
         let repo = &registered.git_dir;
+        let tasks = self.open_store(project)?.tasks()?;
+        let dir = nook.base_update(project);
+        let update = self.update_of(repo, &tasks, &dir);
+        let earlier = update.finish_earlier();
+        self.0.base_changed.send_replace(());
+        if let Some(left) = earlier? {
+            let (branch, why) = (branch.to_owned(), WhyNotUpdated::EarlierUnfinished { left });
+            return Ok(Err(BaseRefusal { branch, why }));
+        }
         let from = resolve_branch(repo, branch)?;
         // The branch moves only to a commit that is kept as named by GitHub, so this is no change
         // for a task that runs.
@@ -275,19 +332,12 @@ impl Scheduler {
         }
         let to = on_github.commit;
         if on_github.behind > 0 {
-            let tasks = self.open_store(project)?.tasks()?;
-            let update = Update {
-                repo,
-                tasks: &tasks,
-                environment: &self.0.environment,
-                dir: &nook.project_lock(project).with_file_name("update-base"),
-                limit: update_base::LIMIT,
-            };
-            if let Some(why) = update_base::move_to(update, branch, &to)? {
+            let why = update_base::move_to(update, branch, &to);
+            self.0.base_changed.send_replace(());
+            if let Some(why) = why? {
                 return refuse(why);
             }
             tracing::info!(%project, branch, from, to, "updated the base branch");
-            self.0.base_changed.send_replace(());
         }
         Ok(Ok(BaseUpdated {
             branch: branch.to_owned(),

@@ -243,7 +243,9 @@ fn base_text(daemon: &Address, base: &BaseStatus) -> String {
     if let Some(behind) = behind(base, SystemTime::now()) {
         let how = host::command_for(daemon, "project update-base");
         text += &one_line(&behind);
-        if base.can_update() {
+        if base.unfinished.is_some() {
+            let _ = write!(text, ", `{how}` says how to put it back");
+        } else if base.can_update() {
             let _ = write!(text, ", `{how}` gets them");
         }
         text.push('\n');

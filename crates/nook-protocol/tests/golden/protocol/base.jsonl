@@ -59,6 +59,14 @@
 {
   "type": "base_not_updated",
   "branch": "main",
+  "why": "no_room",
+  "place": "/clone",
+  "needed": 12000001,
+  "free": 3999999
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
   "why": "unfinished",
   "said": "external filter failed",
   "files": [
@@ -66,7 +74,22 @@
     "b",
     "c",
     "d"
-  ]
+  ],
+  "list": "/update/put-back.txt",
+  "command": "cp -p /update/copies/0 /clone/a"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "earlier_unfinished",
+  "files": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ],
+  "list": "/update/put-back.txt",
+  "command": "cp -p /update/copies/0 /clone/a"
 }
 {
   "type": "project_base",
@@ -83,7 +106,8 @@
       "from": "github",
       "branch": "main",
       "newer": 3
-    }
+    },
+    "unfinished": null
   }
 }
 {
@@ -101,7 +125,8 @@
       "from": "here",
       "branch": "main",
       "own": 2
-    }
+    },
+    "unfinished": null
   }
 }
 {
@@ -110,7 +135,36 @@
     "branch": "main",
     "here": "ba5e",
     "on_github": null,
-    "settings": null
+    "settings": null,
+    "unfinished": null
+  }
+}
+{
+  "type": "project_base",
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": {
+      "commit": "ba5e2",
+      "asked_at_ms": 1700000000123,
+      "ahead": 0,
+      "behind": 3
+    },
+    "settings": {
+      "from": "github",
+      "branch": "main",
+      "newer": 3
+    },
+    "unfinished": {
+      "files": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "list": "/update/put-back.txt",
+      "command": "cp -p /update/copies/0 /clone/a"
+    }
   }
 }
 {

@@ -32,7 +32,7 @@ An agent that was told that [its time was nearly over](agents.md#the-time-limit)
 ```
 
 - **It counts only as the last line, alone.** It can follow a note about something else. In a sentence, or with something after it, it says nothing.
-- **Without it, the work counts as unfinished.** nook goes on with the task or asks you to look at it, as [the time limit](agents.md#the-time-limit) describes. An agent can put what is missing in a note, so that you and the next agent see it.
+- **Without it, the work counts as unfinished.** nook goes on with the task or asks you to look at it, as [the time limit](agents.md#the-time-limit) describes. What is missing belongs in the rest of the message, and not in a note: a note stays until you decide, also if the next run finishes the work.
 - **It never makes a task pass.** The gates and everything else that nook looks at still decide. A note still needs you, also if it is from a run before the work was done.
 - **Nobody else is asked for it.** In a run whose agent was not told, and where no work is unfinished, the line has no meaning.
 

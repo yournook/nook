@@ -163,9 +163,8 @@ struct ToStart<'h, 'a> {
 /// left. If the agent changed nothing and that needs no check, it gives what happens to the task
 /// instead. A task that would be Passed again goes on to Verifying if the agent left a note or was
 /// not heard, or if it did not say that everything is done although it was asked. If the agent was
-/// asked to solve a conflict before the gates, it is awaited after a
-/// failure or a timeout instead, and says whether everything is committed, so that the gates can
-/// run all the same.
+/// asked to solve a conflict before the gates, it is awaited after a failure or a timeout instead,
+/// and says whether everything is committed, so that the gates can run all the same.
 ///
 /// The future `changed` is awaited if the agent failed without a sign of work. It says whether
 /// something is known to be not as it was before the start. If not, what the agent was told counts
@@ -266,7 +265,8 @@ pub async fn run(
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
-    let needs_a_look = has_note || is_unheard;
+    let is_unfinished = store.history(id)?.unfinished_by_now().is_some();
+    let needs_a_look = has_note || is_unheard || is_unfinished;
     let mut is_compared = false;
     let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
     // The gates were about to run before the agent began, and still can.

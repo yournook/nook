@@ -490,6 +490,25 @@ async fn a_task_that_would_be_passed_again_is_verified_if_the_agent_left_a_note(
     }
 }
 
+/// Protects `docs/terminal-ui/agents.md#the-time-limit`, "Unfinished work stays so".
+#[tokio::test]
+async fn a_task_that_would_be_passed_again_is_verified_if_its_work_may_be_unfinished() {
+    for (says, state) in [
+        ("Everything is done.", TaskState::Verifying),
+        ("Nothing was missing.\n<nook-done/>", TaskState::Passed),
+    ] {
+        let mut fixture = Fixture::new(&FakeAgent::new().step(Step::Stdout(says.to_owned())));
+        fixture.store.record_end_announced(fixture.task.id).unwrap();
+        let never = std::future::pending();
+
+        let task = fixture
+            .run_unless_unchanged("a prompt", never, Some(Trigger::NothingChanged))
+            .await;
+
+        assert_eq!(task.state, state, "{says:?}");
+    }
+}
+
 #[tokio::test]
 async fn an_agent_that_ran_no_hook_is_recorded_however_it_ends_if_it_started() {
     for (exit_code, state) in [(0, TaskState::Verifying), (7, TaskState::Error)] {

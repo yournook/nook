@@ -1,8 +1,10 @@
 use std::os::unix::fs::PermissionsExt as _;
+use std::time::Duration;
 
-use nook_test_support::TempHome;
+use nook_test_support::{TempHome, wait_until};
 
 use super::{CHUNK, Host, Recording, Response, SessionOutput, TerminalSize, channel};
+use crate::system::private;
 
 fn output(len: usize) -> Response {
     Response::SessionOutput(SessionOutput {
@@ -51,4 +53,38 @@ fn a_recording_over_the_limit_is_an_error() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     let mode = recording.file.metadata().unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
+}
+
+#[test]
+fn a_recording_can_have_exactly_the_limit() {
+    let dir = TempHome::new();
+    let (host, _terminal) = channel();
+    let size = serde_json::to_vec(&output(1)).unwrap().len() as u64 + 1;
+    let mut recording = Recording::create(dir.path(), 2 * size).unwrap();
+    recording.append(&output(1), &host.recorded).unwrap();
+    recording.append(&output(1), &host.recorded).unwrap();
+    assert!(recording.append(&output(1), &host.recorded).is_err());
+}
+
+#[tokio::test]
+async fn what_the_agent_printed_last_is_recorded_although_nobody_has_read_it_yet() {
+    let dir = TempHome::new();
+    let (mut host, _terminal) = channel();
+    let path = dir.path().join("log");
+    let log = private::file()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .unwrap();
+    let (agent, screen) = host.open(dir.path(), log).unwrap();
+    rustix::io::write(&agent, b"bye").unwrap();
+    // The system passes it on a moment later.
+    wait_until(Duration::from_secs(60), || {
+        let arrived = rustix::io::ioctl_fionread(&screen.pty).unwrap();
+        (arrived == 3).then_some(()).ok_or(arrived)
+    });
+
+    screen.finish().unwrap();
+
+    assert_eq!(std::fs::read_to_string(path).unwrap(), "bye");
 }

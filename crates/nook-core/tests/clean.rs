@@ -809,6 +809,23 @@ fn a_teardown_that_changes_nothing_or_deletes_the_worktree_leaves_no_commit() {
     }
 }
 
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
+fn a_change_that_git_was_told_not_to_look_at_is_kept_too() {
+    for option in ["--assume-unchanged", "--skip-worktree"] {
+        let mut fixture = Fixture::new();
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+
+        let command = format!("git update-index {option} nook.toml; echo changed > nook.toml");
+        let cleaned = fixture.tear_down(&task, &command).unwrap();
+
+        let [kept] = &cleaned.kept[..] else {
+            panic!("{option}: {:?}", cleaned.kept);
+        };
+        assert_eq!(fixture.in_commit(kept, "nook.toml"), "changed");
+    }
+}
+
 #[test]
 fn a_copy_of_nook_is_kept_only_if_it_changed_during_the_teardown() {
     let mut fixture = Fixture::new();

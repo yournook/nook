@@ -92,6 +92,35 @@ impl TaskGit {
     }
 
     pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
+    /// Writes the index of the worktree itself to `copy`, without the bits that make Git pass over a
+    /// file, apart from those of [`mark_left_out`](Self::mark_left_out).
+    pub(super) fn copy_unmarked(&self, copy: &Path) -> Result<(), Error> {
+        // Git reads the patterns too, and would wait if they are a FIFO.
+        self.has_patterns()?;
+        // Left by a crash, and there may be no index now.
+        remove(copy)?;
+        self.copy_own(copy)?;
+        let entries = self.git_in(&self.worktree, copy, ["ls-files", "-v", "-z"]);
+        let entries = entries.bytes()?;
+        let entries = entries.split(|&byte| byte == 0);
+        // A letter and a space are before each path.
+        let files: Vec<_> = entries.filter_map(|it| it.split_at_checked(2)).collect();
+        for (option, is_marked) in [
+            (
+                "--no-assume-unchanged",
+                u8::is_ascii_lowercase as fn(&u8) -> bool,
+            ),
+            ("--no-skip-worktree", |kind| {
+                kind.eq_ignore_ascii_case(&b'S')
+            }),
+        ] {
+            let marked = files.iter().filter(|(kind, _)| is_marked(&kind[0]));
+            let marked: Vec<_> = marked.map(|&(_, path)| path).collect();
+            self.set_bits(copy, option, &marked)?;
+        }
+        self.mark_left_out(copy).map(drop)
+    }
+
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
         let modified = fs::metadata(&own).and_then(|found| found.modified());

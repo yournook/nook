@@ -25,6 +25,7 @@ use crate::records::config::load_project;
 use crate::records::pull_request::{is_left_to_nook, lacks_commit};
 use crate::records::task::TaskId;
 use crate::repository::project::{ProjectName, Registry};
+use crate::run::recovery::ensure_over;
 use crate::system::error::describe;
 
 const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
@@ -203,7 +204,14 @@ impl Scheduler {
         id: TaskId,
         commit: String,
     ) -> Result<(), Error> {
-        match self.bring_up_to_date(project, id, AFTER_MERGE, |_, _, again| Ok(again)) {
+        // As before a retry that nobody asked for. Only an earlier daemon can have left something,
+        // so nothing comes between this and the run.
+        let store = self.open_store(project)?;
+        let left = ensure_over(&store.task(id)?, store.history(id)?.process_group);
+        let updated = left.and_then(|()| {
+            self.bring_up_to_date(project, id, AFTER_MERGE, |_, _, again| Ok(again))
+        });
+        match updated {
             Err(Error::HeldBack { hold }) => {
                 self.note_refused_update(project, hold);
                 Ok(())

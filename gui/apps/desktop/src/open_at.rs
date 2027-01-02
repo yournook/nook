@@ -10,6 +10,7 @@ use nook_app_model::nook_protocol::project::group::GroupId;
 use nook_app_model::{Scope, TaskKey};
 use serde::{Deserialize, Serialize};
 
+use crate::mac;
 use crate::shell::Shell;
 
 const OPTION: &str = "--open-at";
@@ -37,12 +38,12 @@ impl OpenAt {
     #[must_use]
     pub fn now(cx: &mut App) -> Self {
         let window = cx.windows().first().copied();
-        let is_visible = window.and_then(|window| {
-            let window = window.update(cx, |_, window, _| window.is_visible());
-            window.ok()
+        let is_away = window.is_none_or(|window| {
+            let is_away = window.update(cx, |_, window, _| mac::is_away(window));
+            is_away.unwrap_or(true)
         });
         let at = Self {
-            is_hidden: !is_visible.unwrap_or(false),
+            is_hidden: is_away,
             is_behind: cx.active_window().is_none(),
             ..Self::default()
         };

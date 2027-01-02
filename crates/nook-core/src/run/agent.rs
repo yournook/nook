@@ -830,11 +830,18 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     })
 }
 
+/// The exit code of a program that ends itself because of the signal 1. Those of the other signals
+/// follow.
+const FIRST_OF_SIGNALS: i32 = 129;
+
 /// Whether nothing cut the agent off, so that it could tell everything about itself.
 fn ended_by_itself(ended: &Result<Ended, Error>) -> bool {
     { ended.as_ref() }.is_ok_and(|ended| match &ended.end {
         // Without a code, a signal ended it.
-        Ok(End::Exited(status)) => status.code().is_some() && !ended.daemon_stopping,
+        Ok(End::Exited(status)) => {
+            let of_itself = { status.code() }.is_some_and(|code| code < FIRST_OF_SIGNALS);
+            of_itself && !ended.daemon_stopping
+        }
         _ => false,
     })
 }

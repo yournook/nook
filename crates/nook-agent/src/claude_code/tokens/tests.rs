@@ -21,7 +21,14 @@ fn user(minute: u32) -> String {
 /// thought.
 fn answer(minute: u32, id: &str, model: &str, input: u64) -> String {
     format!(
-        r#"{{"message":{{"id":"{id}","role":"assistant","model":"{model}","content":[],"usage":{{"input_tokens":{input},"cache_creation_input_tokens":20,"cache_read_input_tokens":10,"output_tokens":30,"output_tokens_details":{{"thinking_tokens":4}}}}}},"type":"assistant","timestamp":"2027-01-02T08:{minute:02}:01.000Z"}}"#
+        r#"{{"message":{{"id":"{id}","role":"assistant","model":"{model}","content":[],"stop_reason":"end_turn","usage":{{"input_tokens":{input},"cache_creation_input_tokens":20,"cache_read_input_tokens":10,"output_tokens":30,"output_tokens_details":{{"thinking_tokens":4}}}}}},"requestRef":"of-{id}","type":"assistant","timestamp":"2027-01-02T08:{minute:02}:01.000Z"}}"#
+    ) + "\n"
+}
+
+/// An attempt to get the answer `id`.
+fn request(minute: u32, id: &str) -> String {
+    format!(
+        r#"{{"type":"api-request","id":"of-{id}","timestamp":"2027-01-02T08:{minute:02}:00.500Z"}}"#
     ) + "\n"
 }
 
@@ -184,11 +191,40 @@ fn without_a_transcript_all_is_unknown() {
     assert_eq!(read(&dir, &[ONE], true), Tokens::UNKNOWN);
 }
 
+/// Its tokens are in no sum, also if Claude Code ends by itself, such as after a SIGTERM.
+#[test]
+fn a_request_without_an_answer_makes_the_numbers_a_lower_bound() {
+    let one = || request(11, "msg_1") + &answer(11, "msg_1", "m", 100);
+    let all = |lines: String| read_lines(&[user(11), lines, sums(1, 100, 0.5)], true);
+    assert_eq!(shown(&all(one())), "160 100 10 20 30 4");
+    let of_earlier_run = request(1, "msg_0") + &one();
+    assert_eq!(shown(&all(of_earlier_run)), "160 100 10 20 30 4");
+    let open = request(12, "msg_2");
+    for lines in [one() + &open, open + &one()] {
+        let tokens = all(lines);
+        assert_eq!(shown(&tokens), "160+ 100+ 10+ 20+ 30+ 4+");
+        assert_eq!(tokens.cost_micro_usd, Amount::at_least(500_000));
+    }
+    let nothing = [user(11), request(11, "msg_1"), sums(0, 0, 0.0)];
+    assert_eq!(read_lines(&nothing, true), Tokens::UNKNOWN);
+}
+
+/// Claude Code knows only what it was told at the beginning of such an answer.
+#[test]
+fn an_answer_that_was_cut_off_makes_the_numbers_a_lower_bound() {
+    let whole = answer(11, "msg_1", "m", 100);
+    let cut = whole.replace("\"end_turn\"", "null");
+    let all = |lines: String| shown(&read_lines(&[user(11), lines, sums(1, 100, 0.5)], true));
+    assert_eq!(all(cut.clone()), "160+ 100+ 10+ 20+ 30+ 4+");
+    assert_eq!(all(cut + &whole), "160 100 10 20 30 4");
+}
+
 #[test]
 fn a_line_that_nobody_can_read_makes_the_numbers_a_lower_bound() {
     let one = answer(11, "msg_1", "m", 100);
     for line in [
         "{\"type\":\"assi\n".to_owned(),
+        request(12, "msg_1").replace("\"id\"", "\"name\""),
         one.replace("\"input_tokens\"", "\"input\""),
         sums(1, 100, 0.5).replace("modelUsage", "models"),
     ] {

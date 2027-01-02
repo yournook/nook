@@ -1,6 +1,6 @@
 //! See section 1.14 of `docs/agent-behavior.md`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -26,13 +26,25 @@ struct Line {
 
 #[derive(Debug, Deserialize)]
 struct Assistant {
+    /// That of the [`Request`].
+    #[serde(rename = "requestRef")]
+    request: Option<String>,
     message: Message,
+}
+
+/// Each attempt has one, but not what Claude Code asks for beside the conversation, such as a
+/// summary.
+#[derive(Debug, Deserialize)]
+struct Request {
+    id: String,
 }
 
 #[derive(Debug, Deserialize)]
 struct Message {
     id: String,
     model: String,
+    /// Not there if the answer was cut off. Its usage is then that of its beginning.
+    stop_reason: Option<String>,
     usage: Usage,
 }
 
@@ -112,6 +124,8 @@ struct Read {
     reading: Reading,
     /// By the ID of the answer, because each of its blocks has a line.
     answers: HashMap<String, Used>,
+    /// Those without a whole answer. What they used is in no sum, or only a part of it.
+    open: HashSet<String>,
     /// What the sums of Claude Code say about the run.
     sums: Option<Sums>,
 }
@@ -128,6 +142,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut read = Read {
         reading: Reading::within(run.limit),
         answers: HashMap::new(),
+        open: HashSet::new(),
         sums: None,
     };
     for transcript in run.conversations.iter().filter_map(|it| it.transcript) {
@@ -136,7 +151,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
             read.answers_in(&subagent, run.since, |_| {})?;
         }
     }
-    let has_all = read.reading.has_all();
+    let has_all = read.reading.has_all() && read.open.is_empty();
     let answers = read.answers.into_values().sum::<Used>();
     // One transcript can have been copied into another one, with its sums.
     let sums = read.sums.filter(|_| run.conversations.len() == 1);
@@ -186,7 +201,10 @@ impl Read {
         mut see: impl FnMut(Seen),
     ) -> io::Result<()> {
         let Self {
-            reading, answers, ..
+            reading,
+            answers,
+            open,
+            ..
         } = self;
         reading.each_line(path, |line| {
             let Ok(Line { kind, timestamp }) = serde_json::from_slice(line) else {
@@ -198,9 +216,23 @@ impl Read {
             }
             match kind.as_str() {
                 "cost-state" => see(Seen::Sums(serde_json::from_slice(line).ok())),
+                "api-request" if is_of_run => match serde_json::from_slice(line) {
+                    Ok(Request { id }) => {
+                        open.insert(id);
+                    }
+                    Err(_) => reading.lack(),
+                },
                 "assistant" if is_of_run => match serde_json::from_slice(line) {
-                    Ok(Assistant { message }) if message.model == NO_MODEL => {}
-                    Ok(Assistant { message }) => {
+                    Ok(Assistant { message, .. }) if message.model == NO_MODEL => {}
+                    Ok(Assistant { request, message }) => {
+                        if message.stop_reason.is_none() {
+                            open.insert(message.id.clone());
+                        } else {
+                            open.remove(&message.id);
+                            request.inspect(|request| {
+                                open.remove(request);
+                            });
+                        }
                         answers.insert(message.id, message.usage.into());
                         see(Seen::Answer);
                     }

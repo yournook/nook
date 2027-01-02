@@ -18,8 +18,8 @@ use tokio::sync::Notify;
 use tokio::time::timeout;
 
 use super::{
-    AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
-    record_account, take_account,
+    AgentRun, Cause, LOOK, Left, Ran, Ready, converse, ended_by_itself, failure, get_ready, guard,
+    leave, record_account, take_account,
 };
 use crate::Error;
 use crate::records::activity::Watch;
@@ -1321,6 +1321,34 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         ..ended(exits())
     };
     assert!(waits(stopping, Some(sample_limit())));
+}
+
+/// Otherwise its tokens count as exact.
+#[test]
+fn an_agent_that_a_signal_or_nook_ended_did_not_end_by_itself() {
+    let is = |end, daemon_stopping| {
+        ended_by_itself(&Ok(Ended {
+            end: Ok(end),
+            duration: Duration::ZERO,
+            daemon_stopping,
+            stopped: Ok(()),
+        }))
+    };
+    let exits = |code| End::Exited(ExitStatus::from_raw(code << 8));
+    for (code, expected) in [
+        (0, true),
+        (1, true),
+        (128, true),
+        (129, false),
+        (143, false),
+    ] {
+        assert_eq!(is(exits(code), false), expected, "{code}");
+        assert!(!is(exits(code), true), "{code}");
+    }
+    assert!(!is(End::Exited(ExitStatus::from_raw(15)), false));
+    assert!(!is(End::TimedOut, false));
+    assert!(!is(End::Interrupted, false));
+    assert!(!ended_by_itself(&Err(Error::other("no program"))));
 }
 
 #[tokio::test]

@@ -49,9 +49,9 @@ On Linux x86-64, in a container as root. What needs a normal user ran as another
 - `nook-core`, other tests, as `tester`: 276 passed, 2 failed, only because Git refuses a repository of another user. As root, both pass.
 - `nook-cli`, all tests, as `tester`: 709 passed, 56 failed, 8 ignored. Each of the 56 passed afterwards: two after I corrected the golden files of `nook status --json`, which lacked the new field `unfinished`, and the others unchanged, once `ssh` was installed and the tests ran as the owner of the built program (root, and three of `update` as `tester`, because they need a directory that cannot be written to or a umask of 022).
 - End-to-end (`e2e_script -- --include-ignored`), as root with `ssh`: 5 passed.
-- `nook-tui`: 1447 passed, before the commit about the looks, which does not touch that crate. `nook-protocol`: 275 passed. `nook-words`: all passed. `nook-client`: 210 passed, and `what_cannot_be_read_or_written_stays_and_the_error_says_why` fails as root only.
-- `gui/` without `nook-app`: format and clippy are clean.
-- `gui/` tests and the mutants of the changed lines: not run to their end yet.
+- `nook-tui`: 1447 passed. `nook-protocol`: 275 passed. `nook-words`: all passed. `nook-client`, as `tester`: 211 passed.
+- `gui/` without `nook-app`: format and clippy are clean, and all tests passed. Two of `nook-app-link` (`tests::store`) fail as root, because root can write everywhere, and pass as `tester`.
+- The mutants of the changed lines: not run to their end yet.
 
 ## What is missing
 

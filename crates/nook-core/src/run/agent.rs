@@ -219,7 +219,7 @@ pub async fn run(
                 }
             };
             if let Some(asking) = &asking {
-                asking.ends_in(timeout);
+                asking.ends_in(timeout, solves);
             }
             // In a box, because each of those around it would hold a copy.
             let working = Box::pin(step::run(supervisor, store, id, command, timeout, is_over));

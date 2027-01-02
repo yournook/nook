@@ -246,6 +246,8 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
+            | Event::EndAnnounced(_)
+            | Event::DoneSaid(_)
             | Event::ConversationLeft(_)
             | Event::PromptAdded(_) => {}
         }

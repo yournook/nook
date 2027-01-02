@@ -178,6 +178,8 @@ async function run() {
     await give("fake", { status: "error", error: new Error("it failed") });
     for (const text of await give("fake", completed())) note("told", text);
   }
+  const says = join(dir, "says");
+  if (existsSync(says)) console.log(readFileSync(says, "utf8"));
   // The file gets its name once it is whole, because a test may read it at any moment.
   const file = join(dir, "results.json");
   writeFileSync(`${file}.${process.pid}`, JSON.stringify(results));

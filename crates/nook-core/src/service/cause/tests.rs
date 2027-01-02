@@ -810,6 +810,10 @@ fn the_first_action_goes_on_and_the_decisions_right_after_it() {
         (review, "approve, reject"),
         (slow, "more_time, approve, reject"),
         (in_review([SignalKind::NoteLeft]), "approve"),
+        (
+            in_review([SignalKind::WorkUnfinished]),
+            "resume, approve, reject",
+        ),
         (refused, "approve, reject"),
     ] {
         let mut told = shown.told().unwrap();

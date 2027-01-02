@@ -23,20 +23,35 @@ fn an_agent_has_a_sixth_of_its_limit_to_end_but_neither_too_little_nor_too_much(
         (86_400, 900),
     ] {
         let from = secs(limit - before);
-        let mut ending = Ending::new(now, secs(limit));
-        let too_early = ending.tell(now + from.saturating_sub(Duration::from_millis(1)), true);
+        let ending = Ending::new(now, secs(limit));
+        let too_early = ending.tells(now + from.saturating_sub(Duration::from_millis(1)), true);
         assert_eq!(too_early, None, "{limit}");
-        assert!(ending.tell(now + from, true).is_some(), "{limit}");
+        assert!(ending.tells(now + from, true).is_some(), "{limit}");
     }
 }
 
 #[test]
-fn an_agent_hears_it_once() {
+fn an_agent_hears_it_until_it_is_told() {
     let now = Instant::now();
     let mut ending = Ending::new(now, secs(3600));
-    assert!(ending.tell(now + secs(3300), true).is_some());
+    for _ in 0..2 {
+        assert!(ending.tells(now + secs(3300), true).is_some());
+    }
+    ending.is_told = true;
     for later in [3300, 3599, 3600, 4000] {
-        assert_eq!(ending.tell(now + secs(later), true), None);
+        assert_eq!(ending.tells(now + secs(later), true), None);
+    }
+}
+
+#[test]
+fn an_agent_hears_how_it_says_what_is_missing_and_that_everything_is_done() {
+    let told = text(&"2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap(), None);
+    for form in [
+        "a line with <nook-note>",
+        "a line with </nook-note>",
+        "a line that has only <nook-done/>",
+    ] {
+        assert!(told.contains(form), "{form}: {told}");
     }
 }
 
@@ -62,8 +77,8 @@ fn an_agent_hears_when_its_run_ends_and_how_soon_only_if_it_reads_that_at_once()
 fn the_time_that_an_agent_hears_is_that_of_the_end_of_its_limit() {
     for at_once in [true, false] {
         let (now, before) = (Instant::now(), Zoned::now());
-        let mut ending = Ending::new(now, secs(3600));
-        let told = ending.tell(now + secs(3300), at_once).unwrap();
+        let ending = Ending::new(now, secs(3600));
+        let told = ending.tells(now + secs(3300), at_once).unwrap();
         let after = Zoned::now();
         // It can be told in any second from before to after.
         let seconds = (0..).map(secs).map(|later| &before + later);

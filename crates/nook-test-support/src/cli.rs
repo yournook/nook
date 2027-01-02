@@ -111,7 +111,7 @@ impl FakeCli {
         self.noted("told")
     }
 
-    /// As JSON if the agent is to print that. Only [`Cli::Codex`] can do so.
+    /// The last message of every later run. [`Cli::Codex`] prints it as JSON if it is asked to.
     pub fn will_say(&self, said: &str) {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }

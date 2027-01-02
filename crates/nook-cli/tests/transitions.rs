@@ -36,7 +36,7 @@ use serde_json::Value;
 type Row = (Option<TaskState>, Trigger, &'static str, &'static str);
 
 #[rustfmt::skip]
-const CAUSED_BY: [Row; 81] = [
+const CAUSED_BY: [Row; 82] = [
     (None, Trigger::Run, "a slot was free", "a_task_passes"),
     (None, Trigger::RunAtLimit, "waiting for one of 1 slots", "queued_tasks_start_or_are_cancelled"),
     (None, Trigger::RunWaiting, "a task that it needs is not done", "tasks_wait_for_others"),
@@ -116,6 +116,7 @@ const CAUSED_BY: [Row; 81] = [
     (Some(Dropped), Trigger::ResumeAtLimit, "the user resumed the task, which waits for one of 1 slots", "every_stopped_task_is_resumed"),
     (Some(Preparing), Trigger::ConversationGone, "the record of its last conversation is gone", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
     (Some(Running), Trigger::ConversationGone, "Claude Code does not know its last conversation anymore", "a_conversation_is_gone_when_its_agent_is_to_go_on"),
+    (Some(Verifying), Trigger::WorkUnfinished, "the agent of run 1 was told that its time was nearly over", "an_agent_that_ends_when_it_is_told_may_not_be_done"),
     (Some(Verifying), Trigger::ConflictToSolve, "the last changes of main conflict in code", "the_agent_is_asked_to_solve_a_conflict_before_the_gates"),
     (Some(Running), Trigger::SolvingFailed, "Claude Code does not know its last conversation anymore", "the_agent_is_asked_to_solve_a_conflict_before_the_gates"),
 ];
@@ -802,6 +803,37 @@ fn a_conversation_is_gone_when_its_agent_is_to_go_on() {
         assert!(reason.ends_with(asks), "{reason}");
     }
     fixture.assert_caused("a_conversation_is_gone_when_its_agent_is_to_go_on");
+}
+
+/// It goes on in its conversation, and the second run says that nothing is missing.
+#[test]
+fn an_agent_that_ends_when_it_is_told_may_not_be_done() {
+    let home = TempHome::new();
+    let claude = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
+    claude.will_call(&[bash("echo x >> added")]);
+    claude.will_work_until_told();
+    let config = format!(
+        "kind = \"claude-code\"\nargs = [\"{{prompt}}\"]\ntimeout = \"10s\"\n{PASSING}\
+         [retry]\nmax = 1\nwait = \"1s\"\non = [\"timeout\"]\n"
+    );
+    let fixture = Project::with_command(home, &claude.path(), &config);
+
+    fixture.nook(&["run", "The word is quince.", "--wait"], 5);
+    claude.will_say("Nothing was missing.\n<nook-done/>");
+
+    let passed = fixture.wait_for_state(1, Passed.as_str());
+    let runs = &passed["agent_runs"];
+    assert_eq!(runs[0]["session"], runs[1]["session"], "{runs}");
+    let retries = serde_json::json!({ "had": 1, "left": 0, "same_gate": null });
+    assert_eq!(passed["auto_retries"], retries);
+    let said = claude.remembered();
+    let [_, told] = &said[..] else {
+        panic!("it did not go on: {said:?}");
+    };
+    for part in ["ran out of time", "a line that has only <nook-done/>"] {
+        assert!(told.contains(part), "{part}: {told}");
+    }
+    fixture.assert_caused("an_agent_that_ends_when_it_is_told_may_not_be_done");
 }
 
 /// The agent of task 2 does not know its conversation anymore, so the gates run without the merge.

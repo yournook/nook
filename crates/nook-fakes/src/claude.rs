@@ -182,6 +182,9 @@ impl Claude {
             }
             results.push(json!([tool, refusal]));
         }
+        if Path::new(&self.file("says")).exists() {
+            say(format!("{}\n", read(self.file("says"))));
+        }
         write(self.file("results.json"), Value::from(results).to_string());
         if Path::new(&self.file("failure")).exists() {
             append(self.transcript(), read(self.file("transcript.jsonl")));

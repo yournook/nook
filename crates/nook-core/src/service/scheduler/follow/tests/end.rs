@@ -445,33 +445,40 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
 /// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[tokio::test]
 async fn a_pull_request_stays_open_if_the_task_runs_again_while_github_is_asked() {
-    let fixture = Fixture::pushed_here("echo mine > code").await;
-    let task = fixture.store().task(id(1)).unwrap();
-    let seen = Seen {
-        task: task.id,
-        run: Some(task.runs),
-    };
-    fixture.github.hold_next_answer("slow");
-    let reason = Some("Another way".to_owned());
-    let close = fixture
-        .scheduler
-        .close_pull_request(project(), seen, 1, reason);
-    let runs_again = async {
-        until("GitHub is asked", || fixture.github.held("slow").exists()).await;
-        let update = StateChanged::new(task.state, Trigger::Update, "test".to_owned());
-        fixture
-            .store()
-            .change_state(task.id, update.unwrap())
-            .unwrap();
-        fixture.github.hand_out("slow");
-    };
+    let reason = "Another way";
+    // The second answer is the one to the comment, which is written by then.
+    for (answers, comments) in [(&["first"][..], &[][..]), (&["first", "second"], &[reason])] {
+        let mut fixture = Fixture::pushed_here("echo mine > code").await;
+        let (github, task) = (&fixture.github, fixture.store().task(id(1)).unwrap());
+        let seen = Seen {
+            task: task.id,
+            run: Some(task.runs),
+        };
+        github.hold_next_answer(answers[0]);
+        let close =
+            { &fixture.scheduler }.close_pull_request(project(), seen, 1, Some(reason.to_owned()));
+        let runs_again = async {
+            for (at, answer) in answers.iter().enumerate() {
+                until("GitHub is asked", || github.held(answer).exists()).await;
+                if let Some(next) = answers.get(at + 1) {
+                    github.hold_next_answer(next);
+                } else {
+                    let update = StateChanged::new(task.state, Trigger::Update, "test".to_owned());
+                    let mut store = fixture.store();
+                    store.change_state(task.id, update.unwrap()).unwrap();
+                }
+                github.hand_out(answer);
+            }
+        };
 
-    let (result, ()) = tokio::join!(close, runs_again);
+        let (result, ()) = tokio::join!(close, runs_again);
 
-    let error = result.unwrap_err();
-    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
-    assert_eq!(fixture.github.comments(1), Vec::<String>::new());
-    assert_eq!(fixture.status().state, PullRequestState::Open);
+        let error = result.unwrap_err();
+        assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+        assert_eq!(github.comments(1), comments);
+        fixture.round().await;
+        assert_eq!(fixture.status().state, PullRequestState::Open);
+    }
 }
 
 /// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.

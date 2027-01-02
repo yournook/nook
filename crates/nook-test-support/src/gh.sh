@@ -499,6 +499,7 @@ graphql)
     fi
     printf '%s\n' "$request" >> "$pull.written"
     printf '%s' "$request"
+    hold_answer
     ;;
 'repos/yournook/app/issues/comments/'*)
     [ "$5 $6 $7 $8" = '--method PATCH --input -' ]

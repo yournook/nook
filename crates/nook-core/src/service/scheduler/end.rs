@@ -134,6 +134,8 @@ impl Scheduler {
                         github.comment(number, &reason)?;
                     }
                 }
+                // The comment takes a while too.
+                seen.ensure_still(&this.open_store(&project)?.task(id)?)?;
                 github.close(number)?;
                 tracing::info!(task = %id, number, "closed the pull request without a merge");
             }

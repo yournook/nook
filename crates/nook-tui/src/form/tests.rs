@@ -14,7 +14,7 @@ use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Link};
-use crate::asker::{Answer, Ask, Got, Then};
+use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
 use crate::keys::action_with;
@@ -617,6 +617,68 @@ fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
         app.answered(answers::ran_again(form, project, purpose));
         assert_eq!(confirm(&mut app).2, Some(4), "{action:?}");
     }
+}
+
+/// The task is at the run `runs`, and so are its results.
+fn at_run(runs: u32) -> Task {
+    Task {
+        runs,
+        ..task(1, TaskState::NeedsReview, "why", 1)
+    }
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn a_dialog_over_the_details_is_about_the_run_that_they_show() {
+    let results_of = |runs| {
+        let mut results = results(&at_run(runs));
+        results.details.runs = runs;
+        results
+    };
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.run_on_screen(id(1)), Some(3), "only the board has one");
+    render(&mut app, 120, 34);
+    give_results(&mut app, results_of(3));
+    render(&mut app, 120, 34);
+
+    // The results of this run are still being read.
+    put(&mut app, at_run(4));
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+
+    let sent = only_request(&mut app).2;
+    assert!(
+        matches!(sent, Request::DecideTask { run: Some(3), .. }),
+        "{sent:?}"
+    );
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "i");
+    let talks = app.asks.drain(..).find_map(|ask| match ask.want {
+        Want::Daemon(_, request) => match *request {
+            Request::StartConversation { run, .. } => Some(run),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(talks, Some(Some(3)), "a conversation is about it too");
+    render(&mut app, 120, 34);
+    give_results(&mut app, results_of(4));
+    assert_eq!(app.run_on_screen(id(1)), Some(4));
+    put(
+        &mut app,
+        Task {
+            id: id(2),
+            ..at_run(7)
+        },
+    );
+    assert_eq!(
+        app.run_on_screen(id(2)),
+        Some(7),
+        "the details show another"
+    );
 }
 
 #[test]

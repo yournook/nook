@@ -103,8 +103,8 @@ pub(crate) struct Form {
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
     pub(crate) closes: Option<u64>,
-    /// The last run of the task when the dialog was opened, or when the daemon refused
-    /// what it asks for.
+    /// The run that the user has seen: the one that the screen showed when the dialog was opened,
+    /// or the one that the last refusal named.
     pub(crate) run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
@@ -403,7 +403,7 @@ impl App {
         form.group.has_projects = self.spaces.shown_group().is_some();
         self.ask_for_agents(&form);
         self.ask_for_plan(&mut form);
-        form.run = self.last_run(&form);
+        form.run = form.task().and_then(|task| self.run_on_screen(task));
         self.form = Some(form);
         if let Purpose::Act(Action::Recheck, task) = purpose {
             // Files that are not committed are in the way of it.
@@ -422,9 +422,12 @@ impl App {
         }
     }
 
-    fn last_run(&self, form: &Form) -> Option<u32> {
-        let space = self.spaces.by_project(&form.project)?;
-        Some(space.live.task(form.task()?)?.runs)
+    /// The details can still show an earlier run than the board knows of.
+    pub(crate) fn run_on_screen(&self, task: TaskId) -> Option<u32> {
+        let details = { self.details.as_ref() }.filter(|details| details.task == task);
+        let results = details.and_then(|details| details.reading.results.as_ref());
+        let of_board = || Some(self.spaces.shown().live.task(task)?.runs);
+        { results.map(|results| results.details.runs) }.or_else(of_board)
     }
 
     pub(crate) fn last_agent(&self, form: &Form) -> Option<String> {

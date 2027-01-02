@@ -431,11 +431,11 @@ impl App {
             self.bottom = Bottom::Wrong(why);
             return;
         }
+        let run = self.run_on_screen(id);
         let space = self.spaces.shown_mut();
         if !space.starting.insert(id) {
             return;
         }
-        let run = space.live.task(id).map(|overview| overview.runs);
         let project = space.project.clone();
         self.bottom = Bottom::Message(say!("Starting a conversation about task {id}.", id));
         let then = Then::Started {

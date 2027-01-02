@@ -1,0 +1,94 @@
+ app  ? ヘルプ                                                                                   確認待ち6件  実行中4/4
+                     │╭─ 設定 ─────────────────────────────────────────────────────────────── ✕ ─╮
+  プロジェクト       ││ この設定は、アプリとターミナルの両方に適用されます。                     │                   2
+                     ││ ! ~/.nook/ui.tomlの3行目: notify.volume: 知らない名前です。使えるもの:   │────────────────────
+▌ 1 app              ││ desktop, sound。ほかの1件は`nook ui`で見られます。                       │──────────── 5時間 ─╮
+▌   ?6  ▸4  ·1  ✓2   ││                                                                          │ new logger in the… │
+                     ││  一般   通知   コピー   キー                                             │ 検査に合格しました │
+                     ││                                                                          │検査 -あなた ·PR ───╯
+                     ││  / 検索                                                                  │
+                     ││                                                                          │────────────── 1日 ─╮
+                     ││ ボードとすべてのウィンドウ                                               │the unused feature… │
+                     ││ キーの一覧                                space                          │ 検査に合格しました │
+                     ││ ヘルプ                                    ?                              │検査 -あなた ·PR ───╯
+                     ││ nookの終了(2回押す)                       q                              │
+                     ││ 選んだものを開く、または続ける            enter                          │
+                     ││ 1つ戻る                                   q                              │
+                     ││ 1つ下へ                                   j, down                        │
+                     ││ 1つ上へ                                   k, up                          │
+                     ││ 左へ、またはプロジェクトから戻る          h, left                        │
+                     ││ 右へ                                      l, right                       │
+                     ││ 最初へ、または先頭へ                      g, home                        │
+                     ││ 最後へ、または末尾へ                      G, end                         │
+                     ││ 3タスク分または半画面下へ                 ctrl+d                         │
+                     ││ 3タスク分または半画面上へ                 ctrl+u                         │
+                     ││ あなたを待っている次のタスク              tab                            │
+                     ││ その前のタスク                            shift+tab                      │
+                     ││ プロジェクトの一覧へ、または戻る          ctrl+p                         │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││                                                                          │
+                     ││  enter 設定   + 追加   o ここだけ   esc 閉じる              tab 次の項目 │
+                     │╰──────────────────────────────────────────────────────── ↑ 0  ↓ あと57行 ─╯
+  + プロジェクト追加 │
+  space その他   enter 開く   i 会話…   n 新規
+--- looks
+qrrrqtxttstststqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqvlslslslsllsvqeseseseeeq
+.....................maaqbsbsqaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaatutaa......................
+..nsnsnsnsnsns.......maqesesesesesesesesesesesesesesesesesesesesesesesesesesqqqqqqqqqqqqqqqqqqqqqa...................h..
+.....................maqwqwwwwwwwwwwwwwwwwswwswswqwwwwwwwwwwwwwwqwswswswswswswswswswswswswswswqqqagggggggggggggggggggg..
+ftftuuuttttttttttttttmaqwwwwwwwwqwwwwwwswswswswwswswwwwwqwwwwswswswswswswsqqqqqqqqqqqqqqqqqqqqqqqammmmmmmmmmmm.ddsds.mm.
+fttvllvtccttffttiitttmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa....................m.
+.....................maqttststqttststqttstststqojsjsoqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa.dsdsdsdsdsdsdsdsds.m.
+.....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqagsgs.ddsdsds.ddd.mmmm.
+.....................maqtxttststqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqammmmmmmmmmmmmm.dds.mm.
+.....................maqbsbsbsbsbsbsbsbsbsbsbsbsbsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa....................m.
+.....................matusususususttttttttttttttttttttttttttttttttuuuuutttttttttttttttttttttttttta.dsdsdsdsdsdsdsdsds.m.
+.....................maqqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqagsgs.ddsdsds.ddd.mmmm.
+.....................maqqqqqqsqsqsqqqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqsqsqsqsqsqsqsqsqsqsqsqsqsqsqsqsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqpkkkkkpkskspqtxttststqtxttststststqtxxxttstststqqqqqqqqqqqqqeeeqesesesesqa......................
+.....................maaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaqeqeqqeqeseseeesqaa......................
+..d.dsdsdsdsdsdsdsds.m..................................................................................................
+qtxxxxxttstststqtxxxxxttststqtxttststtqtxttststqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
+
+a blue on panel
+b blue on panel bold
+c blue on surface
+d dim
+e dim on panel
+f dim on surface
+g green
+h green bold
+i green on surface
+j ink on blue bold
+k ink on green bold
+l ink on yellow bold
+m line
+n mauve bold
+o on blue
+p on green
+q on panel
+r on panel bold
+s on reset
+t on surface
+u on surface bold
+v on yellow
+w red on panel bold
+x yellow on surface bold

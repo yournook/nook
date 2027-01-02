@@ -16,7 +16,7 @@ use crate::fixtures::*;
 use crate::machine::Machine;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::Look;
+use nook_client::ui_settings::Look;
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 

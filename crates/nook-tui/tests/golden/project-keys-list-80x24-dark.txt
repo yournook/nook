@@ -6,10 +6,10 @@
 ╭─ What you can do here ───────────────────────────────────────────────────╮ 2h
 │ Projects                            Go                                   │25m
 │  enter     Go to the board           u         Usage of your plan        │ 1h
-│  esc       Back to the project fro…  V         Update nook               │
-│  i         Talk to its lead          ?         What it all means         │ 0s
-│  n         Add a project             q q       Leave nook                │21m
-│  e         Its name and its group                                        │ 8m
+│  esc       Back to the project fro…  ,         Settings                  │
+│  i         Talk to its lead          V         Update nook               │ 0s
+│  n         Add a project             ?         What it all means         │21m
+│  e         Its name and its group    q q       Leave nook                │ 8m
 │  s         Stop it                                                       │ 1m
 │  D         Remove it from nook                                           │
 │  z         Fold the group                                                │ 1m
@@ -33,8 +33,8 @@ mhddddddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhddhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
 mhjooooojjjjjkkjkkjkkkjkkkkkjjjjjjjjjhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.

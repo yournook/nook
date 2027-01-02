@@ -15,7 +15,7 @@ use crate::select::Place;
 use crate::session::{Command, Update, What};
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{KeyAction, Look};
+use nook_client::ui_settings::{KeyAction, Look};
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,

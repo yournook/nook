@@ -46,6 +46,11 @@ impl Sequence {
         self.first == other.first && (self.then.is_none() || self.then == other.then)
     }
 
+    /// Which no terminal sends.
+    pub(in crate::ui_settings) fn has_cmd(&self) -> bool {
+        self.first.cmd || self.then.is_some_and(|then| then.cmd)
+    }
+
     pub(super) fn is_kept_by_macos(&self) -> bool {
         is_kept_by_macos(self.first) || self.then.is_some_and(is_kept_by_macos)
     }

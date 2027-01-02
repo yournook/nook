@@ -1,6 +1,6 @@
 [package]
 name = "nook-client"
-description = "The client side of the nook daemon protocol, shared by the CLI and the TUI."
+description = "The client side of the nook daemon protocol, shared by the CLI, the TUI, and the app."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,6 +16,7 @@ jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo"] }
 rustix.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 toml.workspace = true
 unicode-width.workspace = true
 

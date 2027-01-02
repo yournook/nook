@@ -23,7 +23,7 @@ use crate::machine::{Machine, MachineGroup, MachineId, ProjectKey};
 use crate::project_group::Entry;
 use crate::space::{Space, Spaces};
 use crate::text::{fit, fold, sentence};
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How};
 

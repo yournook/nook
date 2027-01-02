@@ -14,6 +14,7 @@ pub mod ssh;
 mod task_text;
 mod tell;
 pub mod text;
+pub mod ui_settings;
 pub mod update;
 
 use std::io::{self, BufRead, BufReader, Read, Write};

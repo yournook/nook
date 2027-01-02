@@ -34,6 +34,7 @@ use crate::reader::Reading;
 use crate::second_key::FirstKey;
 use crate::select::{Press, Selection};
 use crate::session::Command;
+use crate::settings_window::SettingsWindow;
 use crate::sign_in::SignIn;
 use crate::space::Spaces;
 use crate::talk::Talk;
@@ -42,7 +43,7 @@ use crate::text::fold;
 use crate::theme::Theme;
 use crate::then::with_needed;
 use crate::ui::Hits;
-use crate::ui_settings::{InUse, Said, Setting};
+use nook_client::ui_settings::{InUse, Interface, Said, Setting};
 
 use ratatui::layout::Position;
 
@@ -159,6 +160,7 @@ pub(crate) struct App {
     pub(crate) to_sign_in: Vec<Command>,
     pub(crate) agree: Option<Box<AgreeDialog>>,
     pub(crate) new_version: Box<NewVersion>,
+    pub(crate) settings_window: Box<SettingsWindow>,
     pub(crate) zone: TimeZone,
     pub(crate) asks: Vec<Ask>,
     last_number: u64,
@@ -221,6 +223,7 @@ impl App {
             to_sign_in: Vec::new(),
             agree: None,
             new_version: Box::new(NewVersion::new(None)),
+            settings_window: Box::default(),
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
@@ -238,7 +241,7 @@ impl App {
             clock: SystemTime::now(),
             has_motion: true,
             speaks: |_| {},
-            settings: Box::default(),
+            settings: Box::new(InUse::new(Interface::Terminal)),
             turns_in: None,
             notifier: Notifier::default(),
             selection: None,
@@ -265,6 +268,7 @@ impl App {
             || self.shows_usage.is_some()
             || self.agree.is_some()
             || self.new_version.dialog.is_open()
+            || self.settings_window.open.is_some()
     }
 
     pub(crate) fn look(&self) -> Look {

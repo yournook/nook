@@ -13,7 +13,8 @@ use nook_words::say;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::{no_table, unknown};
+use super::{For, Interface, no_table, unknown};
+pub(super) use in_use::says_fixed;
 pub use in_use::{KeyName, Keys, Window};
 pub use sequence::Sequence;
 
@@ -81,11 +82,10 @@ struct Row {
     verb: &'static str,
     keys: &'static [&'static str],
     on: &'static [Screen],
-    label: &'static str,
 }
 
 macro_rules! actions {
-    ($($name:ident $verb:literal $keys:expr, $on:expr, $label:literal;)*) => {
+    ($($name:ident $verb:literal $keys:expr, $on:expr, $label:expr;)*) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq)]
         pub enum KeyAction {
             $($name),*
@@ -93,6 +93,14 @@ macro_rules! actions {
 
         impl KeyAction {
             pub const ALL: &[Self] = &[$(Self::$name),*];
+
+            /// In the language of now.
+            #[must_use]
+            pub fn label(self) -> &'static str {
+                match self {
+                    $(Self::$name => $label),*
+                }
+            }
         }
 
         /// In the order of [`KeyAction::ALL`].
@@ -100,75 +108,75 @@ macro_rules! actions {
             verb: $verb,
             keys: &$keys,
             on: $on,
-            label: $label,
         }),*];
     };
 }
 
 actions! {
-    Menu "menu" ["space"], EVERYWHERE, "the list of keys";
-    Help "help" ["?"], EVERYWHERE, "the help";
-    Leave "leave" ["q"], LISTS, "leave nook, pressed twice";
-    Open "open" ["enter"], OPENS, "open what is chosen, or go on with it";
-    Back "back" ["q"], WINDOWS, "one step back";
-    Down "down" ["j", "down"], EVERYWHERE, "one down";
-    Up "up" ["k", "up"], EVERYWHERE, "one up";
-    Left "left" ["h", "left"], SIDES, "to the left, or back from the projects";
-    Right "right" ["l", "right"], SIDES, "to the right";
-    First "first" ["g", "home"], EVERYWHERE, "to the first, or to the start";
-    Last "last" ["G", "end"], EVERYWHERE, "to the last, or to the end";
-    HalfDown "half_down" ["ctrl+d"], LONG, "3 tasks or half of the height down";
-    HalfUp "half_up" ["ctrl+u"], LONG, "3 tasks or half of the height up";
-    NextNeeding "next_needing" ["tab"], &[Board, Details], "the next task that needs you";
-    PreviousNeeding "previous_needing" ["shift+tab"], &[Board, Details], "the one before";
-    Projects "projects" ["ctrl+p"], LISTS, "go to the list of projects, or back";
-    NextProject "next_project" ["ctrl+j", "ctrl+down"], LISTS, "the next project";
-    PreviousProject "previous_project" ["ctrl+k", "ctrl+up"], LISTS, "the previous project";
-    SwitchList "switch_list" ["b"], LISTS, "hide or show the list of projects";
-    Closed "closed" ["v"], &[Board, Screen::Closed], "the closed tasks";
-    Usage "usage" ["u"], LISTS, "the usage of your plan";
-    UpdateNook "update_nook" ["V"], LISTS, "update nook, or look for a new version";
-    WaitingIssues "waiting_issues" ["A"], &[Board], "the issues that wait for you";
-    ReadIssues "read_issues" ["S"], &[Board], "read the issues now";
-    Find "find" ["/", "ctrl+f"], SEARCH, "find";
+    Menu "menu" ["space"], EVERYWHERE, say!("the list of keys");
+    Help "help" ["?"], EVERYWHERE, say!("the help");
+    Leave "leave" ["q"], LISTS, say!("leave nook, pressed twice");
+    Open "open" ["enter"], OPENS, say!("open what is chosen, or go on with it");
+    Back "back" ["q"], WINDOWS, say!("one step back");
+    Down "down" ["j", "down"], EVERYWHERE, say!("one down");
+    Up "up" ["k", "up"], EVERYWHERE, say!("one up");
+    Left "left" ["h", "left"], SIDES, say!("to the left, or back from the projects");
+    Right "right" ["l", "right"], SIDES, say!("to the right");
+    First "first" ["g", "home"], EVERYWHERE, say!("to the first, or to the start");
+    Last "last" ["G", "end"], EVERYWHERE, say!("to the last, or to the end");
+    HalfDown "half_down" ["ctrl+d"], LONG, say!("3 tasks or half of the height down");
+    HalfUp "half_up" ["ctrl+u"], LONG, say!("3 tasks or half of the height up");
+    NextNeeding "next_needing" ["tab"], &[Board, Details], say!("the next task that needs you");
+    PreviousNeeding "previous_needing" ["shift+tab"], &[Board, Details], say!("the one before");
+    Projects "projects" ["ctrl+p"], LISTS, say!("go to the list of projects, or back");
+    NextProject "next_project" ["ctrl+j", "ctrl+down"], LISTS, say!("the next project");
+    PreviousProject "previous_project" ["ctrl+k", "ctrl+up"], LISTS, say!("the previous project");
+    SwitchList "switch_list" ["b"], LISTS, say!("hide or show the list of projects");
+    Closed "closed" ["v"], &[Board, Screen::Closed], say!("the closed tasks");
+    Usage "usage" ["u"], LISTS, say!("the usage of your plan");
+    UpdateNook "update_nook" ["V"], LISTS, say!("update nook, or look for a new version");
+    Settings "settings" [","], LISTS, say!("the settings and the keys");
+    WaitingIssues "waiting_issues" ["A"], &[Board], say!("the issues that wait for you");
+    ReadIssues "read_issues" ["S"], &[Board], say!("read the issues now");
+    Find "find" ["/", "ctrl+f"], SEARCH, say!("find");
     // Before `new`, which has the same key: this one counts only during a search.
-    NextMatch "next_match" ["n"], SEARCH, "the next match, during a search";
-    PreviousMatch "previous_match" ["N"], SEARCH, "the previous match, during a search";
-    New "new" ["n"], TASK, "a new task";
-    Command "command" [":"], TASK, "type a command";
-    Talk "talk" ["i"], EVERYWHERE, "talk to an agent or a lead";
+    NextMatch "next_match" ["n"], SEARCH, say!("the next match, during a search");
+    PreviousMatch "previous_match" ["N"], SEARCH, say!("the previous match, during a search");
+    New "new" ["n"], TASK, say!("a new task");
+    Command "command" [":"], TASK, say!("type a command");
+    Talk "talk" ["i"], EVERYWHERE, say!("talk to an agent or a lead");
     // After `talk`, which they need for their defaults.
-    TalkToTask "talk_to_task" ["i t"], &[Board], "talk to the agent of the task";
-    TalkToProject "talk_to_project" ["i p"], &[Board], "talk to the lead of the project";
-    TalkToGroup "talk_to_group" ["i g"], &[Board], "talk to the lead of the group";
-    Asked "asked" ["o"], TASK, "what the task was asked";
-    Page "page" ["O"], TASK, "open the pull request or the issue on GitHub";
-    IssueFromNote "issue_from_note" ["I"], TASK, "open an issue from the note";
-    Approve "approve" ["a"], RESULT, "approve";
-    Reject "reject" ["r"], RESULT, "reject";
-    Stop "stop" ["s"], TASK, "stop the run, or a planned resume";
-    Change "change" ["C"], RESULT, "change the priority and the earlier tasks";
-    Fix "fix" ["f"], RESULT, "let the agent fix it";
-    Resume "resume" ["t"], RESULT, "resume the conversation";
-    Retry "retry" ["T"], RESULT, "retry in a new conversation";
-    Prompt "prompt" ["E"], RESULT, "change what the task is asked";
-    Update "update" ["U"], RESULT, "bring in what the earlier tasks have now";
-    Recheck "recheck" ["c"], RESULT, "run the gates again";
-    PullRequest "pull_request" ["p"], RESULT, "open a pull request, or push to it";
-    Merge "merge" ["m"], RESULT, "merge the pull request";
+    TalkToTask "talk_to_task" ["i t"], &[Board], say!("talk to the agent of the task");
+    TalkToProject "talk_to_project" ["i p"], &[Board], say!("talk to the lead of the project");
+    TalkToGroup "talk_to_group" ["i g"], &[Board], say!("talk to the lead of the group");
+    Asked "asked" ["o"], TASK, say!("what the task was asked");
+    Page "page" ["O"], TASK, say!("open the pull request or the issue on GitHub");
+    IssueFromNote "issue_from_note" ["I"], TASK, say!("open an issue from the note");
+    Approve "approve" ["a"], RESULT, say!("approve");
+    Reject "reject" ["r"], RESULT, say!("reject");
+    Stop "stop" ["s"], TASK, say!("stop the run, or a planned resume");
+    Change "change" ["C"], RESULT, say!("change the priority and the earlier tasks");
+    Fix "fix" ["f"], RESULT, say!("let the agent fix it");
+    Resume "resume" ["t"], RESULT, say!("resume the conversation");
+    Retry "retry" ["T"], RESULT, say!("retry in a new conversation");
+    Prompt "prompt" ["E"], RESULT, say!("change what the task is asked");
+    Update "update" ["U"], RESULT, say!("bring in what the earlier tasks have now");
+    Recheck "recheck" ["c"], RESULT, say!("run the gates again");
+    PullRequest "pull_request" ["p"], RESULT, say!("open a pull request, or push to it");
+    Merge "merge" ["m"], RESULT, say!("merge the pull request");
     // Also while an agent talks about a task that has one already.
-    ClosePullRequest "close_pull_request" ["X"], TASK, "close the pull request";
-    Drop "drop" ["D"], TASK, "drop the task";
-    OtherOutput "other_output" ["e"], &[Details], "the other output of a log";
-    OtherPart "other_part" ["d"], PARTS, "the changes, or the terminal again";
-    Decided "decided" ["a"], &[Screen::Talk], "mark the task as decided, or not";
-    Finish "finish" ["f"], &[Screen::Talk], "end the conversation";
-    Clear "clear" ["c"], &[Lead], "clear the conversation";
-    AddProject "add_project" ["n"], &[Screen::Projects], "add a project";
-    EditProject "edit_project" ["e"], &[Screen::Projects], "change the name and the group";
-    StopProject "stop_project" ["s"], &[Screen::Projects], "stop the project, or start it again";
-    Fold "fold" ["z"], &[Screen::Projects], "fold or unfold the group";
-    RemoveProject "remove_project" ["D"], &[Screen::Projects], "remove the project or the group";
+    ClosePullRequest "close_pull_request" ["X"], TASK, say!("close the pull request");
+    Drop "drop" ["D"], TASK, say!("drop the task");
+    OtherOutput "other_output" ["e"], &[Details], say!("the other output of a log");
+    OtherPart "other_part" ["d"], PARTS, say!("the changes, or the terminal again");
+    Decided "decided" ["a"], &[Screen::Talk], say!("mark the task as decided, or not");
+    Finish "finish" ["f"], &[Screen::Talk], say!("end the conversation");
+    Clear "clear" ["c"], &[Lead], say!("clear the conversation");
+    AddProject "add_project" ["n"], &[Screen::Projects], say!("add a project");
+    EditProject "edit_project" ["e"], &[Screen::Projects], say!("change the name and the group");
+    StopProject "stop_project" ["s"], &[Screen::Projects], say!("stop the project, or start it again");
+    Fold "fold" ["z"], &[Screen::Projects], say!("fold or unfold the group");
+    RemoveProject "remove_project" ["D"], &[Screen::Projects], say!("remove the project or the group");
 }
 
 impl KeyAction {
@@ -184,11 +192,6 @@ impl KeyAction {
     #[must_use]
     pub fn verb(self) -> &'static str {
         self.row().verb
-    }
-
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        self.row().label
     }
 
     #[must_use]
@@ -229,6 +232,30 @@ pub enum Code {
     Named(&'static str),
 }
 
+/// With cmd, as in every app for the Mac. Nobody can change them.
+#[must_use]
+pub fn keys_of_the_app() -> [(&'static str, &'static str); 17] {
+    [
+        ("cmd+n", say!("a new task")),
+        ("cmd+f", say!("find")),
+        ("cmd+enter", say!("confirm")),
+        ("cmd+,", say!("the settings")),
+        ("cmd+w", say!("close the window")),
+        ("cmd+m", say!("minimize the window")),
+        ("ctrl+cmd+f", say!("full screen, or back")),
+        ("cmd+h", say!("hide nook")),
+        ("alt+cmd+h", say!("hide the other apps")),
+        ("cmd+q", say!("quit nook")),
+        ("cmd+z", say!("undo")),
+        ("cmd+Z", say!("redo")),
+        ("cmd+x", say!("cut")),
+        ("cmd+c", say!("copy")),
+        ("cmd+v", say!("paste")),
+        ("cmd+a", say!("select all")),
+        ("ctrl+cmd+space", say!("emoji and symbols")),
+    ]
+}
+
 /// Apart from `space` and `f1` to `f12`.
 const NAMES: [&str; 14] = [
     "enter",
@@ -258,7 +285,7 @@ pub struct Key {
     pub alt: bool,
     /// Never with a character, which is another one then.
     pub shift: bool,
-    /// Only in the GUI.
+    /// Only in the app.
     pub cmd: bool,
 }
 
@@ -282,9 +309,18 @@ impl fmt::Display for Key {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Reader {
+pub(super) enum Reader {
     Terminal,
-    Gui,
+    App,
+}
+
+impl Reader {
+    pub(super) fn of(of: For) -> Self {
+        match of {
+            For::Only(Interface::App) => Self::App,
+            For::Only(Interface::Terminal) | For::Both => Self::Terminal,
+        }
+    }
 }
 
 fn code(text: &str) -> Option<Code> {
@@ -324,7 +360,7 @@ fn parse(text: &str, reader: Reader) -> Result<Key, String> {
             "ctrl" => key.ctrl = true,
             "alt" => key.alt = true,
             "shift" => key.shift = true,
-            "cmd" if reader == Reader::Gui => key.cmd = true,
+            "cmd" if reader == Reader::App => key.cmd = true,
             "cmd" => return Err(say!("`{text}`: a terminal never sends cmd", text)),
             _ => return Err(unknown()),
         }
@@ -339,6 +375,17 @@ fn parse(text: &str, reader: Reader) -> Result<Key, String> {
         }
         key.code = Code::Char(char.to_ascii_uppercase());
         key.shift = false;
+    }
+    if reader == Reader::App {
+        let written = key.to_string();
+        let mut of_the_app = keys_of_the_app().into_iter();
+        if let Some((_, does)) = of_the_app.find(|(keys, _)| *keys == written) {
+            return Err(say!(
+                "the app keeps {written} for itself: {does}",
+                written,
+                does
+            ));
+        }
     }
     if reader == Reader::Terminal {
         sent_apart(key).map_err(|why| format!("`{text}`: {why}"))?;
@@ -378,7 +425,7 @@ fn is_kept_by_macos(key: Key) -> bool {
     key.ctrl && matches!(key.code, Code::Named("up" | "down" | "left" | "right"))
 }
 
-fn as_written(keys: &[Sequence]) -> String {
+pub(super) fn as_written(keys: &[Sequence]) -> String {
     let quoted = |keys: &Sequence| toml::Value::from(keys.to_string()).to_string();
     let all: Vec<_> = keys.iter().map(quoted).collect();
     match all.as_slice() {
@@ -393,16 +440,7 @@ struct Line {
     action: KeyAction,
     keys: Vec<Sequence>,
     at: usize,
-    of: Of,
-}
-
-/// The first one wins.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Of {
-    Tui,
-    Both,
-    /// Only the form of these is checked.
-    Gui,
+    of: For,
 }
 
 /// Each problem has its place in the file.
@@ -414,7 +452,7 @@ pub(super) struct Found {
 
 impl Found {
     /// `name` is the one in the file, such as `tui.keys`.
-    pub(super) fn add(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
+    pub(super) fn add(&mut self, of: For, name: &str, at: usize, value: &DeValue<'_>) {
         let Some(windows) = value.as_table() else {
             let found = value.type_str();
             let what = format!("{name}: {}", no_table(found));
@@ -437,7 +475,7 @@ impl Found {
         }
     }
 
-    fn add_actions(&mut self, of: Of, window: Window, name: &str, actions: &DeTable<'_>) {
+    fn add_actions(&mut self, of: For, window: Window, name: &str, actions: &DeTable<'_>) {
         for (verb, value) in actions {
             let (at, verb) = (verb.span().start, verb.get_ref());
             let action = match KeyAction::named(verb) {
@@ -464,7 +502,7 @@ impl Found {
 }
 
 /// Whatever other lines there are.
-fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), String> {
+pub(super) fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), String> {
     let two = keys.iter().find(|keys| keys.then.is_some());
     if let Some(two) = two
         && (window, action) == (Window::Board, KeyAction::Talk)
@@ -483,11 +521,8 @@ fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), 
     }
 }
 
-fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Sequence>, String> {
-    let reader = match of {
-        Of::Gui => Reader::Gui,
-        Of::Tui | Of::Both => Reader::Terminal,
-    };
+fn keys_in(value: &Spanned<DeValue<'_>>, of: For) -> Result<Vec<Sequence>, String> {
+    let reader = Reader::of(of);
     let one = |value: &DeValue<'_>| {
         let found = value.type_str();
         let expected = || say!("expected a key or a list of keys, found {found}", found);
@@ -498,12 +533,24 @@ fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Sequence>, String
         Some(all) => all.iter().map(|it| one(it.get_ref())).collect(),
         None => one(value).map(|key| vec![key]),
     }?;
+    of_use(&keys).map(|()| keys)
+}
+
+fn of_use(keys: &[Sequence]) -> Result<(), String> {
     if !keys.is_empty() && keys.iter().all(Sequence::is_kept_by_macos) {
-        let keys = as_written(&keys);
+        let keys = as_written(keys);
         let why = say!("macOS keeps it for itself, so the action needs another key too");
         return Err(format!("{keys}: {why}"));
     }
-    Ok(keys)
+    Ok(())
+}
+
+/// For keys that somebody has pressed, and not written.
+pub(super) fn usable(keys: &[Sequence], reader: Reader) -> Result<(), String> {
+    for key in keys {
+        Sequence::read(&key.to_string(), reader)?;
+    }
+    of_use(keys)
 }
 
 #[cfg(test)]

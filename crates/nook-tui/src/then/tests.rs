@@ -21,8 +21,8 @@ use crate::session::What;
 use crate::text::sentence;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{InUse, Look};
 use crate::{TICK, patience};
+use nook_client::ui_settings::{InUse, Interface, Look};
 
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 use ratatui::style::Modifier;
@@ -882,7 +882,7 @@ fn what_goes_on_without_a_key_is_said_without_one() {
     let lines = KeyAction::ALL.iter();
     let lines: Vec<_> = lines.map(|it| format!("{} = []", it.verb())).collect();
     let file = Look::Text(format!("[keys.board]\n{}", lines.join("\n")));
-    let (settings, _) = InUse::begin(&file);
+    let (settings, _) = InUse::begin(&file, Interface::Terminal);
     let approve = (By::Act(Action::Approve), "Opens the pull request");
     let then = Then {
         keys: settings.keys(),

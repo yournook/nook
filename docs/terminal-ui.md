@@ -50,7 +50,7 @@ Each feature has its own page:
 - [Agents](terminal-ui/agents.md): the programs that write the code
 - [Notifications](terminal-ui/notifications.md): how you hear that a task needs you
 - [Copying text](terminal-ui/copying.md): how to select text with the mouse
-- [The settings of the screen](terminal-ui/settings.md): `~/.nook/ui.toml`, which turns off the notifications, the copying, the motion, or the row of keys
+- [The settings of the screen](terminal-ui/settings.md): the language, the notifications, the copying, the motion, and the row of keys, on a screen or in `~/.nook/ui.toml`
 - [Change the keys](terminal-ui/keys.md): how the file names a key, the name of every action, and what nook tells you about a wrong line
 - [The daemon on another machine](terminal-ui/another-machine.md): what comes from the daemon, what stays on your machine, and what isn't available
 

@@ -8,7 +8,7 @@ use crate::new_version::key_of;
 use crate::parts::{Button, columns};
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;

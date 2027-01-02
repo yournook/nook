@@ -17,7 +17,7 @@ use crate::project_group::{Card, Entry};
 use crate::select::Place;
 use crate::text::{fit, fit_end, wrap};
 use crate::theme::{Hue, Theme};
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::{KeyAction, Part};
 
 use ratatui::crossterm::event::KeyEvent;
 use ratatui::layout::{Margin, Position, Rect};
@@ -62,6 +62,8 @@ pub(crate) enum Does {
     Tab(bool),
     /// Chooses the item, and goes on with it.
     Pick(usize),
+    /// Of the settings.
+    Part(Part),
 }
 
 impl From<Press> for Does {

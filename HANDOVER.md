@@ -48,7 +48,7 @@ something of the root account (its Rust toolchain, the ownership of the reposito
 
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
 - **Every test of the workspace passed**, in one of these two ways. `nook-core`: 2411 unit tests and 271
-  others. `nook-cli`: 766 in the binary `all`, where 57 failed at first. All of those came from this
+  others. `nook-cli`: 758 in the binary `all`, where 57 failed at first. All of those came from this
   machine and passed once it was right: no `ssh`, hard links to a binary of another user, a umask of
   002, and no `cargo` for that user.
 - `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, and every one

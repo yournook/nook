@@ -23,8 +23,8 @@ CONSTANTS
     UpdateLooks,   \* An update that nobody asked for looks for what may still run.
     CloseLooks,    \* The same for the close of a merged task.
     WaitsIfTaken,  \* A step waits for a shutdown only if that has taken over its group.
-    \* What the code does not do: README.md says what that means.
-    LooksAgain     \* A worktree with changes from the time of the teardown is not removed.
+    KeepsChanges,  \* What changed during the teardown is in a commit before the worktree goes.
+    QueueLooks     \* A queued task starts only once an earlier teardown of it is over.
 
 None == "none"
 Other == "other"   \* A program that is not of nook.
@@ -157,12 +157,14 @@ Tell(t) ==
 \* A new run of a task that is not active.
 Begin(t, to, nook) ==
     /\ run[t] < MaxRuns
-    /\ HasRoom
+    /\ to \in Active => HasRoom
     /\ state' = [state EXCEPT ![t] = to]
     /\ run' = [run EXCEPT ![t] = @ + 1]
     /\ byNook' = [byNook EXCEPT ![t] = nook]
     /\ retries' = [retries EXCEPT ![t] = FALSE]
-    /\ group' = [group EXCEPT ![t] = NoGroup]
+    \* `note_teardown`: of a queued task, this is about a teardown only.
+    /\ group' = IF to = "queued" /\ group[t].same /\ proc[group[t].id].step = "teardown"
+                THEN group ELSE [group EXCEPT ![t] = NoGroup]
     /\ UNCHANGED <<last, keptEnd, keptStop>>
 
 -------------------------------------------------------------------------------
@@ -433,6 +435,17 @@ RetryByItself(t) ==
     /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
+\* `start_next`, at any time after the person asked, who may be gone by then.
+StartQueued(t) ==
+    /\ daemon = "up" /\ IsFree(t) /\ state[t] = "queued" /\ HasRoom
+    /\ QueueLooks => IsOver(t)
+    /\ state' = [state EXCEPT ![t] = "preparing"]
+    /\ byNook' = [byNook EXCEPT ![t] = TRUE]
+    /\ group' = [group EXCEPT ![t] = NoGroup]
+    /\ Goto(t, "open", "do")
+    /\ UNCHANGED <<computer, run, last, commit, retries, keptEnd, keptStop>>
+    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+
 \* `run_again_by_itself`: the base branch has moved, and the gates run on the merge with it.
 UpdateByItself(t) ==
     /\ daemon = "up" /\ IsFree(t) /\ state[t] = "passed" /\ Matches(t)
@@ -475,6 +488,15 @@ Start(t) ==
     /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
+\* Other tasks, which are not here, can have every slot.
+Queue(t) ==
+    /\ daemon = "up" /\ IsFree(t) /\ state[t] \in {"new", "failed", "error"}
+    /\ Begin(t, "queued", FALSE)
+    /\ commit' = [commit EXCEPT ![t] = 0]
+    /\ Accept(t)
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<daemon, pc, hold, known, result, sawStop, made, open, todo, rules>>
+
 Recheck(t) ==
     /\ daemon = "up" /\ IsFree(t) /\ state[t] \in Ended /\ Matches(t)
     /\ Begin(t, "verifying", FALSE)
@@ -501,7 +523,7 @@ Edit(t) ==
 
 \* `clean`, and `drop_task`, which commits first.
 Close(t) ==
-    /\ daemon = "up" /\ IsFree(t) /\ state[t] \in Ended
+    /\ daemon = "up" /\ IsFree(t) /\ state[t] \in Ended \cup {"queued"}
     /\ TearDown(t, FALSE)
     /\ Accept(t)
 
@@ -509,14 +531,16 @@ Close(t) ==
 \* the teardown could not be stopped.
 RemoveWorktree(t) ==
     /\ At(t, "teardown", "end")
-    /\ IF sawStop[t] THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<proc, worktree>>
-       ELSE /\ proc' = [g \in Groups |-> IF proc[g].task # t THEN proc[g]
-                ELSE IF proc[g].stuck /\ LooksAgain /\ dirty[t] # {}
+    /\ IF sawStop[t] THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<proc, worktree, lost>>
+       \* `late::remove` keeps what changed in a commit, but it cannot do that with every change.
+       ELSE \E stays \in {FALSE, KeepsChanges /\ dirty[t] # {}} :
+            /\ proc' = [g \in Groups |-> IF proc[g].task # t THEN proc[g]
+                ELSE IF proc[g].stuck /\ stays
                 THEN [proc[g] EXCEPT !.told = IF @ = "no" THEN "told" ELSE @] ELSE Killed(g)]
-            /\ IF dirty[t] = {} \/ ~LooksAgain
-               THEN worktree' = [worktree EXCEPT ![t] = FALSE] /\ Goto(t, "close", "note")
-               ELSE pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED worktree
-    /\ lost' = (lost \/ (worktree[t] /\ ~worktree'[t] /\ dirty[t] # {}))
+            /\ IF stays THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<worktree, lost>>
+               ELSE /\ worktree' = [worktree EXCEPT ![t] = FALSE]
+                    /\ Goto(t, "close", "note")
+                    /\ lost' = (lost \/ (worktree[t] /\ dirty[t] # {} /\ ~KeepsChanges))
     \* What the close says of the teardown is recorded with it.
     /\ result' = [result EXCEPT ![t] = IF pc'[t].step = "close" /\ @ = "stuck" THEN @ ELSE None]
     /\ sawStop' = [sawStop EXCEPT ![t] = FALSE]
@@ -679,8 +703,8 @@ OfAll == TakeOver \/ KillAll \/ Exit \/ Look \/ RecordLeft \/ Ready
 Next ==
     \/ \E t \in Tasks :
         \/ OfDaemon(t)
-        \/ RetryByItself(t) \/ UpdateByItself(t) \/ CloseByItself(t)
-        \/ Start(t) \/ Recheck(t) \/ Interrupt(t) \/ Edit(t) \/ Close(t)
+        \/ RetryByItself(t) \/ StartQueued(t) \/ UpdateByItself(t) \/ CloseByItself(t)
+        \/ Start(t) \/ Queue(t) \/ Recheck(t) \/ Interrupt(t) \/ Edit(t) \/ Close(t)
     \/ \E g \in Groups :
         \/ LeaderEnds(g) \/ MemberStarts(g) \/ MemberEnds(g) \/ WaiterEnds(g) \/ GetsStuck(g)
         \/ AgentWrites(g) \/ OtherStarts(g) \/ OtherEnds(g)
@@ -709,7 +733,7 @@ TypeOK ==
                             member : BOOLEAN, waits : BOOLEAN, stuck : BOOLEAN,
                             told : {"no", "told", "accepted"}]]
     /\ \A t \in Tasks : dirty[t] \subseteq {"agent", "person"}
-    /\ state \in [Tasks -> Active \cup Ended \cup {"new", "closed"}]
+    /\ state \in [Tasks -> Active \cup Ended \cup {"new", "queued", "closed"}]
     /\ group \in [Tasks -> Records] /\ last \in [Tasks -> Records]
     /\ daemon \in {"up", "closing", "taken", "killed", "down", "left", "settling"}
     /\ \A t \in Tasks : pc[t].phase \in Phases

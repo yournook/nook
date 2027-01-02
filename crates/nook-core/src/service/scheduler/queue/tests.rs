@@ -156,10 +156,13 @@ async fn a_queued_task_starts_by_itself_once_the_teardown_of_an_earlier_daemon_i
         let hold = live.task(id).unwrap().turn.as_ref().unwrap().own_hold();
         assert_eq!(hold.unwrap().to_string(), why);
 
-        // It keeps no other task from its slot.
-        let other = timeout(DEADLINE, app.run("a prompt")).await.unwrap();
-        assert_eq!(other.runs, 1);
-        assert_eq!(store.task(id).unwrap().state, TaskState::Queued);
+        // It keeps no other task from its slot. Its end makes nook look at the queue too, so
+        // without it, only the looks from time to time can start the task below.
+        if is_queued_before {
+            let other = timeout(DEADLINE, app.run("a prompt")).await.unwrap();
+            assert_eq!(other.runs, 1);
+            assert_eq!(store.task(id).unwrap().state, TaskState::Queued);
+        }
 
         let looks = tokio::spawn(scheduler.clone().wait_for_room(OFTEN));
         drop(left);

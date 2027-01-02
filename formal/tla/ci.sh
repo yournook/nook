@@ -6,6 +6,7 @@ cd "$(dirname "$0")/../.."
 
 core=crates/nook-core/src
 code=(
+    "$core/records/store.rs"
     "$core/records/store/kept.rs"
     "$core/records/task/history.rs"
     "$core/records/task_left/remove.rs"
@@ -21,6 +22,7 @@ code=(
     "$core/run/worktree/away.rs"
     "$core/run/worktree/clean.rs"
     "$core/run/worktree/drop_task.rs"
+    "$core/run/worktree/late.rs"
     "$core/run/worktree/teardown.rs"
     "$core/service/daemon.rs"
     "$core/service/scheduler.rs"
@@ -32,7 +34,9 @@ code=(
     "$core/service/scheduler/look_again.rs"
     "$core/service/scheduler/next_start.rs"
     "$core/service/scheduler/push.rs"
+    "$core/service/scheduler/room.rs"
     "$core/service/scheduler/run_again.rs"
+    "$core/service/scheduler/share.rs"
     "$core/service/scheduler/update.rs"
     "$core/system/launch.rs"
     "$core/system/left"

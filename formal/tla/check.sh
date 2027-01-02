@@ -36,7 +36,8 @@ tlc() {
         echo "MaxActive = 2"
         echo "Sticks = $sticks"
         echo "Merges = $sticks"
-        for correction in LaunchWaits KnowsStart StepsAwaitShutdown UpdateLooks CloseLooks WaitsIfTaken LooksAgain; do
+        for correction in LaunchWaits KnowsStart StepsAwaitShutdown UpdateLooks CloseLooks WaitsIfTaken \
+            KeepsChanges QueueLooks; do
             if [ "$correction" = "$6" ]; then echo "$correction = FALSE"; else echo "$correction = TRUE"; fi
         done
         printf '%s\n' "${@:7}"
@@ -101,8 +102,8 @@ found KnowsStart OnlyItsOwnIsStopped 1 2 1 1 0
 found StepsAwaitShutdown SomebodyEndsIt 1 2 1 1 0
 found UpdateLooks NothingBesideByItself 1 2 3 1 0
 found CloseLooks NothingBesideByItself 1 2 2 1 0
-# This one is not corrected. Every other check is as if it were.
-found LooksAgain NothingIsLost 1 1 1 1 1
+found KeepsChanges NothingIsLost 1 1 1 1 1
+found QueueLooks NothingBesideByItself 1 2 2 1 0
 
 holds 1 2 3 1 1
 holds 1 2 2 2 1

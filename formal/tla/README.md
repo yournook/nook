@@ -12,6 +12,7 @@ The model was written by hand from the code. TLC does not read the code, so it f
 - **The next daemon** stops what the records name, and settles what was active. The system may not answer in time. Then the daemon looks again, or gives up and says what may still run.
 - **nook by itself** retries a failed agent, updates a task that passed after a merge, pushes what passed, and closes a task whose pull request was merged.
 - **In sizes of their own,** a process can survive SIGKILL, and the merge of the base branch into the worktree keeps a shutdown waiting.
+- **The queue:** a run that a person asked for can wait for a slot, and start long after that. The tasks that have the slots are not in the model.
 - **A person** starts, stops, rechecks, cleans, and drops tasks, and changes or commits something in a worktree.
 
 ## The rules
@@ -19,10 +20,10 @@ The model was written by hand from the code. TLC does not read the code, so it f
 | In the model | What it says |
 | --- | --- |
 | `NothingBeside` | No step of a run works, and no result stands, beside what an older run left, unless nook has said so |
-| `NothingBesideByItself` | None of what nook does by itself in the model starts a step beside it, unless a person went on with the task after nook had said so: an automatic retry, an update after a merge, and the teardown of a merged task |
+| `NothingBesideByItself` | None of what nook does by itself in the model starts a step beside it, unless a person went on with the task after nook had said so: an automatic retry, a start from the queue, an update after a merge, and the teardown of a merged task |
 | `SomebodyEndsIt` | The daemon knows every process of a step, or the next one looks for it, or it ends by itself before its command runs, or nook has said that it may still run |
 | `OnlyPassedIsPushed` | Every commit that was pushed had passed |
-| `NothingIsLost` | No worktree is removed with changes that are in no commit. nook breaks this, [see below](#what-nook-does-not-keep) |
+| `NothingIsLost` | No worktree is removed with changes that are in no commit |
 | `OnlyItsOwnIsStopped` | nook stops no other program that has the ID of a group by now |
 | `SomebodyGoesOn` | While a daemon runs, somebody goes on with each active task |
 | `EachRunEnds` | Each run ends at some time, if a daemon is started again |
@@ -40,21 +41,17 @@ The model has a constant for each of these corrections. check.sh takes out one a
 | `UpdateLooks` | A daemon dies during a teardown, and the next one cannot find out in time whether that still runs. nook then updates the task after a merge, and its gates run beside the teardown |
 | `CloseLooks` | The same, but the pull request of the task itself is merged. nook then closes the task, and the teardown runs a second time beside the first |
 | `WaitsIfTaken` | The shutdown waits until Git has merged the base branch. If that Git cannot be ended, its step waits for the shutdown, and the daemon never stops |
+| `KeepsChanges` | A person changes a file while the teardown runs. The worktree goes, and the change is in no commit |
+| `QueueLooks` | A run waits for a slot, and a person cleans the task. The daemon dies during the teardown, and the next one cannot find out in time whether that still runs. Once a slot is free, nook starts the run beside the teardown |
 
-The Rust tests that follow these traces are in [launch.rs](../../crates/nook-cli/tests/launch.rs), [groups/tests.rs](../../crates/nook-core/src/run/recovery/groups/tests.rs), [recovery.rs](../../crates/nook-cli/tests/recovery.rs), [earlier.rs](../../crates/nook-core/src/service/scheduler/follow/tests/earlier.rs), [teardown.rs](../../crates/nook-core/src/service/scheduler/follow/tests/teardown.rs), and [supervisor/tests.rs](../../crates/nook-core/src/system/supervisor/tests.rs).
-
-## What nook does not keep
-
-`LooksAgain` is no correction: the code does not do it. A project can have a teardown that takes minutes. What somebody changes in the worktree during that time is in no commit, and nook deletes it with the worktree. After the teardown, nook looks again only for commits that would be lost, because it cannot tell such a change from what the teardown left.
-
-check.sh makes sure that TLC finds this. Every other check is made as if nook kept the worktree then, so that the other ways to lose something stay visible.
+The Rust tests that follow these traces are in [launch.rs](../../crates/nook-cli/tests/launch.rs), [groups/tests.rs](../../crates/nook-core/src/run/recovery/groups/tests.rs), [recovery.rs](../../crates/nook-cli/tests/recovery.rs), [earlier.rs](../../crates/nook-core/src/service/scheduler/follow/tests/earlier.rs), [teardown.rs](../../crates/nook-core/src/service/scheduler/follow/tests/teardown.rs), [supervisor/tests.rs](../../crates/nook-core/src/system/supervisor/tests.rs), [clean.rs](../../crates/nook-core/tests/clean.rs), and [queue/tests.rs](../../crates/nook-core/src/service/scheduler/queue/tests.rs).
 
 ## What is not in it
 
 - **Git of the daemon itself.** A commit and a push go on after the daemon died, and the model lets them. But they are in no process group, so `SomebodyEndsIt` is not about them.
 - **Git in a step.** The worktree is made in one step. Of the merge of the base branch, only the step is there, and not its commit.
-- **Tasks in the queue.** A retry that waits for a slot is started without a look at what may still run, so nook can start it beside a teardown that an earlier daemon left. No rule here sees that.
-- **Other things that nook does by itself,** such as removing build output of a task that nobody uses, and starting tasks for issues.
+- **The rest of the queue:** priorities, limits, and a conversation, which starts from there at any time.
+- **Other things that nook does by itself,** such as starting tasks for issues, and removing build output. That leaves a worktree alone while a teardown may still run there, which [reclaim/tests.rs](../../crates/nook-core/src/service/scheduler/reclaim/tests.rs) tests.
 - **A process that left its group,** and the session of a terminal. A process that survives SIGKILL is only in the smaller sizes, and does nothing but stay.
 - **A person's teardown beside an older one.** `NothingBeside` is only about runs.
 - **The recovery in small steps.** The next daemon stops everything that it finds in one step, so the model has no crash between its SIGTERM and its SIGKILL.
@@ -62,7 +59,7 @@ check.sh makes sure that TLC finds this. Every other check is made as if nook ke
 - **A second look for a teardown.** The code goes on looking for up to 5 minutes, and stops what it can prove. In the model, such a teardown only ends by itself.
 - **What the close of a task cannot stop.** In the model, everything of the task ends before the worktree goes, except for what survives SIGKILL. The code stops only what is recorded and proven.
 - **Errors of the event store,** a full disk, and a restart of the computer.
-- **Changes at the very moment of the removal.** The last look for changes and the removal are one step.
+- **Changes at the very moment of the removal.** The last look for changes, the commit that keeps them, and the removal are one step. The first look right after the teardown is left out. [What changes while a task is closed](../../docs/task-model.md#what-changes-while-a-task-is-closed) says what can still be lost.
 - **Conversations, limits of a plan, leads, accounts, and dependencies between tasks.**
 - **More than two tasks.** TLC can also follow random orders, but with three tasks, 25,000 of them found neither `StepsAwaitShutdown` nor `UpdateLooks`. So that is not done.
 

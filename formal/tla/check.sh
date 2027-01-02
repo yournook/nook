@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks the rules of Restart.tla in the sizes below, and that each correction is needed: without
-# it, TLC has to find the fault again. Needs Java and, in TLA2TOOLS, the path of tla2tools.jar.
+# Checks the rules of Restart.tla in the sizes below, and that TLC finds each fault of README.md: it
+# has to find it again without the correction. Needs Java and, in TLA2TOOLS, the path of tla2tools.jar.
 # See README.md.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,6 +14,10 @@ cd "$work"
 names() {
     seq -f "$1%g" "$2" | paste -sd ' '
 }
+
+# A process can survive SIGKILL, and the base branch is merged, only if sticks is TRUE: that is
+# checked in a smaller size.
+sticks=FALSE
 
 # tlc <tasks> <groups> <runs> <crashes> <edits> <without> <line of the configuration>...
 # <without> is the correction that is taken out, if any.
@@ -30,7 +34,9 @@ tlc() {
         echo "MaxCrashes = $4"
         echo "MaxEdits = $5"
         echo "MaxActive = 2"
-        for correction in LaunchWaits KnowsStart StepsAwaitShutdown UpdateLooks; do
+        echo "Sticks = $sticks"
+        echo "Merges = $sticks"
+        for correction in LaunchWaits KnowsStart StepsAwaitShutdown UpdateLooks CloseLooks WaitsIfTaken LooksAgain; do
             if [ "$correction" = "$6" ]; then echo "$correction = FALSE"; else echo "$correction = TRUE"; fi
         done
         printf '%s\n' "${@:7}"
@@ -63,10 +69,10 @@ holds() {
 
 # Without a symmetry, which TLC cannot use for what has to happen at some time.
 ends() {
-    echo "Each run ends: $(size "$@")"
-    if ! tlc "$@" "" "SPECIFICATION FairSpec" "PROPERTY EachRunEnds"; then
+    echo "Each run and each stop ends: $(size "$@")"
+    if ! tlc "$@" "" "SPECIFICATION FairSpec" "PROPERTIES EachRunEnds EachStopEnds"; then
         cat tlc.log
-        echo "A run does not end in this size, or TLC failed" >&2
+        echo "A run or a stop does not end in this size, or TLC failed" >&2
         exit 1
     fi
     report
@@ -74,11 +80,15 @@ ends() {
 
 # found <correction> <rule> <size>...
 found() {
-    if tlc "${@:3}" "$1" "SPECIFICATION Spec" "SYMMETRY Symmetry" "INVARIANT $2"; then
-        echo "TLC does not find the fault that $1 corrects, so the model lost it" >&2
+    local rule=("SPECIFICATION Spec" "SYMMETRY Symmetry" "INVARIANT $2") says="Invariant $2 is violated"
+    if [ "$2" = EachStopEnds ]; then
+        rule=("SPECIFICATION FairSpec" "PROPERTY $2") says="Temporal properties were violated"
+    fi
+    if tlc "${@:3}" "$1" "${rule[@]}"; then
+        echo "TLC does not find the fault without $1, so the model lost it" >&2
         exit 1
     fi
-    if ! grep -q "^Error: Invariant $2 is violated" tlc.log; then
+    if ! grep -q "^Error: $says" tlc.log; then
         cat tlc.log
         echo "TLC failed without $1, but not because $2 is broken" >&2
         exit 1
@@ -90,8 +100,17 @@ found LaunchWaits SomebodyEndsIt 1 2 1 1 0
 found KnowsStart OnlyItsOwnIsStopped 1 2 1 1 0
 found StepsAwaitShutdown SomebodyEndsIt 1 2 1 1 0
 found UpdateLooks NothingBesideByItself 1 2 3 1 0
+found CloseLooks NothingBesideByItself 1 2 2 1 0
+# This one is not corrected. Every other check is as if it were.
+found LooksAgain NothingIsLost 1 1 1 1 1
 
 holds 1 2 3 1 1
 holds 1 2 2 2 1
 holds 2 2 1 1 0
 ends 1 2 2 1 0
+
+sticks=TRUE
+echo "With the merge of the base branch, and a process that survives SIGKILL:"
+found WaitsIfTaken EachStopEnds 1 2 1 1 0
+holds 1 2 2 1 0
+ends 1 2 1 1 0

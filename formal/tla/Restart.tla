@@ -14,17 +14,23 @@ CONSTANTS
     MaxCrashes,
     MaxEdits,      \* How often a person changes or commits something.
     MaxActive,     \* `max_parallel`: how many tasks run at once, each with one agent.
+    Sticks,        \* Whether a process can survive SIGKILL.
+    Merges,        \* Whether the base branch is merged, which a shutdown does not cut off.
     \* What was corrected, each FALSE as it was before. See check.sh.
     LaunchWaits,   \* A command runs only once its group is recorded (#580).
     KnowsStart,    \* A group is stopped only if its leader started when the record says.
     StepsAwaitShutdown, \* A step ends only once a shutdown has ended its group.
-    UpdateLooks    \* An update that nobody asked for looks for what may still run.
+    UpdateLooks,   \* An update that nobody asked for looks for what may still run.
+    CloseLooks,    \* The same for the close of a merged task.
+    WaitsIfTaken,  \* A step waits for a shutdown only if that has taken over its group.
+    \* What the code does not do: README.md says what that means.
+    LooksAgain     \* A worktree with changes from the time of the teardown is not removed.
 
 None == "none"
 Other == "other"   \* A program that is not of nook.
 
 Nobody == [task |-> None, step |-> None, leader |-> FALSE, member |-> FALSE,
-           waits |-> FALSE, told |-> "no"]
+           waits |-> FALSE, stuck |-> FALSE, told |-> "no"]
 NoGroup == [id |-> None, same |-> FALSE]
 Nowhere == [step |-> None, phase |-> None]
 
@@ -75,6 +81,8 @@ Works(g) == IsOfNook(g) /\ ~proc[g].waits
 At(t, step, phase) == pc[t] = [step |-> step, phase |-> phase]
 Goto(t, step, phase) == pc' = [pc EXCEPT ![t] = [step |-> step, phase |-> phase]]
 HasRoom == Cardinality({t \in Tasks : state[t] \in Active}) < MaxActive
+\* What is left of a group after SIGKILL.
+Killed(g) == IF proc[g].stuck THEN proc[g] ELSE Nobody
 IsFree(t) == pc[t] = Nowhere /\ t \notin open
 \* `ensure_matches` and `ensure_at`
 Matches(t) ==
@@ -140,6 +148,12 @@ Accept(t) ==
     proc' = [g \in Groups |-> IF proc[g].task = t /\ proc[g].told = "told"
                              THEN [proc[g] EXCEPT !.told = "accepted"] ELSE proc[g]]
 
+\* The reason of the task says that nobody could stop its step.
+Tell(t) ==
+    proc' = [g \in Groups |->
+        IF proc[g].task = t /\ proc[g].stuck /\ proc[g].told = "no" /\ result[t] = "stuck"
+        THEN [proc[g] EXCEPT !.told = "told"] ELSE proc[g]]
+
 \* A new run of a task that is not active.
 Begin(t, to, nook) ==
     /\ run[t] < MaxRuns
@@ -171,6 +185,13 @@ MemberEnds(g) ==
     /\ Leave(g, [proc[g] EXCEPT !.member = FALSE])
     /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
 
+\* For example because it waits for a disk that is away, so it does nothing meanwhile. It can end
+\* once the disk is back.
+GetsStuck(g) ==
+    /\ Sticks /\ Works(g) /\ \A h \in Groups : ~proc[h].stuck
+    /\ proc' = [proc EXCEPT ![g].stuck = TRUE]
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
+
 \* `launch::wait`: the other end of its socket is closed.
 WaiterEnds(g) ==
     /\ IsOfNook(g) /\ proc[g].waits /\ g \notin known
@@ -178,7 +199,7 @@ WaiterEnds(g) ==
     /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store, memory, rules>>
 
 AgentWrites(g) ==
-    /\ Works(g) /\ proc[g].step = "agent"
+    /\ Works(g) /\ proc[g].step = "agent" /\ ~proc[g].stuck
     /\ worktree[proc[g].task]
     /\ dirty' = [dirty EXCEPT ![proc[g].task] = @ \cup {"agent"}]
     /\ UNCHANGED <<proc, branch, worktree, remote, committing, pushing, store, memory, rules>>
@@ -217,7 +238,8 @@ Spawn(t) ==
        THEN \E g \in Groups :
             /\ ~Runs(g) /\ g \notin known
             /\ proc' = [proc EXCEPT ![g] = [task |-> t, step |-> pc[t].step, leader |-> TRUE,
-                        member |-> FALSE, waits |-> LaunchWaits, told |-> "no"]]
+                        member |-> FALSE, waits |-> LaunchWaits, stuck |-> FALSE,
+                        told |-> "no"]]
             /\ Reuse(g)
             /\ known' = known \cup {g}
             /\ hold' = [hold EXCEPT ![t] = g]
@@ -254,24 +276,34 @@ Over(t) ==
     /\ pc[t].phase = "run"
     /\ \E how \in {"ok", "bad", "cut"} :
         /\ how = "ok" => ~proc[hold[t]].leader
-        /\ how = "cut" => keptStop[t] = "user"
+        /\ how = "cut" => keptStop[t] = "user" /\ pc[t].step # "merge"
         /\ result' = [result EXCEPT ![t] = how]
     /\ sawStop' = [sawStop EXCEPT ![t] = daemon # "up"]
     /\ Goto(t, pc[t].step, "stop")
     /\ UNCHANGED <<computer, store, daemon, hold, known, made, open, todo, rules>>
 
-\* `Supervisor::stop`. A group that a shutdown has taken over is left to it.
+\* `Supervisor::stop_also_in_shutdown`. A group that a shutdown has taken over is left to it.
 StopGroup(t) ==
     /\ pc[t].phase = "stop"
-    /\ IF daemon \in {"taken", "killed"}
-       THEN /\ StepsAwaitShutdown => ~IsOfNook(hold[t])
-            /\ UNCHANGED <<proc, known>>
-       ELSE /\ proc' = [proc EXCEPT ![hold[t]] = Nobody]
-            /\ known' = known \ {hold[t]}
+    /\ LET g == hold[t]
+           isTaken == daemon \in {"taken", "killed"}
+           fails == ~isTaken /\ proc[g].stuck
+       IN /\ isTaken /\ StepsAwaitShutdown => ~IsOfNook(g)
+          /\ IF isTaken \/ fails THEN UNCHANGED <<proc, known>>
+             ELSE proc' = [proc EXCEPT ![g] = Nobody] /\ known' = known \ {g}
+          /\ result' = IF fails THEN [result EXCEPT ![t] = "stuck"] ELSE result
+          /\ IF fails /\ daemon = "closing" /\ ~WaitsIfTaken
+             THEN Goto(t, pc[t].step, "await") /\ UNCHANGED hold
+             ELSE Goto(t, pc[t].step, "end") /\ hold' = [hold EXCEPT ![t] = None]
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
+    /\ UNCHANGED <<daemon, sawStop, made, open, todo, rules>>
+
+\* `left_to_shutdown` as it was.
+Await(t) ==
+    /\ pc[t].phase = "await" /\ ~IsOfNook(hold[t])
     /\ hold' = [hold EXCEPT ![t] = None]
     /\ Goto(t, pc[t].step, "end")
-    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
-    /\ UNCHANGED <<daemon, result, sawStop, made, open, todo, rules>>
+    /\ UNCHANGED <<computer, store, daemon, known, result, sawStop, made, open, todo, rules>>
 
 -------------------------------------------------------------------------------
 (* The run of a task: `TaskRun::run`. *)
@@ -300,14 +332,15 @@ SetupEnds(t) ==
     /\ At(t, "setup", "end")
     /\ IF result[t] = "ok" THEN GoOn(t, "running", "agent", "spawn")
        ELSE EndRun(t, "error", FALSE)
-    /\ UNCHANGED <<computer, run, byNook, commit>>
+    /\ Tell(t)
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 \* `keep_end`, before the settings are compared.
 KeepEnd(t) ==
     /\ At(t, "agent", "end")
     /\ keptEnd' = [keptEnd EXCEPT ![t] =
-        IF sawStop[t] \/ result[t] = "cut" THEN "stopped" ELSE result[t]]
+        IF sawStop[t] \/ result[t] \in {"cut", "stuck"} THEN "stopped" ELSE result[t]]
     /\ Goto(t, "agent", "kept")
     /\ UNCHANGED <<computer, state, run, byNook, group, last, commit, retries, keptStop>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
@@ -316,7 +349,8 @@ AgentEnds(t) ==
     /\ At(t, "agent", "kept")
     /\ IF keptEnd[t] = "ok" THEN GoOn(t, "verifying", "commit", "do")
        ELSE EndRun(t, "error", keptEnd[t] = "bad")
-    /\ UNCHANGED <<computer, run, byNook, commit>>
+    /\ Tell(t)
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
 
 CommitStarts(t) ==
@@ -348,17 +382,31 @@ RecordCommit(t) ==
     /\ At(t, "commit", "note")
     /\ commit' = [commit EXCEPT ![t] = made[t]]
     /\ made' = [made EXCEPT ![t] = 0]
-    /\ Goto(t, "check", "spawn")
+    /\ Goto(t, IF Merges THEN "merge" ELSE "check", "spawn")
     /\ UNCHANGED <<computer, state, run, byNook, group, last, retries, keptEnd, keptStop>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, open, todo, rules>>
 
+\* `move_branch`. Only its guard is here, not the commit that it makes: without one, the gates run on
+\* the commit as it is.
+MergeEnds(t) ==
+    /\ At(t, "merge", "end")
+    /\ IF sawStop[t] \/ result[t] \in {"cut", "stuck"}
+       THEN EndRun(t, "error", FALSE)
+       ELSE /\ Goto(t, "check", "spawn")
+            /\ result' = [result EXCEPT ![t] = None]
+            /\ UNCHANGED <<state, retries, group, last, keptEnd, keptStop, sawStop>>
+    /\ Tell(t)
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
+    /\ UNCHANGED <<daemon, hold, known, made, open, todo, rules>>
+
 CheckEnds(t) ==
     /\ At(t, "check", "end")
-    /\ LET to == IF sawStop[t] \/ result[t] = "cut" \/ ~Matches(t) THEN "error"
+    /\ LET to == IF sawStop[t] \/ result[t] \in {"cut", "stuck"} \/ ~Matches(t) THEN "error"
                  ELSE IF result[t] = "ok" THEN "passed" ELSE "failed"
        IN /\ EndRun(t, to, FALSE)
           /\ passed' = IF to = "passed" THEN [passed EXCEPT ![t] = @ \cup {commit[t]}] ELSE passed
-    /\ UNCHANGED <<computer, run, byNook, commit>>
+    /\ Tell(t)
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, run, byNook, commit>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, lost, hurt, crashes, edits>>
 
 \* `push_passed_tasks`: exactly the commit that passed, while the branch is there. Git refuses what
@@ -395,6 +443,25 @@ UpdateByItself(t) ==
     /\ Goto(t, "check", "spawn")
     /\ UNCHANGED <<proc, dirty, worktree, remote, committing, pushing>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+
+\* Every way to close a task, after what is not committed was.
+TearDown(t, nook) ==
+    /\ IF ~worktree[t] THEN Goto(t, "close", "note") /\ UNCHANGED <<branch, dirty>>
+       ELSE /\ Goto(t, "teardown", "spawn")
+            /\ IF dirty[t] = {} THEN UNCHANGED <<branch, dirty>>
+               ELSE /\ dirty' = [dirty EXCEPT ![t] = {}]
+                    /\ branch' = [branch EXCEPT ![t] = @ + 1]
+    /\ byNook' = [byNook EXCEPT ![t] = nook]
+    /\ UNCHANGED <<worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<state, run, group, last, commit, retries, keptEnd, keptStop>>
+    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+
+\* `Round::close`: somebody has merged the pull request at any time after the push.
+CloseByItself(t) ==
+    /\ daemon = "up" /\ IsFree(t) /\ state[t] = "passed" /\ remote[t] = commit[t]
+    /\ CloseLooks => IsOver(t)
+    /\ TearDown(t, TRUE)
+    /\ UNCHANGED proc
 
 -------------------------------------------------------------------------------
 (* A person. *)
@@ -435,25 +502,23 @@ Edit(t) ==
 \* `clean`, and `drop_task`, which commits first.
 Close(t) ==
     /\ daemon = "up" /\ IsFree(t) /\ state[t] \in Ended
-    /\ IF ~worktree[t] THEN Goto(t, "close", "note") /\ UNCHANGED <<branch, dirty>>
-       ELSE /\ Goto(t, "teardown", "spawn")
-            /\ IF dirty[t] = {} THEN UNCHANGED <<branch, dirty>>
-               ELSE /\ dirty' = [dirty EXCEPT ![t] = {}]
-                    /\ branch' = [branch EXCEPT ![t] = @ + 1]
+    /\ TearDown(t, FALSE)
     /\ Accept(t)
-    /\ UNCHANGED <<worktree, remote, committing, pushing, store>>
-    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
-\* `stop_left`, and then everything that Git would refuse is looked for again.
+\* `stop_left`, and the worktree is removed by force. If that is refused, a person hears why, and that
+\* the teardown could not be stopped.
 RemoveWorktree(t) ==
     /\ At(t, "teardown", "end")
     /\ IF sawStop[t] THEN pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED <<proc, worktree>>
-       ELSE /\ proc' = [g \in Groups |-> IF proc[g].task = t THEN Nobody ELSE proc[g]]
-            /\ IF dirty[t] = {}
+       ELSE /\ proc' = [g \in Groups |-> IF proc[g].task # t THEN proc[g]
+                ELSE IF proc[g].stuck /\ LooksAgain /\ dirty[t] # {}
+                THEN [proc[g] EXCEPT !.told = IF @ = "no" THEN "told" ELSE @] ELSE Killed(g)]
+            /\ IF dirty[t] = {} \/ ~LooksAgain
                THEN worktree' = [worktree EXCEPT ![t] = FALSE] /\ Goto(t, "close", "note")
                ELSE pc' = [pc EXCEPT ![t] = Nowhere] /\ UNCHANGED worktree
     /\ lost' = (lost \/ (worktree[t] /\ ~worktree'[t] /\ dirty[t] # {}))
-    /\ result' = [result EXCEPT ![t] = None]
+    \* What the close says of the teardown is recorded with it.
+    /\ result' = [result EXCEPT ![t] = IF pc'[t].step = "close" /\ @ = "stuck" THEN @ ELSE None]
     /\ sawStop' = [sawStop EXCEPT ![t] = FALSE]
     /\ UNCHANGED <<branch, dirty, remote, committing, pushing, store>>
     /\ UNCHANGED <<daemon, hold, known, made, open, todo, passed, hurt, crashes, edits>>
@@ -465,8 +530,11 @@ RecordClosed(t) ==
     /\ group' = [group EXCEPT ![t] = NoGroup]
     /\ last' = [last EXCEPT ![t] = NoGroup]
     /\ pc' = [pc EXCEPT ![t] = Nowhere]
-    /\ UNCHANGED <<computer, run, byNook, commit, keptEnd, keptStop>>
-    /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
+    /\ Tell(t)
+    /\ result' = [result EXCEPT ![t] = None]
+    /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing>>
+    /\ UNCHANGED <<run, byNook, commit, keptEnd, keptStop>>
+    /\ UNCHANGED <<daemon, hold, known, sawStop, made, open, todo, rules>>
 
 -------------------------------------------------------------------------------
 (* The end of a daemon: `Daemon::run` after SIGTERM, and a crash. *)
@@ -494,9 +562,12 @@ Terminate ==
     /\ daemon' = "closing"
     /\ UNCHANGED <<computer, store, pc, hold, known, result, sawStop, made, open, todo, rules>>
 
+\* `not_cut_off`
+IsNotCutOff(t) == pc[t].step = "merge" /\ pc[t].phase # "end"
+
 \* `keep_that_the_daemon_stops`, and the supervisor takes over every group.
 TakeOver ==
-    /\ daemon = "closing"
+    /\ daemon = "closing" /\ \A t \in Tasks : ~IsNotCutOff(t)
     /\ keptStop' = [t \in Tasks |->
         IF state[t] \in Active /\ keptStop[t] = None THEN "daemon" ELSE keptStop[t]]
     /\ daemon' = "taken"
@@ -506,7 +577,7 @@ TakeOver ==
 \* SIGKILL, for what ignores SIGTERM.
 KillAll ==
     /\ daemon = "taken"
-    /\ proc' = [g \in Groups |-> IF g \in known THEN Nobody ELSE proc[g]]
+    /\ proc' = [g \in Groups |-> IF g \in known THEN Killed(g) ELSE proc[g]]
     /\ daemon' = "killed"
     /\ UNCHANGED <<branch, dirty, worktree, remote, committing, pushing, store>>
     /\ UNCHANGED <<pc, hold, known, result, sawStop, made, open, todo, rules>>
@@ -525,12 +596,14 @@ LooksFor(t) ==
     IF state[t] \in Active THEN group[t]
     ELSE IF state[t] = "closed" THEN NoGroup ELSE last[t]
 
-\* `find_orphans` and `groups::stop`. `silent` are those for which no answer came in time.
+\* `find_orphans` and `groups::stop`. `silent` are those for which no answer came in time, and those
+\* that did not end.
 Look ==
     /\ daemon = "down"
     /\ LET found == {t \in Tasks : LooksFor(t).id # None /\ Runs(LooksFor(t).id)}
            right == {t \in found : LooksFor(t).same}
-       IN \E silent \in SUBSET right :
+           stay == {t \in right : proc[LooksFor(t).id].stuck}
+       IN \E silent \in {some \in SUBSET right : stay \subseteq some} :
             LET stopped == {LooksFor(t).id : t \in (IF KnowsStart THEN right ELSE found) \ silent}
             IN /\ proc' = [g \in Groups |-> IF g \in stopped THEN Nobody ELSE proc[g]]
                /\ hurt' = (hurt \/ \E g \in stopped : proc[g].task = Other)
@@ -557,8 +630,10 @@ RecordLeft ==
 SettleTask(t, stillRuns) ==
     LET mayCheck == keptStop[t] = None /\ ~stillRuns /\ commit[t] # 0
                     /\ branch[t] = commit[t] /\ worktree[t]
-        again == state[t] = "running" /\ ~stillRuns /\ keptStop[t] = None
-                 /\ keptEnd[t] # "stopped"
+        \* An agent that had failed before the daemon stopped is retried all the same.
+        again == /\ state[t] = "running" /\ ~stillRuns
+                 /\ \/ keptStop[t] = None /\ keptEnd[t] # "stopped"
+                    \/ keptStop[t] = "daemon" /\ keptEnd[t] = "bad"
     IN IF state[t] = "verifying" /\ mayCheck
        THEN Change(t, "verifying", FALSE) /\ Goto(t, "check", "spawn")
        ELSE Change(t, "error", again) /\ UNCHANGED pc
@@ -582,6 +657,7 @@ LookAgain(t) ==
         LET g == group[t].id
             there == group[t].same /\ IsOfNook(g)
         IN /\ stillRuns => there
+           /\ there /\ proc[g].stuck => stillRuns
            /\ proc' = IF ~there THEN proc
                       ELSE [proc EXCEPT ![g] = IF stillRuns THEN [@ EXCEPT !.told = "told"] ELSE Nobody]
            /\ SettleTask(t, stillRuns)
@@ -591,9 +667,9 @@ LookAgain(t) ==
 
 -------------------------------------------------------------------------------
 OfDaemon(t) ==
-    \/ Spawn(t) \/ Record(t) \/ LetGo(t) \/ Over(t) \/ StopGroup(t)
+    \/ Spawn(t) \/ Record(t) \/ LetGo(t) \/ Over(t) \/ StopGroup(t) \/ Await(t)
     \/ OpenWorktree(t) \/ SetupEnds(t) \/ KeepEnd(t) \/ AgentEnds(t)
-    \/ CommitStarts(t) \/ GitCommits(t) \/ RecordCommit(t) \/ CheckEnds(t)
+    \/ CommitStarts(t) \/ GitCommits(t) \/ RecordCommit(t) \/ MergeEnds(t) \/ CheckEnds(t)
     \/ PushStarts(t) \/ GitPushes(t)
     \/ RemoveWorktree(t) \/ RecordClosed(t)
     \/ Settle(t) \/ LookAgain(t)
@@ -603,10 +679,10 @@ OfAll == TakeOver \/ KillAll \/ Exit \/ Look \/ RecordLeft \/ Ready
 Next ==
     \/ \E t \in Tasks :
         \/ OfDaemon(t)
-        \/ RetryByItself(t) \/ UpdateByItself(t)
+        \/ RetryByItself(t) \/ UpdateByItself(t) \/ CloseByItself(t)
         \/ Start(t) \/ Recheck(t) \/ Interrupt(t) \/ Edit(t) \/ Close(t)
     \/ \E g \in Groups :
-        \/ LeaderEnds(g) \/ MemberStarts(g) \/ MemberEnds(g) \/ WaiterEnds(g)
+        \/ LeaderEnds(g) \/ MemberStarts(g) \/ MemberEnds(g) \/ WaiterEnds(g) \/ GetsStuck(g)
         \/ AgentWrites(g) \/ OtherStarts(g) \/ OtherEnds(g)
     \/ OfAll
     \/ Crash \/ Terminate
@@ -623,13 +699,15 @@ FairSpec ==
 -------------------------------------------------------------------------------
 (* The rules. *)
 
-Steps == {None, "setup", "agent", "check", "teardown"}
-Phases == {None, "do", "wait", "spawn", "record", "go", "run", "stop", "end", "kept", "note"}
+Steps == {None, "setup", "agent", "merge", "check", "teardown"}
+Phases == {None, "do", "wait", "spawn", "record", "go", "run", "stop", "await", "end", "kept",
+           "note"}
 Records == [id : Groups \cup {None}, same : BOOLEAN]
 
 TypeOK ==
     /\ proc \in [Groups -> [task : Tasks \cup {None, Other}, step : Steps, leader : BOOLEAN,
-                            member : BOOLEAN, waits : BOOLEAN, told : {"no", "told", "accepted"}]]
+                            member : BOOLEAN, waits : BOOLEAN, stuck : BOOLEAN,
+                            told : {"no", "told", "accepted"}]]
     /\ \A t \in Tasks : dirty[t] \subseteq {"agent", "person"}
     /\ state \in [Tasks -> Active \cup Ended \cup {"new", "closed"}]
     /\ group \in [Tasks -> Records] /\ last \in [Tasks -> Records]
@@ -638,22 +716,24 @@ TypeOK ==
     /\ hold \in [Tasks -> Groups \cup {None}]
     /\ known \subseteq Groups /\ open \subseteq Tasks /\ todo \subseteq Tasks
 
-\* What of a task works beside its run, or beside a result that stands.
-Beside(t) ==
+\* What of a task works beside one of the `steps`, or beside a result that stands.
+Beside(t, steps) ==
     {g \in Groups :
         /\ Works(g) /\ proc[g].task = t /\ g # hold[t]
-        /\ \/ pc[t].step \in {"setup", "agent", "check"} /\ pc[t].phase = "run"
+        /\ \/ pc[t].step \in steps /\ pc[t].phase = "run"
            \/ state[t] = "passed" /\ proc[g].step = "agent"}
 
-\* No run works, is checked, or has passed beside what an older one left, unless that was said
-\* before.
-NothingBeside == \A t \in Tasks : \A g \in Beside(t) : proc[g].told # "no"
+OfRun == {"setup", "agent", "merge", "check"}
 
-\* If nook starts a run by itself, that is not enough, for nobody may have read it. A person who went
-\* on with the task since has.
+\* No run works, is checked, or has passed beside what an older one left, unless that was said
+\* before. README.md says why the teardowns are not among these steps.
+NothingBeside == \A t \in Tasks : \A g \in Beside(t, OfRun) : proc[g].told # "no"
+
+\* If nook starts a run or a teardown by itself, that is not enough, for nobody may have read it. A
+\* person who went on with the task since has.
 NothingBesideByItself ==
     \A t \in Tasks : byNook[t] /\ pc[t].phase = "run" =>
-        \A g \in Beside(t) : proc[g].told = "accepted"
+        \A g \in Beside(t, OfRun \cup {"teardown"}) : proc[g].told = "accepted"
 
 \* Every process of nook is known to this daemon, or the next one looks for it, or it ends by
 \* itself because it only waits, or a person was told.
@@ -676,6 +756,9 @@ SomebodyGoesOn ==
 
 \* Each run comes to an end, after which a person or a retry can go on.
 EachRunEnds == \A t \in Tasks : state[t] \in Active ~> state[t] \notin Active
+
+\* A daemon that is to stop comes to its end, whatever its steps do.
+EachStopEnds == daemon = "closing" ~> daemon = "down"
 
 Symmetry == Permutations(Groups) \cup Permutations(Tasks)
 ===============================================================================

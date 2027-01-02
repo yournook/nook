@@ -45,5 +45,22 @@ impl fmt::Display for Version {
     }
 }
 
+/// As text. What is kept in the data directory has the three numbers, because older versions read
+/// that.
+pub(super) mod as_text {
+    use serde::{Deserialize as _, Deserializer, Serializer, de};
+
+    use super::Version;
+
+    pub(crate) fn serialize<S: Serializer>(version: &Version, to: S) -> Result<S::Ok, S::Error> {
+        to.collect_str(version)
+    }
+
+    pub(crate) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Version, D::Error> {
+        let text = String::deserialize(from)?;
+        text.parse().map_err(de::Error::custom)
+    }
+}
+
 #[cfg(test)]
 mod tests;

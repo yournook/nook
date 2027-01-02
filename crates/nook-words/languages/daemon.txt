@@ -250,6 +250,7 @@ the daemon on {host} speaks protocol {theirs}, and this nook speaks protocol {ou
 {active} task(s) or lead(s) are still active with the version before this one, so nook cannot be updated again yet. Try again when they have ended, or end them with `nook daemon stop`.
 the daemon goes on with the version before. Run `nook daemon stop` when no task is active: {why}
 the checksum of {archive} is wrong, so nook was not changed. Try again later.
-nook was not changed, because nothing can be written to {path}: {why}
+nook was not changed, because nothing can be written to {path}. Install the new version in the way in which you installed this one, or install nook in a directory of your own: {why}
+the daemon is still starting
 could not download {url}: {why}
 `nook self update` ended with {status}

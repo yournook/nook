@@ -148,6 +148,16 @@ impl AutoRetries {
         !self.stop.failing.is_empty()
     }
 
+    /// Whether a gate failed the last checks that came to a verdict.
+    pub(crate) fn has_failing_gate(&self) -> bool {
+        !self.stop.failed_last.is_empty()
+    }
+
+    /// Whether the same gate failed those and also the ones before.
+    pub(crate) fn has_failed_twice(&self) -> bool {
+        !self.stop.failed_twice.is_empty()
+    }
+
     #[must_use]
     pub fn began_last(&self) -> bool {
         self.began_last

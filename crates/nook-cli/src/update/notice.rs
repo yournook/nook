@@ -9,7 +9,7 @@ use std::process::{Command, Stdio};
 use std::time::SystemTime;
 
 use nook_client::data_dir;
-use nook_client::update::{Version, is_wanted, keep_answer, look, other_command, own_program};
+use nook_client::update::{Program, Version, is_wanted, keep_answer, keep_failure, look};
 use nook_core::system::paths::NookDir;
 use rustix::process::{getpgrp, getpid};
 
@@ -34,21 +34,20 @@ fn is_typed() -> bool {
 
 fn look_and_tell() -> anyhow::Result<()> {
     let nook = data_dir::own()?;
-    if !is_wanted(&nook) {
+    let program = Program::own()?;
+    if !is_wanted(&nook, &program) {
         return Ok(());
     }
     let found = look(&nook, SystemTime::now())?;
-    let program = own_program()?;
     if let Some(newer) = found.newer {
-        let command = other_command(&program).unwrap_or("nook self update");
-        let own = Version::own();
+        let own = program.version;
         writeln!(
             io::stderr(),
-            "nook {newer} is available, and this is {own}. Run `{command}` to get it."
+            "nook {newer} is available, and this is {own}. Run `nook self update` to get it."
         )?;
     }
     if found.is_due {
-        Command::new(program)
+        Command::new(program.path)
             .args(["self", "ask"])
             .current_dir("/")
             // Ctrl-C in the terminal does not reach it.
@@ -62,6 +61,15 @@ fn look_and_tell() -> anyhow::Result<()> {
 }
 
 pub fn ask(nook: &NookDir) -> anyhow::Result<()> {
+    let answer = ask_the_source(nook);
+    if answer.is_err() {
+        // What the person reads is why there was no answer.
+        let _ = keep_failure(nook, SystemTime::now());
+    }
+    answer
+}
+
+fn ask_the_source(nook: &NookDir) -> anyhow::Result<()> {
     let source = Source::from_environment()?;
     let newest = source.newest()?;
     // Without them, a screen still tells of the version, with the address of its page.

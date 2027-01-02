@@ -228,6 +228,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         account: None,
         stopped_at_limit: None,
         retries: AutoRetries::default(),
+        tried: None,
         limit_wait: LimitWait::default(),
         start_failed: None,
         activity: None,

@@ -1,5 +1,6 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 
 use nook_protocol::activity::Activity;
 use nook_protocol::cause::{Action, ActionKind, CauseKind, NeedsYou, Place};
@@ -7,10 +8,12 @@ use nook_protocol::protocol::Response;
 use nook_protocol::protocol::samples::status::{all, sample_task};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
-use nook_protocol::task::{Task, TaskState};
+use nook_protocol::task::{Task, TaskState, Tried};
+use nook_words::{Language, with_language};
 
 use super::{Evidence, Lead, Reading, Review, Seen, has_news, is_current};
 use crate::action::Do;
+use crate::card::{Now, TimeZone};
 use crate::diff::Patch;
 use crate::notes::{Notes, Side};
 use crate::snapshot::{MachineId, ProjectKey, TaskKey};
@@ -206,6 +209,37 @@ fn a_cause_shows_first_what_can_be_shown() {
     // A page that is not on GitHub is only a text.
     assert!(matches!(&evidence[1], Evidence::Text { text, .. } if text.contains("example.com")));
     assert!(matches!(&evidence[2], Evidence::Page { .. }));
+}
+
+#[test]
+fn why_it_stopped_says_what_did_not_help() {
+    let (_, mut details) = needs_review();
+    let now = Now {
+        at: SystemTime::now(),
+        zone: &TimeZone::UTC,
+    };
+    let task = Task {
+        id: details.task.id,
+        reason: "the agent changed nothing".to_owned(),
+        tried: Some(Tried::NothingChanged),
+        state_since: now.at - Duration::from_mins(2),
+        ..task(TaskState::Failed)
+    };
+    details.task.needs_you.as_mut().unwrap().causes = task.causes();
+    let reasons = Review::of(&task, &details).reasons;
+    assert_eq!(
+        reasons[0].says.as_deref(),
+        Some("The agent changed nothing")
+    );
+    let says = |at: usize| reasons[at].says_now(&task, now);
+    assert_eq!(says(0).unwrap(), "The agent changed nothing, 2m ago");
+    let in_german = with_language(Language::German, || says(0).unwrap());
+    assert_eq!(in_german, "Der Agent hat nichts geändert, vor 2 Min.");
+    let other = Task {
+        reason: "another one".to_owned(),
+        ..task.clone()
+    };
+    assert_eq!(reasons[0].says_now(&other, now), reasons[0].says);
 }
 
 #[test]

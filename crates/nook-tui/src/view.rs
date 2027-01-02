@@ -105,6 +105,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         }
         // It is below what is open, and stays readable and can be clicked.
         usage_below(app, &mut ui, area.row(area.height.saturating_sub(1)));
+        new_version_view::line_on_top(app, &mut ui);
     }
     // What is said about the board does not cover the list that stands beside it.
     let said = if shows_list && !is_covered {

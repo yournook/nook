@@ -91,14 +91,14 @@ mod view;
 mod waits;
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
-use nook_client::update::{News, Told, Version, Watch, Work, other_command, own_program};
+use nook_client::update::{News, Program, Told, Watch, Work};
 use nook_client::{Address, Connection};
 use nook_protocol::account::AccountList;
 use nook_protocol::config::Notify;
@@ -171,7 +171,7 @@ pub fn run(
     open_at: Option<&str>,
 ) -> anyhow::Result<Option<Again>> {
     // Before an update can put another one there.
-    let program = own_program()?;
+    let program = Program::own()?;
     let open_at = open_at.map(OpenAt::read);
     let shown_last = last::file(nook, address);
     let theme = Theme::detect(
@@ -242,7 +242,7 @@ pub fn run(
         app.told_open = saved.map(|last| (machine, last));
         app.keyboard = keyboard;
         app.zone = TimeZone::system();
-        *app.new_version = NewVersion::new(other_command(&program));
+        *app.new_version = NewVersion::new(program.can_be_replaced);
         if let Some(at) = &open_at {
             app.begin_at(machine, at);
         } else if let Some(folder) = unregistered {
@@ -265,7 +265,7 @@ pub fn run(
             &on_machines,
         )
     })?;
-    Ok(open_at.map(|open_at| Again { program, open_at }))
+    Ok(open_at.map(|open_at| Again::new(program, open_at)))
 }
 
 fn leave_at_a_signal(sender: &Sender<Message>) -> anyhow::Result<()> {
@@ -329,11 +329,11 @@ struct OnMachines {
 /// Returns what updates the `program` of this process.
 fn follow_versions(
     nook: &NookDir,
-    program: &Path,
+    program: &Program,
     address: &Address,
     sender: &Sender<Message>,
 ) -> Sender<Work> {
-    let watch = Watch::new(nook.clone(), program.to_owned(), Version::own());
+    let watch = Watch::new(nook.clone(), program.clone());
     spawn("version", sender, |sender| {
         new_version::watch(watch, &sender);
     });

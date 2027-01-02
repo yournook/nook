@@ -19,7 +19,7 @@ use nook_client::clock::{Now, TimeZone};
 use nook_client::ssh::Host;
 use nook_client::text::at;
 use nook_client::update::{
-    Step, Version, ensure_fits, is_in_task, keep_waiting, other_command, output_of, own_program,
+    Program, Step, Version, ensure_fits, is_in_task, keep_newest, keep_waiting, output_of,
     version_of,
 };
 use nook_client::{self as client, Address, Attempt, LockHolder, data_dir, unexpected};
@@ -148,6 +148,8 @@ fn update(nook: &NookDir, tell: &dyn Fn(Step)) -> anyhow::Result<Done> {
     let _lock = lock(nook)?;
     // Another update may have been faster, and this process is still the program before.
     let (before, newest) = (version_of(&program)?, source.newest()?);
+    // So no screen offers one that was withdrawn. Without it, the update is the same.
+    let _ = keep_newest(nook, newest);
     if newest <= before {
         return Ok(Done::UpToDate {
             version: before,
@@ -286,21 +288,21 @@ fn way_back(nook: &NookDir, earlier: Version, error: &str) -> anyhow::Result<Str
     ))
 }
 
-/// The path of this program, unless something else than nook has to replace it.
+/// The path of this program, unless nook must not replace it.
 fn replaceable_program() -> anyhow::Result<PathBuf> {
     // The variables of a task can come from the project, and an update uses some.
     ensure!(
         !is_in_task(),
         "nook cannot be updated from a task. A person has to do that."
     );
-    let program = own_program()?;
-    if let Some(command) = other_command(&program) {
-        bail!(
-            "nothing was changed, because Homebrew has installed this nook. Run `{command}` for \
-             the newest version."
-        );
-    }
-    Ok(program)
+    let program = Program::own()?;
+    ensure!(
+        program.can_be_replaced,
+        "nothing was changed, because this is a build for developers, which does not replace \
+         itself. Build it again from newer code, or install a release from \
+         https://github.com/yournook/nook/releases."
+    );
+    Ok(program.path)
 }
 
 /// Copies `program` into a file next to `place`, so that a rename can put it there. The file
@@ -320,7 +322,9 @@ fn stage(program: &Path, place: &Path) -> anyhow::Result<TempPath> {
     };
     copy().with_context(|| {
         format!(
-            "nook was not changed, because nothing can be written to {}",
+            "nook was not changed, because nothing can be written to {}. Install the new version \
+             in the way in which you installed this one, or install nook in a directory of your \
+             own",
             dir.display()
         )
     })

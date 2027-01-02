@@ -561,6 +561,12 @@ impl Viewer {
         cx.notify();
     }
 
+    #[must_use]
+    pub fn is_writing(&self, cx: &App) -> bool {
+        let text = |it: &Writing| !it.field.read(cx).text().trim().is_empty();
+        self.writing.as_ref().is_some_and(text)
+    }
+
     /// Before something else takes the place of the note that is open.
     fn keep_note(&mut self, cx: &mut App) {
         if let Some(writing) = self.writing.take() {

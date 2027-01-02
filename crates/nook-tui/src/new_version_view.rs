@@ -25,22 +25,36 @@ const PAGE_ROWS: u16 = 2;
 /// So much is empty before it in the first row, and after it.
 const GAP: u16 = 2;
 
-/// At the right of `rest`, if it fits there, and never in the place of something else.
+const UPDATES: Does = Does::Action(KeyAction::UpdateNook);
+
+/// At the right of `rest`, if it fits there, and never in the place of something else. Nothing can
+/// be clicked while a field is open, so it is not there then.
 pub(crate) fn line(app: &App, ui: &mut Ui<'_>, rest: &mut Rect) {
     let Some(text) = app.new_version.dialog.line().map(Line::text) else {
         return;
     };
     let width = columns(&text);
-    if width + GAP > rest.width {
+    if width + GAP > rest.width || app.bottom.asks() {
         return;
     }
-    let place = rest.take_right(width);
+    draw_line(ui, rest.take_right(width), &text);
+}
+
+/// Above what covers the board, where [`line`] has drawn it.
+pub(crate) fn line_on_top(app: &App, ui: &mut Ui<'_>) {
+    let drawn = { ui.hits.iter() }.find(|(_, does)| *does == UPDATES);
+    if let (Some(&(place, _)), Some(line)) = (drawn, app.new_version.dialog.line()) {
+        draw_line(ui, place, &line.text());
+    }
+}
+
+fn draw_line(ui: &mut Ui<'_>, place: Rect, text: &str) {
     let mut style = ui.theme().fg(Hue::Blue);
     if ui.look.is_over(place) {
         style = ui.theme().bold(Hue::Blue);
     }
-    ui.put(place, &text, style);
-    ui.hits.push((place, Does::Action(KeyAction::UpdateNook)));
+    ui.put(place, text, style);
+    ui.hits.push((place, UPDATES));
 }
 
 pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {

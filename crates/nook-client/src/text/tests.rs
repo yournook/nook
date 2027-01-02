@@ -3,8 +3,16 @@ use std::time::{Duration, UNIX_EPOCH};
 use nook_protocol::activity::Activity;
 use nook_protocol::event::LeftProcess;
 use nook_protocol::next_start::{NextStart, StartReason};
+use nook_protocol::retry::auto::samples::sample_retries;
+use nook_protocol::task::samples::task;
+use nook_protocol::task::{BeforeResume, Task, TaskState, Tried};
 
-use super::{age, at, everything, left_command, next_start, next_start_within, one_line, quiet};
+use nook_words::{Language, with_language};
+
+use super::{
+    age, at, everything, left_command, next_start, next_start_within, one_line, quiet,
+    why_it_stopped,
+};
 use crate::clock::tests::friday;
 
 #[test]
@@ -21,6 +29,69 @@ fn a_process_that_nobody_can_tell_from_another_one_says_so() {
     let said = format!("{command} (may be another program)");
     assert_eq!(left_command(&process), said);
     assert!(!said.contains(['\n', '\u{1b}']));
+}
+
+#[test]
+fn why_a_task_stopped_says_what_did_not_help_and_when() {
+    let now = friday().at;
+    let said = |tried, reason: &str| {
+        let task = Task {
+            tried,
+            reason: reason.to_owned(),
+            retries: sample_retries(),
+            state_since: now - Duration::from_secs(150),
+            ..task(TaskState::Failed)
+        };
+        why_it_stopped(&task, now)
+    };
+    let fixed = said(Some(Tried::Fix), "checks failed");
+    assert_eq!(fixed, "still fails after the fix, 2m ago · checks failed");
+    let nothing = said(Some(Tried::NothingChanged), "the agent changed nothing");
+    assert_eq!(nothing, "the agent changed nothing, 2m ago");
+    assert_eq!(said(None, "checks failed"), "checks failed");
+
+    with_language(Language::German, || {
+        let fixed = said(
+            Some(Tried::Fix),
+            "checks failed: \"test\" exited with code 1",
+        );
+        assert_eq!(
+            fixed,
+            "trotz Korrektur nicht bestanden, vor 2 Min. · \
+             Prüfungen fehlgeschlagen: \"test\" endete mit Code 1"
+        );
+    });
+}
+
+#[test]
+fn what_a_person_wrote_is_not_translated_and_what_nook_says_is() {
+    let now = friday().at;
+    let reason = "checks failed: \"test\" exited with code 1";
+    let said = "Prüfungen fehlgeschlagen: \"test\" endete mit Code 1";
+    let failed = Task {
+        reason: reason.to_owned(),
+        previous_state: Some(TaskState::Verifying),
+        ..task(TaskState::Failed)
+    };
+    let rejected = Task {
+        previous_state: Some(TaskState::NeedsReview),
+        ..failed.clone()
+    };
+    // Rejected, resumed, and then the conversation could not go on.
+    let lost = Task {
+        before_resume: Some(Box::new(BeforeResume {
+            state: TaskState::Failed,
+            reason: "too slow".to_owned(),
+            previous_state: Some(TaskState::NeedsReview),
+        })),
+        ..failed.clone()
+    };
+    with_language(Language::German, || {
+        assert_eq!(why_it_stopped(&failed, now), said);
+        assert_eq!(why_it_stopped(&rejected, now), reason);
+        assert_eq!(lost.rejection(), Some("too slow"));
+        assert_eq!(why_it_stopped(&lost, now), said);
+    });
 }
 
 #[test]

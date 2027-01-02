@@ -5,18 +5,18 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Render,
+    AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Hsla, Render,
     SharedString, Subscription, Task as Running, WeakEntity, Window, div, prelude::*, px,
 };
 use nook_app_model::ask::Answer;
 use nook_app_model::card::{Card, Mark, Tone};
 use nook_app_model::clean::one_line;
 use nook_app_model::nook_protocol::changes::ChangesSoFar;
-use nook_app_model::nook_protocol::lead::LeadOf;
+use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::session::{Session, Shown};
 use nook_app_model::status::Status;
-use nook_app_model::{LeadKey, Scope, TaskKey};
+use nook_app_model::{LeadKey, TaskKey};
 use nook_words::say;
 
 use super::decide::cancel;
@@ -79,6 +79,10 @@ enum Phase {
 
 pub(super) struct Talk {
     whom: Whom,
+    /// For a lead. It stays when the project or the group is gone.
+    name: String,
+    /// The projects that the program of a lead was told of when it started, once that is known.
+    started_with: Option<Vec<ProjectName>>,
     phase: Phase,
     pub(super) terminal: Entity<Terminal>,
     /// For the keys while they do not go to the program.
@@ -89,6 +93,8 @@ pub(super) struct Talk {
     is_lost: bool,
     /// Why it did not begin.
     failure: Option<SharedString>,
+    /// Why nobody can go on with it: the project or the group of the lead is gone.
+    gone: Option<SharedString>,
     early: Vec<u8>,
     changes: Entity<Lines>,
     /// How many files have changed, and the number of what was read last.
@@ -103,7 +109,10 @@ impl Talk {
     fn new(whom: Whom, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let terminal = cx.new(Terminal::new);
         let subscriptions = [
-            cx.observe(&Nook::of(cx), |_, _, cx| cx.notify()),
+            cx.observe_in(&Nook::of(cx), window, |talk, _, window, cx| {
+                talk.follow_lead(window, cx);
+                cx.notify();
+            }),
             cx.subscribe_in(
                 &terminal,
                 window,
@@ -117,8 +126,14 @@ impl Talk {
                 },
             ),
         ];
+        let name = match &whom {
+            Whom::Lead(key) => name_of_lead(key, cx),
+            Whom::Task(_) => String::new(),
+        };
         let talk = Self {
             whom,
+            name,
+            started_with: None,
             phase: Phase::Starting,
             terminal,
             focus: cx.focus_handle(),
@@ -126,6 +141,7 @@ impl Talk {
             is_connecting: false,
             is_lost: false,
             failure: None,
+            gone: None,
             early: Vec::new(),
             changes: cx.new(|cx| Lines::new(Rc::new(Text::prose("")), cx)),
             so_far: None,
@@ -153,6 +169,21 @@ impl Talk {
         }
     }
 
+    /// It ends with its project or its group.
+    fn follow_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Whom::Lead(key) = &self.whom else {
+            return;
+        };
+        let snapshot = Nook::read(cx).snapshot();
+        if let Some(name) = snapshot.name_of_lead(&key.of) {
+            self.name = name;
+        }
+        self.gone = { snapshot.lead_is_gone(&key.of, &self.name) }.map(SharedString::from);
+        if self.gone.is_some() && self.phase != Phase::Ended {
+            self.end(window, cx);
+        }
+    }
+
     /// As soon as the terminal has a size.
     fn connect(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(size) = self.terminal.read(cx).room() else {
@@ -170,18 +201,25 @@ impl Talk {
         };
         ask(
             move |machine| match &whom {
-                Whom::Task(key) => machine.attach(key, size, show),
+                Whom::Task(key) => Ok((None, machine.attach(key, size, show)?)),
                 Whom::Lead(key) => {
-                    if starts {
-                        machine.start_lead(key)?;
-                    }
-                    machine.attach_lead(key, size, show)
+                    let started_with = if starts {
+                        Some(machine.start_lead(key)?)
+                    } else {
+                        None
+                    };
+                    Ok((started_with, machine.attach_lead(key, size, show)?))
                 }
             },
-            move |talk: &mut Self, answer: Answer<Session>, window, cx| {
+            move |talk: &mut Self, answer: Answer<(Option<_>, Session)>, window, cx| {
                 talk.is_connecting = false;
                 match answer {
-                    Ok(session) => talk.listen(session, size, told, window, cx),
+                    // Its project or its group went away in the meantime.
+                    Ok(_) if talk.gone.is_some() => {}
+                    Ok((started_with, session)) => {
+                        talk.started_with = started_with.or(talk.started_with.take());
+                        talk.listen(session, size, told, window, cx);
+                    }
                     Err(failure) if talk.phase == Phase::Starting => {
                         talk.phase = Phase::Ended;
                         talk.failure = Some(said(&failure).into());
@@ -266,6 +304,10 @@ impl Talk {
     }
 
     fn lose(&mut self, why: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if self.phase == Phase::Ended {
+            // A lead also goes away with its group.
+            return;
+        }
         self.session = None;
         if !std::mem::replace(&mut self.is_lost, true) {
             let says = self.of_whom(
@@ -282,6 +324,9 @@ impl Talk {
 
     /// Only once the board has its daemon back.
     fn try_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.phase == Phase::Ended {
+            return;
+        }
         let is_online = Nook::read(cx).snapshot().link.is_online();
         let is_task = matches!(self.whom, Whom::Task(_));
         if is_online && is_task && !self.task(cx).is_some_and(Task::has_open_talk) {
@@ -504,12 +549,26 @@ impl Talk {
                 .pb(px(12.))
                 .child(self.terminal.clone()),
         )
-        .children(self.failure.clone().map(|why| {
-            div()
-                .px(px(16.))
-                .pb(px(14.))
-                .child(words(why, 13.5, theme.red))
-        }))
+        .children(
+            self.why_it_ended(cx)
+                .map(|(why, color)| div().px(px(16.)).pb(px(14.)).child(words(why, 13.5, color))),
+        )
+    }
+
+    fn why_it_ended(&self, cx: &App) -> Option<(SharedString, Hsla)> {
+        let theme = cx.theme();
+        let gone = self.gone.clone().map(|why| (why, theme.body));
+        gone.or_else(|| Some((self.failure.clone()?, theme.red)))
+    }
+
+    /// What the program of the lead does not know yet.
+    fn lead_is_behind(&self, cx: &App) -> Option<String> {
+        let Whom::Lead(key) = &self.whom else {
+            return None;
+        };
+        let started_with = { self.started_with.as_ref() }.filter(|_| self.phase != Phase::Ended)?;
+        let snapshot = Nook::read(cx).snapshot();
+        snapshot.lead_is_behind(&key.of, started_with)
     }
 
     fn changes_card(&self, cx: &App) -> Div {
@@ -622,10 +681,11 @@ impl Talk {
 
     fn can_clear(&self) -> Option<LeadKey> {
         match &self.whom {
-            Whom::Lead(of) if !self.is_connecting && self.phase != Phase::Starting => {
-                Some(of.clone())
+            Whom::Lead(of) => {
+                let has_begun = !self.is_connecting && self.phase != Phase::Starting;
+                (has_begun && self.gone.is_none()).then(|| of.clone())
             }
-            _ => None,
+            Whom::Task(_) => None,
         }
     }
 
@@ -633,45 +693,40 @@ impl Talk {
         let clear = self.can_clear().map(|of| {
             button("clear", say!("Clear the conversation"))
                 .quiet()
-                .on_click(cx.listener(move |_, _, window, cx| {
-                    Clear::ask(of.clone(), cx.weak_entity(), window, cx);
+                .on_click(cx.listener(move |talk, _, window, cx| {
+                    Clear::ask(of.clone(), talk, window, cx);
                 }))
         });
-        let again = (self.phase == Phase::Ended).then(|| {
+        let can_start = self.phase == Phase::Ended && self.gone.is_none();
+        let behind = self.lead_is_behind(cx).map(|says| {
+            let says = words(says, 13., cx.theme().body);
+            div().flex_none().px(px(24.)).pb(px(12.)).child(says)
+        });
+        let again = can_start.then(|| {
             button("again", say!("Start it again"))
                 .main(true)
                 .on_click(cx.listener(|talk, _, window, cx| talk.start_again(window, cx)))
         });
-        vec![
-            div()
-                .flex()
-                .flex_1()
-                .min_h_0()
-                .px(px(24.))
-                .child(self.terminal_card(window, cx).flex_1())
-                .into_any_element(),
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(px(18.))
-                .h(px(64.))
-                .px(px(24.))
-                .children(clear)
-                .child(div().flex_1())
-                .children(again)
-                .into_any_element(),
-        ]
+        let card = self.terminal_card(window, cx).flex_1();
+        let card = div().flex().flex_1().min_h_0().px(px(24.)).child(card);
+        let buttons = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(18.))
+            .h(px(64.))
+            .px(px(24.))
+            .children(clear)
+            .child(div().flex_1())
+            .children(again);
+        let all = behind.into_iter().chain([card, buttons]);
+        all.map(IntoElement::into_any_element).collect()
     }
 }
 
-/// As the sidebar has it.
 fn name_of_lead(key: &LeadKey, cx: &App) -> String {
-    let scope = match &key.of {
-        LeadOf::Project(name) => Scope::Project(name.clone()),
-        LeadOf::Group(id) => Scope::Group(id.clone()),
-    };
-    one_line(&shell::name_of(&scope, Nook::read(cx).snapshot()))
+    let name = Nook::read(cx).snapshot().name_of_lead(&key.of);
+    name.unwrap_or_else(|| key.of.as_str().to_owned())
 }
 
 fn pane(title: impl Into<SharedString>, right: Option<AnyElement>, cx: &App) -> Div {
@@ -724,7 +779,7 @@ impl Render for Talk {
                     about,
                 )
             }
-            Whom::Lead(of) => (say!("Lead of {name}", name = name_of_lead(of, cx)), None),
+            Whom::Lead(_) => (say!("Lead of {name}", name = self.name), None),
         };
         let content = match self.whom.clone() {
             Whom::Task(key) => self.with_task(&key, window, cx),
@@ -753,7 +808,7 @@ impl Render for Talk {
             .on_action(cx.listener(|talk, _: &keys::Finish, window, cx| talk.finish(window, cx)))
             .on_action(cx.listener(|talk, _: &keys::Clear, window, cx| {
                 if let Some(of) = talk.can_clear() {
-                    Clear::ask(of, cx.weak_entity(), window, cx);
+                    Clear::ask(of, talk, window, cx);
                 }
             }))
             .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| {
@@ -785,6 +840,7 @@ impl Render for Talk {
 /// Asks before the conversation with a lead is gone.
 struct Clear {
     of: LeadKey,
+    name: String,
     /// The conversation itself, which is behind.
     talk: WeakEntity<Talk>,
     focus: FocusHandle,
@@ -798,9 +854,11 @@ impl Sends for Clear {
 }
 
 impl Clear {
-    fn ask(of: LeadKey, talk: WeakEntity<Talk>, window: &mut Window, cx: &mut App) {
+    fn ask(of: LeadKey, talk: &Talk, window: &mut Window, cx: &mut Context<Talk>) {
+        let (name, talk) = (talk.name.clone(), cx.weak_entity());
         let view = cx.new(|cx| Self {
             of,
+            name,
             talk,
             focus: cx.focus_handle(),
             sending: Sending::default(),
@@ -810,15 +868,12 @@ impl Clear {
 
     fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let key = self.of.clone();
-        let (label, talk) = (name_of_lead(&self.of, cx), self.talk.clone());
-        let cleared = say!(
-            "The conversation with the lead of {name} is cleared.",
-            name = label
-        );
+        let (name, talk) = (self.name.clone(), self.talk.clone());
+        let cleared = say!("The conversation with the lead of {name} is cleared.", name);
         self.send(
             say!(
                 "The conversation with the lead of {name} is not cleared.",
-                name = label
+                name
             ),
             move |machine| machine.clear_lead(&key),
             |()| Told::done(cleared),
@@ -848,7 +903,7 @@ impl Render for Clear {
         let theme = cx.theme().clone();
         let title = say!(
             "Clear the conversation with the lead of {name}?",
-            name = name_of_lead(&self.of, cx)
+            name = self.name
         );
         let mut dialog = Dialog::new(title)
             .child(medium(say!("The next one begins anew."), 14., theme.ink))

@@ -175,13 +175,13 @@ fn next_of_ready(task: &Task) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use std::time::SystemTime;
+    use std::time::{Duration, SystemTime};
 
-    use nook_protocol::task::TaskState;
     use nook_protocol::task::samples::task;
+    use nook_protocol::task::{Task, TaskState, Tried};
 
     use super::Status;
-    use crate::card::{Now, TimeZone};
+    use crate::card::{Card, Now, TimeZone};
 
     #[test]
     fn a_task_says_where_it_is_and_what_comes_next() {
@@ -199,5 +199,22 @@ mod tests {
         assert_eq!(said(TaskState::NeedsReview), expected("Undecided", ""));
         let works = expected("Working", "Next: the gates");
         assert_eq!(said(TaskState::Running), works);
+    }
+
+    #[test]
+    fn the_card_and_the_open_task_say_that_a_fix_did_not_help() {
+        let now = Now {
+            at: SystemTime::now(),
+            zone: &TimeZone::UTC,
+        };
+        let task = Task {
+            tried: Some(Tried::NothingChanged),
+            state_since: now.at - Duration::from_mins(2),
+            reason: "the agent changed nothing".to_owned(),
+            ..task(TaskState::Failed)
+        };
+        let said = "The agent changed nothing, 2m ago";
+        assert_eq!(Card::of(&task, now).reason, said);
+        assert_eq!(Status::of(&task, None, 0, now).more, said);
     }
 }

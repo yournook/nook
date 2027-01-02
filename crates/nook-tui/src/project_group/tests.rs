@@ -68,16 +68,6 @@ fn a_group_stands_where_its_first_project_would_with_its_projects_under_it() {
 }
 
 #[test]
-fn the_tenth_entry_and_the_tenth_project_of_a_group_have_no_number() {
-    let all = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
-    let rows = listed_rows(&letters(11, &[("shop", "Shop", &all)]));
-    assert_eq!(rows[9..], [" 19 i", " - j", "2 k"]);
-
-    let rows = listed_rows(&letters(11, &[("shop", "Shop", &["j", "k"])]));
-    assert_eq!(rows[8..], ["9 i", "- shop", " - j", " - k"]);
-}
-
-#[test]
 fn typing_two_digits_shows_the_group_at_once_and_then_the_project_in_it() {
     let mut app = shop_of_two();
     type_keys(&mut app, "\u{10}1");

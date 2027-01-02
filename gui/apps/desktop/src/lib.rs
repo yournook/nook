@@ -14,12 +14,15 @@ mod fake;
 pub mod home;
 pub mod keys;
 pub mod language;
+mod mac;
+pub mod menu_bar;
 pub mod nook;
 pub mod notices;
 pub mod screens;
 pub mod shell;
 pub mod told;
 pub mod ui;
+pub mod window;
 
 /// What has to be there before the first window.
 pub fn set_up(cx: &mut App) {

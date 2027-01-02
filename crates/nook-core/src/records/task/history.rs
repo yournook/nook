@@ -1032,6 +1032,9 @@ impl History {
         if let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) {
             run.resumes = knows;
             last.resumed = knows;
+            if !knows && last.purpose == Purpose::Resume {
+                last.purpose = Purpose::Retry;
+            }
             last.agent = agent;
         }
     }

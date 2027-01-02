@@ -535,6 +535,7 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
         let waits = history(events(agent));
         assert_eq!(waits.goes_on_in().is_some(), goes_on, "{agent:?}");
         assert_eq!(waits.agent_runs[1].resumed, goes_on, "{agent:?}");
+        assert_eq!(waits.agent_runs[1].purpose, Purpose::AutoRetry, "{agent:?}");
         assert_eq!(waits.agent(), Some(agent.unwrap_or("plain")));
         let began = [
             events(agent),
@@ -547,6 +548,38 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
 
     let by_itself = history(events(None)).began_again();
     assert_eq!(by_itself, ["nook resumed the task by itself after: test"]);
+}
+
+/// #608 compares the tokens of runs with the same purpose, and a new conversation reads everything
+/// again.
+#[test]
+fn a_resume_that_waits_is_a_retry_once_another_agent_is_to_do_it() {
+    let purpose = |agent: Option<&str>, begins: Event| {
+        let rescheduled = Rescheduled {
+            priority: Priority::Normal,
+            after: Vec::new(),
+            sets_priority: false,
+            agent: agent.map(str::to_owned),
+        };
+        let history = history(vec![
+            Event::TaskCreated(TaskCreated {
+                agent: Some("plain".to_owned()),
+                ..created("nook/1")
+            }),
+            Event::StateChanged(changed(TaskState::Preparing, Trigger::PreparationSucceeded)),
+            said("a"),
+            Event::StateChanged(changed(TaskState::Running, Trigger::AgentFailed)),
+            begins,
+            Event::Rescheduled(rescheduled),
+        ]);
+        history.agent_runs[1].purpose
+    };
+    let resume = || again(TaskState::Error, Trigger::Resume, None);
+    assert_eq!(purpose(None, resume()), Purpose::Resume);
+    assert_eq!(purpose(Some("plain"), resume()), Purpose::Resume);
+    assert_eq!(purpose(Some("other"), resume()), Purpose::Retry);
+    let talk = again(TaskState::Error, Trigger::Talk, None);
+    assert_eq!(purpose(Some("other"), talk), Purpose::Talk);
 }
 
 #[test]

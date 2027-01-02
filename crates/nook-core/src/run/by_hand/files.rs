@@ -263,22 +263,23 @@ fn see(path: &Path, before: &Seen, name: &str) -> Result<Option<Content>, Error>
             let target = fs::read_link(path).map_err(|error| failed(&error))?;
             format!("link {:x}", Sha256::digest(target.as_os_str().as_bytes()))
         }
-        None if found.is_file() => {
-            let mut hasher = Sha256::new();
-            // Something else can be there by now, and a pipe would wait for a writer.
-            let flags = OFlags::NONBLOCK | OFlags::NOFOLLOW;
-            let file = fs::OpenOptions::new()
-                .read(true)
-                .custom_flags(flags.bits().cast_signed())
-                .open(path);
-            file.and_then(|mut file| io::copy(&mut file, &mut hasher))
-                .map_err(|error| failed(&error))?;
-            format!("{:x}", hasher.finalize())
-        }
+        None if found.is_file() => hash_of(path).map_err(|error| failed(&error))?,
         // Git takes neither a directory nor a pipe for a file.
         None => return Ok(None),
     };
     Ok(Some(Content { stat, hash }))
+}
+
+fn hash_of(path: &Path) -> io::Result<String> {
+    // Something else can be there by now, and a pipe would wait for a writer.
+    let flags = OFlags::NONBLOCK | OFlags::NOFOLLOW;
+    let mut file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(flags.bits().cast_signed())
+        .open(path)?;
+    let mut hasher = Sha256::new();
+    io::copy(&mut file, &mut hasher)?;
+    Ok(format!("{:x}", hasher.finalize()))
 }
 
 /// Something else can be where one of its directories was.

@@ -136,6 +136,7 @@ fn sample_details() -> TaskDetails {
                     why: WhyHere::OwnCommits { count: 2 },
                 },
             }),
+            first: Some("ba5e0".to_owned()),
         }),
         settings_from: Some(SettingsFrom::Here {
             branch: "main".to_owned(),

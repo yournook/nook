@@ -688,6 +688,7 @@
 "It has no changed lines." = "Aucune ligne n’a changé."
 "It has no nook.toml. `nook init` creates one." = "Il n’a pas de nook.toml. `nook init` en crée un."
 "It has not run yet." = "Elle ne s’est pas encore exécutée."
+"It has taken in newer commits since then. Its changes are those after this one:" = "Elle a intégré des commits plus récents depuis. Ses changements sont ceux qui suivent celui-ci :"
 "It has task {task}. Opening that would lose what you wrote here." = "Elle a déjà la tâche {task}. L’ouvrir ferait perdre votre texte."
 "It is closed on GitHub and not merged. The task, its worktree, and its branches stay." = "Elle est fermée sur GitHub sans être fusionnée. La tâche, son worktree et ses branches restent."
 "It is closed on GitHub and not merged." = "Elle est fermée sur GitHub et non fusionnée."

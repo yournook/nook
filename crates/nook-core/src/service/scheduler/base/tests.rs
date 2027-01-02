@@ -309,6 +309,30 @@ async fn a_task_passes_if_the_base_branch_is_updated_meanwhile() {
     }
 }
 
+/// What is said of the start is about the commit of that time.
+#[tokio::test]
+async fn the_details_keep_the_first_commit_if_a_newer_one_was_taken_in() {
+    let on = OnGitHub::new();
+    let first = on.main();
+    let home = on.app.home.path().to_owned();
+    let waits = wait_until_exists(&format!("'{}'", home.join("go").display()));
+    let mut new = on.app.new_task();
+    let runs = home.join("runs");
+    let script = format!("echo mine > added; : > '{}'; {waits}", runs.display());
+    new.work = Work::Prompt(script);
+    let id = on.app.scheduler.request(new).await.unwrap().id;
+    until("the agent runs", || runs.exists()).await;
+    let later = on.others_push("code", "theirs\n");
+    fs::write(home.join("go"), "").unwrap();
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    let start = on.details(id).await.start.unwrap();
+    assert_eq!((start.first, start.commit), (Some(first), later));
+    assert_eq!(start.base.unwrap().from, on_github(0, true));
+
+    let next = on.run(WRITES).await;
+    assert_eq!(next.start.unwrap().first, None);
+}
+
 #[tokio::test]
 async fn an_agent_that_moves_an_updated_branch_further_needs_a_person() {
     let on = OnGitHub::new();

@@ -688,6 +688,7 @@
 "It has no changed lines." = "変更された行はありません。"
 "It has no nook.toml. `nook init` creates one." = "nook.tomlがありません。`nook init`で作成できます。"
 "It has not run yet." = "まだ実行していません。"
+"It has taken in newer commits since then. Its changes are those after this one:" = "その後、新しいコミットを取り込んでいます。このタスクの変更は、次のコミットより後のものです:"
 "It has task {task}. Opening that would lose what you wrote here." = "すでにタスク{task}があります。開くと、ここに書いた内容が消えます。"
 "It is closed on GitHub and not merged. The task, its worktree, and its branches stay." = "GitHubでマージせずに閉じます。タスク、worktree、ブランチは残ります。"
 "It is closed on GitHub and not merged." = "GitHubで閉じ、マージはしません。"

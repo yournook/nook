@@ -99,6 +99,8 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         asked: history.asked,
         settings_from,
         start: history.base_commit.map(|commit| StartedAt {
+            first: { history.started_at }
+                .filter(|first| history.started_base.is_some() && *first != commit),
             commit,
             contains: history.contains,
             base: history.started_base,

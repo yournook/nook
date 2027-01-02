@@ -80,6 +80,8 @@ pub(crate) struct History {
     pub(crate) contains: Vec<TaskId>,
     /// Why the first worktree started where it did.
     pub(crate) started_base: Option<StartedBase>,
+    /// The commit of it. `base_commit` can be a newer one by now.
+    pub(crate) started_at: Option<String>,
     /// The commits that the task started with or may have merged since.
     pub(crate) bases: Bases,
     /// The update that the run brings in, until the branch has it or the run has ended.
@@ -326,6 +328,7 @@ impl History {
             Event::ConfigRecorded(config) => self.take_config(config),
             Event::StartFound(built_on) => self.starts.push(built_on),
             Event::WorktreeCreated(created) => {
+                self.started_at = Some(created.base_commit.clone());
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
                 self.started_base = created.base;

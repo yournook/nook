@@ -8,10 +8,12 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use nook_app_model::open::Carrier;
 use nook_app_model::{NoWay, Open};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
+use crate::carried::Carried;
 use crate::code::{Invitation, MOST_HOSTS, is_host};
 use crate::key::KEY;
 use crate::noise::{HANDSHAKE_LIMIT, Kind, Opener, SILENCE, Sealer, greet};
@@ -126,6 +128,10 @@ impl RemoteComputer {
     /// `nook_client::attempt_over`. It ends when the connection does, and closing it closes the
     /// connection. This takes up to half a minute if the computer is hard to reach.
     pub fn connect(&self) -> Result<UnixStream> {
+        Ok(self.connect_carried()?.0)
+    }
+
+    fn connect_carried(&self) -> Result<(UnixStream, Carried)> {
         let lost = |_| Error::Lost {
             computer: self.record().name,
         };
@@ -242,14 +248,23 @@ impl Drop for Turn<'_> {
 
 impl Open for RemoteComputer {
     fn open(&self) -> std::result::Result<UnixStream, NoWay> {
-        self.connect().map_err(|error| match error {
-            Error::NoDaemon { .. } => NoWay::NotRunning,
-            Error::OtherVersion { .. } => NoWay::Refused(error.to_string()),
-            // One that was not accepted is here too: that also comes when something in the network
-            // closes the connection. So the app goes on trying, and the reason says what a person
-            // can do.
-            _ => NoWay::Failed(error.to_string()),
-        })
+        self.connect().map_err(|error| no_way(&error))
+    }
+
+    fn open_carried(&self) -> std::result::Result<(UnixStream, Option<Arc<dyn Carrier>>), NoWay> {
+        let (stream, carried) = self.connect_carried().map_err(|error| no_way(&error))?;
+        Ok((stream, Some(Arc::new(carried))))
+    }
+}
+
+fn no_way(error: &Error) -> NoWay {
+    match error {
+        Error::NoDaemon { .. } => NoWay::NotRunning,
+        Error::OtherVersion { .. } => NoWay::Refused(error.to_string()),
+        // One that was not accepted is here too: that also comes when something in the network
+        // closes the connection. So the app goes on trying, and the reason says what a person can
+        // do.
+        _ => NoWay::Failed(error.to_string()),
     }
 }
 
@@ -383,7 +398,7 @@ impl Reached {
     }
 
     /// Two threads carry the bytes. Both end when either side closes.
-    fn into_stream(self) -> io::Result<UnixStream> {
+    fn into_stream(self) -> io::Result<(UnixStream, Carried)> {
         let Self {
             stream,
             mut sealer,
@@ -398,11 +413,12 @@ impl Reached {
             rustix::net::sockopt::set_socket_nosigpipe(end, true)?;
         }
         let ends = Arc::new((ours, stream));
-        let asking = Arc::clone(&ends);
+        let in_hand = Arc::<Mutex<()>>::default();
+        let (asking, sending) = (Arc::clone(&ends), Arc::clone(&in_hand));
         thread::Builder::new()
             .name("to computer".to_owned())
             .spawn(move || {
-                if send_all(&asking.0, &asking.1, &mut sealer, None).is_err() {
+                if send_all(&asking.0, &asking.1, &mut sealer, None, &sending).is_err() {
                     close(&asking);
                 }
             })?;
@@ -418,7 +434,7 @@ impl Reached {
             close(&ends);
             return Err(error);
         }
-        Ok(theirs)
+        Ok((theirs, Carried { ends, in_hand }))
     }
 }
 
@@ -428,10 +444,22 @@ fn close((ours, computer): &(UnixStream, TcpStream)) {
     let _ = computer.shutdown(Shutdown::Both);
 }
 
-fn receive_all(computer: &TcpStream, mut ours: &UnixStream, opener: &mut Opener) -> io::Result<()> {
+/// Until the computer says that it ends. Once the app has closed, the rest is thrown away, because
+/// what the app wrote last can still be on its way, and closing would lose that.
+pub(crate) fn receive_all(
+    computer: &TcpStream,
+    mut ours: &UnixStream,
+    opener: &mut Opener,
+) -> io::Result<()> {
+    let mut app_closed: Option<Instant> = None;
     loop {
-        match opener.receive(computer, Instant::now() + SILENCE)? {
-            (Kind::Data, bytes) => ours.write_all(bytes)?,
+        let since = app_closed.unwrap_or_else(Instant::now);
+        match opener.receive(computer, since + SILENCE)? {
+            (Kind::Data, bytes) => {
+                if app_closed.is_none() && ours.write_all(bytes).is_err() {
+                    app_closed = Some(Instant::now());
+                }
+            }
             (Kind::Ping, _) => {}
             (Kind::End, _) => return Ok(()),
             (Kind::Word, _) => return Err(io::ErrorKind::InvalidData.into()),

@@ -10,6 +10,7 @@
 //! | ask GitHub after a push | [`a_push_wakes_the_loop_that_asks_github`] |
 //! | a conversation, a second push | `the_agent_gets_the_comments_and_the_same_pull_request_gets_the_fix` |
 //! | merge | `end::a_confirmed_merge_is_done_on_github_and_closes_the_task`, also `…_squash_…` and `…_rebase_…` |
+//! | merge without a person | `merge_by_itself::what_passed_is_merged_once_and_says_so` |
 //! | close what was merged on GitHub | `teardown::a_merged_task_keeps_the_tmpdir_of_a_server_that_goes_on` |
 //! | close the pull request | `end::a_closed_pull_request_leaves_the_task_and_its_branches` |
 //! | drop | `submodules::a_dropped_task_goes_with_a_submodule_in_which_nothing_would_be_lost` |

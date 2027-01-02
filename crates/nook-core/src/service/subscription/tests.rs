@@ -143,6 +143,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             has_open_suite: false,
             is_before_base_moved: false,
             base_now: None,
+            if_nook_merges: None,
             merge_queue: crate::records::pull_request::MergeQueue::NoQueue,
         }))
     } else {

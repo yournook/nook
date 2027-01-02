@@ -2,9 +2,11 @@ use std::num::NonZeroUsize;
 use std::time::UNIX_EPOCH;
 
 use super::{LiveTasks, Slots};
+use crate::event::PullRequest;
 use crate::hold::Hold;
 use crate::protocol::samples::issue::sample_issue;
-use crate::protocol::{Response, Snapshot, TaskNotClosed};
+use crate::protocol::{Response, Snapshot, TaskNotClosed, TaskNotMerged};
+use crate::pull_request::event::samples::sample_pull_request;
 use crate::stop::{Stop, StoppedBy};
 use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
 
@@ -32,6 +34,35 @@ fn a_task_that_went_on_is_not_one_that_cannot_be_closed() {
     };
     assert_eq!(told(task(7)), Some(NotClosed::Fails(why)));
     assert_eq!(told(task(8)), None);
+}
+
+#[test]
+fn a_task_with_another_commit_is_not_one_that_could_not_be_merged() {
+    let mut live = LiveTasks::default();
+    let task = |commit: &str| {
+        let pull_request = PullRequest {
+            commit: commit.to_owned(),
+            ..sample_pull_request()
+        };
+        Task {
+            pull_request: Some(pull_request),
+            ..samples::task(TaskState::Passed)
+        }
+    };
+    let not_merged = TaskNotMerged {
+        task: task("c1").id,
+        commit: "c1".to_owned(),
+        why: "no answer".to_owned(),
+    };
+    let tasks = vec![not_merged];
+    live.apply(Response::TasksNotMerged { tasks });
+    let mut told = |task: Task| {
+        let tasks = vec![task];
+        live.apply(Response::Snapshot(Snapshot { seq: 1, tasks }));
+        live.tasks().next().unwrap().not_merged.clone()
+    };
+    assert_eq!(told(task("c1")).as_deref(), Some("no answer"));
+    assert_eq!(told(task("c2")), None);
 }
 
 #[test]

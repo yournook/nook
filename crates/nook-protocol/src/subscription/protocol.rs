@@ -40,9 +40,18 @@ pub struct TaskNotClosed {
     pub by_merge: bool,
 }
 
+/// The state of the task says nothing about it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TaskNotMerged {
+    pub task: TaskId,
+    /// The one that Nook tried to merge. With another one, this is over.
+    pub commit: String,
+    pub why: String,
+}
+
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{NoRoom, Snapshot, TaskActivity, TaskNotClosed};
+    use super::{NoRoom, Snapshot, TaskActivity, TaskNotClosed, TaskNotMerged};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -149,6 +158,7 @@ pub mod samples {
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
             tokens: Box::default(),
+            not_merged: None,
         }
     }
 
@@ -231,6 +241,13 @@ pub mod samples {
                         by_merge: true,
                     },
                 ],
+            },
+            Response::TasksNotMerged {
+                tasks: vec![TaskNotMerged {
+                    task: TaskId::new(7).unwrap(),
+                    commit: "c0ffee".to_owned(),
+                    why: "Bad Gateway (HTTP 502)".to_owned(),
+                }],
             },
         ]
     }

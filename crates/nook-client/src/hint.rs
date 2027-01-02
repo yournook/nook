@@ -179,6 +179,7 @@ fn texts_of(response: &mut Response) -> Vec<&mut String> {
         Response::TasksNotClosed { tasks } => {
             tasks.iter_mut().filter_map(|it| it.why.as_mut()).collect()
         }
+        Response::TasksNotMerged { tasks } => tasks.iter_mut().map(|it| &mut it.why).collect(),
         Response::TaskDetails(details) => {
             let failed = details.push_failed.as_mut().map(|it| &mut it.detail);
             let unreachable = details.pull_request_unreachable.as_mut();

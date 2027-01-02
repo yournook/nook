@@ -6,13 +6,15 @@ use serde::Deserialize;
 
 use super::MergeQueue;
 use super::status::{
-    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Review, ReviewVerdict, Rules,
+    Comment, Conflict, DefaultBranch, IfNookMerges, Mergeability, NotPassed, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::Error;
 use crate::repository::github::{
-    Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable,
+    Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable, unreadable,
 };
+
+mod runs;
 
 /// GitHub limits how much one request may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -60,12 +62,33 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
 }
 fragment said on Comment { body authorAssociation author { login } }";
 
+/// A run that waits, for example for another one of its group, has no job yet, and then the list of
+/// the checks does not have it. Every app that could check something has a suite, also if it never
+/// does, so only those of GitHub Actions say something.
+///
+/// The settings of a project are in the default branch, which need not be the base.
+const IF_NOOK_MERGES: &str = "suites: commits(last: 1) { nodes { commit { oid \
+                              checkSuites(first: 100) { \
+                              pageInfo { hasNextPage hasPreviousPage } \
+                              nodes { status conclusion app { slug } \
+                              workflowRun { workflow { name } } \
+                              } } } } } \
+                              project: baseRepository { \
+                              defaultBranchRef { name target { oid } } }";
+
+/// A pull request that GitHub is asked about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Asked {
+    pub(crate) number: u64,
+    /// Nook may merge it by itself, so it has to know more.
+    pub(crate) for_a_merge: bool,
+}
+
 impl GitHub<'_> {
-    pub(crate) fn status_of(
-        &self,
-        numbers: &[u64],
-    ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-        read_statuses(&mut self.ask(&[statuses(PULLS, numbers)])?, PULLS, numbers)
+    pub(crate) fn status_of(&self, asked: Asked) -> Result<Option<PullRequestStatus>, Error> {
+        let asked = [asked];
+        let mut answers = self.ask(&[statuses(PULLS, &asked)])?;
+        Ok(read_statuses(&mut answers, PULLS, &asked)?.remove(&asked[0].number))
     }
 
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
@@ -79,12 +102,17 @@ pub(crate) const PULLS: &str = "repository";
 /// reason to know nothing of an open one.
 pub(crate) const CLOSED_PULLS: &str = "closed";
 
-pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
+pub(crate) fn statuses(name: &'static str, asked: &[Asked]) -> Part<'static> {
     let mut fields = String::new();
-    for number in numbers {
+    for Asked {
+        number,
+        for_a_merge,
+    } in asked
+    {
+        let more = if *for_a_merge { IF_NOOK_MERGES } else { "" };
         let _ = write!(
             fields,
-            "p{number}: pullRequest(number: {number}) {{ ...fields }} "
+            "p{number}: pullRequest(number: {number}) {{ ...fields {more}}} "
         );
     }
     Part {
@@ -98,17 +126,28 @@ pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
 pub(crate) fn read_statuses(
     answers: &mut Answers,
     name: &str,
-    numbers: &[u64],
+    asked: &[Asked],
 ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
     let pulls: Option<HashMap<String, Option<Pull>>> = answers.take(name)?;
     let mut pulls = pulls.unwrap_or_default();
-    Ok(numbers
-        .iter()
-        .filter_map(|&number| {
-            let pull = pulls.remove(&format!("p{number}"))??;
-            Some((number, pull.into()))
-        })
-        .collect())
+    let mut statuses = HashMap::new();
+    for Asked {
+        number,
+        for_a_merge,
+    } in asked
+    {
+        let Some(mut pull) = pulls.remove(&format!("p{number}")).flatten() else {
+            continue;
+        };
+        let known = for_a_merge.then(|| pull.if_nook_merges()).transpose()?;
+        let mut status = PullRequestStatus::from(pull);
+        if let Some((has_open_run, known)) = known {
+            status.has_open_suite |= has_open_run;
+            status.if_nook_merges = Some(Box::new(known));
+        }
+        statuses.insert(*number, status);
+    }
+    Ok(statuses)
 }
 
 #[derive(Debug, Deserialize)]
@@ -136,6 +175,23 @@ struct Pull {
     review_threads: List<Thread>,
     comments: List<Said>,
     commits: Nodes<CommitNode>,
+    /// This and the next one are only there if they were asked for.
+    suites: Option<Nodes<runs::SuitesNode>>,
+    project: Option<Project>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Project {
+    #[serde(deserialize_with = "nullable")]
+    default_branch_ref: Option<NamedRef>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NamedRef {
+    name: String,
+    #[serde(deserialize_with = "nullable")]
+    target: Option<Target>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -289,6 +345,54 @@ struct App {
     slug: String,
 }
 
+impl Pull {
+    /// Returns first whether a run has not ended.
+    fn if_nook_merges(&mut self) -> Result<(bool, IfNookMerges), Error> {
+        let suites = { self.suites.take() }.ok_or_else(|| unreadable("it has no check suites"))?;
+        let project = { self.project.take() }.ok_or_else(|| unreadable("it has no repository"))?;
+        let runs = runs::ended(suites, &self.head_ref_oid);
+        let (is_open, of_all) = self.all_checks();
+        let default_branch = project.default_branch_ref.and_then(|branch| {
+            Some(DefaultBranch {
+                name: branch.name,
+                commit: branch.target?.oid,
+            })
+        });
+        let known = IfNookMerges {
+            not_passed: runs.not_passed.or(of_all),
+            default_branch,
+            settings: None,
+        };
+        Ok((runs.has_open || is_open, known))
+    }
+
+    /// What GitHub says about all checks together, as [`runs::ended`] says it about the runs.
+    /// The list of them need not say the same.
+    fn all_checks(&self) -> (bool, Option<NotPassed>) {
+        let commit = self.commits.nodes.first().map(|node| &node.commit);
+        let rollup = commit
+            .filter(|commit| commit.oid == self.head_ref_oid)
+            .and_then(|commit| commit.status_check_rollup.as_ref());
+        let not_passed = |ended: &str| NotPassed {
+            workflow: None,
+            ended: Some(in_words(ended)),
+        };
+        match rollup.map(|rollup| rollup.state.as_str()) {
+            Some("PENDING" | "EXPECTED") => (true, None),
+            None | Some("SUCCESS") => {
+                let state = self.merge_state_status.as_str();
+                (false, (state == "UNSTABLE").then(|| not_passed(state)))
+            }
+            Some(state) => (false, Some(not_passed(state))),
+        }
+    }
+}
+
+/// GitHub writes `STARTUP_FAILURE`.
+fn in_words(name: &str) -> String {
+    short_line(name).replace('_', " ").to_lowercase()
+}
+
 impl From<Pull> for PullRequestStatus {
     fn from(pull: Pull) -> Self {
         let base_commit = pull.base_ref.and_then(|base| base.target);
@@ -361,6 +465,7 @@ impl From<Pull> for PullRequestStatus {
             has_open_suite,
             is_before_base_moved: false,
             base_now: None,
+            if_nook_merges: None,
             checks,
             merge_queue,
         }
@@ -405,8 +510,12 @@ fn merge_queue(
 
 impl Suite {
     fn is_of_actions(&self) -> bool {
-        { self.app.as_ref() }.is_some_and(|app| app.slug == "github-actions")
+        is_of_actions(self.app.as_ref())
     }
+}
+
+fn is_of_actions(app: Option<&App>) -> bool {
+    app.is_some_and(|app| app.slug == "github-actions")
 }
 
 impl Rollup {
@@ -463,9 +572,7 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let is_action = check_suite
-                    .app
-                    .is_some_and(|app| app.slug == "github-actions");
+                let is_action = check_suite.is_of_actions();
                 PullRequestCheck {
                     name,
                     outcome: match conclusion.as_deref() {

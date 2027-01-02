@@ -353,11 +353,12 @@ fn a_new_pull_request_and_an_answer_of_github_take_the_place_of_what_was_known()
         commit: "c2".to_owned(),
         ..sample_status()
     };
-    let answered = Task {
+    let mut answered = Task {
         pull_request_status: Some(status.clone()),
         pull_request_unreachable: None,
         ..before.clone()
     };
+    answered.merging.note_status(&status);
     let observed = Event::PullRequestObserved(Box::new(status));
     assert_eq!(after(&before, observed), answered);
     let unreachable = Event::PullRequestUnreachable(sample_unreachable());
@@ -373,6 +374,8 @@ fn a_new_pull_request_and_an_answer_of_github_take_the_place_of_what_was_known()
         pull_request: Some(pull_request.clone()),
         pull_request_status: None,
         push_failed: None,
+        // What GitHub said about the merge of another one does not count.
+        merging: before.merging.clone(),
         ..answered
     };
     assert_eq!(

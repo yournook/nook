@@ -272,7 +272,7 @@ impl App {
                         text: text.clone(),
                         expects: None,
                     };
-                    this.open_store(&project)?.edit_prompt(id, &new)?;
+                    this.open_store(&project)?.edit_prompt(id, &new, false)?;
                 }
                 again
             })

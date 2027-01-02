@@ -9,6 +9,8 @@ final class OpenComputer {
     private(set) var board: BoardView
     /// The task that is on the screen.
     var task: TaskModel?
+    /// The conversation that is over everything else.
+    var talk: TalkModel?
     /// What to say for a moment.
     var toast: String?
     /// What failed while the person was somewhere else. It stays until the person has read it.
@@ -55,6 +57,7 @@ final class OpenComputer {
         }
         if wasLost, board.notice == nil { task?.connectionIsBack() }
         task?.refresh()
+        talk?.refresh()
     }
 
     /// Some texts come from the core together with what they are about.
@@ -76,7 +79,27 @@ final class OpenComputer {
     func comeBack() {
         core.setUtcOffset(seconds: Int32(TimeZone.current.secondsFromGMT()))
         core.connectAgain()
+        talk?.core.comeBack()
         refresh()
+    }
+
+    /// The agents go on.
+    func leave() { talk?.core.leave() }
+
+    func openTalk(_ project: String, _ number: UInt64) {
+        openTalk { try core.talk(project: project, number: number, listener: $0) }
+    }
+
+    func openLead() {
+        openTalk { try core.talkWithLead(place: board.place, listener: $0) }
+    }
+
+    private func openTalk(_ open: (TalkListener) throws -> TalkScreen) {
+        do {
+            talk = try TalkModel(open: open)
+        } catch {
+            toast = error.says
+        }
     }
 
     func openTask(_ project: String, _ number: UInt64) {

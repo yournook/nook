@@ -3550,6 +3550,7 @@ $ nook status 14 --json
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -3732,6 +3733,7 @@ $ nook status 15 --json
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "not_queued"
       }

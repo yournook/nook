@@ -73,6 +73,14 @@ fn has_files_of_nook(hold: &Hold) -> bool {
     matches!(hold, Hold::Disk { disks, .. } if disks.iter().any(is_of_nook))
 }
 
+/// Returns whether Nook has files on a disk that lacks the room.
+async fn until_one_waits(held: &mut watch::Receiver<Held>) -> bool {
+    { held.wait_for(|held| !held.is_empty()).await }
+        .expect("the scheduler keeps the sender")
+        .all()
+        .any(|(_, hold)| has_files_of_nook(hold))
+}
+
 impl Scheduler {
     /// This can take a moment, so it must be called where it may block, and before `running` is
     /// locked.
@@ -190,10 +198,7 @@ impl Scheduler {
         let mut ended = self.0.ended.subscribe();
         let mut last_try: Option<Instant> = None;
         loop {
-            let can_help = { held.wait_for(|held| !held.is_empty()).await }
-                .expect("the scheduler keeps the sender")
-                .all()
-                .any(|(_, hold)| has_files_of_nook(hold));
+            let can_help = until_one_waits(&mut held).await;
             let is_due = ended.has_changed().unwrap_or(false)
                 || last_try.is_none_or(|last| last.elapsed() >= MAKE_ROOM_AGAIN);
             if can_help && is_due {

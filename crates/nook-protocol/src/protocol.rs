@@ -41,8 +41,9 @@
 //! answer.
 //!
 //! - The daemon sends `session_resized` and `session_output` messages from the start of the
-//!   session, in order, so every client has the same screen. `session_ended` is the last message,
-//!   and the only one if the agent was never started.
+//!   session, in order, so every client has the same screen. `session_caught_up` comes once, after
+//!   all of them that were there before the client. `session_ended` is the last message, and the
+//!   only one if the agent was never started.
 //! - The client sends [`SessionInput`] messages, which have no answer. A line that is not one ends
 //!   the connection.
 //! - Closing the connection detaches the client. The agent goes on.
@@ -393,6 +394,14 @@ pub enum Request {
         /// `None` if the [`MergePlan`] has no method.
         method: Option<MergeMethod>,
     },
+    /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
+    /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
+    /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
+    HoldMerge {
+        project: ProjectName,
+        task: TaskId,
+        held: bool,
+    },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
     /// again.
@@ -650,6 +659,9 @@ impl Request {
             Self::MergePullRequest { task, target, .. } => {
                 Allowed::WithYes(format!("nook task merge {task} --pr {}", target.number))
             }
+            Self::HoldMerge {
+                task, held: false, ..
+            } => Allowed::WithYes(format!("nook task hold-merge {task} --release")),
             Self::ClosePullRequest { task, .. } => {
                 Allowed::WithYes(format!("nook task close-pr {task}"))
             }
@@ -678,6 +690,7 @@ impl Request {
             | Self::PlanPullRequest { .. }
             | Self::OpenPullRequest { .. }
             | Self::PlanMerge { .. }
+            | Self::HoldMerge { held: true, .. }
             | Self::DraftIssue { .. }
             | Self::OpenIssue { .. }
             | Self::AddAccount { .. }
@@ -891,6 +904,11 @@ pub enum Response {
         /// Ordered by ID.
         tasks: Vec<TaskNotClosed>,
     },
+    /// The tasks that Nook could not merge by itself yet. It tries again.
+    TasksNotMerged {
+        /// Ordered by ID.
+        tasks: Vec<TaskNotMerged>,
+    },
     Usage {
         /// One for each account that can tell its usage, always in the same order.
         usages: Vec<Usage>,
@@ -901,6 +919,8 @@ pub enum Response {
     AccountAdded(AccountReport),
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
+    /// The client has what was printed before it came, so its screen is the one of now.
+    SessionCaughtUp,
     SessionEnded,
     /// The connection stays open.
     Error {

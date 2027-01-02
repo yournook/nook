@@ -542,6 +542,7 @@ If the command fails, for example because the task does not exist, it prints not
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -650,7 +651,7 @@ If the command fails, for example because the task does not exist, it prints not
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `base_commit` | string | The commit that the changes are counted against: the one that the task started from, or the newest commit of the base branch on GitHub that has been merged into the task since. |
-| `skips_ci` | boolean or null | Whether the message of a commit since `base_commit` tells GitHub to run no checks, as with `[skip ci]`. Null if an older nook recorded the changes, because it did not look. |
+| `skips_ci` | boolean or null | Whether the message of a commit since `base_commit` tells GitHub to run no checks, as with `[skip ci]`. Null if nobody can tell, because a message names an encoding other than UTF-8, has a NUL, or is not UTF-8, or if an older nook recorded the changes, because it did not look. |
 | `files` | array | Every changed file. |
 | `path` | string | The path of the file, relative to the root of the repository. |
 | `is_new` | boolean | Whether the task added the file. A renamed file counts as a deleted file and a new one. |

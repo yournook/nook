@@ -24,6 +24,8 @@ pub mod review;
 pub mod session;
 pub mod snapshot;
 pub mod status;
+pub mod talk;
+pub mod terminal;
 pub mod usage;
 
 pub use ask::Failure;

@@ -1,13 +1,15 @@
+use nook_protocol::event::{Event, Origin};
+
 use super::{Controls, Scheduler};
 use crate::Error;
-use crate::records::task::{TaskId, TaskState};
+use crate::records::task::{Task, TaskId, TaskState};
 use crate::repository::changes::ChangesSoFar;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
     /// Waits until the task has started. Any number of clients can be attached. All of them see the
-    /// same and can type, and the last one that gives a size decides about it.
+    /// same and can type, and the size is that of the one who came or typed last.
     pub async fn attach(
         &self,
         project: ProjectName,
@@ -37,7 +39,10 @@ impl Scheduler {
                 None => return Err(Error::daemon_stopping()),
             };
             match terminal {
-                Some(terminal) => return Ok(terminal.attach(size)),
+                Some(terminal) => {
+                    self.note_who_types(&project, id).await?;
+                    return Ok(terminal.attach(size));
+                }
                 None if state.is_pending() => {}
                 None => {
                     return Err(Error::other(format!(
@@ -50,6 +55,21 @@ impl Scheduler {
                 .await
                 .expect("the scheduler keeps the sender");
         }
+    }
+
+    /// What a lead types is not recorded, so it counts as soon as it can type.
+    async fn note_who_types(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        if !self.is_for_a_lead() {
+            return Ok(());
+        }
+        let project = project.clone();
+        self.blocking(move |this| {
+            let mut store = this.open_store(&project)?;
+            let hold =
+                |task: &Task| Ok(task.hold_merge_because(Origin::Lead).map(Event::MergeHeld));
+            store.record_checked(id, hold).map(drop)
+        })
+        .await
     }
 
     /// Returns without waiting for the end. The task goes on as if the agent had exited with code
@@ -118,3 +138,6 @@ fn not_interactive(id: TaskId) -> Error {
         "task {id} is not interactive, so there is no session to attach to"
     ))
 }
+
+#[cfg(test)]
+mod tests;

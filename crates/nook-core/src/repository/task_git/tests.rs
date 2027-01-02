@@ -85,3 +85,17 @@ fn a_worktree_is_not_gone_if_only_something_cannot_be_read() {
     );
     assert!(why.starts_with(&says), "{why}");
 }
+
+#[test]
+fn a_worktree_of_another_repository_is_none_of_this_one() {
+    let fixture = Fixture::new();
+    let other = TestRepo::init(fixture.home.path().join("other"));
+    other.write("file", "x\n").commit("initial commit");
+    let gone = || Error::refused("gone");
+    let index = fixture.home.path().join("index");
+    let found = |repo: &TestRepo| {
+        TaskGit::find(gone, repo.path(), &fixture.worktree, index.clone()).is_ok()
+    };
+    assert!(found(&fixture.repo));
+    assert!(!found(&other));
+}

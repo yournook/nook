@@ -144,12 +144,24 @@ impl GitHub<'_> {
         })
     }
 
-    /// `$input` is the only variable of `mutation`.
-    pub(crate) fn mutate(&self, mutation: &str, input: &Value) -> Result<(), Error> {
+    /// `$input` is the only variable of `mutation`. The inner error is a clear no of GitHub. With
+    /// the outer one, nobody knows whether it did what it was asked.
+    pub(crate) fn mutate(&self, mutation: &str, input: &Value) -> Result<Result<(), Error>, Error> {
         let request = json!({ "query": mutation, "variables": { "input": input } });
         let args = ["graphql", "--input", "-"];
         let output = self.call(&args, request.to_string().as_bytes())?;
-        self.failure(&output).map_or(Ok(()), Err)
+        let Some(failure) = self.failure(&output) else {
+            return Ok(Ok(()));
+        };
+        let failed = serde_json::from_slice::<Failed>(&output.stdout);
+        let is_refused = failed.is_ok_and(|failed| {
+            !failed.errors.is_empty() && failed.errors.iter().all(Failure::is_refusal)
+        });
+        if is_refused {
+            Ok(Err(failure))
+        } else {
+            Err(failure)
+        }
     }
 
     fn call(&self, args: &[&str], input: &[u8]) -> Result<Output, Error> {
@@ -249,6 +261,12 @@ impl Failure {
         self.path.first().is_some_and(|first| first == part)
     }
 
+    /// GitHub names no kind for a fault of its own.
+    fn is_refusal(&self) -> bool {
+        let kind = self.kind.as_deref();
+        matches!(kind, Some("UNPROCESSABLE" | "FORBIDDEN" | "NOT_FOUND"))
+    }
+
     /// Such as a pull request that GitHub does not show, and not something inside of one.
     pub(crate) fn is_about_a_whole_entry(&self) -> bool {
         self.path.len() <= 2
@@ -284,6 +302,12 @@ fn no_answer(detail: String) -> Error {
         what: "GitHub did not answer as expected".to_owned(),
         detail,
     }
+}
+
+/// Whoever goes on asking then is kept out for longer.
+pub(crate) fn is_rate_limit(error: &Error) -> bool {
+    matches!(error, Error::GitHub { detail }
+        if detail.contains("(HTTP 429)") || detail.to_lowercase().contains("rate limit"))
 }
 
 /// Counts only what `gh`, Git, or `ssh` says for sure about the connection.

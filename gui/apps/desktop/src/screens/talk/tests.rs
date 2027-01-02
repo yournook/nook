@@ -109,7 +109,9 @@ fn the_key_for_typing_can_decide_after_the_conversation(cx: &mut TestAppContext)
 
 #[gpui::test]
 fn how_to_type_names_the_key_in_use(cx: &mut TestAppContext) {
-    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let fake = Fake::new();
+    fake.state().groups = vec![shop(&["app"])];
+    let (shell, _files, cx) = window(&fake, cx);
     let talk = with_lead_of_shop(&shell, cx);
     let hint = |cx: &mut VisualTestContext| cx.update(|_, cx| talk.read(cx).how_to_type(cx));
     assert_eq!(hint(cx).as_deref(), Some("enter to type"));

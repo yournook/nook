@@ -447,6 +447,7 @@ fn the_line_about_github_says_what_the_card_says() {
         has_open_suite: false,
         is_before_base_moved: false,
         base_now: None,
+        if_nook_merges: None,
         merge_queue: MergeQueue::NoQueue,
     };
     let open = Readiness::Open(Open {

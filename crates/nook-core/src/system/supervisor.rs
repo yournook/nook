@@ -450,7 +450,7 @@ fn survived(groups: &[ProcessGroup]) -> Error {
 }
 
 fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
-    let mut groups: Vec<ProcessGroup> = Vec::new();
+    let mut groups = HashSet::new();
     for id in process_ids()? {
         // `rustix::process::getsid` panics for a kernel thread, whose session ID is
         // 0. An error means that the process has ended.
@@ -468,14 +468,13 @@ fn groups_in(sessions: &[Pid]) -> io::Result<Vec<ProcessGroup>> {
         let Some(pgid) = group.and_then(|group| Pid::from_raw(group.as_raw())) else {
             continue;
         };
-        if groups.iter().all(|group| group.pgid != pgid) {
-            groups.push(ProcessGroup {
-                pgid,
-                may_lead_session: false,
-            });
-        }
+        groups.insert(pgid);
     }
-    Ok(groups)
+    let groups = groups.into_iter().map(|pgid| ProcessGroup {
+        pgid,
+        may_lead_session: false,
+    });
+    Ok(groups.collect())
 }
 
 pub(crate) fn process_ids() -> io::Result<Vec<i32>> {

@@ -19,6 +19,7 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
     inform: |_, news| context_of("PreToolUse", news),
     is_often_silent: true,
+    tells_ends: false,
     // It has a hook at the end of a turn, which Nook does not use.
 };
 

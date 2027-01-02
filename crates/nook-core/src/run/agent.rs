@@ -233,7 +233,7 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
-    let latest = asking.as_ref().and_then(Asking::latest);
+    let latest = latest(&run, asking.as_ref());
     drop(asking);
     if let Some(reason) = lost {
         // Another run in the same conversation would do no better.
@@ -252,9 +252,10 @@ pub async fn run(
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let is_gone = is_over || ended.is_err();
     let mut cause = Cause::of(&ended, limit);
-    let (mut trigger, mut reason) =
-        outcome(ended, limit, &timed_out(&format!("{timeout:?}"), latest));
-    let ends = end(trigger, reason.clone(), cause)?;
+    let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    let latest = latest.filter(|_| trigger == Trigger::AgentTimedOut);
+    let latest = latest.unwrap_or_default();
+    let ends = end(trigger, format!("{reason}{latest}"), cause)?;
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
         keep_and_record(store, id, Some(&out_of_sight(ends, run.logs)), left).await;
@@ -271,7 +272,7 @@ pub async fn run(
         reason.push_str(", and left nothing that is not committed");
         (cause.failure, cause.waits) = (None, false);
         // The end that is kept says that the task ends.
-        store.keep_end(id, &end(trigger, reason.clone(), cause)?);
+        store.keep_end(id, &end(trigger, format!("{reason}{latest}"), cause)?);
     }
     if cause.failure.is_some() || cause.waits {
         let end = (&mut trigger, &mut reason, &mut cause);
@@ -289,7 +290,7 @@ pub async fn run(
     {
         (trigger, reason) = (instead, "the agent changed nothing".to_owned());
     }
-    let ended = finish(store, id, trigger, reason, cause, unused)?;
+    let ended = finish(store, id, trigger, reason + &latest, cause, unused)?;
     Ok(over(ended, is_compared))
 }
 
@@ -462,7 +463,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     left::note(store, run.repo, id, run.place.as_ref()).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
-    let latest = asking.as_ref().and_then(Asking::latest);
+    let latest = latest(&run, asking.as_ref());
     drop(asking);
     let has_message = host.watch.end_session();
     if let Some(reason) = lost {
@@ -476,7 +477,8 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let not_started = ended.is_err();
     let waited = format!("{timeout:?} without input or output");
-    let (mut trigger, mut reason) = outcome(ended, None, &timed_out(&waited, latest));
+    let (mut trigger, mut reason) = outcome(ended, None, &waited);
+    let latest = latest.filter(|_| trigger == Trigger::AgentTimedOut);
     let mut unused = None;
     if is_over && !has_message {
         let left = untouched().await;
@@ -510,6 +512,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     if is_checked_anyway {
         trigger = Trigger::AgentSucceeded;
     }
+    reason.push_str(&latest.unwrap_or_default());
     let task = finish(store, id, trigger, reason, Cause::default(), unused)?;
     Ok(Talked {
         task,
@@ -831,24 +834,22 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     })
 }
 
-/// The reason of an agent that was stopped at its limit. `waited` says how long it ran, and `latest`
-/// what it did last.
-fn timed_out(waited: &str, latest: Option<String>) -> String {
-    let reason = format!("the agent timed out after {waited}");
-    match latest {
-        Some(latest) => format!("{reason}; what it did last, the latest first: {latest}"),
-        None => reason,
-    }
+/// The end of the reason of an agent that was stopped at its limit. It is a list, so nothing else
+/// can come after it. `None` if the agent told of no operation.
+fn latest(run: &AgentRun<'_>, asking: Option<&Asking<'_>>) -> Option<String> {
+    let hook = run.agent.kind?.hook()?;
+    let latest = asking?.latest(hook.tells_ends)?;
+    Some(format!("; what it did last, the latest first: {latest}"))
 }
 
-/// `timed_out` is the reason if the agent did.
+/// `waited` is how long the agent ran if it was stopped at its limit.
 fn outcome(
     ended: Result<Ended, Error>,
     limit: Option<ReachedLimit>,
-    timed_out: &str,
+    waited: &str,
 ) -> (Trigger, String) {
     match ended {
-        Ok(ended) => judge(ended, limit, timed_out),
+        Ok(ended) => judge(ended, limit, waited),
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     }
@@ -1074,7 +1075,7 @@ async fn guard(
     }
 }
 
-fn judge(ended: Ended, limit: Option<ReachedLimit>, timed_out: &str) -> (Trigger, String) {
+fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, String) {
     let (trigger, reason) = match ended.end {
         // It can exit with code 0 because the daemon told it to end.
         Ok(End::Exited(status)) if status.success() && ended.daemon_stopping => (
@@ -1104,7 +1105,10 @@ fn judge(ended: Ended, limit: Option<ReachedLimit>, timed_out: &str) -> (Trigger
             Trigger::AgentSucceeded,
             "the user finished the conversation".to_owned(),
         ),
-        Ok(End::TimedOut) => (Trigger::AgentTimedOut, timed_out.to_owned()),
+        Ok(End::TimedOut) => (
+            Trigger::AgentTimedOut,
+            format!("the agent timed out after {waited}"),
+        ),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     };
     match ended.stopped {

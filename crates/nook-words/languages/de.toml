@@ -1771,6 +1771,8 @@
 "the agent solves the conflict with {tasks}" = "der Agent löst den Konflikt mit {tasks}"
 "The agent starts anew on the same branch. Then all gates run." = "Der Agent beginnt auf demselben Branch von vorn. Dann laufen alle Prüfungen."
 "the agent timed out after {time}" = "dem Agenten ging nach {time} die Zeit aus"
+"the agent timed out after {time}, and left nothing that is not committed" = "dem Agenten ging nach {time} die Zeit aus, und er hat nichts ohne Commit hinterlassen"
+"the agent timed out after {time}, and left nothing that is not committed; what it did last, the latest first: {did}" = "dem Agenten ging nach {time} die Zeit aus, und er hat nichts ohne Commit hinterlassen; was er zuletzt getan hat, das Neueste zuerst: {did}"
 "the agent timed out after {time}; what it did last, the latest first: {did}" = "dem Agenten ging nach {time} die Zeit aus; was er zuletzt getan hat, das Neueste zuerst: {did}"
 "the agent waits for your answer" = "der Agent wartet auf deine Antwort"
 "the agent was interrupted by the user" = "du hast den Agenten unterbrochen"

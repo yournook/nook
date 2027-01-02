@@ -19,6 +19,7 @@ pub(super) const HOOK: Hook = Hook {
         ..Told::default()
     },
     is_often_silent: true,
+    tells_ends: false,
 };
 
 #[derive(Debug, Deserialize)]

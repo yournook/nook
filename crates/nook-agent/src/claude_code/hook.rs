@@ -19,6 +19,7 @@ pub(super) const HOOK: Hook = Hook {
     tell: tell_by_code,
     inform,
     is_often_silent: false,
+    tells_ends: true,
 };
 
 pub(super) const SETTINGS: WithValue = WithValue {

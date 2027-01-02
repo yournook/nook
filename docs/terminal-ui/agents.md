@@ -153,12 +153,12 @@ An agent with a kind tells nook when it starts, and before and after each operat
 
 ## The time limit
 
-nook stops an agent after the `timeout` of its `[[agent]]`, `"1h"` by default, also in the middle of an edit. What is in the worktree then stays there, and no gate runs.
+nook stops an agent after the `timeout` of its `[[agent]]`, `"1h"` by default, also in the middle of an edit. What is in the worktree then stays there, and the gates do not run. There is one exception: if the agent was only asked to [solve a conflict](../task-model.md#the-base-branch-before-the-gates) and had committed everything, they do, and the reason says that it left nothing that is not committed.
 
 - **An agent with a kind is told before.** It hears how many minutes are left, and is asked to bring the worktree into a state that can stay, and to end. If it does, the gates run as usual.
 - **It hears this in the last sixth of its time,** so 10 minutes before the end of an hour. This is never more than 15 minutes, and at least one, or half of a limit that is shorter than two minutes. There is no setting for it.
 - **It hears this once in each run,** together with the result of an operation. While it waits for a long command, it can hear nothing. So a command that runs until the limit still ends the run. A subagent isn't told.
-- **If the limit ends the run,** the reason names the last three operations that the agent told nook of, the latest first. You see it in the details and in `nook status <id>`. Claude Code also says how an operation ended, so one that still ran is marked `no end reported`. So is one that the agent's own permissions refused.
+- **If the limit ends the run,** the reason names the last three operations that the agent told nook of, the latest first. You see it in the details and in `nook status <id>`. Claude Code also says how an operation ended, so one that still ran is marked `no end reported`. So is one that the agent's own permissions refused. Codex and OpenCode never say it, so nothing is marked there.
 - **In a conversation,** the limit counts only the time in which nothing happens. The agent isn't told then, because you are there.
 - **Codex** hears it only if [you trusted the hooks](#codex).
 

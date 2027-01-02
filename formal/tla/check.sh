@@ -48,7 +48,7 @@ size() {
 }
 
 report() {
-    grep -E "distinct states found, 0 states left|^The depth" tlc.log | sed 's/^/    /'
+    grep -E "^[0-9]+ states generated|^The depth" tlc.log | sed 's/^/    /'
 }
 
 holds() {

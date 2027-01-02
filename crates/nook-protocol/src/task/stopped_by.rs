@@ -11,6 +11,7 @@ pub enum StoppedBy {
     Preparation,
     /// Its agent could not start, or it failed, or Nook did after it and before the commit.
     Agent,
+    /// Or it ended because its time was nearly over, and may not be done.
     AgentTimeout,
     Person,
     Daemon,
@@ -25,7 +26,7 @@ impl StoppedBy {
         match trigger {
             Trigger::PreparationFailed => Some(Self::Preparation),
             Trigger::AgentFailed => Some(Self::Agent),
-            Trigger::AgentTimedOut => Some(Self::AgentTimeout),
+            Trigger::AgentTimedOut | Trigger::WorkUnfinished => Some(Self::AgentTimeout),
             Trigger::Interrupted => Some(Self::Person),
             Trigger::DaemonCrashed => Some(Self::Daemon),
             Trigger::SettingsChanged => Some(Self::GitSettings),

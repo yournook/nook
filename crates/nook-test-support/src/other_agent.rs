@@ -75,6 +75,7 @@ impl Adapter for OtherAgent {
                 Ok(Message {
                     session: None,
                     transcript: None,
+                    can_be_told: true,
                     said: Said::Asks { call, operation },
                 })
             },
@@ -82,7 +83,12 @@ impl Adapter for OtherAgent {
                 stdout: serde_json::to_string(answer).expect("an answer is JSON"),
                 ..Told::default()
             },
+            inform: |_, news| Told {
+                stdout: news.to_owned(),
+                ..Told::default()
+            },
             is_often_silent: true,
+            tells_ends: false,
         })
     }
 

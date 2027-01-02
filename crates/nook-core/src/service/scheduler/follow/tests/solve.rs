@@ -181,7 +181,7 @@ async fn asked(solves: &str) -> (Fixture, Task, String) {
 
 const CONFLICTS: &str = "the last changes of main conflict in code";
 const IN_VAIN: &str = "; nook asked its agent once, and that did not solve it";
-/// How the reason ends if the gates run although the agent failed.
+/// What the reason says if the gates run although the agent failed.
 const NOTHING_LEFT: &str = ", and left nothing that is not committed";
 
 #[tokio::test]

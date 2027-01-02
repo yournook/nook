@@ -6,6 +6,7 @@ use nook_protocol::task::TaskId;
 use nook_protocol::task_text::TaskText;
 
 use super::*;
+use crate::device::receive_all;
 use crate::host::serve::write_line;
 use crate::host::{MOST_UNKNOWN, MOST_UNKNOWN_OF_ONE, has_place, source_of};
 use crate::noise::{Greeting, Kind, Opener, Sealer, greet};
@@ -200,6 +201,22 @@ fn another_address_still_has_a_place() {
     let many = (0..16).map(|last| source(&format!("10.0.0.{last}")));
     assert!(!has_place(many.clone(), stranger));
     assert!(has_place(many.take(MOST_UNKNOWN - 1), stranger));
+}
+
+/// What the app wrote before it closed can still be on its way to the computer then.
+#[test]
+fn an_answer_after_the_app_has_closed_does_not_end_the_connection() {
+    let [(device, _, mut opener), (computer, mut sealer, _)] = joined();
+    let (app, ours) = UnixStream::pair().unwrap();
+    drop(app);
+    for (kind, bytes) in [
+        (Kind::Data, &b"late\n"[..]),
+        (Kind::Data, b"too\n"),
+        (Kind::End, b""),
+    ] {
+        sealer.send(&computer, kind, bytes).unwrap();
+    }
+    receive_all(&device, &ours, &mut opener).unwrap();
 }
 
 /// An app opens several at once when it starts.

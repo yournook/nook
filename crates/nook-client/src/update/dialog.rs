@@ -1,6 +1,10 @@
 //! The dialog about an update, without its drawing: what it says, which buttons it has, and what
 //! happens next. It does nothing by itself: a [`Worker`](super::Worker) does the [`Work`].
 
+use std::borrow::Cow;
+
+use nook_words::{said_by_daemon, say};
+
 use super::{Line, Newer, News, Step, Version};
 
 /// After how many looks the new program is asked again whether it can work with the daemon, if
@@ -50,9 +54,9 @@ impl Part {
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {
-            Self::Download => "Download the new version",
-            Self::Check => "Check its checksum",
-            Self::Replace => "Replace the program",
+            Self::Download => say!("Download the new version"),
+            Self::Check => say!("Check its checksum"),
+            Self::Replace => say!("Replace the program"),
         }
     }
 
@@ -81,11 +85,11 @@ impl Choice {
     #[must_use]
     pub fn text(self) -> &'static str {
         match self {
-            Self::Update => "Update",
-            Self::Later => "Later",
-            Self::StartAgain => "Start again",
-            Self::TryAgain => "Try again",
-            Self::Close => "Close",
+            Self::Update => say!("Update"),
+            Self::Later => say!("Later"),
+            Self::StartAgain => say!("Start again"),
+            Self::TryAgain => say!("Try again"),
+            Self::Close => say!("Close"),
         }
     }
 }
@@ -360,37 +364,43 @@ impl Dialog {
     pub fn sentences(&self) -> Vec<String> {
         let own = self.own;
         let mut all = vec![match &self.stage {
-            Stage::Looking => "Looking for a new version…".to_owned(),
+            Stage::Looking => say!("Looking for a new version…").to_owned(),
             Stage::Offer(Newer { version, .. }) => {
-                format!("nook {version} is there. This is nook {own}.")
+                say!("nook {version} is there. This is nook {own}.", version, own)
             }
-            Stage::Newest => format!("nook {own} is the newest version."),
-            Stage::Updating(_) => "If you close this, the update goes on.".to_owned(),
+            Stage::Newest => say!("nook {own} is the newest version.", own),
+            Stage::Updating(_) => say!("If you close this, the update goes on.").to_owned(),
             Stage::Opening(version) | Stage::Ready(version) => {
-                format!("nook {version} is installed and starts now.")
+                say!("nook {version} is installed and starts now.", version)
             }
-            Stage::Installed(version) => format!(
-                "nook {version} is installed, and this screen is still nook {own}. If you start it \
-                 again, it opens in the new version, at the same project and the same task."
+            Stage::Installed(version) => say!(
+                "nook {version} is installed, and this screen is still nook {own}. If you start it again, it opens in the new version, at the same project and the same task.",
+                version,
+                own
             ),
-            Stage::Waiting(version, _) => format!(
-                "nook {version} is installed, but it cannot work with the daemon that runs now. \
-                 This screen stays nook {own}, and starts again in the new version by itself as \
-                 soon as that is possible."
+            Stage::Waiting(version, _) => say!(
+                "nook {version} is installed, but it cannot work with the daemon that runs now. This screen stays nook {own}, and starts again in the new version by itself as soon as that is possible.",
+                version,
+                own
             ),
-            Stage::Older(version) => format!(
-                "The program in the place of this nook {own} is nook {version} now, which is \
-                 older. Run `nook self update` in a shell to update it."
+            Stage::CouldNotLook(why) => say!(
+                "nook could not look for a new version: {why}",
+                why = said_by_daemon(why)
             ),
-            Stage::CouldNotLook(why) => format!("nook could not look for a new version: {why}"),
-            Stage::CouldNotUpdate(why) => {
-                format!("The update did not work, and nook {own} stays: {why}")
-            }
+            Stage::CouldNotUpdate(why) => say!(
+                "The update did not work, and nook {own} stays: {why}",
+                own,
+                why = said_by_daemon(why)
+            ),
+            Stage::Older(version) => say!(
+                "The program in the place of this nook {own} is nook {version} now, which is older. Run `nook self update` in a shell to update it.",
+                own,
+                version
+            ),
         }];
         match &self.stage {
             Stage::Offer(_) if !self.can_be_replaced => all.push(
-                "This is a build for developers, which does not replace itself. Build it again \
-                 from newer code, or install a release."
+                say!("This is a build for developers, which does not replace itself. Build it again from newer code, or install a release.")
                     .to_owned(),
             ),
             Stage::Offer(newer) => all.extend([
@@ -398,12 +408,18 @@ impl Dialog {
                 self.about_the_leads().to_owned(),
             ]),
             Stage::Updating(_) => all.extend(self.instead()),
-            Stage::Installed(_) => all.extend(self.problem.clone()),
-            Stage::Waiting(_, why) => all.push(format!("The new version says: {why}")),
+            Stage::Installed(_) => {
+                let problem = self.problem.as_deref().map(said_by_daemon);
+                all.extend(problem.map(Cow::into_owned));
+            }
+            Stage::Waiting(_, why) => {
+                let why = said_by_daemon(why);
+                all.push(say!("The new version says: {why}", why));
+            }
             Stage::Newest => all.extend(self.news.waits.map(|version| {
-                format!(
-                    "The daemon is still the version before, because a task or a lead is active. \
-                     It changes to nook {version} when nothing is active anymore."
+                say!(
+                    "The daemon is still the version before, because a task or a lead is active. It changes to nook {version} when nothing is active anymore.",
+                    version
                 )
             })),
             _ => {}
@@ -414,8 +430,8 @@ impl Dialog {
     /// Those that do not work are not active, and end when the daemon starts again.
     fn about_the_leads(&self) -> &'static str {
         match self.active {
-            Some(0) => "A lead that is open ends, with what is typed in it and not sent.",
-            _ => "Each lead that is open ends then, with what is typed in it and not sent.",
+            Some(0) => say!("A lead that is open ends, with what is typed in it and not sent."),
+            _ => say!("Each lead that is open ends then, with what is typed in it and not sent."),
         }
     }
 
@@ -423,9 +439,10 @@ impl Dialog {
     fn instead(&self) -> Option<String> {
         let (offered, downloads) = (self.offered?, self.downloads?);
         (offered != downloads).then(|| {
-            format!(
-                "The newest version is nook {downloads} now, so the update installs that, and not \
-                 nook {offered}."
+            say!(
+                "The newest version is nook {downloads} now, so the update installs that, and not nook {offered}.",
+                downloads,
+                offered
             )
         })
     }
@@ -433,20 +450,19 @@ impl Dialog {
     fn before_the_press(&self, version: Version) -> String {
         let own = self.own;
         match self.active {
-            None => format!(
-                "Tasks and leads that are active go on with nook {own}, and the daemon changes to \
-                 nook {version} when nothing is active anymore."
+            None => say!(
+                "Tasks and leads that are active go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                own,
+                version
             ),
-            Some(0) => {
-                "Nothing is active, so everything runs with the new version at once.".to_owned()
-            }
-            Some(1) => format!(
-                "1 task or lead is active on this computer. It goes on with nook {own}, and the \
-                 daemon changes to nook {version} when nothing is active anymore."
-            ),
-            Some(active) => format!(
-                "{active} tasks or leads are active on this computer. They go on with nook {own}, \
-                 and the daemon changes to nook {version} when nothing is active anymore."
+            Some(0) => say!("Nothing is active, so everything runs with the new version at once.")
+                .to_owned(),
+            Some(active) => say!(
+                one "{count} task or lead is active on this computer. It goes on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                many "{count} tasks or leads are active on this computer. They go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                count = active,
+                own,
+                version
             ),
         }
     }

@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 nook-client.workspace = true
 nook-protocol.workspace = true
+nook-words.workspace = true
 anyhow.workspace = true
 base64.workspace = true
 ratatui.workspace = true

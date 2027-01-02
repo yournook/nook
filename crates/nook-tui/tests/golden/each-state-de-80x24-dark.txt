@@ -1,0 +1,69 @@
+ app  ? Hilfe                                 3 warten auf dich  3 von 4 laufen
+ Wartet auf dich 3
+ ▌? 9   Task number 9                     The task changed nothing      12 Min.
+  ✗ 6   Task number 6                     test: exit code 101           25 Min.
+  ! 7   Task number 7                     agent: exit code 1             1 Std.
+ In Arbeit 3
+  ⠋ 4   Task number 4                     Prüfung 2 von 4: lint          1 Min.
+  ⠋ 3   Task number 3                     Agent arbeitet                 8 Min.
+  ⠋ 2   Task number 2                     Vorbereitung                   3 Sek.
+ Anstehend 1
+  · 1   Task number 1                     Waits for a slot              40 Sek.
+ Bereit 1
+  ✓ 5   Task number 5                     All checks passed              5 Std.
+
+
+
+
+
+
+
+
+
+
+  space Mehr   enter Öffnen   i Sprechen…   n Neu
+--- looks
+jkkkjlsllllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjniniiiiiiniiiniiiinjfjfffjfjffffffj
+.qqqqqq.qqq.qqqq.d..............................................................
+lrslglllmmmmlmmmmmmlmlllllllllllllllllllllrrrlrrrrlrrrrrrrlrrrrrrrllllllgglggggl
+..p.d...bbbb.bbbbbb.b.....................ooooo.oooo.oooo.ooo...........dd.dddd.
+..p.d...bbbb.bbbbbb.b.....................oooooo.oooo.oooo.o.............d.dddd.
+.aa.aaaaaa.d....................................................................
+..c.d.....................................ddddddd.d.ddd.dd.dddd..........d.dddd.
+..a.d.....................................ddddd.dddddddd.................d.dddd.
+..a.d.....................................dddddddddddd...................d.dddd.
+.eeeeeeeee.d....................................................................
+..e.d.....................................ddddd.ddd.d.dddd..............dd.dddd.
+.hhhhhh.d.......................................................................
+..h.d.....................................ddd.dddddd.dddddd..............d.dddd.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+jlssssslllllljlssssslllllllljlsllllllllllljlsllllljjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+
+a blue bold
+b bold
+c cyan bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on yellow bold
+j on panel
+k on panel bold
+l on surface
+m on surface bold
+n on yellow
+o red
+p red bold
+q yellow bold
+r yellow on surface
+s yellow on surface bold

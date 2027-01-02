@@ -141,10 +141,7 @@ fn a_task_of_a_project_that_is_not_shown_is_told_once_when_it_needs_the_user() {
     let terminal = fixture.board(&TerminalOptions::default());
     let mut expected = String::new();
     let base = git(&fixture.other, &["rev-parse", "HEAD"]);
-    let nothing_changed = format!(
-        "nothing changed compared to the base commit {}",
-        base.trim()
-    );
+    let nothing_changed = format!("nothing changed compared to the base commit {}", &base[..7]);
 
     // The task with the ID 1 has passed, and nothing was sent for that.
     for (id, agent, state, reason) in [

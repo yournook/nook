@@ -1,4 +1,5 @@
 use nook_protocol::board::Group;
+use nook_words::say;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
@@ -19,11 +20,15 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::{Position, Rect};
 
-const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";
+fn escape_hint() -> &'static str {
+    say!("Press <leave> twice to leave nook. The tasks keep running.")
+}
 
 pub(crate) const WHEEL_ROWS: isize = 3;
 
-pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
+pub(crate) fn letter_hint() -> &'static str {
+    say!("The keys are English letters. Switch the input to English.")
+}
 
 /// What comes first is above what comes after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -217,7 +222,7 @@ impl App {
         match key.code {
             KeyCode::Esc if self.search.is_some() => self.search = None,
             KeyCode::Esc => {
-                let hint = keys::fill(self.settings.keys(), ESCAPE_HINT);
+                let hint = keys::fill(self.settings.keys(), escape_hint());
                 self.bottom = Bottom::Message(hint);
             }
             KeyCode::Char(digit @ '0'..='9') => self.number_on_the_board(typed, digit),
@@ -228,7 +233,7 @@ impl App {
     /// If it is a letter of another script, the user may not know why it does nothing.
     pub(crate) fn other_key(&mut self, code: KeyCode) {
         if matches!(code, KeyCode::Char(char) if !char.is_ascii()) {
-            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            self.bottom = Bottom::Wrong(letter_hint().to_owned());
         }
     }
 
@@ -322,7 +327,7 @@ impl App {
             None => details.find_again(forward),
         };
         if !found {
-            self.bottom = Bottom::Wrong("This text does not have it.".to_owned());
+            self.bottom = Bottom::Wrong(say!("This text does not have it.").to_owned());
         }
     }
 
@@ -360,8 +365,9 @@ impl App {
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
         let is_for_task = action.is_some() || matches!(&*name, "talk" | "issue");
         if is_for_task && self.command_for != self.current_card() {
-            self.bottom = Bottom::Wrong(format!(
-                "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
+            self.bottom = Bottom::Wrong(say!(
+                "Another task was chosen meanwhile. Nothing happened. Type :{name} again.",
+                name
             ));
             return;
         }
@@ -390,10 +396,12 @@ impl App {
             }
             (_, Some(action)) if rest.is_empty() => self.act(action, ""),
             (_, Some(_)) => {
-                self.bottom =
-                    Bottom::Wrong(format!("{name} is for the chosen task and takes no text."));
+                self.bottom = Bottom::Wrong(say!(
+                    "{name} is for the chosen task and takes no text.",
+                    name
+                ));
             }
-            _ => self.bottom = Bottom::Wrong(format!("Not a command: {text}")),
+            _ => self.bottom = Bottom::Wrong(say!("Not a command: {text}", text)),
         }
     }
 

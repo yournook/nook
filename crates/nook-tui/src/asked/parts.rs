@@ -2,6 +2,7 @@
 
 use nook_protocol::requests::AskedPart;
 use nook_protocol::status::{AgentReport, TaskDetails};
+use nook_words::say;
 
 use super::{Line, all_lines, blank, quiet};
 use crate::doc::LineKind;
@@ -22,7 +23,10 @@ pub(super) fn for_the_next_run(asked: &[AskedPart]) -> Vec<Line> {
     let waits = asked.iter().filter(|part| part.run.is_none());
     let mut lines = Vec::new();
     for part in waits {
-        lines.push((LineKind::File, format!("From {}", part.origin())));
+        lines.push((
+            LineKind::File,
+            say!("From {origin}", origin = part.origin()),
+        ));
         lines.extend(all_lines(LineKind::Plain, &part.text));
         lines.push(blank());
     }
@@ -37,7 +41,7 @@ pub(super) fn added_for(asked: &[AskedPart], run: &AgentReport) -> Vec<Line> {
         |part: &&AskedPart| part.run == Some(run.run) && !prompt.contains(part.text.trim());
     let mut lines = Vec::new();
     for part in asked.iter().filter(of_run) {
-        lines.push(quiet("The user added for this run:"));
+        lines.push(quiet(say!("The user added for this run:")));
         lines.extend(all_lines(LineKind::Plain, &part.text));
     }
     lines
@@ -49,7 +53,7 @@ pub(super) fn in_order(asked: &[AskedPart]) -> Vec<Line> {
     }
     let mut lines = vec![
         blank(),
-        (LineKind::File, "In the order it was asked".to_owned()),
+        (LineKind::File, say!("In the order it was asked").to_owned()),
     ];
     for (number, part) in (1..).zip(asked) {
         let first = part.text.trim_start().lines().next().unwrap_or_default();

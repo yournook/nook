@@ -7,14 +7,13 @@ use std::borrow::Cow;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar, MAX_FILE};
+use nook_words::say;
 
 use crate::doc::{Doc, Kind, LineKind, Pager};
 use crate::patch::counts_of;
 
 /// After an answer, before the daemon is asked again.
 const PAUSE: Duration = Duration::from_millis(500);
-
-const IGNORED: &str = "Files that Git ignores are not shown.";
 
 /// The number of the computation, and the changes unless they are known.
 pub(crate) type Answered = Result<(u64, Option<ChangesSoFar>), String>;
@@ -118,12 +117,15 @@ fn text_of(changes: &ChangesSoFar) -> (Doc, Vec<(String, usize)>) {
     let mut doc = Doc::new(Kind::Styled);
     let mut starts = Vec::new();
     if changes.total == 0 {
-        doc.add(LineKind::Quiet, "Nothing has changed yet.");
+        doc.add(LineKind::Quiet, say!("Nothing has changed yet."));
     }
     let more = changes.total.saturating_sub(changes.files.len() as u64);
     if more > 0 {
-        let files = if more == 1 { "file" } else { "files" };
-        let line = format!("{more} more changed {files} not shown: there are too many changes.");
+        let line = say!(
+            one "{count} more changed file not shown: there are too many changes.",
+            many "{count} more changed files not shown: there are too many changes.",
+            count = more
+        );
         doc.add(LineKind::Quiet, &line);
         doc.add(LineKind::Plain, "");
     }
@@ -144,7 +146,10 @@ fn text_of(changes: &ChangesSoFar) -> (Doc, Vec<(String, usize)>) {
         }
         doc.add(LineKind::Plain, "");
     }
-    doc.add(LineKind::Quiet, IGNORED);
+    doc.add(
+        LineKind::Quiet,
+        say!("Files that Git ignores are not shown."),
+    );
     (doc, starts)
 }
 
@@ -152,12 +157,18 @@ fn about(file: &FileSoFar) -> Cow<'static, str> {
     const MB: u64 = 1024 * 1024;
     match &file.content {
         Content::Lines { added, deleted, .. } => counts_of(Some(*added), Some(*deleted)).into(),
-        Content::Binary => format!("not shown: binary, or larger than {} MB", MAX_FILE / MB).into(),
-        Content::TooLarge { bytes } => {
-            format!("not shown: too large with {} MB", bytes.div_ceil(MB)).into()
-        }
-        Content::Repository => "not shown: a Git repository of its own".into(),
-        Content::Unreadable => "not shown: it cannot be read".into(),
+        Content::Binary => say!(
+            "not shown: binary, or larger than {size} MB",
+            size = MAX_FILE / MB
+        )
+        .into(),
+        Content::TooLarge { bytes } => say!(
+            "not shown: too large with {size} MB",
+            size = bytes.div_ceil(MB)
+        )
+        .into(),
+        Content::Repository => say!("not shown: a Git repository of its own").into(),
+        Content::Unreadable => say!("not shown: it cannot be read").into(),
     }
 }
 

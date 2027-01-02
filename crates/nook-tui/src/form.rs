@@ -4,6 +4,7 @@
 use nook_protocol::prompt::Expected;
 use nook_protocol::protocol::Response;
 use nook_protocol::task::{Task, TaskId};
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::{App, Bottom};
@@ -369,7 +370,7 @@ impl App {
     pub(crate) fn act(&mut self, action: Action, text: &str) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
-            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            self.bottom = Bottom::Wrong(say!("There is no task here.").to_owned());
             return;
         };
         let id = overview.id;
@@ -435,7 +436,7 @@ impl App {
 }
 
 fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
-    let (id, state, done) = (overview.id, overview.state, action.done());
+    let (id, state) = (overview.id, overview.state);
     let what_is_missing = match action {
         Action::PullRequest => overview.commit_to_push().err(),
         Action::Merge => overview.pull_request_to_merge().err(),
@@ -450,29 +451,54 @@ fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
         Action::Prompt => return prompt_form::why_not(overview, keys),
         Action::NoResume => return no_resume::why_not(id),
         Action::Fix => {
-            return format!("Nothing is wrong with task {id} that its agent could fix.");
+            return say!(
+                "Nothing is wrong with task {id} that its agent could fix.",
+                id
+            );
         }
         Action::Update => match overview.base_conflict() {
             Some(conflict) if Action::Fix.is_possible(overview) => {
                 let conflict = sentence(&conflict.describe());
-                return format!("{conflict}. A fix lets the agent of task {id} solve that first.");
+                return say!(
+                    "{conflict}. A fix lets the agent of task {id} solve that first.",
+                    conflict,
+                    id
+                );
             }
             None if !overview.may_need_update() => {
-                return format!("Task {id} has the last changes of the tasks that it needs.");
+                return say!(
+                    "Task {id} has the last changes of the tasks that it needs.",
+                    id
+                );
             }
             _ => {}
         },
         _ => {}
     }
+    let is_update = action == Action::Update;
     if is_about_the_verdict && overview.rejection().is_some() {
-        format!("You rejected task {id}, so it cannot be {done}.")
+        if is_update {
+            say!("You rejected task {id}, so it cannot be updated.", id)
+        } else {
+            say!("You rejected task {id}, so it cannot be checked again.", id)
+        }
     } else if let Some(before) = overview.lost().filter(|_| is_about_the_verdict) {
-        let was = before.state;
-        format!(
-            "Task {id} was {was} before its conversation could not go on, so it cannot be {done}."
-        )
+        let was = before.state.words();
+        if is_update {
+            say!(
+                "Task {id} was {was} before its conversation could not go on, so it cannot be updated.",
+                id,
+                was
+            )
+        } else {
+            say!(
+                "Task {id} was {was} before its conversation could not go on, so it cannot be checked again.",
+                id,
+                was
+            )
+        }
     } else {
-        format!("Task {id} is {state}, so it cannot be {done}.")
+        action.refused(id, state)
     }
 }
 

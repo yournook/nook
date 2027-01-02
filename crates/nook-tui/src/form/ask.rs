@@ -1,7 +1,11 @@
 use nook_protocol::board::Group;
 use nook_protocol::event::Verdict;
+use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
+use nook_protocol::task::TaskId;
+use nook_words::say;
 
+use super::approve::Seen;
 use super::recheck::more_time;
 use super::{Form, Known, Place, Purpose, Row, fix, issue, merge, new_task, pull_request};
 use crate::action::Action;
@@ -65,9 +69,10 @@ impl App {
         let space = self.spaces.by_project(project);
         if space.is_some_and(|space| space.link == Link::OtherVersion) {
             // A handshake with an idle daemon of an older version stops it.
-            return Err(
-                "The daemon runs another version of nook. Leave and open nook again.".into(),
-            );
+            return Err(say!(
+                "The daemon runs another version of nook. Leave and open nook again."
+            )
+            .into());
         }
         Ok(())
     }
@@ -142,21 +147,9 @@ impl App {
             }
         };
         Ok(match action {
-            Action::Approve => {
-                self.ensure_seen(form, task, "reasons")?;
-                let Known::Results(results) = self.known(task) else {
-                    return Err("The reasons could not be read, so you have not seen them.".into());
-                };
-                let reason = (!is_empty).then(|| text.trim().to_owned());
-                Request::DecideTask {
-                    project,
-                    task,
-                    run: Some(results.details.runs),
-                    verdict: Verdict::Approved { reason },
-                }
-            }
+            Action::Approve => return self.approval(form, project, task),
             Action::Reject if is_empty => {
-                return Err("Say why, so that the next attempt can do better.".to_owned());
+                return Err(say!("Say why, so that the next attempt can do better.").to_owned());
             }
             Action::Reject => Request::DecideTask {
                 project,
@@ -171,11 +164,14 @@ impl App {
             Action::Change => Request::ChangeTask {
                 project,
                 task,
-                change: form.schedule.change().ok_or("Nothing is changed yet.")?,
+                change: form
+                    .schedule
+                    .change()
+                    .ok_or(say!("Nothing is changed yet."))?,
             },
             Action::Update => Request::UpdateTask { project, task },
             Action::Recheck => {
-                self.ensure_seen(form, task, "results")?;
+                self.ensure_seen(form, task, Seen::Results)?;
                 let more_time = if form.more_time {
                     more_time(text)?
                 } else {
@@ -214,13 +210,31 @@ impl App {
             Action::Close => Request::ClosePullRequest {
                 project,
                 task,
-                number: form.closes.ok_or("There is no pull request.")?,
+                number: form.closes.ok_or(say!("There is no pull request."))?,
                 reason: (!is_empty).then(|| text.trim().to_owned()),
             },
             Action::Drop => Request::DropTask {
                 project,
                 task,
                 note: (!is_empty).then(|| text.trim().to_owned()),
+            },
+        })
+    }
+
+    fn approval(&self, form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
+        self.ensure_seen(form, task, Seen::Reasons)?;
+        let Known::Results(results) = self.known(task) else {
+            return Err(
+                say!("The reasons could not be read, so you have not seen them.").to_owned(),
+            );
+        };
+        let note = form.text.text().trim();
+        Ok(Request::DecideTask {
+            project,
+            task,
+            run: Some(results.details.runs),
+            verdict: Verdict::Approved {
+                reason: (!note.is_empty()).then(|| note.to_owned()),
             },
         })
     }

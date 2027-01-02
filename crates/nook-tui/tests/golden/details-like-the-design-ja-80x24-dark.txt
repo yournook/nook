@@ -1,0 +1,79 @@
+ app  ? ヘルプ                                           確認待ち6件  実行中4/4
+ ┏━ 1/6  Add rate limiting to the login endpoint ━━━ タスク18 · 12分 ━ ? ━ ✕ ━┓
+ ┃ ✓ 作業 ─ ✗ 検査 ─ ? あなた ─ · PR                                          ┃
+ ┃ ? 未判断  理由5件、未確認4件                                               ┃
+ ┃╭─ タスク ─────────────────────────────────────────────────────────────────╮┃
+ ┃│ 指示  GitHubから                                                         │┃
+ ┃│   #52 Login has no rate limit                                     claude │┃
+ ┃│ 確認する理由  ━━────────  1/5                                            │┃
+ ┃│ ▸ 保護されたファイルの変更  Specs are approved by humans                 │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● 保護されたファイルの変更  Tests are not deleted                        │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰─────────────────────────────────────────────────────────────── ほか↓ 24 ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
+ ┃│ 保護されたファイルの変更: Specs are approved by humans                   │┃
+ ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
+ ┃│ a minute.                                                                │┃
+ ┃│                                                                          │┃
+ ┃│  The answer never says whether the email address exists.                 │┃
+ ┃╰─ 次 ● 保護されたファイルの変更  tests/legacy_login.rs ────────── 6-8/11 ─╯┃
+ ┃                                                                            ┃
+ ┃  次  a 承認  r 差し戻し   space その他   q 閉じる   tab 次   i 会話        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space その他   enter 開く   a 承認   r 差し戻し   i 会話…   n 新規
+--- looks
+mbbbmndnctctctnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoatatatataatomktktktkkkm
+.xx.yyy..yyy.yyyy.yyyyyyyy.yy.yyy.yyyyy.yyyyyyyy.xxx.gtgtgtgg.g.gggt.xuCuxuvuxx.
+nx.i.itit.l.w.wtwt.l.y.ytytyt.l.g.gg..........................................xn
+.xrArAtAtAtrrrtrtrrtrtrtrtrtrrtrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrx.
+.xxx.ytytyt.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+.xx.etet..eeeeeeetet.........................................................xx.
+.xx...................................................................gggggg.xx.
+.xx.ytytytytytyt..xxllllllll..ggg............................................xx.
+.xxuBuCtCtCtCtCtCtCtCtCtCtCtCtuuhhhhhuhhhuhhhhhhhhuhhuhhhhhhuuuuuuuuuuuuuuuuuxx.
+.xxuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuxx.
+.xx.x.ytytytytytytytytytytytyt..ggggg.ggg.ggg.ggggggg........................xx.
+.xx..........................................................................xx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.gtgtg.gg.xxx.
+.xll.eeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllllllllx.
+.xlqztztztztztztztztztztztztzqzzzzzqzzzqzzzzzzzzqzzqzzzzzzqqqqqqqqqqqqqqqqqqqlx.
+.xlyjjjjjjpjjpjjjjjjpjjjjjjjjpjjpjpjjjjjjjpjjjjjjjpjjjjjjjjpjjjpjjjjjjjpjjjp.lx.
+.xl.jpjjjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.lx.
+.xl..........................................................................lx.
+.xl..........................................................................lx.
+.xll.gt.x.ftftftftftftftftftftftft........................llllllllll.gggggg.llx.
+.x............................................................................x.
+.xrrstrrArrtrtrrArrtrtrtrtrruCCCCCuutututuruCuutututuruCCCuuturuCuututurrrrrrrx.
+.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.
+mndddddnctctctnmndddddnctctnmndnctctnmndnctctctctnmndnctctcnmndnctctnmmmmmmmmmmm
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green on added
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on added
+q on note
+r on panel
+s on panel bold
+t on reset
+u on surface
+v on surface bold
+w red bold
+x yellow
+y yellow bold
+z yellow on note bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

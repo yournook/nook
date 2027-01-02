@@ -18,9 +18,10 @@ use nook_protocol::account::AccountList;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::GroupId;
 use nook_protocol::usage::Usage;
+use nook_words::{said_by_daemon, say};
 
 use crate::app::{App, Bottom};
-use crate::text::fit;
+use crate::text::{fit, width};
 
 /// In columns. The commands have the whole name, because they are pasted.
 const NAME_WIDTH: usize = 24;
@@ -29,7 +30,9 @@ const NAME_WIDTH: usize = 24;
 /// of the name.
 const NAMED_FROM: usize = 50;
 
-const OLD: &str = "Tasks may be out of date.";
+fn old() -> &'static str {
+    say!("Tasks may be out of date.")
+}
 
 #[cfg(test)]
 mod tests;
@@ -133,7 +136,7 @@ impl Machine {
     }
 
     pub(crate) fn place(&self) -> String {
-        self.say("your computer", |name| name)
+        self.say(say!("your computer"), |name| name)
     }
 
     /// `text`, which Nook wrote, with its commands as the user calls them for this daemon.
@@ -145,111 +148,114 @@ impl Machine {
     }
 
     pub(crate) fn repository(&self, room: usize) -> String {
-        const THERE: &str = "On : find a repository, or write its path.";
-        match self.name_in(room.saturating_sub(THERE.len())) {
-            None => "A Git repository on this computer. Find it, or write its path.".to_owned(),
-            Some(name) => format!("On {name}: find a repository, or write its path."),
+        let there = |name: &str| say!("On {name}: find a repository, or write its path.", name);
+        match self.name_in(room.saturating_sub(width(&there("")))) {
+            None => {
+                say!("A Git repository on this computer. Find it, or write its path.").to_owned()
+            }
+            Some(name) => there(&name),
         }
     }
 
     pub(crate) fn in_folder(&self, folder: &str) -> String {
-        self.say(&format!("In {folder}:"), |name| {
-            format!("On {name}, in {folder}:")
+        self.say(&say!("In {folder}:", folder), |name| {
+            say!("On {name}, in {folder}:", name, folder)
         })
     }
 
     pub(crate) fn connecting(&self) -> String {
-        let there = |name| format!("Connecting to {name}…");
-        self.say("Connecting to the nook daemon…", there)
+        let there = |name| say!("Connecting to {name}…", name);
+        self.say(say!("Connecting to the nook daemon…"), there)
     }
 
     /// What matters most is first, because the end of a long reason is cut.
     pub(crate) fn lost(&self, reason: &str, room: usize) -> String {
         let Some((host, name)) = self.0.as_ref().zip(self.name_in(room / 4)) else {
-            return format!("Connection lost: {reason}. {OLD}");
+            return self.refused(reason);
         };
-        let reached = format!("could not reach nook on {host}: ");
-        let why = reason.strip_prefix(&reached).unwrap_or(reason);
+        let reason = said_by_daemon(reason);
+        let reached = say!("could not reach nook on {host}: {why}", host, why = "");
+        let why = reason.strip_prefix(&reached).unwrap_or(&reason);
         // The first row has the name too.
-        let to = if room < NAMED_FROM {
-            String::new()
+        let says = if room < NAMED_FROM {
+            say!("No connection, trying again: {why}.", why)
         } else {
-            format!(" to {name}")
+            say!("No connection to {name}, trying again: {why}.", name, why)
         };
-        format!("No connection{to}, trying again: {why}. {OLD}")
+        nook_words::sentences([&*says, old()])
     }
 
     /// The connection works, but the daemon does not follow the project.
     pub(crate) fn refused(&self, reason: &str) -> String {
-        let here = format!("Connection lost: {reason}. {OLD}");
-        self.say(&here, |name| {
-            format!("The daemon on {name} says: {reason}. {OLD}")
-        })
+        let why = said_by_daemon(reason);
+        let says = self.say(&say!("Connection lost: {why}.", why), |name| {
+            say!("The daemon on {name} says: {why}.", name, why)
+        });
+        nook_words::sentences([&*says, old()])
     }
 
     pub(crate) fn not_followed(&self) -> &'static str {
         match self.0 {
-            None => "Connection lost",
-            Some(_) => "Not followed",
+            None => say!("Connection lost"),
+            Some(_) => say!("Not followed"),
         }
     }
 
     /// For a warning about a path in it.
     pub(crate) fn home_folder(&self) -> String {
-        self.say("your home folder", |name| {
-            format!("your home folder on {name}")
+        self.say(say!("your home folder"), |name| {
+            say!("your home folder on {name}", name)
         })
     }
 
     pub(crate) fn other_version_notice(&self) -> String {
-        let here = "nook was updated and the daemon runs another version. \
-                    Open nook again. The tasks may be out of date.";
+        let here = say!(
+            "nook was updated and the daemon runs another version. Open nook again. The tasks may be out of date."
+        );
         self.say(here, |name| {
-            format!(
-                "The nook on {name} has another version than this one. \
-                 Open nook again. The tasks may be out of date."
-            )
+            say!("The nook on {name} has another version than this one. Open nook again. The tasks may be out of date.", name)
         })
     }
 
     /// It stays until the user opens nook again.
     pub(crate) fn other_version(&self) -> String {
-        let here = "nook was updated and the daemon runs another version; leave and open nook \
-                    again";
+        let here =
+            say!("nook was updated and the daemon runs another version; leave and open nook again");
         self.say(here, |name| {
-            format!(
-                "the nook on {name} has another version than this one; leave and open nook again"
+            say!(
+                "the nook on {name} has another version than this one; leave and open nook again",
+                name
             )
         })
     }
 
     pub(crate) fn no_daemon(&self) -> String {
-        let there = |name| format!("no daemon runs on {name}");
-        self.say("the daemon does not run", there)
+        let there = |name| say!("no daemon runs on {name}", name);
+        self.say(say!("the daemon does not run"), there)
     }
 
     pub(crate) fn no_answer(&self) -> String {
-        let there = |name| format!("the daemon on {name} does not answer");
-        self.say("the daemon does not answer", there)
+        let there = |name| say!("the daemon on {name} does not answer", name);
+        self.say(say!("the daemon does not answer"), there)
     }
 
     /// From here, a daemon that went away looks like a network that did.
     pub(crate) fn ended(&self) -> &'static str {
         match self.0 {
-            None => "the daemon closed the connection",
-            Some(_) => "the connection ended",
+            None => say!("the daemon closed the connection"),
+            Some(_) => say!("the connection ended"),
         }
     }
 
     /// On another machine, the user cannot see that no daemon runs. The UI starts none.
     pub(crate) fn nothing_there(&self) -> Option<String> {
-        let what = "no daemon runs there; open nook again to start it";
+        let what = say!("no daemon runs there; open nook again to start it");
         self.0.as_ref().map(|_| what.to_owned())
     }
 
     fn back(&self) -> Option<Bottom> {
         let name = self.name()?;
-        Some(Bottom::done(format!("Connected to {name} again.")))
+        Some(Bottom::done(say!("Connected to {name} again.", name)))
     }
 }
 

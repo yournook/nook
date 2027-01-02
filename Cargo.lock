@@ -921,6 +921,7 @@ dependencies = [
  "nook-client",
  "nook-protocol",
  "nook-test-support",
+ "nook-words",
  "proptest",
  "ratatui",
  "serde_json",

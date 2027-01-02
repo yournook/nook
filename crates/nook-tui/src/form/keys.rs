@@ -1,3 +1,5 @@
+use nook_words::say;
+
 use super::{Form, Purpose, Row};
 use crate::action::Action;
 use crate::app::App;
@@ -7,7 +9,9 @@ use crate::ui::Does;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// For a click beside a dialog that would lose what the user wrote.
-const KEPT: &str = "Still open, to keep what you wrote. esc closes it.";
+fn kept() -> &'static str {
+    say!("Still open, to keep what you wrote. esc closes it.")
+}
 
 impl Form {
     fn next_row(&mut self, forward: bool) {
@@ -208,7 +212,7 @@ impl App {
             self.close_form();
             self.project_form = None;
         } else if !sending {
-            *error = Some(KEPT.to_owned());
+            *error = Some(kept().to_owned());
         }
     }
 

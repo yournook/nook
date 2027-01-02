@@ -5,6 +5,7 @@
 //! family is several code points. Only as much of a text as can be shown is looked at, so that a
 //! prompt of a megabyte costs no more than a short one.
 
+pub(crate) use nook_words::sentence;
 use std::ops::Range;
 
 use nook_client::text::one_line;
@@ -25,6 +26,17 @@ pub(crate) fn width(text: &str) -> usize {
         return text.len();
     }
     text.graphemes(true).map(UnicodeWidthStr::width).sum()
+}
+
+/// Puts a value beside one of these `names`, so that all values begin below each other, and not
+/// before `least`.
+pub(crate) fn beside<const N: usize>(
+    least: usize,
+    names: [&str; N],
+) -> impl Fn(&str, &str) -> String {
+    let widest = names.map(width).into_iter().max().unwrap_or(0);
+    let at = least.max(widest + 2);
+    move |name, value| format!("{name}{}{value}", " ".repeat(at - width(name)))
 }
 
 /// `raw` on one line. What does not fit is replaced by an ellipsis.
@@ -76,23 +88,6 @@ pub(crate) fn wrap(raw: &str, columns: usize, rows: usize) -> Vec<String> {
                 lines.push(grapheme.to_owned());
                 used = more;
             }
-        }
-    }
-    limited(lines, columns, rows, is_cut)
-}
-
-/// A word that is wider than a line is cut. If there is more, the last line ends with an ellipsis.
-pub(crate) fn wrap_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
-    let (text, is_cut) = start_of(raw, looked_at(columns).saturating_mul(rows));
-    let words = text.split_whitespace().map(|word| fit(word, columns));
-    let mut lines: Vec<String> = Vec::new();
-    for word in words.filter(|word| !word.is_empty()) {
-        match lines.last_mut() {
-            Some(line) if width(line) + 1 + width(&word) <= columns => {
-                line.push(' ');
-                line.push_str(&word);
-            }
-            _ => lines.push(word),
         }
     }
     limited(lines, columns, rows, is_cut)
@@ -189,9 +184,10 @@ pub(crate) fn fit_row(row: &str, columns: usize) -> String {
 
 /// If there is more, the last row ends with an ellipsis.
 pub(crate) fn wrap_between_words(raw: &str, columns: usize, rows: usize) -> Vec<String> {
-    let all = word_rows(raw, columns).into_iter();
-    let all = all.map(|row| fit_row(&row, columns)).collect();
-    limited(all, columns, rows, false)
+    let (text, is_cut) = start_of(raw, looked_at(columns).saturating_mul(rows));
+    let all = word_rows(&text, columns).into_iter();
+    let all = all.map(|row| fit_row(row.trim_end(), columns)).collect();
+    limited(all, columns, rows, is_cut)
 }
 
 /// The last one ends with an ellipsis if there are more, or if the lines themselves `are_cut`.
@@ -207,29 +203,6 @@ fn limited(mut lines: Vec<String>, columns: usize, rows: usize, are_cut: bool) -
 fn with_ellipsis(line: &str, columns: usize) -> String {
     let room = columns.checked_sub(width(ELLIPSIS));
     room.map_or(String::new(), |room| fit_row(line, room) + ELLIPSIS)
-}
-
-/// With a capital letter, whatever marks go before it. A text stays as it is if its first word is a
-/// name, which has a character that no word has, as in `test:`, `config.toml`, or `refs/heads/x`.
-/// The product is always `nook`.
-pub(crate) fn sentence(said: &str) -> String {
-    let mut words = said.split_whitespace();
-    let first = words.find(|word| word.contains(char::is_alphanumeric));
-    let is_word = |word: &&str| {
-        word.starts_with(char::is_alphabetic)
-            && word
-                .chars()
-                .all(|it| it.is_alphabetic() || matches!(it, '\'' | ','))
-            && !word.starts_with("nook")
-    };
-    let Some(at) = first.filter(is_word).and_then(|word| said.find(word)) else {
-        return said.to_owned();
-    };
-    let (before, word) = said.split_at(at);
-    let mut rest = word.chars();
-    let capital = rest.next().map(|first| first.to_ascii_uppercase());
-    let capital = capital.map_or_else(String::new, String::from);
-    format!("{before}{capital}{}", rest.as_str())
 }
 
 fn looked_at(columns: usize) -> usize {

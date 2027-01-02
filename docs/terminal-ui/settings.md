@@ -17,6 +17,7 @@ copy = true    # copy the text that you select with the mouse
 [screen]
 motion = true  # the mark of what runs turns
 hints = true   # the last row lists keys
+language = "system" # or "en", "ja", "es", "fr", "de"
 ```
 
 | Setting | With `false` |
@@ -27,6 +28,8 @@ hints = true   # the last row lists keys
 | `screen.motion` | [The mark](board.md#the-mark-that-turns) of what runs stands still |
 | `screen.hints` | [The last row lists no keys](#without-the-row-of-keys) |
 
+`screen.language` is [the language of the screen](#the-language).
+
 - **A change applies at once**, about a second after you save it. The terminal UI tells you what it changed, such as `~/.nook/ui.toml has changed: notify.sound = false.` If another message is there, or a dialog or a field is open, it tells you after that.
 - **A wrong line is left out**, and the rest of the file counts. The terminal UI names the first such line and why, when it starts or when the file changes.
   - When the terminal UI starts, the setting is as if the line weren't there.
@@ -35,6 +38,17 @@ hints = true   # the last row lists keys
 - **It is your personal file**, so a repository can't have these settings in its `nook.toml`, and can't name another file. [nook keeps agents from changing it](../security-model.md#what-an-agent-is-refused), just like `~/.nook/nook.toml`.
 
 The same file has the keys, in `[keys.board]` and a table for each window. [Change the keys](keys.md) has their format and every name. If the line of a key is now wrong or missing, the key goes back to its default at once, even in an open terminal UI.
+
+## The language
+
+The terminal UI speaks English, Japanese, Spanish, French, and German. With `language = "system"`, it takes the language of your terminal: that of `LC_ALL`, or else `LC_MESSAGES`, or else `LANG`. If nook doesn't have that language, it speaks English. To choose one yourself:
+
+```toml
+[screen]
+language = "ja"
+```
+
+What you and your agents write stays as it is, and so do the names of projects, files, and keys. The commands, such as `nook status`, always answer in English.
 
 ## For only one of the two
 

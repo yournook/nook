@@ -1,8 +1,9 @@
 //! The commits that a person added to the branch of a task, and the dialog that takes them over.
 
-use nook_client::by_hand::{DECIDED_BEFORE, in_the_way, lost_commits, new_commits};
+use nook_client::by_hand::{decided_before, in_the_way, lost_commits, new_commits};
 use nook_protocol::by_hand::{ByHand, WorktreeNow};
 use nook_protocol::task::{Task, TaskId};
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
@@ -16,9 +17,13 @@ const MOST_NEW: usize = 4;
 const MOST_LOST: usize = 3;
 
 /// For [`fill`](crate::keys::fill).
-pub(crate) const NEXT: &str = "<recheck> runs the gates on the new commits";
+pub(crate) fn next() -> &'static str {
+    say!("<recheck> runs the gates on the new commits")
+}
 
-const ONCE_MORE: &str = "The task loses the commits above. Press enter once more to go on.";
+fn once_more() -> &'static str {
+    say!("The task loses the commits above. Press enter once more to go on.")
+}
 
 #[derive(Debug, Default)]
 #[cfg_attr(test, derive(Clone))]
@@ -35,7 +40,7 @@ pub(crate) fn note(overview: &Task) -> Option<String> {
 }
 
 pub(crate) fn title(task: TaskId) -> String {
-    format!("Check task {task} as its branch is now?")
+    say!("Check task {id} as its branch is now?", id = task)
 }
 
 pub(crate) fn says(found: &ByHand, now: Option<&WorktreeNow>) -> Vec<(String, Hue)> {
@@ -43,9 +48,9 @@ pub(crate) fn says(found: &ByHand, now: Option<&WorktreeNow>) -> Vec<(String, Hu
     let mut says: Vec<_> = of(new_commits(found, MOST_NEW), Hue::Text).collect();
     says.extend(of(lost_commits(found, MOST_LOST), Hue::Red));
     says.push((String::new(), Hue::Text));
-    let then = "The gates run on the branch as it is. The agent does not run.";
+    let then = say!("The gates run on the branch as it is. The agent does not run.");
     says.push((then.to_owned(), Hue::Text));
-    says.push((DECIDED_BEFORE.to_owned(), Hue::Dim));
+    says.push((decided_before().to_owned(), Hue::Dim));
     says.extend(of(now.map_or_default(in_the_way), Hue::Red));
     says
 }
@@ -75,6 +80,6 @@ impl App {
             return None;
         }
         form.take_over.agreed = commit.cloned();
-        Some(ONCE_MORE.to_owned())
+        Some(once_more().to_owned())
     }
 }

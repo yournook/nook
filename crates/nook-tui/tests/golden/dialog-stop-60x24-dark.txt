@@ -5,11 +5,11 @@
   ? 14 ─ #55 Fix the crash whe… The task changed nothi…  1h
   ? 12 ─ #47 Delete accounts n… High risk: deletes data  2h
   ✗ 17 ─ #49 Export the custom… test: exit code 101     25m
-  ! 15  Move image uploads to … agent: exit code 1       1h
- W╭─ Stop task 20? ────────────────────────────────── ✕ ─╮
-  │ Sort the search results by newest first              │s
-  │                                                      │m
- ▌│ Every process of the task is stopped. The worktree … │m
+  ╭─ Stop task 20? ────────────────────────────────── ✕ ─╮h
+ W│ Sort the search results by newest first              │
+  │                                                      │s
+  │ Every process of the task is stopped. The worktree   │m
+ ▌│ stays.                                               │m
   │                                                      │m
  Q│                                                      │
   │  enter Stop   esc Cancel                             │m
@@ -30,9 +30,9 @@ lmmmloxoooooolllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
 ..w.dd.k.ddd.ccc.ccc.ccccc.cccc.vvv.vvvv.vvvvvvv.vvvvvv..dd.
 ..w.dd.k.ddd.cccccc.cccccccc.cc.vvvv.vvvvv.vvvvvvv.vvvv..dd.
 ..s.dd.k.ddd.cccccc.ccc.ccccccc.rrrrr.rrrr.rrrr.rrr.....ddd.
-..s.dd..cccc.ccccc.ccccccc.cc.c.rrrrrr.rrrr.rrrr.r.......dd.
-.attluuuuluuuuluuulttttttttttttttttttttttttttttttttttopott..
-..tlmmmmlmmmlmmmmmmlmmmmmmmlmmlmmmmmmlmmmmmlllllllllllllltd.
+..ttluuuuluuuuluuulttttttttttttttttttttttttttttttttttopottd.
+.atlmmmmlmmmlmmmmmmlmmmmmmmlmmlmmmmmmlmmmmmllllllllllllllt..
+..tlllllllllllllllllllllllllllllllllllllllllllllllllllllltd.
 ..tlllllllllllllllllllllllllllllllllllllllllllllllllllllltd.
 obtlllllllllllllllllllllllllllllllllllllllllllllllllllllltgo
 ..tlllllllllllllllllllllllllllllllllllllllllllllllllllllltd.

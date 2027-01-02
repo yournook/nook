@@ -3,7 +3,10 @@
 use nook_protocol::by_hand::{ByHand, CommitBy, WorktreeNow};
 use nook_words::{chosen, say};
 
-pub const DECIDED_BEFORE: &str = "An approval or a rejection from before does not count for them.";
+#[must_use]
+pub fn decided_before() -> &'static str {
+    say!("An approval or a rejection from before does not count for them.")
+}
 
 /// Each commit is below who made it, and only the newest `most` of them are there.
 #[must_use]

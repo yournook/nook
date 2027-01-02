@@ -65,11 +65,12 @@ impl Fixture {
 fn the_settings_are_listed_with_where_each_comes_from() {
     let fixture = Fixture::new();
     let defaults = "\
-        notify.desktop = true  the default\n\
-        notify.sound = true    the default\n\
-        clipboard.copy = true  the default\n\
-        screen.motion = true   the default\n\
-        screen.hints = true    the default\n";
+        notify.desktop = true       the default\n\
+        notify.sound = true         the default\n\
+        clipboard.copy = true       the default\n\
+        screen.motion = true        the default\n\
+        screen.hints = true         the default\n\
+        screen.language = \"system\"  the default\n";
     // The keys come after the settings.
     let ui = |args: &[&str]| {
         let (is_fine, says, wrong) = fixture.nook(args);
@@ -95,11 +96,12 @@ fn the_settings_are_listed_with_where_each_comes_from() {
          [gui.screen]\nmotion = false\n[tui.keys.board]\ntalk = \"w\"\n",
     );
     let used = "\
-        notify.desktop = true  the default\n\
-        notify.sound = false   ~/.nook/ui.toml, line 2\n\
-        clipboard.copy = true  the default\n\
-        screen.motion = true   the default\n\
-        screen.hints = false   ~/.nook/ui.toml, line 11\n";
+        notify.desktop = true       the default\n\
+        notify.sound = false        ~/.nook/ui.toml, line 2\n\
+        clipboard.copy = true       the default\n\
+        screen.motion = true        the default\n\
+        screen.hints = false        ~/.nook/ui.toml, line 11\n\
+        screen.language = \"system\"  the default\n";
     let wrong = "\
         ~/.nook/ui.toml, line 4: screen.motion: expected a boolean, found integer\n\
         ~/.nook/ui.toml, line 6: keys.board.approve: it has r now, so keys.board.reject has no key\n";
@@ -142,7 +144,7 @@ fn a_check_fails_only_if_something_in_the_file_is_wrong() {
 
     fixture.write("ui.toml", "[screen]\nhint = false\nmotion = 1\n");
     let wrong = "\
-        ~/.nook/ui.toml, line 2: screen.hint: unknown name, expected one of: motion, hints\n\
+        ~/.nook/ui.toml, line 2: screen.hint: unknown name, expected one of: motion, hints, language\n\
         ~/.nook/ui.toml, line 3: screen.motion: expected a boolean, found integer\n";
     assert_eq!(check(), (false, String::new(), wrong.to_owned()));
     fs::write(fixture.file("ui.toml"), b"\xff").unwrap();

@@ -1,0 +1,96 @@
+ app  ? Hilfe                                                                         3 warten auf dich  3 von 4 laufen
+                     │
+  Projekte           │ Anstehend      1   In Arbeit       3   Wartet auf dich         3   Bereit                     1
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 1 ──────────╮ ╭─ ⠋ 4 ── 1 Min. ─╮ ┏━ ? 9 ━━━━━━━━━ 12 Min. ━┓ ╭─ ✓ 5 ───────────── 5 Std. ─╮
+▌   ?3  ▸3  ·1  ✓1   ││ Task number 1  │ │ Task number 4   │ ┃ Task number 9           ┃ │ Task number 5              │
+                     ││ Waits for a s… │ │ Prüfung 2 von … │ ┃ The task changed nothi… ┃ │ All checks passed          │
+                     │╰────────────────╯ ╰─────────────────╯ ┗━━━━━━━━━━━━━━━━━━━━━━━━━┛ ╰ ✓Agent ✓Prüfung -Du ·PR ───╯
+                     │
+                     │                   ╭─ ⠋ 3 ── 8 Min. ─╮ ╭─ ✗ 6 ───────── 25 Min. ─╮
+                     │                   │ Task number 3   │ │ Task number 6           │
+                     │                   │ Agent arbeitet  │ │ test: exit code 101     │
+                     │                   ╰─────────────────╯ ╰─────────────────────────╯
+                     │
+                     │                   ╭─ ⠋ 2 ── 3 Sek. ─╮ ╭─ ! 7 ────────── 1 Std. ─╮
+                     │                   │ Task number 2   │ │ Task number 7           │
+                     │                   │ Vorbereitung    │ │ agent: exit code 1      │
+                     │                   ╰─────────────────╯ ╰─────────────────────────╯
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+                     │
+  + Neues Projekt    │
+  space Mehr   enter Öffnen   i Sprechen…   n Neu
+--- looks
+pqqqprzrrrrrrrppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppptmtmmmmmmtmmmtmmmmtphphhhphphhhhhhp
+.....................n..................................................................................................
+..oooooooo...........n.ggggggggg......g...bb.bbbbbb.......b...xxxxxx.xxx.xxxx.........x...kkkkkk.....................k..
+.....................n.ffffffffffffffff...aaaaaaaaaaaaaaaaa...wwwwwwwwwwwwwwwwwwwwwwwww...jjjjjjjjjjjjjjjjjjjjjjjjjjjj..
+irirsssrrrrrrrrrrrrrrnnn.g.f.nnnnnnnnnnn.nn.e.f.nn.f.ffff.nn.yyrzriryyyyyyyyyriiriiiiryy.nn.k.f.nnnnnnnnnnnnn.f.ffff.nn.
+irrtmmtrccrriirrllrrrnn................n.n.................n.yrssssrssssssrsrrrrrrrrrrry.n............................n.
+.....................nn.fffff.fff.f.ff.n.n.fffffff.f.fff.f.n.yryyyryyyyryyyyyyyryyyyyyry.n.fff.ffffff.ffffff..........n.
+.....................nnnnnnnnnnnnnnnnnnn.nnnnnnnnnnnnnnnnnnn.yyyyyyyyyyyyyyyyyyyyyyyyyyy.n.jjjjjj.jjjjjjjj.fff.fff.nnnn.
+.....................n..................................................................................................
+.....................n...................nn.b.f.nn.f.ffff.nn.uu.v.f.uuuuuuuuu.ff.ffff.uu................................
+.....................n...................n.................n.u.dddd.dddddd.d...........u................................
+.....................n...................n.fffff.ffffffff..n.u.uuuuu.uuuu.uuuu.uuu.....u................................
+.....................n...................nnnnnnnnnnnnnnnnnnn.uuuuuuuuuuuuuuuuuuuuuuuuuuu................................
+.....................n..................................................................................................
+.....................n...................nn.b.f.nn.f.ffff.nn.uu.v.f.uuuuuuuuuu.f.ffff.uu................................
+.....................n...................n.................n.u.dddd.dddddd.d...........u................................
+.....................n...................n.ffffffffffff....n.u.uuuuuu.uuuu.uuuu.u......u................................
+.....................n...................nnnnnnnnnnnnnnnnnnn.uuuuuuuuuuuuuuuuuuuuuuuuuuu................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+.....................n..................................................................................................
+..f.fffff.fffffff....n..................................................................................................
+przzzzzrrrrrrprzzzzzrrrrrrrrprzrrrrrrrrrrrprzrrrrrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp
+
+a blue
+b blue bold
+c blue on surface
+d bold
+e cyan bold
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green
+k green bold
+l green on surface
+m ink on yellow bold
+n line
+o mauve bold
+p on panel
+q on panel bold
+r on surface
+s on surface bold
+t on yellow
+u red
+v red bold
+w yellow
+x yellow bold
+y yellow on surface
+z yellow on surface bold

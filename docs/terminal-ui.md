@@ -1,6 +1,6 @@
 # The terminal UI
 
-`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](terminal-ui/projects.md). This page explains how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](terminal-ui/projects.md). This page explains how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. It speaks the language of your terminal if nook has it, or [the one that you choose](terminal-ui/settings.md#the-language).
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of that is built yet. This page describes what is.
 

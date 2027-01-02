@@ -3,9 +3,11 @@ use std::os::unix::fs::symlink;
 
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
+use nook_words::Language;
 
 use super::Setting::{Copy, Desktop, Hints, Motion, Sound};
-use super::{InUse, Look, Said, Setting, Source, check, look};
+use super::Value::On;
+use super::{InUse, Look, Said, Setting, Source, Value, check, look, system_says};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
@@ -16,13 +18,15 @@ fn begin(file: &str) -> InUse {
 }
 
 fn off(settings: &InUse) -> Vec<Setting> {
-    let all = Setting::ALL.into_iter();
-    all.filter(|&setting| !settings.is_on(setting)).collect()
+    let all = settings.all();
+    all.filter(|(_, used)| used.value == On(false))
+        .map(|(setting, _)| setting)
+        .collect()
 }
 
 fn sources(settings: &InUse) -> Vec<String> {
     let all = settings.all();
-    all.map(|(setting, used)| format!("{setting} = {}: {}", used.is_on, used.source))
+    all.map(|(setting, used)| format!("{setting} = {}: {}", used.value, used.source))
         .collect()
 }
 
@@ -50,6 +54,56 @@ fn each_setting_is_on_until_its_own_line_turns_it_off() {
 }
 
 #[test]
+fn the_first_variable_that_says_something_is_the_language_of_the_system() {
+    let says = |all: &[(&str, &str)]| {
+        system_says(|name| {
+            let found = all.iter().find(|(it, _)| *it == name);
+            found.map(|(_, said)| (*said).to_owned())
+        })
+    };
+    let lang = ("LANG", "de_DE.UTF-8");
+    assert_eq!(says(&[]), None);
+    assert_eq!(says(&[("LC_ALL", ""), lang]).unwrap(), lang.1);
+    let messages = ("LC_MESSAGES", "ja_JP.UTF-8");
+    assert_eq!(says(&[lang, messages]).unwrap(), messages.1);
+    assert_eq!(says(&[lang, messages, ("LC_ALL", "C")]).unwrap(), "C");
+}
+
+/// `docs/terminal-ui/settings.md#the-language`
+#[test]
+fn the_language_is_one_that_nook_has_or_that_of_the_system() {
+    let chosen = |file: &str| {
+        let all: Vec<_> = begin(file).all().collect();
+        all[Setting::Language as usize].1.value
+    };
+    let line = |value: &str| format!("[screen]\nlanguage = {value}\n");
+    assert_eq!(chosen(""), Value::Language(None));
+    assert_eq!(chosen(&line("\"system\"")), Value::Language(None));
+    for language in Language::ALL {
+        let file = line(&format!("{:?}", language.tag()));
+        assert_eq!(chosen(&file), Value::Language(Some(language)));
+        assert_eq!(begin(&file).language(), language);
+        assert_eq!(problems(&file), [""; 0]);
+    }
+    for (value, why) in [
+        (
+            "\"it\"",
+            "unknown name, expected one of: system, en, ja, es, fr, de",
+        ),
+        ("true", "expected a string, found boolean"),
+    ] {
+        let file = line(value);
+        assert_eq!(chosen(&file), Value::Language(None));
+        let problem = format!("~/.nook/ui.toml, line 2: screen.language: {why}");
+        assert_eq!(problems(&file), [problem]);
+    }
+    let said = begin("").change(&text(&line("\"ja\"")));
+    let took = said.took.iter();
+    let took: Vec<_> = took.map(|(it, now)| format!("{it} = {now}")).collect();
+    assert_eq!(took, ["screen.language = \"ja\""]);
+}
+
+#[test]
 fn a_value_comes_from_the_file_then_from_the_default() {
     let file = text("[notify]\nsound = true\n\n[screen]\nhints = false\n");
     let (settings, wrong) = InUse::begin(&file);
@@ -62,6 +116,7 @@ fn a_value_comes_from_the_file_then_from_the_default() {
             "clipboard.copy = true: the default",
             "screen.motion = true: the default",
             "screen.hints = false: ~/.nook/ui.toml, line 5",
+            "screen.language = \"system\": the default",
         ]
     );
     assert_eq!(InUse::begin(&Look::Missing), (InUse::default(), Vec::new()));
@@ -113,7 +168,7 @@ fn a_file_that_is_no_toml_names_the_line_and_leaves_what_there_is_without_it() {
 fn a_change_says_only_what_has_another_value_now() {
     let mut settings = begin("[notify]\nsound = false\n[screen]\nhints = false\n");
     let said = settings.change(&text("[screen]\nhints = false\nmotion = false\n"));
-    let took = vec![(Sound, true), (Motion, false)];
+    let took = vec![(Sound, On(true)), (Motion, On(false))];
     assert_eq!(
         said,
         Said {
@@ -128,7 +183,10 @@ fn a_change_says_only_what_has_another_value_now() {
     assert_eq!(said, Said::default());
     let hints = Source::File(3);
     assert_eq!(
-        settings.all().last().map(|(_, used)| used.source),
+        settings
+            .all()
+            .nth(Hints as usize)
+            .map(|(_, used)| used.source),
         Some(hints)
     );
 }
@@ -199,15 +257,19 @@ fn a_setting_without_a_line_stays_while_the_file_has_a_mistake_and_the_others_ch
         let mut settings = begin("[notify]\nsound = false\n[screen]\nmotion = false\n");
         let with_copy = format!("{sound}\n[screen]\nmotion = true\n[clipboard]\ncopy = false\n");
         let said = settings.change(&text(&with_copy));
-        assert_eq!(said.took, [(Copy, false), (Motion, true)], "{sound}");
+        assert_eq!(
+            said.took,
+            [(Copy, On(false)), (Motion, On(true))],
+            "{sound}"
+        );
         assert_eq!(said.wrong.len(), 1, "{sound}");
         assert_eq!(off(&settings), [Sound, Copy], "{sound}");
         let said = settings.change(&text("[clipboard]\ncopy = false\n"));
-        assert_eq!(said.took, [(Sound, true)], "{sound}");
+        assert_eq!(said.took, [(Sound, On(true))], "{sound}");
     }
     let mut settings = begin("[notify]\nsound = false\n");
     let said = settings.change(&text("[keys.board]\naprove = \"x\"\n"));
-    assert_eq!(said.took, [(Sound, true)]);
+    assert_eq!(said.took, [(Sound, On(true))]);
 
     let mut settings = begin("[notify]\nsound = false\n");
     for name in ["suond", "sonud"] {
@@ -249,7 +311,7 @@ fn a_value_for_the_terminal_ui_alone_wins_and_one_for_the_gui_is_only_checked() 
              sound",
             "~/.nook/ui.toml, line 5: tui.screen: expected a table, found integer",
             "~/.nook/ui.toml, line 7: gui.screen.hint: unknown name, expected one of: motion, \
-             hints",
+             hints, language",
             "~/.nook/ui.toml, line 8: gui.screen.motion: expected a boolean, found string",
             "~/.nook/ui.toml, line 9: gui.colors: unknown name, expected one of: notify, \
              clipboard, screen, keys",
@@ -268,7 +330,7 @@ fn the_examples_of_the_documentation_can_be_used() {
             off(&begin(example)).len()
         })
         .collect();
-    assert_eq!(used, [0, 0]);
+    assert_eq!(used, [0, 0, 0]);
     let example = page.rsplit("```toml\n").next().unwrap();
     let common = example.split("[tui.").next().unwrap();
     assert_eq!(off(&begin(common)), [Sound]);
@@ -292,36 +354,39 @@ fn a_mistake_in_the_line_for_the_terminal_ui_alone_leaves_what_it_had() {
         }
         assert_eq!(off(&begin(&[common, mistake].concat())), [], "{mistake}");
         let said = settings.change(&text(common));
-        assert_eq!(said.took, [(Sound, true)], "{mistake}");
+        assert_eq!(said.took, [(Sound, On(true))], "{mistake}");
         let other = "[notify]\nsound = false\nvolume = 1\n";
         let said = settings.change(&text(other));
-        assert_eq!(said.took, [(Sound, false)], "{mistake}");
+        assert_eq!(said.took, [(Sound, On(false))], "{mistake}");
     }
     for mistake in ["[screen]\nmotoin = false\n", "[clipboard]\ncopy = 0\n"] {
         let mut settings = begin(own);
         let said = settings.change(&text(&[common, mistake].concat()));
-        assert_eq!(said.took, [(Sound, true)], "{mistake}");
+        assert_eq!(said.took, [(Sound, On(true))], "{mistake}");
     }
     let mut settings = begin(own);
     let said = settings.change(&text("[gui.notify]\nsuond = false\n"));
-    assert_eq!(said.took, [(Sound, true)]);
+    assert_eq!(said.took, [(Sound, On(true))]);
 }
 
 #[test]
 fn what_nobody_has_heard_is_said_together_with_what_comes_next() {
     let of_the_file = |line| format!("~/.nook/ui.toml, line {line}: wrong");
     let first = Said {
-        took: vec![(Sound, false), (Copy, false)],
+        took: vec![(Sound, On(false)), (Copy, On(false))],
         wrong: vec![of_the_file(1), of_the_file(3)],
         ..Said::default()
     };
     let next = Said {
-        took: vec![(Sound, true), (Motion, false)],
+        took: vec![(Sound, On(true)), (Motion, On(false))],
         wrong: vec![of_the_file(2)],
         ..Said::default()
     };
     let both = first.and_then(next);
-    assert_eq!(both.took, [(Copy, false), (Sound, true), (Motion, false)]);
+    assert_eq!(
+        both.took,
+        [(Copy, On(false)), (Sound, On(true)), (Motion, On(false))]
+    );
     assert_eq!(both.wrong, [of_the_file(2)]);
     assert!(!both.is_right_again);
     for [first, next] in [[true, false], [false, true]] {

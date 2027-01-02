@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use nook_protocol::stop::Stop;
+use nook_words::say;
 
 use crate::agree_view;
 use crate::app::{App, Link};
@@ -56,7 +57,10 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, mut row: Rect) {
         },
         Notice::Waits(waits) => {
             let waits = waits.as_secs();
-            let waits = format!("Waiting for the daemon to answer, for {waits} s now.");
+            let waits = say!(
+                "Waiting for the daemon to answer, for {seconds} s now.",
+                seconds = waits
+            );
             (waits, Hue::Yellow)
         }
         Notice::Stop(space, stop) => {
@@ -79,11 +83,11 @@ fn named(app: &App, space: &Space, said: &str) -> String {
 /// of a group, the project has to be chosen first, and on that of one project, the key of the list
 /// is before it.
 fn stopped(app: &App, said: &str, room: u16) -> String {
-    let (action, does) = (KeyAction::StopProject, "starts it again.");
+    let (action, does) = (KeyAction::StopProject, say!("starts it again."));
     let keys = app.settings.keys();
     let key = name(keys, action);
     let keys = if app.spaces.shown_group().is_some() {
-        format!("Choose it in the list, and {key} {does}")
+        say!("Choose it in the list, and {key} {does}", key, does)
     } else if app.list_has_keys() {
         format!("{key} {does}")
     } else {

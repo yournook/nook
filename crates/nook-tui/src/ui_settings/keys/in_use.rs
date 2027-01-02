@@ -3,6 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
+use nook_words::say;
+
 use super::{EVERYWHERE, Found, Key, KeyAction, Line, Of, Screen, Sequence, as_written};
 use crate::ui_settings::Source;
 
@@ -220,7 +222,11 @@ impl Found {
             let what = if same == it.action.windows().len() {
                 it.what.clone()
             } else {
-                format!("{} {window}", it.what)
+                say!(
+                    "{what} {place}", as "what is so, and where",
+                    what = it.what,
+                    place = window,
+                )
             };
             self.say(it.at, what);
         }
@@ -265,7 +271,7 @@ impl Found {
             let what = if line.window == window {
                 what
             } else {
-                format!("{what}, so it does not count {window}")
+                say!("{what}, so it does not count {place}", what, place = window)
             };
             self.say(line.at, what);
         }
@@ -287,13 +293,22 @@ fn without_the_taken(
     let lost = lost.filter(|_| free.iter().all(Sequence::is_kept_by_macos));
     let said = lost.map(|(keys, at, by)| {
         let has = if free.is_empty() {
-            "no key".to_owned()
+            say!("no key").to_owned()
         } else {
             let left = as_written(&free);
-            format!("only {left}, which macOS keeps for itself")
+            say!("only {left}, which macOS keeps for itself", left)
         };
         let name = KeyName::from(action);
-        (at, format!("{by}: it has {keys} now, so {name} has {has}"))
+        (
+            at,
+            say!(
+                "{by}: it has {keys} now, so {name} has {has}",
+                by,
+                keys,
+                name,
+                has
+            ),
+        )
     });
     (free, said)
 }
@@ -310,16 +325,37 @@ fn clash(
         let is_fixed =
             |screen: &&Screen| line.action.works(**screen) && screen.has_for_itself(first);
         if let Some(screen) = screens.find(is_fixed) {
-            return Some(format!("{first} does something else {screen}"));
+            return Some(say!(
+                "{key} does something else {place}",
+                key = first,
+                place = screen
+            ));
         }
         let mut others = taken.iter();
         let (other, its) =
             others.find_map(|it| Some((it, it.taking(window, line.action, keys)?)))?;
-        let of = format!("of {} in line {}", other.name(), line_of(other.at));
+        let (other, line) = (other.name(), line_of(other.at));
         Some(match (its.begins(keys), keys.begins(its)) {
-            (true, true) => format!("{keys} is the key {of}"),
-            (true, false) => format!("{keys} begins with {its}, the key {of}"),
-            _ => format!("{keys} is where {its} begins, the keys {of}"),
+            (true, true) => say!(
+                "{keys} is the key of {other} in line {line}",
+                keys,
+                other,
+                line
+            ),
+            (true, false) => say!(
+                "{keys} begins with {its}, the key of {other} in line {line}",
+                keys,
+                its,
+                other,
+                line
+            ),
+            _ => say!(
+                "{keys} is where {its} begins, the keys of {other} in line {line}",
+                keys,
+                its,
+                other,
+                line
+            ),
         })
     })
 }

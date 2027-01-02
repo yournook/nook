@@ -16,7 +16,7 @@
                      │
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ Task 1                              Move                                Go                                     │
-│  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
+│  enter     Open                      h l       Column                    i         Open a conversation         │
 │  t         Resume the conversation   j k       Task                      n         New task                    │
 │  T         Retry in a new one        gg G      First, last task          / ctrl+f  Find a task                 │
 │  E         Add to what it is told    ctrl+d/u  3 tasks down, up          :         Type a command              │

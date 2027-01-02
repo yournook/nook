@@ -147,9 +147,51 @@ pub fn list<T: Into<String>>(items: impl IntoIterator<Item = T>) -> String {
     joined(items, chosen().comma())
 }
 
+/// One after the other, each with its own full stop.
+pub fn sentences<T: Into<String>>(items: impl IntoIterator<Item = T>) -> String {
+    let between = match chosen() {
+        Language::Japanese => "",
+        Language::English | Language::Spanish | Language::French | Language::German => " ",
+    };
+    joined(items, between)
+}
+
 /// Such as `task 3 and task 4`.
 pub fn and<T: Into<String>>(items: impl IntoIterator<Item = T>) -> String {
     joined(items, chosen().and())
+}
+
+/// With a capital letter, whatever marks go before it. A text stays as it is if its first word is a
+/// name, which has a character that no word has, as in `test:`, `config.toml`, or `refs/heads/x`.
+/// The product is always `nook`.
+#[must_use]
+pub fn sentence(said: &str) -> String {
+    let mut words = said.split_whitespace();
+    let first = words.find(|word| word.contains(char::is_alphanumeric));
+    let is_word = |word: &&str| {
+        let has_only_letters = |it: char| it.is_alphabetic() || matches!(it, '\'' | '’' | ',');
+        word.starts_with(char::is_alphabetic)
+            && word.chars().all(has_only_letters)
+            && !word.starts_with("nook")
+    };
+    let first = first.filter(|_| chosen().has_capitals());
+    let Some(at) = first.filter(is_word).and_then(|word| said.find(word)) else {
+        return said.to_owned();
+    };
+    let (before, word) = said.split_at(at);
+    let mut rest = word.chars();
+    let capital = rest.next().into_iter().flat_map(char::to_uppercase);
+    let capital: String = capital.collect();
+    format!("{before}{capital}{}", rest.as_str())
+}
+
+/// A name of nook as it is within a sentence. In German, a noun keeps its capital letter there.
+#[must_use]
+pub fn within(name: &str) -> String {
+    match chosen() {
+        Language::German => name.to_owned(),
+        _ => name.to_lowercase(),
+    }
 }
 
 fn joined<T: Into<String>>(items: impl IntoIterator<Item = T>, between: &str) -> String {
@@ -159,7 +201,37 @@ fn joined<T: Into<String>>(items: impl IntoIterator<Item = T>, between: &str) ->
 
 #[cfg(test)]
 mod tests {
-    use super::Language;
+    use super::{Language, sentence, sentences, with_language, within};
+
+    #[test]
+    fn a_sentence_has_a_capital_letter_unless_a_name_is_first() {
+        assert_eq!(sentence("a gate did not pass"), "A gate did not pass");
+        assert_eq!(sentence("nook could not push it"), "nook could not push it");
+        assert_eq!(sentence("test: failed"), "test: failed");
+        assert_eq!(sentence("✓ passed"), "✓ Passed");
+        assert_eq!(sentence("échouée"), "Échouée");
+        assert_eq!(sentence("l’agent travaille"), "L’agent travaille");
+        assert_eq!(sentence("don't stop"), "Don't stop");
+        assert_eq!(sentence("first, this"), "First, this");
+        assert_eq!(sentence("'main' is gone"), "'main' is gone");
+        assert_eq!(sentence("…"), "…");
+        let said = with_language(Language::Japanese, || sentence("mainと衝突"));
+        assert_eq!(said, "mainと衝突");
+    }
+
+    #[test]
+    fn japanese_has_no_space_between_sentences() {
+        assert_eq!(sentences(["One.", "Two."]), "One. Two.");
+        let said = with_language(Language::Japanese, || sentences(["一。", "二。"]));
+        assert_eq!(said, "一。二。");
+    }
+
+    #[test]
+    fn only_a_german_noun_keeps_its_capital_letter_within_a_sentence() {
+        assert_eq!(within("Where it started"), "where it started");
+        let said = with_language(Language::German, || within("Verlauf"));
+        assert_eq!(said, "Verlauf");
+    }
 
     #[test]
     fn only_japanese_has_no_capitals_and_no_plural() {

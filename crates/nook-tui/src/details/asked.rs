@@ -1,4 +1,5 @@
 use nook_protocol::status::TaskDetails;
+use nook_words::{said_by_daemon, say};
 
 use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
@@ -9,9 +10,9 @@ pub(super) fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<It
     let (name, title) = match &details.issue {
         Some(issue) => (
             format!("#{} {}", issue.number, issue.title),
-            format!("Issue #{}", issue.number),
+            say!("Issue #{number}", number = issue.number),
         ),
-        None => (asked::name(details), "What was asked".to_owned()),
+        None => (asked::name(details), say!("What was asked").to_owned()),
     };
     let mut items = vec![Item {
         title,
@@ -24,13 +25,17 @@ pub(super) fn asked_items(details: &TaskDetails, names_accounts: bool) -> Vec<It
     }];
     items.extend(asked::whole(details).map(|whole| {
         let show = Show::Text(whole.to_owned());
-        Item::new(ItemId::WholeText, "The whole text for the agent", show)
+        Item::new(
+            ItemId::WholeText,
+            say!("The whole text for the agent"),
+            show,
+        )
     }));
     items
 }
 
 pub(super) fn issue_now(now: &str) -> Section {
-    let title = "The issue changed";
+    let title = say!("The issue changed");
     let item = Item {
         title: title.to_owned(),
         ..Item::new(ItemId::IssueNow, sentence(now), Show::Text(sentence(now)))
@@ -39,8 +44,12 @@ pub(super) fn issue_now(now: &str) -> Section {
 }
 
 pub(super) fn issue_not_written(why: &str) -> Section {
-    let title = "The issue does not have this state";
-    let text = format!("{}\n\nnook tries again.", sentence(why));
+    let title = say!("The issue does not have this state");
+    let text = format!(
+        "{}\n\n{}",
+        sentence(&said_by_daemon(why)),
+        say!("nook tries again.")
+    );
     let item = Item {
         title: title.to_owned(),
         ..Item::new(ItemId::IssueNotWritten, sentence(why), Show::Text(text))

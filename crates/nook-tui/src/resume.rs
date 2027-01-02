@@ -6,12 +6,12 @@
 use nook_client::text::one_line;
 use nook_protocol::status::{IfResumed, TaskDetails};
 use nook_protocol::transition::{Trigger, allows};
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
 use crate::form::{Form, Purpose};
 use crate::preview::Preview;
-use crate::text::sentence;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Possible {
@@ -33,7 +33,7 @@ impl Possible {
             (Some(why), _) if can_retry => Self::Retry { why: one_line(why) },
             (Some(why), Some(refusal)) => Self::Neither {
                 why: one_line(why),
-                refusal: sentence(&one_line(&refusal)),
+                refusal: one_line(&refusal),
             },
             _ => Self::Resume(details.if_resumed.clone().unwrap_or_default()),
         }
@@ -68,7 +68,7 @@ impl ForResume {
 
     pub(crate) fn ensure_seen(&self) -> Result<(), String> {
         if self.possible.plan().is_some() && self.possible.seen().is_none() {
-            return Err("What is possible has just been read. Look at it first.".to_owned());
+            return Err(say!("What is possible has just been read. Look at it first.").to_owned());
         }
         Ok(())
     }

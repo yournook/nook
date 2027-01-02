@@ -5,6 +5,7 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_client::text::age;
+use nook_words::say;
 
 /// The mark goes around once a second.
 const STEP: Duration = Duration::from_millis(100);
@@ -60,7 +61,7 @@ impl Motion {
     }
 
     pub(crate) fn ago(self, since: SystemTime) -> String {
-        format!("{} ago", age(since, self.now))
+        say!("{time} ago", time = age(since, self.now))
     }
 
     fn since_epoch(self) -> Duration {

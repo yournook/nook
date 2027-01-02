@@ -180,18 +180,7 @@ pub fn run(
         std::env::var_os("COLORTERM").as_deref(),
     );
     let (sender, receiver) = mpsc::channel();
-    let mut signals =
-        Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
-    spawn("signal", &sender, move |sender| {
-        if signals.forever().next().is_some() {
-            let _ = sender.send(Message::Leave);
-            // crossterm never returns from a question to a terminal that is
-            // gone, so the loop that takes the message may never start.
-            thread::sleep(LEAVE_WITHIN);
-            give_back();
-            std::process::exit(1);
-        }
-    });
+    leave_at_a_signal(&sender)?;
     let mut machines = Machines::default();
     let machine = machines.add(address.into(), list.home);
     let access = Access::new(machine, address);
@@ -265,6 +254,7 @@ pub fn run(
         );
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
+        app.speaks = nook_words::choose;
         app.begin_with_settings(&look);
         event_loop(
             terminal,
@@ -276,6 +266,22 @@ pub fn run(
         )
     })?;
     Ok(open_at.map(|open_at| Again::new(program, open_at)))
+}
+
+fn leave_at_a_signal(sender: &Sender<Message>) -> anyhow::Result<()> {
+    let mut signals =
+        Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
+    spawn("signal", sender, move |sender| {
+        if signals.forever().next().is_some() {
+            let _ = sender.send(Message::Leave);
+            // crossterm never returns from a question to a terminal that is
+            // gone, so the loop that takes the message may never start.
+            thread::sleep(LEAVE_WITHIN);
+            give_back();
+            std::process::exit(1);
+        }
+    });
+    Ok(())
 }
 
 type Readers = BTreeMap<MachineId, Sender<Option<Wanted>>>;

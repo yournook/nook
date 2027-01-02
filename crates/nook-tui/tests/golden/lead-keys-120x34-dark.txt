@@ -24,7 +24,7 @@
     ┃                                                                                                              ┃
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
 │ The lead                            Move                                Go                                     │ ┃
-│  i         Type to the lead          j k       Scroll the terminal       q         Back, and the lead goes…    │ ┃
+│  i         Type to the lead          j k       Scroll the terminal       q         Back, the lead goes on      │ ┃
 │  c         Clear the conversation    gg G      To its start, its end     ctrl+g    Send ctrl+g, and type       │ ┃
 │                                      ctrl+d/u  By half of its height     ?         What it all means           │ ┃
 │                                                                          ctrl+c x2 Leave nook                  │ ┃

@@ -3,6 +3,7 @@ use nook_protocol::board::Group;
 use nook_protocol::protocol::Response;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::{Task, TaskId};
+use nook_words::{said_by_daemon, say};
 
 use super::said::{but_short, said};
 use super::{Form, Purpose};
@@ -158,14 +159,11 @@ impl App {
             return;
         }
         let what = match purpose {
-            Purpose::New => "No new task".to_owned(),
-            Purpose::Act(action @ (Action::Merge | Action::Close), task) => {
-                format!("The pull request of task {task} was not {}", action.done())
-            }
-            Purpose::Act(action, task) => format!("Task {task} was not {}", action.done()),
-            Purpose::Issue(task) => format!("No issue was opened from task {task}"),
+            Purpose::New => say!("No new task").to_owned(),
+            Purpose::Act(action, task) => action.did_not_work(task),
+            Purpose::Issue(task) => say!("No issue was opened from task {task}", task),
         };
-        let wrong = Bottom::Wrong(format!("{what}: {}", one_line(error)));
+        let wrong = Bottom::Wrong(format!("{what}: {}", one_line(&said_by_daemon(error))));
         self.tell_about(project, wrong);
     }
 
@@ -332,5 +330,5 @@ impl App {
 
 pub(super) fn unexpected(response: &Response) -> Bottom {
     let error = nook_client::unexpected(response.clone());
-    Bottom::Wrong(one_line(&error.to_string()))
+    Bottom::Wrong(one_line(&said_by_daemon(&error.to_string())))
 }

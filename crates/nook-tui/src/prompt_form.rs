@@ -12,6 +12,7 @@ use nook_protocol::protocol::Request;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::{Task, TaskId};
 use nook_protocol::text::plain;
+use nook_words::say;
 
 use crate::action::Action;
 use crate::form::Form;
@@ -39,30 +40,45 @@ pub(crate) fn first(overview: &Task) -> String {
 
 pub(crate) fn verb(edit: Option<PromptEdit>) -> &'static str {
     match edit {
-        Some(PromptEdit::Add) => "Add",
-        Some(PromptEdit::Change) | None => "Edit",
+        Some(PromptEdit::Add) => say!("Add"),
+        Some(PromptEdit::Change) | None => say!("Edit"),
     }
 }
 
 pub(crate) fn about(overview: &Task) -> &'static str {
     match overview.prompt_edit() {
-        Some(PromptEdit::Add) if overview.resumes_after_limit() => "Add to what it is told",
-        Some(PromptEdit::Add) => "Tell the next retry more",
-        Some(PromptEdit::Change) | None => "Change what it is asked",
+        Some(PromptEdit::Add) if overview.resumes_after_limit() => say!("Add to what it is told"),
+        Some(PromptEdit::Add) => say!("Tell the next retry more"),
+        Some(PromptEdit::Change) | None => say!("Change what it is asked"),
     }
 }
 
 pub(crate) fn why_not(overview: &Task, keys: &Keys) -> String {
     let (id, state) = (overview.id, overview.state);
     if state.is_pending() {
-        format!("Task {id} is {state} for the run that you asked for, so its text stays.")
+        say!(
+            "Task {id} is {state} for the run that you asked for, so its text stays.",
+            id,
+            state = state.words()
+        )
     } else if state.is_active() {
-        format!("Task {id} has started already, so what it is asked stays.")
+        say!(
+            "Task {id} has started already, so what it is asked stays.",
+            id
+        )
     } else if Action::Resume.is_possible(overview) {
-        let resumes = fill(keys, "<resume> resumes it with what you write.");
-        format!("nook does not start task {id} again by itself. {resumes}")
+        let resumes = fill(keys, say!("<resume> resumes it with what you write."));
+        say!(
+            "nook does not start task {id} again by itself. {resumes}",
+            id,
+            resumes
+        )
     } else {
-        format!("Task {id} is {state}, so no agent gets another text.")
+        say!(
+            "Task {id} is {state}, so no agent gets another text.",
+            id,
+            state = state.words()
+        )
     }
 }
 
@@ -74,16 +90,20 @@ fn changes(form: &Form) -> bool {
 pub(crate) fn title(form: &Form, overview: &Task) -> String {
     let task = overview.id;
     if changes(form) {
-        format!("Change what task {task} is asked")
+        say!("Change what task {id} is asked", id = task)
     } else if overview.resumes_after_limit() {
-        format!("Add to what task {task} is told when it resumes")
+        say!("Add to what task {id} is told when it resumes", id = task)
     } else {
-        format!("Add to the next retry of task {task}")
+        say!("Add to the next retry of task {id}", id = task)
     }
 }
 
 pub(crate) fn main_verb(form: &Form) -> &'static str {
-    if changes(form) { "Change" } else { "Add" }
+    if changes(form) {
+        say!("Change")
+    } else {
+        say!("Add")
+    }
 }
 
 pub(crate) fn says(
@@ -102,10 +122,9 @@ pub(crate) fn says(
         PromptEdit::Add
     };
     if overview.prompt_edit() != Some(edit) {
-        let says = format!(
-            "The task is {} by now, so it cannot take this text anymore. What you wrote stays \
-             here until you close the dialog.",
-            overview.state
+        let says = say!(
+            "The task is {state} by now, so it cannot take this text anymore. What you wrote stays here until you close the dialog.",
+            state = overview.state.words()
         );
         all.push((says, text));
     } else if edit == PromptEdit::Change {
@@ -113,28 +132,27 @@ pub(crate) fn says(
         if plain(&first(overview)) != form.first {
             let now = first(overview);
             let now = now.lines().find(|line| !line.trim().is_empty());
-            let says = format!(
-                "This text was changed while the dialog was open, and yours would replace it: {}",
-                fit(now.unwrap_or("nothing"), room)
+            let says = say!(
+                "This text was changed while the dialog was open, and yours would replace it: {text}",
+                text = fit(now.unwrap_or(say!("nothing", as "instead of a text")), room)
             );
             all.push((says, theme.fg(Hue::Yellow)));
         }
         all.push((
-            "The agent has not started, and gets this text instead. The task keeps its place in \
-             the queue."
+            say!("The agent has not started, and gets this text instead. The task keeps its place in the queue.")
                 .to_owned(),
             text,
         ));
         if let Some(issue) = &overview.issue {
             let number = issue.number;
-            let says = format!(
-                "Only the task changes, and issue #{number} on GitHub stays as it is. If that \
-                 text changes later, the task keeps yours."
+            let says = say!(
+                "Only the task changes, and issue #{number} on GitHub stays as it is. If that text changes later, the task keeps yours.",
+                number
             );
             all.push((says, text));
         }
         if overview.interactive {
-            let says = "With an empty field, the agent waits for what you type.";
+            let says = say!("With an empty field, the agent waits for what you type.");
             all.push((says.to_owned(), dim));
         }
     } else {
@@ -144,34 +162,42 @@ pub(crate) fn says(
             let at_limit = overview
                 .stopped_at_limit
                 .is_some_and(|stop| stop.is_last_end);
-            let once = if at_limit {
-                ", once the usage limit is over"
+            let at = next.map_or_else(String::new, |next| at(next.at, now));
+            let starts = if at_limit && !at.is_empty() {
+                say!(
+                    "nook resumes the task by itself{at}, once the usage limit is over. Its agent then gets your text.",
+                    at
+                )
             } else {
-                ""
+                say!(
+                    "nook resumes the task by itself{at}. Its agent then gets your text.",
+                    at
+                )
             };
-            let next = next.map_or_else(String::new, |next| format!("{}{once}", at(next.at, now)));
             [
-                format!("nook resumes the task by itself{next}. Its agent then gets your text."),
+                starts,
                 fill(
                     keys,
-                    "The task does not resume earlier. <resume> does that.",
+                    say!("The task does not resume earlier. <resume> does that."),
                 ),
             ]
         } else {
-            let next =
-                next.map_or_else(String::new, |next| format!(" in {}", age(now.at, next.at)));
+            let next = next.map_or_else(String::new, |next| {
+                say!(" in {time}", time = age(now.at, next.at))
+            });
             [
-                format!(
-                    "nook retries the task by itself{next}. Its agent then gets your text once, \
-                     after what you asked before."
+                say!(
+                    "nook retries the task by itself{at}. Its agent then gets your text once, after what you asked before.",
+                    at = next
                 ),
-                "The retry does not start earlier, and it is no extra one.".to_owned(),
+                say!("The retry does not start earlier, and it is no extra one.").to_owned(),
             ]
         };
         all.push((starts, text));
         all.push((no_earlier, text));
-        let says = "If you resume, retry, or fix the task before that, your text goes with that \
-                    run.";
+        let says = say!(
+            "If you resume, retry, or fix the task before that, your text goes with that run."
+        );
         all.push((says.to_owned(), dim));
     }
     let rows = |(line, style): (String, Style)| {
@@ -186,7 +212,7 @@ pub(crate) fn says(
 pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let text = form.text.text().to_owned();
     if changes(form) && !form.has_text() {
-        return Err("Nothing is changed yet.".to_owned());
+        return Err(say!("Nothing is changed yet.").to_owned());
     }
     let expects = form.expects.clone();
     let new = NewPrompt { text, expects };
@@ -198,11 +224,18 @@ pub(crate) fn said(task: &TaskReport) -> String {
     match (task.took_text(), task.state) {
         (PromptEdit::Change, _) => {
             let for_what = what_it_waits_for(task);
-            format!("Changed what task {id} is asked. It still waits for {for_what}.")
+            say!(
+                "Changed what task {id} is asked. It still waits for {for_what}.",
+                id,
+                for_what
+            )
         }
         (PromptEdit::Add, _) if task.started_by_nook() == Some(StartReason::LimitOver) => {
-            format!("The agent of task {id} gets your text when nook resumes it.")
+            say!(
+                "The agent of task {id} gets your text when nook resumes it.",
+                id
+            )
         }
-        (PromptEdit::Add, _) => format!("The next automatic retry of task {id} gets your text."),
+        (PromptEdit::Add, _) => say!("The next automatic retry of task {id} gets your text.", id),
     }
 }

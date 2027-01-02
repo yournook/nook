@@ -7,6 +7,7 @@ use nook_protocol::config::Kind;
 use nook_protocol::protocol::Request;
 use nook_protocol::task::LimitStop;
 use nook_protocol::usage::{Answer, Finding, Limit, LimitKind, Report, Usage};
+use nook_words::{said_by_daemon, say};
 
 use crate::accounts::{Choice, Said};
 use crate::app::{App, Layout};
@@ -15,7 +16,7 @@ use crate::card::age;
 use crate::form_view::centered;
 use crate::parts::{Look, columns, control};
 use crate::sign_in;
-use crate::text::{sentence, wrap_words};
+use crate::text::{sentence, wrap_between_words};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::KeyAction;
@@ -95,10 +96,10 @@ fn left(at: SystemTime, now: SystemTime) -> String {
     let minutes = at.duration_since(now).map_or(0, |left| left.as_secs() / 60);
     let (hours, days) = (minutes / 60, minutes / (60 * 24));
     match minutes {
-        0 => "<1m".to_owned(),
-        _ if days > 0 => format!("{days}d{}h", hours % 24),
-        _ if hours > 0 => format!("{hours}h{}m", minutes % 60),
-        _ => format!("{minutes}m"),
+        0 => say!("<1m").to_owned(),
+        _ if days > 0 => say!("{days}d{hours}h", days, hours = hours % 24),
+        _ if hours > 0 => say!("{hours}h{minutes}m", hours, minutes = minutes % 60),
+        _ => say!("{minutes}m", minutes),
     }
 }
 
@@ -232,10 +233,10 @@ impl Used<'_> {
     fn parts(&self, now: SystemTime, detail: Detail) -> Vec<Part> {
         if let Some((at, until)) = &self.until {
             let end = match detail {
-                Detail::Both => format!("until {until}"),
-                Detail::One | Detail::Share => left(*at, now),
+                Detail::Both => say!("limit until {until}", until),
+                Detail::One | Detail::Share => say!("limit {time}", time = left(*at, now)),
             };
-            return vec![(format!("! limit {end}"), true)];
+            return vec![(format!("! {end}"), true)];
         }
         let mut parts = { self.report }.map_or_else(Vec::new, |it| parts(it, now, detail));
         if parts.is_empty() && self.kind == Kind::of_template() {
@@ -255,7 +256,8 @@ impl Used<'_> {
             };
             return self.parts(app.clock, detail);
         };
-        let long = format!("! limit reached, no agent can work until {until}");
+        let long = say!("limit reached, no agent can work until {until}", until);
+        let long = format!("! {long}");
         let long = stops_all.then(|| vec![(long, true)]);
         let shorter = self.parts(app.clock, Detail::Both);
         let mut all = long.into_iter().chain([shorter]);
@@ -348,15 +350,15 @@ enum Line<'a> {
 
 fn failure<'a>(title: &str, reason: &str, look: Look, room: usize) -> Vec<Line<'a>> {
     let theme = look.theme;
-    let rows = wrap_words(reason, room, REASON_ROWS).into_iter();
+    let rows = wrap_between_words(&said_by_daemon(reason), room, REASON_ROWS).into_iter();
     let mut all = vec![Line::Text(title.to_owned(), theme.bold(Hue::Red))];
     all.extend(rows.map(|row| Line::Text(row, theme.fg(Hue::Text))));
     all
 }
 
-const UNAVAILABLE: &str = "Usage unavailable";
-
-const NOT_KNOWN: &str = "nook does not know its usage";
+fn unavailable() -> &'static str {
+    say!("Usage unavailable")
+}
 
 impl Line<'_> {
     fn choice(&self) -> Option<Choice> {
@@ -374,7 +376,10 @@ fn of_account(app: &App, key: AccountKey) -> Vec<Part> {
     let usage = usage_of(app, key);
     let report = usage.and_then(|it| it.numbers(app.clock)).map(|it| it.1);
     let until = reached_until(app, key);
-    let limits = [("5h", LimitKind::FiveHours), ("Week", LimitKind::Week)];
+    let limits = [
+        (say!("5h"), LimitKind::FiveHours),
+        (say!("Week"), LimitKind::Week),
+    ];
     let parts = limits.into_iter().filter_map(|(name, kind)| {
         let mut limits = report?.limits.iter();
         let limit = limits.find(|it| it.kind == kind && !it.is_over(app.clock))?;
@@ -387,7 +392,7 @@ fn of_account(app: &App, key: AccountKey) -> Vec<Part> {
     });
     let parts: Vec<_> = parts.collect();
     if let Some((_, until)) = until {
-        let reached = (format!("! Limit until {until}"), true);
+        let reached = (format!("! {}", say!("Limit until {until}", until)), true);
         return [reached].into_iter().chain(parts).collect();
     }
     if !parts.is_empty() {
@@ -397,10 +402,10 @@ fn of_account(app: &App, key: AccountKey) -> Vec<Part> {
         return Vec::new();
     };
     let why = match &usage.answer {
-        _ if usage.asking => "Asking…",
-        None => "Not asked yet",
+        _ if usage.asking => say!("Asking…"),
+        None => say!("Not asked yet"),
         Some(answer) => match answer.finding {
-            Finding::Unavailable { .. } => UNAVAILABLE,
+            Finding::Unavailable { .. } => unavailable(),
             Finding::Reported(_) | Finding::NotUsed => return Vec::new(),
         },
     };
@@ -419,7 +424,7 @@ fn lines(
     let own = usize::from(INDENT);
     let mut all = Vec::new();
     if let Some(problem) = &app.accounts().problem {
-        let said = failure("Accounts unavailable", problem, look, room);
+        let said = failure(say!("Accounts unavailable"), problem, look, room);
         all.extend(said.into_iter().map(|line| (0, line)));
     }
     if let Some(usages) = app.usages() {
@@ -430,7 +435,7 @@ fn lines(
             let chosen = app.accounts().chosen(kind);
             let usage = usage_of(app, chosen);
             let hint = if kind.usage().is_none() {
-                NOT_KNOWN.to_owned()
+                say!("nook does not know its usage").to_owned()
             } else {
                 usage.map_or_default(|it| hint(it, app))
             };
@@ -441,7 +446,7 @@ fn lines(
             for account in app.accounts().of(kind) {
                 let is_chosen = account.key == chosen;
                 let parts = if account.is_left_over {
-                    vec![("! Left over".to_owned(), true)]
+                    vec![(format!("! {}", say!("Left over")), true)]
                 } else {
                     of_account(app, account.key)
                 };
@@ -458,14 +463,14 @@ fn lines(
         if all.is_empty() {
             let is_known = usages.iter().all(|usage| usage.answer.is_some());
             all.push(text(if is_known {
-                "No agent of your projects can tell its usage."
+                say!("No agent of your projects can tell its usage.")
             } else {
-                "nook looks for an agent that can tell its usage."
+                say!("nook looks for an agent that can tell its usage.")
             }));
         }
     } else {
-        let reason = "The daemon is not connected.";
-        let said = failure(UNAVAILABLE, reason, look, room);
+        let reason = say!("The daemon is not connected.");
+        let said = failure(unavailable(), reason, look, room);
         all.extend(said.into_iter().map(|line| (0, line)));
     }
     // The numbers can be from before the limit. Of several accounts, the row of each says it.
@@ -475,12 +480,12 @@ fn lines(
         .filter(|it| !app.accounts().has_several(it.kind))
     {
         if let Some((_, until)) = &it.until {
-            let who = if used.len() == 1 && app.accounts().without_usage.is_empty() {
-                "No agent".to_owned()
+            let text = if used.len() == 1 && app.accounts().without_usage.is_empty() {
+                say!("No agent can work until {until}.", until)
             } else {
-                format!("No agent of {}", it.kind.title())
+                let title = it.kind.title();
+                say!("No agent of {title} can work until {until}.", title, until)
             };
-            let text = format!("{who} can work until {until}.");
             all.push((0, Line::Text(text, theme.bold(Hue::Yellow))));
         }
     }
@@ -492,10 +497,10 @@ fn hint(usage: &Usage, app: &App) -> String {
     // The numbers have an age of their own if a later try failed.
     let answered = usage.answer.as_ref().map(|answer| answer.at);
     let updated = numbers.map(|(at, _)| at).or(answered);
-    let updated = updated.map(|at| format!("Updated {} ago", age(at, app.clock)));
+    let updated = updated.map(|at| say!("Updated {time} ago", time = age(at, app.clock)));
     match updated {
-        Some(updated) if usage.asking && numbers.is_some() => format!("{updated}, asking…"),
-        _ if usage.asking => "Asking…".to_owned(),
+        Some(updated) if usage.asking && numbers.is_some() => say!("{updated}, asking…", updated),
+        _ if usage.asking => say!("Asking…").to_owned(),
         updated => updated.unwrap_or_default(),
     }
 }
@@ -510,21 +515,21 @@ fn details_of(usage: &Usage, now: SystemTime, look: Look, room: usize) -> Vec<Li
     }
     let Some(Answer { at, finding }) = &usage.answer else {
         let title = usage.kind.title();
-        let text = format!("{title} is asked. This can take 2 minutes.");
+        let text = say!("{title} is asked. This can take 2 minutes.", title);
         all.push(Line::Text(text, theme.fg(Hue::Dim)));
         return all;
     };
     match finding {
         Finding::Unavailable { reason, .. } if numbers.is_some() => {
             all.push(Line::Text(String::new(), theme.fg(Hue::Text)));
-            let title = format!("Last try failed {} ago", age(*at, now));
+            let title = say!("Last try failed {time} ago", time = age(*at, now));
             all.extend(failure(&title, reason, look, room));
         }
         Finding::Unavailable { reason, .. } => {
-            all.extend(failure(UNAVAILABLE, reason, look, room));
+            all.extend(failure(unavailable(), reason, look, room));
         }
         Finding::Reported(_) if numbers.is_none() => all.push(Line::Text(
-            "The last numbers are too old to be true.".to_owned(),
+            say!("The last numbers are too old to be true.").to_owned(),
             theme.fg(Hue::Text),
         )),
         Finding::Reported(_) | Finding::NotUsed => {}
@@ -580,7 +585,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     let wanted = u16::try_from(lines.len()).unwrap_or(u16::MAX);
     let height = wanted.saturating_add(around).min(most);
     let frame = centered(screen, width, height);
-    let mut inner = ui.dialog(screen, frame, ("Usage and accounts", Hue::Blue));
+    let mut inner = ui.dialog(screen, frame, (say!("Usage and accounts"), Hue::Blue));
     let buttons = match &app.account_dialog.question {
         Some(question) => question.buttons().to_vec(),
         None => app.buttons_of_choice(choice),
@@ -589,7 +594,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     inner.take_bottom(1);
     inner.take_left(1);
     if !is_whole {
-        ui.hint(frame, "A larger window shows more");
+        ui.hint(frame, say!("A larger window shows more"));
     }
     let mut about = inner.take_bottom(below_rows);
     about.take_right(1);
@@ -621,14 +626,14 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
             Line::Account(account, parts) => draw_account(ui, row, (account, parts), parts_at),
             Line::Add(_) => {
                 row.take_left(NAME_AT);
-                ui.put(row, "+ Add an account", dim);
+                ui.put(row, &format!("+ {}", say!("Add an account")), dim);
             }
             Line::Limit(limit) => draw_limit(ui, row, limit, app),
             Line::Credits(are_on) => {
                 let mut name = row.take_left(BAR_AT);
                 name.take_left(2);
-                ui.put(name, "Credits", theme.fg(Hue::Text));
-                ui.put(row, if *are_on { "On" } else { "Off" }, dim);
+                ui.put(name, say!("Credits"), theme.fg(Hue::Text));
+                ui.put(row, if *are_on { say!("On") } else { say!("Off") }, dim);
             }
             Line::Text(text, style) => {
                 ui.put(row, text, *style);
@@ -679,9 +684,9 @@ fn draw_limit(ui: &mut Ui<'_>, mut row: Rect, limit: &Limit, app: &App) {
     let mut name = row.take_left(BAR_AT);
     name.take_left(2);
     name.take_right(1);
-    ui.put(name, &sentence(&limit.name), text);
+    ui.put(name, &sentence(&said_by_daemon(&limit.name)), text);
     if limit.is_over(app.clock) {
-        ui.put(row, "Has reset", dim);
+        ui.put(row, say!("Has reset"), dim);
         return;
     }
     let (mark, full, number) = if limit.is_near {

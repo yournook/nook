@@ -6,14 +6,16 @@ use nook_protocol::event::{Risk, Signal, Subject, Verdict};
 use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::TaskId;
+use nook_words::{said_by_daemon, say, within};
 
 use super::changes::patch_of;
 use super::gates::log_of;
+use super::heading;
 use super::item::{Item, ItemId, Show, Tone};
 use super::notes::{above_note, beside_note};
 use super::text::TextState;
 use super::{Details, Reason, Section, of_run, section};
-use crate::text::{fit, fit_end, sentence};
+use crate::text::{fit, fit_end};
 
 /// A reason counts as seen only in the run and for the commit that it was found in.
 pub(crate) type Looked = BTreeSet<LookedAt>;
@@ -62,7 +64,7 @@ pub(crate) fn fit_about(signal: &Signal, room: usize) -> Option<String> {
 }
 
 pub(crate) fn kind_of(signal: &Signal) -> String {
-    sentence(&signal.kind.as_str().replace('_', " "))
+    signal.kind.words().to_owned()
 }
 
 impl Details {
@@ -105,8 +107,8 @@ impl Details {
         match self.verdict() {
             Some(Verdict::Approved {
                 reason: Some(reason),
-            }) => format!("Approved by you: {reason}"),
-            _ => "Approved by you".to_owned(),
+            }) => say!("Approved by you: {reason}", reason),
+            _ => say!("Approved by you").to_owned(),
         }
     }
 }
@@ -122,7 +124,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         && let Some((note, issue)) = left(run)
     {
         return Item {
-            title: of_run(details, "Note of the agent", run),
+            title: of_run(details, say!("Note of the agent"), run),
             about: about_of(signal),
             note: Some(above_note(note, issue)),
             right: beside_note(issue, ""),
@@ -134,6 +136,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             )
         };
     }
+    let detail = said_by_daemon(&signal.detail).into_owned();
     let changed = |path: &str| {
         let mut files = details.diff.iter().flat_map(|diff| &diff.files);
         files.any(|file| file.path == path)
@@ -147,26 +150,37 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             (path.clone(), patch_of(details, path))
         }
         Some(Subject::Check { name }) if checked(name).is_some() => (
-            format!("Log of {name}"),
+            say!("Log of {name}", name),
             checked(name).map_or(Show::Text(String::new()), |check| {
                 log_of(details, &check.step)
             }),
         ),
         Some(Subject::Ref { name, old, new }) => {
-            let held = |value: &Option<String>| value.clone().unwrap_or("nothing".to_owned());
-            let text = format!("{name}\n\nBefore  {}\nAfter   {}\n", held(old), held(new));
+            let held = |value: &Option<String>| {
+                value
+                    .clone()
+                    .unwrap_or_else(|| say!("nothing", as "instead of a commit").to_owned())
+            };
+            let text = format!(
+                "{name}\n\n{}\n{}\n",
+                say!("Before  {commit}", commit = held(old)),
+                say!("After   {commit}", commit = held(new)),
+            );
             (name.clone(), Show::Text(text))
         }
         Some(Subject::Refs { refs }) => {
             let lines: Vec<_> = refs.iter().map(ToString::to_string).collect();
-            let title = "Changed branches and tags".to_owned();
+            let title = say!("Changed branches and tags").to_owned();
             (title, Show::Text(lines.join("\n\n")))
         }
         Some(Subject::MovedTests { tests }) => {
-            let why = "nook cannot tell whether the files that they are in now are compiled.";
+            let why = say!("nook cannot tell whether the files that they are in now are compiled.");
             let tests = tests.iter().map(ToString::to_string);
             let lines: Vec<_> = [why.to_owned()].into_iter().chain(tests).collect();
-            ("Moved tests".to_owned(), Show::Text(lines.join("\n\n")))
+            (
+                say!("Moved tests").to_owned(),
+                Show::Text(lines.join("\n\n")),
+            )
         }
         Some(
             Subject::File { .. }
@@ -175,7 +189,7 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
             | Subject::Agent { .. },
         )
         | None => {
-            let text = Show::Text(signal.detail.clone());
+            let text = Show::Text(detail.clone());
             (kind_of(signal), text)
         }
     };
@@ -186,12 +200,12 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
         signal.subject,
         Some(Subject::Note { .. } | Subject::MovedTests { .. } | Subject::Refs { .. })
     );
-    let beside = (!is_below).then_some(&signal.detail);
+    let beside = (!is_below).then_some(&detail);
     Item {
         beside: beside.cloned().unwrap_or_default(),
         reason: Some(Reason::Signal(signal.clone())),
-        note: (show != Show::Text(signal.detail.clone()))
-            .then(|| format!("{}: {}", kind_of(signal), signal.detail)),
+        note: (show != Show::Text(detail.clone()))
+            .then(|| format!("{}: {detail}", kind_of(signal))),
         title,
         about,
         ..Item::new(ItemId::Signal(signal.clone()), kind_of(signal), show)
@@ -200,23 +214,26 @@ pub(super) fn signal(details: &TaskDetails, signal: &Signal) -> Item {
 
 pub(super) fn risk(risk: &Risk) -> Section {
     let rules = risk.rules.iter().enumerate().map(|(at, rule)| {
-        let level = sentence(&rule.level.to_string());
-        let files = rule.files.join("\n");
+        let level = rule.level.words();
+        let (files, reason) = (rule.files.join("\n"), said_by_daemon(&rule.reason));
         let text = format!(
-            "{level} risk: {}\n\nThese files changed:\n\n{files}\n",
-            rule.reason
+            "{}\n\n{}\n\n{files}\n",
+            say!("{level} risk: {reason}", level, reason),
+            say!("These files changed:"),
         );
         Item {
-            title: format!("{level} risk"),
-            right: level,
-            ..Item::new(ItemId::RiskRule(at), &rule.reason, Show::Text(text))
+            title: say!("{level} risk", level),
+            right: level.to_owned(),
+            ..Item::new(ItemId::RiskRule(at), reason, Show::Text(text))
         }
     });
-    let title = if risk.rules.is_empty() {
-        format!("Risk  {}, no rule matches", risk.level)
+    let level = within(risk.level.words());
+    let level = if risk.rules.is_empty() {
+        say!("{level}, no rule matches", level)
     } else {
-        format!("Risk  {}", risk.level)
+        level
     };
+    let title = heading(say!("Risk"), Some(level));
     section(&title, Tone::Busy, rules.collect())
 }
 

@@ -12,7 +12,9 @@ mod language;
 mod template;
 
 pub use catalogue::{Count, counted, said_by_daemon, say_text, say_texts, translation};
-pub use language::{Language, and, choose, chosen, list, with_language};
+pub use language::{
+    Language, and, choose, chosen, list, sentence, sentences, with_language, within,
+};
 pub use template::fill;
 
 /// Says a text. The names in braces are values, by their own name or as `name = value`, and every

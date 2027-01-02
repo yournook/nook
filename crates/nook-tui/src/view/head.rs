@@ -1,4 +1,5 @@
 use nook_protocol::board::{Board, Group};
+use nook_words::say;
 
 use crate::app::{App, Link};
 use crate::new_version_view;
@@ -35,19 +36,22 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
             Count {
                 style: theme.filled(Hue::Yellow).add_modifier(Modifier::BOLD),
                 is_filled: true,
-                ..count(format!("{need} need you"))
+                ..count(need_you(need))
             }
         } else if elsewhere.waiting > 0 {
-            count("0 need you".to_owned())
+            count(need_you(0))
         } else {
-            count("Nothing needs you".to_owned())
+            count(say!("Nothing needs you").to_owned())
         });
         if elsewhere.waiting > 0 && !app.shows_the_list() {
             let mark = if elsewhere.is_marked { "●" } else { "" };
             all.push(Count {
                 style: theme.bold(Hue::Yellow),
                 does: (!app.list_has_keys()).then_some(Does::OpenProjects),
-                ..count(format!("{mark}+{} elsewhere", elsewhere.waiting))
+                ..count(format!(
+                    "{mark}{}",
+                    say!("+{count} elsewhere", count = elsewhere.waiting)
+                ))
             });
         }
         // Each project has its own limit, so those of a group are added up.
@@ -57,8 +61,11 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
             Some(limit.get())
         });
         let max: Option<usize> = limits.sum();
-        let max = max.map_or(String::new(), |max| format!(" of {max}"));
-        all.push(count(format!("{}{max} running", board.running)));
+        let running = board.running;
+        all.push(count(max.map_or_else(
+            || say!("{count} running", count = running),
+            |max| say!("{count} of {max} running", count = running, max),
+        )));
     }
     all
 }
@@ -66,6 +73,10 @@ pub(super) fn counts(app: &App, board: &Board<Card>) -> Vec<Count> {
 /// What the numbers of the first row leave to the name of the project, if the row names another
 /// machine too.
 const PROJECT_KEEPS: u16 = 12;
+
+fn need_you(tasks: usize) -> String {
+    say!(one "{count} need you", many "{count} need you", count = tasks)
+}
 
 pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
     let theme = ui.theme();
@@ -90,7 +101,7 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
             _ => ("", Hue::Blue),
         };
         for (text, style) in [
-            ("on", theme.fg(Hue::Dim)),
+            (say!("on", as "before a computer"), theme.fg(Hue::Dim)),
             (&format!("{machine}{mark}"), theme.bold(hue)),
             ("·", theme.fg(Hue::Dim)),
         ] {
@@ -114,14 +125,14 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         ui.hits.extend(count.does.map(|does| (place, does)));
     }
 
-    let help = Button::of(&app.keys(), KeyAction::Help, "Help");
+    let help = Button::of(&app.keys(), KeyAction::Help, say!("Help"));
     let help_width = help.width() + 1;
     let has_help = rest.width >= help_width + 2 + project_keeps;
     let mut room = rest;
     room.take_right(if has_help { help_width } else { 0 });
     let mut name = ui.put_next(&mut room, label, theme.bold(Hue::Text));
     if let Some(group) = app.spaces.shown_group() {
-        let of = format!(" group of {}", group.members.len());
+        let of = format!(" {}", say!("group of {count}", count = group.members.len()));
         if columns(&of) <= room.width {
             name.width += ui.put(room, &of, theme.fg(Hue::Dim)).width;
         }

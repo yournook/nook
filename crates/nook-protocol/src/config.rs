@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use nook_shell::Rules;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
@@ -266,6 +267,18 @@ pub enum RiskLevel {
     Medium,
     /// A person has to look at the task.
     High,
+}
+
+impl RiskLevel {
+    /// What a person reads.
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::High => say!("High", as "a risk"),
+            Self::Medium => say!("Medium", as "a risk"),
+            Self::Low => say!("Low", as "a risk"),
+        }
+    }
 }
 
 /// One `[[risk.rule]]` entry.

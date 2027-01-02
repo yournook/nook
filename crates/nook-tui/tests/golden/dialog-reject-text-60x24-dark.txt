@@ -7,7 +7,8 @@
  ┃╭─ Reject task 18 ───────────────────────────────── ✕ ─╮┃
  ┃│ Add rate limiting to the login endpoint              │┃
  ┃│                                                      │┃
- ┃│ What is wrong? You can run the task again afterward… │┃
+ ┃│ What is wrong? You can run the task again            │┃
+ ┃│ afterwards.                                          │┃
  ┃│  Too slow                                            │┃
  ┃│                                                      │┃
  ┃│                                                      │┃
@@ -15,7 +16,6 @@
  ┃│                                                      │┃
  ┃│  enter Reject   esc Cancel   ctrl+j New line         │┃
  ┃╰──────────────────────────────────────────────────────╯┃
- ┃│  a line                                              │┃
  ┃│ -the old line                                        │┃
  ┃╰─ Next ● Protected file changed  …ogin.rs ─ 1-4 of 5 ─╯┃
  ┃                                                        ┃
@@ -33,6 +33,7 @@ nz.i.iiiii.l.v.vvvvv.l.A.AAA.l.g.gg.......................zn
 .zwpqqqpqqqqpqqqqqqqqpqqpqqqpqqqqqpqqqqqqqqppppppppppppppwz.
 .zwppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
 .zwppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
+.zwppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
 .zwpttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
 .zwpttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
 .zwpttttttttttttttttttttttttttttttttttttttttttttttttttttpwz.
@@ -40,7 +41,6 @@ nz.i.iiiii.l.v.vvvvv.l.A.AAA.l.g.gg.......................zn
 .zwppppppppppppppppppppppppppppppppppppppppppppppppppppppwz.
 .zwprkkkkkrkkkkkkrptCCCttttttttpphhhhhhphhhphhhhpppppppppwz.
 .zwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwz.
-.zl......................................................lz.
 .zl.yyyysyyysyyyysssssssssssssssssssssssssssssssssssssss.lz.
 .zll.gggg.z.fffffffff.ffff.fffffff...........l.ggg.gg.g.llz.
 .z........................................................z.

@@ -4,9 +4,10 @@
 mod keys;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::{fmt, fs, io};
+use std::{env, fmt, fs, io};
 
 use nook_protocol::paths::NookDir;
+use nook_words::{Language, say};
 use toml::de::{DeTable, DeValue};
 
 pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window};
@@ -14,7 +15,7 @@ use keys::{Found, Of};
 
 pub const UI_FILE: &str = "~/.nook/ui.toml";
 
-/// Each is on until somebody turns it off.
+/// Each is on until somebody turns it off, and the language is that of the system.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Setting {
     Desktop,
@@ -24,15 +25,17 @@ pub enum Setting {
     Copy,
     Motion,
     Hints,
+    Language,
 }
 
 impl Setting {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Desktop,
         Self::Sound,
         Self::Copy,
         Self::Motion,
         Self::Hints,
+        Self::Language,
     ];
 
     #[must_use]
@@ -43,6 +46,39 @@ impl Setting {
             Self::Copy => ("clipboard", "copy"),
             Self::Motion => ("screen", "motion"),
             Self::Hints => ("screen", "hints"),
+            Self::Language => ("screen", "language"),
+        }
+    }
+
+    fn default(self) -> Used {
+        let value = match self {
+            Self::Language => Value::Language(None),
+            _ => Value::On(true),
+        };
+        Used {
+            value,
+            source: Source::Default,
+        }
+    }
+
+    fn read(self, value: &DeValue<'_>) -> Result<Value, String> {
+        let found = value.type_str();
+        if self != Self::Language {
+            let expected = || say!("expected a boolean, found {found}", found);
+            return value.as_bool().map(Value::On).ok_or_else(expected);
+        }
+        let Some(tag) = value.as_str() else {
+            return Err(say!("expected a string, found {found}", found));
+        };
+        let mut known = Language::ALL.into_iter();
+        match known.find(|it| it.tag() == tag) {
+            _ if tag == OF_SYSTEM => Ok(Value::Language(None)),
+            Some(language) => Ok(Value::Language(Some(language))),
+            None => {
+                let tags = Language::ALL.map(Language::tag);
+                let all: Vec<_> = [OF_SYSTEM].into_iter().chain(tags).collect();
+                Err(unknown(&all))
+            }
         }
     }
 }
@@ -52,6 +88,39 @@ impl fmt::Display for Setting {
         let (table, key) = self.name();
         write!(f, "{table}.{key}")
     }
+}
+
+const OF_SYSTEM: &str = "system";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Value {
+    On(bool),
+    /// `None` is that of the system.
+    Language(Option<Language>),
+}
+
+/// As the file has it.
+impl fmt::Display for Value {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::On(is_on) => is_on.fmt(f),
+            Self::Language(language) => {
+                write!(f, "\"{}\"", language.map_or(OF_SYSTEM, Language::tag))
+            }
+        }
+    }
+}
+
+fn language_of_system() -> Language {
+    Language::of_system(system_says(|name| env::var(name).ok()))
+}
+
+/// As each program in a terminal finds it: the first of these that says something counts alone.
+fn system_says(variable: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let mut said = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(variable);
+    said.find(|it| !it.is_empty())
 }
 
 const TABLES: [&str; 3] = ["notify", "clipboard", "screen"];
@@ -73,19 +142,22 @@ impl Problem {
         }
     }
 
-    fn of_the_file(what: impl Into<String>) -> Self {
-        Self {
-            line: None,
-            what: what.into(),
-        }
+    /// A sentence that names the file.
+    fn of_the_file(what: String) -> Self {
+        Self { line: None, what }
     }
 }
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.line {
-            Some(line) => write!(f, "{UI_FILE}, line {line}: {}", self.what),
-            None => write!(f, "{UI_FILE} {}", self.what),
+            Some(line) => f.write_str(&say!(
+                "{file}, line {line}: {what}",
+                file = UI_FILE,
+                line,
+                what = self.what,
+            )),
+            None => f.write_str(&self.what),
         }
     }
 }
@@ -112,13 +184,17 @@ pub fn look(nook: &NookDir) -> Look {
             return Look::Missing;
         }
         Err(error) => {
-            return Look::Unreadable(Problem::of_the_file(format!("cannot be read: {error}")));
+            return Look::Unreadable(Problem::of_the_file(say!(
+                "{file} cannot be read: {error}",
+                file = UI_FILE,
+                error,
+            )));
         }
     };
     String::from_utf8(bytes).map_or_else(
         |error| {
             let line = line_of(error.as_bytes(), error.utf8_error().valid_up_to());
-            Look::Unreadable(Problem::on_line(line, "the text is not valid UTF-8"))
+            Look::Unreadable(Problem::on_line(line, say!("the text is not valid UTF-8")))
         },
         Look::Text,
     )
@@ -142,9 +218,9 @@ struct Written {
 /// A line that is wrong is left out, and the others count.
 fn read(text: &str) -> Result<Written, Problem> {
     let line = |at| line_of(text.as_bytes(), at);
-    let root = DeTable::parse(text).map_err(|error| Problem {
-        line: error.span().map(|span| line(span.start)),
-        what: error.message().to_owned(),
+    let root = DeTable::parse(text).map_err(|error| match error.span() {
+        Some(span) => Problem::on_line(line(span.start), error.message()),
+        None => Problem::of_the_file(format!("{UI_FILE}: {}", error.message())),
     })?;
     let mut reader = Reader {
         text: text.as_bytes(),
@@ -194,7 +270,7 @@ impl Reader<'_> {
     fn tables_for_one(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
         let Some(tables) = value.as_table() else {
             let found = value.type_str();
-            self.wrong(of, at, format!("{name}: expected a table, found {found}"));
+            self.wrong(of, at, format!("{name}: {}", no_table(found)));
             return;
         };
         for (table, value) in tables {
@@ -224,7 +300,7 @@ impl Reader<'_> {
         let known = Setting::ALL.into_iter().filter(|it| it.name().0 == table);
         let Some(entries) = value.as_table() else {
             let found = value.type_str();
-            self.wrong(of, at, format!("{full}: expected a table, found {found}"));
+            self.wrong(of, at, format!("{full}: {}", no_table(found)));
             return;
         };
         for (key, value) in entries {
@@ -234,14 +310,15 @@ impl Reader<'_> {
                 self.wrong(of, at, format!("{full}.{key}: {}", unknown(&known)));
                 continue;
             };
-            let Some(is_on) = value.get_ref().as_bool() else {
-                let found = value.get_ref().type_str();
-                let what = format!("{full}.{key}: expected a boolean, found {found}");
-                self.wrong(of, at, what);
-                continue;
+            let value = match setting.read(value.get_ref()) {
+                Ok(value) => value,
+                Err(why) => {
+                    self.wrong(of, at, format!("{full}.{key}: {why}"));
+                    continue;
+                }
             };
             let used = Used {
-                is_on,
+                value,
                 source: Source::File(line_of(self.text, at)),
             };
             match of {
@@ -254,7 +331,14 @@ impl Reader<'_> {
 }
 
 fn unknown(known: &[&str]) -> String {
-    format!("unknown name, expected one of: {}", known.join(", "))
+    say!(
+        "unknown name, expected one of: {names}",
+        names = known.join(", ")
+    )
+}
+
+fn no_table(found: &str) -> String {
+    say!("expected a table, found {found}", found)
 }
 
 #[must_use]
@@ -280,18 +364,13 @@ impl fmt::Display for Source {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Used {
-    pub is_on: bool,
+    pub value: Value,
     pub source: Source,
 }
 
-const DEFAULT: Used = Used {
-    is_on: true,
-    source: Source::Default,
-};
-
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Said {
-    pub took: Vec<(Setting, bool)>,
+    pub took: Vec<(Setting, Value)>,
     pub took_keys: Vec<(KeyName, String)>,
     /// Each without a full stop.
     pub wrong: Vec<String>,
@@ -302,7 +381,8 @@ impl Said {
     /// For when nobody has heard this before `next` came.
     #[must_use]
     pub fn and_then(mut self, next: Self) -> Self {
-        let is_old = |(setting, _): &(Setting, bool)| next.took.iter().any(|(it, _)| it == setting);
+        let is_old =
+            |(setting, _): &(Setting, Value)| next.took.iter().any(|(it, _)| it == setting);
         self.took.retain(|it| !is_old(it));
         self.took.extend(next.took);
         let is_old = |(name, _): &(KeyName, String)| {
@@ -330,7 +410,7 @@ pub struct InUse {
 impl Default for InUse {
     fn default() -> Self {
         Self {
-            used: [DEFAULT; Setting::ALL.len()],
+            used: Setting::ALL.map(Setting::default),
             own: BTreeSet::new(),
             keys: Keys::default(),
             is_wrong: false,
@@ -367,12 +447,12 @@ impl InUse {
             Look::Unreadable(problem) => problem.clone(),
             // Nothing in use is from the file, so nobody misses it.
             _ if !self.uses_the_file() => return Said::default(),
-            Look::Text(_) => Problem::of_the_file("is empty"),
-            Look::Missing => Problem::of_the_file("is gone"),
+            Look::Text(_) => Problem::of_the_file(say!("{file} is empty", file = UI_FILE)),
+            Look::Missing => Problem::of_the_file(say!("{file} is gone", file = UI_FILE)),
         };
         self.is_wrong = true;
         Said {
-            wrong: vec![format!("{problem}. The settings in use stay")],
+            wrong: vec![say!("{problem}. The settings in use stay", problem)],
             ..Said::default()
         }
     }
@@ -396,10 +476,10 @@ impl InUse {
             } else if written.has_mistake && used.source != Source::Default {
                 *used
             } else {
-                DEFAULT
+                setting.default()
             };
-            if now.is_on != used.is_on {
-                took.push((setting, now.is_on));
+            if now.value != used.value {
+                took.push((setting, now.value));
             }
             *used = now;
             if own.is_some() {
@@ -428,7 +508,15 @@ impl InUse {
 
     #[must_use]
     pub fn is_on(&self, setting: Setting) -> bool {
-        self.used[setting as usize].is_on
+        self.used[setting as usize].value == Value::On(true)
+    }
+
+    #[must_use]
+    pub fn language(&self) -> Language {
+        match self.used[Setting::Language as usize].value {
+            Value::Language(Some(language)) => language,
+            _ => language_of_system(),
+        }
     }
 
     pub fn all(&self) -> impl Iterator<Item = (Setting, Used)> {

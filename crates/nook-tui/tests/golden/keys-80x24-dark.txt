@@ -3,7 +3,7 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
 ╭─ What you can do here ───────────────────────────────────────────────────╮50m
 │ Task 18                             Go                                   │ 1h
-│  enter     Open                      i         Talk to an agent or a l…  │ 2h
+│  enter     Open                      i         Open a conversation       │ 2h
 │  a         Approve all 5 reasons     tab       Next that needs you       │25m
 │  r         Reject                    shift+tab The one before            │ 1h
 │  c         Run the gates again       n         New task                  │

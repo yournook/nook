@@ -1,10 +1,11 @@
 use nook_client::text::one_line;
 use nook_protocol::hold;
 use nook_protocol::protocol::Response;
-use nook_protocol::pull_request::YOU_DECIDE;
+use nook_protocol::pull_request::you_decide;
 use nook_protocol::queue::Turn;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::{TaskId, TaskState};
+use nook_words::{said_by_daemon, say};
 
 use super::Purpose;
 use super::answers::unexpected;
@@ -20,11 +21,11 @@ use crate::{no_resume, prompt_form};
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
     let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
     if task.is_left_in_the_queue() {
-        format!("because {YOU_DECIDE}")
+        say!("because {why}", why = you_decide())
     } else if let Some(hold) = same_files {
-        format!("because {hold}")
+        say!("because {why}", why = hold)
     } else {
-        format!("for {for_what}")
+        say!("for {what}", what = for_what)
     }
 }
 
@@ -32,61 +33,97 @@ pub(crate) fn what_it_waits_for(task: &TaskReport) -> &'static str {
     let turn = task.turn.as_deref();
     let conflict = turn.and_then(|turn| turn.open_conflict(&task.held_back_by));
     match task.state {
-        TaskState::Waiting if conflict.is_some() => "you to solve a conflict",
-        TaskState::Waiting => "other tasks",
-        _ => hold::lacks(&task.reason).unwrap_or("a slot"),
+        TaskState::Waiting if conflict.is_some() => say!("you to solve a conflict"),
+        TaskState::Waiting => say!("other tasks"),
+        _ => hold::lacks(&task.reason).map_or(say!("a slot"), |lacks| {
+            nook_words::translation(lacks).unwrap_or(lacks)
+        }),
     }
 }
 
 /// Empty unless a disk is short.
 pub(super) fn but_short(reason: &str) -> String {
-    let warning = hold::warning(reason).map(one_line);
-    warning.map_or_else(String::new, |warning| format!(" But {warning}."))
+    let warning = hold::warning(reason).map(|it| one_line(&said_by_daemon(it)));
+    warning.map_or_else(String::new, |warning| {
+        format!(" {}", say!("But {warning}.", warning))
+    })
 }
 
 /// For [`fill`].
-pub(crate) const SHOWS_CLOSED: &str = "<closed> shows the closed tasks.";
+pub(crate) fn shows_closed() -> &'static str {
+    say!("<closed> shows the closed tasks.")
+}
 
 fn said_of_stop(task: &TaskReport) -> Bottom {
     let id = task.id;
     match task.state {
-        TaskState::Error => Bottom::done(format!("Stopped task {id}.")),
+        TaskState::Error => Bottom::done(say!("Stopped task {id}.", id)),
         // Something else needs a look, so only the conversation ended. Another stop ends the gates.
-        TaskState::Verifying => Bottom::Message(format!(
-            "Stopped the conversation about task {id}. Its gates come next."
+        TaskState::Verifying => Bottom::Message(say!(
+            "Stopped the conversation about task {id}. Its gates come next.",
+            id
         )),
         // It ended by itself, or it is as before a conversation in which nothing happened.
-        state => Bottom::Message(format!("Task {id} has ended, and is {state}.")),
+        state => Bottom::Message(say!(
+            "Task {id} has ended, and is {state}.",
+            id,
+            state = state.words()
+        )),
     }
 }
 
 fn said_of_push(id: TaskId, number: u64, keys: Option<&Keys>) -> String {
     let merges = keys.map_or_else(
-        || "Merging stays with you.".to_owned(),
-        |keys| fill(keys, "<merge> merges it once GitHub allows it."),
+        || say!("Merging stays with you.").to_owned(),
+        |keys| fill(keys, say!("<merge> merges it once GitHub allows it.")),
     );
-    format!("Task {id} is in pull request #{number}. {merges}")
+    say!(
+        "Task {id} is in pull request #{number}. {merges}",
+        id,
+        number,
+        merges
+    )
 }
 
 fn said_of_approval(id: TaskId, goes_on: bool, keys: Option<&Keys>) -> String {
     match keys {
         _ if !goes_on => {
-            format!("Approved task {id}. Nothing is merged. Merging stays with you.")
+            say!(
+                "Approved task {id}. Nothing is merged. Merging stays with you.",
+                id
+            )
         }
         Some(keys) => {
-            let opens = fill(keys, "<pull_request> opens a pull request.");
-            format!("Approved task {id}. {opens} Nothing is merged.")
+            let opens = fill(keys, say!("<pull_request> opens a pull request."));
+            say!("Approved task {id}. {opens} Nothing is merged.", id, opens)
         }
-        None => format!("Task {id} is approved. Choose it to open a pull request."),
+        None => say!(
+            "Task {id} is approved. Choose it to open a pull request.",
+            id
+        ),
     }
 }
 
 fn said_of_rejection(id: TaskId, keys: Option<&Keys>) -> String {
     let next = keys.map_or_else(
-        || "Choose it to resume or retry it.".to_owned(),
-        |keys| fill(keys, "<resume> resumes it, <retry> retries it."),
+        || say!("Choose it to resume or retry it.").to_owned(),
+        |keys| fill(keys, say!("<resume> resumes it, <retry> retries it.")),
     );
-    format!("Rejected task {id}. {next}")
+    say!("Rejected task {id}. {next}", id, next)
+}
+
+/// `why_it_waits` is `None` if it does not.
+fn said_of_new(task: &TaskReport, why_it_waits: Option<&str>) -> String {
+    let (id, branch) = (task.id, &task.branch);
+    match why_it_waits {
+        Some(why) => say!(
+            "Created task {id} on {branch}. It waits {why}.",
+            id,
+            branch,
+            why
+        ),
+        None => say!("Created task {id} on {branch}.", id, branch) + &but_short(&task.reason),
+    }
 }
 
 /// `goes_on` is whether an approved task can get a pull request, and `is_chosen` whether the keys
@@ -109,8 +146,12 @@ pub(crate) fn said(
         Response::IssueOpened(opened) => {
             let number = opened.issue.number;
             return Bottom::done(match purpose.task() {
-                Some(task) => format!("Opened issue #{number} from the note of task {task}."),
-                None => format!("Opened issue #{number}."),
+                Some(task) => say!(
+                    "Opened issue #{number} from the note of task {task}.",
+                    number,
+                    task
+                ),
+                None => say!("Opened issue #{number}.", number),
             });
         }
         other => return unexpected(other),
@@ -123,57 +164,69 @@ pub(crate) fn said(
     let text = match purpose {
         // It has an answer of its own.
         Purpose::Issue(_) => return unexpected(response),
-        Purpose::New if waits => {
-            format!("Created task {id} on {}. It waits {why}.", task.branch)
-        }
-        Purpose::New => {
-            let but = but_short(&task.reason);
-            format!("Created task {id} on {}.{but}", task.branch)
-        }
+        Purpose::New => said_of_new(task, waits.then_some(&*why)),
         Purpose::Act(Action::Approve, _) if is_pushed => {
-            format!("Approved task {id}. nook pushes it to a pull request. Nothing is merged.")
+            say!(
+                "Approved task {id}. nook pushes it to a pull request. Nothing is merged.",
+                id
+            )
         }
         Purpose::Act(Action::Approve, _) => said_of_approval(id, goes_on, for_it),
         Purpose::Act(Action::Reject, _) => said_of_rejection(id, for_it),
         Purpose::Act(Action::Stop, _) => return said_of_stop(task),
         Purpose::Act(Action::Change, _) if waits => {
-            format!("Changed task {id}. It waits {why}.")
+            say!("Changed task {id}. It waits {why}.", id, why)
         }
-        Purpose::Act(Action::Change, _) => format!("Changed task {id}. It starts now."),
+        Purpose::Act(Action::Change, _) => say!("Changed task {id}. It starts now.", id),
         Purpose::Act(Action::Fix, _) if waits => {
-            format!("Task {id} waits for {for_what} and is then fixed.")
+            say!(
+                "Task {id} waits for {for_what} and is then fixed.",
+                id,
+                for_what
+            )
         }
-        Purpose::Act(Action::Fix, _) => format!("The agent fixes task {id}."),
+        Purpose::Act(Action::Fix, _) => say!("The agent fixes task {id}.", id),
         Purpose::Act(Action::Resume, _) if waits => {
-            format!("Task {id} waits for {for_what} and then goes on.")
+            say!(
+                "Task {id} waits for {for_what} and then goes on.",
+                id,
+                for_what
+            )
         }
-        Purpose::Act(Action::Resume, _) => format!("The agent of task {id} goes on."),
+        Purpose::Act(Action::Resume, _) => say!("The agent of task {id} goes on.", id),
         Purpose::Act(Action::Retry, _) if waits => {
-            format!("Task {id} waits for {for_what} and then runs again.")
+            say!(
+                "Task {id} waits for {for_what} and then runs again.",
+                id,
+                for_what
+            )
         }
-        Purpose::Act(Action::Retry, _) => format!("Task {id} runs again."),
+        Purpose::Act(Action::Retry, _) => say!("Task {id} runs again.", id),
         Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
         Purpose::Act(Action::NoResume, _) => no_resume::said(id, for_it),
-        Purpose::Act(Action::PullRequest, _) => format!("Pushed task {id}."),
+        Purpose::Act(Action::PullRequest, _) => say!("Pushed task {id}.", id),
         Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
-            let shows = fill(keys, SHOWS_CLOSED);
-            format!("Merged and closed task {id}. {shows}")
+            let shows = fill(keys, shows_closed());
+            say!("Merged and closed task {id}. {shows}", id, shows)
         }
         // GitHub did not say so yet, or the task has something that was not pushed.
         Purpose::Act(Action::Merge, _) => {
-            format!("Merged the pull request of task {id}. The task is still open.")
+            say!(
+                "Merged the pull request of task {id}. The task is still open.",
+                id
+            )
         }
         Purpose::Act(Action::Close, _) if task.state == TaskState::Passed && is_chosen => {
-            let next = fill(keys, "<fix> does it again, <drop> drops it.");
-            format!("Closed the pull request of task {id}. {next}")
+            let next = fill(keys, say!("<fix> does it again, <drop> drops it."));
+            say!("Closed the pull request of task {id}. {next}", id, next)
         }
-        Purpose::Act(Action::Close, _) => format!("Closed the pull request of task {id}."),
+        Purpose::Act(Action::Close, _) => say!("Closed the pull request of task {id}.", id),
         Purpose::Act(Action::Update | Action::Recheck, _) => {
-            format!("The gates of task {id} run again.")
+            say!("The gates of task {id} run again.", id)
         }
         Purpose::Act(Action::Drop, _) => {
-            let shows = || fill(keys, SHOWS_CLOSED);
-            dropped.unwrap_or_else(|| format!("Dropped task {id}. {}", shows()))
+            let shows = || fill(keys, shows_closed());
+            dropped.unwrap_or_else(|| say!("Dropped task {id}. {shows}", id, shows = shows()))
         }
     };
     match purpose {

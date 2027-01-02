@@ -1,10 +1,12 @@
+use nook_words::{said_by_daemon, say};
+
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 use ratatui::style::Modifier;
 
 use crate::app::App;
 use crate::form::{Form, Row};
-use crate::form_view::{FIND_AT, find_row, finder, foot};
+use crate::form_view::{find_at, find_row, finder, foot};
 use crate::issues::Listing;
 use crate::parts::{Button, columns, out_of_view, scrolled};
 use crate::text::wrap;
@@ -23,8 +25,12 @@ const FAILURE_ROWS: usize = 6;
 /// `from_issue` is whether the second way is shown.
 pub(crate) fn tabs(ui: &mut Ui<'_>, mut row: Rect, from_issue: bool) {
     let theme = ui.theme();
-    for (name, issues) in [(" Write it ", false), (" From a GitHub issue ", true)] {
-        let area = row.take_left(columns(name));
+    for (name, issues) in [
+        (say!("Write it"), false),
+        (say!("From a GitHub issue"), true),
+    ] {
+        let name = format!(" {name} ");
+        let area = row.take_left(columns(&name));
         let style = if issues == from_issue {
             theme.filled(Hue::Blue).add_modifier(Modifier::BOLD)
         } else if ui.look.is_over(area) {
@@ -33,7 +39,7 @@ pub(crate) fn tabs(ui: &mut Ui<'_>, mut row: Rect, from_issue: bool) {
             theme.ground(Hue::Surface)
         };
         ui.canvas.fill(area, style);
-        ui.put(area, name, style);
+        ui.put(area, &name, style);
         ui.hits.push((area, Does::Tab(issues)));
         row.take_left(1);
     }
@@ -53,15 +59,15 @@ pub(crate) fn draw(
     // The row with the projects of a group is below the field.
     let has_projects = form.rows().contains(&Row::Project);
     let rows = (HEIGHT, OTHER_ROWS + u16::from(has_projects));
-    let title = app.titled("New task", None);
+    let title = app.titled(say!("New task"), None);
     let mut finder = finder(ui, screen, &title, rows, form.error.as_deref())?;
     let (ui, mut rest) = (&mut finder.ui, finder.rest);
     tabs(ui, rest.take_top(2).row(0), true);
     let find = rest.take_top(1);
     let mut place = find;
-    place.take_left(FIND_AT);
+    place.take_left(find_at());
     ui.hits.push((place, Does::Row(Row::Find)));
-    let hint = "A word of the title, a label, or a number";
+    let hint = say!("A word of the title, a label, or a number");
     let cursor = find_row(ui, find, Hue::Dim, &mut form.picker.find, hint);
     let is_in_projects = form.row == Some(Row::Project);
     if has_projects {
@@ -72,8 +78,12 @@ pub(crate) fn draw(
             Hue::Dim
         };
         ui.hits.push((row, Does::Row(Row::Project)));
-        ui.put(row, "In", ui.theme().marked(hue, is_in_projects));
-        row.take_left(FIND_AT);
+        ui.put(
+            row,
+            say!("In", as "in a project"),
+            ui.theme().marked(hue, is_in_projects),
+        );
+        row.take_left(find_at());
         app.draw_projects(ui, row);
     }
     rest.take_top(1);
@@ -81,24 +91,24 @@ pub(crate) fn draw(
     edge(form, ui, finder.frame, finder.listed.into());
 
     let verb = match &form.picker.listing {
-        Some(Listing::Failed(_)) => Some("Try again"),
+        Some(Listing::Failed(_)) => Some(say!("Try again")),
         _ => form
             .picker
             .chosen()
             .map(|issue| match app.spaces.shown().live.open_task_of(issue) {
-                Some(_) => "Open its task",
-                None => "Next",
+                Some(_) => say!("Open its task"),
+                None => say!("Next"),
             }),
     };
     let next = verb.map(|verb| Button::new(KeyCode::Enter, "enter", verb).filled(Hue::Blue));
-    let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
+    let cancel = Button::new(KeyCode::Esc, "esc", say!("Cancel"));
     let all: Vec<Button> = next.into_iter().chain([cancel]).collect();
     let hint = if is_in_projects {
-        "← → Another project"
+        format!("← → {}", say!("Another project"))
     } else {
-        "↑ ↓  Choose"
+        format!("↑ ↓  {}", say!("Choose"))
     };
-    foot(ui, finder.last, &all, hint);
+    foot(ui, finder.last, &all, &hint);
     cursor.filter(|_| form.row == Some(Row::Find))
 }
 
@@ -107,18 +117,22 @@ fn list(app: &App, form: &mut Form, ui: &mut Ui<'_>, mut area: Rect) {
     let dim = theme.fg(Hue::Dim);
     let picker = &mut form.picker;
     let says = match &picker.listing {
-        None | Some(Listing::Reading) => "Asking GitHub…",
+        None | Some(Listing::Reading) => say!("Asking GitHub…"),
         Some(Listing::Failed(error)) => {
-            for line in wrap(error, area.width.into(), FAILURE_ROWS) {
+            for line in wrap(&said_by_daemon(error), area.width.into(), FAILURE_ROWS) {
                 ui.put(area.take_top(1), &line, theme.bold(Hue::Red));
             }
-            ui.put(area, "You can still write a task in the other tab.", dim);
+            ui.put(
+                area,
+                say!("You can still write a task in the other tab."),
+                dim,
+            );
             return;
         }
         Some(Listing::Listed { issues, has_more }) => match (issues.is_empty(), has_more) {
-            (true, _) => "The repository has no open issue.",
-            (false, false) => "No open issue matches.",
-            (false, true) => "No open issue matches. Only the newest ones are listed.",
+            (true, _) => say!("The repository has no open issue."),
+            (false, false) => say!("No open issue matches."),
+            (false, true) => say!("No open issue matches. Only the newest ones are listed."),
         },
     };
     let found = picker.matches();
@@ -144,7 +158,7 @@ fn list(app: &App, form: &mut Form, ui: &mut Ui<'_>, mut area: Rect) {
         row.take_right(1);
         let hue = if task.is_some() { Hue::Dim } else { Hue::Text };
         ui.put(row, &open.issue.title, theme.marked(hue, chosen));
-        let task = task.map_or_default(|task| format!("Task {}", task.id));
+        let task = task.map_or_default(|task| say!("Task {id}", id = task.id));
         ui.put_last(&mut right, &task, dim);
         right.take_right(1);
         ui.put(right, &open.labels.join(" "), theme.fg(Hue::Cyan));
@@ -163,13 +177,15 @@ pub(crate) fn around(row: Rect) -> Rect {
 
 fn edge(form: &Form, ui: &mut Ui<'_>, frame: Rect, visible: usize) {
     let picker = &form.picker;
-    let mut hint = out_of_view(picker.first, visible, picker.matches().len());
+    let hint = out_of_view(picker.first, visible, picker.matches().len());
     let has_more = matches!(
         &picker.listing,
         Some(Listing::Listed { has_more: true, .. })
     );
-    if has_more && !hint.is_empty() {
-        hint.push_str(", and older ones on GitHub");
-    }
+    let hint = if has_more && !hint.is_empty() {
+        nook_words::list([&*hint, say!("and older ones on GitHub")])
+    } else {
+        hint
+    };
     ui.hint(frame, &hint);
 }

@@ -1757,12 +1757,13 @@ case_ui_settings() {
     nook ui --check >"$HOME/checked" || code=$?
     expect_same "a changed setting is no mistake" "$code $(cat "$HOME/checked")" \
         "0 ~/.nook/ui.toml has no mistake."
-    expect_same "nook ui says which one is changed, and where" "$(nook ui | sed -n 1,5p)" \
-        'notify.desktop = true  the default
-notify.sound = true    the default
-clipboard.copy = true  the default
-screen.motion = true   the default
-screen.hints = false   ~/.nook/ui.toml, line 2'
+    expect_same "nook ui says which one is changed, and where" "$(nook ui | sed -n 1,6p)" \
+        'notify.desktop = true       the default
+notify.sound = true         the default
+clipboard.copy = true       the default
+screen.motion = true        the default
+screen.hints = false        ~/.nook/ui.toml, line 2
+screen.language = "system"  the default'
 
     printf 'motion = 1\n' >>"$HOME/.nook/ui.toml"
     nook ui --check 2>"$HOME/wrong" || code=$?
@@ -1771,8 +1772,8 @@ screen.hints = false   ~/.nook/ui.toml, line 2'
     nook ui >"$HOME/used" 2>"$HOME/wrong-too"
     expect_same "nook ui names it too" "$(cat "$HOME/wrong-too")" "$(cat "$HOME/wrong")"
     expect_same "and the rest of the file counts" "$(sed -n 4,5p "$HOME/used")" \
-        'screen.motion = true   the default
-screen.hints = false   ~/.nook/ui.toml, line 2'
+        'screen.motion = true        the default
+screen.hints = false        ~/.nook/ui.toml, line 2'
     expect "none of this started a daemon" test ! -e "$HOME/.nook/daemon.sock"
 }
 

@@ -1,6 +1,7 @@
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::board::{Board, Group};
+use nook_words::say;
 
 use crate::app::{App, Layout, Link};
 use crate::canvas::Canvas;
@@ -168,11 +169,14 @@ fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let has_projects = !app.spaces.is_empty();
     let link = &app.spaces.shown().link;
     let connecting = app.machine().connecting();
-    let adds = fill(&app.keys(), "No projects yet. <add_project> adds one.");
+    let adds = fill(
+        &app.keys(),
+        say!("No projects yet. <add_project> adds one."),
+    );
     let text = match link {
         _ if !has_projects => &adds,
         Link::Connecting => &connecting,
-        Link::Live => "No open tasks.",
+        Link::Live => say!("No open tasks."),
         Link::Lost(_) | Link::Refused(_) | Link::OtherVersion => return,
     };
     let text = fit(text, usize::from(area.width).saturating_sub(2));
@@ -180,7 +184,7 @@ fn empty(app: &App, ui: &mut Ui<'_>, area: Rect) {
     let row = centered(area.row(middle), columns(&text), 1);
     ui.put(row, &text, ui.theme().bold(Hue::Text));
     if *link == Link::Live && has_projects && middle + 4 < area.height {
-        let button = Button::of(app.settings.keys(), KeyAction::New, "New task");
+        let button = Button::of(app.settings.keys(), KeyAction::New, say!("New task"));
         let width = button.width().min(area.width);
         ui.buttons(centered(area.row(middle + 2), width, 1), &[button]);
     }
@@ -195,7 +199,7 @@ pub(crate) fn more(above: usize, below: usize) -> String {
     if below > 0 {
         parts.push(format!("↓ {below}"));
     }
-    format!("{} more", parts.join("  "))
+    say!("{counts} more", counts = parts.join("  "))
 }
 
 #[cfg(test)]

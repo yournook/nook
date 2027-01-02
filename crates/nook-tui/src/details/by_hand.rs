@@ -1,6 +1,7 @@
 use nook_client::by_hand::in_the_way;
 use nook_protocol::by_hand::{CommitBy, CommitLine, NewCommit};
 use nook_protocol::status::TaskDetails;
+use nook_words::say;
 
 use super::{Item, ItemId, Section, Show, Tone, section};
 use crate::text::sentence;
@@ -17,9 +18,9 @@ pub(super) fn sections(details: &TaskDetails) -> Vec<Section> {
         ));
         if found.is_rewritten() {
             let lost = found.lost.iter();
-            let lost = lost.map(|line| item(line, "Lost if you go on"));
+            let lost = lost.map(|line| item(line, say!("Lost if you go on")));
             all.push(section(
-                "Not in the branch anymore",
+                say!("Not in the branch anymore"),
                 Tone::Bad,
                 lost.collect(),
             ));
@@ -29,10 +30,14 @@ pub(super) fn sections(details: &TaskDetails) -> Vec<Section> {
     if !now.is_empty() {
         let now = now.iter().map(|said| sentence(said));
         let items = (0..).zip(now).map(|(at, said)| Item {
-            title: "The worktree when you opened this".to_owned(),
+            title: say!("The worktree when you opened this").to_owned(),
             ..Item::new(ItemId::WorktreeNow(at), said.clone(), Show::Text(said))
         });
-        all.push(section("In the worktree", Tone::Waits, items.collect()));
+        all.push(section(
+            say!("In the worktree"),
+            Tone::Waits,
+            items.collect(),
+        ));
     }
     all
 }
@@ -43,10 +48,14 @@ fn item(line: &CommitLine, right: &str) -> Item {
         author,
         subject,
     } = line;
-    let text = format!("commit {hash}\nAuthor: {author}\n\n{subject}\n\n{right}\n");
+    let text = format!(
+        "{}\n{}\n\n{subject}\n\n{right}\n",
+        say!("commit {hash}", hash),
+        say!("Author: {author}", author),
+    );
     let said = line.describe();
     Item {
-        title: format!("Commit {}", hash.get(..7).unwrap_or(hash)),
+        title: say!("Commit {hash}", hash = hash.get(..7).unwrap_or(hash)),
         ..Item::new(ItemId::NewCommit(hash.clone()), said, Show::Text(text))
     }
 }
@@ -57,10 +66,10 @@ pub(super) fn made_by(details: &TaskDetails, hash: &str) -> &'static str {
     let is_it = |commit: &&NewCommit| commit.line.hash == hash;
     match by_hand.iter().find(is_it).map(|commit| commit.by) {
         // Those of the base branch are among them, and nothing says which ones.
-        None if details.has_base_commits => "Not by hand",
+        None if details.has_base_commits => say!("Not by hand"),
         _ if by_hand.is_empty() => "",
-        Some(CommitBy::Person) => "By you",
-        Some(CommitBy::Unknown) => "By whom?",
-        Some(CommitBy::Agent) | None => "By the agent",
+        Some(CommitBy::Person) => say!("By you"),
+        Some(CommitBy::Unknown) => say!("By whom?"),
+        Some(CommitBy::Agent) | None => say!("By the agent"),
     }
 }

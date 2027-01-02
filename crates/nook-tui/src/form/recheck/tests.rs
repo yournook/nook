@@ -166,6 +166,51 @@ fn a_task_whose_gates_finished_is_checked_again_without_a_question_about_time() 
     assert_eq!(more_time_of(&mut app), []);
 }
 
+/// The details read them again when they open, and so does the dialog, whose question is there first.
+#[test]
+fn results_on_their_way_to_the_details_do_not_hold_up_the_dialog_that_shows_them() {
+    let size = (120, 34);
+    let gates = || results(&task(1, TaskState::Failed, "why", 1));
+    let mut app = board(TaskState::Failed, size);
+    give_results(&mut app, gates());
+    press(&mut app, KeyCode::Enter);
+    app.read_again(id(1));
+    let on_its_way = app.wanted().unwrap();
+    type_keys(&mut app, "c");
+    assert!(app.wanted().unwrap().revision > on_its_way.revision);
+    let asks = "enter Recheck";
+    assert!(screen(&mut app, size).contains(asks));
+
+    app.read(Read::Results {
+        project: on_its_way.project.clone(),
+        task: on_its_way.task,
+        revision: on_its_way.revision,
+        results: Ok(Box::new(gates())),
+    });
+    let shown = screen(&mut app, size);
+    assert!(!shown.contains("Reading which gates"), "{shown}");
+    assert!(shown.contains(asks), "{shown}");
+    app.asks.clear();
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(more_time_of(&mut app), []);
+
+    // Something happened since this one was asked for.
+    let mut app = board(TaskState::Failed, size);
+    give_results(&mut app, gates());
+    type_keys(&mut app, "c");
+    let before = app.wanted().unwrap();
+    put(&mut app, task(1, TaskState::Failed, "why", 1));
+    app.read(Read::Results {
+        project: before.project,
+        task: before.task,
+        revision: before.revision,
+        results: Ok(Box::new(gates())),
+    });
+    assert!(screen(&mut app, size).contains("Reading which gates"));
+    press(&mut app, KeyCode::Enter);
+    nothing_sent(&mut app);
+}
+
 #[test]
 fn only_the_question_of_a_recheck_offers_the_gates_that_did_not_finish() {
     let mut app = more_time_after("D");

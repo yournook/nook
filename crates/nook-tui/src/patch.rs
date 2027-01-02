@@ -1,4 +1,5 @@
 use nook_protocol::commits::{FILE_HEADER, TaskCommit, name_in_header};
+use nook_words::say;
 
 /// No line of a hunk begins with it, because each has a sign or a space first.
 pub(crate) const FILE: &str = "file ";
@@ -35,7 +36,7 @@ pub(crate) fn readable(patch: &[u8]) -> Vec<u8> {
 /// The `patch` is the output of `commit_patch` of `nook-core`.
 pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
     // The spaces keep a list in the message from looking like a patch.
-    let mut out = format!("    commit {}\n\n", commit.hash).into_bytes();
+    let mut out = format!("    {}\n\n", say!("commit {hash}", hash = commit.hash)).into_bytes();
     for line in commit.message.lines() {
         out.extend_from_slice(format!("    {line}\n").as_bytes());
     }
@@ -45,7 +46,7 @@ pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
     };
     out.push(b'\n');
     if counts.is_empty() {
-        out.extend_from_slice(b"    This commit changed no file.\n");
+        out.extend_from_slice(format!("    {}\n", say!("This commit changed no file.")).as_bytes());
     }
     for line in counts.split_inclusive(|&byte| byte == b'\n') {
         let mut fields = line.splitn(3, |&byte| byte == b'\t');
@@ -68,7 +69,7 @@ pub(crate) fn commit(commit: &TaskCommit, patch: &[u8]) -> Vec<u8> {
 pub(crate) fn counts_of(added: Option<u64>, deleted: Option<u64>) -> String {
     match (added, deleted) {
         (Some(added), Some(deleted)) => format!("+{added} -{deleted}"),
-        _ => "binary".to_owned(),
+        _ => say!("binary").to_owned(),
     }
 }
 

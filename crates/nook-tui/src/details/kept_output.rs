@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 
 use nook_client::text::{kept_advice, one_line};
+use nook_words::say;
 
 use super::{Item, ItemId, Section, Show, Tone, section};
 
@@ -13,7 +14,7 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
     let first = paths.first()?;
     let item = Item {
         right: paths.len().to_string(),
-        title: "What nook took out of the worktree and kept".to_owned(),
+        title: say!("What nook took out of the worktree and kept").to_owned(),
         ..Item::new(
             ItemId::KeptOutput,
             first.clone(),
@@ -21,7 +22,7 @@ pub(super) fn kept(places: &[PathBuf]) -> Option<Section> {
         )
     };
     Some(section(
-        "Taken out of the worktree and kept",
+        say!("Taken out of the worktree and kept"),
         Tone::Waits,
         vec![item],
     ))

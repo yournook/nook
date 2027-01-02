@@ -517,11 +517,13 @@ impl TaskGit {
         if hidden > 0 {
             changes.push(format!("and {hidden} more"));
         }
-        Err(Error::other(format!(
-            "the worktree does not match the commit {commit}, so a result would not belong to it \
-             (ignore the files that a check writes):\n{}{why}",
-            listed(&changes)
-        )))
+        Err(Error::WorktreeChanged {
+            text: format!(
+                "the worktree does not match the commit {commit}, so a result would not belong to \
+                 it (ignore the files that a check writes):\n{}{why}",
+                listed(&changes)
+            ),
+        })
     }
 
     /// Git itself would ask the repository in the submodule, which the agent controls. Only its

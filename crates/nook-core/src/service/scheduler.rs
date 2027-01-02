@@ -10,7 +10,7 @@
 //! exclusive check runs at a time, over the tasks of every project, and the tasks of the others
 //! keep their slots.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -146,6 +146,8 @@ struct Inner {
     /// The turn of each project to move its base branch.
     updating: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
     base_changed: watch::Sender<()>,
+    /// The projects for which GitHub refused to answer just now.
+    refused_by_github: Mutex<BTreeSet<ProjectName>>,
     unclosed: watch::Sender<Unclosed>,
     unmerged: watch::Sender<Unmerged>,
     /// Why nobody can tell whether a project has tasks, see `unclear.rs`.
@@ -273,6 +275,7 @@ impl Scheduler {
             asking: Mutex::default(),
             updating: Mutex::default(),
             base_changed: watch::Sender::default(),
+            refused_by_github: Mutex::default(),
             unclosed: watch::Sender::default(),
             unmerged: watch::Sender::default(),
             unclear: Mutex::default(),

@@ -139,6 +139,7 @@ fn is_in_the_line(kind: CauseKind) -> bool {
         | CauseKind::UpdateConflict => true,
         CauseKind::UpdateFailed
         | CauseKind::BaseFailed
+        | CauseKind::BaseMoves
         | CauseKind::PullRequestClosed
         | CauseKind::PullRequestMerged
         | CauseKind::NotClosed

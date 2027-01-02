@@ -4,21 +4,25 @@
 //!
 //! The merge is an [update](crate::run::earlier) like one with the changes of earlier tasks: the
 //! gates run on it, and the end of that run pushes it. If the base branch has moved again by then,
-//! the newest one is brought in first. If it moves after the push, GitHub says so, and a later round
-//! begins anew.
+//! the newest one is brought in first, but only once. If it moves after the push, GitHub says so,
+//! and a later round begins anew.
+
+use std::collections::BTreeSet;
+use std::sync::{MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use nook_protocol::event::{PushFailed, Update};
-use nook_protocol::pull_request::{BaseTurn, PullRequestStatus, base_turn};
+use nook_protocol::pull_request::{BaseRow, BaseTurn, PullRequestStatus, base_turn};
 
 use super::detail_of;
 use crate::Error;
 use crate::records::config::{LoadedConfig, load_project};
 use crate::records::pull_request::{BaseBranch, UpToDateRule, repository_with};
+use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::github::is_rate_limit;
 use crate::repository::project::{Project, ProjectName};
-use crate::repository::remote::Remote;
 use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
 use crate::run::refs::pulled;
@@ -39,57 +43,83 @@ impl From<Error> for NotNow {
     }
 }
 
+/// Whom a failure concerns that passes by itself. Nothing is recorded, and a later round tries it
+/// again.
+enum Passing {
+    /// The next task in the row can go on meanwhile.
+    ThisTask,
+    EveryTask,
+}
+
 impl Scheduler {
+    /// Returns whether GitHub refused to answer.
     pub(super) fn bring_base_branches_in(
         &self,
         project: &Project,
-        loaded: Option<&LoadedConfig>,
-    ) -> Result<(), Error> {
-        // Without settings, no gate can run.
-        let Some(loaded) = loaded else {
-            return Ok(());
-        };
+        loaded: &LoadedConfig,
+    ) -> Result<bool, Error> {
         let store = self.open_store(&project.name)?;
-        let is_stopped = store.stop()?.is_some();
-        let tasks = store.tasks()?;
-        let is_next = |task: &&Task| base_turn(task, &tasks, is_stopped) == Some(BaseTurn::Next);
-        for task in tasks.iter().filter(is_next) {
-            let Some((base, commit)) = base_and_commit(task) else {
+        let of_all = BaseRow {
+            project_is_stopped: store.stop()?.is_some(),
+            nook_brings_it_in: loaded.config.take_in_base,
+            now: SystemTime::now(),
+        };
+        let mut row = store.tasks()?;
+        loop {
+            let is_next = |task: &Task| base_turn(task, &row, of_all) == Some(BaseTurn::Next);
+            let Some(next) = row.iter().position(is_next) else {
+                return Ok(false);
+            };
+            let task = row.remove(next);
+            let Some((base, commit)) = base_and_commit(&task) else {
                 continue;
             };
-            let begun = self.bring_in_if_required(project, loaded, task, &base);
-            let (id, base) = (task.id, base.as_git());
-            match begun {
-                Ok(_) => tracing::info!(task = %id, base, "nook brings the base branch in"),
-                Err(NotNow::Needless(why)) => {
-                    tracing::info!(task = %id, base, why, "the base branch is not brought in");
+            let id = task.id;
+            let passing = match self.bring_in_if_required(project, loaded, &store, &task, &base) {
+                Ok(_) => {
+                    tracing::info!(task = %id, %base, "nook brings the base branch in");
+                    None
                 }
-                // Something else can have become known about the task meanwhile.
-                Err(NotNow::Failed(error))
-                    if may_pass(&error) || !store.task(id)?.waits_only_for_base() =>
-                {
-                    let error = detail_of(&error);
-                    tracing::warn!(task = %id, base, error, "could not bring the base branch in yet");
+                Err(NotNow::Needless(why)) => {
+                    tracing::info!(task = %id, %base, why, "the base branch is not brought in");
+                    None
                 }
                 Err(NotNow::Failed(error)) => {
-                    self.leave_base_to_user(&project.name, id, (base, commit), &error)?;
+                    let (passing, is_refused) = (passing(&error), is_rate_limit(&error));
+                    // Something else can have become known about the task meanwhile.
+                    if passing.is_some() || !store.task(id)?.waits_only_for_base() {
+                        let error = detail_of(&error);
+                        tracing::warn!(task = %id, %base, error, "could not bring the base branch in yet");
+                    } else {
+                        let base = (base.as_git(), commit);
+                        self.leave_base_to_user(&project.name, id, base, &error)?;
+                    }
+                    if is_refused {
+                        return Ok(true);
+                    }
+                    passing
                 }
+            };
+            match passing {
+                Some(Passing::ThisTask) => {}
+                Some(Passing::EveryTask) => return Ok(false),
+                None => row.retain(|other| other.pull_request_base() != Some(&base)),
             }
         }
-        Ok(())
     }
 
     fn bring_in_if_required(
         &self,
         project: &Project,
         loaded: &LoadedConfig,
+        store: &EventStore,
         task: &Task,
         base: &BaseBranch,
     ) -> Result<Task, NotNow> {
-        let repository = task.pull_request.as_ref().and_then(repository_with);
-        let Some(repository) = repository else {
-            return Err(Error::other("the pull request names no repository on GitHub").into());
-        };
+        // Otherwise GitHub would be asked, and a merge made, in each round.
+        self.ensure_slot(project, &loaded.config, store, task.id)?;
+        self.ensure_unchanged((project, loaded), store, task.id)?;
+        let repository = repository_of(task)?;
         let rule = self.github(&repository).up_to_date_rule(base.as_git())?;
         // GitHub calls a pull request behind only because of such a rule. So that counts if nobody
         // may read the rule itself.
@@ -118,6 +148,10 @@ impl Scheduler {
                 "the pull request of task {id} has the last changes of its base branch"
             )));
         };
+        let update = Update {
+            by_person: true,
+            ..update
+        };
         self.run_again_by_itself(name, id, |task, history, _, _| {
             let reason = "the user asked for the last changes of the base branch";
             again(task, history, &update, reason)
@@ -136,10 +170,13 @@ impl Scheduler {
             let task = self.open_store(name)?.task(id)?;
             let has_queue = { task.pull_request_status.as_ref() }
                 .is_some_and(PullRequestStatus::has_merge_queue);
-            if has_queue || !task.has_base_to_push() {
+            if has_queue || !task.may_get_newer_base() {
                 return Ok(false);
             }
             let (project, loaded) = load_project(&self.0.nook, name)?;
+            if !loaded.config.take_in_base {
+                return Ok(false);
+            }
             let Some(update) = self.merge_base(&project, &loaded, id)? else {
                 return Ok(false);
             };
@@ -159,7 +196,8 @@ impl Scheduler {
         })
     }
 
-    /// `None` if the task has all of the base branch. Nothing moves and nothing is recorded.
+    /// `None` if the task has all of the base branch. Nothing moves and nothing is recorded, and
+    /// without a free slot, nobody is asked.
     fn merge_base(
         &self,
         project: &Project,
@@ -173,15 +211,10 @@ impl Scheduler {
         let Some((base, _)) = base_and_commit(&task) else {
             return Err(Error::other(format!("task {id} has no open pull request")));
         };
-        // The merge makes commits, and Nook tries it again and again.
-        self.ensure_room(project, &loaded.config, &store, id)?;
-        let (repo, environment) = (&project.git_dir, &self.0.environment);
-        let remote = pulled::remote(&self.0.nook, &project.name, repo, environment);
-        let Some(remote) = remote.filter(Remote::is_github) else {
-            return Err(Error::other("the remote \"origin\" is not on GitHub"));
-        };
-        let newest = pulled::newest(&remote, base.as_git())?;
+        self.ensure_slot(project, &loaded.config, &store, id)?;
+        let newest = self.newest_on_github(project, &repository_of(&task)?, &base)?;
         let recorded = task.built_on(&changes.base_commit);
+        let repo = &project.git_dir;
         let merged = earlier::update_to((repo, id, base.as_git()), newest, commit, &recorded)?;
         match merged {
             Some(Merged::To(update)) => Ok(Some(Update {
@@ -196,6 +229,62 @@ impl Scheduler {
             None => Err(Error::other(format!(
                 "{base} on GitHub lacks commits that the task started from"
             ))),
+        }
+    }
+
+    /// The commit that the API of GitHub names, once the repository has it. An agent can write where
+    /// `origin` of the clone goes, but not what `gh` answers. So what only another remote
+    /// has is never merged.
+    fn newest_on_github(
+        &self,
+        project: &Project,
+        repository: &str,
+        base: &BaseBranch,
+    ) -> Result<String, Error> {
+        if self.refused_by_github().contains(&project.name) {
+            return Err(Error::NoAnswer {
+                what: "GitHub was not asked".to_owned(),
+                detail: "it refused to answer a moment ago; try again in a few minutes".to_owned(),
+            });
+        }
+        let (repo, environment) = (&project.git_dir, &self.0.environment);
+        let remote = pulled::remote(&self.0.nook, &project.name, repo, environment);
+        let remote = remote.ok_or_else(|| {
+            Error::other(
+                "a Git setting that says where \"origin\" is changed while an agent or a lead \
+                 worked, so nook asks nobody",
+            )
+        })?;
+        let ask = || -> Result<_, Error> {
+            let fetched = pulled::newest(&remote, base.as_git())?;
+            Ok((fetched, self.github(repository).tip(base.as_git())?))
+        };
+        let (mut fetched, mut named) = ask()?;
+        if fetched != named {
+            // It can have moved between the two questions.
+            (fetched, named) = ask()?;
+        }
+        if fetched == named {
+            return Ok(named);
+        }
+        let short = |commit: &str| commit.get(..12).unwrap_or(commit).to_owned();
+        let (fetched, named) = (short(&fetched), short(&named));
+        Err(Error::other(format!(
+            "{base} is at {named} on GitHub and at {fetched} in \"origin\", so nook merges neither"
+        )))
+    }
+
+    fn refused_by_github(&self) -> MutexGuard<'_, BTreeSet<ProjectName>> {
+        { self.0.refused_by_github.lock() }.unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// So that nobody asks for the base branch during the pause after that.
+    pub(super) fn note_refusal(&self, project: &ProjectName, is_refused: bool) {
+        let mut refused = self.refused_by_github();
+        if is_refused {
+            refused.insert(project.clone());
+        } else {
+            refused.remove(project);
         }
     }
 
@@ -222,6 +311,11 @@ impl Scheduler {
 fn base_and_commit(task: &Task) -> Option<(BaseBranch, String)> {
     let status = task.pull_request_status.as_ref()?;
     Some((status.base.clone(), task.commit.clone()?))
+}
+
+fn repository_of(task: &Task) -> Result<String, Error> {
+    { task.pull_request.as_ref().and_then(repository_with) }
+        .ok_or_else(|| Error::other("the pull request names no repository on GitHub"))
 }
 
 fn has_to_have(base: &BaseBranch) -> String {
@@ -255,11 +349,16 @@ fn again(task: &Task, history: &History, update: &Update, reason: &str) -> Resul
     })
 }
 
-/// A later round tries it again, and nobody has to do anything.
-fn may_pass(error: &Error) -> bool {
-    matches!(
-        error,
-        Error::HeldBack { .. } | Error::ProjectStopped { .. } | Error::RunNotOver { .. }
-    ) || error.is_no_answer()
-        || is_rate_limit(error)
+fn passing(error: &Error) -> Option<Passing> {
+    match error {
+        Error::HeldBack { .. } | Error::RunNotOver { .. } | Error::WorktreeChanged { .. } => {
+            Some(Passing::ThisTask)
+        }
+        Error::ProjectStopped { .. } | Error::DaemonStopping => Some(Passing::EveryTask),
+        _ if error.is_no_answer() || is_rate_limit(error) => Some(Passing::EveryTask),
+        _ => None,
+    }
 }
+
+#[cfg(test)]
+mod tests;

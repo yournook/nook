@@ -3,13 +3,13 @@ use nook_protocol::event::PullRequest;
 use nook_protocol::issue::Issue;
 use nook_protocol::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Readiness, ReviewVerdict, UpToDate, reviews_said,
+    PullRequestStatus, Readiness, ReviewVerdict, reviews_said,
 };
 use nook_words::say;
 
 use super::heading;
 use super::item::{Item, ItemId, Show, Tone};
-use super::{Section, section};
+use super::{Section, Told, section};
 use crate::doc::LineKind;
 use crate::reader::Results;
 use crate::text::sentence;
@@ -26,7 +26,7 @@ pub(super) fn short(problem: &Problem<'_>) -> &'static str {
     }
 }
 
-pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
+pub(super) fn pull_request(results: &Results, open: &PullRequest, told: &Told) -> Section {
     let details = &results.details;
     let problems = details.pull_request_problems();
     let heading = heading(say!("Pull request"), problems.first().map(short));
@@ -37,7 +37,7 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
         problems,
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
-        up_to_date: details.up_to_date.as_ref(),
+        up_to_date: told.up_to_date.as_deref(),
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -65,7 +65,7 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) readiness: Readiness<'a>,
     /// What the user has to know about commits that Nook did not push.
     pub(crate) other_commits: Option<&'static str>,
-    pub(crate) up_to_date: Option<&'a UpToDate>,
+    pub(crate) up_to_date: Option<&'a str>,
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
     /// How many commits the task has, or 0 if that is not known.
@@ -164,7 +164,7 @@ fn review_lines(
     let has_failed = status.checks.iter().any(|check| failed(&check));
     let other = { known.other_commits }.map(|said| (Plain, row(other_name, &sentence(said))));
     let base = known.up_to_date.map(|it| {
-        let said = one_line(&it.describe());
+        let said = one_line(it);
         (Plain, row(base_name, &sentence(&said)))
     });
     let mut lines: Vec<_> = other.into_iter().chain(base).collect();

@@ -387,6 +387,7 @@ async fn killed_in_an_update(mode: Mode) -> (Fixture, Task) {
         merged: merged.clone(),
         base: None,
         for_pull_request: false,
+        by_person: false,
     };
     let prepared = Event::UpdatePrepared(Box::new(prepared));
     store.record(id(2), prepared).unwrap();

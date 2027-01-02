@@ -15,6 +15,7 @@ use nook_words::{said_by_daemon, say};
 
 use crate::clock::Now;
 
+pub use nook_protocol::age::age;
 pub use nook_protocol::text::{lines, one_line};
 
 #[must_use]
@@ -63,18 +64,6 @@ pub fn made_rule(made: &MadeEntry) -> &'static str {
         say!("left out, with everything that changes in it")
     } else {
         say!("left out, except for files that change later")
-    }
-}
-
-/// Only the largest whole unit: `40s`, `12m`, `5h`, `3d`. A time in the future is `0s`.
-#[must_use]
-pub fn age(since: SystemTime, now: SystemTime) -> String {
-    let seconds = now.duration_since(since).map_or(0, |ago| ago.as_secs());
-    match seconds {
-        0..60 => say!("{seconds}s", seconds),
-        60..3600 => say!("{minutes}m", minutes = seconds / 60),
-        3600..86400 => say!("{hours}h", hours = seconds / 3600),
-        _ => say!("{days}d", days = seconds / 86400),
     }
 }
 

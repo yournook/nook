@@ -254,7 +254,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
         Place::Page { url } => {
             let open = details.pull_request.as_ref();
             if let Some(open) = open.filter(|open| open.url == *url) {
-                let shown = pull_request(results, open).items.pop();
+                let shown = pull_request(results, open, told).items.pop();
                 if let Some(shown) = shown {
                     return (shown, true);
                 }

@@ -302,10 +302,24 @@
         "detail": "the repository has no remote",
         "in_update": false
       },
-      "brought_in": {
-        "base": "main",
-        "commit": "c0ffee",
-        "times": 2
+      "at_base": {
+        "brought_in": {
+          "base": "main",
+          "tip": "ba5e2",
+          "commit": "c0ffee",
+          "times": 2,
+          "unpushed": 1,
+          "rounds": 1,
+          "since_ms": 1700000000123
+        },
+        "broke": {
+          "base": "main",
+          "tip": "ba5e2",
+          "event": 41
+        },
+        "asked": 40,
+        "pushed_at_ms": 1700000000123,
+        "merge_failed_at_ms": 1700000000123
       },
       "closed_undecided": true,
       "merging": {
@@ -706,10 +720,24 @@
         "detail": "the repository has no remote",
         "in_update": false
       },
-      "brought_in": {
-        "base": "main",
-        "commit": "c0ffee",
-        "times": 2
+      "at_base": {
+        "brought_in": {
+          "base": "main",
+          "tip": "ba5e2",
+          "commit": "c0ffee",
+          "times": 2,
+          "unpushed": 1,
+          "rounds": 1,
+          "since_ms": 1700000000123
+        },
+        "broke": {
+          "base": "main",
+          "tip": "ba5e2",
+          "event": 41
+        },
+        "asked": 40,
+        "pushed_at_ms": 1700000000123,
+        "merge_failed_at_ms": 1700000000123
       },
       "closed_undecided": true,
       "merging": {

@@ -825,6 +825,7 @@ fn checks_that_cannot_run_as_they_were_end_the_task_and_say_why() {
         merged: head(),
         base: None,
         for_pull_request: false,
+        by_person: false,
     };
     let prepared = Event::UpdatePrepared(Box::new(prepared));
     update.store.record(update.id, prepared).unwrap();

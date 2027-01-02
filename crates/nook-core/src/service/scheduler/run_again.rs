@@ -232,6 +232,32 @@ impl Scheduler {
         Ok(self.start_requested(running, &mut store, project, read, task))
     }
 
+    /// Whether the branch and the worktree are as the gates left them, before something is made for a
+    /// run that nobody asked for. What a person committed is noted, as
+    /// [`run_again_if_over`](Self::run_again_if_over) does.
+    pub(super) fn ensure_unchanged(
+        &self,
+        (project, loaded): (&Project, &LoadedConfig),
+        store: &EventStore,
+        id: TaskId,
+    ) -> Result<(), Error> {
+        let look = || {
+            self.note_commits(project, Some(loaded.base_branch()), id)?;
+            Ok((store.task(id)?, store.history(id)?))
+        };
+        let (_lock, (task, history)) = self.lock_when_over(&project.name, id, false, look)?;
+        let index = self.0.nook.task_index(&project.name, id);
+        let (repo, of) = (&project.git_dir, (&task, &history));
+        ensure_holds(
+            store,
+            repo,
+            of,
+            &Runs::Checks(Vec::new()),
+            &loaded.config,
+            index,
+        )
+    }
+
     fn take_slot(
         &self,
         running: &mut Running,

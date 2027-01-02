@@ -54,6 +54,8 @@ pub enum Error {
     /// There is no connection, or nothing came back in time. `what` did not work because of that.
     #[error("{what}: {detail}")]
     NoAnswer { what: String, detail: String },
+    #[error("the daemon is stopping and accepts no new processes")]
+    DaemonStopping,
     #[error("{step} was interrupted by the user")]
     Interrupted { step: String },
     /// Something in the worktree would be lost or is in the way that only a person can deal with,
@@ -64,6 +66,9 @@ pub enum Error {
     /// is not, because that can be over in a moment.
     #[error("{text}")]
     Refused { text: String },
+    /// Somebody works in it, or a check left something there. It can be as before in a moment.
+    #[error("{text}")]
+    WorktreeChanged { text: String },
     /// This can be over when it is tried again.
     #[error(
         "nook cannot tell whether pull request #{number} was merged with everything of the task"
@@ -157,7 +162,7 @@ impl Error {
 
     #[must_use]
     pub fn daemon_stopping() -> Self {
-        Self::other("the daemon is stopping and accepts no new processes")
+        Self::DaemonStopping
     }
 }
 

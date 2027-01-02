@@ -109,6 +109,7 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
             CauseKind::PushFailed
                 | CauseKind::UpdateFailed
                 | CauseKind::BaseFailed
+                | CauseKind::BaseMoves
                 | CauseKind::CiFailed
         )
     });

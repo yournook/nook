@@ -315,6 +315,26 @@ graphql)
     *'...fields '*) killed_at question ;;
     esac
     case "$request" in
+    *'tip: ref('*)
+        asked=${request##*refs/heads/}
+        asked=${asked%%[\\\"]*}
+        printf '%s\n' "$asked" >> "$dir/tip-questions"
+        if [ -e "$dir/fails-tips" ]; then
+            cat "$dir/fails-tips" >&2
+            exit 1
+        fi
+        if [ -e "$dir/tip-once" ]; then
+            commit=$(cat "$dir/tip-once")
+            rm "$dir/tip-once"
+        elif [ -e "$dir/tip" ]; then
+            commit=$(cat "$dir/tip")
+        else
+            commit_of "$asked"
+        fi
+        printf '{"data":{"repository":{"tip":{"target":{"oid":"%s"}}}}}' "$commit"
+        hold_answer
+        exit
+        ;;
     *requiresStrictStatusChecks*)
         asked=${request##*refs/heads/}
         printf '%s\n' "${asked%%[\\\"]*}" >> "$dir/rule-questions"

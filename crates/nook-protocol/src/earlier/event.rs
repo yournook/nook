@@ -114,6 +114,10 @@ pub struct Update {
     /// Otherwise, an update with a `base` is from a run of the agent, before its gates.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub for_pull_request: bool,
+    /// Somebody asked for it, and Nook did not do it by itself. Only said of one that is
+    /// `for_pull_request`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub by_person: bool,
 }
 
 impl Update {
@@ -140,6 +144,7 @@ pub mod samples {
             merged: "m3r6e".to_owned(),
             base: None,
             for_pull_request: false,
+            by_person: false,
         };
         let of_base = Update {
             base: Some("main".into()),
@@ -147,6 +152,7 @@ pub mod samples {
         };
         let for_pull_request = Update {
             for_pull_request: true,
+            by_person: true,
             ..of_base.clone()
         };
         vec![

@@ -294,6 +294,39 @@ fn behind_its_base() -> Shown {
     })
 }
 
+/// Nook merged the last `commit` of its base branch and pushed that `rounds` times.
+fn with_base(rounds: u32, commit: &str, task: &mut Task) {
+    let brought_in = serde_json::json!({
+        "base": "main",
+        "tip": "ba5e2",
+        "commit": commit,
+        "times": 3,
+        "unpushed": 0,
+        "rounds": rounds,
+        "since_ms": 0,
+    });
+    let at_base = serde_json::json!({ "brought_in": brought_in });
+    task.at_base = serde_json::from_value(at_base).unwrap();
+}
+
+fn outrun_by_its_base() -> Shown {
+    behind_its_base().with(|task| {
+        task.push_failed = None;
+        with_base(3, "c0ffee", task);
+    })
+}
+
+/// A gate says what is wrong with the base branch.
+fn broken_by_its_base() -> Shown {
+    behind_its_base().with(|task| {
+        task.push_failed = None;
+        task.state = TaskState::Failed;
+        task.checks_passed = Some(false);
+        task.commit = Some("c0ffee".to_owned());
+        with_base(0, "c0ffee", task);
+    })
+}
+
 /// Each way in which a task comes to a person, with the causes and the actions in their order.
 #[expect(clippy::too_many_lines, reason = "it is a table")]
 fn ways() -> Vec<(Shown, &'static str, &'static str)> {
@@ -766,6 +799,12 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "merge, resume, drop",
         ),
         (behind_its_base(), "base_failed", "update, resume, drop"),
+        (outrun_by_its_base(), "base_moves", "update, drop"),
+        (
+            broken_by_its_base(),
+            "gate_failed",
+            "resume, retry, recheck, update, drop",
+        ),
     ]
 }
 
@@ -1127,7 +1166,13 @@ fn what_a_command_does_fits_the_cause() {
         })
     };
     let brings_in = "brings the base branch in and runs the gates again";
-    assert_eq!(does(&behind_its_base(), ActionKind::Update), brings_in);
+    for shown in [
+        behind_its_base(),
+        outrun_by_its_base(),
+        broken_by_its_base(),
+    ] {
+        assert_eq!(does(&shown, ActionKind::Update), brings_in);
+    }
     let again = does(&not_pushed(Shown::passed()), ActionKind::OpenPullRequest);
     assert_eq!(again, "tries the push again");
     let by_hand = not_pushed(Shown::passed_with_commits_of_a_person());

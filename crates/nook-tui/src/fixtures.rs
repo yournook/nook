@@ -217,7 +217,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         pull_request_status: None,
         pull_request_unreachable: None,
         push_failed: None,
-        brought_in: None,
+        at_base: Box::default(),
         closed_undecided: false,
         issue: None,
         by_label: false,

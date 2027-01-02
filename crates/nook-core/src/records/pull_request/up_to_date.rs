@@ -15,6 +15,17 @@ pub(crate) enum UpToDateRule {
 }
 
 impl GitHub<'_> {
+    /// The last commit of the branch `base`, as GitHub names it now.
+    pub(crate) fn tip(&self, base: &str) -> Result<String, Error> {
+        let name = json!(format!("refs/heads/{base}"));
+        let fields = format!("tip: ref(qualifiedName: {name}) {{ target {{ oid }} }}");
+        let found = self.query::<Tip>(&fields, "")?;
+        let found = found.and_then(|found| found.tip);
+        found
+            .map(|branch| branch.target.oid)
+            .ok_or_else(|| Error::other(format!("GitHub shows no branch {base}")))
+    }
+
     /// Asks for the classic protection of the branch `base` and for the rulesets of the repository
     /// and of its organization.
     pub(crate) fn up_to_date_rule(&self, base: &str) -> Result<UpToDateRule, Error> {
@@ -35,6 +46,22 @@ impl GitHub<'_> {
             Err(error) => Err(error),
         }
     }
+}
+
+#[derive(Debug, Deserialize)]
+struct Tip {
+    #[serde(deserialize_with = "nullable")]
+    tip: Option<TipOfBranch>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TipOfBranch {
+    target: Commit,
+}
+
+#[derive(Debug, Deserialize)]
+struct Commit {
+    oid: String,
 }
 
 #[derive(Debug, Deserialize)]

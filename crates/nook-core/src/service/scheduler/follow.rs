@@ -47,7 +47,7 @@ use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
 use crate::repository::bases::{has_commit, is_ancestor};
 use crate::repository::git::merge;
-use crate::repository::github::{GitHub, Part, line, repository_of};
+use crate::repository::github::{GitHub, Part, is_rate_limit, line, repository_of};
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::worktree::{self, Ended, Outcome};
 use crate::system::error::describe;
@@ -72,14 +72,45 @@ const LOG_LIMIT: usize = 4 * 1024 * 1024;
 #[derive(Debug, Default)]
 struct Memory {
     pace: Pace,
+    /// Of what is asked only before the base branch is brought in.
+    about_base: Pause,
     log_tries: HashMap<u64, u32>,
 }
 
 #[derive(Debug, Default)]
 struct Pace {
     last_answer: Option<SystemTime>,
+    pause: Pause,
+}
+
+/// Longer after each failure in a row.
+#[derive(Debug, Default)]
+struct Pause {
     failures: u32,
-    pause: u32,
+    rounds_left: u32,
+}
+
+impl Pause {
+    fn note(&mut self, has_failed: bool) {
+        self.failures = if has_failed { self.failures + 1 } else { 0 };
+        self.rounds_left = 2_u32.saturating_pow(self.failures).min(LONGEST_PAUSE) - 1;
+    }
+
+    /// Whether it goes on in this round, which then counts for it.
+    fn goes_on(&mut self) -> bool {
+        let goes_on = self.rounds_left > 0;
+        self.rounds_left = self.rounds_left.saturating_sub(1);
+        goes_on
+    }
+}
+
+/// What the questions of a round say about those that could come after them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum GitHubNow {
+    Answers,
+    /// Or it did in an earlier round, and the pause after that is not over.
+    Refuses,
+    IsSilent,
 }
 
 struct Round<'a> {
@@ -106,6 +137,7 @@ type Answered<'a> = (GitHub<'a>, TaskId, &'a PullRequest);
 struct Asked<'a> {
     has_answer: bool,
     has_failed: bool,
+    is_refused: bool,
     /// Why GitHub did not answer, if there was no connection.
     no_answer: Option<String>,
     answered: Vec<Answered<'a>>,
@@ -175,7 +207,7 @@ impl Scheduler {
             }
             tokio::select! {
                 () = sleep(interval) => {}
-                Ok(()) = pushed.changed() => memory.pace.pause = 0,
+                Ok(()) = pushed.changed() => memory.pace.pause.rounds_left = 0,
             }
         }
     }
@@ -220,9 +252,18 @@ impl Scheduler {
                 store,
                 log_tries: &mut memory.log_tries,
             };
-            round.ask(&mut memory.pace, labels)?;
+            let github = round.ask(&mut memory.pace, labels)?;
+            let waits = memory.about_base.goes_on();
+            self.note_refusal(name, waits || github == GitHubNow::Refuses);
             self.merge_what_passed(&project)?;
-            self.bring_base_branches_in(&project, loaded.as_ref())
+            // Without settings, no gate can run.
+            let may_ask = !waits && github == GitHubNow::Answers;
+            if let Some(loaded) = loaded.as_ref().filter(|_| may_ask) {
+                let is_refused = self.bring_base_branches_in(&project, loaded)?;
+                memory.about_base.note(is_refused);
+                self.note_refusal(name, is_refused);
+            }
+            Ok(())
         });
         if let Err(error) = asked {
             tracing::error!(
@@ -373,19 +414,18 @@ impl<'r> Round<'r> {
         &mut self,
         pace: &mut Pace,
         labels: Result<Option<IssueLabels>, Error>,
-    ) -> Result<(), Error> {
+    ) -> Result<GitHubNow, Error> {
         let (mut followed, waits_to_push) = self.followed()?;
         let alone = self.scheduler.follow_issues_alone(self.project);
         let mut reading = self.start_reading(labels)?;
         if followed.is_empty() && reading.is_none() {
             if !waits_to_push {
-                return Ok(());
+                return Ok(GitHubNow::Answers);
             }
             followed.insert(repository_of(self.repo)?, Pulls::default());
         }
-        if pace.pause > 0 {
-            pace.pause -= 1;
-            return Ok(());
+        if pace.pause.goes_on() {
+            return Ok(GitHubNow::Refuses);
         }
 
         if let Some(Reading { repository, .. }) = &reading
@@ -400,18 +440,18 @@ impl<'r> Round<'r> {
         }
         drop(alone);
         if asked.no_answer.is_some() {
-            return Ok(());
+            return Ok(GitHubNow::IsSilent);
         }
-        pace.failures = if asked.has_failed {
-            pace.failures + 1
-        } else {
-            0
-        };
-        pace.pause = 2_u32.saturating_pow(pace.failures).min(LONGEST_PAUSE) - 1;
+        pace.pause.note(asked.has_failed);
         if waits_to_push && asked.has_answer {
             self.scheduler.repeat_pushes(self.project)?;
         }
-        self.complete(&asked.answered)
+        self.complete(&asked.answered)?;
+        Ok(if asked.is_refused {
+            GitHubNow::Refuses
+        } else {
+            GitHubNow::Answers
+        })
     }
 
     /// If there is nothing to ask for, a push that `waits_to_push` is a reason to find out whether
@@ -470,6 +510,7 @@ impl<'r> Round<'r> {
                     Some(detail) => Err(detail),
                     None => github.ask(&parts).map_err(|error| {
                         let is_away = error.is_no_answer();
+                        round.is_refused |= is_rate_limit(&error);
                         let detail = detail_of(&error);
                         round.no_answer = is_away.then(|| detail.clone());
                         detail

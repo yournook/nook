@@ -28,6 +28,8 @@ pub enum Need<'a> {
     UpdateFailed,
     /// Nook could not bring the base branch in for the pull request.
     BaseFailed,
+    /// Nook brought the base branch in again and again, and it moved before each merge.
+    BaseMoves,
     /// Nook could not close it after the merge, because of this, and tries again.
     NotClosed(&'a str),
     PullRequest(Problem<'a>),
@@ -158,6 +160,7 @@ impl Task {
                 failed.is_some_and(|failed| failed.base.is_some()) && !self.has_github_conflict(),
                 Need::BaseFailed,
             ),
+            (self.is_outrun_by_base(), Need::BaseMoves),
         ])
     }
 }

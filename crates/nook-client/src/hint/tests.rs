@@ -248,6 +248,7 @@ fn a_cause_names_the_commands_for_the_other_machine_only_in_what_nook_wrote() {
         CauseKind::EarlierChanged,
         CauseKind::UpdateConflict,
         CauseKind::BaseFailed,
+        CauseKind::BaseMoves,
         CauseKind::PullRequestClosed,
         CauseKind::PullRequestMerged,
         CauseKind::PullRequestConflict,

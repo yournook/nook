@@ -14,6 +14,7 @@ use crate::reader::{Reading, Results, Wanted};
 use crate::text::sentence;
 use nook_client::ui_settings::Keys;
 use std::fmt::Display;
+use std::time::SystemTime;
 
 mod asked;
 mod beside;
@@ -56,6 +57,8 @@ pub(crate) struct Told {
     /// Set if there is more than one account.
     pub(crate) names_accounts: bool,
     pub(crate) machine: Machine,
+    /// What keeps its pull request up to date, which grows older while the user looks at it.
+    pub(crate) up_to_date: Option<String>,
 }
 
 #[derive(Debug)]
@@ -153,6 +156,11 @@ impl Details {
             self.sections = sections(results, &self.told);
             self.fold();
         }
+    }
+
+    pub(crate) fn up_to_date(&self, now: SystemTime) -> Option<String> {
+        let results = self.reading.results.as_ref()?;
+        Some(results.details.up_to_date.as_ref()?.describe(now))
     }
 
     pub(crate) fn tell(&mut self, told: Told) {
@@ -335,6 +343,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         CauseKind::PushFailed,
         CauseKind::UpdateFailed,
         CauseKind::BaseFailed,
+        CauseKind::BaseMoves,
     ]);
     let has_the_signals = needs_you.is_some_and(look_at::has_the_signals);
     let mut all = vec![section(
@@ -382,7 +391,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         let title = heading(say!("What the fix changed"), Some(nook_words::list(what)));
         all.push(section(&title, Tone::Good, commit_items(fixed, details)));
     }
-    let open = { details.pull_request.as_ref() }.map(|open| pull_request(results, open));
+    let open = { details.pull_request.as_ref() }.map(|open| pull_request(results, open, told));
     let is_shown = |section: &Section| section.items.iter().any(|it| shown.contains(&it.show));
     all.extend(open.filter(|section| !is_shown(section)));
     all.extend(details.risk.as_ref().map(risk));

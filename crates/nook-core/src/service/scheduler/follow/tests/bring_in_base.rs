@@ -3,7 +3,7 @@
 //! it is decided, in `nook-protocol`.
 
 use nook_protocol::cause::CauseKind;
-use nook_protocol::pull_request::BaseTurn;
+use nook_protocol::pull_request::{BaseRow, BaseTurn};
 
 use super::*;
 use crate::run::recovery::recover;
@@ -15,8 +15,16 @@ impl Fixture {
     async fn to_merge_by_a_person(script: &str) -> Self {
         let fixture = Self::with_pull_request(script).await;
         fixture.pass_on_github(1);
-        fixture.github.require_up_to_date();
+        fixture.require_up_to_date();
         fixture
+    }
+
+    /// Nook brings it in then. Before, no task takes it in by itself.
+    fn require_up_to_date(&self) {
+        let path = self.home.nook_dir().join("nook.toml");
+        let settings = fs::read_to_string(&path).unwrap();
+        fs::write(path, settings.replace("take_in_base = false", "")).unwrap();
+        self.github.require_up_to_date();
     }
 
     fn pass_on_github(&self, number: u64) {
@@ -51,7 +59,14 @@ impl Fixture {
     }
 
     fn times(&self, number: u64) -> u32 {
-        self.of(number).brought_in.map_or(0, |it| it.times)
+        let tasks = self.store().tasks().unwrap();
+        let of_all = BaseRow {
+            project_is_stopped: false,
+            nook_brings_it_in: true,
+            now: SystemTime::now(),
+        };
+        let said = self.of(number).up_to_date(&tasks, of_all);
+        said.map_or(0, |it| it.times)
     }
 
     /// The next round does nothing either.
@@ -66,7 +81,7 @@ impl Fixture {
 #[tokio::test]
 async fn a_task_gets_from_ready_to_merged_without_a_visit_to_github() {
     let mut fixture = Fixture::about_to_merge().await;
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     let own = fixture.task().commit.unwrap();
     let main = fixture.others_merge("new");
 
@@ -82,7 +97,6 @@ async fn a_task_gets_from_ready_to_merged_without_a_visit_to_github() {
     fixture.pass_on_github(1);
     fixture.round().await;
     fixture.assert_merged_once("it is up to date");
-    assert_eq!(fixture.times(1), 1);
 }
 
 #[tokio::test]
@@ -113,7 +127,7 @@ async fn only_the_next_one_gets_the_base_branch() {
         fixture.push(id(number)).await;
         fixture.pass_on_github(number);
     }
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     fixture.others_merge("new");
 
     fixture.round().await;
@@ -123,7 +137,10 @@ async fn only_the_next_one_gets_the_base_branch() {
         assert_eq!((fixture.times(1), fixture.times(2)), (1, 0));
     }
     let turn = fixture.details_of(2).await.up_to_date.unwrap().turn;
-    assert_eq!(turn, Some(BaseTurn::After { task: id(1) }));
+    assert!(matches!(
+        turn,
+        Some(BaseTurn::After { task, since: Some(_) }) if task == id(1)
+    ));
     fixture.push_by_itself(1).await;
     fixture.pass_on_github(1);
     fixture.round().await;
@@ -132,7 +149,7 @@ async fn only_the_next_one_gets_the_base_branch() {
     fixture.github.merge(1, Merge::Squash);
     fixture.round().await;
     fixture.over(2).await;
-    assert_eq!((fixture.times(1), fixture.times(2)), (1, 1));
+    assert_eq!(fixture.times(2), 1);
 }
 
 #[tokio::test]
@@ -148,8 +165,13 @@ async fn a_base_branch_that_moves_again_is_brought_in_again_and_counted() {
         fixture.push_by_itself(1).await;
         fixture.pass_on_github(1);
     }
-    let said = fixture.details().await.up_to_date.unwrap().describe();
-    assert_eq!(said, "nook brought main in 3 times");
+    let said = fixture
+        .details()
+        .await
+        .up_to_date
+        .unwrap()
+        .describe(SystemTime::now());
+    assert!(said.starts_with("nook brought main in 3 times"), "{said}");
 }
 
 /// GitHub would run the checks for a commit that it cannot merge.
@@ -236,7 +258,7 @@ async fn a_gate_that_fails_on_the_merge_needs_the_person_and_nothing_is_pushed()
     fixture.run(MINE).await;
     fixture.push(id(1)).await;
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     let own = fixture.task().commit;
     fixture.others_merge("new");
 
@@ -308,6 +330,9 @@ async fn without_a_connection_it_is_tried_again_and_nobody_is_told() {
         fixture.github = FakeGitHub::at(fixture.home.path());
         fixture.github.fail_rule_questions(None);
     }
+    // The first one is the pause after the limit.
+    fixture.round().await;
+    fixture.was_left_alone(&before);
     fixture.round().await;
     fixture.over(1).await;
     assert_eq!(fixture.times(1), 1);
@@ -322,7 +347,7 @@ async fn an_approval_stays_for_what_the_person_saw() {
     fixture.approve(1).await;
     fixture.push(id(1)).await;
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     for (times, file) in [(1, "one"), (2, "two")] {
         fixture.others_merge(file);
         fixture.round().await;
@@ -349,7 +374,8 @@ impl Fixture {
         self.talk().await;
         let task = self.say(line).await;
         assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
-        assert_eq!(task.brought_in, None);
+        assert!(!task.has_base_as_commit());
+        assert_eq!(self.times(1), 0);
     }
 }
 
@@ -375,7 +401,7 @@ async fn an_approval_stays_if_others_add_lines_above_it() {
     fixture.approve(1).await;
     fixture.push(id(1)).await;
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     fixture.commit_on_github(|main| {
         main.write("src/one.rs", format!("{OTHERS}{TEST}"));
     });
@@ -385,6 +411,25 @@ async fn an_approval_stays_if_others_add_lines_above_it() {
     assert_eq!(fixture.times(1), 1);
     assert_ne!(lines(&fixture).await, before);
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+}
+
+/// What was approved can be wrong with the changes of another task. Protects
+/// `docs/task-model.md#when-an-earlier-task-changes`.
+#[tokio::test]
+async fn an_approval_is_asked_for_again_if_an_earlier_task_changed() {
+    let fixture = Fixture::with_first().await;
+    let second = fixture.request_after(&[1], "echo mine > guarded").await;
+    let task = fixture.over(second.get()).await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    let before = fixture.details_of(2).await.signals;
+    fixture.approve(2).await;
+    fixture.change_the_first("echo more > more").await;
+
+    fixture.scheduler.update(project(), second).await.unwrap();
+    let task = fixture.over(2).await;
+    assert!(!task.has_base_as_commit());
+    assert_eq!(fixture.details_of(2).await.signals, before);
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
 }
 
 #[tokio::test]
@@ -401,7 +446,7 @@ async fn it_is_pushed_although_the_first_push_was_left_to_the_person() {
     assert_eq!(fixture.scheduler.tasks_to_push_of(&project()).unwrap(), []);
     fixture.push(id(1)).await;
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     fixture.others_merge("new");
 
     fixture.round().await;
@@ -423,7 +468,7 @@ async fn a_person_can_have_it_done_before_it_is_the_turn_of_the_task() {
         "{refused}"
     );
 
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     fixture.others_merge("new");
     fixture.round().await;
     fixture.over(1).await;
@@ -466,7 +511,7 @@ async fn commits_that_only_this_clone_has_leave_it_to_the_person() {
     fixture.run(MINE).await;
     fixture.push(id(1)).await;
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     fixture.others_merge("new");
     let before = fixture.task();
 
@@ -493,7 +538,7 @@ async fn the_base_branch_need_not_be_main() {
     fixture.push(id(1)).await;
     fixture.github.set_base(1, "develop");
     fixture.pass_on_github(1);
-    fixture.github.require_up_to_date();
+    fixture.require_up_to_date();
     let before = fixture.task();
     fixture.others_merge("only-in-main");
     fixture.round().await;
@@ -513,8 +558,13 @@ async fn the_base_branch_need_not_be_main() {
     assert_eq!(fixture.parents(&merged), format!("{own} {develop}"));
     assert_eq!(task.reason, "every check passed");
     assert_eq!(fixture.github.rule_questions(), ["develop"]);
-    let said = fixture.details().await.up_to_date.unwrap().describe();
-    assert_eq!(said, "nook brought develop in 1 time");
+    let said = fixture
+        .details()
+        .await
+        .up_to_date
+        .unwrap()
+        .describe(SystemTime::now());
+    assert!(said.starts_with("nook brought develop in 1 time"), "{said}");
     fixture.push_by_itself(1).await;
 }
 
@@ -545,3 +595,5 @@ async fn a_daemon_that_is_killed_before_the_branch_moves_does_it_when_it_is_back
     assert_eq!(fixture.times(1), 1);
     fixture.push_by_itself(1).await;
 }
+
+mod corrected;

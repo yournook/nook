@@ -172,7 +172,8 @@ pub(super) fn for_causes(
     // An earlier task can change after this one stopped, whatever it stopped for. If one was only
     // merged, there is often nothing to bring in.
     let update = ActionKind::Update;
-    let has_news = task.is_behind() && is_accepted(update, task, accepted, details);
+    let may_have_news = task.is_behind() || task.may_bring_base_in();
+    let has_news = may_have_news && is_accepted(update, task, accepted, details);
     let update = has_news.then_some(update);
     for &cause in causes {
         let best = best_for(cause, task, details).into_iter().chain(update);
@@ -183,7 +184,7 @@ pub(super) fn for_causes(
             vec![Action {
                 kind,
                 command: command(kind, task),
-                does: does(kind, cause, causes, details),
+                does: does(kind, cause, causes, task, details),
                 goes_on: false,
             }]
         });
@@ -252,6 +253,8 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         CauseKind::EarlierChanged | CauseKind::UpdateFailed | CauseKind::BaseFailed => {
             vec![Update, Resume, Drop]
         }
+        // To merge it all the same is possible only on GitHub.
+        CauseKind::BaseMoves => vec![Update, Drop],
         CauseKind::PullRequestClosed => vec![Fix, OpenPullRequest, Drop],
         CauseKind::PullRequestMerged => vec![OpenPullRequest, Clean, Drop],
         // Another pull request could show again what was merged already.
@@ -318,7 +321,13 @@ fn fix_does(causes: &[CauseKind]) -> &'static str {
     }
 }
 
-fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &TaskDetails) -> String {
+fn does(
+    kind: ActionKind,
+    cause: CauseKind,
+    causes: &[CauseKind],
+    task: &Task,
+    details: &TaskDetails,
+) -> String {
     let words = match (kind, cause) {
         (ActionKind::Attach, _) => "shows the agent, so that you can answer it",
         (ActionKind::Approve, CauseKind::NoteLeft) => "says that you have read it",
@@ -336,7 +345,7 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Retry, _) => return retry_does(cause, details),
         (ActionKind::Recheck, _) => "runs the gates again, without the agent",
         (ActionKind::MoreTime, _) => "runs the gates that ran out of time again, with more of it",
-        (ActionKind::Update, CauseKind::BaseFailed) => {
+        (ActionKind::Update, _) if task.may_bring_base_in() => {
             "brings the base branch in and runs the gates again"
         }
         (ActionKind::Update, _) => "brings the changes in and runs the gates again",

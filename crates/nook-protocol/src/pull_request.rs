@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::task::{Task, TaskState};
 
+pub use at_base::AtBase;
 pub use base::BaseBranch;
 pub use by_nook::{ByNook, Held, Merging, Never, Wait, skips_ci};
 pub use closing::{YOU_DECIDE, you_decide};
@@ -16,8 +17,9 @@ pub use status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable, Review, ReviewVerdict, Rules, SettingsThere, problems, reviews_said,
 };
-pub use up_to_date::{BaseTurn, BroughtIn, UpToDate, base_turn};
+pub use up_to_date::{BaseRow, BaseTurn, UpToDate, base_turn};
 
+pub mod at_base;
 mod base;
 pub mod by_nook;
 pub mod closing;

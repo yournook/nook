@@ -1,5 +1,8 @@
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
+use std::time::SystemTime;
+
+use nook_protocol::pull_request::BaseRow;
 
 use super::Scheduler;
 use super::retry::retry_by_the_user;
@@ -207,10 +210,17 @@ impl Scheduler {
                 let settings = this.settings_of(&name);
                 let if_resumed = this.if_resumed(task, history, &settings);
                 let accepted = this.accepted(store, task, history, &settings);
-                (if_resumed, accepted, task.clone())
+                (if_resumed, accepted, task.clone(), settings)
             })?;
-            let (if_resumed, accepted, task) = known;
-            let up_to_date = task.up_to_date(&store.tasks()?, store.stop()?.is_some());
+            let (if_resumed, accepted, task, settings) = known;
+            let row = BaseRow {
+                project_is_stopped: store.stop()?.is_some(),
+                // Without settings, nobody can say that they turn it off.
+                nook_brings_it_in: { settings.as_ref() }
+                    .map_or(true, |(_, loaded)| loaded.config.take_in_base),
+                now: SystemTime::now(),
+            };
+            let up_to_date = task.up_to_date(&store.tasks()?, row);
             let details = TaskDetails {
                 up_to_date,
                 ..details

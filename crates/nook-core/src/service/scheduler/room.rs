@@ -131,9 +131,32 @@ impl Scheduler {
         if short.hold().is_none() {
             return Ok(());
         }
+        self.ensure_free(project, config, store, id, &short)
+    }
+
+    /// Like [`ensure_room`](Self::ensure_room), and also if there is room, but no free slot.
+    pub(super) fn ensure_slot(
+        &self,
+        project: &Project,
+        config: &Config,
+        store: &EventStore,
+        id: TaskId,
+    ) -> Result<(), Error> {
+        let short = self.measure(project, config);
+        self.ensure_free(project, config, store, id, &short)
+    }
+
+    fn ensure_free(
+        &self,
+        project: &Project,
+        config: &Config,
+        store: &EventStore,
+        id: TaskId,
+        short: &Short,
+    ) -> Result<(), Error> {
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-        let free = store.ensure_free(&running.limits(config, &short), id);
+        let free = store.ensure_free(&running.limits(config, short), id);
         free.inspect_err(|error| self.note_refused(&project.name, error))
     }
 

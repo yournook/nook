@@ -12,9 +12,7 @@ use clap::Args;
 use nook_core::records::config::OnFail;
 use nook_core::records::issue::known::IssueSync;
 use nook_core::records::next_start::{NextStart, StartReason};
-use nook_core::records::pull_request::{
-    Problem, PullRequestState, PullRequestStatus, Readiness, UpToDate,
-};
+use nook_core::records::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
 use nook_core::records::queue::Next;
 use nook_core::records::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
@@ -653,7 +651,10 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
-        ("base branch", up_to_date.as_ref().map(UpToDate::describe)),
+        (
+            "base branch",
+            up_to_date.as_ref().map(|it| it.describe(now)),
+        ),
         (not_pushed, push_failed.as_ref().map(PushFailed::told)),
         ("runs", runs),
         ("retries", retries(task, here).map(named)),

@@ -6,6 +6,7 @@ use nook_test_support::{TempHome, TestRepo};
 use tokio::task::spawn_blocking;
 
 use super::{Origin, Remote};
+use crate::Error;
 use crate::system::environment::Environment;
 
 struct Fixture {
@@ -161,4 +162,24 @@ fn a_login_in_the_address_is_not_kept() {
     let kept = serde_json::to_string(&origin).unwrap();
     assert!(!kept.contains("secret"), "{kept}");
     assert_eq!(origin.on_github().as_deref(), Some("yournook/app"));
+}
+
+/// Nobody has to do anything about a lost connection. A repository that is gone is not one.
+#[tokio::test]
+async fn only_a_lost_connection_is_no_answer() {
+    spawn_blocking(|| {
+        let fixture = Fixture::new();
+        fixture.set("remote.origin.url", "git@github.com:me/app.git");
+        let lost = "ssh: connect to host github.com port 22: Network is unreachable";
+        for (says, is_lost) in [(lost, true), ("ERROR: Repository not found.", false)] {
+            let command = format!("echo '{says}' >&2; exit 1; :");
+            fixture.set("core.sshCommand", &command);
+            let error = fixture.read().tips(["refs/heads/main"].into_iter());
+            let error = error.unwrap_err();
+            assert_eq!(matches!(error, Error::NoAnswer { .. }), is_lost, "{error}");
+            assert!(error.to_string().contains(says), "{error}");
+        }
+    })
+    .await
+    .unwrap();
 }

@@ -130,6 +130,7 @@
     },
     "merged": "m3r6e",
     "base": "main",
-    "for_pull_request": true
+    "for_pull_request": true,
+    "by_person": true
   }
 }

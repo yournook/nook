@@ -370,18 +370,19 @@ fn a_new_pull_request_and_an_answer_of_github_take_the_place_of_what_was_known()
 
     let mut pull_request = sample_pull_request();
     pull_request.number += 1;
+    let recorded = Event::PullRequestRecorded(pull_request.clone());
+    let now = after(&before, recorded);
+    assert_ne!(now.at_base, before.at_base, "the time of the push counts");
     let expected = Task {
-        pull_request: Some(pull_request.clone()),
+        pull_request: Some(pull_request),
         pull_request_status: None,
         push_failed: None,
         // What GitHub said about the merge of another one does not count.
         merging: before.merging.clone(),
+        at_base: now.at_base.clone(),
         ..answered
     };
-    assert_eq!(
-        after(&before, Event::PullRequestRecorded(pull_request)),
-        expected
-    );
+    assert_eq!(now, expected);
 }
 
 fn commits() -> impl Strategy<Value = String> {

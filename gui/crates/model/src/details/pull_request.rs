@@ -1,5 +1,7 @@
 //! What GitHub says about a pull request. Much of it is from anyone who can write there.
 
+use std::time::SystemTime;
+
 use nook_protocol::event::PullRequest;
 use nook_protocol::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -34,7 +36,7 @@ pub(super) fn text(details: &TaskDetails, open: &PullRequest, commits: usize) ->
             lines.push(sentence(others));
         }
         if let Some(up_to_date) = &details.up_to_date {
-            lines.push(sentence(&one_line(&up_to_date.describe())));
+            lines.push(sentence(&one_line(&up_to_date.describe(SystemTime::now()))));
         }
         lines.extend(checks(status));
         for comment in &status.comments {

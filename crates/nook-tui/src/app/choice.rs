@@ -47,6 +47,7 @@ impl App {
             details.tell(Told {
                 names_accounts: Kind::all().any(|kind| on.accounts.has_several(kind)),
                 machine: on.machine.clone(),
+                up_to_date: details.up_to_date(self.clock),
             });
             let now = Now {
                 at: self.clock,

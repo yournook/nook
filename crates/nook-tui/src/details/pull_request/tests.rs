@@ -1,5 +1,7 @@
+use std::time::Duration;
+
 use nook_protocol::pull_request::{
-    PullRequestCheckOutcome, PullRequestState, ReviewVerdict, UpToDate,
+    BaseTurn, PullRequestCheckOutcome, PullRequestState, ReviewVerdict, UpToDate,
 };
 use nook_protocol::task::{Task, TaskId, TaskState};
 
@@ -501,4 +503,26 @@ fn the_text_of_a_pull_request_says_how_often_its_base_branch_was_brought_in() {
     let shown = screen(&mut app);
     let text = "Base branch       nook brought develop in 2 times";
     assert!(shown.contains(text), "{shown}");
+}
+
+/// `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`
+#[test]
+fn the_age_of_a_turn_grows_while_its_text_is_open() {
+    let overview = with_status(1, github(), 60);
+    let mut results = results(&overview);
+    let mut app = of_pull_request(overview);
+    let since = app.clock - Duration::from_mins(5);
+    results.details.up_to_date = Some(UpToDate {
+        base: "develop".into(),
+        times: 0,
+        turn: Some(BaseTurn::Now { since }),
+    });
+    give_results(&mut app, results);
+    let says = |age: &str| format!("The turn of this task began {age} ago");
+    let shown = screen(&mut app);
+    assert!(shown.contains(&says("5m")), "{shown}");
+    app.clock += Duration::from_mins(2);
+    app.settle_details();
+    let shown = screen(&mut app);
+    assert!(shown.contains(&says("7m")), "{shown}");
 }

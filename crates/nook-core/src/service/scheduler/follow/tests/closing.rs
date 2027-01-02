@@ -318,7 +318,7 @@ async fn nothing_happens_to_a_closed_task_and_one_that_was_opened_again_is_follo
     fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
     fixture.round().await;
     let pace = &fixture.memory.as_ref().unwrap().pace;
-    assert_eq!((pace.failures, pace.pause), (1, 1));
+    assert_eq!((pace.pause.failures, pace.pause.rounds_left), (1, 1));
     fixture.github.fail(None);
     fixture.round().await;
 
@@ -361,7 +361,7 @@ async fn what_is_wrong_with_a_closed_pull_request_never_affects_an_open_one() {
     assert_eq!(open.pull_request_unreachable, None);
     assert!(fixture.task().pull_request_unreachable.is_some());
     let pace = &fixture.memory.as_ref().unwrap().pace;
-    assert_eq!((pace.failures, pace.pause), (0, 0));
+    assert_eq!((pace.pause.failures, pace.pause.rounds_left), (0, 0));
 
     fixture.github.break_pull_request(Some(2));
     fixture.github.reopen(1);

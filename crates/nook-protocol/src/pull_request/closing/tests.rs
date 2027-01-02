@@ -93,6 +93,7 @@ fn an_update_that_a_person_asked_for_decides_and_the_base_branch_does_not() {
             merged: "m3r6e".to_owned(),
             base,
             for_pull_request: false,
+            by_person: false,
         };
         after(&passed, Event::UpdatePrepared(Box::new(update)))
     };

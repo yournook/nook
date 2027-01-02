@@ -65,6 +65,7 @@ pub(crate) fn update(
             built_on,
             base,
             for_pull_request: false,
+            by_person: false,
         }));
     }
     let message = match &base {
@@ -92,6 +93,7 @@ pub(crate) fn update(
         built_on,
         base,
         for_pull_request: false,
+        by_person: false,
     }))
 }
 

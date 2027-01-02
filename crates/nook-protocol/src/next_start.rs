@@ -83,8 +83,9 @@ impl Task {
     /// Like [`next_start`](Self::next_start), but also if the start was due and failed. Nook keeps
     /// trying, because the reason can go away, such as a mistake in a `nook.toml`.
     ///
-    /// There is none once the pull request was closed, until a person decides, and none while the
-    /// branch has commits from after the run, because a person works on the task.
+    /// There is none once the pull request was closed, until a person decides, and none after a run
+    /// that only brought the base branch in. There is also none while the branch has commits from
+    /// after the run, because a person works on the task.
     #[must_use]
     pub fn planned_start(&self) -> Option<NextStart> {
         self.start_without_commits()
@@ -95,8 +96,14 @@ impl Task {
     /// with this `failure`, and no gate had failed.
     #[must_use]
     pub fn would_be_retried(&self, failure: Failure) -> bool {
-        let needs_person = self.closed_undecided || self.is_put_off_by_commits();
+        let needs_person = self.leaves_start_to_person() || self.is_put_off_by_commits();
         !needs_person && self.retries.would_follow(failure)
+    }
+
+    /// What fails after Nook alone brought the base branch in can be a fault of that branch, which no
+    /// agent has to work around.
+    fn leaves_start_to_person(&self) -> bool {
+        self.closed_undecided || self.has_base_as_commit()
     }
 
     fn is_put_off_by_commits(&self) -> bool {
@@ -105,7 +112,7 @@ impl Task {
 
     /// Like [`planned_start`](Self::planned_start), but also while new commits put the start off.
     pub(crate) fn start_without_commits(&self) -> Option<NextStart> {
-        if self.closed_undecided {
+        if self.leaves_start_to_person() {
             return None;
         }
         // A task stops because of a limit or because of something that its agent could fix, so there

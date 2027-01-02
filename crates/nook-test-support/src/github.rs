@@ -673,6 +673,23 @@ impl FakeGitHub {
         self.lines("rule-questions")
     }
 
+    /// What GitHub names as the last commit of each branch then, whatever Git says. With `once`, only
+    /// for the next question.
+    pub fn name_tip(&self, commit: &str, once: bool) {
+        self.set(if once { "tip-once" } else { "tip" }, Some(commit));
+    }
+
+    /// Only the question for the last commit of a branch fails then, with `why`.
+    pub fn fail_tip_questions(&self, why: Option<&str>) {
+        self.set("fails-tips", why);
+    }
+
+    /// The branches whose last commit GitHub was asked for.
+    #[must_use]
+    pub fn tip_questions(&self) -> Vec<String> {
+        self.lines("tip-questions")
+    }
+
     /// Nothing is merged into `main` past the queue then.
     pub fn have_merge_queue(&self) {
         self.set("merge-queue", Some(""));

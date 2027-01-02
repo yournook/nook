@@ -12,9 +12,9 @@ use crate::records::store::EventStore;
 use crate::repository::project::ProjectName;
 use crate::run::usage::Meter;
 use crate::service::peer::Peer;
-use crate::service::protocol::{ErrorCode, Reply, Request, Response, hello};
+use crate::service::protocol::{ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, hello};
 use crate::service::scheduler::Scheduler;
-use crate::system::error::describe;
+use crate::system::error::describe_now;
 
 #[derive(Debug)]
 pub struct Engine {
@@ -62,11 +62,6 @@ impl Engine {
         ))
     }
 
-    /// All that a stop of the daemon would interrupt.
-    pub(crate) async fn active(&self) -> u32 {
-        self.scheduler.active().await.0
-    }
-
     pub(crate) fn meter(&self) -> &Arc<Meter> {
         &self.meter
     }
@@ -75,7 +70,13 @@ impl Engine {
     pub async fn handle(&self, request: Request, peer: Peer) -> Reply {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
-            let is_person = peer.ensure_may_ask(&request, supervisor).await?;
+            let is_person = match request {
+                // It ends this daemon if nothing is active, see `Response::stops_the_daemon`.
+                Request::Hello { protocol } if protocol != PROTOCOL_VERSION => {
+                    peer.is_person(supervisor).await
+                }
+                _ => peer.ensure_may_ask(&request, supervisor).await?,
+            };
             let project = request.project().cloned();
             Ok(match (self.answer(request, is_person).await?, project) {
                 (Reply::One(response), Some(project)) => {
@@ -85,7 +86,10 @@ impl Engine {
             })
         };
         answered.await.unwrap_or_else(|error: Error| {
-            Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error)))
+            Reply::One(Response::error(
+                ErrorCode::RequestFailed,
+                describe_now(&error),
+            ))
         })
     }
 
@@ -106,7 +110,7 @@ impl Engine {
             self.scheduler.for_a_lead()
         };
         let response = match request {
-            Request::Hello { protocol } => hello(self, protocol).await,
+            Request::Hello { protocol } => hello(s, protocol).await,
             Request::Ping => Response::Pong,
             // These take over the connection.
             first @ (Request::Subscribe { .. } | Request::Unsubscribe { .. }) => {

@@ -119,6 +119,40 @@ async fn the_size_is_that_of_who_came_or_typed_last_and_goes_back_when_they_leav
     assert_eq!(cols(), 80);
 }
 
+/// The daemon keeps every cell of a shell, and everybody can send a size.
+#[tokio::test]
+async fn a_size_that_no_screen_has_is_cut() {
+    let size = |rows, cols| TerminalSize {
+        rows: NonZeroU16::new(rows).unwrap(),
+        cols: NonZeroU16::new(cols).unwrap(),
+    };
+    let (host, terminal) = channel();
+    let now = || *host.size.borrow();
+    let client = terminal.attach(size(u16::MAX, 80));
+    assert_eq!(now(), size(1000, 80));
+    client.keyboard.resize(size(24, u16::MAX));
+    assert_eq!(now(), size(24, 2000));
+    client.keyboard.resize(size(1000, 2000));
+    assert_eq!(now(), size(1000, 2000));
+}
+
+/// Otherwise what a link names would keep everything that a shell prints.
+#[test]
+fn a_recording_is_a_new_file_also_if_its_name_is_in_use() {
+    let dir = TempHome::new();
+    let (path, elsewhere) = (dir.path().join("recording"), dir.path().join("elsewhere"));
+    std::fs::write(&elsewhere, "mine").unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &path).unwrap();
+    let (host, _terminal) = channel();
+
+    let mut recording = Recording::create(&path, u64::MAX).unwrap();
+    recording.append(&output(1), &host.recorded).unwrap();
+
+    assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "mine");
+    assert!(std::fs::symlink_metadata(&path).is_err());
+    Recording::create(&dir.path().join("missing/recording"), 1).unwrap_err();
+}
+
 #[test]
 fn a_recording_over_the_limit_is_an_error() {
     let dir = TempHome::new();

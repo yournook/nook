@@ -203,6 +203,13 @@ impl Scheduler {
         id: TaskId,
         commit: String,
     ) -> Result<(), Error> {
+        // A person who works there would see their files change. Once they have left, this is tried
+        // again.
+        if let Err(error) = self.0.terminals.ensure_unused(project, id) {
+            let error = describe(&error);
+            tracing::info!(task = %id, error, "the task is brought up to date later");
+            return Ok(());
+        }
         match self.bring_up_to_date(project, id, AFTER_MERGE, |_, _, again| Ok(again)) {
             Err(Error::HeldBack { hold }) => {
                 self.note_refused_update(project, hold);

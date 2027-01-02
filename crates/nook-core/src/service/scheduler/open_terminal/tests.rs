@@ -13,8 +13,12 @@ use crate::service::engine::Engine;
 use crate::service::peer::Peer;
 use crate::service::protocol::{Reply, Request, Response};
 use crate::service::scheduler::fixture::{App, DEADLINE, DO_NOTHING, HOLD, until};
+use crate::system::error::describe_now;
 use crate::system::launch::Output;
 use crate::system::supervisor::{GRACE, Role, Supervisor};
+
+mod in_use;
+mod lead;
 
 const SIZE: TerminalSize = TerminalSize::DEFAULT;
 
@@ -26,12 +30,16 @@ struct Terminals {
 
 impl Terminals {
     async fn new(nook_toml: &str) -> Self {
+        Self::with_shell(nook_toml, "/bin/sh").await
+    }
+
+    async fn with_shell(nook_toml: &str, shell: &str) -> Self {
         let mut app = App::new(nook_toml);
         let home = app.home.path().display().to_string();
         let environment = [
             ("PATH", system_path().to_owned()),
             ("HOME", home),
-            ("SHELL", "/bin/sh".to_owned()),
+            ("SHELL", shell.to_owned()),
             ("OF_THE_PERSON", "yes".to_owned()),
             ("NOOK_TASK_ID", "99".to_owned()),
         ];
@@ -78,7 +86,7 @@ impl Terminals {
     /// Starts a program in the background that runs until it is stopped.
     async fn runs_a_program(&self, of: &TerminalOf) -> Attachment {
         let script = self.app.home.path().join("program");
-        fs::write(&script, format!("exec {}\n", run_until_stopped())).unwrap();
+        fs::write(&script, script_of_a_program()).unwrap();
         let line = format!("sh '{}' &", script.display());
         let client = self.types(of, &line).await;
         let shell = self.shell(of);
@@ -108,14 +116,21 @@ impl Terminals {
     async fn clean(&self) -> Result<(), String> {
         let (scheduler, project) = (&self.app.scheduler, self.app.project.clone());
         let cleaned = scheduler.clean(project, self.task).await;
-        cleaned.map(drop).map_err(|error| describe(&error))
+        cleaned.map(drop).map_err(|error| describe_now(&error))
     }
 
     async fn drop_task(&self) -> Result<(), String> {
         let (scheduler, project) = (&self.app.scheduler, self.app.project.clone());
         let dropped = scheduler.drop_task(project, self.task, None).await;
-        dropped.map(drop).map_err(|error| describe(&error))
+        dropped.map(drop).map_err(|error| describe_now(&error))
     }
+}
+
+fn script_of_a_program() -> String {
+    format!(
+        "echo $$ > \"$HOME/program-id\"\nexec {}\n",
+        run_until_stopped()
+    )
 }
 
 /// Also the files in the directories below it.

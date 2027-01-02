@@ -65,6 +65,7 @@ use nook_protocol::event::{
     CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
 };
 use nook_protocol::limit::GateLimit;
+use nook_protocol::task::event::StartedBy;
 
 /// How often to look whether something else still works in the repository.
 const POLL: Duration = Duration::from_millis(50);
@@ -832,9 +833,10 @@ impl TaskRun<'_> {
         })
     }
 
+    /// A lead can have started or ended the conversation, so each open terminal counts as in use.
     async fn hold_unused_terminal(&self, task: &Task) -> Result<Unused, Error> {
         let (terminals, project, id) = (Arc::clone(self.terminals), self.project.clone(), task.id);
-        spawn_blocking(move || terminals.hold_unused(&project, id))
+        spawn_blocking(move || terminals.hold_unused(&project, id, StartedBy::Lead))
             .await
             .expect("looking into a terminal does not panic")
     }

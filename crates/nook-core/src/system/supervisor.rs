@@ -502,7 +502,7 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
         parents
     };
     #[cfg(not(target_os = "linux"))]
-    let parents = list(["pid=", "ppid="])?;
+    let parents = list(&["-A", "-o", "pid=,ppid="])?;
     #[cfg(not(target_os = "linux"))]
     let parents = { parents.lines() }
         .filter_map(|line| {
@@ -526,7 +526,7 @@ pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
         names
     };
     #[cfg(not(target_os = "linux"))]
-    let names = list(["pid=", "ucomm="])?;
+    let names = list(&["-A", "-o", "pid=,ucomm="])?;
     #[cfg(not(target_os = "linux"))]
     let names = { names.lines() }
         .filter_map(|line| {
@@ -537,11 +537,22 @@ pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
     Ok(names)
 }
 
-/// Two columns of each process.
+/// It differs from an earlier one if the process has run in between. `None` if that has ended, or if
+/// the system does not say it.
+pub(crate) fn run_time(id: i32) -> io::Result<Option<String>> {
+    #[cfg(target_os = "linux")]
+    let time = unless_ended(std::fs::read(format!("/proc/{id}/schedstat")))?;
+    #[cfg(target_os = "linux")]
+    let time = time.map(|time| String::from_utf8_lossy(&time).into_owned());
+    #[cfg(not(target_os = "linux"))]
+    let time = list(&["-o", "time=", "-p", &id.to_string()]).map(Some)?;
+    Ok(time)
+}
+
 #[cfg(not(target_os = "linux"))]
-fn list(columns: [&str; 2]) -> io::Result<String> {
+fn list(arguments: &[&str]) -> io::Result<String> {
     let mut ps = std::process::Command::new("/bin/ps");
-    let output = spawn::output(ps.args(["-A", "-o", &columns.join(",")]))?;
+    let output = spawn::output(ps.args(arguments))?;
     if !output.status.success() {
         return Err(io::Error::other(format!("ps failed: {}", output.status)));
     }

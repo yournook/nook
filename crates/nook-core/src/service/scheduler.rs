@@ -140,7 +140,8 @@ struct Inner {
     deleting: Mutex<()>,
     /// What it says of the queued tasks changes only while `running` is locked.
     held: watch::Sender<Held>,
-    restart: Notify,
+    /// Who wants one.
+    restart: watch::Sender<Option<StartedBy>>,
     /// Locked while the issues of a project are read, so that a client and the loop that follows
     /// GitHub do not make two tasks of one issue.
     issues: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
@@ -273,7 +274,7 @@ impl Scheduler {
             closed: Notify::new(),
             deleting: Mutex::new(()),
             held: watch::Sender::default(),
-            restart: Notify::new(),
+            restart: watch::Sender::default(),
             issues: Mutex::default(),
             questions: Mutex::default(),
             asking: Mutex::default(),

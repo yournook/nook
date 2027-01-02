@@ -123,18 +123,43 @@ pub struct OpenTerminals {
 pub struct TerminalState {
     /// How many clients show it.
     pub clients: usize,
-    /// The names of the programs that run in it beside the shell, in front or in the background.
+    /// The names of the programs that run in it, in front or in the background. That of the shell is
+    /// there only if it works itself, for example in a loop.
     pub programs: Vec<String>,
+}
+
+/// Why nook does not end a terminal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InUse {
+    /// For who asks. It can have the name of a program of the person.
+    pub now: String,
+    /// For an event or a log.
+    pub kept: &'static str,
+}
+
+impl InUse {
+    /// An open terminal is always in use for a lead.
+    #[must_use]
+    pub fn for_a_lead() -> Self {
+        let kept = say!("its terminal is open, and a lead never ends one");
+        let now = kept.to_owned();
+        Self { now, kept }
+    }
 }
 
 impl TerminalState {
     /// Why nook does not end it by itself. `None` if nobody uses it: then only the shell is there,
-    /// at its prompt.
+    /// and waits for a command.
     #[must_use]
-    pub fn in_use(&self) -> Option<String> {
-        let running = self.running();
-        running.or_else(|| {
-            (self.clients > 0).then(|| say!("its terminal is open on a screen").to_owned())
+    pub fn in_use(&self) -> Option<InUse> {
+        if let Some(now) = self.running() {
+            let kept = say!("a program runs in its terminal");
+            return Some(InUse { now, kept });
+        }
+        (self.clients > 0).then(|| {
+            let kept = say!("its terminal is open on a screen");
+            let now = kept.to_owned();
+            InUse { now, kept }
         })
     }
 

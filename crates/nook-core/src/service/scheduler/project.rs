@@ -7,6 +7,7 @@ use crate::Error;
 use crate::repository::project::group::{GroupName, MayGo, ProjectGroup};
 use crate::repository::project::{self, ProjectName, Registry};
 use crate::run::lead::Seat;
+use crate::run::shell::{Unused, end_all};
 use crate::system::error::describe;
 
 impl Scheduler {
@@ -21,14 +22,14 @@ impl Scheduler {
             let _alone = seat.alone().await;
             let (name, of_seat) = (project.clone(), Arc::clone(&seat));
             let gone = this.blocking(move |this| {
-                this.ensure_all_unused(&name)?;
+                let terminals = this.hold_terminals(&name)?;
                 let mut held = Vec::new();
                 let may_go = &mut |group: &ProjectGroup| this.hold_lead(group, &mut held);
                 let group = this.remove_project_now(&name, &of_seat, may_go)?;
-                Ok::<_, Error>((group, held))
+                Ok::<_, Error>((group, held, terminals))
             });
-            let (group, held) = gone.await?;
-            this.end_terminals_of(&project).await;
+            let (group, held, terminals) = gone.await?;
+            end_all(terminals.iter().filter_map(|unused| unused.shell.as_ref())).await;
             this.end_held(held).await;
             // A lead that cannot be stopped keeps nothing of the project.
             if let Err(error) = this.end_lead(&of, &seat).await {
@@ -38,6 +39,14 @@ impl Scheduler {
             Ok(group)
         })
         .await
+    }
+
+    /// Nobody can open one in the project anymore then, also not for a task that had none.
+    pub(super) fn hold_terminals(&self, project: &ProjectName) -> Result<Vec<Unused>, Error> {
+        Registry::load(&self.0.nook)?.find_by_name(project)?;
+        let tasks = self.open_store(project)?.tasks()?;
+        let tasks = tasks.iter().map(|task| task.id);
+        self.0.terminals.hold_project(project, tasks, self.1)
     }
 
     fn remove_project_now(

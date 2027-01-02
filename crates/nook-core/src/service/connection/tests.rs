@@ -1,3 +1,6 @@
+use std::future::pending;
+use std::io::BufRead as _;
+use std::os::fd::AsFd as _;
 use std::sync::Arc;
 use std::time::Duration;
 use std::{fs, io};
@@ -5,18 +8,21 @@ use std::{fs, io};
 use nook_test_support::{TempHome, TestRepo};
 use tokio::io::{
     AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, ReadHalf,
-    WriteHalf, duplex, split,
+    WriteHalf, copy, duplex, sink, split,
 };
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, spawn_blocking};
 use tokio::time::{sleep, timeout};
 
-use super::{Closed, Line, read_line, serve};
+use super::{Closed, Line, converse, read_line, serve};
 use crate::records::store::EventStore;
 use crate::records::store::fixture::created;
 use crate::repository::project::ProjectName;
+use crate::run::terminal::{TerminalSize, channel};
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
-use crate::service::protocol::{ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response};
+use crate::service::protocol::{
+    ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response, SessionInput,
+};
 use crate::service::scheduler::Scheduler;
 use crate::service::task_text::TaskText;
 use crate::system::paths::NookDir;
@@ -93,6 +99,65 @@ async fn a_line_of_exactly_the_limit_that_has_no_end_is_dropped_like_a_shorter_o
 
     let read: Vec<Line> = lines.iter().map(|line| line.0).collect();
     assert_eq!(read, [Line::Eof]);
+}
+
+/// Otherwise one that pastes more than a busy program reads, and then goes, would count as somebody
+/// who looks at the terminal.
+#[tokio::test]
+async fn a_client_that_leaves_is_gone_also_if_nobody_reads_what_it_typed_and_that_still_arrives() {
+    let dir = TempHome::new();
+    let (mut host, terminal) = channel();
+    let (program, mut screen) = host.open_for_shell(&dir.path().join("recording")).unwrap();
+    let line = SessionInput::Input {
+        bytes: [vec![b'x'; 1000], vec![b'\n']].concat(),
+    };
+    let typed = [serde_json::to_vec(&line).unwrap(), vec![b'\n']].concat();
+    let (client, ours) = duplex(64 * 1024);
+    let (read, writer) = split(ours);
+    let attachment = terminal.attach(TerminalSize::DEFAULT);
+    let serving = async {
+        let (mut reader, mut writer) = (BufReader::new(read), writer);
+        converse(&mut reader, &mut writer, attachment, pending()).await
+    };
+    let pasting = async {
+        let (read, mut write) = split(client);
+        tokio::spawn(async move { copy(&mut { read }, &mut sink()).await });
+        for _ in 0..100 {
+            write.write_all(&typed).await.unwrap();
+        }
+        write.shutdown().await.unwrap();
+    };
+    let pasted = async { tokio::join!(serving, pasting).0 };
+    let served = async {
+        tokio::select! {
+            served = pasted => served,
+            never = screen.forever() => match never {},
+        }
+    };
+    let served = timeout(Duration::from_secs(60), served).await;
+    assert_eq!(served.expect("it is noticed").unwrap(), Closed::ByClient);
+    assert_eq!(terminal.clients(), 0);
+    assert!(terminal.is_typed());
+
+    let program = fs::File::from(program.as_fd().try_clone_to_owned().unwrap());
+    let reads = spawn_blocking(move || {
+        let (mut lines, mut line) = (0, String::new());
+        let mut program = std::io::BufReader::new(program);
+        while lines < 100 {
+            line.clear();
+            lines += program.read_line(&mut line).unwrap().min(1);
+        }
+    });
+    let arrives = async {
+        tokio::select! {
+            read = reads => read.unwrap(),
+            never = screen.forever() => match never {},
+        }
+    };
+    timeout(Duration::from_secs(60), arrives)
+        .await
+        .expect("all of it arrives");
+    assert!(!terminal.is_typed());
 }
 
 async fn exchange(input: Vec<u8>) -> Vec<Response> {

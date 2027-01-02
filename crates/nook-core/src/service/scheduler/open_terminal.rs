@@ -1,10 +1,12 @@
 //! The terminals of the person, see [`crate::run::shell`].
 
+use std::convert::Infallible;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use nook_protocol::open_terminal::{self, BusyTerminal, OpenTerminals, Opened, TerminalOf};
+use nook_protocol::task::event::StartedBy;
 use tokio::sync::{oneshot, watch};
 
 use super::Scheduler;
@@ -13,6 +15,7 @@ use crate::records::config::load_project;
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::run::seats::{Alone, Seat};
+use crate::run::shell::programs::Line;
 use crate::run::shell::{self, HANG_UP_TIME, Shell};
 use crate::run::terminal::{self, Attachment, Host, Screen, TerminalSize};
 use crate::run::worktree::main_worktree;
@@ -23,6 +26,7 @@ use crate::system::supervisor::hang_up::hang_up;
 
 struct Running<'h> {
     process: Spawned,
+    line: Line,
     screen: Screen<'h>,
 }
 
@@ -124,52 +128,16 @@ impl Scheduler {
         open
     }
 
-    /// Those in which a program runs, for a daemon that wants to end. Call this where it may block.
-    pub(super) fn busy_terminals(&self) -> Vec<BusyTerminal> {
+    /// Those that a daemon which `by` wants to end has to wait for. Call this where it may block.
+    pub(super) fn busy_terminals(&self, by: StartedBy) -> Vec<BusyTerminal> {
         let all = self.0.terminals.programs().into_iter();
         let busy = all.filter_map(|(of, shell)| {
-            let program = match shell.state() {
-                Ok(state) => state.programs.into_iter().next()?,
-                Err(error) => {
-                    tracing::warn!(error = describe(&error), "taking a terminal for a busy one");
-                    "something".to_owned()
-                }
-            };
+            let program = shell.busy(by)?;
             Some(BusyTerminal { of, program })
         });
         let mut busy: Vec<_> = busy.collect();
         busy.sort_by(|a, b| (&a.of.project, a.of.task).cmp(&(&b.of.project, b.of.task)));
         busy
-    }
-
-    /// Fails if somebody uses one of them. Call this where it may block.
-    pub(super) fn ensure_all_unused(&self, project: &ProjectName) -> Result<(), Error> {
-        for (of, shell) in self.0.terminals.programs() {
-            if of.project == *project
-                && let Some(why) = shell.state()?.in_use()
-            {
-                let close = shell::close_command(of.task);
-                return Err(Error::other(match of.task {
-                    Some(task) => format!(
-                        "the project was not removed, because task {task} is not free: {why}; \
-                         `{close}` ends that"
-                    ),
-                    None => format!(
-                        "the project was not removed, because its clone is not free: {why}; \
-                         `{close}` ends that"
-                    ),
-                }));
-            }
-        }
-        Ok(())
-    }
-
-    pub(super) async fn end_terminals_of(&self, project: &ProjectName) {
-        for (of, shell) in self.0.terminals.programs() {
-            if of.project == *project {
-                shell.end().await;
-            }
-        }
     }
 
     /// Returns the directory and whether an agent works in it.
@@ -218,19 +186,38 @@ impl Scheduler {
                 return;
             }
         };
-        shell.has_started(running.process.pgid);
+        let Running {
+            process,
+            line,
+            screen,
+        } = running;
+        shell.has_started(process.pgid, line);
         seat.set_program(Some(Arc::clone(&shell)));
         self.0.terminals_changed.send_replace(());
         drop(alone);
         let _ = tell.send(Ok(()));
-        self.run_shell_to_its_end(&of, &shell, running).await;
+        tokio::select! {
+            () = self.run_shell_to_its_end(&of, &shell, process, screen) => {}
+            never = self.wake_when_left(&of, &shell) => match never {},
+        }
         seat.set_program(None);
         shell.set_over();
         self.0.terminals_changed.send_replace(());
+        self.wake_what_waits_for(&of);
+    }
+
+    async fn wake_when_left(&self, of: &TerminalOf, shell: &Arc<Shell>) -> Infallible {
+        loop {
+            shell.until_left().await;
+            self.wake_what_waits_for(of);
+        }
+    }
+
+    fn wake_what_waits_for(&self, of: &TerminalOf) {
         if let Some(id) = of.task {
-            // What waited for it can go on.
             self.close_soon(&of.project, id);
             self.0.to_start.notify_one();
+            self.0.to_push.notify_one();
         }
     }
 
@@ -249,17 +236,24 @@ impl Scheduler {
         let created = self.blocking(move |_| private::create_dir(&project)).await;
         created.map_err(|error| Error::failed("could not make a directory for it", error))?;
         let (pts, screen) = host.open_for_shell(&recording)?;
+        let line = { screen.line() }.map_err(|error| Error::failed("could not use it", error))?;
         let command = shell::command(&self.0.environment, &dir);
         let process = self.0.supervisor.spawn(command, Some(pts))?;
-        Ok(Running { process, screen })
+        Ok(Running {
+            process,
+            line,
+            screen,
+        })
     }
 
     /// Nothing that the shell has started runs after this, unless it left its session.
-    async fn run_shell_to_its_end(&self, of: &TerminalOf, shell: &Shell, running: Running<'_>) {
-        let Running {
-            process,
-            mut screen,
-        } = running;
+    async fn run_shell_to_its_end(
+        &self,
+        of: &TerminalOf,
+        shell: &Shell,
+        process: Spawned,
+        mut screen: Screen<'_>,
+    ) {
         let supervisor = &self.0.supervisor;
         let pgid = process.pgid;
         tokio::select! {

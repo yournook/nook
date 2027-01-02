@@ -83,7 +83,7 @@ impl Scheduler {
         loaded: &LoadedConfig,
         close: impl FnOnce(Teardown<'_>) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let unused = self.0.terminals.hold_unused(project, id)?;
+        let unused = self.0.terminals.hold_unused(project, id, self.1)?;
         let _pause = QueuePause::new(self, project);
         let closed = close(Teardown {
             nook: &self.0.nook,

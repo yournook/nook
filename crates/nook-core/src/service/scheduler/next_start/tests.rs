@@ -39,6 +39,7 @@ use crate::service::scheduler::fixture::{
 };
 use crate::service::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::service::scheduler::{FOLLOW_INTERVAL, NewTask, Scheduler, Work};
+use crate::system::error::{describe, describe_now};
 use crate::system::lock::ProjectLock;
 use crate::system::supervisor::Supervisor;
 
@@ -379,8 +380,22 @@ async fn a_planned_start_waits_until_nobody_uses_the_terminal_of_the_task() {
     assert_eq!(waits.state, TaskState::Error);
     let why = waits.start_failed.unwrap().to_string();
     assert!(why.contains("its terminal is open on a screen"), "{why}");
-    drop(client);
+    client.unwrap().keyboard.send(b"cat\n".to_vec()).await;
     let terminals = &app.scheduler.0.terminals;
+    let refused = || {
+        terminals
+            .ensure_unused(&app.project, failed.id)
+            .unwrap_err()
+    };
+    let says = || describe_now(&refused()).contains("cat runs in its terminal");
+    until("it runs", says).await;
+    let waits = app.start_as(failed.id, planned).await;
+    let why = waits.start_failed.unwrap().to_string();
+    assert!(why.contains("a program runs in its terminal"), "{why}");
+    assert!(!describe(&refused()).contains("cat "), "for the log");
+
+    let client = app.scheduler.attach_terminal(of.clone(), size).await;
+    client.unwrap().keyboard.send(b"\x04".to_vec()).await;
     let is_free = || terminals.ensure_unused(&app.project, failed.id).is_ok();
     until("nobody uses it", is_free).await;
     app.start_as(failed.id, planned).await;

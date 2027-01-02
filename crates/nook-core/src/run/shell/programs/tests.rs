@@ -1,49 +1,311 @@
-use std::process::{Child, Stdio};
+use std::fs;
+use std::path::PathBuf;
 
-use nook_test_support::wait_until;
+use nook_test_support::{TempHome, run_until_stopped, system_path};
+use rustix::process::{Signal, kill_process};
+use tokio::sync::oneshot;
+use tokio::task::JoinSet;
+use tokio::time::timeout;
 
 use super::*;
-use crate::system::supervisor::names;
+use crate::run::shell::{Shell, command};
+use crate::run::terminal::{Attachment, TerminalSize, channel};
+use crate::system::supervisor::Supervisor;
 
-/// Ends with this test, because its input does.
-struct Waits(Child);
+const DEADLINE: Duration = Duration::from_secs(60);
 
-impl Waits {
-    fn new() -> Self {
-        let mut cat = std::process::Command::new("cat");
-        let cat = crate::system::spawn::spawn_blocking(cat.stdin(Stdio::piped())).unwrap();
-        let id = cat.id().cast_signed();
-        wait_until(std::time::Duration::from_secs(60), || {
-            let name = names().unwrap().remove(&id);
-            (name.as_deref() == Some("cat")).then_some(()).ok_or(name)
-        });
-        Self(cat)
-    }
+/// A shell that edits the line, and one that does not.
+const SHELLS: [&str; 2] = ["/bin/bash", "/bin/sh"];
+
+/// A login shell with the profile of a person, who looks at it. `helper` and `program` in its home
+/// run until they are stopped. To drop it ends everything.
+struct Runs {
+    home: TempHome,
+    shell: Arc<Shell>,
+    client: Attachment,
+    id: i32,
+    _screen: JoinSet<()>,
 }
 
-impl Drop for Waits {
+impl Drop for Runs {
     fn drop(&mut self) {
-        drop(self.0.stdin.take());
-        let _ = self.0.wait();
+        for id in others_in_session(self.id).unwrap().into_keys() {
+            signal(id, Signal::KILL);
+        }
+        signal(self.id, Signal::KILL);
     }
 }
 
-/// The session is that of this test, in which others can run at the same time.
+impl Runs {
+    async fn new(program: &str, profile: &str) -> Self {
+        let home = TempHome::new();
+        for name in [".profile", ".bash_profile"] {
+            fs::write(home.path().join(name), profile).unwrap();
+        }
+        for name in ["helper", "program"] {
+            let script = format!("echo > ~/{name}-runs\nexec {}\n", run_until_stopped());
+            fs::write(home.path().join(name), script).unwrap();
+        }
+        let dir = home.path().display().to_string();
+        let environment = [("SHELL", program), ("HOME", &dir), ("PATH", system_path())];
+        let command = command(&environment.into_iter().collect(), home.path());
+        let (mut host, terminal) = channel();
+        let shell = Shell::new(terminal, None);
+        let (starts, started) = oneshot::channel();
+        let (runs, recording) = (Arc::clone(&shell), home.path().join("recording"));
+        let mut works = JoinSet::new();
+        works.spawn(async move {
+            let (pts, mut screen) = host.open_for_shell(&recording).unwrap();
+            let line = screen.line().unwrap();
+            let process = Supervisor::new().spawn(command, Some(pts)).unwrap();
+            runs.has_started(process.pgid, line);
+            starts.send(process.pgid.cast_signed()).unwrap();
+            match screen.forever().await {}
+        });
+        Self {
+            id: started.await.unwrap(),
+            client: shell.attach(TerminalSize::DEFAULT).unwrap(),
+            home,
+            shell,
+            _screen: works,
+        }
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.home.path().join(name)
+    }
+
+    async fn types(&self, text: &str) {
+        self.client.keyboard.send(text.into()).await;
+    }
+
+    async fn is_there(&self, name: &str) {
+        let path = self.path(name);
+        let appears = async {
+            while !path.exists() {
+                sleep(LOOK_AGAIN).await;
+            }
+        };
+        timeout(DEADLINE, appears).await.expect(name);
+    }
+
+    async fn programs(&self) -> Vec<String> {
+        let shell = Arc::clone(&self.shell);
+        let looked = spawn_blocking(move || shell.state().unwrap().programs);
+        looked.await.unwrap()
+    }
+
+    async fn is_used_by(&self, count: usize) -> Vec<String> {
+        let changes = async {
+            loop {
+                let programs = self.programs().await;
+                if programs.len() == count {
+                    return programs;
+                }
+                sleep(LOOK_AGAIN).await;
+            }
+        };
+        let waited = timeout(DEADLINE, changes).await;
+        waited.expect("something starts, or ends")
+    }
+
+    fn of_profile(&self) -> HashSet<i32> {
+        let noted = self.shell.at_prompt.of_profile.get();
+        noted.map_or_default(|ids| lock(ids).clone())
+    }
+}
+
+fn signal(id: i32, signal: Signal) {
+    let id = rustix::process::Pid::from_raw(id).unwrap();
+    let _ = kill_process(id, signal);
+}
+
+fn name_of(program: &str) -> String {
+    // `/bin/sh` is a link to another shell on some systems, but its process has this name.
+    program.rsplit('/').next().unwrap().to_owned()
+}
+
+/// Protects `docs/terminal-ui/terminal.md#when-it-is-in-use`.
 #[tokio::test]
-async fn what_was_there_before_a_person_typed_is_no_program_of_theirs() {
-    let at_prompt = AtPrompt::default();
-    at_prompt.note().await;
-    assert_eq!(at_prompt.programs().unwrap(), [""; 0], "no shell runs yet");
-    at_prompt.set_shell(getsid(None).unwrap().as_raw().cast_unsigned());
-    let helper = Waits::new();
-    assert_eq!(at_prompt.programs().unwrap(), [""; 0], "nobody has typed");
+async fn a_shell_that_works_itself_is_a_program_until_it_waits_for_a_command_again() {
+    for program in SHELLS {
+        let runs = Runs::new(program, "").await;
+        assert_eq!(runs.programs().await, [""; 0], "nobody has typed");
+        runs.types("echo > began\n").await;
+        runs.is_there("began").await;
+        assert_eq!(runs.is_used_by(0).await, [""; 0]);
 
-    at_prompt.note().await;
-    let program = Waits::new();
-    at_prompt.note().await;
+        runs.types("while :; do echo > loops; done\n").await;
+        runs.is_there("loops").await;
+        for _ in 0..5 {
+            assert_eq!(runs.programs().await, [name_of(program)]);
+        }
+        runs.types("\x03").await;
+        runs.is_used_by(0).await;
+    }
+}
 
-    let there = at_prompt.there.get().unwrap();
-    let is_known = |it: &Waits| there.contains(&(it.0.id().cast_signed(), "cat".to_owned()));
-    assert!(is_known(&helper) && !is_known(&program));
-    assert!(at_prompt.programs().unwrap().contains(&"cat".to_owned()));
+/// In a shell without an editor, this looks like its prompt.
+#[tokio::test]
+async fn a_shell_that_edits_lines_works_while_it_reads_one_for_a_command() {
+    let runs = Runs::new("/bin/bash", "").await;
+    runs.types("echo > asks; read answer; echo > answered\n")
+        .await;
+    runs.is_there("asks").await;
+    assert_eq!(runs.programs().await, ["bash"]);
+    runs.types("yes\n").await;
+    runs.is_there("answered").await;
+    runs.is_used_by(0).await;
+}
+
+#[tokio::test]
+async fn a_program_counts_in_front_and_in_the_background_and_the_oldest_is_first() {
+    for program in SHELLS {
+        let runs = Runs::new(program, "").await;
+        runs.types("sh ~/program &\n").await;
+        runs.is_there("program-runs").await;
+        let first = runs.is_used_by(1).await;
+        runs.types("cat\n").await;
+        let both = runs.is_used_by(2).await;
+        assert_eq!(both, [first[0].clone(), "cat".to_owned()]);
+        runs.types("\x04").await;
+        assert_eq!(runs.is_used_by(1).await, first);
+        runs.types("kill %1\n").await;
+        runs.is_used_by(0).await;
+    }
+}
+
+#[tokio::test]
+async fn what_the_profile_starts_is_no_program_of_the_person_also_if_they_type_before_that() {
+    let waits = "until [ -e ~/gate ]; do sleep 0.01; done; sh ~/helper &\n";
+    for program in SHELLS {
+        let runs = Runs::new(program, waits).await;
+        runs.types("echo > done; sh ~/program &\n").await;
+        assert_eq!(runs.programs().await, [name_of(program)], "it is typed");
+        assert!(!runs.path("done").exists());
+        fs::write(runs.path("gate"), "").unwrap();
+
+        runs.is_there("done").await;
+        runs.is_there("helper-runs").await;
+        runs.is_there("program-runs").await;
+        assert_eq!(runs.is_used_by(1).await.len(), 1);
+        let [helper] = runs.of_profile().into_iter().collect::<Vec<_>>()[..] else {
+            panic!("{:?}", runs.of_profile());
+        };
+
+        runs.types("kill %2\n").await;
+        runs.is_used_by(0).await;
+        signal(helper, Signal::KILL);
+        // Another program can get its ID.
+        let forgotten = async {
+            while !runs.of_profile().is_empty() {
+                runs.programs().await;
+            }
+        };
+        timeout(DEADLINE, forgotten).await.unwrap();
+    }
+}
+
+/// It has the same process, but another name.
+#[tokio::test]
+async fn a_shell_in_the_place_of_the_first_one_is_no_program() {
+    let runs = Runs::new("/bin/sh", "").await;
+    runs.types("exec bash\n").await;
+    runs.types("echo > there\n").await;
+    runs.is_there("there").await;
+    runs.is_used_by(0).await;
+}
+
+/// The profile waits for a program in its own group then.
+#[tokio::test]
+async fn a_profile_without_an_editor_is_over_only_once_its_programs_are() {
+    let waits = "set +o emacs +o vi; echo > waits; sh ~/helper\n";
+    let runs = Runs::new("/bin/bash", waits).await;
+    runs.is_there("waits").await;
+    runs.is_there("helper-runs").await;
+    assert!(!is_over(&runs).await);
+    for id in others_in_session(runs.id).unwrap().into_keys() {
+        signal(id, Signal::KILL);
+    }
+    let over = async { while !is_over(&runs).await {} };
+    timeout(DEADLINE, over).await.expect("the profile ends");
+}
+
+async fn is_over(runs: &Runs) -> bool {
+    let open = lock(&runs.shell.at_prompt.open).clone().unwrap();
+    runs.shell.at_prompt.profile_is_over(&open).await
+}
+
+#[tokio::test]
+async fn whoever_asks_for_a_secret_in_the_profile_gets_it_at_once() {
+    let asks = "stty -echo; echo > asks; sh -c 'read secret; echo > got'; stty echo\n";
+    let runs = Runs::new("/bin/bash", asks).await;
+    runs.is_there("asks").await;
+    assert!(is_over(&runs).await);
+    runs.types("secret\n").await;
+    runs.is_there("got").await;
+}
+
+/// Nothing shows that the program waits for it. It has a group of its own.
+#[tokio::test(start_paused = true)]
+async fn a_program_of_the_profile_gets_the_line_that_it_waits_for_after_some_time() {
+    let asks = "set -m; sh -c 'read answer; echo > got'\n";
+    let runs = Runs::new("/bin/bash", asks).await;
+    let begun = Instant::now();
+    runs.types("yes\n").await;
+    while !runs.path("got").exists() {
+        sleep(LOOK_AGAIN).await;
+    }
+    assert!(begun.elapsed() >= LONGEST_PROFILE);
+}
+
+#[tokio::test]
+async fn a_profile_that_hangs_can_be_stopped() {
+    let hangs = "echo > hangs; sh ~/helper\n";
+    let runs = Runs::new("/bin/bash", hangs).await;
+    runs.is_there("hangs").await;
+    runs.is_there("helper-runs").await;
+    runs.types("\x03").await;
+    let ended = async { while !is_over(&runs).await {} };
+    timeout(DEADLINE, ended).await.expect("it ends");
+    assert!(runs.shell.at_prompt.of_profile.get().is_none());
+}
+
+#[tokio::test]
+async fn what_is_typed_counts_until_the_shell_has_read_it() {
+    let runs = Runs::new("/bin/bash", "").await;
+    runs.types("echo > began\n").await;
+    runs.is_there("began").await;
+    runs.is_used_by(0).await;
+
+    signal(runs.id, Signal::STOP);
+    runs.types("x").await;
+    while runs.shell.terminal.is_typed() {
+        sleep(LOOK_AGAIN).await;
+    }
+    assert_eq!(runs.programs().await, ["bash"]);
+    signal(runs.id, Signal::CONT);
+    runs.is_used_by(0).await;
+}
+
+/// Nobody knows what it does.
+#[tokio::test]
+async fn a_shell_whose_terminal_says_nothing_counts_as_one_that_works() {
+    let runs = Runs::new("/bin/bash", "").await;
+    runs.types("echo > began\n").await;
+    runs.is_there("began").await;
+    runs.is_used_by(0).await;
+
+    let no_terminal = || fs::File::open("/dev/null").unwrap().into();
+    let line = Line {
+        of_nook: no_terminal(),
+        of_shell: no_terminal(),
+    };
+    runs.shell
+        .at_prompt
+        .set_shell(runs.id.cast_unsigned(), line);
+    assert_eq!(runs.programs().await, ["bash"]);
+
+    runs.shell.set_ending();
+    assert_eq!(runs.programs().await, [""; 0], "it ends");
 }

@@ -11,7 +11,10 @@ fn state(clients: usize, programs: &[&str]) -> TerminalState {
 
 #[test]
 fn a_terminal_is_in_use_while_a_client_shows_it_or_a_program_runs() {
-    let in_use = |clients, programs: &[&str]| state(clients, programs).in_use();
+    let in_use = |clients, programs: &[&str]| {
+        let in_use = state(clients, programs).in_use();
+        in_use.map(|in_use| in_use.now)
+    };
     assert_eq!(in_use(0, &[]), None);
     let shown = "its terminal is open on a screen";
     assert_eq!(in_use(1, &[]).unwrap(), shown);
@@ -24,6 +27,13 @@ fn a_terminal_is_in_use_while_a_client_shows_it_or_a_program_runs() {
 }
 
 #[test]
+fn what_is_kept_of_a_refusal_names_no_program() {
+    let kept = |clients, programs: &[&str]| state(clients, programs).in_use().unwrap().kept;
+    assert_eq!(kept(1, &["vim"]), "a program runs in its terminal");
+    assert_eq!(kept(1, &[]), "its terminal is open on a screen");
+}
+
+#[test]
 fn a_client_alone_is_no_program() {
     assert_eq!(state(1, &[]).running(), None);
     assert!(state(0, &["vim"]).running().is_some());
@@ -32,7 +42,7 @@ fn a_client_alone_is_no_program() {
 #[test]
 fn the_name_of_a_program_cannot_change_the_line_that_it_is_in() {
     let name = "vim\n\u{1b}[31m\u{202e}x";
-    let said = state(0, &[name]).in_use().unwrap();
+    let said = state(0, &[name]).in_use().unwrap().now;
     assert!(!said.contains(['\n', '\u{1b}', '\u{202e}']), "{said:?}");
 }
 

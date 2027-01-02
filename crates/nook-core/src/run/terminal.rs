@@ -9,6 +9,7 @@ use std::convert::Infallible;
 use std::fs::{self, File};
 use std::future::pending;
 use std::io::{self, Write};
+use std::num::NonZeroU16;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt as _;
 use std::path::{Path, PathBuf};
@@ -19,12 +20,12 @@ use pty_process::{Pts, Pty};
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::{Errno, fcntl_dupfd_cloexec};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, watch};
 use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
 use crate::records::activity::{Session, Watch};
-use crate::run::shell::programs::AtPrompt;
+use crate::run::shell::programs::{AtPrompt, Line};
 use crate::run::step::End;
 use crate::system::private;
 use crate::system::spawn;
@@ -41,6 +42,10 @@ mod mirror;
 const CHUNK: usize = 16 * 1024;
 
 const WAITING_INPUT: usize = 16;
+
+/// In bytes. What the clients of a terminal type while its program reads nothing waits in the
+/// daemon. Without this, nobody would notice that such a client has left.
+const ROOM: usize = 4 * 1024 * 1024;
 
 /// Between a text that the program has read and the enter after it. Agents that take the two for
 /// one paste wait for less.
@@ -87,6 +92,8 @@ pub(crate) struct Terminal {
     pub(crate) watch: Watch,
     clients: Arc<Mutex<Clients>>,
     input: mpsc::Sender<Input>,
+    /// Less of it is free as long as something typed is not in the terminal yet.
+    room: Arc<Semaphore>,
     finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
     /// For a shell.
@@ -98,15 +105,16 @@ struct Input {
     bytes: Vec<u8>,
     /// An enter goes after it.
     is_submitted: bool,
+    room: OwnedSemaphorePermit,
 }
 
-/// Of one client.
+/// Of one client. What it has sent still gets to the program once it is gone.
 #[derive(Debug, Clone)]
 pub(crate) struct Keyboard {
     client: u64,
     clients: Arc<Mutex<Clients>>,
-    input: mpsc::Sender<Input>,
-    at_prompt: Option<Arc<AtPrompt>>,
+    typed: mpsc::UnboundedSender<Input>,
+    room: Arc<Semaphore>,
 }
 
 /// The terminal has one size for all clients: that of the one who came or typed last. Once that one
@@ -117,12 +125,28 @@ struct Clients {
     next: u64,
     /// The one whose size counts is last.
     all: Vec<(u64, TerminalSize)>,
+    count: watch::Sender<usize>,
+}
+
+/// The daemon keeps every cell, and no screen has as many as these.
+const LARGEST: TerminalSize = TerminalSize {
+    rows: NonZeroU16::new(1000).unwrap(),
+    cols: NonZeroU16::new(2000).unwrap(),
+};
+
+fn cut(size: TerminalSize) -> TerminalSize {
+    TerminalSize {
+        rows: size.rows.min(LARGEST.rows),
+        cols: size.cols.min(LARGEST.cols),
+    }
 }
 
 impl Clients {
     fn come(&mut self, size: TerminalSize) -> u64 {
+        let size = cut(size);
         self.next += 1;
         self.all.push((self.next, size));
+        self.count.send_replace(self.all.len());
         self.follow_last();
         self.next
     }
@@ -137,13 +161,14 @@ impl Clients {
 
     fn resize(&mut self, client: u64, size: TerminalSize) {
         if let Some((_, known)) = self.all.iter_mut().find(|(it, _)| *it == client) {
-            *known = size;
+            *known = cut(size);
             self.follow_last();
         }
     }
 
     fn leave(&mut self, client: u64) {
         self.all.retain(|(it, _)| *it != client);
+        self.count.send_replace(self.all.len());
         self.follow_last();
     }
 
@@ -175,8 +200,10 @@ pub(crate) fn channel() -> (Host, Terminal) {
             size,
             next: 0,
             all: Vec::new(),
+            count: watch::Sender::default(),
         })),
         input,
+        room: Arc::new(Semaphore::new(ROOM)),
         finished: finish,
         recorded: recording,
         at_prompt: None,
@@ -187,12 +214,14 @@ pub(crate) fn channel() -> (Host, Terminal) {
 impl Terminal {
     pub(crate) fn attach(&self, size: TerminalSize) -> Attachment {
         let client = lock(&self.clients).come(size);
+        let (typed, to_type) = mpsc::unbounded_channel();
+        tokio::spawn(pass_on(to_type, self.input.clone(), self.at_prompt.clone()));
         Attachment {
             keyboard: Keyboard {
                 client,
                 clients: Arc::clone(&self.clients),
-                input: self.input.clone(),
-                at_prompt: self.at_prompt.clone(),
+                typed,
+                room: Arc::clone(&self.room),
             },
             reads: self.recorded.borrow().clone(),
             recorded: self.recorded.clone(),
@@ -206,6 +235,15 @@ impl Terminal {
         lock(&self.clients).all.len()
     }
 
+    pub(crate) fn client_count(&self) -> watch::Receiver<usize> {
+        lock(&self.clients).count.subscribe()
+    }
+
+    /// Whether something typed is not in the terminal yet.
+    pub(crate) fn is_typed(&self) -> bool {
+        self.room.available_permits() < ROOM
+    }
+
     pub(crate) fn finish(&self) {
         self.finished.send_replace(true);
     }
@@ -216,30 +254,42 @@ impl Keyboard {
         lock(&self.clients).resize(self.client, size);
     }
 
+    /// Waits only if there is no [room](ROOM).
     pub(crate) async fn send(&self, bytes: Vec<u8>) {
-        self.put(Input {
-            bytes,
-            is_submitted: false,
-        })
-        .await;
+        self.put(bytes, false).await;
     }
 
     /// A text, and then an enter, see [`SessionInput::Submit`].
     pub(crate) async fn submit(&self, bytes: Vec<u8>) {
-        self.put(Input {
-            bytes,
-            is_submitted: true,
-        })
-        .await;
+        self.put(bytes, true).await;
     }
 
-    async fn put(&self, input: Input) {
-        if let Some(at_prompt) = &self.at_prompt {
-            at_prompt.note().await;
-        }
+    async fn put(&self, bytes: Vec<u8>, is_submitted: bool) {
         lock(&self.clients).typed(self.client);
+        let len = u32::try_from(bytes.len().min(ROOM)).expect("the room is small");
+        let room = Arc::clone(&self.room).acquire_many_owned(len).await;
+        let room = room.expect("nobody closes it");
         // The session has ended if this fails, and nobody reads the input.
-        let _ = self.input.send(input).await;
+        let _ = self.typed.send(Input {
+            bytes,
+            is_submitted,
+            room,
+        });
+    }
+}
+
+async fn pass_on(
+    mut typed: mpsc::UnboundedReceiver<Input>,
+    to: mpsc::Sender<Input>,
+    at_prompt: Option<Arc<AtPrompt>>,
+) {
+    while let Some(input) = typed.recv().await {
+        if let Some(at_prompt) = &at_prompt {
+            at_prompt.before(&input.bytes).await;
+        }
+        if to.send(input).await.is_err() {
+            return;
+        }
     }
 }
 
@@ -356,13 +406,18 @@ struct Recording {
 }
 
 impl Recording {
-    /// The file has the name `path` only until this returns.
+    /// The file has the name `path` only until this returns. It is a new one: what has the name
+    /// already can be a link, and something else would get all of the output.
     fn create(path: &Path, limit: u64) -> Result<Self, Error> {
-        let file = private::file()
-            .truncate(true)
-            .read(true)
-            .write(true)
-            .open(path)
+        let removed = match fs::remove_file(path) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            removed => removed,
+        };
+        let file = removed
+            .and_then(|()| {
+                let mut new = private::file();
+                new.create_new(true).read(true).write(true).open(path)
+            })
             .and_then(|file| fs::remove_file(path).map(|()| file))
             .map_err(not_recorded)?;
         Ok(Self {
@@ -490,6 +545,7 @@ impl Host {
             }),
             log,
             input: Vec::new(),
+            typed: None,
             enter: Enter::No,
             output_ended: false,
             buffer: vec![0; CHUNK],
@@ -528,6 +584,8 @@ pub(crate) struct Screen<'h> {
     renewal: Option<Renewal>,
     log: Option<File>,
     input: Vec<u8>,
+    /// For what a client typed of `input`, until that is in the terminal.
+    typed: Option<OwnedSemaphorePermit>,
     /// After `input`, and before the next one.
     enter: Enter,
     output_ended: bool,
@@ -535,6 +593,14 @@ pub(crate) struct Screen<'h> {
 }
 
 impl Screen<'_> {
+    /// For who wants to know whether a shell works.
+    pub(crate) fn line(&self) -> io::Result<Line> {
+        Ok(Line {
+            of_nook: fcntl_dupfd_cloexec(&self.pty, 0)?,
+            of_shell: fcntl_dupfd_cloexec(&self.end_of_agent, 0)?,
+        })
+    }
+
     /// Ends when the user has finished the session, also if they already had, or when no output,
     /// input, or size came for `limit`.
     pub(crate) async fn until_over(&mut self, limit: Duration) -> Result<End, Error> {
@@ -607,6 +673,7 @@ impl Screen<'_> {
                 self.input.clear();
             }
             Activity::Input(input) => {
+                self.typed = Some(input.room);
                 if input.is_submitted {
                     self.enter = Enter::OnceRead;
                 }
@@ -632,6 +699,9 @@ impl Screen<'_> {
                     Err(error) => tracing::warn!(%error, "could not resize a terminal"),
                 }
             }
+        }
+        if self.input.is_empty() && self.enter == Enter::No {
+            self.typed = None;
         }
         Ok(())
     }
@@ -735,7 +805,7 @@ async fn until_read(end_of_agent: &OwnedFd) {
     }
 }
 
-fn unread(end_of_agent: &OwnedFd) -> rustix::io::Result<u64> {
+pub(crate) fn unread(end_of_agent: &OwnedFd) -> rustix::io::Result<u64> {
     // Linux passes on what was typed a moment later, and counts it only then. This makes it do that.
     poll(
         &mut [PollFd::new(end_of_agent, PollFlags::IN)],

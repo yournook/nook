@@ -78,6 +78,13 @@ impl Peer {
             })?
     }
 
+    /// For a request that every agent may make, but that does more if a person makes it. `false` if
+    /// nobody knows.
+    pub(crate) async fn is_person(self, supervisor: &Supervisor) -> bool {
+        let asked = self.ensure_may_ask(&Request::RestartDaemon, supervisor);
+        asked.await.unwrap_or(false)
+    }
+
     fn ensure_is_allowed(
         self,
         allowed: &Allowed,

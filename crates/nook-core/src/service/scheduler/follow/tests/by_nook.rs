@@ -647,11 +647,16 @@ async fn the_answer_to_a_release_says_what_else_keeps_nook_from_the_merge() {
     let fixture = Fixture::about_to_merge().await;
     let person = &fixture.scheduler;
     let why = crate::Error::other("no answer");
-    person.note_not_merged(&project(), &fixture.task(), &why, Instant::now());
     let change = async |held, shown| {
         let changed = person.hold_merge(project(), id(1), held, shown);
         changed.await.unwrap()
     };
+    let mut before = fixture.task();
+    before.pull_request.as_mut().unwrap().commit = "before".to_owned();
+    person.note_not_merged(&project(), &before, &why, Instant::now());
+    assert_eq!(change(false, Vec::new()).await.not_merged, None);
+
+    person.note_not_merged(&project(), &fixture.task(), &why, Instant::now());
     let now = change(false, Vec::new()).await;
     assert_eq!(now.not_merged.as_deref(), Some("no answer"));
 

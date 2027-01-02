@@ -12,7 +12,7 @@ fn each_directory_is_found_once_also_if_one_names_the_next_and_that_the_first() 
         fs::create_dir_all(dir.join("info")).unwrap();
         dir.canonicalize().unwrap()
     });
-    assert_eq!(object_dirs(&first).unwrap(), [first.clone()]);
+    assert_eq!(object_dirs(&first).unwrap(), std::slice::from_ref(&first));
 
     fs::write(first.join(ALTERNATES), "# a comment\n\n../second\n").unwrap();
     let back = format!("{}\n{}\n", third.display(), first.display());

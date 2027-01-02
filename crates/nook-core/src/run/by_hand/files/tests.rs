@@ -284,8 +284,9 @@ fn what_changed_while_a_gate_ran_counts_before_every_other_step() {
     assert_eq!(files.changed_by_others(), [], "they were named");
 
     files.in_gates = true;
-    left.iter()
-        .for_each(|name| write(name, "in a later gate\n"));
+    for name in left {
+        write(name, "in a later gate\n");
+    }
     files.note();
     files.in_gates = false;
     let hash = commit(&files.worktree);

@@ -219,7 +219,7 @@ fn is_from_system(path: &Path) -> bool {
 }
 
 /// The first bytes of a file with the name of `path` if macOS wrote it by itself. The Finder writes
-/// `.DS_Store`, and macOS writes `._name`, an AppleDouble file, beside a file on a disk that cannot
+/// `.DS_Store`, and macOS writes `._name`, an `AppleDouble` file, beside a file on a disk that cannot
 /// keep its attributes.
 fn start_from_system(path: &Path) -> Option<&'static [u8]> {
     let name = path.file_name()?.to_str()?;

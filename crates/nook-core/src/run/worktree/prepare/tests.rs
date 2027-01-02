@@ -137,7 +137,7 @@ impl Fixture {
     }
 
     /// What a comparison after everything else finds is among it.
-    async fn from_others(&self) -> Vec<Origin> {
+    async fn origins(&self) -> Vec<Origin> {
         let (place, id) = (self.place(), self.task.id);
         let mut store = self.stores.open(&self.project).unwrap();
         files::hold_if_changed(&mut store, id, Some(&place)).await;
@@ -333,7 +333,7 @@ async fn what_somebody_writes_before_the_first_setup_holds_the_task_and_what_a_s
         } else {
             Vec::new()
         };
-        assert_eq!(fixture.from_others().await, expected, "{is_edited} {ends}");
+        assert_eq!(fixture.origins().await, expected, "{is_edited} {ends}");
     }
 }
 
@@ -368,6 +368,6 @@ async fn what_somebody_writes_between_two_setups_holds_the_task() {
         } else {
             Vec::new()
         };
-        assert_eq!(fixture.from_others().await, expected, "{is_edited}");
+        assert_eq!(fixture.origins().await, expected, "{is_edited}");
     }
 }

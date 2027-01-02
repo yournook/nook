@@ -38,7 +38,7 @@ use crate::repository::task_git::sparse::staged::{Expected, Merging};
 use crate::run::account::Accounts;
 use crate::run::agent::{self, AgentRun, Left, Ran, Ready, Talked};
 use crate::run::by_hand;
-use crate::run::by_hand::files::FilesAt;
+use crate::run::by_hand::files::{self, FilesAt};
 use crate::run::check::{self, CheckRun};
 use crate::run::commit;
 use crate::run::interruption::Interruption;
@@ -185,11 +185,12 @@ impl TaskRun<'_> {
             self.ensure_may_start(store, task).await?;
         } else {
             // Nook has just made it, so there is nothing to compare its files with.
+            files::keep(store, task.id, Some(&self.place())).await?;
             self.ensure_branch_may_start(store, task, None).await?;
         }
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too, also if it failed.
-        by_hand::left::note(store, &self.git_dir, task.id, Some(&self.place())).await;
+        by_hand::left::note(store, &self.git_dir, task.id, None).await;
         ready?;
         let run = AgentRun {
             task,
@@ -359,7 +360,7 @@ impl TaskRun<'_> {
             nook: self.nook,
             project: self.project,
             repo: &self.git_dir,
-            config: &self.loaded.config.worktree,
+            in_gates: false,
         }
     }
 
@@ -618,6 +619,7 @@ impl TaskRun<'_> {
             has_run: history.has_run_here,
             environment: &self.environment,
             logs: &self.logs(task),
+            place: Some(self.place()),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await?;
         // Usually there is no such note.
@@ -649,7 +651,7 @@ impl TaskRun<'_> {
     ) -> Result<Task, Error> {
         let before = self.look_before(task).await?;
         let set_up = self.set_up_again(store, task, loaded, &before.git).await;
-        by_hand::left::note(store, &self.git_dir, task.id, Some(&self.place())).await;
+        by_hand::left::note(store, &self.git_dir, task.id, None).await;
         let changed = self.changed_refs(task, &before).await;
         if let Err(error) = set_up {
             // Why the setup failed is the reason of the task.
@@ -687,6 +689,7 @@ impl TaskRun<'_> {
             has_run: true,
             environment: &self.environment,
             logs: &self.logs(task),
+            place: Some(self.place()),
         };
         let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
         worktree::set_up_again(self.supervisor, store, preparation, git, now, cancel).await?;
@@ -904,7 +907,9 @@ impl TaskRun<'_> {
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let diff = self.diff(task);
-        commit::run(store, task, base_commit, config, &before.git, &diff).await
+        let place = Some(self.place());
+        let git = &before.git;
+        commit::run(store, task, base_commit, config, git, &diff, place.as_ref()).await
     }
 
     async fn run_checks(
@@ -918,7 +923,10 @@ impl TaskRun<'_> {
         let run = CheckRun {
             task,
             project: self.project,
-            place: Some(self.place()),
+            place: Some(FilesAt {
+                in_gates: true,
+                ..self.place()
+            }),
             config: checked.loaded,
             prepared: history.placed.as_ref(),
             commit: checked.commit,

@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use nook_protocol::event::{BranchLeft, Event, ProcessGroupStarted};
 use tokio::task::{JoinHandle, spawn_blocking};
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::time::{Instant, timeout_at};
 
 use crate::Error;
 use crate::records::store::EventStore;
@@ -21,9 +21,6 @@ use crate::system::supervisor::ProcessGroup;
 
 /// The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);
-
-/// Those that changed are read, and the task goes on only then.
-const PATIENCE_FOR_FILES: Duration = Duration::from_secs(60);
 
 /// If this fails, it is only logged: nobody can tell then who made a commit on the branch.
 pub(crate) async fn note(
@@ -102,12 +99,7 @@ impl Looking {
         let recorded = Self::try_record_branch(self.id, self.until, store, (state_event, left));
         let recorded = recorded.await;
         if let Some((files, seen)) = files {
-            let seen = timeout(PATIENCE_FOR_FILES, seen).await;
-            let seen = seen.map_err(|_| {
-                let most = PATIENCE_FOR_FILES.as_secs();
-                Error::other(format!("reading the files took more than {most} seconds"))
-            });
-            files.keep(seen.and_then(|seen| seen.expect("reading the files does not panic")));
+            files.keep(seen.await.expect("reading the files does not panic"));
         }
         recorded
     }

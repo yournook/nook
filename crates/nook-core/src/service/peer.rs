@@ -47,7 +47,7 @@ impl Peer {
         Self::with_id(std::process::id())
     }
 
-    /// Returns whether a person asks. What every agent may ask for is not looked at, and counts as
+    /// Returns whether a person asks. `to_know` is what they have to know before they say yes. What every agent may ask for is not looked at, and counts as
     /// asked by an agent.
     ///
     /// If the process has ended before it was looked for, it counts as the agent that may do the
@@ -56,6 +56,7 @@ impl Peer {
     pub(crate) async fn ensure_may_ask(
         self,
         request: &Request,
+        to_know: Vec<String>,
         supervisor: &Supervisor,
     ) -> Result<bool, Error> {
         let allowed = request.allowed();
@@ -68,7 +69,7 @@ impl Peer {
         }
         let look = move || {
             let parents = supervisor::parents()?;
-            Ok(self.ensure_is_allowed(&allowed, &agents, &parents, groups_of))
+            Ok(self.ensure_is_allowed((&allowed, &to_know), &agents, &parents, groups_of))
         };
         spawn_blocking(look)
             .await
@@ -80,7 +81,7 @@ impl Peer {
 
     fn ensure_is_allowed(
         self,
-        allowed: &Allowed,
+        (allowed, to_know): (&Allowed, &[String]),
         agents: &[(i32, Role)],
         parents: &HashMap<i32, i32>,
         groups_of: impl Fn(i32) -> [Option<i32>; 2],
@@ -105,10 +106,17 @@ impl Peer {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \
                                      whether an agent started it, and refuses it while an agent runs"
                 .to_owned(),
-            (_, Some(command)) => format!(
-                "a person has to do this, because nook does not know that this agent asks them \
-                 first; they can run `{command}` in another terminal"
-            ),
+            (_, Some(command)) => {
+                let to_know = if to_know.is_empty() {
+                    String::new()
+                } else {
+                    format!("; tell them this before: {}", to_know.join("; "))
+                };
+                format!(
+                    "a person has to do this, because nook does not know that this agent asks \
+                     them first; they can run `{command}` in another terminal{to_know}"
+                )
+            }
             (_, None) => "an agent cannot do this, a person has to; end your work, and nook runs the \
                           checks and pushes what passed"
                 .to_owned(),

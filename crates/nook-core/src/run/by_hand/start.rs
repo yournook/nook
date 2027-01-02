@@ -44,7 +44,12 @@ pub(crate) async fn ensure_may_start(
                 let is_known = is_known(&found, &history);
                 (found, is_known)
             });
-            (found, files.and_then(|files| files.changed_by_others()))
+            let changed = files.map(|files| {
+                // What was found says more of a commit.
+                let changed = files.compare().without_commits();
+                (files, changed)
+            });
+            (found, changed)
         })
     };
     let (looked, changed) = looked.await.expect("reading the branch does not panic");
@@ -59,7 +64,6 @@ pub(crate) async fn ensure_may_start(
     });
     match looked {
         Ok((_, true)) => {}
-        // First, because a commit says more than the files in it.
         Ok((found, false)) => store.record(id, Event::CommitsFound(found))?,
         Err(error) => {
             // The agent can work without this look.
@@ -67,9 +71,8 @@ pub(crate) async fn ensure_may_start(
             tracing::warn!(task = %id, error, "could not look for new commits");
         }
     }
-    changed
-        .or(not_looked)
-        .map_or(Ok(()), |origin| hold(store, id, &origin))
+    hold(store, id, not_looked.into_iter().collect())?;
+    changed.map_or(Ok(()), |(files, changed)| files.record(store, changed))
 }
 
 /// Only for an agent that nook starts by itself.

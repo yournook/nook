@@ -1538,7 +1538,7 @@ async fn a_worktree_with_submodules_goes_also_if_it_cannot_be_moved_away() {
 
     let remove = move || {
         let (repo, worktree) = (fixture.repo.path(), &fixture.worktree);
-        let removed = away::remove(repo, worktree, fixture.keeper(), &["--force"], |_| Ok(()));
+        let removed = away::remove(repo, worktree, fixture.keeper(), &["--force"]);
         assert_eq!(removed.unwrap(), None);
         assert!(!worktree.exists() && !git_dir.exists());
     };

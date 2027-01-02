@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use nook_protocol::event::{PullRequest, StateChanged};
 
+use super::away;
 use super::clean::{
     Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
     has_worktree, is_detached, not_removed, with_details, worktrees_on,
@@ -245,9 +246,10 @@ fn save_and_remove(
     place: &Place<'_>,
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
+    let keeper = place.teardown.keeper(task);
+    away::forget_if_replaced(place.repo, &task.worktree, keeper)?;
     // Before anything is removed, because a later run needs what this may record.
-    let history =
-        &unrecorded::complete(store, place.repo, task, Some(place.teardown.keeper(task)))?;
+    let history = &unrecorded::complete(store, place.repo, task, Some(keeper))?;
     let teardown = Some(&place.teardown);
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
     match what_is_there(place.repo, task, history)? {

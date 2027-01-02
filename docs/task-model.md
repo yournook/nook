@@ -229,13 +229,15 @@ When nook closes a task, everything in its worktree is committed first. Then `wo
 - **If the commit cannot be made, the worktree and the task stay,** and the error says why. This is so for a change in a submodule, for a new repository in the worktree, for something that is only staged, and if Git does not know your name and email address.
 - **If the teardown deleted the whole worktree,** there is nothing to keep.
 
-nook looks twice: right after the teardown, and again when it has moved the worktree away to delete it, if anything can have changed since. What is kept then has a commit of its own. This is what can still be lost:
+nook looks twice: right after the teardown, and again right before it moves the worktree away to delete it. What is kept then has a commit of its own. Between that move and the moment when Git forgets the worktree, nook does nothing else. This is what can still be lost:
 
 - a file that Git ignores, as always when a task is closed
 - a change in a directory that was [recorded as a whole](#what-the-setup-made)
-- what a program writes after the second look, if it runs in the worktree or has the file open. Every other program finds no worktree anymore.
-- what is written between the first look and the removal, if the worktree has submodules or if it cannot be moved, because nook then looks only once. These are moments, not the minutes of the teardown.
-- what is written in the same moment, if nook or the computer stops right after the worktree was moved. The next daemon deletes it without another look.
+- what is written between the second look and the move. That is a moment, not the minutes of the teardown.
+- what a program writes after the move, if it runs in the worktree or has the file open. Every other program finds no worktree anymore.
+- what is written while Git deletes the worktree where it is, which takes seconds if it is large. nook only does this if it cannot move it, for example because the disk is full.
+
+**If a program makes the directory of the worktree again,** such as a watcher or a container that has it mounted, the task is closed all the same. nook makes Git forget the worktree, leaves the new directory as it is, and names it in the reason of the task. This also works if nook or the computer stopped right after the move: the next `nook task drop` or `nook task clean` finds what is left, and goes on.
 
 ## Which task is next
 

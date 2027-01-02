@@ -1014,6 +1014,28 @@ fn a_worktree_that_is_gone_is_cleaned_and_the_teardown_is_missed() {
     assert_eq!(fixture.seen(), None);
 }
 
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
+fn a_task_is_cleaned_although_a_program_made_the_directory_of_its_worktree_again() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    // As if nook had been killed right after it moved the worktree away.
+    let temporary = fixture.nook.task_tmp(&fixture.project, task.id);
+    std::fs::create_dir_all(&temporary).unwrap();
+    std::fs::rename(&task.worktree, temporary.join(".nook-left-1")).unwrap();
+    std::fs::create_dir(&task.worktree).unwrap();
+    std::fs::write(task.worktree.join("other"), "theirs").unwrap();
+
+    let cleaned = fixture.tear_down(&task, "touch HOME/seen").unwrap();
+
+    let why = KeptBecause::WorktreeNotFound;
+    assert_eq!(cleaned.outcome, Outcome::BranchKept(why));
+    let left = cleaned.left.unwrap();
+    assert!(left.contains("Git no longer knows it"), "{left}");
+    assert_eq!(read(task.worktree.join("other")), "theirs");
+    assert_eq!(fixture.seen(), None);
+}
+
 #[test]
 fn a_worktree_whose_disk_is_away_is_not_cleaned() {
     let mut fixture = Fixture::new();

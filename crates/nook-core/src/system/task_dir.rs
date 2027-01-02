@@ -26,6 +26,9 @@ pub(crate) const MARK: &str = ".nook-task";
 
 const MARK_ENTRY: &CStr = c".nook-task";
 
+/// A number follows.
+const TAKEN_IN: &str = ".nook-left-";
+
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct Mark {
     project: String,
@@ -151,10 +154,23 @@ pub(crate) fn take_in(
     let own = create(nook, project, id)?;
     // What an earlier worktree of the task left can still be there.
     let is_free = |place: &PathBuf| fs::symlink_metadata(place).is_err();
-    let mut places = (1..).map(|number| own.join(format!(".nook-left-{number}")));
+    let mut places = (1..).map(|number| own.join(format!("{TAKEN_IN}{number}")));
     let place = places.find(is_free).expect("there is always another one");
     fs::rename(dir, &place).map_err(failed)?;
     Ok(place)
+}
+
+/// Where [`take_in`] moved something that is still there.
+pub(crate) fn taken_in(nook: &NookDir, project: &ProjectName, id: TaskId) -> Vec<PathBuf> {
+    let entries = fs::read_dir(nook.task_tmp(project, id));
+    let entries = entries.into_iter().flatten().flatten();
+    let places = entries.filter(|entry| {
+        entry
+            .file_name()
+            .as_bytes()
+            .starts_with(TAKEN_IN.as_bytes())
+    });
+    places.map(|entry| entry.path()).collect()
 }
 
 fn names(dir: &Path, project: &ProjectName, id: TaskId) -> bool {

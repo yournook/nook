@@ -25,7 +25,6 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::prepared::{self, made::LeftOut};
 use crate::repository::task_git::TaskGit;
-use crate::system::error::describe;
 
 const KEPT: &str = "refs/nook/kept";
 
@@ -92,9 +91,9 @@ fn commit_of_changes(
 /// Removes the worktree by force, and [keeps](keep) what changed in it since the last look, which
 /// kept `earlier`. Returns what could not be deleted, see [`away::remove`], and what it kept.
 ///
-/// It looks once the files were moved, so that only a program that is in the worktree, or has a
-/// file of it open, can still change something. It does not look if the worktree has submodules,
-/// because Git does not find their repositories from there.
+/// This look is as close to the removal as it can be. nook does not look again once the files were
+/// moved: whatever takes time then is time in which nook can be killed, or a program can make the
+/// directory again.
 pub(super) fn remove(
     store: &mut EventStore,
     repo: &Path,
@@ -104,20 +103,8 @@ pub(super) fn remove(
     keeper: Keeper<'_>,
     earlier: Option<&ChangesKept>,
 ) -> Result<(Option<String>, Option<ChangesKept>), Error> {
-    let worktree = &task.worktree;
-    let mut kept = None;
-    let look = |moved: &Path| {
-        let git = git.moved_to(moved);
-        if git.submodules()?.is_empty() {
-            kept = keep(store, task.id, &git, history, earlier).map_err(|error| {
-                // It goes back.
-                let [moved, worktree] = [moved, worktree].map(|it| it.display().to_string());
-                error.reworded(describe(&error).replace(&moved, &worktree))
-            })?;
-        }
-        Ok(())
-    };
-    let left = away::remove(repo, worktree, keeper, &["--force"], look)?;
+    let kept = keep(store, task.id, git, history, earlier)?;
+    let left = away::remove(repo, &task.worktree, keeper, &["--force"])?;
     Ok((left, kept))
 }
 

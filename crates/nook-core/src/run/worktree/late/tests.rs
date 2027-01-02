@@ -106,7 +106,7 @@ async fn what_changes_right_before_the_worktree_goes_is_kept_too() {
 }
 
 #[tokio::test]
-async fn a_worktree_comes_back_if_its_last_change_cannot_be_kept() {
+async fn a_worktree_stays_where_it_is_if_its_last_change_cannot_be_kept() {
     let remove = || {
         let mut fixture = Fixture::new();
         let own = TestRepo::init(fixture.file("own"));
@@ -119,8 +119,11 @@ async fn a_worktree_comes_back_if_its_last_change_cannot_be_kept() {
         assert!(fixture.file("own/file").exists());
         let listed = fixture.repo.git(&["worktree", "list"]);
         assert_eq!(listed.lines().count(), 2, "{listed}");
+        // Moving it away would have made the directory of the task.
+        let nook = NookDir::new(fixture.home.nook_dir());
+        let temporary = nook.task_tmp(&"app".parse().unwrap(), fixture.task.id);
+        assert!(!temporary.exists());
 
-        // Nobody knows the place where the files were meanwhile.
         let mut fixture = Fixture::new();
         fixture.git.read("HEAD").unwrap();
         fs::write(fixture.file("new"), "x").unwrap();
@@ -130,6 +133,34 @@ async fn a_worktree_comes_back_if_its_last_change_cannot_be_kept() {
         let error = fixture.remove(None).unwrap_err().to_string();
         let says = format!("the worktree {} was not", fixture.task.worktree.display());
         assert!(error.starts_with(&says), "{error}");
+    };
+    spawn_blocking(remove).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_worktree_with_a_submodule_is_looked_at_right_before_it_goes_too() {
+    let remove = || {
+        let mut fixture = Fixture::new();
+        let library = TestRepo::init(fixture.home.path().join("library"));
+        library.write("file", "x\n").commit("one");
+        let worktree = TestRepo::at(&fixture.task.worktree);
+        worktree.git(&[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "--quiet",
+            "add",
+            library.path().to_str().unwrap(),
+            "library",
+        ]);
+        worktree.commit("add a submodule");
+        fs::write(fixture.file("code"), "mine\n").unwrap();
+
+        let kept = fixture.remove(None).unwrap().unwrap();
+
+        let code = format!("{}:code", kept.reference);
+        assert_eq!(fixture.repo.git(&["show", &code]), "mine");
+        assert!(!fixture.task.worktree.exists());
     };
     spawn_blocking(remove).await.unwrap();
 }

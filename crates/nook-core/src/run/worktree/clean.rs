@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use nook_protocol::event::StateChanged;
 
+use super::away;
 use super::entry::git_dir_of;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
@@ -65,6 +66,9 @@ pub fn clean(
         // A decision or another clean may have changed the task while this waited.
         (task, trigger) = cleanable(store, id)?;
         let keeper = teardown.map(|teardown| teardown.keeper(&task));
+        if let Some(keeper) = keeper {
+            away::forget_if_replaced(repo, &task.worktree, keeper)?;
+        }
         let history = unrecorded::complete(store, repo, &task, keeper)?;
         let (outcome, mut problems) =
             remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
@@ -176,10 +180,14 @@ pub(super) fn forgotten(
     if !is_there || is_listed(repo, worktree)? {
         return Ok(None);
     }
-    Ok(Some(format!(
+    Ok(Some(not_known(worktree)))
+}
+
+pub(super) fn not_known(worktree: &Path) -> String {
+    format!(
         "{LEFT}{}: Git no longer knows it as a worktree, so delete it if you need nothing in it",
         worktree.display()
-    )))
+    )
 }
 
 /// The caller holds the [`ProjectLock`]. Returns what could not be deleted, see

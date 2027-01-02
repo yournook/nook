@@ -128,8 +128,8 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
-    /// The last run whose agent was told that its time was nearly over and ended by itself, as long
-    /// as no agent has said since that everything is done, and no person has decided.
+    /// The last run whose agent was told that its time was nearly over, however that run ended, as
+    /// long as no agent has said since that everything is done, and no person has decided.
     pub(crate) unfinished: Option<u32>,
     /// Whether the user let the agent do the task again after its pull request was closed. The
     /// result may then go to another one without asking again.
@@ -632,10 +632,9 @@ impl History {
             self.conversations.begin(self.resumes());
             self.undelivered.begin();
         }
-        if (change.from, change.to) == (TaskState::Running, TaskState::Verifying) {
-            self.unfinished = self.unfinished_by_now();
-        }
         if change.from == TaskState::Running {
+            // However it ended: the next run has to know it.
+            self.unfinished = self.unfinished_by_now();
             // The conversation in which it got something does not go on, or never did: Nook takes a
             // run that it began by itself back only before the agent starts.
             let goes_on = self.resumes() && !self.is_by_nook();
@@ -764,7 +763,7 @@ impl History {
         self.runs.last().is_some_and(|run| run.solves)
     }
 
-    /// What [`unfinished`](Self::unfinished) is once the agent has ended by itself. An agent that
+    /// What [`unfinished`](Self::unfinished) is once the agent has ended, in any way. An agent that
     /// solves a conflict does nothing else, and whether it did shows without its words.
     pub(crate) fn unfinished_by_now(&self) -> Option<u32> {
         let run = self.runs.last().filter(|run| !run.solves);

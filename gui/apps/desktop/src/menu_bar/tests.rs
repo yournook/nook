@@ -1,5 +1,6 @@
 use gpui::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 use nook_app_model::Scope;
+use nook_app_model::nook_protocol::task::TaskState;
 use nook_words::{Language, with_language};
 
 use super::*;
@@ -82,7 +83,9 @@ fn the_menu_lists_eight_tasks_at_most_and_no_line_above_the_first_row(cx: &mut T
         state.more = 0;
         let all = [("app", 1), ("app", 2), ("web", 1), ("web", 2)];
         let all = all.map(|(project, task)| key_in(project, task));
-        state.decided = all.map(|key| (key.project, key.task)).to_vec();
+        state.decided = all
+            .map(|key| ((key.project, key.task), TaskState::Passed))
+            .into();
     });
     until(cx, |cx| count(cx) == 0);
 }

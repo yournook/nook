@@ -42,11 +42,7 @@ impl LocalDaemon {
     /// `home` is the home directory in which `.nook` is.
     #[must_use]
     pub fn new(home: &Path) -> Self {
-        let programs = [
-            home.join(".local/bin/nook"),
-            "/opt/homebrew/bin/nook".into(),
-            "/usr/local/bin/nook".into(),
-        ];
+        let programs = [home.join(".local/bin/nook"), "/usr/local/bin/nook".into()];
         Self {
             home: home.to_owned(),
             nook: NookDir::new(home.join(".nook")),
@@ -59,6 +55,13 @@ impl LocalDaemon {
     pub fn with_program(mut self, program: impl Into<PathBuf>) -> Self {
         self.programs = vec![program.into()];
         self
+    }
+
+    /// The `nook` that is installed on this computer.
+    #[must_use]
+    pub fn program(&self) -> Option<&Path> {
+        let mut programs = self.programs.iter();
+        programs.find(|it| it.is_file()).map(PathBuf::as_path)
     }
 
     #[must_use]
@@ -76,8 +79,7 @@ impl Open for LocalDaemon {
     }
 
     fn start(&self) -> Result<(), NoWay> {
-        let program = { self.programs.iter() }.find(|it| it.is_file());
-        let Some(program) = program else {
+        let Some(program) = self.program() else {
             let why = say!("nook is not installed; install it, and try again");
             return Err(NoWay::Failed(why.to_owned()));
         };

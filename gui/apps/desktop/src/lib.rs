@@ -18,10 +18,12 @@ mod mac;
 pub mod menu_bar;
 pub mod nook;
 pub mod notices;
+pub mod open_at;
 pub mod screens;
 pub mod shell;
 pub mod told;
 pub mod ui;
+pub mod updates;
 pub mod window;
 
 /// What has to be there before the first window.

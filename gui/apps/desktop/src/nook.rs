@@ -41,6 +41,8 @@ pub struct Nook {
     done: HashMap<TaskKey, u64>,
     /// Their rejection is on its way.
     rejected: HashSet<TaskKey>,
+    /// How many [orders](order) have no answer yet.
+    orders: usize,
     /// The conversations in which the person says that it is decided, each with its beginning.
     decided: HashSet<(TaskKey, SystemTime)>,
     files: PathBuf,
@@ -122,6 +124,7 @@ impl Nook {
                 drafts: HashMap::new(),
                 done: HashMap::new(),
                 rejected: HashSet::new(),
+                orders: 0,
                 decided: HashSet::new(),
                 files: files.to_owned(),
                 shows_all_details: false,
@@ -143,6 +146,13 @@ impl Nook {
         self.snapshot = snapshot;
         let now = Arc::clone(&self.snapshot);
         self.done.retain(|key, event| is_in(&now, key, *event));
+        // Nobody can send it anymore, or find it. What is about a task that runs is there again when
+        // that needs the person.
+        let is_over = |key: &TaskKey| {
+            { now.task(key) }.is_some_and(|task| task.state.is_done() || task.state.is_closed())
+        };
+        self.drafts.retain(|key, _| !is_over(key));
+        self.notes.retain(|(key, _), _| !is_over(key));
         self.now = SystemTime::now();
         if !waiting.is_empty() {
             cx.emit(NookEvent::Waiting(waiting));
@@ -320,12 +330,20 @@ impl Nook {
             })
     }
 
-    /// The same about any task.
+    /// The same about any task that is still there. This is the first of them.
     #[must_use]
-    pub fn has_unsent(&self) -> bool {
+    pub fn unsent(&self) -> Option<&TaskKey> {
         let with_notes = self.notes.keys().map(|(task, _)| task);
-        let mut tasks = self.drafts.keys().chain(with_notes);
-        tasks.any(|task| self.has_written(task))
+        let tasks = self.drafts.keys().chain(with_notes);
+        let can_be_sent = |task: &&TaskKey| self.snapshot.task(task).is_some();
+        let tasks = tasks.filter(can_be_sent);
+        tasks.filter(|task| self.has_written(task)).min()
+    }
+
+    /// Whether something that the person decided has no answer yet.
+    #[must_use]
+    pub fn is_sending(&self) -> bool {
+        self.orders > 0
     }
 
     /// Whether the [draft](Self::draft) was begun in a run before `now`.
@@ -402,12 +420,27 @@ pub fn ask<V: 'static, T: Send + 'static>(
             let _ = view.update(cx, |view, cx| then(view, answer, window, cx));
         }
     };
-    order(work, then, window, cx);
+    send(work, then, window, cx);
 }
 
 /// As [`ask`], for what the person decided: the answer comes also if the view is gone, and if the
 /// window is.
 pub fn order<V: 'static, T: Send + 'static>(
+    work: impl FnOnce(&Machine) -> Answer<T> + Send + 'static,
+    then: impl FnOnce(&WeakEntity<V>, Answer<T>, Option<&mut Window>, &mut App) + 'static,
+    window: &Window,
+    cx: &mut Context<V>,
+) {
+    let nook = Nook::of(cx);
+    nook.update(cx, |nook, _| nook.orders += 1);
+    let then = move |view: &WeakEntity<V>, answer, window: Option<&mut Window>, cx: &mut App| {
+        nook.update(cx, |nook, _| nook.orders -= 1);
+        then(view, answer, window, cx);
+    };
+    send(work, then, window, cx);
+}
+
+fn send<V: 'static, T: Send + 'static>(
     work: impl FnOnce(&Machine) -> Answer<T> + Send + 'static,
     then: impl FnOnce(&WeakEntity<V>, Answer<T>, Option<&mut Window>, &mut App) + 'static,
     window: &Window,

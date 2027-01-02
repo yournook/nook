@@ -6,6 +6,7 @@ use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, Shutdown, TcpListener, TcpStream};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime};
@@ -131,6 +132,7 @@ pub(crate) struct Entry {
 struct Connection {
     device: TcpStream,
     daemon: Mutex<ToDaemon>,
+    is_in_conversation: AtomicBool,
 }
 
 enum ToDaemon {
@@ -351,6 +353,15 @@ impl Host {
     pub fn devices(&self) -> Vec<Device> {
         let inner = lock(&self.shared.inner);
         inner.shown(&inner.kept.devices)
+    }
+
+    /// Whether somebody talks to an agent on one of them, and would be interrupted without this
+    /// host. `on_change` is called when that begins and ends.
+    #[must_use]
+    pub fn is_in_conversation(&self) -> bool {
+        let inner = lock(&self.shared.inner);
+        let mut connections = inner.connections.values();
+        connections.any(|it| it.connection.is_in_conversation.load(Ordering::Relaxed))
     }
 
     /// The devices that were paired since the last call, as they were then, also if one was in the

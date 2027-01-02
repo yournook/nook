@@ -8,21 +8,23 @@ use gpui::{
     prelude::*, px, size,
 };
 use nook_app_model::card::{Card, Mark};
+use nook_app_model::nook_client::update::Version;
 use nook_app_model::nook_protocol::board::{Board, Group};
-use nook_app_model::{Link, Scope, Snapshot, Spot};
+use nook_app_model::{Link, Older, Scope, Snapshot, Spot};
 use nook_words::say;
 
 use super::card::CardFace;
-use super::{issues, new_task, project, talk};
+use super::{issues, new_task, new_version, project, talk};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{Shell, name_of};
-use crate::ui::button::{button, width_of};
+use crate::ui::button::{Button, button, width_of};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::scrollbar::scrollbar;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, strong, words};
+use crate::updates::Updates;
 
 /// How wide the columns are beside each other.
 const WIDTHS: [f32; 4] = [20., 26., 32., 22.];
@@ -340,6 +342,16 @@ impl Shell {
 
     /// Before the first project.
     fn without_projects(snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
+        if let Some(misfit) = Misfit::of(&snapshot.link, cx) {
+            return nothing("", cx)
+                .px(px(40.))
+                .child(
+                    words(misfit.says, 16., cx.theme().body)
+                        .max_w(px(560.))
+                        .text_center(),
+                )
+                .children(misfit.button.map(|it| it.main(true)));
+        }
         match snapshot.link {
             Link::Online => nothing(say!("No projects yet."), cx).child(
                 button("add-first", say!("Add a project"))
@@ -538,7 +550,14 @@ impl Shell {
                 .child(sign(mark, color, px(13.)))
                 .child(line(text, 13., theme.body).flex_1())
         };
-        if let Some(says) = snapshot.link.says() {
+        if let Some(misfit) = Misfit::of(&snapshot.link, cx) {
+            // Without projects, it has the place of the board.
+            if !snapshot.projects.is_empty() {
+                let text = say!("{says} What you see can be old.", says = misfit.says);
+                let update = misfit.button.map(|it| it.height(px(28.)));
+                rows.push(row(Mark::Broken, theme.red, text).children(update));
+            }
+        } else if let Some(says) = snapshot.link.says() {
             let again = button(
                 "again",
                 if snapshot.link == Link::NotRunning {
@@ -583,6 +602,52 @@ impl Shell {
             rows.push(row(Mark::Asks, theme.yellow, text).child(look));
         }
         rows
+    }
+}
+
+/// This app and the daemon do not understand each other.
+struct Misfit {
+    says: String,
+    /// `None` if there is nothing to do but to wait.
+    button: Option<Button>,
+}
+
+impl Misfit {
+    /// Also `None` in a build for developers, which cannot do anything about it.
+    fn of(link: &Link, cx: &App) -> Option<Self> {
+        let Link::OtherVersion { older, .. } = link else {
+            return None;
+        };
+        let updates = Updates::of(cx).read(cx);
+        let (says, label) = { updates.can_update() }.then(|| misfit(*older, updates.waits()))?;
+        let button = label.map(|label| {
+            button("update-to-fit", label).on_click(|_, window, cx| new_version::update(window, cx))
+        });
+        Some(Self { says, button })
+    }
+}
+
+/// What it says, and what its button does. The daemon `waits` for its tasks before it is this
+/// version.
+fn misfit(older: Older, waits: Option<Version>) -> (String, Option<&'static str>) {
+    match (older, waits) {
+        (Older::App, _) => (
+            say!("This app is older than nook on this computer, so they do not understand each other.")
+                .to_owned(),
+            Some(say!("Update this app")),
+        ),
+        (Older::Nook, None) => (
+            say!("nook on this computer is older than this app, so they do not understand each other.")
+                .to_owned(),
+            Some(say!("Update nook")),
+        ),
+        (Older::Nook, Some(version)) => (
+            say!(
+                "The daemon is still the version before, because a task or a lead is active. It changes to nook {version} when nothing is active anymore.",
+                version
+            ),
+            None,
+        ),
     }
 }
 
@@ -632,5 +697,35 @@ mod tests {
         assert_eq!(width(180., false), Some(180.));
         assert_eq!(width(149., false), None);
         assert_eq!(width(149., true), Some(150.));
+    }
+
+    #[test]
+    fn an_app_and_a_daemon_that_do_not_fit_say_which_is_older_and_what_helps() {
+        let version = "99.0.0".parse().ok();
+        for (older, waits, begins, button) in [
+            (
+                Older::App,
+                None,
+                "This app is older",
+                Some("Update this app"),
+            ),
+            (
+                Older::App,
+                version,
+                "This app is older",
+                Some("Update this app"),
+            ),
+            (
+                Older::Nook,
+                None,
+                "nook on this computer is older",
+                Some("Update nook"),
+            ),
+            (Older::Nook, version, "The daemon is still", None),
+        ] {
+            let (says, label) = misfit(older, waits);
+            assert!(says.starts_with(begins), "{says}");
+            assert_eq!(label, button);
+        }
     }
 }

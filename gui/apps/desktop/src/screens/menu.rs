@@ -7,6 +7,7 @@ use gpui::{
 use nook_app_model::TaskKey;
 use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
+use nook_app_model::nook_client::update::Version;
 use nook_words::{Language, say};
 
 use crate::appearance::Appearance;
@@ -40,7 +41,7 @@ impl Item {
     }
 
     /// The same as its key does on the board.
-    fn action(name: &'static str, about: &'static str, action: impl Action) -> Self {
+    fn action(name: &'static str, about: impl Into<SharedString>, action: impl Action) -> Self {
         Self::new(name, about, move |window, cx| {
             window.dispatch_action(action.boxed_clone(), cx);
         })
@@ -132,6 +133,11 @@ impl Menu {
                 everything,
             ),
             Item::action(say!("Help"), say!("Words, marks, and keys"), keys::ShowHelp),
+            Item::action(
+                say!("Look for a new version"),
+                say!("This is nook {own}", own = Version::own()),
+                keys::LookForVersion,
+            ),
         ];
         if has_closed {
             let about = say!("Merged, cleaned, or dropped");

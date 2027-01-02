@@ -962,6 +962,34 @@ fn an_earlier_decision_that_comes_back_ends_nothing_that_came_after_it() {
     assert_eq!(kept(&events), [const { Vec::<u32>::new() }; 2]);
 }
 
+/// What is shown as the reason comes from that run, and a later one in which nothing happened has
+/// none.
+#[test]
+fn a_decision_after_an_untouched_conversation_is_about_the_run_before_it() {
+    use TaskState::{NeedsReview, Preparing, Running, Verifying};
+    let mut events = runs();
+    events.extend([
+        step(Running, Trigger::AgentSucceeded),
+        step(Verifying, Trigger::SignalsFound),
+        again(NeedsReview, Trigger::Talk, None),
+        step(Preparing, Trigger::PreparationSucceeded),
+        started(8),
+    ]);
+    let stop = history(events.clone()).if_untouched().unwrap();
+    events.push(Event::StateChanged(StateChanged::back_to(stop)));
+    assert_eq!(history(events.clone()).stopped_in(), 1);
+
+    let approved = Decision {
+        by: Decider::User,
+        commit: "c0ffee".to_owned(),
+        verdict: Verdict::Approved { reason: None },
+    };
+    let approved = StateChanged::decided(NeedsReview, approved).unwrap();
+    events.push(Event::StateChanged(approved));
+
+    assert_eq!(history(events).stopped_in(), 1);
+}
+
 #[test]
 fn an_agent_that_was_not_heard_needs_no_look_if_nothing_happened_in_its_run() {
     let unheard = Event::AgentUnheard(AgentUnheard {

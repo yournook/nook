@@ -41,6 +41,18 @@ async fn what_follows_in_a_log_has_room_and_the_settled_beginning_stays() {
     assert_eq!(String::from_utf8_lossy(&stderr[limit..]), after);
 }
 
+/// Whoever reads the log of a step that has ended gets no more than the limit.
+#[tokio::test]
+async fn a_log_is_cut_off_once_its_trimmer_has_finished() {
+    let home = TempHome::new();
+    let (files, trimmer) = create(home.path(), "agent").unwrap();
+    files[0].set_len(LIMIT + 1).unwrap();
+
+    trimmer.finish().await;
+
+    assert_eq!(files[0].metadata().unwrap().len(), LIMIT);
+}
+
 #[test]
 fn only_the_id_of_a_step_has_logs_and_they_are_those_of_the_task() {
     let stdout = |id| with_id(Path::new("/logs"), id).map(|files| files.stdout);

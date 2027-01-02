@@ -313,3 +313,17 @@ fn a_daemon_has_stopped_once_nobody_or_the_next_one_has_the_lock() {
         assert_eq!(found, expected, "{holder:?} {signaled:?}");
     }
 }
+
+/// Otherwise nook would start a daemon beside one that it only cannot reach.
+#[test]
+fn only_a_socket_on_which_nobody_listens_means_that_no_daemon_runs() {
+    let home = nook_test_support::TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    assert!(connect_to(&nook).unwrap().is_none());
+
+    // The system refuses a path that is this long.
+    let nook = NookDir::new(home.path().join("n".repeat(200)));
+    let error = connect_to(&nook).unwrap_err().to_string();
+    let says = format!("could not connect to {}", nook.socket().display());
+    assert_eq!(error, says);
+}

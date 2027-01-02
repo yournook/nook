@@ -202,6 +202,10 @@ fn a_key_is_taken_only_by_what_has_it_in_the_same_window() {
         says,
         "It is the key for: let the agent fix it in the details of a task"
     );
+
+    // Without that line, the one of all windows counts there.
+    let pressed = settings("", Terminal).press(details, key("f").into(), false);
+    assert!(matches!(pressed, Pressed::Taken { .. }), "{pressed:?}");
 }
 
 #[test]

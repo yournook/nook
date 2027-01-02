@@ -154,6 +154,7 @@ fn a_problem_is_new_if_it_says_something_else_and_not_if_its_line_moved() {
     assert_eq!(now(&["line 4: a is wrong"]), None);
     let new = "line 5: b is wrong";
     assert_eq!(now(&["line 4: a is wrong", new]).as_deref(), Some(new));
+    assert_eq!(now(&[new]).as_deref(), Some(new));
 }
 
 #[test]

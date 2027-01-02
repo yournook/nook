@@ -60,7 +60,25 @@ At most two tasks run at once, each with its agent. No rule is broken in these s
 
 ## What I ran
 
-The tests are still running. This part follows.
+All of it on Linux x86-64, with 4 cores, as root unless it says otherwise.
+
+| What | Result |
+| --- | --- |
+| The three new Rust tests without the corrections | All three failed, each with the fault of its trace |
+| The same with the corrections | Pass. The one with real daemons also 6 times in a row |
+| `bash formal/tla/ci.sh 52b09789`, which downloads TLC and runs `check.sh` | Passes. Each of the four corrections is missed when it is taken out |
+| `bash formal/tla/ci.sh HEAD` and `bash formal/ci.sh HEAD` | End at once, because nothing changed |
+| `cargo fmt --all --check` and clippy for the workspace, as in the gates | Clean |
+| `cargo test -p nook-core --locked` | 2395 pass and 11 fail in the library, 271 pass in `tests/all` |
+| `cargo test -p nook-cli --locked --no-fail-fast` | 58 pass and 1 fails in the program, 728 pass and 25 fail in `tests/all` |
+| The end-to-end cases, `e2e_script -- --include-ignored` | 5 pass, with every case without a real agent |
+
+None of the failures is from this change:
+
+- 16 need a normal user, because root may read and write everything: the 11 of nook-core, the one of the program, and 4 of `tests/all` (`tell` and `update`). They pass as another user.
+- 21 were 19 of `host` and 2 of `e2e_script`, because the machine had no `ssh`. With OpenSSH and `/run/sshd`, all 22 of `host` and both others pass.
+
+I did not run the tests of the other crates and of `gui/`, which did not change, nor the proofs in Lean. `formal/ci.sh` changed, so the job "Lean" runs for this branch. Here it stopped because it could not download Lean.
 
 ## What is missing
 

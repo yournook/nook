@@ -8,16 +8,16 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 ..hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii...aaaa
 ..jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...aaaa
 ..lllllllllllllllllllllllllllllllllll.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm...aaaa
-..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn...aaaa
-..ooooooooooooooooooooooooooooooooooo.ppppppppppppppppppppppppppppppppppp...aaaa
-......................................qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq...aaaa
-......................................qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq...aaaa
-......................................qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq...aaaa
-............................................................................aaaa
+..nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.ooooooooooooooooooooooooooooooooooo...aaaa
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ppppppppppppppppppppppppppppppppppp...aaaa
+..qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...aaaa
 ......................................rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...aaaa
-......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaa
-......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaa
+......................................rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr...aaaa
+............................................................................aaaa
 ......................................sssssssssssssssssssssssssssssssssss...aaaa
+......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaa
+......................................aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaa
+......................................ttttttttttttttttttttttttttttttttttt...aaaa
 ............................................................................aaaa
 ............................................................................aaaa
 ............................................................................aaaa
@@ -27,7 +27,7 @@ a click: menu None
   wheel: 
 b click: menu None; details of 18; pane List; item None; text from None
   wheel: 
-c click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: true, screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), lead: None }, to: Some(TalkTo { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }), leaves: false }); menu None
+c click: bottom Waits(FirstKey { key: Some(Key { code: Char('i'), ctrl: false, alt: false, shift: false, cmd: false }), asks: Some(Talk), screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), console: None }, there: Some(There { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }), leaves: false }); menu None
   wheel: 
 d click: menu None; form Some(Act(Approve, TaskId(18)))
   wheel: 
@@ -49,15 +49,17 @@ l click: menu None; form Some(Act(Resume, TaskId(18))); asks for ["Task"]
   wheel: 
 m click: bottom Command(Field { text: "", at: 0, kind: Line, columns: 18446744073709551615, first: 0 }); menu None
   wheel: 
-n click: menu None; help Some(Columns)
+n click: bottom Waits(FirstKey { key: Some(Key { code: Char('!'), ctrl: false, alt: false, shift: false, cmd: false }), asks: Some(Terminal), screen: Board, chosen: Chosen { task: Some(Card { space: 1, task: TaskId(18) }), shown: Project(ProjectName("app")), console: None }, there: Some(There { card: Some(Card { space: 1, task: TaskId(18) }), project: Some(ProjectName("app")), group: None }), leaves: false }); menu None
   wheel: 
-o click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
+o click: menu None; help Some(Columns)
   wheel: 
 p click: menu None; closed, chosen Some(TaskId(9))
   wheel: 
-q click: projects have keys: true; menu None
+q click: bottom Done { text: "Opening issue #52 in the browser.", since: None }; menu None; asks for ["Open"]
   wheel: 
-r click: menu None; usage true; asks for ["RefreshUsage"]
+r click: projects have keys: true; menu None
   wheel: 
-s click: bottom Leave(Q); menu None
+s click: menu None; usage true; asks for ["RefreshUsage"]
+  wheel: 
+t click: bottom Leave(Q); menu None
   wheel: 

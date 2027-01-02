@@ -201,7 +201,9 @@ impl Fake {
                     let news = Box::new(news);
                     Response::Followed { project, news }
                 }
-                Request::Attach { size, .. } | Request::AttachLead { size, .. }
+                Request::Attach { size, .. }
+                | Request::AttachLead { size, .. }
+                | Request::AttachTerminal { size, .. }
                     if state.answers.is_empty() && state.answer.is_none() =>
                 {
                     state.requests.push(request);

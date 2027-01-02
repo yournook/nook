@@ -16,7 +16,7 @@ use crate::help::Topic;
 use crate::menu::tests::screens;
 use crate::parts::control;
 use crate::session::What;
-use crate::talk_to::TalkTo;
+use crate::talk_to::There;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -62,7 +62,7 @@ fn all_other() -> String {
         .chain('0'..='9')
         .map(|char| format!("alt+{char}"));
     let others = alt.chain((1..=12).map(|number| format!("f{number}")));
-    let others = others.chain("!#$%&()*+-;=@[]^_{|}~".chars().map(String::from));
+    let others = others.chain("#$%&()*+-;<=>@[]^_{|}~".chars().map(String::from));
     let all = KeyAction::ALL.iter().zip(others);
     let lines: Vec<_> = all
         .map(|(action, key)| format!("{} = \"{key}\"", action.verb()))
@@ -102,6 +102,10 @@ fn everywhere() -> Vec<(String, App)> {
     print_lead(&mut lead, &long);
     press(&mut lead, control('u'));
     all.push(("a long one with a lead".to_owned(), lead));
+    let mut shell = beside(Window::Terminal);
+    print_lead(&mut shell, &long);
+    press(&mut shell, control('u'));
+    all.push(("a long one in a shell".to_owned(), shell));
     let mut closed = app(Scheme::Plain, like_the_design_with_pull_requests());
     render(&mut closed, SIZE.0, SIZE.1);
     type_keys(&mut closed, "v");
@@ -182,7 +186,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
         let kind = format!("{:?}", app.screen().unwrap());
         kinds.entry(kind).or_default().push((name, app));
     }
-    assert_eq!(kinds.len(), 7, "{:?}", kinds.keys());
+    assert_eq!(kinds.len(), 8, "{:?}", kinds.keys());
     let look = |all: Vec<(String, App)>| {
         let (mut works, mut listed) = (BTreeSet::new(), BTreeSet::new());
         for (name, app) in all {
@@ -190,7 +194,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
             let here = app.screen().unwrap();
             for &action in KeyAction::ALL.iter().filter(|it| it.works(here)) {
                 let told = format!("{name}: {}", action.verb());
-                if TalkTo::has(Some(&app.who_is_there()), action) == Some(false) {
+                if There::has(Some(&app.what_is_there()), action) == Some(false) {
                     // Only a single key says that nobody is there.
                     continue;
                 }
@@ -242,7 +246,7 @@ fn every_action_works_with_another_key_and_without_one_from_the_list_on_every_sc
                 }
                 press(&mut changed, f12);
                 assert_eq!(seen(&changed), expected, "{told}");
-                if (here, action) != (Screen::Board, KeyAction::Talk) {
+                if !action.asks(here) {
                     let mut two = app.clone();
                     line(&mut two, "\"f11 f12\"");
                     press(&mut two, KeyCode::F(11));
@@ -289,6 +293,7 @@ fn missing_in(found: &BTreeSet<String>) -> Vec<String> {
         Screen::Talk,
         Screen::Ended,
         Screen::Lead,
+        Screen::Shell,
         Screen::Projects,
     ];
     let all = screens.into_iter().flat_map(|on| {
@@ -327,6 +332,8 @@ fn has_all_but_what_another_entry_does(listed: &BTreeSet<String>) {
         "Ended menu",
         "Lead menu",
         "Lead open",
+        "Shell menu",
+        "Shell open",
         "Projects menu",
         "Projects leave",
         "Projects left",
@@ -342,8 +349,8 @@ fn names_a_key(word: &str) -> bool {
         let all = KeyAction::ALL.iter().flat_map(|it| keys.of(*it));
         all.map(ToString::to_string).collect()
     });
-    // `a` is mostly the article, and `?` stands before something that waits for an answer.
-    let is_word = ["a", "?"].contains(&word) || word.len() > 1 && !word.contains('+');
+    // `a` is mostly the article, and the others are marks: of a question, and of an error.
+    let is_word = ["a", "?", "!"].contains(&word) || word.len() > 1 && !word.contains('+');
     !is_word && NAMES.contains(word)
 }
 
@@ -1313,19 +1320,27 @@ fn the_text_about_another_task_names_the_key_in_use_at_once() {
 }
 
 fn beside(window: Window) -> App {
-    let mut app = if window == Window::Lead {
-        let mut app = shop_board(Scheme::Plain, SIZE);
-        talk_to_lead(&mut app, crate::fixtures::name("app"), SIZE, "ready");
-        app
-    } else {
-        let talks = Task {
-            interactive: true,
-            ..task(1, TaskState::Running, "why", 1)
-        };
-        let mut app = app(Scheme::Plain, vec![talks]);
-        render(&mut app, SIZE.0, SIZE.1);
-        talk_to(&mut app, 1, SIZE, b"ready");
-        app
+    let mut app = match window {
+        Window::Lead => {
+            let mut app = shop_board(Scheme::Plain, SIZE);
+            talk_to_lead(&mut app, crate::fixtures::name("app"), SIZE, "ready");
+            app
+        }
+        Window::Terminal => {
+            let mut app = shop_board(Scheme::Plain, SIZE);
+            type_in_shell(&mut app, shell_of("app", None), SIZE, "ready");
+            app
+        }
+        _ => {
+            let talks = Task {
+                interactive: true,
+                ..task(1, TaskState::Running, "why", 1)
+            };
+            let mut app = app(Scheme::Plain, vec![talks]);
+            render(&mut app, SIZE.0, SIZE.1);
+            talk_to(&mut app, 1, SIZE, b"ready");
+            app
+        }
     };
     press(&mut app, control('g'));
     render(&mut app, SIZE.0, SIZE.1);
@@ -1334,7 +1349,7 @@ fn beside(window: Window) -> App {
 
 #[test]
 fn only_ctrl_with_g_goes_back_to_an_agent() {
-    for window in [Window::Talk, Window::Lead] {
+    for window in [Window::Talk, Window::Lead, Window::Terminal] {
         let mut app = beside(window);
         let before = render(&mut app, SIZE.0, SIZE.1);
         app.asks.clear();
@@ -1361,7 +1376,7 @@ fn in_window(window: Window) -> App {
     let mut app = match window {
         Window::Board | Window::Details => board(),
         Window::Closed => app(Scheme::Plain, like_the_design_with_pull_requests()),
-        Window::Talk | Window::Lead => beside(window),
+        Window::Talk | Window::Lead | Window::Terminal => beside(window),
         Window::Projects => shop_board(Scheme::Plain, SIZE),
     };
     render(&mut app, SIZE.0, SIZE.1);
@@ -1405,6 +1420,7 @@ fn a_table_of_a_window_changes_its_key_there_and_in_no_other_window() {
         (Window::Closed, KeyAction::Open, " y Open "),
         (Window::Talk, KeyAction::Finish, " y "),
         (Window::Lead, KeyAction::Clear, " y Clear "),
+        (Window::Terminal, KeyAction::CloseTerminal, " y Close "),
         (Window::Projects, KeyAction::AddProject, " y Add "),
     ] {
         let told = format!("{window:?}");
@@ -1516,15 +1532,15 @@ fn who_types_reads_and_clicks_the_keys_in_use_that_need_a_ctrl_g_first() {
     let mut lead = beside(Window::Lead);
     set(&mut lead, "[keys.lead]\nopen = \"w\"\ntalk = \"y\"");
     type_keys(&mut lead, "i");
-    assert!(!lead.types_to_the_lead());
+    assert!(!lead.types_in_the_console());
     type_keys(&mut lead, "w");
-    assert!(lead.types_to_the_lead());
+    assert!(lead.types_in_the_console());
     press(&mut lead, control('g'));
     type_keys(&mut lead, "y");
-    assert!(lead.types_to_the_lead());
+    assert!(lead.types_in_the_console());
     type_keys(&mut lead, "yw");
     press(&mut lead, KeyCode::Enter);
-    assert!(lead.types_to_the_lead() && lead.menu.is_none());
+    assert!(lead.types_in_the_console() && lead.menu.is_none());
 }
 
 /// In a field, a changed key is a letter like every other one.

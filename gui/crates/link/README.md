@@ -10,11 +10,11 @@ This crate lets your phone or tablet use nook on your computer. The daemon of no
 
 **Nobody in between can read or change anything.** The connection is encrypted with [Noise](https://noiseprotocol.org/noise.html), as the crate `snow` implements it: `Noise_IK_25519_ChaChaPoly_BLAKE2s` for a paired device, and `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` with the token for pairing. A message that is changed, repeated, missing, or out of order ends the connection. Somebody who records the first message of a device and sends it again reaches nothing: your computer does nothing for a device before its first message after the handshake, which only the device can make.
 
-**A paired device can do what you can do with nook.** It can approve and merge, start tasks, talk to agents, and change settings, projects, and accounts. Only two things are left to the computer itself: no device may restart the daemon, or speak as the program of an agent.
+**A paired device can do what you can do with nook.** It can approve and merge, start tasks, talk to agents, open terminals, and change settings, projects, and accounts. Only three things are left to the computer itself: no device may restart the daemon, speak as the program of an agent, or close the terminals of a device that was removed.
 
 Your computer reads each line that a device sends as a request of the protocol, and writes it again from what it has read. So the daemon gets what was understood and nothing else.
 
-**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before.
+**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before. When you revoke a device, the terminals that it opened close too, with everything that runs in them. Your computer itself tells the daemon which device opens one.
 
 **Strangers can hold little.** A connection has 10 seconds to prove whose it is, and at most 16 are open at once before that, 4 of them from the same address. With IPv6, a whole /64 network counts as one address. A key that is not in the list gets no answer that says why.
 

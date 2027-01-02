@@ -32,6 +32,7 @@ impl Scheduler {
             let report = |mut task: Task| {
                 task.tell(activities.get(&task.id).copied());
                 task.not_closed = this.why_not_closed(&name, &task);
+                task.has_terminal = this.has_terminal(&name, task.id);
                 let needs_you = this.what_it_needs(&name, store, &task, &settings);
                 TaskReport {
                     needs_you: needs_you.map(Box::new),
@@ -221,6 +222,7 @@ impl Scheduler {
         details.task.activity = activity.filter(|_| runs);
         task.tell(activity);
         task.not_closed = self.why_not_closed(project, &task);
+        details.task.has_terminal = self.has_terminal(project, id);
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);
         let project = project.clone();
         let told = self.blocking(move |this| {

@@ -42,6 +42,7 @@ Each feature has its own page:
 - [Tasks from an issue](terminal-ui/issues.md): start a task from an issue on GitHub
 - [Talking with the agent](terminal-ui/talking.md): conversations, their keys, and the changes beside them
 - [Talking with the lead](terminal-ui/lead.md): an agent in a project or a group that belongs to no task, and its keys
+- [A terminal of your own](terminal-ui/terminal.md): your shell in the worktree of a task or in the clone of a project, and its keys
 - [Pull requests](terminal-ui/pull-requests.md): how they are opened, followed, merged, and closed
 - [Gates](terminal-ui/gates.md): the commands that judge a change
 - [What a step leaves running](terminal-ui/left-running.md): processes that keep running after the setup, the agent, or a gate has ended
@@ -56,7 +57,7 @@ Each feature has its own page:
 
 ## Help
 
-`?` explains the columns, the marks, the gates, and everything else on the screen that has a name, in twelve topics. It opens at the topic that fits the current screen. Clicking `? Help` in the first row, or `?` in the top line of a task, does the same.
+`?` explains the columns, the marks, the gates, and everything else on the screen that has a name, in thirteen topics. It opens at the topic that fits the current screen. Clicking `? Help` in the first row, or `?` in the top line of a task, does the same.
 
 | Key | What it does |
 |---|---|
@@ -103,7 +104,7 @@ The fields for finding and for a command have one line. So do the note of an app
 
 ## Keys outside a text field
 
-`space` lists the keys of the current screen. You can also find them in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), [the conversation](terminal-ui/talking.md#the-keys), and [the conversation with a lead](terminal-ui/lead.md#the-conversation). All pages name the default keys, and [you can change them](terminal-ui/keys.md).
+`space` lists the keys of the current screen. You can also find them in the tables about [the board](terminal-ui/board.md#the-keys-of-the-board), [the projects](terminal-ui/projects.md), [the details](terminal-ui/details.md), [the closed tasks](terminal-ui/closed-tasks.md), [the actions](terminal-ui/actions.md), [the conversation](terminal-ui/talking.md#the-keys), [the conversation with a lead](terminal-ui/lead.md#the-conversation), and [a terminal](terminal-ui/terminal.md#the-window). All pages name the default keys, and [you can change them](terminal-ui/keys.md).
 
 The keys are English letters. Full-width letters and the full-width space work too, so you don't have to turn off an input method that types them. If you type a letter of another script, a message asks you to switch.
 

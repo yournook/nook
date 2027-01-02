@@ -649,7 +649,10 @@ fn the_steps_of_an_active_task_still_start_after_going_back_to_an_older_version(
 
     let said = succeeded(&machine.nook(&["self", "rollback"]));
 
-    assert!(said.contains("1 task(s) or lead(s) are active."), "{said}");
+    assert!(
+        said.contains("1 task(s), lead(s), or terminal(s) are active."),
+        "{said}"
+    );
     assert_eq!(machine.version(), format!("nook {OLD}\n"));
     fs::write(go, "").expect("the file should be written");
     // The gate starts only now.
@@ -696,10 +699,12 @@ fn an_update_leaves_an_active_task_alone_and_the_new_version_runs_afterwards() {
     let said = succeeded(&machine.nook(&["self", "update"]));
 
     let waits = format!(
-        "1 task(s) or lead(s) are active. The daemon goes on with the version before until they \
-         have ended, and then starts again with nook {NEW}. If you do not want to wait for a lead, \
-         go to it with `nook lead`, or end its conversation with `nook lead clear`. If they cannot \
-         reach the daemon now, `nook daemon stop` ends all that is active.\n"
+        "1 task(s), lead(s), or terminal(s) are active. The daemon goes on with the version before \
+         until they have ended, and then starts again with nook {NEW}. If you do not want to wait \
+         for a lead, go to it with `nook lead`, or end its conversation with `nook lead clear`. \
+         `nook terminal --close` ends the terminal of a project, and `nook terminal <task-id> \
+         --close` that of a task. If they cannot reach the daemon now, `nook daemon stop` ends all \
+         that is active.\n"
     );
     assert!(said.ends_with(&waits), "{said}");
     assert_eq!(pid_in_lock(&machine.home), Some(before));
@@ -885,12 +890,15 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
     other_daemon(&machine.home, 2);
     machine.assert_refused(
         "update",
-        "2 task(s) or lead(s) are still active with the version before",
+        "2 task(s), lead(s), or terminal(s) are still active with the version before",
     );
 
     machine.keep_an_old_one();
     let said = succeeded(&machine.nook(&["self", "rollback"]));
-    assert!(said.contains("2 task(s) or lead(s) are active."), "{said}");
+    assert!(
+        said.contains("2 task(s), lead(s), or terminal(s) are active."),
+        "{said}"
+    );
 
     machine.place_nook(&machine.installed());
     other_daemon(&machine.home, 0);
@@ -1275,7 +1283,10 @@ fn a_new_version_says_whether_its_screen_could_work_with_the_daemon() {
 
     assert!(!refused.status.success());
     let error = stderr_of(&refused);
-    assert!(error.contains("2 task(s) or lead(s) are active"), "{error}");
+    assert!(
+        error.contains("2 task(s), lead(s), or terminal(s) are active"),
+        "{error}"
+    );
 }
 
 /// On a board that the person looks at, with a task that runs all the time.
@@ -1300,7 +1311,10 @@ fn one_press_in_the_terminal_ui_leads_to_the_new_version_and_the_task_goes_on() 
     screen.send(b"q");
     screen.wait_for_text(LONG, &format!("nook {NEW} is there"));
     screen.send(b"V");
-    screen.wait_for_text(LONG, "1 task or lead is active on this computer.");
+    screen.wait_for_text(
+        LONG,
+        "1 task, lead, or terminal is active on this computer.",
+    );
     screen.wait_for_text(LONG, "Tasks are\\u{1b}[31m faster");
     screen.send(b"\r");
 

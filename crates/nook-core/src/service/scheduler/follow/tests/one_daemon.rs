@@ -66,7 +66,7 @@ async fn a_project_can_be_stopped_with_all_that_runs_after_a_push() {
 async fn the_daemon_can_start_again_after_a_push() {
     let fixture = Fixture::pushed_here("echo mine > code").await;
 
-    fixture.scheduler.plan_restart();
+    fixture.scheduler.plan_restart().await;
 
     let closed = fixture.scheduler.closed_to_restart();
     timeout(LONG, closed).await.expect("nothing is active");

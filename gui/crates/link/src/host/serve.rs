@@ -3,6 +3,7 @@
 use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{IpAddr, Shutdown, TcpStream};
 use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -10,6 +11,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use nook_protocol::protocol::{ErrorCode, PROTOCOL_VERSION, Request, Response};
 use nook_protocol::start_time::START_TIMEOUT;
+use nook_protocol::text::one_line;
+use nook_words::say;
 use rustix::io::ioctl_fionread;
 
 use super::{Connection, Entry, KeptDevice, MOST_OF_A_DEVICE, SEEN_EVERY, Shared, ToDaemon, lock};
@@ -192,7 +195,7 @@ impl Registered {
         stream.set_write_timeout(None)?;
         // So often it looks whether the device is still there while the daemon takes nothing.
         daemon.set_write_timeout(Some(PING_EVERY))?;
-        self.join(&daemon, sealer, opener, Gate::new(active_tasks))
+        self.join(&daemon, sealer, opener, Gate::new(device, active_tasks))
     }
 
     /// In one step, so that revoking a device finds every connection that was let in before.
@@ -347,16 +350,11 @@ fn is_late(error: &io::Error) -> bool {
 
 /// The protocol of the daemon and how many tasks are active. No daemon stops because of this
 /// question, and the connection can be used after it.
-fn ask_version(mut daemon: &UnixStream) -> io::Result<(u32, u32)> {
-    const LONGEST: u64 = 4096;
-    let mut hello = serde_json::to_vec(&Request::Hello { protocol: 0 })?;
-    hello.push(b'\n');
-    daemon.write_all(&hello)?;
+fn ask_version(daemon: &UnixStream) -> io::Result<(u32, u32)> {
     daemon.set_read_timeout(Some(START_TIMEOUT))?;
-    let mut line = Vec::new();
-    BufReader::new(daemon.take(LONGEST)).read_until(b'\n', &mut line)?;
+    let answer = ask(daemon, &Request::Hello { protocol: 0 })?;
     daemon.set_read_timeout(None)?;
-    match serde_json::from_slice(&line)? {
+    match answer {
         Response::Error {
             code:
                 ErrorCode::VersionMismatch {
@@ -366,6 +364,42 @@ fn ask_version(mut daemon: &UnixStream) -> io::Result<(u32, u32)> {
                 },
             ..
         } => Ok((daemon_protocol, active_tasks)),
+        _ => Err(closed()),
+    }
+}
+
+/// For a request with a short answer. It waits as long as the read timeout of `daemon`.
+fn ask(mut daemon: &UnixStream, request: &Request) -> io::Result<Response> {
+    const LONGEST: u64 = 4096;
+    let mut line = serde_json::to_vec(request)?;
+    line.push(b'\n');
+    daemon.write_all(&line)?;
+    let mut line = Vec::new();
+    BufReader::new(daemon.take(LONGEST)).read_until(b'\n', &mut line)?;
+    Ok(serde_json::from_slice(&line)?)
+}
+
+/// What a device that is not trusted anymore has started in them would go on otherwise.
+pub(super) fn close_terminals(daemon: &Path, device: PublicKey) -> io::Result<()> {
+    let Ok(daemon) = UnixStream::connect(daemon) else {
+        // No terminal is open without a daemon.
+        return Ok(());
+    };
+    let (protocol, _) = ask_version(&daemon)?;
+    if protocol != PROTOCOL_VERSION {
+        return Err(io::Error::other(say!("the daemon is another version")));
+    }
+    daemon.set_read_timeout(Some(START_TIMEOUT))?;
+    ask(&daemon, &Request::Hello { protocol })?;
+    let device = device.to_string();
+    match ask(&daemon, &Request::CloseTerminalsOfDevice { device })? {
+        // The second one is a daemon of an earlier version, which has no terminals.
+        Response::TerminalClosed { .. }
+        | Response::Error {
+            code: ErrorCode::UnknownCommand,
+            ..
+        } => Ok(()),
+        Response::Error { message, .. } => Err(io::Error::other(one_line(&message))),
         _ => Err(closed()),
     }
 }

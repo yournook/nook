@@ -19,6 +19,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -37,6 +38,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -55,6 +57,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -73,6 +76,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -121,6 +125,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -163,6 +168,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -217,6 +223,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -235,6 +242,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -281,6 +289,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -299,6 +308,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -317,6 +327,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -347,6 +358,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -365,6 +377,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -383,6 +396,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -401,6 +415,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     },
     {
@@ -428,6 +443,7 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null
     }
   ],
@@ -442,7 +458,8 @@
     "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
     "on_github": null,
     "settings": null
-  }
+  },
+  "has_terminal": false
 }
 {
   "version": 2,
@@ -464,6 +481,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-1",
     "agent": "simple",
@@ -641,6 +659,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-2",
     "agent": "simple",
@@ -814,6 +833,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-3",
     "agent": "simple",
@@ -989,6 +1009,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -1155,6 +1176,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -1283,6 +1305,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -1473,6 +1496,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-7",
     "agent": "simple",
@@ -1632,6 +1656,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -1819,6 +1844,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-9",
     "agent": "simple",
@@ -1959,6 +1985,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-10",
     "agent": "simple",
@@ -2099,6 +2126,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/write-the-guide",
     "agent": "simple",
@@ -2261,6 +2289,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-12",
     "agent": "simple",
@@ -2357,6 +2386,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-13",
     "agent": "simple",
@@ -2456,6 +2486,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-14",
     "agent": "simple",
@@ -2557,6 +2588,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-15",
     "agent": "simple",
@@ -2678,6 +2710,7 @@
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-16",
     "agent": "simple",

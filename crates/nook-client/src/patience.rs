@@ -41,6 +41,7 @@ impl Patience {
             | Request::FinishSession { .. }
             | Request::Attach { .. }
             | Request::AttachLead { .. }
+            | Request::AttachTerminal { .. }
             | Request::Subscribe { .. }
             | Request::Unsubscribe { .. }
             | Request::WatchUsage
@@ -88,6 +89,9 @@ impl Patience {
             | Request::StartProject { .. }
             | Request::UpdateBase { .. }
             | Request::StartLead { .. }
+            | Request::OpenTerminal { .. }
+            | Request::CloseTerminal { .. }
+            | Request::CloseTerminalsOfDevice { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }
             | Request::Ping

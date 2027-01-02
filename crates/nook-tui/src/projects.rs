@@ -293,6 +293,16 @@ impl App {
                 self.bottom = Bottom::Message(fill(&self.keys(), said));
             }
             KeyAction::Talk => self.open_lead(self.spaces.shown_entry()),
+            KeyAction::Terminal if self.spaces.is_empty() => {
+                let said =
+                    say!("Without a project, there is no clone. <add_project> adds a project.");
+                self.bottom = Bottom::Message(fill(&self.keys(), said));
+            }
+            KeyAction::Terminal if self.spaces.shown_group().is_some() => {
+                let said = say!("Choose one project of the group to open a terminal in its clone.");
+                self.bottom = Bottom::Message(said.to_owned());
+            }
+            KeyAction::Terminal => self.open_shell_here(),
             KeyAction::AddProject => {
                 let machine = self.spaces.shown().project.machine;
                 self.open_project_form(Change::Add(machine));

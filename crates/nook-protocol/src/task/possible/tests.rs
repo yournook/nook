@@ -24,6 +24,40 @@ fn lost(state: TaskState, previous: TaskState) -> Task {
 }
 
 #[test]
+fn a_terminal_needs_a_worktree_or_is_open_already() {
+    let why = |task: &Task| task.why_no_terminal();
+    let yet = "Task 18 has no worktree yet. Open the terminal once its agent has started.";
+    let gone = "Task 18 is closed, so it has no worktree anymore.";
+    for (state, says) in [
+        (TaskState::Queued, Some(yet)),
+        (TaskState::Running, None),
+        (TaskState::NeedsReview, None),
+        (TaskState::Failed, None),
+        (TaskState::Merged, Some(gone)),
+        (TaskState::Dropped, Some(gone)),
+    ] {
+        let told = why(&task(state));
+        let told = told.map(|it| it.replace(&task(state).id.to_string(), "18"));
+        assert_eq!(told.as_deref(), says, "{state}");
+        let open = Task {
+            has_terminal: true,
+            ..task(state)
+        };
+        assert_eq!(why(&open), None, "{state}");
+    }
+    let again = Task {
+        runs: 2,
+        ..task(TaskState::Queued)
+    };
+    assert_eq!(why(&again), None, "the worktree of the run before stays");
+    let bare = Task {
+        previous_state: Some(TaskState::Preparing),
+        ..task(TaskState::Error)
+    };
+    assert!(why(&bare).is_some());
+}
+
+#[test]
 fn each_state_allows_what_makes_sense_in_it() {
     use ActionKind::{Approve, Change, Clean, Drop, Fix, MoreTime, Recheck, Reject, Resume, Retry};
     for &state in TaskState::VARIANTS {

@@ -16,6 +16,8 @@ pub mod refs;
 pub(crate) mod resume;
 pub mod retry;
 pub(crate) mod rust_tests;
+pub(crate) mod seats;
+pub(crate) mod shell;
 pub(crate) mod start;
 pub(crate) mod step;
 pub(crate) mod task_run;

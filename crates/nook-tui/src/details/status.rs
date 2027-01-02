@@ -8,7 +8,7 @@ use nook_words::say;
 use super::item::{Item, ItemId, Show, Tone};
 use super::signals::Looked;
 use super::{Details, Section, section};
-use crate::by_hand::{self, note};
+use crate::by_hand;
 use crate::card::{has_other_commits, on_its_own, reason, standing};
 use crate::keys::fill;
 use crate::motion::Mark;
@@ -66,15 +66,15 @@ impl Status {
         };
         // It can have changed after the results were read.
         let about = { overview.about_earlier() }.filter(|about| !more.contains(about));
-        let found = note(overview);
-        let new = found.clone().filter(|new| !more.contains(new));
+        let new = { overview.before_the_reason() }.filter(|new| !more.contains(new));
         let more = Some(more).filter(|more| !more.is_empty());
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
         let said = new.into_iter().chain(more).chain(about);
         let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
         let (name, next) = name_and_next(overview);
-        let is_put_off = found.filter(|_| overview.next_start().is_none());
+        let by_hand = { overview.by_hand.as_ref() }.and_then(|found| found.note());
+        let is_put_off = by_hand.filter(|_| overview.next_start().is_none());
         let next = match Then::of(details, overview, looked, false, keys) {
             Some(then) => then.next(),
             None => fill(keys, is_put_off.map_or(next, |_| by_hand::next())),

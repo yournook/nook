@@ -961,7 +961,7 @@ fn a_conversation_does_not_open_over_what_the_user_does_meanwhile() {
     let mut app = board();
     start(&mut app);
     type_keys(&mut app, "ip");
-    assert!(app.lead.is_some());
+    assert!(app.console.is_some());
     accept(&mut app);
     assert!(app.talk.is_none());
     // It is still the chosen one.

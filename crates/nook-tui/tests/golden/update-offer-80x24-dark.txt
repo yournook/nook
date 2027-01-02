@@ -2,19 +2,19 @@
  N╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮
  ▌│ nook 0.2.0 is there. This is nook 0.1.0.                                 │m
   │                                                                          │m
-  │ 3 tasks or leads are active on this computer. They go on with nook       │h
-  │ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │h
-  │ anymore.                                                                 │m
+  │ 3 tasks, leads, or terminals are active on this computer. They go on     │h
+  │ with nook 0.1.0, and the daemon changes to nook 0.2.0 when nothing is    │h
+  │ active anymore.                                                          │m
   │                                                                          │h
- W│ Each lead that is open ends then, with what is typed in it and not sent. │
-  │                                                                          │s
+ W│ Each lead and each terminal that is open ends then, with what is typed   │
+  │ in it and not sent.                                                      │s
+  │                                                                          │m
   │ What is new in nook 0.2.0:                                               │m
   │                                                                          │m
-  │ The terminal UI updates nook                                             │m
- Q│                                                                          │
-  │ • A line in the first row says that there is a new version.              │m
- R│ • Agents that stop at a usage limit go on by themselves once the limit   │
-  │   is over, also after a restart of the computer.                         │h
+ Q│ The terminal UI updates nook                                             │
+  │                                                                          │m
+ R│ • A line in the first row says that there is a new version.              │
+  │ • Agents that stop at a usage limit go on by themselves once the limit   │h
   │                                                                          │d
   │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
   │                                                                          │
@@ -33,10 +33,10 @@ osbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbho
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .abmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmggggmggmgggmggmggggmggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
-..bmnnnmnnnnnnnnmnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
-.fbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+.fbmnnnmnnnnnnnnmnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .ibmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.

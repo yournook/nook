@@ -9,6 +9,7 @@ use std::process::{Command, ExitStatus, Output, Stdio};
 use std::{env, fs};
 
 use anyhow::{Context, anyhow};
+use nook_protocol::open_terminal::BusyTerminal;
 use serde::{Deserialize, Serialize};
 
 use super::Version;
@@ -113,6 +114,9 @@ pub enum Step {
         version: Version,
         /// The daemon goes on with the version before until they have ended.
         active_tasks: u32,
+        /// Those of the active ones in which a program runs.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        terminals: Vec<BusyTerminal>,
         /// Why the daemon could not be told.
         problem: Option<String>,
     },
@@ -143,15 +147,18 @@ impl Step {
             Self::UpToDate { version, .. } => Self::Updated {
                 version,
                 active_tasks: 0,
+                terminals: Vec::new(),
                 problem: before,
             },
             Self::Updated {
                 version,
                 active_tasks,
+                terminals,
                 problem,
             } => Self::Updated {
                 version,
                 active_tasks,
+                terminals,
                 problem: problem.or(before),
             },
             other => other,
@@ -235,6 +242,7 @@ pub(super) fn update(program: &Program, app: Option<&Path>, mut tell: impl FnMut
                 Some(version) => Step::Updated {
                     version,
                     active_tasks: 0,
+                    terminals: Vec::new(),
                     problem: None,
                 },
                 None => Step::Failed { why },

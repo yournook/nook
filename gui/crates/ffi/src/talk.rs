@@ -40,17 +40,20 @@ pub struct TalkView {
     pub title: String,
     /// Such as `Task 4 · 5 min`.
     pub about: Option<String>,
-    /// Where it stands. It is empty for a lead that one can talk with.
+    /// Where it stands. It is empty for a lead and a terminal that one can type in.
     pub state: String,
     pub symbol: String,
     pub turns: bool,
     pub tone: Tone,
-    /// What to know besides: why it did not work, or what the lead does not know yet.
+    /// What to know besides: why it did not work, what the lead does not know yet, or that an agent
+    /// works where the terminal is.
     pub notice: Option<String>,
     /// What is typed goes to the agent.
     pub can_type: bool,
     pub has_ended: bool,
     pub is_lead: bool,
+    /// The shell of the person, and no agent.
+    pub is_terminal: bool,
     /// Whether the person says that it is decided, if it is about a task and goes on.
     pub is_decided: Option<bool>,
     pub can_clear: bool,
@@ -176,6 +179,21 @@ impl Computer {
         Ok(TalkScreen::new(self, whom, listener))
     }
 
+    /// The terminal of the person in the worktree of a task, or in the clone without a `number`. It
+    /// is opened if it is not open.
+    pub fn terminal(
+        self: Arc<Self>,
+        project: &str,
+        number: Option<u64>,
+        listener: Arc<dyn TalkListener>,
+    ) -> Result<Arc<TalkScreen>, Problem> {
+        let key = match number {
+            Some(number) => self.key(project, number)?.terminal(),
+            None => self.project(project)?.terminal(),
+        };
+        Ok(TalkScreen::new(self, Whom::Terminal(key), listener))
+    }
+
     /// With the lead of a project or a group, which is started if it does not run.
     pub fn talk_with_lead(
         self: Arc<Self>,
@@ -201,10 +219,11 @@ impl TalkScreen {
             symbol: String::new(),
             turns: false,
             tone: Tone::Quiet,
-            notice: stand.why.clone().or_else(|| stand.behind.clone()),
+            notice: stand.why.clone().or_else(|| stand.note.clone()),
             can_type: stand.can_type,
             has_ended,
             is_lead: matches!(self.whom, Whom::Lead(_)),
+            is_terminal: matches!(self.whom, Whom::Terminal(_)),
             is_decided: None,
             can_clear: stand.can_clear,
             can_start_again: stand.can_start_again,
@@ -213,6 +232,10 @@ impl TalkScreen {
         let key = match &self.whom {
             Whom::Lead(_) => {
                 view.title = say!("Lead of {name}", name = stand.name);
+                return Some(view);
+            }
+            Whom::Terminal(key) => {
+                view.title = key.of.title(&stand.name);
                 return Some(view);
             }
             Whom::Task(key) => key,
@@ -377,17 +400,26 @@ impl TalkScreen {
 
     /// What to ask before [`TalkScreen::clear`].
     pub fn asks_to_clear(&self) -> QuestionView {
-        let name = self.talk.stand().name;
+        let (title, says, button) = if matches!(self.whom, Whom::Terminal(_)) {
+            let says = vec![say!("Everything that runs in it ends.")];
+            let title = say!("Close the terminal?").to_owned();
+            (title, says, say!("Close"))
+        } else {
+            let name = self.talk.stand().name;
+            let says = vec![
+                say!("The next one begins anew."),
+                say!("The tasks that the lead started stay."),
+            ];
+            let title = say!("Clear the conversation with the lead of {name}?", name);
+            (title, says, say!("Clear"))
+        };
         QuestionView {
-            title: say!("Clear the conversation with the lead of {name}?", name),
+            title,
             facts: Vec::new(),
-            says: vec![
-                say!("The next one begins anew.").to_owned(),
-                say!("The tasks that the lead started stay.").to_owned(),
-            ],
+            says: says.into_iter().map(str::to_owned).collect(),
             warns: Vec::new(),
             field: None,
-            button: say!("Clear").to_owned(),
+            button: button.to_owned(),
             is_harsh: true,
             ends_turn: false,
         }
@@ -397,6 +429,9 @@ impl TalkScreen {
     pub fn clear(&self) -> Result<String, Problem> {
         let name = self.talk.stand().name;
         self.talk.clear()?;
+        if let Whom::Terminal(key) = &self.whom {
+            return Ok(key.of.has_closed(&name));
+        }
         Ok(say!(
             "The conversation with the lead of {name} is cleared.",
             name
@@ -434,6 +469,9 @@ fn about(whom: &Whom) -> About {
         Whom::Task(task) => About::Talk { task: task.clone() },
         Whom::Lead(lead) => About::Lead {
             of: lead.of.clone(),
+        },
+        Whom::Terminal(terminal) => About::Terminal {
+            of: terminal.of.clone(),
         },
     }
 }

@@ -32,6 +32,8 @@ use crate::records::transition::Trigger;
 use crate::run::account::AccountId;
 use crate::run::account::event::AccountTaken;
 use crate::run::recovery::recover;
+use crate::run::shell::of_task;
+use crate::run::terminal::TerminalSize;
 use crate::service::scheduler::fixture::{
     App, DEADLINE, HOLD, leaves_alone, until, until_retry_fails,
 };
@@ -353,6 +355,38 @@ async fn a_retry_waits_for_a_slot() {
     app.ended(slow.id).await;
     let retried = app.ended(failed.id).await;
     assert_eq!((retried.state, retried.runs), (TaskState::Error, 2));
+}
+
+/// Protects `docs/terminal-ui/terminal.md#when-nook-waits-for-it`.
+#[tokio::test]
+async fn a_planned_start_waits_until_nobody_uses_the_terminal_of_the_task() {
+    let (mut app, failed) = that_failed().await;
+    let environment = [
+        ("PATH", system_path().to_owned()),
+        ("HOME", app.home.path().display().to_string()),
+        ("SHELL", "/bin/sh".to_owned()),
+    ];
+    let (supervisor, environment) = (Supervisor::new(), environment.into_iter().collect());
+    app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(supervisor), environment);
+    let planned = failed.next_start().unwrap();
+    let of = of_task(&app.project, failed.id);
+    app.scheduler.open_terminal(of.clone(), None).await.unwrap();
+    let size = TerminalSize::DEFAULT;
+    let client = app.scheduler.attach_terminal(of.clone(), size).await;
+
+    let waits = app.start_as(failed.id, planned).await;
+
+    assert_eq!(waits.state, TaskState::Error);
+    let why = waits.start_failed.unwrap().to_string();
+    assert!(why.contains("its terminal is open on a screen"), "{why}");
+    drop(client);
+    let terminals = &app.scheduler.0.terminals;
+    let is_free = || terminals.ensure_unused(&app.project, failed.id).is_ok();
+    until("nobody uses it", is_free).await;
+    app.start_as(failed.id, planned).await;
+    assert_eq!(app.ended(failed.id).await.runs, 2);
+    let was_open = app.scheduler.close_terminal(of).await.unwrap();
+    assert!(was_open, "a shell at its prompt is in nobody's way");
 }
 
 #[tokio::test]
@@ -688,6 +722,31 @@ async fn a_retry_that_cannot_start_says_why_and_starts_once_it_can() {
     app.start_as(id, planned).await;
     let retried = app.ended(id).await;
     assert_eq!((retried.runs, retried.start_failed), (2, None));
+}
+
+/// A person who works in the worktree would see an agent change their files.
+#[tokio::test]
+async fn no_agent_starts_by_itself_while_somebody_uses_the_terminal_of_the_task() {
+    let (app, failed) = that_failed().await;
+    let (id, planned) = (failed.id, failed.next_start().unwrap());
+    app.until_over(id).await;
+    let of = of_task(&app.project, id);
+    app.scheduler.open_terminal(of.clone(), None).await.unwrap();
+    let client = app
+        .scheduler
+        .attach_terminal(of.clone(), TerminalSize::DEFAULT)
+        .await;
+
+    let waits = app.start_as(id, planned).await;
+
+    assert_eq!((waits.state, waits.runs), (TaskState::Error, 1));
+    let why = waits.start_failed.as_ref().unwrap().to_string();
+    assert!(why.contains("its terminal is open on a screen"), "{why}");
+    assert_eq!(app.planned().await, [(app.project.clone(), id, planned)]);
+    drop(client);
+    app.start_as(id, planned).await;
+    assert_eq!(app.ended(id).await.runs, 2);
+    assert!(app.scheduler.close_terminal(of).await.unwrap());
 }
 
 #[tokio::test]

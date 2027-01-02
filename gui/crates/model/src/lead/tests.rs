@@ -4,7 +4,7 @@ use nook_protocol::protocol::ProjectGroup;
 
 use crate::snapshot::{Link, MachineId, ProjectKey, ProjectView, Snapshot};
 
-fn name(name: &str) -> ProjectName {
+pub(crate) fn name(name: &str) -> ProjectName {
     name.parse().unwrap()
 }
 
@@ -22,7 +22,7 @@ fn project(called: &str, label: &str) -> ProjectView {
     }
 }
 
-fn snapshot() -> Snapshot {
+pub(crate) fn snapshot() -> Snapshot {
     Snapshot {
         machine: MachineId::this_computer(),
         name: "Here".to_owned(),

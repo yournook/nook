@@ -9,18 +9,18 @@
                      ││ Find  project                                                            │
                      ││                                                                          │─────────────── 1d ─╮
                      ││ On the board and in all windows                                          │the unused feature… │
-                     ││ To the left, or back from the projects  h, left                          │heck passed         │
-                     ││ Go to the list of projects, or back     ctrl+p                           │✓Gates -You ·PR ────╯
-                     ││ The next project                        ctrl+j, ctrl+down                │
-                     ││ The previous project                    ctrl+k, ctrl+up                  │
-                     ││ Hide or show the list of projects       b                                │
-                     ││ Talk to the lead of the project         i p                              │
+                     ││ To the left, or back from the projects       h, left                     │heck passed         │
+                     ││ Go to the list of projects, or back          ctrl+p                      │✓Gates -You ·PR ────╯
+                     ││ The next project                             ctrl+j, ctrl+down           │
+                     ││ The previous project                         ctrl+k, ctrl+up             │
+                     ││ Hide or show the list of projects            b                           │
+                     ││ Talk to the lead of the project              i p                         │
+                     ││ Open a terminal in the clone of the project  ! p                         │
                      ││                                                                          │
                      ││ In the list of projects                                                  │
-                     ││ Add a project                           n                                │
-                     ││ Stop the project, or start it again     s                                │
-                     ││ Remove the project or the group         D                                │
-                     ││                                                                          │
+                     ││ Add a project                                n                           │
+                     ││ Stop the project, or start it again          s                           │
+                     ││ Remove the project or the group              D                           │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
@@ -44,15 +44,15 @@ fssullusccssffssiisssmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 .....................maqqqqqqsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqammmmmmmmmmmmmmm.dd.mm.
 .....................maqbbqbbbqbbbbbqbbbqbbqbbbqbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa....................m.
-.....................masttstttstttttsttsttttsttttstttsttttttttssttsttttssssssssssssssssssssssssssadddd.dddddd.........m.
+.....................masttstttstttttsttsttttsttttstttsttttttttsssssssttsttttsssssssssssssssssssssadddd.dddddd.........m.
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqagggggg.dddd.ddd.mmmmm.
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
-.....................maqbbqbbbqbbbbqbbqbbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
+.....................maqbbqbbbqbbbbqbbqbbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................

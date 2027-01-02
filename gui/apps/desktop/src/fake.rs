@@ -12,10 +12,11 @@ use std::time::Duration;
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
 use nook_app_model::nook_protocol::base::samples::refusals;
-use nook_app_model::nook_protocol::base::{BaseStatus, BaseUpdated};
+use nook_app_model::nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
 use nook_app_model::nook_protocol::decision::event::Verdict;
 use nook_app_model::nook_protocol::lead::LeadOf;
+use nook_app_model::nook_protocol::open_terminal::Opened;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::protocol::samples::features;
 use nook_app_model::nook_protocol::protocol::samples::status::all;
@@ -95,6 +96,13 @@ pub struct State {
 
 #[derive(Clone)]
 pub struct Fake(Arc<Mutex<State>>);
+
+/// Nothing that a person does in the clone helps.
+pub fn no_answer() -> BaseRefusal {
+    let mut all = refusals().into_iter();
+    let found = all.find(|it| matches!(it.why, WhyNotUpdated::NoAnswer { .. }));
+    found.expect("there is one")
+}
 
 pub fn key(task: u64) -> TaskKey {
     key_in("app", task)
@@ -376,6 +384,7 @@ impl Fake {
                     stop: None,
                     base: None,
                     hints: Vec::new(),
+                    has_terminal: false,
                 }
             }
             Request::ShowTask { task, .. } => {
@@ -440,14 +449,15 @@ impl Fake {
             }
             Request::UpdateBase { .. } => self.about_task("update base", |state| {
                 let behind = { state.base.as_ref() }.and_then(|it| it.on_github.as_ref());
-                match behind.filter(|it| it.ahead == 0) {
-                    Some(on_github) => Response::BaseUpdated(BaseUpdated {
+                match behind {
+                    Some(on_github) if on_github.ahead == 0 => Response::BaseUpdated(BaseUpdated {
                         branch: "main".to_owned(),
                         from: "ba5e".to_owned(),
                         to: on_github.commit.clone(),
                         commits: on_github.behind,
                     }),
-                    None => Response::BaseNotUpdated(refusals().swap_remove(0)),
+                    Some(_) => Response::BaseNotUpdated(refusals().swap_remove(0)),
+                    None => Response::BaseNotUpdated(no_answer()),
                 }
             }),
             Request::StartLead { of } => {
@@ -459,7 +469,22 @@ impl Fake {
                     projects: group.map_or_else(Vec::new, |group| group.projects.clone()),
                 }
             }
-            Request::AttachLead { size, .. } => Response::SessionResized(size),
+            Request::AttachLead { size, .. } | Request::AttachTerminal { size, .. } => {
+                Response::SessionResized(size)
+            }
+            Request::OpenTerminal { of, .. } => {
+                let of = serde_json::to_string(&of).unwrap();
+                self.state().asked.push(format!("open terminal {of}"));
+                Response::TerminalOpened(Opened {
+                    was_open: false,
+                    agent_works: false,
+                })
+            }
+            Request::CloseTerminal { of } => {
+                let of = serde_json::to_string(&of).unwrap();
+                self.state().asked.push(format!("close terminal {of}"));
+                Response::TerminalClosed { was_open: true }
+            }
             Request::ClearLead { of } => {
                 let of = serde_json::to_string(&of).unwrap();
                 self.state().asked.push(format!("clear lead {of}"));

@@ -124,18 +124,22 @@ impl Scheduler {
         planned: NextStart,
         now: SystemTime,
     ) {
-        let started = self.run_again_if_over(project, id, |task, history, _, config| {
-            // New commits in the branch, which were looked for just now, end the plan.
-            if task.planned_start() != Some(planned) {
-                return Err(Error::other(
-                    "something else happened to the task meanwhile",
-                ));
-            }
-            let accounts = self.accounts();
-            match planned.why {
-                StartReason::AutoRetry => auto_retry(task, history, accounts, config),
-                StartReason::LimitOver => after_limit(task, history, accounts, config),
-            }
+        // A person who works there would see an agent change their files.
+        let is_free = self.0.terminals.ensure_unused(project, id);
+        let started = is_free.and_then(|()| {
+            self.run_again_if_over(project, id, |task, history, _, config| {
+                // New commits in the branch, which were looked for just now, end the plan.
+                if task.planned_start() != Some(planned) {
+                    return Err(Error::other(
+                        "something else happened to the task meanwhile",
+                    ));
+                }
+                let accounts = self.accounts();
+                match planned.why {
+                    StartReason::AutoRetry => auto_retry(task, history, accounts, config),
+                    StartReason::LimitOver => after_limit(task, history, accounts, config),
+                }
+            })
         });
         let Err(error) = started else {
             return;

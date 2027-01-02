@@ -39,6 +39,7 @@ pub mod limit_wait;
 pub mod next_start;
 pub mod note;
 pub mod note_issue;
+pub mod open_terminal;
 pub mod operation;
 pub mod paths;
 pub mod pattern;

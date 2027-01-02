@@ -185,6 +185,7 @@
       ],
       "after_run": true
     },
+    "has_terminal": true,
     "needs_you": {
       "causes": [
         {

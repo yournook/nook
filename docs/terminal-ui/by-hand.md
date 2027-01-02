@@ -1,6 +1,6 @@
 # Correct a task yourself
 
-You can correct a task that has stopped: change its files in its worktree, and commit them there. Its gates haven't seen your commits, so the state of the task says nothing about them. Press `c` to run the gates on them. No agent starts.
+You can correct a task that has stopped: change its files in its worktree, and commit them there. `!` in its details [opens a terminal](terminal.md) in the worktree. Its gates haven't seen your commits, so the state of the task says nothing about them. Press `c` to run the gates on them. No agent starts.
 
 | What you did | What nook does |
 |---|---|

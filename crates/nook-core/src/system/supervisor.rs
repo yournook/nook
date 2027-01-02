@@ -33,6 +33,7 @@ use crate::system::spawn;
 use still_runs::{LIST_INTERVAL, StillRuns, groups_and_sessions};
 
 pub(crate) mod git_group;
+pub(crate) mod hang_up;
 mod still_runs;
 
 /// What an agent runs for. The first ones may do less.
@@ -502,21 +503,50 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
         parents
     };
     #[cfg(not(target_os = "linux"))]
-    let parents = {
-        let mut ps = std::process::Command::new("/bin/ps");
-        let output = spawn::output(ps.args(["-A", "-o", "pid=,ppid="]))?;
-        if !output.status.success() {
-            return Err(io::Error::other(format!("ps failed: {}", output.status)));
-        }
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter_map(|line| {
-                let (id, parent) = line.trim().split_once(' ')?;
-                Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
-            })
-            .collect()
-    };
+    let parents = list(["pid=", "ppid="])?;
+    #[cfg(not(target_os = "linux"))]
+    let parents = { parents.lines() }
+        .filter_map(|line| {
+            let (id, parent) = line.trim().split_once(' ')?;
+            Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
+        })
+        .collect();
     Ok(parents)
+}
+
+/// The ID of every process with its name, as [`parents`] lists them.
+pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
+    #[cfg(target_os = "linux")]
+    let names = {
+        let mut names = HashMap::new();
+        for id in process_ids()? {
+            if let Some(name) = unless_ended(std::fs::read(format!("/proc/{id}/comm")))? {
+                names.insert(id, String::from_utf8_lossy(&name).trim().to_owned());
+            }
+        }
+        names
+    };
+    #[cfg(not(target_os = "linux"))]
+    let names = list(["pid=", "ucomm="])?;
+    #[cfg(not(target_os = "linux"))]
+    let names = { names.lines() }
+        .filter_map(|line| {
+            let (id, name) = line.trim().split_once(' ')?;
+            Some((id.parse().ok()?, name.trim().to_owned()))
+        })
+        .collect();
+    Ok(names)
+}
+
+/// Two columns of each process.
+#[cfg(not(target_os = "linux"))]
+fn list(columns: [&str; 2]) -> io::Result<String> {
+    let mut ps = std::process::Command::new("/bin/ps");
+    let output = spawn::output(ps.args(["-A", "-o", &columns.join(",")]))?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!("ps failed: {}", output.status)));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// `None` if the process has ended, or if this user may not read its file in `/proc`. Any other

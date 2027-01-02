@@ -108,7 +108,7 @@ impl App {
                 self.changes_answered(talk, Ok((computation, changes)));
             }
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
-            (Then::Lead(about), got) => self.lead_answered(about, got),
+            (Then::Console(about), got) => self.console_answered(about, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
             (Then::BaseUpdated(project), got) => self.base_updated(&project, got),
             (Then::Tried, Ok(got)) if got.is_done() => {}

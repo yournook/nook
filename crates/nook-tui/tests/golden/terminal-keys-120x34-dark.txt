@@ -1,0 +1,99 @@
+ shop group of 2  ? Help                                                                     8 need you  5 of 8 running
+                     │
+  Pr┏━ >_  Terminal of task 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓ 3
+    ┃                                                                                      The terminal stays open ┃──
+▌ 1 ┃~/app nook/18 $ git status --short                                                                            ┃ ─╮
+▌   ┃ M src/refund.rs                                                                                              ┃… │
+▌   ┃~/app nook/18 $                                                                                               ┃  │
+▌   ┃                                                                                                              ┃──╯
+▌   ┃                                                                                                              ┃
+▌   ┃                                                                                                              ┃ ─╮
+▌   ┃                                                                                                              ┃… │
+▌   ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+  2 ┃                                                                                                              ┃
+    ┃                                                                                                              ┃ ─╮
+    ┃                                                                                                              ┃  │
+  3 ┃                                                                                                              ┃  │
+    ┃                                                                                                              ┃──╯
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+    ┃                                                                                                              ┃
+╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮ ┃
+│ Terminal                            Move                                Go                                     │ ┃
+│  !         Type again                j k       Scroll the terminal       q         Back, it stays open         │ ┃
+│  f         Close the terminal        gg G      To its start, its end     ctrl+g    Send ctrl+g, and type       │ ┃
+│                                      ctrl+d/u  By half of its height     ?         What it all means           │ ┃
+│                                                                          ctrl+c x2 Leave nook                  │ ┃
+│                                                                                                                │ ┃
+│  Press a key, or ↑ ↓ and enter    esc  Close                                                                   │━┛
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+uggggusssssussusuvivhhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuwawaaaawaaawusussususssssssu
+.....................b..................................................................................................
+..eemm.nn..nnnnnnnn.nn.nnnn.nn.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmyCymyzymm.d..
+....m......................................................................................ppp.pppppppp.ppppp.pppp.mcc..
+tvtvmkkkkk.lllllll.................................................................................................m.bb.
+tvvvm.j............................................................................................................mf.b.
+tvvvmkkkkk.lllllll.................................................................................................m..b.
+tvvvm..............................................................................................................mbbb.
+tvvvm..............................................................................................................m....
+tvvvm..............................................................................................................m.bb.
+tvvvm..............................................................................................................mf.b.
+tvvvm..............................................................................................................m..b.
+....m..............................................................................................................mbbb.
+..r.m..............................................................................................................m....
+....m..............................................................................................................m.bb.
+....m..............................................................................................................m..b.
+..r.m..............................................................................................................m..b.
+....m..............................................................................................................mbbb.
+....m..............................................................................................................m....
+....m..............................................................................................................m....
+....m..............................................................................................................m....
+....m..............................................................................................................m....
+....m..............................................................................................................m....
+....m..............................................................................................................m....
+AAxBBBBxBBBxBBBxBBxBBBBxAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.m....
+AxooooooooxxxxxxxxxxxxxxxxxxxxxxxxxxxxooooxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxooxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA.m....
+AxyCyyyyyyyyyzzzzyzzzzzyyyyyyyyyyyyyyxxBxBxxxxxxxqqqqqqxqqqxqqqqqqqqxxxxxxxBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA.m....
+AxxBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBBxBxxxxxxqqxqqqxqqqqqqxqqqxqqqxxxxxBBBBBBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA.m....
+AxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBBBBBBBBxxqqxqqqqxqqxqqqxqqqqqqxxxxxBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA.m....
+AxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxBBBBBBxBBxxxxxxxxxxxxxxxxxxxxxxxxxxxxxA.m....
+AxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAxm....
+AxxqqqqqxqxqqqqxqqxqxqxqqqxqqqqqxxxxqqqxxqqqqqxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxAmm....
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA......
+uviiiiivhhhhvuviiiiivhhhhvuvivhhhhhhhvuvivhhhhhhvuvivhhhhhvuvivhhhvuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j 1
+k 2
+l 6
+m blue
+n blue bold
+o blue on panel bold
+p dim
+q dim on panel
+r hover
+s hover on #1c1c2b
+t hover on #252536
+u on #1c1c2b
+v on #252536
+w on #6b635b
+x on panel
+y on surface
+z on surface bold
+A yellow on panel
+B yellow on panel bold
+C yellow on surface bold

@@ -78,6 +78,9 @@ actions!(
         Decided,
         Finish,
         Clear,
+        OpenTerminalOfTask,
+        OpenTerminalOfProject,
+        CloseTerminal,
         ForOneOrBoth,
         OneMoreKey,
         ToDefault
@@ -190,6 +193,10 @@ pub fn help(keys: &ui_settings::Keys) -> [Keys; 5] {
                     &[Key::TalkToTask, Key::TalkToProject],
                     say!("Talk to the agent, or to the lead"),
                 ),
+                board(
+                    &[Key::TerminalOfTask, Key::TerminalOfProject],
+                    say!("Open your terminal there"),
+                ),
                 board(&[Key::PullRequest], say!("Pull request")),
                 board(&[Key::Merge], say!("Merge")),
                 board(&[Key::Change], say!("Change")),
@@ -250,7 +257,8 @@ const ALSO_IN_PLACES: [KeyAction; 4] = [
 ];
 
 /// What is in front closes with a key of its own only in these.
-const DIALOG: &str = "Layer && !Terminal && !Field && !Task && !Closed && !Talk && !Lead";
+const DIALOG: &str = "Layer && !Terminal && !Field && !Task && !Closed && !Talk && !Lead \
+                      && !Shell";
 
 /// In the place of those from before. Of two that count in the same place, the later one goes first.
 pub fn bind(keys: &ui_settings::Keys, cx: &mut App) {

@@ -388,17 +388,23 @@ impl Host {
         })
     }
 
-    /// Every connection of the device is closed when this returns. It can come back only with a new
-    /// code. After [`Error::NotSaved`], the same call again saves it.
+    /// Every connection of the device and every terminal that it opened is closed when this returns.
+    /// It can come back only with a new code. After [`Error::NotSaved`], the same call again saves
+    /// it.
     pub fn revoke(&self, device: PublicKey) -> Result<()> {
-        self.change(|inner| {
+        let removed = self.change(|inner| {
             if inner.device(device).is_none() && inner.unsaved.is_none() {
                 return Err(Error::UnknownDevice);
             }
             inner.kept.devices.retain(|it| it.key != device);
             inner.close(device);
             Ok(())
-        })
+        });
+        if !matches!(removed, Ok(()) | Err(Error::NotSaved { .. })) {
+            return removed;
+        }
+        let closed = serve::close_terminals(&self.shared.settings.daemon, device);
+        removed.and(closed.map_err(|source| Error::TerminalsStay { source }))
     }
 
     /// What was taken away stays so while this app runs, also if it could not be saved.

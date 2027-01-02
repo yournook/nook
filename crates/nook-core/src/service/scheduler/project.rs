@@ -10,10 +10,10 @@ use crate::run::lead::Seat;
 use crate::system::error::describe;
 
 impl Scheduler {
-    /// Refused while one of its tasks is waiting, queued, active, or being pushed, or its lead
-    /// works, or the lead of its group if that is gone too. The conversation with a lead that waits for
-    /// the person ends. Returns the name of the
-    /// group if that is gone too.
+    /// Refused while one of its tasks is waiting, queued, active, or being pushed, somebody uses a
+    /// terminal of it, or its lead works, or the lead of its group if that is gone too. The
+    /// conversation with a lead that waits for the person ends. Returns the name of the group if that
+    /// is gone too.
     pub async fn remove_project(&self, project: ProjectName) -> Result<Option<GroupName>, Error> {
         let of = LeadOf::Project(project.clone());
         let seat = self.seat_of(&of).await?;
@@ -21,12 +21,14 @@ impl Scheduler {
             let _alone = seat.alone().await;
             let (name, of_seat) = (project.clone(), Arc::clone(&seat));
             let gone = this.blocking(move |this| {
+                this.ensure_all_unused(&name)?;
                 let mut held = Vec::new();
                 let may_go = &mut |group: &ProjectGroup| this.hold_lead(group, &mut held);
                 let group = this.remove_project_now(&name, &of_seat, may_go)?;
                 Ok::<_, Error>((group, held))
             });
             let (group, held) = gone.await?;
+            this.end_terminals_of(&project).await;
             this.end_held(held).await;
             // A lead that cannot be stopped keeps nothing of the project.
             if let Err(error) = this.end_lead(&of, &seat).await {

@@ -22,7 +22,10 @@ fn a_paired_device_can_do_all_but_what_the_computer_itself_does_and_another_one_
         }
         let mut raw = Raw::new(&computer);
         raw.send(&sent.to_string());
-        if matches!(name.as_str(), "hear_agent" | "restart_daemon") {
+        if matches!(
+            name.as_str(),
+            "hear_agent" | "restart_daemon" | "close_terminals_of_device"
+        ) {
             let answer = raw.answer();
             let is_refusal = matches!(
                 answer,
@@ -34,6 +37,11 @@ fn a_paired_device_can_do_all_but_what_the_computer_itself_does_and_another_one_
             assert!(is_refusal, "{answer:?}");
             refused.insert(name);
         } else {
+            let mut sent = sent.clone();
+            if name == "open_terminal" {
+                // Whatever the device says about itself.
+                sent["device"] = host.devices()[0].id.to_string().into();
+            }
             let got: Value = serde_json::from_str(&fake.line()).unwrap();
             assert_eq!(got, sent);
             passed.insert(name);
@@ -52,5 +60,7 @@ fn a_paired_device_can_do_all_but_what_the_computer_itself_does_and_another_one_
     assert!(matches!(stranger.connect(), Err(Error::NotAccepted { .. })));
     host.revoke(host.devices()[0].id).unwrap();
     assert!(matches!(computer.connect(), Err(Error::NotAccepted { .. })));
-    assert!(fake.got.try_recv().is_err(), "the daemon was not asked");
+    let asked = fake.got.try_iter().collect::<Vec<_>>();
+    let greets = |it: &Got| matches!(it, Got::Line(line) if line.contains("hello"));
+    assert!(asked.iter().all(greets), "{asked:?}");
 }

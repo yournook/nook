@@ -409,7 +409,8 @@
       "start_failed": {
         "why": "auto_retry",
         "detail": "the worktree is gone"
-      }
+      },
+      "has_terminal": true
     },
     {
       "id": 7,
@@ -795,7 +796,8 @@
         "last_output_ms": null,
         "last_operation_ms": null,
         "waits_for_user": false
-      }
+      },
+      "has_terminal": true
     }
   ]
 }

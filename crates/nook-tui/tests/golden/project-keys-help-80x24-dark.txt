@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │                                                 │h
  W│ Talking to the agent   │ ctrl+p b    Goes to the list or back, hides it. │
   │ Talking to the lead    │ 1-9         In the list: goes to that number.   │s
-  │ GitHub                 │ ctrl+1-9    The same, also from the board.      │m
-  │ Issues                 │ i           In the list: talks to its lead.     │m
-  │ Agents                 │ n +         In the list: adds a repository.     │m
- Q│ Keys                   │ e           In the list: its name, its group.   │
-  │                        │ s           In the list: stops or starts it.    │m
+  │ Your terminal          │ ctrl+1-9    The same, also from the board.      │m
+  │ GitHub                 │ i           In the list: talks to its lead.     │m
+  │ Issues                 │ n +         In the list: adds a repository.     │m
+ Q│ Agents                 │ e           In the list: its name, its group.   │
+  │ Keys                   │ s           In the list: stops or starts it.    │m
  R│                        │ D           Removes it there. Deletes nothing.  │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

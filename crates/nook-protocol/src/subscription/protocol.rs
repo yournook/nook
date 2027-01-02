@@ -148,6 +148,7 @@ pub mod samples {
             queue_hold: None,
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
+            has_terminal: true,
         }
     }
 

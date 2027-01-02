@@ -1,15 +1,18 @@
 //! How far the base branch here is behind GitHub, in the first row, and the key that updates it.
 
+use std::iter;
 use std::time::SystemTime;
 
 use nook_client::text::{behind, one_line};
 use nook_client::ui_settings::KeyAction;
 use nook_protocol::base::BaseStatus;
+use nook_protocol::open_terminal::TerminalOf;
 use nook_protocol::protocol::{Request, Response};
 use nook_words::{said_by_daemon, say};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Got, Then};
+use crate::console::ShellOf;
 use crate::machine::ProjectKey;
 use crate::parts::columns;
 use crate::space::Space;
@@ -101,7 +104,16 @@ impl App {
                 Bottom::done(one_line(&updated.to_string()))
             }
             Ok(Got::Response(Response::BaseNotUpdated(refusal))) => {
-                Bottom::Wrong(one_line(&refusal.to_string()))
+                let why = one_line(&refusal.to_string());
+                let helps = TerminalOf::to_help_after(&refusal, project.name.clone());
+                let key = helps.and_then(|of| {
+                    self.key_of_shell(&ShellOf {
+                        project: project.clone(),
+                        task: of.task,
+                    })
+                });
+                let opens = key.map(|key| format!("{key} {}", say!("opens a terminal there.")));
+                Bottom::Wrong(nook_words::sentences(iter::once(why).chain(opens)))
             }
             other => {
                 let why = other.map_or_else(|why| why, Got::unexpected);

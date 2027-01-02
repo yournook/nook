@@ -11,9 +11,9 @@ use nook_protocol::task::TaskId;
 use nook_protocol::terminal::TerminalSize;
 
 use crate::Message;
+use crate::console::Whom;
 use crate::daemon::Accesses;
 use crate::machine::{MachineId, ProjectKey};
-use crate::project_group::Entry;
 
 /// With this many messages that wait to be drawn, the thread stops reading, so that an agent that
 /// prints without an end does not fill the memory or keep the UI from drawing.
@@ -28,9 +28,9 @@ pub(crate) enum Command {
         task: TaskId,
         size: TerminalSize,
     },
-    OpenLead {
+    OpenConsole {
         number: u64,
-        of: Entry,
+        whom: Whom,
         size: TerminalSize,
     },
     SignIn {
@@ -100,9 +100,10 @@ impl Sessions {
                     daemon.attach(name, task, size)
                 });
             }
-            (Command::OpenLead { number, of, size }, _) => {
-                self.open(number, of.machine(), move |daemon| {
-                    daemon.attach_lead(of.lead(), size)
+            (Command::OpenConsole { number, whom, size }, _) => {
+                self.open(number, whom.machine(), move |daemon| match whom {
+                    Whom::Lead(of) => daemon.attach_lead(of.lead(), size),
+                    Whom::Shell(of) => daemon.attach_terminal(of.of(), size),
                 });
             }
             (

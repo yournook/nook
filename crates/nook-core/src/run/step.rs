@@ -118,7 +118,7 @@ impl Surroundings<'_> {
         let (output, screen) = if let Some(host) = host {
             // Set after the environment, whose `TERM` is about another terminal.
             command.env("TERM", TERM);
-            let (terminal, screen) = host.open(self.logs, stdout)?;
+            let (terminal, screen) = host.open(self.logs, Some(stdout))?;
             (Output::Terminal(terminal), Some(screen))
         } else {
             (Output::To([stdout.into(), stderr.into()]), None)

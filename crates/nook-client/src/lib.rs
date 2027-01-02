@@ -8,6 +8,7 @@ mod hint;
 pub mod history;
 pub mod lead;
 mod lock_holder;
+mod open_terminal;
 mod patience;
 pub mod places;
 mod refusal;
@@ -684,7 +685,7 @@ fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection>
             } if active_tasks > 0 => bail!(
                 "the running daemon speaks protocol {daemon_protocol}, but this nook speaks \
                  protocol {PROTOCOL_VERSION}, and the daemon has {active_tasks} active \
-                 task(s) or lead(s). Run `nook daemon stop` after they finish, or \
+                 task(s), lead(s), or terminal(s). Run `nook daemon stop` after they finish, or \
                  before that to stop them, then try again."
             ),
             Attempt::OtherVersion { .. } | Attempt::Stopping => {}

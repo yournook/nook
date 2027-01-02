@@ -28,10 +28,12 @@ pub enum Screen {
     /// The same when it is not open, so that the result can be decided.
     Ended,
     Lead,
+    /// The terminal of the person.
+    Shell,
     Projects,
 }
 
-use Screen::{Board, Closed, Details, Ended, Lead, Projects, Talk};
+use Screen::{Board, Closed, Details, Ended, Lead, Projects, Shell, Talk};
 
 impl fmt::Display for Screen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -41,19 +43,21 @@ impl fmt::Display for Screen {
             Self::Closed => say!("in the list of the closed tasks"),
             Self::Talk | Self::Ended => say!("in the conversation with an agent"),
             Self::Lead => say!("in the conversation with a lead"),
+            Self::Shell => say!("in a terminal"),
             Self::Projects => say!("in the list of projects"),
         })
     }
 }
 
 /// What does something there without being an action, so that no action can have it.
-const FIXED: [(Screen, &str); 5] = [
+const FIXED: [(Screen, &str); 6] = [
     (Board, "0 1 2 3 4 5 6 7 8 9"),
     (Projects, "0 1 2 3 4 5 6 7 8 9"),
     (Talk, "ctrl+g"),
     // What can be done then says why it cannot be done while the agent works, with the same key.
     (Ended, "ctrl+g"),
     (Lead, "ctrl+g"),
+    (Shell, "ctrl+g"),
 ];
 
 impl Screen {
@@ -64,17 +68,20 @@ impl Screen {
     }
 }
 
-const EVERYWHERE: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead, Projects];
+const EVERYWHERE: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead, Shell, Projects];
+const TALKS: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead, Projects];
+/// Where a task or a project can be chosen that has a terminal.
+const TERMINALS: &[Screen] = &[Board, Details, Talk, Ended, Shell, Projects];
 const TASK: &[Screen] = &[Board, Details, Closed, Talk, Ended];
 /// Where a task is shown that no agent works on now.
 const RESULT: &[Screen] = &[Board, Details, Closed, Ended];
 const SEARCH: &[Screen] = &[Board, Details, Closed];
 const LISTS: &[Screen] = &[Board, Projects];
-const WINDOWS: &[Screen] = &[Details, Closed, Talk, Ended, Lead];
+const WINDOWS: &[Screen] = &[Details, Closed, Talk, Ended, Lead, Shell];
 /// Where something moves by half of its height.
-const LONG: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead];
+const LONG: &[Screen] = &[Board, Details, Closed, Talk, Ended, Lead, Shell];
 const SIDES: &[Screen] = &[Board, Details, Projects];
-const OPENS: &[Screen] = &[Board, Details, Closed, Talk, Lead, Projects];
+const OPENS: &[Screen] = &[Board, Details, Closed, Talk, Lead, Shell, Projects];
 /// What has another part beside its terminal.
 const PARTS: &[Screen] = &[Talk, Ended];
 
@@ -145,11 +152,14 @@ actions! {
     PreviousMatch "previous_match" ["N"], SEARCH, say!("the previous match, during a search");
     New "new" ["n"], TASK, say!("a new task");
     Command "command" [":"], TASK, say!("type a command");
-    Talk "talk" ["i"], EVERYWHERE, say!("talk to an agent or a lead");
-    // After `talk`, which they need for their defaults.
+    Talk "talk" ["i"], TALKS, say!("talk to an agent or a lead");
+    // After `talk`, which they need for their defaults. Those of `terminal` are the same.
     TalkToTask "talk_to_task" ["i t"], &[Board], say!("talk to the agent of the task");
     TalkToProject "talk_to_project" ["i p"], &[Board], say!("talk to the lead of the project");
     TalkToGroup "talk_to_group" ["i g"], &[Board], say!("talk to the lead of the group");
+    Terminal "terminal" ["!"], TERMINALS, say!("open a terminal");
+    TerminalOfTask "terminal_of_task" ["! t"], &[Board], say!("open a terminal in the worktree of the task");
+    TerminalOfProject "terminal_of_project" ["! p"], &[Board], say!("open a terminal in the clone of the project");
     Asked "asked" ["o"], TASK, say!("what the task was asked");
     Page "page" ["O"], TASK, say!("open the pull request or the issue on GitHub");
     IssueFromNote "issue_from_note" ["I"], TASK, say!("open an issue from the note");
@@ -173,6 +183,7 @@ actions! {
     Decided "decided" ["a"], &[Screen::Talk], say!("mark the task as decided, or not");
     Finish "finish" ["f"], &[Screen::Talk], say!("end the conversation");
     Clear "clear" ["c"], &[Lead], say!("clear the conversation");
+    CloseTerminal "close_terminal" ["f"], &[Shell], say!("close the terminal");
     AddProject "add_project" ["n"], &[Screen::Projects], say!("add a project");
     EditProject "edit_project" ["e"], &[Screen::Projects], say!("change the name and the group");
     StopProject "stop_project" ["s"], &[Screen::Projects], say!("stop the project, or start it again");
@@ -216,26 +227,36 @@ impl KeyAction {
         self.row().on.contains(&screen)
     }
 
-    /// The default is a key after each of [`KeyAction::Talk`], whichever that has.
-    fn follows_talk(self) -> bool {
-        matches!(
-            self,
-            Self::TalkToTask | Self::TalkToProject | Self::TalkToGroup
-        )
+    /// The action that only asks on the board, where this one says for what. The default of this one
+    /// is a key after each of that, whichever that has.
+    #[must_use]
+    pub fn answers(self) -> Option<Self> {
+        match self {
+            Self::TalkToTask | Self::TalkToProject | Self::TalkToGroup => Some(Self::Talk),
+            Self::TerminalOfTask | Self::TerminalOfProject => Some(Self::Terminal),
+            _ => None,
+        }
     }
 
-    fn defaults(self, talk: &[Sequence]) -> Vec<Sequence> {
+    /// Whether another key has to follow it on `screen`.
+    #[must_use]
+    pub fn asks(self, screen: Screen) -> bool {
+        screen == Board && matches!(self, Self::Talk | Self::Terminal)
+    }
+
+    /// `of_the_first` are the keys of what this one [answers](Self::answers).
+    fn defaults(self, of_the_first: &[Sequence]) -> Vec<Sequence> {
         let keys = self.row().keys.iter();
         let keys = keys.filter_map(|keys| Sequence::read(keys, Reader::Terminal).ok());
-        if !self.follows_talk() {
+        if self.answers().is_none() {
             return keys.collect();
         }
         keys.flat_map(|keys| {
-            let after = move |talk: &Sequence| Sequence {
-                first: talk.first,
+            let after = move |one: &Sequence| Sequence {
+                first: one.first,
                 ..keys
             };
-            talk.iter().map(after)
+            of_the_first.iter().map(after)
         })
         .collect()
     }
@@ -306,7 +327,9 @@ pub(super) fn besides(window: Window) -> Vec<(Key, &'static str)> {
         ]
     };
     let all: Vec<_> = match window {
-        Window::Board | Window::Closed | Window::Talk | Window::Lead => pages().to_vec(),
+        Window::Board | Window::Closed | Window::Talk | Window::Lead | Window::Terminal => {
+            pages().to_vec()
+        }
         Window::Details => { pages().into_iter() }
             .chain([
                 ("w", say!("the review, or all details")),
@@ -569,7 +592,8 @@ impl Found {
 pub(super) fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), String> {
     let two = keys.iter().find(|keys| keys.then.is_some());
     if let Some(two) = two
-        && (window, action) == (Window::Board, KeyAction::Talk)
+        && window == Window::Board
+        && action.asks(Board)
     {
         let why = say!("it needs a single key here, because on the board another one follows it");
         return Err(format!("`{two}`: {why}"));

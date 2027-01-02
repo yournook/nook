@@ -14,6 +14,7 @@ use crate::Machine;
 use crate::ask::{Answer, Failure};
 use crate::clean::one_line;
 use crate::open::Carrier;
+use crate::shell::TerminalKey;
 use crate::snapshot::{LeadKey, TaskKey};
 
 /// In this order from the start of the session, so that the screen is the same for everybody.
@@ -120,6 +121,19 @@ impl Machine {
         self.must_be(&key.machine)?;
         let (daemon, carrier) = self.connect_carried()?;
         let opened = daemon.attach_lead(key.of.clone(), size);
+        Ok(follow(opened.map_err(Failure::from)?, carrier, show))
+    }
+
+    /// Like [`Machine::attach`], with the terminal of a person, which has to be open.
+    pub fn attach_terminal(
+        &self,
+        key: &TerminalKey,
+        size: TerminalSize,
+        show: impl FnMut(Shown) + Send + 'static,
+    ) -> Answer<Session> {
+        self.must_be(&key.machine)?;
+        let (daemon, carrier) = self.connect_carried()?;
+        let opened = daemon.attach_terminal(key.of.clone(), size);
         Ok(follow(opened.map_err(Failure::from)?, carrier, show))
     }
 }

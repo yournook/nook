@@ -41,6 +41,10 @@ pub enum Error {
     NotSaved {
         source: Box<Error>,
     },
+    /// The device is removed.
+    TerminalsStay {
+        source: io::Error,
+    },
     InUse {
         dir: PathBuf,
     },
@@ -105,6 +109,11 @@ impl fmt::Display for Error {
                  that the disk is not full, and try again ({error})",
                 error = source
             ),
+            Self::TerminalsStay { source } => &say!(
+                "the device is removed, but a terminal that it opened can still be open; close it \
+                 in nook ({error})",
+                error = source
+            ),
             Self::InUse { dir } => &say!(
                 "another nook app is open and uses {path}; quit it, and try again",
                 path = dir.display()
@@ -124,7 +133,7 @@ impl error::Error for Error {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Self::NotSaved { source } => Some(source),
-            Self::Io { source, .. } => Some(source),
+            Self::TerminalsStay { source } | Self::Io { source, .. } => Some(source),
             _ => None,
         }
     }

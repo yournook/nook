@@ -173,7 +173,7 @@ fn stacks(cx: &mut VisualTestContext) -> Vec<(Window, Vec<KeyContext>)> {
         machine: MachineId::this_computer(),
         of: LeadOf::Project("app".parse().unwrap()),
     };
-    let all: [(Window, Opens); 6] = [
+    let all: [(Window, Opens); 7] = [
         (Window::Board, Box::new(|_, _| {})),
         (
             Window::Details,
@@ -190,6 +190,10 @@ fn stacks(cx: &mut VisualTestContext) -> Vec<(Window, Vec<KeyContext>)> {
         (
             Window::Lead,
             Box::new(move |window, cx| screens::talk::open_lead(lead.clone(), window, cx)),
+        ),
+        (
+            Window::Terminal,
+            Box::new(|window, cx| screens::talk::open_terminal(key(1).terminal(), window, cx)),
         ),
         (
             Window::Projects,
@@ -316,6 +320,7 @@ fn every_key_that_the_app_takes_reaches_its_action(cx: &mut TestAppContext) {
         (Window::Closed, KeyAction::Approve),
         (Window::Talk, KeyAction::Approve),
         (Window::Lead, KeyAction::Clear),
+        (Window::Terminal, KeyAction::CloseTerminal),
         (Window::Projects, KeyAction::Fold),
     ] {
         let name = KeyName { window, action };

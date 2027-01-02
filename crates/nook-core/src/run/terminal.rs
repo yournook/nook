@@ -11,7 +11,7 @@ use std::future::pending;
 use std::io::{self, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -23,6 +23,7 @@ use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
 use crate::records::activity::{Session, Watch};
+use crate::run::shell::programs::AtPrompt;
 use crate::run::step::End;
 use crate::system::private;
 use crate::system::spawn;
@@ -31,6 +32,10 @@ use nook_protocol::protocol::SessionInput;
 use nook_protocol::protocol::{Response, SessionOutput};
 
 pub use nook_protocol::terminal::*;
+
+use mirror::Mirror;
+
+mod mirror;
 
 const CHUNK: usize = 16 * 1024;
 
@@ -48,10 +53,23 @@ const RECORDING_LIMIT: u64 = 1024 * 1024 * 1024;
 /// A terminal holds less than this, but a process that left the session can go on printing.
 const DRAINED_CHUNKS: usize = 64;
 
+/// How much a shell prints before its recording begins anew.
+const RENEWED_AFTER: u64 = 64 * 1024 * 1024;
+
+/// How soon a recording is tried again that could not be written.
+const TRY_AGAIN: Duration = Duration::from_secs(1);
+
+/// The recording of now.
 #[derive(Debug, Clone, Default)]
 struct Recorded {
     file: Option<Arc<File>>,
     len: u64,
+    /// It goes up with each new file. If it goes up by one, nothing is missing between the two.
+    number: u64,
+    /// The length of what this one begins with, which was in the one before too.
+    head: u64,
+    /// The length of the one before.
+    before: u64,
 }
 
 #[derive(Debug)]
@@ -70,6 +88,8 @@ pub(crate) struct Terminal {
     input: mpsc::Sender<Input>,
     finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
+    /// For a shell.
+    pub(crate) at_prompt: Option<Arc<AtPrompt>>,
 }
 
 #[derive(Debug)]
@@ -85,6 +105,7 @@ pub(crate) struct Keyboard {
     client: u64,
     clients: Arc<Mutex<Clients>>,
     input: mpsc::Sender<Input>,
+    at_prompt: Option<Arc<AtPrompt>>,
 }
 
 /// The terminal has one size for all clients: that of the one who came or typed last. Once that one
@@ -157,6 +178,7 @@ pub(crate) fn channel() -> (Host, Terminal) {
         input,
         finished: finish,
         recorded: recording,
+        at_prompt: None,
     };
     (host, terminal)
 }
@@ -169,11 +191,18 @@ impl Terminal {
                 client,
                 clients: Arc::clone(&self.clients),
                 input: self.input.clone(),
+                at_prompt: self.at_prompt.clone(),
             },
+            reads: self.recorded.borrow().clone(),
             recorded: self.recorded.clone(),
             sent: 0,
+            is_in_line: false,
             replay: Replay::Waits,
         }
+    }
+
+    pub(crate) fn clients(&self) -> usize {
+        lock(&self.clients).all.len()
     }
 
     pub(crate) fn finish(&self) {
@@ -204,6 +233,9 @@ impl Keyboard {
     }
 
     async fn put(&self, input: Input) {
+        if let Some(at_prompt) = &self.at_prompt {
+            at_prompt.note().await;
+        }
         lock(&self.clients).typed(self.client);
         // The session has ended if this fails, and nobody reads the input.
         let _ = self.input.send(input).await;
@@ -219,7 +251,11 @@ fn lock(clients: &Mutex<Clients>) -> MutexGuard<'_, Clients> {
 pub struct Attachment {
     pub(crate) keyboard: Keyboard,
     recorded: watch::Receiver<Recorded>,
+    /// The recording that it is in, which can be an earlier one.
+    reads: Recorded,
     sent: u64,
+    /// Whether what was sent last ends inside of a message.
+    is_in_line: bool,
     replay: Replay,
 }
 
@@ -238,7 +274,9 @@ impl Attachment {
     /// goes on there.
     pub(crate) async fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
         loop {
-            let Recorded { file, len } = self.recorded.borrow_and_update().clone();
+            let latest = self.recorded.borrow_and_update().clone();
+            let ends_line = self.follow(latest);
+            let Recorded { file, len, .. } = self.reads.clone();
             if matches!(self.replay, Replay::Waits) && len > 0 {
                 self.replay = Replay::Until(len);
             }
@@ -256,6 +294,10 @@ impl Attachment {
                 let rest = usize::try_from(end - self.sent).unwrap_or(CHUNK);
                 let mut part = vec![0; rest.min(CHUNK)];
                 file.read_exact_at(&mut part, self.sent)?;
+                if ends_line && let Some(end) = part.iter().position(|&byte| byte == b'\n') {
+                    part.truncate(end + 1);
+                }
+                self.is_in_line = part.last() != Some(&b'\n');
                 self.sent += part.len() as u64;
                 return Ok(Some(part));
             }
@@ -264,6 +306,34 @@ impl Attachment {
                 return Ok(None);
             }
         }
+    }
+
+    /// Goes on in the recording `latest` once all of the one before is sent, and then with what is
+    /// new in it. A client that is too slow for that gets the screen anew. Returns whether only the
+    /// message that is being sent is still wanted.
+    fn follow(&mut self, latest: Recorded) -> bool {
+        if latest.number == self.reads.number {
+            self.reads = latest;
+            return false;
+        }
+        let is_next = latest.number == self.reads.number + 1;
+        if is_next {
+            self.reads.len = latest.before;
+        }
+        let is_done = if is_next {
+            self.sent == self.reads.len
+        } else {
+            !self.is_in_line
+        };
+        if !is_done {
+            return !is_next;
+        }
+        self.sent = if is_next { latest.head } else { 0 };
+        if matches!(self.replay, Replay::Until(_)) {
+            self.replay = Replay::Until(latest.len);
+        }
+        self.reads = latest;
+        false
     }
 }
 
@@ -278,30 +348,51 @@ struct Recording {
     file: Arc<File>,
     len: u64,
     limit: u64,
+    /// For these, see [`Recorded`].
+    number: u64,
+    head: u64,
+    before: u64,
 }
 
 impl Recording {
-    fn create(dir: &Path, limit: u64) -> Result<Self, Error> {
-        let path = dir.join("agent.recording");
+    /// The file has the name `path` only until this returns.
+    fn create(path: &Path, limit: u64) -> Result<Self, Error> {
         let file = private::file()
             .truncate(true)
             .read(true)
             .write(true)
-            .open(&path)
-            .and_then(|file| fs::remove_file(&path).map(|()| file))
+            .open(path)
+            .and_then(|file| fs::remove_file(path).map(|()| file))
             .map_err(not_recorded)?;
         Ok(Self {
             file: Arc::new(file),
             len: 0,
             limit,
+            number: 0,
+            head: 0,
+            before: 0,
         })
     }
 
-    fn append(
-        &mut self,
-        message: &Response,
-        clients: &watch::Sender<Recorded>,
-    ) -> Result<(), Error> {
+    /// One that begins with the screen of now. `has_all` is whether `before` has all of the output.
+    fn renewed(
+        path: &Path,
+        mirror: &Mirror,
+        before: &Recorded,
+        has_all: bool,
+    ) -> Result<Self, Error> {
+        let mut new = Self::create(path, RECORDING_LIMIT)?;
+        new.write(&Response::SessionResized(mirror.size()))?;
+        for part in mirror.drawn().as_bytes().chunks(CHUNK) {
+            let bytes = part.to_vec();
+            new.write(&Response::SessionOutput(SessionOutput { bytes }))?;
+        }
+        new.number = before.number + if has_all { 1 } else { 2 };
+        (new.head, new.before) = (new.len, before.len);
+        Ok(new)
+    }
+
+    fn write(&mut self, message: &Response) -> Result<(), Error> {
         let line = line(message).map_err(not_recorded)?;
         let len = self.len + line.len() as u64;
         if len > self.limit {
@@ -312,10 +403,26 @@ impl Recording {
         }
         (&*self.file).write_all(&line).map_err(not_recorded)?;
         self.len = len;
+        Ok(())
+    }
+
+    fn show(&self, clients: &watch::Sender<Recorded>) {
         clients.send_replace(Recorded {
             file: Some(Arc::clone(&self.file)),
-            len,
+            len: self.len,
+            number: self.number,
+            head: self.head,
+            before: self.before,
         });
+    }
+
+    fn append(
+        &mut self,
+        message: &Response,
+        clients: &watch::Sender<Recorded>,
+    ) -> Result<(), Error> {
+        self.write(message)?;
+        self.show(clients);
         Ok(())
     }
 }
@@ -342,9 +449,28 @@ enum Activity {
 
 impl Host {
     /// `logs` is the directory for the recording, and `log` gets the output as it is.
-    pub(crate) fn open(&mut self, logs: &Path, log: File) -> Result<(Pts, Screen<'_>), Error> {
+    pub(crate) fn open(
+        &mut self,
+        logs: &Path,
+        log: Option<File>,
+    ) -> Result<(Pts, Screen<'_>), Error> {
+        self.open_with(&logs.join("agent.recording"), log, None)
+    }
+
+    /// The terminal of a shell goes on whatever it prints, and nothing of that is in a log. It also
+    /// answers what a program asks it. No other terminal may have the same `recording`.
+    pub(crate) fn open_for_shell(&mut self, recording: &Path) -> Result<(Pts, Screen<'_>), Error> {
+        self.open_with(recording, None, Some(RENEWED_AFTER))
+    }
+
+    fn open_with(
+        &mut self,
+        path: &Path,
+        log: Option<File>,
+        renewed_after: Option<u64>,
+    ) -> Result<(Pts, Screen<'_>), Error> {
         let size = *self.size.borrow_and_update();
-        let mut recording = Recording::create(logs, RECORDING_LIMIT)?;
+        let mut recording = Recording::create(path, RECORDING_LIMIT)?;
         recording.append(&Response::SessionResized(size), &self.recorded)?;
         let not_opened = |source| Error::failed("could not open a terminal", source);
         let (pty, pts) = spawn::open_terminal(size).map_err(not_opened)?;
@@ -355,6 +481,12 @@ impl Host {
             pty,
             end_of_agent,
             recording: Some(recording),
+            renewal: renewed_after.map(|after| Renewal {
+                mirror: Mirror::new(size),
+                path: path.to_owned(),
+                after,
+                next_try: Instant::now(),
+            }),
             log,
             input: Vec::new(),
             enter: Enter::No,
@@ -372,6 +504,16 @@ enum Enter {
     At(Instant),
 }
 
+/// For a recording that begins anew instead of being full.
+struct Renewal {
+    mirror: Mirror,
+    /// For a moment, see [`Recording::create`].
+    path: PathBuf,
+    /// In bytes.
+    after: u64,
+    next_try: Instant,
+}
+
 /// The methods can be cancelled without losing anything.
 pub(crate) struct Screen<'h> {
     host: &'h mut Host,
@@ -382,7 +524,8 @@ pub(crate) struct Screen<'h> {
     end_of_agent: OwnedFd,
     /// `None` once it could not be written.
     recording: Option<Recording>,
-    log: File,
+    renewal: Option<Renewal>,
+    log: Option<File>,
     input: Vec<u8>,
     /// After `input`, and before the next one.
     enter: Enter,
@@ -479,7 +622,12 @@ impl Screen<'_> {
                 // It belongs to the old size.
                 self.drain()?;
                 match self.pty.resize(spawn::size_of(size)) {
-                    Ok(()) => self.record(&Response::SessionResized(size))?,
+                    Ok(()) => {
+                        if let Some(renewal) = &mut self.renewal {
+                            renewal.mirror.resize(size);
+                        }
+                        self.record(&Response::SessionResized(size))?;
+                    }
                     Err(error) => tracing::warn!(%error, "could not resize a terminal"),
                 }
             }
@@ -507,23 +655,74 @@ impl Screen<'_> {
     fn record_output(&mut self, len: usize) -> Result<(), Error> {
         self.host.watch.in_session(Session::printed);
         let bytes = self.buffer[..len].to_vec();
-        let logged = match self.recording {
-            Some(_) => self.log.write_all(&bytes).map_err(not_recorded),
-            None => Ok(()),
+        let logged = match (&self.recording, &mut self.log) {
+            (Some(_), Some(log)) => log.write_all(&bytes).map_err(not_recorded),
+            _ => Ok(()),
         };
+        if let Some(renewal) = &mut self.renewal {
+            let answers = renewal.mirror.print(&bytes);
+            // A program that only asks and reads nothing must not fill the memory.
+            if self.input.len() < CHUNK {
+                self.input.extend(answers);
+            }
+        }
         logged
             .inspect_err(|_| self.recording = None)
             .and_then(|()| self.record(&Response::SessionOutput(SessionOutput { bytes })))
     }
 
     /// Nothing is recorded after the first failure, because a recording with a gap is of no use.
+    /// That of a shell begins anew then, and the shell goes on.
     fn record(&mut self, message: &Response) -> Result<(), Error> {
-        let Some(recording) = &mut self.recording else {
-            return Ok(());
+        let recorded = match &mut self.recording {
+            Some(recording) => recording.append(message, &self.host.recorded),
+            None => Ok(()),
         };
-        recording
-            .append(message, &self.host.recorded)
-            .inspect_err(|_| self.recording = None)
+        if recorded.is_err() {
+            self.recording = None;
+        }
+        if self.renewal.is_none() {
+            return recorded;
+        }
+        if let Err(error) = recorded {
+            tracing::error!(%error, "could not record what a shell prints");
+        }
+        self.renew_if_due();
+        Ok(())
+    }
+
+    fn renew_if_due(&mut self) {
+        let Some(renewal) = &mut self.renewal else {
+            return;
+        };
+        let is_due = match &self.recording {
+            // A sequence that never ends must not let the recording grow without an end.
+            Some(Recording { len, .. }) => {
+                let limit = if renewal.mirror.is_between() {
+                    renewal.after
+                } else {
+                    2 * renewal.after
+                };
+                *len >= limit
+            }
+            None => true,
+        };
+        if !is_due || Instant::now() < renewal.next_try {
+            return;
+        }
+        let before = self.host.recorded.borrow().clone();
+        let has_all = self.recording.is_some();
+        match Recording::renewed(&renewal.path, &renewal.mirror, &before, has_all) {
+            Ok(new) => {
+                new.show(&self.host.recorded);
+                self.recording = Some(new);
+            }
+            // The clients keep what there is, and the next output tries it again.
+            Err(error) => {
+                tracing::error!(%error, "could not begin a new recording of a shell");
+                renewal.next_try = Instant::now() + TRY_AGAIN;
+            }
+        }
     }
 }
 

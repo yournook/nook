@@ -131,6 +131,7 @@
         ],
         "after_run": true
       },
+      "has_terminal": true,
       "needs_you": {
         "causes": [
           {
@@ -237,6 +238,7 @@
       "newer": 3
     }
   },
+  "has_terminal": true,
   "hints": [
     "the agent \"main\" has no `kind`"
   ]
@@ -357,6 +359,7 @@
     ],
     "after_run": true
   },
+  "has_terminal": true,
   "needs_you": {
     "causes": [
       {

@@ -1,0 +1,72 @@
+ shop group of 2  ? Help                             8 need you  5 of 8 running
+ Needs you 8
+ ▌? 18 · app ─ #52 Add rate limiting to … Specs are approved by humans +4   12m
+  ? 16 · app  Regenerate the API client … lint: passed before, exit code 1… 50m
+  ? 14 · app ─ #55 Fix the crash when th… The task changed nothing           1h
+  ? 12 · app ─ #47 Delete accounts never… High risk: deletes data            2h
+  ?  1 · api  Task number 1               The task changed nothing          10m
+  ✗ 17 · app ─ #49 Export the customer l… test: exit code 101               25m
+  ✗  2 · api  Task number 2               test: exit code 101                5m
+  ! 15 · app  Move image uploads to a ba… agent: exit code 1                 1h
+ Working 5
+  ⠋ 22 · app  Show unread messages in th… Setup                              0s
+  ⠋ 21 · app  Rework the settings page    The agent works                   21m
+  ⠋ 20 · app  Sort the search results by… The agent works                    8m
+  ⠋ 19 · app  Replace the hand-written d… Gate 2 of 4: lint                  1m
+  ⠋  3 · api  Task number 3               The agent works                   20s
+ Queued 1
+  · 23 · app  Update the changelog for 0… Waits for a slot                   1m
+ Ready 3
+  ✓ 11 · app  Use the new logger in the … Every check passed                 5h
+  ✓ 10 · app  Remove the unused feature … Every check passed                 1d
+  ✓  4 · api  Task number 4               All checks passed                  1h
+
+ Open a terminal in  t Task 18   p app   esc Cancel
+--- looks
+lmmmmlffffflfflflnvnnnnnnlllllllllllllllllllllllllllpipiiiipiiiplflfflflfffffffl
+.ttttt.ttt.d....................................................................
+nuvnggngngggnkngggnooonoooonoooooooonoononuuuuunuuunuuuuuuuunuunuuuuuunuunnngggn
+..t.dd.d.ddd..bbbbbbbbbb.bbb.bbb.bbbbbb.b.sssss.ssssss.sssssss.ssss.ssss.ss.ddd.
+..t.dd.d.ddd.j.ddd.bbb.bbb.bbbbb.bbbb.bbb.sss.ssss.sssssss.sssssss...........dd.
+..t.dd.d.ddd.j.ddd.bbbbbb.bbbbbbbb.bbbbbb.ssss.sssss.sssssss.ssss............dd.
+..t..d.d.ddd..bbbb.bbbbbb.b...............sss.ssss.sssssss.sssssss..........ddd.
+..r.dd.d.ddd.j.ddd.bbbbbb.bbb.bbbbbbbb.bb.qqqqq.qqqq.qqqq.qqq...............ddd.
+..r..d.d.ddd..bbbb.bbbbbb.b...............qqqqq.qqqq.qqqq.qqq................dd.
+..r.dd.d.ddd..bbbb.bbbbb.bbbbbbb.bb.b.bbb.qqqqqq.qqqq.qqqq.q.................dd.
+.aaaaaaa.d......................................................................
+..a.dd.d.ddd..............................ddddd..............................dd.
+..a.dd.d.ddd..............................ddd.ddddd.ddddd...................ddd.
+..a.dd.d.ddd..............................ddd.ddddd.ddddd....................dd.
+..c.dd.d.ddd..............................dddd.d.dd.dd.dddd..................dd.
+..a..d.d.ddd..............................ddd.ddddd.ddddd...................ddd.
+.eeeeee.d.......................................................................
+..e.dd.d.ddd..............................ddddd.ddd.d.dddd...................dd.
+.hhhhh.d........................................................................
+..h.dd.d.ddd..............................ddddd.ddddd.dddddd.................dd.
+..h.dd.d.ddd..............................ddddd.ddddd.dddddd.................dd.
+..h..d.d.ddd..............................ddd.dddddd.dddddd..................dd.
+................................................................................
+lfffflflfffffffflfflnvnnnnnnnnnlnvnnnnnlnvvvnnnnnnnnllllllllllllllllllllllllllll
+
+a blue bold
+b bold
+c cyan bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on yellow bold
+j line
+k line on surface
+l on panel
+m on panel bold
+n on surface
+o on surface bold
+p on yellow
+q red
+r red bold
+s yellow
+t yellow bold
+u yellow on surface
+v yellow on surface bold

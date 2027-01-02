@@ -23,6 +23,7 @@ A change applies at once, even while a dialog or the list of keys is open, and t
 | `[keys.closed]` | In the list of [the closed tasks](closed-tasks.md) |
 | `[keys.talk]` | In [the conversation with an agent](talking.md), after `ctrl+g` |
 | `[keys.lead]` | In [the conversation with a lead](lead.md), after `ctrl+g` |
+| `[keys.terminal]` | In [a terminal of your own](terminal.md), after `ctrl+g` |
 | `[keys.projects]` | In [the list of projects](projects.md), while it has the keys |
 
 An action has the same name everywhere. So one line in `[keys.board]` changes `down` or `help` for the whole terminal UI, and a line in the table of a window changes it only there. If only one window has an action, such as `clear`, the action can be in the table of that window or in `[keys.board]`.
@@ -40,7 +41,7 @@ decided = "x"
 You can't change these keys:
 
 - **`ctrl+c` twice** leaves nook, and **`esc`** goes back or closes. So no file can lock you in.
-- **`ctrl+g`** stops the typing in a conversation. While you type to an agent or a lead, all other keys go to it.
+- **`ctrl+g`** stops the typing in a conversation or a terminal. While you type there, all other keys go to it.
 - **The numbers.** `0` to `9` choose a task or a project by its number, and in the list also with `ctrl`.
 - **The keys of a dialog, of the help, and of the list of keys.** Most of them have a field in which each letter is text, and the others name their few keys on their buttons.
 
@@ -59,20 +60,30 @@ After the first key, the last row names what can follow it, even with [`hints = 
 
 - **Any other key cancels this and does nothing else,** such as `esc` or a number. A click elsewhere and pasted text do the same.
 - **If you press the first key again, nook keeps waiting,** so you can hold it. But holding `x` also presses `"x x"`, because a terminal sends the same for both.
-- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. In the terminal UI, only `talk_to_task`, `talk_to_project`, and `talk_to_group` stay with those that the row names, even if you choose another task.
+- **If what you pressed the first key for is gone by then,** because the window has closed or another task is chosen, the second key does nothing. In the terminal UI, only those that follow `talk` and `terminal` stay with what the row names, even if you choose another task.
 - **If `menu` or `help` has two keys, `esc` closes the list or the help.** The same two keys don't.
 - **In the same window, a key can't be both an action and the beginning of two keys.** The rules are those for [one key for two actions](#one-key-for-two-actions). For example, `fix` has `f`, so `retry = "f x"` leaves `fix` without a key, and a message says so.
 
-## Who to talk to
+## Who to talk to, and where to open a terminal
 
-On the board, `talk` is always followed by one more key, which chooses whom you talk to. `talk_to_task`, `talk_to_project`, and `talk_to_group` are `i t`, `i p`, and `i g`, and they follow the key of `talk`: with `talk = "w"`, they are `w t`, `w p`, and `w g`. Each can have another key, after `talk` or without it:
+On the board, `talk` and `terminal` are always followed by one more key, which chooses whom you talk to, or where the terminal opens. The names that follow them begin with the same key:
+
+| Name | Default | With `talk = "w"` and `terminal = "x"` |
+|---|---|---|
+| `talk_to_task` | `i t` | `w t` |
+| `talk_to_project` | `i p` | `w p` |
+| `talk_to_group` | `i g` | `w g` |
+| `terminal_of_task` | `! t` | `x t` |
+| `terminal_of_project` | `! p` | `x p` |
+
+Each can have another key, after `talk` or `terminal`, or without them:
 
 ```toml
 [keys.board]
 talk_to_project = "L" # the lead of the project at once
 ```
 
-Other actions that only the board has can follow `talk` too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` itself needs a single key. With `talk = []`, the three have no key either until each gets a line, and you choose them in the list after `space`.
+Other actions that only the board has can follow too, such as `waiting_issues = "i w"`. In `[keys.board]`, `talk` and `terminal` themselves need a single key. With `talk = []`, the three that follow it have no key either until each gets a line, and you choose them in the list after `space`. The same is true for `terminal`.
 
 ## How a key is written
 
@@ -141,15 +152,15 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `help` | `?` | the help | all |
 | `leave` | `q` | leave nook, pressed twice | board, projects |
 | `open` | `enter` | open what is chosen, or go on with it | all |
-| `back` | `q` | one step back | details, closed, talk, lead |
+| `back` | `q` | one step back | details, closed, talk, lead, terminal |
 | `down` | `j`, `down` | one down | all |
 | `up` | `k`, `up` | one up | all |
 | `left` | `h`, `left` | to the left, or back from the projects | board, details, projects |
 | `right` | `l`, `right` | to the right | board, details, projects |
 | `first` | `g`, `home` | to the first, or to the start | all |
 | `last` | `G`, `end` | to the last, or to the end | all |
-| `half_down` | `ctrl+d` | 3 tasks or half of the height down | board, details, closed, talk, lead |
-| `half_up` | `ctrl+u` | 3 tasks or half of the height up | board, details, closed, talk, lead |
+| `half_down` | `ctrl+d` | 3 tasks or half of the height down | board, details, closed, talk, lead, terminal |
+| `half_up` | `ctrl+u` | 3 tasks or half of the height up | board, details, closed, talk, lead, terminal |
 | `next_needing` | `tab` | the next task that needs you | board, details |
 | `previous_needing` | `shift+tab` | the one before | board, details |
 | `projects` | `ctrl+p` | go to the list of projects, or back | board, projects |
@@ -168,10 +179,13 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `previous_match` | `N` | the previous match, during a search | board, details, closed |
 | `new` | `n` | a new task | board, details, closed, talk |
 | `command` | `:` | type a command | board, details, closed, talk |
-| `talk` | `i` | talk to an agent or a lead | all |
+| `talk` | `i` | talk to an agent or a lead | board, details, closed, talk, lead, projects |
 | `talk_to_task` | `i t` | talk to the agent of the task | board |
 | `talk_to_project` | `i p` | talk to the lead of the project | board |
 | `talk_to_group` | `i g` | talk to the lead of the group | board |
+| `terminal` | `!` | open a terminal | board, details, talk, terminal, projects |
+| `terminal_of_task` | `! t` | open a terminal in the worktree of the task | board |
+| `terminal_of_project` | `! p` | open a terminal in the clone of the project | board |
 | `asked` | `o` | what the task was asked | board, details, closed, talk |
 | `page` | `O` | open the pull request or the issue on GitHub | board, details, closed, talk |
 | `issue_from_note` | `I` | open an issue from the note | board, details, closed, talk |
@@ -194,6 +208,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `decided` | `a` | mark the task as decided, or not | talk |
 | `finish` | `f` | end the conversation | talk |
 | `clear` | `c` | clear the conversation | lead |
+| `close_terminal` | `f` | close the terminal | terminal |
 | `add_project` | `n` | add a project | projects |
 | `edit_project` | `e` | change the name and the group | projects |
 | `stop_project` | `s` | stop the project, or start it again | projects |

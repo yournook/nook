@@ -14,6 +14,7 @@ use nook_protocol::event::{PullRequest, Verdict};
 use nook_protocol::fix::FixPlan;
 use nook_protocol::issue::{NamedIssue, OpenIssues};
 use nook_protocol::limit::GateLimit;
+use nook_protocol::open_terminal::Opened;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
@@ -30,6 +31,7 @@ use nook_words::{said_by_daemon, say};
 use crate::Machine;
 use crate::clean::{one_line, sentence};
 use crate::diff::Patch;
+use crate::shell::TerminalKey;
 use crate::snapshot::{LeadKey, MachineId, ProjectKey, TaskKey};
 
 /// Why there is no answer, in a sentence for a person.
@@ -590,6 +592,22 @@ impl Machine {
     pub fn clear_lead(&self, key: &LeadKey) -> Answer<()> {
         let request = Request::ClearLead { of: key.of.clone() };
         expect!(self.ask(&key.machine, &request), Response::LeadCleared { .. } => ())
+    }
+
+    /// Starts the login shell of the person there unless it runs. [`Machine::attach_terminal`] then
+    /// shows it.
+    pub fn open_terminal(&self, key: &TerminalKey) -> Answer<Opened> {
+        let request = Request::OpenTerminal {
+            of: key.of.clone(),
+            device: None,
+        };
+        expect!(self.ask(&key.machine, &request), Response::TerminalOpened(opened) => opened)
+    }
+
+    /// Ends the shell and everything that it started.
+    pub fn close_terminal(&self, key: &TerminalKey) -> Answer<()> {
+        let request = Request::CloseTerminal { of: key.of.clone() };
+        expect!(self.ask(&key.machine, &request), Response::TerminalClosed { .. } => ())
     }
 }
 

@@ -198,6 +198,7 @@ impl Received {
             | Response::Activity { .. }
             | Response::NoRoom { .. }
             | Response::ProjectBase { .. }
+            | Response::OpenTerminals(_)
             | Response::TasksNotClosed { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }

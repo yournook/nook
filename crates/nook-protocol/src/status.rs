@@ -23,6 +23,7 @@ use crate::issue::Issue;
 use crate::limit::{self, GateLimit};
 use crate::next_start::StartReport;
 use crate::note::LastMessage;
+use crate::open_terminal;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
 use crate::queue::{Priority, Turn};
@@ -55,6 +56,9 @@ pub struct TaskReport {
     /// See [`Task::by_hand`].
     #[serde(default)]
     pub by_hand: Option<Box<ByHand>>,
+    /// See [`Task::has_terminal`].
+    #[serde(default)]
+    pub has_terminal: bool,
     /// `None` if it needs nobody. Only `Scheduler::tasks` and `Scheduler::task_details` know it.
     #[serde(default)]
     pub needs_you: Option<Box<NeedsYou>>,
@@ -76,8 +80,17 @@ impl From<Task> for TaskReport {
             turn: task.turn,
             activity: task.activity,
             by_hand: task.by_hand,
+            has_terminal: task.has_terminal,
             needs_you: None,
         }
+    }
+}
+
+impl TaskReport {
+    /// See [`Task::before_the_reason`].
+    #[must_use]
+    pub fn before_the_reason(&self) -> Option<String> {
+        open_terminal::before_the_reason(self.by_hand.as_deref(), self.has_terminal)
     }
 }
 

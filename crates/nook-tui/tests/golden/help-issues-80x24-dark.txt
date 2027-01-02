@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ Issue:      What changed there since the task   │h
  W│ Talking to the agent   │             started, such as closed.            │
   │ Talking to the lead    │ A           Lists the issues that wait for you. │s
-  │ GitHub                 │ a           Agrees to the text that you read.   │m
-  │ Issues                 │ S           Reads the issues with the label     │m
-  │ Agents                 │             now.                                │m
- Q│ Keys                   │                                                 │
-  │                        │                                                 │m
+  │ Your terminal          │ a           Agrees to the text that you read.   │m
+  │ GitHub                 │ S           Reads the issues with the label     │m
+  │ Issues                 │             now.                                │m
+ Q│ Agents                 │                                                 │
+  │ Keys                   │                                                 │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -34,8 +34,8 @@ qvboooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobiq
 .aboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqeeeeeeqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+..bqeeeeeeqqqqqqqqqqqqqqqqomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .gboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..

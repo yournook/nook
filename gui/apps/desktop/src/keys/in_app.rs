@@ -6,12 +6,13 @@ use nook_app_model::action::Do;
 use nook_app_model::nook_client::ui_settings::{Key, KeyAction, Window};
 
 use super::{
-    Act, AddProject, ChangeSides, ChangeView, Clear, Close, Confirm, Decided, Down, Find, Finish,
-    First, Fold, GoToBoard, Last, Leave, Left, LookForVersion, NewTask, NextFound, NextProject,
-    NextReason, NextWaiting, OpenOnGitHub, OpenTask, PageDown, PageUp, PreviousFound,
-    PreviousProject, PreviousReason, PreviousWaiting, ReadIssue, Right, ShowClosed, ShowHelp,
-    ShowIssues, ShowLead, ShowMenu, ShowSettings, ShowUsage, StopProject, SwitchPlaces,
-    SwitchSidebar, TalkToGroup, TalkToProject, Up, UpdateBase,
+    Act, AddProject, ChangeSides, ChangeView, Clear, Close, CloseTerminal, Confirm, Decided, Down,
+    Find, Finish, First, Fold, GoToBoard, Last, Leave, Left, LookForVersion, NewTask, NextFound,
+    NextProject, NextReason, NextWaiting, OpenOnGitHub, OpenTask, OpenTerminalOfProject,
+    OpenTerminalOfTask, PageDown, PageUp, PreviousFound, PreviousProject, PreviousReason,
+    PreviousWaiting, ReadIssue, Right, ShowClosed, ShowHelp, ShowIssues, ShowLead, ShowMenu,
+    ShowSettings, ShowUsage, StopProject, SwitchPlaces, SwitchSidebar, TalkToGroup, TalkToProject,
+    Up, UpdateBase,
 };
 
 /// Where the keys of the window count. Letters are never for what is being written.
@@ -22,6 +23,7 @@ pub(super) fn context(window: Window) -> &'static str {
         Window::Closed => "Closed",
         Window::Talk => "Talk && !Terminal",
         Window::Lead => "Lead && !Terminal",
+        Window::Terminal => "Shell && !Terminal",
         Window::Projects => "Places",
     }
 }
@@ -36,6 +38,7 @@ pub fn window_of(stack: &[KeyContext]) -> Option<Window> {
         ("Closed", Window::Closed),
         ("Talk", Window::Talk),
         ("Lead", Window::Lead),
+        ("Shell", Window::Terminal),
     ];
     let is_there = |name| stack.iter().any(|context| context.contains(name));
     let found = names.into_iter().find(|(name, _)| is_there(name));
@@ -46,7 +49,7 @@ pub fn window_of(stack: &[KeyContext]) -> Option<Window> {
 #[must_use]
 pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
     use KeyAction as Key;
-    use Window::{Board, Closed, Details, Lead, Projects, Talk};
+    use Window::{Board, Closed, Details, Lead, Projects, Talk, Terminal as Shell};
 
     let does: Box<dyn Action> = match (action, window) {
         (Key::Menu, Board | Projects) => Box::new(ShowMenu),
@@ -54,8 +57,8 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (Key::Leave, Board | Projects) => Box::new(Leave),
         (Key::Open, Board) => Box::new(OpenTask),
         (Key::Open | Key::Right, Projects) => Box::new(GoToBoard),
-        (Key::Open, _) | (Key::Talk, Talk | Lead) => Box::new(Confirm),
-        (Key::Back, Details | Closed | Talk | Lead)
+        (Key::Open, _) | (Key::Talk, Talk | Lead) | (Key::Terminal, Shell) => Box::new(Confirm),
+        (Key::Back, Details | Closed | Talk | Lead | Shell)
         | (Key::Left, Projects)
         | (Key::Closed, Closed) => Box::new(Close),
         (Key::Down, Projects) | (Key::NextProject, Board | Projects) => Box::new(NextProject),
@@ -66,8 +69,8 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (Key::Right, Board) => Box::new(Right),
         (Key::First, _) => Box::new(First),
         (Key::Last, _) => Box::new(Last),
-        (Key::HalfDown, Board | Details | Closed | Talk | Lead) => Box::new(PageDown),
-        (Key::HalfUp, Board | Details | Closed | Talk | Lead) => Box::new(PageUp),
+        (Key::HalfDown, Board | Details | Closed | Talk | Lead | Shell) => Box::new(PageDown),
+        (Key::HalfUp, Board | Details | Closed | Talk | Lead | Shell) => Box::new(PageUp),
         (Key::NextNeeding, Board | Details) => Box::new(NextWaiting),
         (Key::PreviousNeeding, Board | Details) => Box::new(PreviousWaiting),
         (Key::Projects, Board | Projects) => Box::new(SwitchPlaces),
@@ -86,12 +89,19 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (Key::NextMatch, Details) => Box::new(NextReason),
         (Key::PreviousMatch, Details) => Box::new(PreviousReason),
         (Key::New, Board | Details | Closed | Talk) => Box::new(NewTask),
-        // On the board, it only begins the three that follow it.
-        (Key::Talk, Board) => return None,
+        // On the board, they only begin those that follow them.
+        (Key::Talk | Key::Terminal, Board) => return None,
         (Key::Talk, Details | Closed) | (Key::TalkToTask, Board) => Box::new(Act(Do::Talk)),
         (Key::Talk, Projects) => Box::new(ShowLead),
         (Key::TalkToProject, Board) => Box::new(TalkToProject),
         (Key::TalkToGroup, Board) => Box::new(TalkToGroup),
+        (Key::TerminalOfTask, Board) | (Key::Terminal, Details | Talk) => {
+            Box::new(OpenTerminalOfTask)
+        }
+        (Key::TerminalOfProject, Board) | (Key::Terminal, Projects) => {
+            Box::new(OpenTerminalOfProject)
+        }
+        (Key::CloseTerminal, Shell) => Box::new(CloseTerminal),
         (Key::Asked, Board | Details | Closed | Talk) => Box::new(ReadIssue),
         (Key::Page, Board | Details | Closed | Talk) => Box::new(OpenOnGitHub),
         (Key::Decided, Talk) => Box::new(Decided),
@@ -101,7 +111,7 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (Key::StopProject, Projects) => Box::new(StopProject),
         (Key::Fold, Projects) => Box::new(Fold),
         (_, Board | Details | Closed | Talk) => Box::new(Act(decides(action)?)),
-        (_, Lead | Projects) => return None,
+        (_, Lead | Shell | Projects) => return None,
     };
     Some(does)
 }

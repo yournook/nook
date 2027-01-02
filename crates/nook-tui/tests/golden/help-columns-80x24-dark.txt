@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ Before      The chosen task needs this one.     │h
  W│ Talking to the agent   │ After       This one needs the chosen task.     │
   │ Talking to the lead    │                                                 │s
-  │ GitHub                 │ tab         The next task that needs you.       │m
-  │ Issues                 │ shift+tab   The one before.                     │m
-  │ Agents                 │ v           Merged, cleaned, or dropped tasks.  │m
- Q│ Keys                   │ n           Starts a new task.                  │
-  │                        │ claude -    The usage of your plan is unknown.  │m
+  │ Your terminal          │ tab         The next task that needs you.       │m
+  │ GitHub                 │ shift+tab   The one before.                     │m
+  │ Issues                 │ v           Merged, cleaned, or dropped tasks.  │m
+ Q│ Agents                 │ n           Starts a new task.                  │
+  │ Keys                   │ claude -    The usage of your plan is unknown.  │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

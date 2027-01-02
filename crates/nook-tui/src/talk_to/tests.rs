@@ -1,6 +1,7 @@
 use nook_protocol::task::TaskState;
 
 use crate::app::{App, Bottom};
+use crate::console::Whom;
 use crate::fixtures::*;
 use crate::input::letter_hint;
 use crate::machine::ProjectKey;
@@ -24,9 +25,9 @@ fn asks(app: &App) -> bool {
 }
 
 fn lead(app: &App) -> Option<&ProjectKey> {
-    match &app.lead.as_ref()?.of {
-        Entry::Project(project) => Some(project),
-        Entry::Group(_) => None,
+    match &app.console.as_ref()?.whom {
+        Whom::Lead(Entry::Project(project)) => Some(project),
+        Whom::Lead(Entry::Group(_)) | Whom::Shell(_) => None,
     }
 }
 
@@ -86,9 +87,9 @@ fn each_key_talks_to_the_one_that_the_row_names() {
 
     let mut of_project = grouped(Scheme::Plain);
     for app in [&mut app, &mut of_project] {
-        app.lead = None;
+        app.console = None;
         type_keys(app, "ig");
-        assert_eq!(open_lead(app).of, group("shop"));
+        assert_eq!(open_lead(app).whom, Whom::Lead(group("shop")));
     }
 
     let mut app = shop_board(Scheme::Plain, SIZE);
@@ -101,7 +102,7 @@ fn each_key_talks_to_the_one_that_the_row_names() {
         asked.iter().any(|it| it.contains("StartConversation")),
         "{asked:?}"
     );
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
 }
 
 #[test]
@@ -141,11 +142,11 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
     app.show(&name("docs"));
     for keys in ["it", "ig"] {
         type_keys(&mut app, keys);
-        assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
+        assert_eq!((app.console.is_none(), &app.bottom), (true, &Bottom::Keys));
     }
     let mut app = all_in_shop(&[("app", vec![]), ("api", vec![])]);
     type_keys(&mut app, "ip");
-    assert_eq!((app.lead.is_none(), &app.bottom), (true, &Bottom::Keys));
+    assert_eq!((app.console.is_none(), &app.bottom), (true, &Bottom::Keys));
 }
 
 #[test]
@@ -172,7 +173,7 @@ fn a_click_on_a_name_is_its_key_and_any_other_click_takes_the_question_back() {
         click(&mut app, at);
         assert_eq!(app.bottom, Bottom::Keys, "{at:?}");
         assert_eq!(app.spaces.selected(), chosen, "{at:?}");
-        assert!(app.details.is_none() && app.lead.is_none());
+        assert!(app.details.is_none() && app.console.is_none());
     }
 }
 
@@ -212,12 +213,12 @@ fn over_another_board_or_the_list_of_projects_nobody_answers_the_question() {
         goes_on(&mut app);
         let mut clicked = app.clone();
         click(&mut clicked, (place.x, place.y));
-        assert!(clicked.lead.is_none() && !asks(&clicked));
+        assert!(clicked.console.is_none() && !asks(&clicked));
         assert_eq!(last_row(&mut app, SIZE).trim(), "Talk to  esc Cancel");
         for key in ['t', 'p', 'g'] {
             let mut app = app.clone();
             press(&mut app, KeyCode::Char(key));
-            assert!(app.lead.is_none() && app.talk.is_none(), "{key}");
+            assert!(app.console.is_none() && app.talk.is_none(), "{key}");
             assert_eq!(app.bottom, Bottom::Keys, "{key}");
         }
     }
@@ -313,7 +314,7 @@ fn i_in_the_list_talks_to_the_lead_of_what_is_chosen_there() {
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.give_the_list_the_keys();
     press(&mut app, KeyCode::Char('i'));
-    assert_eq!(open_lead(&app).of, group("shop"));
+    assert_eq!(open_lead(&app).whom, Whom::Lead(group("shop")));
 
     let mut app = grouped(Scheme::Plain);
     app.give_the_list_the_keys();
@@ -322,7 +323,7 @@ fn i_in_the_list_talks_to_the_lead_of_what_is_chosen_there() {
 
     let mut app = no_project(Scheme::Plain);
     press(&mut app, KeyCode::Char('i'));
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
     let expected = "Without a project, there is no lead. n adds a project.";
     assert_eq!(said(&app), expected);
 }

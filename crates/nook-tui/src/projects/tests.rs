@@ -342,8 +342,8 @@ fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks
             app.event(Input::Key(key));
 
             let what = format!("{key:?} at {size:?}");
-            let talks = key.code == KeyCode::Char('i') && key.modifiers.is_empty();
-            assert_eq!(app.lead.is_some(), talks, "{what}");
+            let talks = matches!(key.code, KeyCode::Char('i' | '!')) && key.modifiers.is_empty();
+            assert_eq!(app.console.is_some(), talks, "{what}");
             let updates = key.code == KeyCode::Char('B');
             assert!(talks || updates || asks_nothing_for_a_task(&app), "{what}");
             assert!(app.to_session.is_empty(), "{what}");
@@ -562,7 +562,7 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
                 || matches!(app.bottom, Bottom::Leave(_))
                 || app.project_form.is_some()
                 || app.help.is_some()
-                || app.lead.is_some()
+                || app.console.is_some()
                 || app.shows_usage.is_some()
                 || app.new_version.dialog.is_open()
                 || app.settings_window.open.is_some();

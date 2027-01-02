@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ Note        The agent has to tell you           │h
  W│ Talking to the agent   │             something. The task goes on once    │
   │ Talking to the lead    │             you approve it.                     │s
-  │ GitHub                 │                                                 │m
-  │ Issues                 │ {task}      Stands for what you write, in the   │m
-  │ Agents                 │             prompt there.                       │m
- Q│ Keys                   │ {prompt}    Stands for the whole text, in the   │
-  │                        │             arguments there.                    │m
+  │ Your terminal          │                                                 │m
+  │ GitHub                 │ {task}      Stands for what you write, in the   │m
+  │ Issues                 │             prompt there.                       │m
+ Q│ Agents                 │ {prompt}    Stands for the whole text, in the   │
+  │ Keys                   │             arguments there.                    │m
  R│                        │ To talk     An agent needs interactive_args.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -35,8 +35,8 @@ qvboooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouuuuuuoooooooooooooooooooooooooooooooooooooooooobf.
-..bqeeeeeeqqqqqqqqqqqqqqqqomooooooooooooooooooooooooooooooooooooooooooooooooobf.
-.gboooooooooooooooooooooooomouuuuuuuuoooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+.gbqeeeeeeqqqqqqqqqqqqqqqqomouuuuuuuuoooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooomouuouuuuooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.

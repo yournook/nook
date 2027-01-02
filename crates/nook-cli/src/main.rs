@@ -10,6 +10,7 @@ mod lead;
 mod project;
 mod run;
 mod session;
+mod shell;
 mod status;
 mod task;
 mod terminal;
@@ -73,6 +74,7 @@ enum Command {
         action: group::GroupCommand,
     },
     Lead(lead::LeadArgs),
+    Terminal(shell::TerminalArgs),
     /// Manage the tasks of the current project.
     Task {
         #[command(subcommand)]
@@ -194,6 +196,7 @@ fn run(
         Some(Command::Project { action }) => project::run(daemon, action)?,
         Some(Command::Group { action }) => group::run(daemon, action)?,
         Some(Command::Lead(args)) => lead::run(daemon, &args)?,
+        Some(Command::Terminal(args)) => shell::run(daemon, &args)?,
         Some(Command::Task { action }) => task::run(daemon, action)?,
         Some(Command::Issue { action }) => issue::run(daemon, action)?,
         Some(Command::Account { action }) => account::run(daemon, action)?,

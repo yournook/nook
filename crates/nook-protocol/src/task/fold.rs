@@ -150,6 +150,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            has_terminal: false,
         }
     }
 

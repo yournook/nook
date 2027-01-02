@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ D           In the list: removes only the       │h
  W│ Talking to the agent   │             group.                              │
   │ Talking to the lead    │                                                 │s
-  │ GitHub                 │ ctrl+j/k    The next one, or the one before.    │m
-  │ Issues                 │ ctrl+↑ ↓    The same. On macOS, Mission Control │m
-  │ Agents                 │             and App Exposé take them. Free them │m
- Q│ Keys                   │             in System Settings, Keyboard,       │
-  │                        │             Keyboard Shortcuts, Mission         │m
+  │ Your terminal          │ ctrl+j/k    The next one, or the one before.    │m
+  │ GitHub                 │ ctrl+↑ ↓    The same. On macOS, Mission Control │m
+  │ Issues                 │             and App Exposé take them. Free them │m
+ Q│ Agents                 │             in System Settings, Keyboard,       │
+  │ Keys                   │             Keyboard Shortcuts, Mission         │m
  R│                        │             Control. ctrl+j/k always work.      │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

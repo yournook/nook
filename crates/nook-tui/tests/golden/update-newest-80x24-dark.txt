@@ -5,12 +5,12 @@
   ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
   ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
   ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
-  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
- W╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮
-  │ nook 0.2.0 is the newest version.                                        │s
-  │                                                                          │m
-  │ The daemon is still the version before, because a task or a lead is      │m
-  │ active. It changes to nook 0.2.0 when nothing is active anymore.         │m
+  ╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮h
+ W│ nook 0.2.0 is the newest version.                                        │
+  │                                                                          │s
+  │ The daemon is still the version before, because a task, a lead, or a     │m
+  │ terminal is active. It changes to nook 0.2.0 when nothing is active      │m
+  │ anymore.                                                                 │m
  Q│                                                                          │
   │  esc Close                                                               │m
  R╰──────────────────────────────────────────────────────────────────────────╯
@@ -30,8 +30,8 @@ ovwohholohhhopppoppppoppppppppoppopppopppovvvvvovvvovvvvvvvvovvovvvvvvovvooohhho
 ..u.ee.k.eee.ddd.ddd.ddddd.dddd.ddd.ddddd.ttt.tttt.ttttttt.ttttttt...........ee.
 ..u.ee.k.eee.dddddd.dddddddd.ddddd.dddddd.tttt.ttttt.ttttttt.tttt............ee.
 ..s.ee.k.eee.dddddd.ddd.dddddddd.dddd.ddd.rrrrr.rrrr.rrrr.rrr...............eee.
-..s.ee..dddd.ddddd.ddddddd.dd.d.ddddddddd.rrrrrr.rrrr.rrrr.r.................ee.
-.abbmccccccmccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobb..
+..bbmccccccmccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobbe.
+.abmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.

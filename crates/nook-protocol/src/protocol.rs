@@ -38,7 +38,7 @@
 //! exactly the events it missed.
 //!
 //! An accepted `attach` takes over the connection. While the task is waiting or queued, there is no
-//! answer.
+//! answer. `attach_lead` and `attach_terminal` do the same.
 //!
 //! - The daemon sends `session_resized` and `session_output` messages from the start of the
 //!   session, in order, so every client has the same screen. `session_caught_up` comes once, after
@@ -81,6 +81,7 @@ use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::lead::LeadOf;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
+use crate::open_terminal::{BusyTerminal, OpenTerminals, Opened, TerminalOf};
 use crate::operation::{Answer, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
@@ -598,6 +599,33 @@ pub enum Request {
         #[serde(flatten)]
         of: LeadOf,
     },
+    /// Starts the login shell of the person in the worktree of a task or in the clone, unless it
+    /// runs there. It answers [`Response::TerminalOpened`] once a client can attach.
+    OpenTerminal {
+        #[serde(flatten)]
+        of: TerminalOf,
+        /// The paired device that asks. Only the app that lets it in says so, and not the device.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        device: Option<String>,
+    },
+    /// Like [`Request::Attach`], for an open terminal.
+    AttachTerminal {
+        #[serde(flatten)]
+        of: TerminalOf,
+        #[serde(flatten)]
+        size: TerminalSize,
+    },
+    /// Ends the shell, and everything that it started, also if it is in use. It answers
+    /// [`Response::TerminalClosed`].
+    CloseTerminal {
+        #[serde(flatten)]
+        of: TerminalOf,
+    },
+    /// Like [`Request::CloseTerminal`], for each one that this paired device has opened. It does not
+    /// wait for the end of what runs in them.
+    CloseTerminalsOfDevice {
+        device: String,
+    },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
     /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
@@ -626,6 +654,9 @@ impl Request {
     /// type, and `FindRepositories` because it reads up to thousands of folders of the home
     /// directory. A lead may do what the person may who talks with it. What decides about the work
     /// of an agent, or lets a text of a stranger reach one, needs their yes.
+    ///
+    /// A terminal is only for the person. Nook cannot tell who types in it, so what an agent did
+    /// there would count as theirs, and it can show what is not meant for an agent.
     ///
     /// One that only reads is for every agent, also if none has a use for it: before a refusal the
     /// daemon lists all processes of the machine, which is too much for what a client asks for
@@ -720,6 +751,10 @@ impl Request {
             | Self::AttachLead { .. }
             | Self::ClearLead { .. }
             | Self::RestartDaemon => Allowed::ToLeads,
+            Self::OpenTerminal { .. }
+            | Self::AttachTerminal { .. }
+            | Self::CloseTerminal { .. }
+            | Self::CloseTerminalsOfDevice { .. } => Allowed::ToPeople,
         }
     }
 }
@@ -730,6 +765,8 @@ pub enum Allowed {
     ToLeads,
     /// Those of a lead whose program asks the person before it runs this command.
     WithYes(String),
+    /// No agent, also not with a yes.
+    ToPeople,
 }
 
 /// Serde gives the names to the error about an unknown one, so nobody has to write them down again.
@@ -806,6 +843,9 @@ pub enum Response {
         /// `None` if the settings or the branch cannot be read.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base: Option<Box<BaseStatus>>,
+        /// Whether the terminal of a person is open in the clone.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        has_terminal: bool,
         /// See [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if the
         /// settings cannot be read.
         hints: Vec<String>,
@@ -897,10 +937,19 @@ pub enum Response {
     LeadCleared {
         was_there: bool,
     },
+    TerminalOpened(Opened),
+    TerminalClosed {
+        was_open: bool,
+    },
+    /// A message of a subscription.
+    OpenTerminals(OpenTerminals),
     OperationAnswered(Answer),
     RestartPlanned {
-        /// The active tasks and the leads that work, whose end the daemon waits for.
+        /// The active tasks, the leads that work, and the `terminals`, whose end the daemon waits for.
         active_tasks: u32,
+        /// Those in which a program runs.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        terminals: Vec<BusyTerminal>,
     },
     Followed {
         project: ProjectName,
@@ -1004,8 +1053,8 @@ pub enum ErrorCode {
     VersionMismatch {
         daemon_protocol: u32,
         client_protocol: u32,
-        /// The active tasks and the leads that work. With none, the daemon stops after it sends
-        /// this error to a newer client.
+        /// The active tasks, the leads that work, and the terminals in which a program runs. With
+        /// none, the daemon stops after it sends this error to a newer client.
         active_tasks: u32,
     },
 }

@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ f           Ends the conversation. Then the     │h
  W│ Talking to the agent   │             gates run, and if they pass, a PR   │
   │ Talking to the lead    │             opens. If you said nothing and      │s
-  │ GitHub                 │             nothing changed, all is as before.  │m
-  │ Issues                 │ q           Only leaves. The agent goes on.     │m
-  │ Agents                 │                                                 │m
- Q│ Keys                   │ ⠹ Working   The agent is busy.                  │
-  │                        │ ? Undecided The agent is quiet: your turn.      │m
+  │ Your terminal          │             nothing changed, all is as before.  │m
+  │ GitHub                 │ q           Only leaves. The agent goes on.     │m
+  │ Issues                 │                                                 │m
+ Q│ Agents                 │ ⠹ Working   The agent is busy.                  │
+  │ Keys                   │ ? Undecided The agent is quiet: your turn.      │m
  R│                        │ ✓ Decided   You pressed a.                      │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

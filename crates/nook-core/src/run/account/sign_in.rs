@@ -4,7 +4,6 @@
 //! Only the program of the kind itself does it, never a command with another name. Such a script
 //! can name another home, and a sign-out would then end a login that is not of the account.
 
-use std::fs::OpenOptions;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -269,10 +268,8 @@ impl SignIn {
         command.env("TERM", TERM);
         let home = command.as_std().get_current_dir().map(ToOwned::to_owned);
         let home = home.unwrap_or_default();
-        let nowhere = OpenOptions::new().write(true).open("/dev/null");
-        let nowhere = nowhere.map_err(|error| Error::failed("could not open /dev/null", error))?;
         // The recording is in the home for a moment, so that no two sign-ins share it.
-        let (pts, mut screen) = self.host.open(&home, nowhere)?;
+        let (pts, mut screen) = self.host.open(&home, None)?;
         let spawned = supervisor.spawn(command, Some(pts)).map_err(|error| {
             let why = not_started(key.kind, &title);
             Error::failed(format!("no account was added: {why}"), error)

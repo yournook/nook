@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use nook_app_model::TaskKey;
 use nook_app_model::new_task::Sent;
 use nook_app_model::nook_protocol::lead::LeadOf;
+use nook_app_model::nook_protocol::open_terminal::TerminalOf;
 use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::Seen;
 use serde::de::DeserializeOwned;
@@ -62,6 +63,10 @@ pub(crate) enum About {
     },
     Lead {
         of: LeadOf,
+    },
+    /// What to type next in a terminal.
+    Terminal {
+        of: TerminalOf,
     },
 }
 

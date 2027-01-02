@@ -8,6 +8,7 @@ use nook_app_model::TaskKey;
 use nook_app_model::action::possible;
 use nook_app_model::clean::one_line;
 use nook_app_model::nook_client::update::Version;
+use nook_app_model::nook_protocol::open_terminal;
 use nook_words::say;
 
 use crate::keys;
@@ -161,6 +162,19 @@ impl Menu {
         }
         if task.is_some() {
             items.push(Item::action(say!("Open the task"), "", keys::OpenTask));
+        }
+        if let Some(key) = chosen.cloned().filter(|_| {
+            // Otherwise it would only say why not.
+            task.is_some_and(|task| task.why_no_terminal().is_none())
+        }) {
+            let about = say!("Your shell, in the worktree of the task");
+            items.push(Item::new(
+                open_terminal::open(),
+                about,
+                move |window, cx| {
+                    super::talk::open_terminal_of_task(&key, window, cx);
+                },
+            ));
         }
         items.extend([
             Item::action(say!("New task"), "", keys::NewTask),

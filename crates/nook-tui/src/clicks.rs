@@ -52,7 +52,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Started { .. }, _) => "Talk",
         (Then::Finished { .. }, _) => "Finish",
         (Then::Changes { .. }, _) => "Changes",
-        (Then::Lead(_), _) => "Lead",
+        (Then::Console(_), _) => "Lead",
         (Then::Sync(_), _) => "Sync",
         (Then::BaseUpdated(_), _) => "UpdateBase",
         (Then::Tried, Want::Open(_)) => "Open",
@@ -423,7 +423,7 @@ fn a_click_in_the_closed_tasks_is_for_the_row_that_is_drawn_there() {
 fn a_click_in_the_conversation_with_a_lead_is_for_the_lead_or_the_window() {
     let state = |app: &mut App, size: (u16, u16)| {
         let mut all = state_of(app, size);
-        all.push(match &app.lead {
+        all.push(match &app.console {
             None => "no lead".to_owned(),
             Some(lead) => {
                 let above = lead.parser.screen().scrollback();

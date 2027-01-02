@@ -123,6 +123,33 @@ fn a_lead_whose_program_does_not_ask_decides_nothing_and_names_the_command() {
     leaves(terminal);
 }
 
+#[test]
+fn a_lead_cannot_use_the_terminal_of_a_person() {
+    let fixture = Project::new();
+    let shell = fixture.open(&["terminal"], 40, 240);
+    shell.wait_for_text(LONG, "$");
+    let terminal = fixture.talk("is new");
+    for args in ["terminal --close", "terminal"] {
+        // `script` gives the command a terminal of its own.
+        let runs = format!("run script -q /dev/null '{NOOK}' {args} < /dev/null");
+        let runs = if cfg!(target_os = "macos") {
+            runs
+        } else {
+            format!("run script -qc \"'{NOOK}' {args}\" /dev/null < /dev/null")
+        };
+        asks(&terminal, &runs);
+    }
+    let screen = terminal.screen_text();
+    assert!(
+        !screen.contains("is closed") && !screen.contains("gets every key"),
+        "{screen}"
+    );
+    assert_eq!(screen.matches("a person").count(), 2, "{screen}");
+    shell.send(b"echo it goes o''n\r");
+    shell.wait_for_text(LONG, "it goes on");
+    leaves(terminal);
+}
+
 /// `docs/terminal-ui/lead.md`
 #[test]
 fn a_person_talks_with_the_lead_in_the_terminal_ui_and_clears_it() {

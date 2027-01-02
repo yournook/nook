@@ -9,7 +9,7 @@ use nook_words::{say, sentence};
 use super::change::{Change, Differs, Text, What, preview};
 use super::file::{LOCK_WAIT, write};
 use super::keys::{
-    Key, KeyAction, KeyName, Reader, Sequence, Window, can_have, says_fixed, usable,
+    Key, KeyAction, KeyName, Reader, Screen, Sequence, Window, can_have, says_fixed, usable,
 };
 use super::{Appearance, For, InUse, Interface, Look, Setting, Value};
 
@@ -422,14 +422,14 @@ impl Settings {
         }
     }
 
-    /// Whether `key` is only the first of two keys for `name`, because everything that a person can
-    /// talk to begins with it there.
+    /// Whether `key` is only the first of two keys for `name`, because what says whom to talk to
+    /// or where to open a terminal begins with it there.
     #[must_use]
     pub fn needs_second(&self, name: KeyName, key: Key) -> bool {
-        let talk = KeyName::from(KeyAction::Talk);
-        let is_talk = name.action == KeyAction::Talk;
         let can_follow = name.window == Window::Board && name.action.windows() == [Window::Board];
-        can_follow && !is_talk && self.here.keys().of_name(talk).contains(&key.into())
+        let mut asking = KeyAction::ALL.iter().filter(|it| it.asks(Screen::Board));
+        let keys = self.here.keys();
+        can_follow && asking.any(|&it| keys.of_name(it.into()).contains(&key.into()))
     }
 
     /// For `name`, in the place of its keys, or `also` beside them.

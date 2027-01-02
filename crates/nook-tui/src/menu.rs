@@ -1,13 +1,14 @@
 use nook_protocol::board::Group;
+use nook_protocol::open_terminal::open;
 use nook_protocol::task::Task;
 use nook_words::say;
 
 use crate::action::Action;
 use crate::app::{App, Layout};
 use crate::canvas::THIN;
+use crate::console::{Console, Phase, Whom};
 use crate::details::{Details, Pane};
 use crate::keys::{Press, has, label, pair};
-use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
@@ -128,25 +129,40 @@ fn scrolls(keys: &Keys, name: &str) -> Vec<Entry> {
     all
 }
 
-fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
-    let goes_on = match lead.phase {
-        _ if lead.is_clearing => None,
+fn sections_of_console(console: &Console, keys: &Keys) -> Vec<Section> {
+    let goes_on = match console.phase {
+        _ if console.is_ending => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
-        Phase::Beside => Some(say!("Type to the lead")),
+        Phase::Beside => Some(match console.whom {
+            Whom::Lead(_) => say!("Type to the lead"),
+            Whom::Shell(_) => say!("Type again"),
+        }),
         Phase::Ended => Some(say!("Start the lead again")),
     };
-    let mut entries = Vec::from_iter(goes_on.map(|name| acts(keys, KeyAction::Talk, name)));
-    if lead.can_be_cleared() {
-        let clears = say!("Clear the conversation");
-        entries.push(acts(keys, KeyAction::Clear, clears));
+    let (again, ends, title) = match console.whom {
+        Whom::Lead(_) => (
+            KeyAction::Talk,
+            (KeyAction::Clear, say!("Clear the conversation")),
+            say!("The lead"),
+        ),
+        Whom::Shell(_) => (
+            KeyAction::Terminal,
+            (KeyAction::CloseTerminal, say!("Close the terminal")),
+            say!("Terminal"),
+        ),
+    };
+    let mut entries = Vec::from_iter(goes_on.map(|name| acts(keys, again, name)));
+    if console.can_be_ended() {
+        entries.push(acts(keys, ends.0, ends.1));
     }
     let mut ways = Vec::new();
-    let leaves_it = match lead.phase {
-        Phase::Ended => say!("Back"),
-        _ => say!("Back, the lead goes on"),
+    let leaves_it = match (&console.phase, &console.whom) {
+        (Phase::Ended, _) => say!("Back"),
+        (_, Whom::Lead(_)) => say!("Back, the lead goes on"),
+        (_, Whom::Shell(_)) => say!("Back, it stays open"),
     };
     ways.push(acts(keys, KeyAction::Back, leaves_it));
-    if lead.phase == Phase::Beside {
+    if console.phase == Phase::Beside {
         ways.push(does("ctrl+g", control('g'), say!("Send ctrl+g, and type")));
     }
     ways.extend([explains(keys), leaves()]);
@@ -155,10 +171,26 @@ fn sections_of_lead(lead: &LeadTalk, keys: &Keys) -> Vec<Section> {
         entries,
     };
     vec![
-        section(say!("The lead"), entries),
+        section(title, entries),
         section(say!("Move"), scrolls(keys, say!("Scroll the terminal"))),
         section(say!("Go"), ways),
     ]
+}
+
+/// Each of its keys is one that people look for.
+fn finds(keys: &Keys, name: &str) -> Entry {
+    let all: Vec<_> = { keys.of(KeyAction::Find).iter() }
+        .map(ToString::to_string)
+        .collect();
+    Entry {
+        label: all.join(" "),
+        ..acts(keys, KeyAction::Find, name)
+    }
+}
+
+/// For a task or a project, whether its terminal is open already or not.
+fn opens_terminal(keys: &Keys) -> Entry {
+    acts(keys, KeyAction::Terminal, open())
 }
 
 impl App {
@@ -206,6 +238,7 @@ impl App {
                     acts(keys, KeyAction::EditProject, say!("Its name and its group")),
                     acts(keys, KeyAction::StopProject, stops),
                 ]);
+                entries.push(opens_terminal(keys));
                 entries.extend(updates_base(keys, self.spaces.shown()));
                 entries.push(acts(
                     keys,
@@ -253,8 +286,8 @@ impl App {
 
     pub(crate) fn sections(&self) -> Vec<Section> {
         let keys = &self.keys();
-        if let Some(lead) = &self.lead {
-            return sections_of_lead(lead, keys);
+        if let Some(console) = &self.console {
+            return sections_of_console(console, keys);
         }
         if self.list_has_keys() {
             return self.sections_of_the_list();
@@ -306,6 +339,9 @@ impl App {
             if self.offers_a_start(overview) && !self.is_on_the_board() {
                 let talks = acts(keys, KeyAction::Talk, say!("Talk to the agent"));
                 entries.insert(talk_at, talks);
+            }
+            if self.is_on_the_board() || overview.why_no_terminal().is_none() {
+                entries.push(opens_terminal(keys));
             }
             let details = self.details.as_ref().filter(|_| self.talk.is_none());
             // Before the results were read, there is nothing to choose.
@@ -437,8 +473,11 @@ impl App {
         if self.is_on_the_board() {
             let talks = say!("Open a conversation");
             all.push(acts(keys, KeyAction::Talk, talks));
-            let talks = self.talks_without_asking().into_iter();
-            all.extend(talks.map(|(action, whom)| acts(keys, action, whom)));
+            if self.chosen().is_none() {
+                all.push(opens_terminal(keys));
+            }
+            let others = self.answers_without_asking().into_iter();
+            all.extend(others.map(|(action, whom)| acts(keys, action, whom)));
         }
         let in_closed = self.closed.is_some() && self.details.is_none();
         if !in_closed && !self.board().column(Group::NeedsYou).is_empty() {
@@ -468,14 +507,7 @@ impl App {
         } else {
             say!("Find a task")
         };
-        // Each of its keys is one that people look for.
-        let of_find: Vec<_> = { keys.of(KeyAction::Find).iter() }
-            .map(ToString::to_string)
-            .collect();
-        all.push(Entry {
-            label: of_find.join(" "),
-            ..acts(keys, KeyAction::Find, find)
-        });
+        all.push(finds(keys, find));
         all.push(acts(keys, KeyAction::Command, say!("Type a command")));
         all.push(explains(keys));
         if self.is_on_the_board() {
@@ -699,7 +731,7 @@ pub(crate) mod tests {
     use crate::ui::Does;
 
     /// Another way to do what an entry of the list does.
-    const SAME: [(KeyCode, &str); 10] = [
+    const SAME: [(KeyCode, &str); 11] = [
         (KeyCode::Left, "h"),
         (KeyCode::Right, "l"),
         (KeyCode::Up, "k"),
@@ -710,6 +742,7 @@ pub(crate) mod tests {
         (KeyCode::Char('q'), "q q"),
         (KeyCode::Enter, "l"),
         (KeyCode::Enter, "i"),
+        (KeyCode::Enter, "!"),
     ];
 
     const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
@@ -837,6 +870,14 @@ pub(crate) mod tests {
             };
             all.push((wanted.to_owned(), Box::new(make)));
         }
+        let shell = move || {
+            let mut all = shell_screens(Scheme::Plain, size).into_iter();
+            let (_, mut app) = all.find(|(name, _)| *name == "terminal-beside").unwrap();
+            print_lead(&mut app, &"more\r\n".repeat(60));
+            render(&mut app, size.0, size.1);
+            app
+        };
+        all.push(("a shell".to_owned(), Box::new(shell)));
         for state in states() {
             if !state.is_closed() {
                 let make = move || board(state, size);

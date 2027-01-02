@@ -11,7 +11,6 @@ use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskState};
 use nook_words::{said_by_daemon, say};
 
-use crate::by_hand;
 use crate::canvas::{THICK, THIN};
 use crate::motion::Mark;
 use crate::parts::{Look, columns};
@@ -108,7 +107,7 @@ fn of_daemon(said: &str) -> String {
 fn reason_and_end(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (String, String) {
     let (text, end) = reason_of_state(overview, now, names_pull_request);
     // First, because everything else is about the commit from before.
-    let new = by_hand::note(overview);
+    let new = overview.before_the_reason();
     (
         new.map_or(text.clone(), |new| format!("{new} · {text}")),
         end,

@@ -2,6 +2,7 @@ use std::num::NonZeroU16;
 use std::sync::mpsc::{Receiver, channel};
 
 use nook_protocol::lead::LeadOf;
+use nook_protocol::open_terminal::{Opened, agent_works_too};
 use nook_protocol::protocol::{ErrorCode, Request, Response, SessionInput, SessionOutput};
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
@@ -456,6 +457,76 @@ fn a_lead_that_ended_while_the_app_was_away_can_be_started_again() {
     app.talk.come_back();
     let stand = app.until(|stand| stand.phase == Phase::Ended);
     assert!(stand.can_start_again && stand.why.is_none());
+}
+
+fn opened() -> Response {
+    Response::TerminalOpened(Opened {
+        was_open: false,
+        agent_works: true,
+    })
+}
+
+#[test]
+fn a_terminal_is_opened_first_and_is_not_opened_again_after_its_end() {
+    let fake = Fake::new(vec![talking()]);
+    fake.answer_in_turn([opened()]);
+    let app = App::new(fake, Whom::Terminal(first().terminal()), Kept::default());
+    assert!(!app.talk.stand().can_clear);
+    let stand = app.until(|stand| stand.can_type);
+    assert!(stand.can_clear && stand.name == "The app" && stand.says.is_none());
+    assert_eq!(stand.note.as_deref(), Some(agent_works_too()));
+    let asked = app.fake.requests();
+    assert!(
+        matches!(asked[0], Request::OpenTerminal { .. }),
+        "{asked:?}"
+    );
+    assert!(
+        matches!(asked[1], Request::AttachTerminal { .. }),
+        "{asked:?}"
+    );
+
+    // Somebody typed `exit` while the app was away.
+    app.talk.leave();
+    app.until(|stand| !stand.can_type);
+    let refusal = Response::error(ErrorCode::RequestFailed, "this terminal is not open");
+    app.fake.answer(refusal);
+    app.talk.come_back();
+    let stand = app.until(|stand| stand.phase == Phase::Ended);
+    assert_eq!(stand.says, Some("The terminal is closed"));
+    assert!(stand.why.is_none() && stand.note.is_none());
+    assert!(!stand.can_clear && !stand.can_start_again);
+    let asked = app.fake.requests();
+    let opens = { asked.iter() }.filter(|it| matches!(it, Request::OpenTerminal { .. }));
+    assert_eq!(opens.count(), 1, "{asked:?}");
+}
+
+#[test]
+fn a_terminal_that_cannot_open_says_why_and_can_be_tried_again() {
+    let fake = Fake::new(Vec::new());
+    let why = "no terminal was opened: no shell";
+    fake.answer(Response::error(ErrorCode::RequestFailed, why));
+    let key = first().of_project().terminal();
+    let app = App::new(fake, Whom::Terminal(key), Kept::default());
+    let stand = app.until(|stand| stand.phase == Phase::Ended);
+    assert_eq!(
+        stand.why.as_deref(),
+        Some("No terminal was opened: no shell")
+    );
+    assert!(stand.can_start_again && !stand.can_clear);
+}
+
+#[test]
+fn a_terminal_is_closed_for_good() {
+    let fake = Fake::new(Vec::new());
+    fake.answer_in_turn([opened()]);
+    let key = first().of_project().terminal();
+    let app = App::new(fake, Whom::Terminal(key.clone()), Kept::default());
+    app.until(|stand| stand.can_type);
+    app.fake.answer(Response::TerminalClosed { was_open: true });
+    app.talk.clear().unwrap();
+    let asked = app.fake.requests();
+    let close = Request::CloseTerminal { of: key.of };
+    assert_eq!(asked.last(), Some(&close));
 }
 
 #[test]

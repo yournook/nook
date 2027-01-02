@@ -1,6 +1,7 @@
 //! The window: the sidebar, the board, and what is open over them.
 
 use std::collections::BTreeSet;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
@@ -26,6 +27,7 @@ use crate::screens::new_version::NewVersion;
 use crate::screens::task::TaskWindow;
 use crate::screens::{self, decide};
 use crate::settings::in_use;
+use crate::ui::button::button;
 use crate::ui::field::{self, Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
@@ -65,12 +67,21 @@ struct Layer {
     is_light: bool,
 }
 
+type Does = dyn Fn(&mut Window, &mut App);
 type HasText = Box<dyn Fn(&App) -> bool>;
 
 struct Said {
     text: SharedString,
     is_bad: bool,
+    offers: Option<Offer>,
     _gone: Task<()>,
+}
+
+/// What a person can do about it, for the button beside it.
+#[derive(Clone)]
+struct Offer {
+    name: SharedString,
+    does: Rc<Does>,
 }
 
 struct Down {
@@ -253,6 +264,27 @@ pub fn say(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
 pub fn warn(text: impl Into<SharedString>, window: &mut Window, cx: &mut App) {
     let text = text.into();
     with(window, cx, move |shell, _, cx| shell.say(text, true, cx));
+}
+
+/// What did not work, with a button for what a person can do about it.
+pub fn warn_and_offer(
+    text: impl Into<SharedString>,
+    name: impl Into<SharedString>,
+    does: impl Fn(&mut Window, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let text = text.into();
+    let offer = Offer {
+        name: name.into(),
+        does: Rc::new(does),
+    };
+    with(window, cx, move |shell, _, cx| {
+        shell.say(text, true, cx);
+        if let Some(said) = &mut shell.said {
+            said.offers = Some(offer);
+        }
+    });
 }
 
 pub fn with(
@@ -606,7 +638,7 @@ impl Shell {
         }
     }
 
-    /// Whose lead `i p` is about: that of the board, or that of the chosen task.
+    /// Whose lead `i p` and whose terminal `! p` is about: that of the board, or that of the chosen task.
     fn project_to_talk_to<'a>(&self, snapshot: &'a Snapshot) -> Option<&'a ProjectView> {
         let of_chosen = || snapshot.project(&self.chosen.as_ref()?.project);
         match &self.scope {
@@ -636,6 +668,14 @@ impl Shell {
             None if project.is_some() => {
                 self.say(say!("This project is in no group.").into(), true, cx);
             }
+            None => self.say(say!("No project is chosen here.").into(), true, cx),
+        }
+    }
+
+    fn open_terminal_of_project(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let snapshot = Nook::read(cx).snapshot().clone();
+        match self.project_to_talk_to(&snapshot) {
+            Some(project) => screens::talk::open_terminal(project.key.terminal(), window, cx),
             None => self.say(say!("No project is chosen here.").into(), true, cx),
         }
     }
@@ -748,6 +788,7 @@ impl Shell {
         self.said = Some(Said {
             text,
             is_bad,
+            offers: None,
             _gone: gone,
         });
         cx.notify();
@@ -1104,6 +1145,17 @@ impl Render for Shell {
             .on_action(cx.listener(|it, _: &keys::TalkToGroup, window, cx| {
                 it.talk_to_group(window, cx);
             }))
+            .on_action(cx.listener(
+                |it, _: &keys::OpenTerminalOfTask, window, cx| match &it.chosen {
+                    Some(key) => screens::talk::open_terminal_of_task(key, window, cx),
+                    None => it.say(say!("No task is chosen here.").into(), true, cx),
+                },
+            ))
+            .on_action(
+                cx.listener(|it, _: &keys::OpenTerminalOfProject, window, cx| {
+                    it.open_terminal_of_project(window, cx);
+                }),
+            )
             .on_action(cx.listener(|it, number: &keys::Number, window, cx| {
                 it.go_to_number(number.0, window, cx);
             }))
@@ -1235,7 +1287,22 @@ impl Render for Shell {
                     .filter(|_| follows.is_none())
                     .map(|said| {
                         let color = if said.is_bad { theme.red } else { theme.green };
-                        at_the_bottom(line(said.text.clone(), 13., color), cx)
+                        let text = line(said.text.clone(), 13., color);
+                        let offer = said.offers.clone().map(|offer| {
+                            button("offer", offer.name)
+                                .height(px(28.))
+                                .on_click(cx.listener(move |shell, _, window, cx| {
+                                    shell.said = None;
+                                    (offer.does)(window, cx);
+                                }))
+                        });
+                        let text = div()
+                            .flex()
+                            .items_center()
+                            .gap(px(14.))
+                            .child(text)
+                            .children(offer);
+                        at_the_bottom(text, cx)
                     }),
             )
     }

@@ -1,4 +1,5 @@
-//! Two keys one after the other. `talk` on the board waits too, for the key that says to whom.
+//! Two keys one after the other. `talk` and `terminal` on the board wait too, for the key that says
+//! for what.
 //!
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
 //! limit, because the last row says that it does.
@@ -6,11 +7,12 @@
 use nook_words::say;
 
 use crate::app::{App, Bottom};
+use crate::console::Whom;
 use crate::input::Top;
 use crate::keys::{Press, named};
 use crate::parts::Button;
 use crate::project_group::{Card, Entry};
-use crate::talk_to::TalkTo;
+use crate::talk_to::There;
 use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
@@ -21,14 +23,14 @@ use ratatui::layout::Rect;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FirstKey {
-    /// `None` for a `talk` without a key, which only a click answers.
+    /// `None` for one that `asks` without a key, which only a click answers.
     key: Option<Key>,
-    /// Whether it is `talk`, which asks for one of `to`.
-    asks: bool,
+    /// `talk` or `terminal`, which asks for something of `there`.
+    asks: Option<KeyAction>,
     screen: Screen,
     chosen: Chosen,
     /// What is chosen can change meanwhile, but the keys stay with those that the row names.
-    to: Option<TalkTo>,
+    there: Option<There>,
     /// Whether the question to leave was there, which the same two keys answer.
     leaves: bool,
 }
@@ -37,7 +39,7 @@ pub(crate) struct FirstKey {
 struct Chosen {
     task: Option<Card>,
     shown: Entry,
-    lead: Option<Entry>,
+    console: Option<Whom>,
 }
 
 impl App {
@@ -45,36 +47,37 @@ impl App {
         Chosen {
             task: self.current_card(),
             shown: self.spaces.shown_entry(),
-            lead: self.lead.as_ref().map(|lead| lead.of.clone()),
+            console: self.console.as_ref().map(|it| it.whom.clone()),
         }
     }
 
     pub(crate) fn begins(&self, event: KeyEvent, leaves: bool) -> Option<FirstKey> {
-        if self.types_to_the_lead() {
-            // Only a click on a button for a key of the lead comes here then.
+        if self.types_in_the_console() {
+            // Only a click on a button for a key of the window comes here then.
             return None;
         }
         let (key, screen) = (named(event)?, self.screen()?);
-        let asks = screen == Screen::Board && self.action_of(event) == Some(KeyAction::Talk);
-        let is_first = asks || !self.after(screen, key).is_empty();
+        let asks = self.action_of(event).filter(|action| action.asks(screen));
+        let is_first = asks.is_some() || !self.after(screen, key).is_empty();
         is_first.then(|| self.first_key(Some(key), asks, leaves))
     }
 
-    fn first_key(&self, key: Option<Key>, asks: bool, leaves: bool) -> FirstKey {
+    fn first_key(&self, key: Option<Key>, asks: Option<KeyAction>, leaves: bool) -> FirstKey {
         let screen = self.in_front();
         FirstKey {
             key,
             asks,
             screen,
             chosen: self.chosen_there(),
-            to: (screen == Screen::Board).then(|| self.who_is_there()),
+            there: (screen == Screen::Board).then(|| self.what_is_there()),
             leaves,
         }
     }
 
-    pub(crate) fn ask_who_to_talk_to(&mut self) {
-        let key = self.keys().of(KeyAction::Talk).first().map(|it| it.first);
-        self.bottom = Bottom::Waits(self.first_key(key, true, false));
+    /// For an action that [asks](KeyAction::asks) on the board.
+    pub(crate) fn ask_for_what(&mut self, action: KeyAction) {
+        let key = self.keys().of(action).first().map(|it| it.first);
+        self.bottom = Bottom::Waits(self.first_key(key, Some(action), false));
     }
 
     fn is_where_it_was(&self, first: &FirstKey) -> bool {
@@ -90,7 +93,7 @@ impl App {
         let is_same = self.chosen_there() == first.chosen;
         let mut all = self.after(first.screen, key);
         all.retain(
-            |(_, action)| match TalkTo::has(first.to.as_ref(), *action) {
+            |(_, action)| match There::has(first.there.as_ref(), *action) {
                 Some(is_there) => is_there,
                 None => is_same,
             },
@@ -113,8 +116,8 @@ impl App {
     }
 
     fn do_after(&mut self, first: FirstKey, action: KeyAction) {
-        match first.to {
-            Some(to) if TalkTo::has(Some(&to), action).is_some() => self.talk_to(to, action),
+        match first.there {
+            Some(there) if There::has(Some(&there), action).is_some() => self.answer(there, action),
             _ if action == KeyAction::Leave && first.leaves => self.leave = true,
             _ => self.perform(action),
         }
@@ -128,9 +131,10 @@ impl App {
         let before = std::mem::replace(&mut self.bottom, Bottom::Keys);
         if let (Bottom::Waits(first), Does::Action(action)) = (before, does) {
             let mut all = self.follows(&first).into_iter();
-            let answers = first.asks
+            let answers = first.asks.is_some()
+                && action.answers() == first.asks
                 && self.is_where_it_was(&first)
-                && TalkTo::has(first.to.as_ref(), *action) == Some(true);
+                && There::has(first.there.as_ref(), *action) == Some(true);
             if answers || all.any(|(_, it)| it == *action) {
                 self.do_after(first, *action);
             }
@@ -142,9 +146,14 @@ impl App {
         ui.fill(row, Hue::Panel);
         ui.hits.push((row, Does::Nothing));
         let style = ui.theme().fg(Hue::Dim);
-        let before = match first.key {
-            Some(key) if !first.asks => format!(" {key} "),
-            _ => format!(" {} ", say!("Talk to", as "then their names")),
+        let before = match (first.asks, first.key) {
+            (Some(KeyAction::Terminal), _) => {
+                format!(" {} ", say!("Open a terminal in", as "then their names"))
+            }
+            (Some(_), _) | (None, None) => {
+                format!(" {} ", say!("Talk to", as "then their names"))
+            }
+            (None, Some(key)) => format!(" {key} "),
         };
         ui.put_next(&mut row, &before, style);
         row.take_left(1);
@@ -158,15 +167,15 @@ impl App {
         // Each has an empty cell after it, and that of the last one can hang over the edge.
         let room = row.width + 1;
         let there = self.is_where_it_was(first);
-        let mut all = match first.to.as_ref().filter(|_| there) {
-            Some(to) => self.buttons_to_talk(to, first.asks, label, room, &cancel),
+        let mut all = match first.there.as_ref().filter(|_| there) {
+            Some(there) => self.buttons_for_what(there, first.asks, label, room, &cancel),
             None => Vec::new(),
         };
         // `esc` always has its place, so the others get what is left.
         let taken = all.iter().chain([&cancel]);
         let mut left = room.saturating_sub(taken.map(|it| it.width() + 1).sum());
         for (key, action) in &follows {
-            if TalkTo::has(first.to.as_ref(), *action).is_none() {
+            if There::has(first.there.as_ref(), *action).is_none() {
                 let name = sentence(&action.verb().replace('_', " "));
                 let button = Button::new(Press::Do(*action), key.to_string(), name);
                 if button.width() < left {

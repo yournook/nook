@@ -29,6 +29,7 @@ fn updated(active_tasks: u32, problem: Option<&str>) -> Told {
     Told::Step(Step::Updated {
         version: new(),
         active_tasks,
+        terminals: Vec::new(),
         problem: problem.map(str::to_owned),
     })
 }
@@ -215,13 +216,16 @@ fn later_hides_the_version_that_was_shown() {
 #[test]
 fn a_person_reads_what_an_update_means_for_the_tasks_before_they_press() {
     let says = |active| offered(active).sentences()[1].clone();
-    assert!(says(None).starts_with("Tasks and leads that are active go on"));
+    assert!(says(None).starts_with("Tasks, leads, and terminals that are active go on"));
     assert!(says(Some(0)).starts_with("Nothing is active"));
     for (active, begins) in [
-        (1, "1 task or lead is active on this computer. It goes on"),
+        (
+            1,
+            "1 task, lead, or terminal is active on this computer. It goes on",
+        ),
         (
             2,
-            "2 tasks or leads are active on this computer. They go on",
+            "2 tasks, leads, or terminals are active on this computer. They go on",
         ),
     ] {
         let said = says(Some(active));
@@ -230,9 +234,15 @@ fn a_person_reads_what_an_update_means_for_the_tasks_before_they_press() {
         assert!(said.ends_with(ends), "{said}");
     }
     for (active, begins) in [
-        (None, "Each lead that is open ends then, with what"),
-        (Some(0), "A lead that is open ends, with what"),
-        (Some(2), "Each lead that is open ends then, with what"),
+        (
+            None,
+            "Each lead and each terminal that is open ends then, with what",
+        ),
+        (Some(0), "A lead or a terminal that is open ends, with what"),
+        (
+            Some(2),
+            "Each lead and each terminal that is open ends then, with what",
+        ),
     ] {
         let said = &offered(active).sentences()[2];
         assert!(said.starts_with(begins), "{said}");
@@ -294,10 +304,11 @@ fn why_something_did_not_work_is_said_in_the_language_of_the_person() {
     let mut dialog = updating();
     dialog.told(updated(2, None));
     assert_eq!(dialog.go_on(false), TRIES);
-    let why = "the daemon is still the version before, and 2 task(s) or lead(s) are active";
+    let why =
+        "the daemon is still the version before, and 2 task(s), lead(s), or terminal(s) are active";
     dialog.told(Told::CanOpen(Err(why.to_owned())));
-    let why = "Die neue Version meldet: der Daemon hat noch die vorherige Version; aktive Aufgaben \
-               oder Leads: 2";
+    let why = "Die neue Version meldet: der Daemon hat noch die vorherige Version; aktive Aufgaben, \
+               Leads oder Terminals: 2";
     assert_eq!(said(&dialog)[1], why);
 }
 

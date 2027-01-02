@@ -74,6 +74,7 @@ pub fn sample_task() -> TaskReport {
             queued_by: Some(StartReason::LimitOver),
         }),
         by_hand: Some(Box::new(sample_by_hand())),
+        has_terminal: true,
         needs_you: Some(Box::new(sample_needs_you())),
     }
 }
@@ -302,6 +303,7 @@ pub fn all() -> Samples {
                 stop: Some(Box::new(sample_stop())),
                 base: Some(Box::new(crate::base::samples::base(0, 3))),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
+                has_terminal: true,
             },
             Response::TaskDetails(Box::new(sample_details())),
         ],

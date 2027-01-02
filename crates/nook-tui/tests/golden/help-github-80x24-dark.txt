@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │             fails, the task needs you. f lets   │h
  W│ Talking to the agent   │             the agent fix it, i talks to it.    │
   │ Talking to the lead    │ c           Runs its failed checks there again. │s
-  │ GitHub                 │ m           Merges it, once you confirm.        │m
-  │ Issues                 │ X           Only closes it. The task stays.     │m
-  │ Agents                 │ B           Updates the base branch here.       │m
- Q│ Keys                   │ #40         A number of GitHub. Task 18 is one  │
-  │                        │             of nook.                            │m
+  │ Your terminal          │ m           Merges it, once you confirm.        │m
+  │ GitHub                 │ X           Only closes it. The task stays.     │m
+  │ Issues                 │ B           Updates the base branch here.       │m
+ Q│ Agents                 │ #40         A number of GitHub. Task 18 is one  │
+  │ Keys                   │             of nook.                            │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -33,8 +33,8 @@ qvboooooooooooooooooooooooomouuoooooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .aboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
-..bqeeeeeeqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+..bqeeeeeeqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 .gboooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.

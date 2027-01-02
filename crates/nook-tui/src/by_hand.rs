@@ -2,7 +2,7 @@
 
 use nook_client::by_hand::{decided_before, in_the_way, lost_commits, new_commits};
 use nook_protocol::by_hand::{ByHand, WorktreeNow};
-use nook_protocol::task::{Task, TaskId};
+use nook_protocol::task::TaskId;
 use nook_words::say;
 
 use crate::action::Action;
@@ -32,11 +32,6 @@ pub(crate) struct ForTakeOver {
     pub(crate) drawn: Option<String>,
     /// The one with which the user agreed to lose others.
     agreed: Option<String>,
-}
-
-/// What an agent committed in a run that failed is only in the details.
-pub(crate) fn note(overview: &Task) -> Option<String> {
-    overview.by_hand.as_ref()?.note()
 }
 
 pub(crate) fn title(task: TaskId) -> String {

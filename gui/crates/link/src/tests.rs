@@ -5,6 +5,8 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::net::TcpStream;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -46,6 +48,10 @@ enum Got {
 struct Fake {
     dir: TempDir,
     got: Receiver<Got>,
+    /// The devices whose terminals it was told to close.
+    closed: Receiver<String>,
+    /// It closes none of them.
+    refuses: Arc<AtomicBool>,
     changed: Receiver<()>,
     change: Sender<()>,
 }
@@ -62,23 +68,33 @@ impl Fake {
         let fake = Self::without_daemon();
         let listener = UnixListener::bind(fake.socket()).unwrap();
         let (tell, got) = mpsc::channel();
+        let (close, closed) = mpsc::channel();
+        let refuses = Arc::clone(&fake.refuses);
         thread::spawn(move || {
             for client in listener.incoming() {
-                let (client, tell) = (client.unwrap(), tell.clone());
-                thread::spawn(move || answer(&client, version, &tell));
+                let (client, tell, close) = (client.unwrap(), tell.clone(), close.clone());
+                let refuses = Arc::clone(&refuses);
+                thread::spawn(move || answer(&client, version, &tell, (&close, &refuses)));
             }
         });
-        Self { got, ..fake }
+        Self {
+            got,
+            closed,
+            ..fake
+        }
     }
 
     fn without_daemon() -> Self {
         let (_, got) = mpsc::channel();
+        let (_, closed) = mpsc::channel();
         let (change, changed) = mpsc::channel();
         // The path of a socket may not be long.
         let dir = tempfile::tempdir_in("/tmp").unwrap();
         let fake = Self {
             dir,
             got,
+            closed,
+            refuses: Arc::default(),
             changed,
             change,
         };
@@ -146,7 +162,12 @@ impl Fake {
     }
 }
 
-fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
+fn answer(
+    mut client: &UnixStream,
+    version: u32,
+    tell: &Sender<Got>,
+    (close, refuses): (&Sender<String>, &AtomicBool),
+) {
     let mut lines = BufReader::new(client);
     let mut say = |response: &Response| {
         let mut line = serde_json::to_vec(response).unwrap();
@@ -154,6 +175,7 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
         // A test can have closed the connection on purpose.
         let _ = client.write_all(&line);
     };
+    let mut is_greeted = false;
     loop {
         let mut line = String::new();
         let read = lines.read_line(&mut line);
@@ -163,7 +185,24 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
             return;
         }
         let request = serde_json::from_str(&line);
+        if let Ok(Request::CloseTerminalsOfDevice { device }) = request {
+            if !is_greeted {
+                say(&Response::error(
+                    ErrorCode::HandshakeRequired,
+                    "hello first",
+                ));
+                return;
+            }
+            let _ = close.send(device);
+            say(&if refuses.load(Ordering::Relaxed) {
+                Response::error(ErrorCode::RequestFailed, "it cannot")
+            } else {
+                Response::TerminalClosed { was_open: true }
+            });
+            return;
+        }
         let _ = tell.send(Got::Line(line.trim_end().to_owned()));
+        is_greeted |= matches!(request, Ok(Request::Hello { protocol }) if protocol == version);
         match request {
             Ok(Request::Hello { protocol }) if protocol == version => say(&Response::Welcome {
                 protocol,

@@ -10,6 +10,7 @@ use nook_app_model::action::Do;
 use nook_app_model::clean::one_line;
 use nook_app_model::details::{Item, Look, Section, sections};
 use nook_app_model::nook_protocol::commits::TaskCommit;
+use nook_app_model::nook_protocol::open_terminal;
 use nook_app_model::nook_protocol::status::TaskDetails;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
@@ -18,7 +19,7 @@ use nook_app_model::{Scope, Snapshot, TaskKey};
 use nook_words::say;
 
 use super::sending::Drawn;
-use super::{decide, issues};
+use super::{decide, issues, talk};
 use crate::keys;
 use crate::nook::{Nook, Rejection, ask, said};
 use crate::shell::{self, Shell, next_waiting, waiting_after};
@@ -728,6 +729,18 @@ impl TaskWindow {
             )
         });
         let (muted, ink) = (theme.muted, theme.ink);
+        let of = self.key.clone();
+        let terminal = task.filter(|task| task.why_no_terminal().is_none());
+        let terminal = terminal.map(|_| {
+            div()
+                .id("terminal")
+                .flex_none()
+                .cursor_pointer()
+                .child(
+                    words(open_terminal::open(), 12.5, muted).hover(move |it| it.text_color(ink)),
+                )
+                .on_click(move |_, window, cx| talk::open_terminal_of_task(&of, window, cx))
+        });
         div()
             .flex()
             .flex_none()
@@ -739,6 +752,7 @@ impl TaskWindow {
             .child(words(title, 16., theme.ink).truncate())
             .children(about.map(|about| mono(about, 11.5, theme.muted).flex_none()))
             .child(div().flex_1())
+            .children(terminal)
             .children(next.map(|next| {
                 div()
                     .id("next-task")
@@ -777,7 +791,7 @@ impl Render for TaskWindow {
         let old = self.failure.as_ref().filter(|_| self.read.is_some());
         let old = old.map(|failed| say!("What is below is from before. {why}", why = failed.why));
         let key = self.key.clone();
-        let on_github = self.key.clone();
+        let (on_github, in_worktree) = (self.key.clone(), self.key.clone());
         sheet(cx)
             .id("task")
             .key_context("Task")
@@ -823,6 +837,9 @@ impl Render for TaskWindow {
             }))
             .on_action(move |_: &keys::ReadIssue, window, cx| {
                 issues::read_of_task(&key, window, cx);
+            })
+            .on_action(move |_: &keys::OpenTerminalOfTask, window, cx| {
+                talk::open_terminal_of_task(&in_worktree, window, cx);
             })
             .on_action(move |_: &keys::OpenOnGitHub, window, cx| {
                 decide::open_on_github(&on_github, window, cx);

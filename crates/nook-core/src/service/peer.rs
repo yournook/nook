@@ -99,7 +99,7 @@ impl Peer {
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
             | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
-            (_, Role::Task) => None,
+            (Allowed::ToPeople, _) | (_, Role::Task) => None,
         };
         Err(Error::other(match (origin, command) {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \
@@ -109,6 +109,10 @@ impl Peer {
                 "a person has to do this, because nook does not know that this agent asks them \
                  first; they can run `{command}` in another terminal"
             ),
+            _ if *allowed == Allowed::ToPeople => "an agent cannot do this, a person has to; the \
+                                                   terminals of nook are for people, so run your \
+                                                   commands where you are"
+                .to_owned(),
             (_, None) => "an agent cannot do this, a person has to; end your work, and nook runs the \
                           checks and pushes what passed"
                 .to_owned(),

@@ -12,6 +12,7 @@ use nook_client::ui_settings::Sequence;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, LeaveKey};
+use crate::console::Whom;
 use crate::field::Field;
 use crate::form::Purpose;
 use crate::input::Top;
@@ -117,7 +118,10 @@ pub(crate) fn after_typing(keys: &Keys, action: KeyAction, is_typing: bool) -> S
 pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
     let key = label(keys, action);
     // `:talk` is about the agent of a task.
-    let has_task = !matches!(keys.window(), Window::Projects | Window::Lead);
+    let has_task = !matches!(
+        keys.window(),
+        Window::Projects | Window::Lead | Window::Terminal
+    );
     match command(action).filter(|_| has_task || action != KeyAction::Talk) {
         _ if !key.is_empty() => key,
         // It leaves nook on every screen.
@@ -201,8 +205,13 @@ pub(crate) fn fill(keys: &Keys, text: &str) -> String {
 
 impl App {
     pub(crate) fn in_front(&self) -> Screen {
+        if let Some(console) = &self.console {
+            return match console.whom {
+                Whom::Lead(_) => Screen::Lead,
+                Whom::Shell(_) => Screen::Shell,
+            };
+        }
         match &self.talk {
-            _ if self.lead.is_some() => Screen::Lead,
             _ if self.list_has_keys() => Screen::Projects,
             Some(talk) if talk.is_open() => Screen::Talk,
             Some(_) => Screen::Ended,
@@ -215,7 +224,7 @@ impl App {
     pub(crate) fn screen(&self) -> Option<Screen> {
         let has_keys = matches!(
             self.top(),
-            Top::Board | Top::Details | Top::Closed | Top::Lead | Top::Projects | Top::Talk
+            Top::Board | Top::Details | Top::Closed | Top::Console | Top::Projects | Top::Talk
         );
         has_keys.then(|| self.in_front())
     }
@@ -227,8 +236,8 @@ impl App {
     /// `None` if what the key does cannot have another key.
     pub(crate) fn action_of(&self, event: KeyEvent) -> Option<KeyAction> {
         let (key, screen) = (named(event)?, self.screen()?);
-        if self.types_to_the_lead() {
-            // Only a click comes here then, on a button for a key of the lead.
+        if self.types_in_the_console() {
+            // Only a click comes here then, on a button for a key of the window.
             return None;
         }
         let searches = self.searches();
@@ -279,7 +288,7 @@ impl App {
             Screen::Details => self.details_does(action),
             Screen::Closed => self.closed_does(action),
             Screen::Talk | Screen::Ended => self.talk_does(action),
-            Screen::Lead => self.lead_does(action),
+            Screen::Lead | Screen::Shell => self.console_does(action),
             Screen::Projects => self.projects_does(action),
         };
         if is_done {
@@ -331,12 +340,17 @@ impl App {
                 self.bottom = Bottom::Command(Field::line());
                 self.command_for = self.current_card();
             }
-            KeyAction::Talk if self.top() == Top::Board => self.ask_who_to_talk_to(),
+            KeyAction::Talk | KeyAction::Terminal if self.top() == Top::Board => {
+                self.ask_for_what(action);
+            }
             KeyAction::Talk | KeyAction::Fix if self.talk_takes(action) => {}
             KeyAction::Talk => self.talk_to_current(),
-            KeyAction::TalkToTask | KeyAction::TalkToProject | KeyAction::TalkToGroup => {
-                self.talk_to(self.who_is_there(), action);
-            }
+            KeyAction::Terminal => self.open_shell_here(),
+            KeyAction::TalkToTask
+            | KeyAction::TalkToProject
+            | KeyAction::TalkToGroup
+            | KeyAction::TerminalOfTask
+            | KeyAction::TerminalOfProject => self.answer(self.what_is_there(), action),
             KeyAction::Asked => self.show_asked(),
             KeyAction::Page => self.open_page(),
             KeyAction::IssueFromNote => self.offer_issue_from_chosen_note(),
@@ -353,13 +367,7 @@ impl App {
             | KeyAction::PullRequest
             | KeyAction::Merge
             | KeyAction::ClosePullRequest
-            | KeyAction::Drop => {
-                let live = &self.spaces.shown().live;
-                let overview = self.current().and_then(|id| live.task(id));
-                if let Some(action) = Action::of_key(action, overview) {
-                    self.act(action, "");
-                }
-            }
+            | KeyAction::Drop => self.act_on_current(action),
             // Only a window does these, and not in each of its states.
             KeyAction::Back
             | KeyAction::OtherOutput
@@ -367,11 +375,20 @@ impl App {
             | KeyAction::Decided
             | KeyAction::Finish
             | KeyAction::Clear
+            | KeyAction::CloseTerminal
             | KeyAction::AddProject
             | KeyAction::EditProject
             | KeyAction::StopProject
             | KeyAction::Fold
             | KeyAction::RemoveProject => {}
+        }
+    }
+
+    fn act_on_current(&mut self, key: KeyAction) {
+        let live = &self.spaces.shown().live;
+        let overview = self.current().and_then(|id| live.task(id));
+        if let Some(action) = Action::of_key(key, overview) {
+            self.act(action, "");
         }
     }
 }

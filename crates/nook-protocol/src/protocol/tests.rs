@@ -114,7 +114,7 @@ fn every_request_type_is_known() {
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     let (mut for_agents, mut for_leads) = (BTreeSet::new(), BTreeSet::new());
-    let mut with_yes = BTreeSet::new();
+    let (mut with_yes, mut for_people) = (BTreeSet::new(), BTreeSet::new());
     for request in sample_requests() {
         let json = serde_json::to_value(&request).unwrap();
         let name = json["type"].as_str().unwrap().to_owned();
@@ -122,6 +122,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
             Allowed::ToAgents => drop(for_agents.insert(name)),
             Allowed::ToLeads => drop(for_leads.insert(name)),
             Allowed::WithYes(command) => drop(with_yes.insert((name, command))),
+            Allowed::ToPeople => drop(for_people.insert(name)),
         }
     }
 
@@ -163,6 +164,13 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
     assert_eq!(named, expected.into(), "{with_yes:?}");
     let ways = with_yes.iter().filter(|(name, _)| name == "decide_task");
     assert!(ways.count() >= 2, "{with_yes:?}");
+    let expected = [
+        "attach_terminal",
+        "close_terminal",
+        "close_terminals_of_device",
+        "open_terminal",
+    ];
+    assert_eq!(for_people, expected.map(str::to_owned).into());
     for name in ["run", "attach", "add_project"] {
         assert!(for_leads.contains(name), "{name}: {for_leads:?}");
     }

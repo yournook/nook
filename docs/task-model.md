@@ -134,7 +134,7 @@ nook moves the branch only forward, and never overwrites, stashes, or merges any
 - A rebase of the branch is going on, or a task has the branch checked out in its worktree.
 - GitHub doesn't answer, or `origin` is not there.
 
-If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
+If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off. If something in the clone is in the way, [a terminal there](terminal-ui/terminal.md) is one key away.
 
 ### When an earlier task changes
 

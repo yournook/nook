@@ -62,9 +62,9 @@ impl Engine {
         ))
     }
 
-    #[must_use]
-    pub fn active_tasks(&self) -> u32 {
-        self.scheduler.active_tasks()
+    /// All that a stop of the daemon would interrupt.
+    pub(crate) async fn active(&self) -> u32 {
+        self.scheduler.active().await.0
     }
 
     pub(crate) fn meter(&self) -> &Arc<Meter> {
@@ -106,7 +106,7 @@ impl Engine {
             self.scheduler.for_a_lead()
         };
         let response = match request {
-            Request::Hello { protocol } => hello(self, protocol),
+            Request::Hello { protocol } => hello(self, protocol).await,
             Request::Ping => Response::Pong,
             // These take over the connection.
             first @ (Request::Subscribe { .. } | Request::Unsubscribe { .. }) => {
@@ -119,6 +119,9 @@ impl Engine {
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
             Request::AttachLead { of, size } => {
                 return Ok(Reply::Session(s.attach_lead(of, size).await?));
+            }
+            Request::AttachTerminal { of, size } => {
+                return Ok(Reply::Session(s.attach_terminal(of, size).await?));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -180,6 +183,7 @@ impl Engine {
                     stop: stop.map(Box::new),
                     hints: s.kind_hints(&project).await,
                     base: s.base_status(&project).await.map(Box::new),
+                    has_terminal: s.open_terminals(&project).clone,
                 }
             }
             Request::ChangeTask {
@@ -403,13 +407,26 @@ impl Engine {
             Request::ClearLead { of } => Response::LeadCleared {
                 was_there: s.clear_lead(of).await?,
             },
+            Request::OpenTerminal { of, device } => {
+                Response::TerminalOpened(s.open_terminal(of, device).await?)
+            }
+            Request::CloseTerminal { of } => Response::TerminalClosed {
+                was_open: s.close_terminal(of).await?,
+            },
+            Request::CloseTerminalsOfDevice { device } => Response::TerminalClosed {
+                was_open: s.close_terminals_of_device(&device).await,
+            },
             Request::HearAgent { secret, message } => {
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));
                 Response::OperationAnswered(answer.await?)
             }
-            Request::RestartDaemon => Response::RestartPlanned {
-                active_tasks: s.plan_restart(),
-            },
+            Request::RestartDaemon => {
+                let (active_tasks, terminals) = s.plan_restart().await;
+                Response::RestartPlanned {
+                    active_tasks,
+                    terminals,
+                }
+            }
         };
         Ok(Reply::One(response))
     }

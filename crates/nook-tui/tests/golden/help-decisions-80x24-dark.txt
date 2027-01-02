@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ t Resume    The agent goes on and remembers.    │h
  W│ Talking to the agent   │ T Retry     It starts over, on the same files.  │
   │ Talking to the lead    │ c Recheck   Gates only, also on your commits.   │s
-  │ GitHub                 │ C Change    Its priority and earlier tasks.     │m
-  │ Issues                 │ E Edit, add What it or its next retry is told.  │m
-  │ Agents                 │ s Stop      Stops a run, or a planned resume.   │m
- Q│ Keys                   │ D Drop      Ends it. Keeps its branch and logs. │
-  │                        │ o           What every run was asked and told.  │m
+  │ Your terminal          │ C Change    Its priority and earlier tasks.     │m
+  │ GitHub                 │ E Edit, add What it or its next retry is told.  │m
+  │ Issues                 │ s Stop      Stops a run, or a planned resume.   │m
+ Q│ Agents                 │ D Drop      Ends it. Keeps its branch and logs. │
+  │ Keys                   │ o           What every run was asked and told.  │m
  R│                        │ e           Shows the other output of a log.    │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

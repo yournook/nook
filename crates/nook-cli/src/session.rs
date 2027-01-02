@@ -34,7 +34,7 @@ const PREFIX: u8 = 0x07;
 pub fn ensure_terminal() -> anyhow::Result<()> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
-        "talking to an agent needs a terminal for both input and output"
+        "this needs a terminal for both input and output"
     );
     Ok(())
 }

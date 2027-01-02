@@ -459,7 +459,7 @@ impl App {
         let is_elsewhere = self.spaces.shown().project != *project
             || self.list_has_keys()
             || self.is_covered()
-            || self.lead.is_some()
+            || self.console.is_some()
             || self.bottom.asks()
             || self.current() != Some(id);
         match result {
@@ -559,8 +559,8 @@ impl App {
         if self.is_typed_to_nobody(event) {
             return true;
         }
-        if self.lead.is_some() {
-            return self.lead_event(event);
+        if self.console.is_some() {
+            return self.console_event(event);
         }
         if !self.types_to_the_agent() {
             return false;
@@ -693,8 +693,8 @@ impl App {
     }
 
     fn hear_session(&mut self, update: Update) {
-        if self.lead.is_some() {
-            return self.lead_session(update);
+        if self.console.is_some() {
+            return self.console_session(update);
         }
         let now = self.clock;
         let Some(talk) = &mut self.talk else {
@@ -751,8 +751,8 @@ impl App {
     }
 
     fn settle_what_is_open(&mut self) {
-        if self.lead.is_some() {
-            return self.settle_lead();
+        if self.console.is_some() {
+            return self.settle_console();
         }
         let now = self.clock;
         let Some(screen) = self.hits.text(Place::Agent) else {
@@ -827,8 +827,8 @@ impl App {
     }
 
     pub(crate) fn terminal_mouse(&mut self, mouse: MouseEvent, area: Rect) {
-        if self.lead.is_some() {
-            return self.lead_mouse(mouse, area);
+        if self.console.is_some() {
+            return self.console_mouse(mouse, area);
         }
         let typing = self.types_to_the_agent();
         let Some(talk) = &mut self.talk else {

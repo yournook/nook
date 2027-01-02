@@ -14,11 +14,11 @@
           │ Approve, reject, drop  │ D           In the list: removes only the group.                        │
           │ Talking to the agent   │                                                                         │
           │ Talking to the lead    │ ctrl+j/k    The next one, or the one before.                            │
-          │ GitHub                 │ ctrl+↑ ↓    The same. On macOS, Mission Control and App Exposé take     │
-          │ Issues                 │             them. Free them in System Settings, Keyboard, Keyboard      │
-          │ Agents                 │             Shortcuts, Mission Control. ctrl+j/k always work.           │
+          │ Your terminal          │ ctrl+↑ ↓    The same. On macOS, Mission Control and App Exposé take     │
+          │ GitHub                 │             them. Free them in System Settings, Keyboard, Keyboard      │
+          │ Issues                 │             Shortcuts, Mission Control. ctrl+j/k always work.           │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │

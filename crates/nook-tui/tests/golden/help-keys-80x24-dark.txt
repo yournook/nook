@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ Talking to the agent   │                                                 │
   │ Talking to the lead    │ h j k l     Move, like the arrows.              │s
-  │ GitHub                 │ gg G        Go to the first, and to the last.   │m
-  │ Issues                 │ ctrl+d/u    Moves further down, or up.          │m
-  │ Agents                 │ 0-9         On the board: 1 8 goes to task 18.  │m
- Q│ Keys                   │ / n N       Finds. Then goes on, or back.       │
-  │                        │ :           Takes a command, such as :new.      │m
+  │ Your terminal          │ gg G        Go to the first, and to the last.   │m
+  │ GitHub                 │ ctrl+d/u    Moves further down, or up.          │m
+  │ Issues                 │ 0-9         On the board: 1 8 goes to task 18.  │m
+ Q│ Agents                 │ / n N       Finds. Then goes on, or back.       │
+  │ Keys                   │ :           Takes a command, such as :new.      │m
  R│                        │ ✕           Closes. You can click the rest too. │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -36,8 +36,8 @@ qvboooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouuouoooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouuuuuuuuoooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooobf.
-.gbqeeeeqqqqqqqqqqqqqqqqqqomouououooooooooooooooooooooooooooooooooooooooooooob..
-..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+.gboooooooooooooooooooooooomouououooooooooooooooooooooooooooooooooooooooooooob..
+..bqeeeeqqqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomodddddddddddddddddddddddddddddddddddddddddddddddobf.

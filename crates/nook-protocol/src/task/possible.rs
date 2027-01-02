@@ -1,6 +1,8 @@
 //! What may be done with a task, as far as the task alone says it. What also needs its history or
 //! its settings, only the daemon knows, and it says so with [what helps](crate::cause).
 
+use nook_words::say;
+
 use super::{Task, TaskState};
 use crate::cause::ActionKind;
 use crate::transition::{Trigger, allows};
@@ -54,9 +56,32 @@ impl Task {
     /// One whose worktree was never ready has nothing to talk about.
     #[must_use]
     pub fn can_start_talk(&self) -> bool {
-        let is_bare =
-            (self.previous_state, self.state) == (Some(TaskState::Preparing), TaskState::Error);
-        allows(self.state, Trigger::Talk) && !is_bare
+        allows(self.state, Trigger::Talk) && !self.is_bare()
+    }
+
+    /// Why it has no worktree for a terminal of a person. Only the daemon knows it for sure, and
+    /// says so then.
+    #[must_use]
+    pub fn why_no_terminal(&self) -> Option<String> {
+        if self.has_terminal {
+            return None;
+        }
+        if self.state.is_closed() {
+            return Some(say!(
+                "Task {task} is closed, so it has no worktree anymore.",
+                task = self.id
+            ));
+        }
+        (self.never_ran() || self.is_bare()).then(|| {
+            say!(
+                "Task {task} has no worktree yet. Open the terminal once its agent has started.",
+                task = self.id
+            )
+        })
+    }
+
+    fn is_bare(&self) -> bool {
+        (self.previous_state, self.state) == (Some(TaskState::Preparing), TaskState::Error)
     }
 }
 

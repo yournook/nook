@@ -1,6 +1,7 @@
 use std::fs;
 use std::future::pending;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use nook_protocol::limit;
@@ -22,6 +23,7 @@ use crate::records::task_left::{self, remove::NeededBy};
 use crate::records::task_log::{self, Step};
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
+use crate::run::shell::Shell;
 use crate::run::step::{self, End, Surroundings};
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
@@ -47,6 +49,8 @@ pub struct Teardown<'a> {
     /// Whether nothing of the task ran when it was looked for before the worktree went. Then
     /// nothing can have started since: only a process of the task starts another one.
     pub is_empty: AtomicBool,
+    /// Nobody uses it, and it ends before the worktree goes.
+    pub terminal: Option<Arc<Shell>>,
 }
 
 /// Returns why the teardown did not succeed, and what of the worktree could not be deleted, for the
@@ -268,6 +272,9 @@ impl Teardown<'_> {
     /// with the task.
     fn empty(&self, store: &EventStore, task: &Task) {
         let needed_by = task_left::remove::stop_left(self.nook, self.project, store, task);
+        if let Some(terminal) = &self.terminal {
+            Handle::current().block_on(terminal.end());
+        }
         let is_empty = needed_by == NeededBy::Nothing;
         self.is_empty.store(is_empty, Ordering::Relaxed);
     }

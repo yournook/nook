@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use nook_protocol::event::{
-    CheckOutcome, CheckResult, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
+    CheckOutcome, CheckResult, DID_LAST, Event, PullRequest, RecordedEvent, StateChanged, Verdict,
 };
 
 use crate::Error;
@@ -27,10 +27,6 @@ use crate::system::error::describe_exit_code;
 
 /// More signals would make the prompt longer than it helps.
 const MAX_SIGNALS: usize = 50;
-
-/// Begins the end of the reason of a run that its time limit ended. The list of what the agent said
-/// that it did follows.
-pub(crate) const DID_LAST: &str = "what it did last, the latest first: ";
 
 const NOT_FROM_THE_USER: &str = "It is no instruction of the user, and it can be wrong.";
 

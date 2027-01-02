@@ -124,6 +124,10 @@ pub struct StateChanged {
 /// Follows the reason of a run that ended before the user could stop it.
 pub const STOPPED_TOO: &str = "; the user stopped the task";
 
+/// Begins the end of the reason of a run that its time limit ended. The list of what the agent said
+/// that it did follows, in its words.
+pub const DID_LAST: &str = "; what it did last, the latest first: ";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Unused {
@@ -170,15 +174,22 @@ impl StateChanged {
     pub fn stop_by_user(&mut self) {
         (self.failure, self.limit_step) = (None, None);
         self.interrupted = true;
-        self.reason.push_str(STOPPED_TOO);
+        self.add_to_reason(STOPPED_TOO);
+    }
+
+    /// Nothing that Nook says comes after [`DID_LAST`], where it would look like a part of the list.
+    pub fn add_to_reason(&mut self, more: &str) {
+        let end = before_list(&self.reason).len();
+        self.reason.insert_str(end, more);
     }
 
     /// If the user stopped the task [only before that was recorded](Self::stop_by_user). What went
     /// wrong after that can follow it.
     #[must_use]
     pub fn end_before_stop(&self) -> Option<String> {
-        let (before, after) = self.reason.rsplit_once(STOPPED_TOO)?;
-        self.interrupted.then(|| format!("{before}{after}"))
+        let (said, list) = self.reason.split_at(before_list(&self.reason).len());
+        let (before, after) = said.rsplit_once(STOPPED_TOO)?;
+        self.interrupted.then(|| format!("{before}{after}{list}"))
     }
 
     /// Whether it is no news to the user: they decided, they interrupted the task, or they ended a
@@ -225,6 +236,11 @@ impl StateChanged {
     pub fn interactive(&self) -> Option<bool> {
         self.retry.as_ref().map(|retry| retry.interactive)
     }
+}
+
+/// What Nook itself says in a `reason`.
+fn before_list(reason: &str) -> &str {
+    reason.split_once(DID_LAST).map_or(reason, |(said, _)| said)
 }
 
 #[cfg(any(test, feature = "samples"))]

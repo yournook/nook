@@ -1326,6 +1326,7 @@ fn the_agent_that_started_last_is_counted_once_and_with_its_own_conversations() 
 
     // The next agent of the same run has nothing to do with the conversation that is gone.
     events.push(said("gone"));
+    events.push(Event::TokensUsed(TokensUsed { tokens }));
     events.push(Event::ConversationLeft(ConversationLeft {
         reason: "test".to_owned(),
     }));

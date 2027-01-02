@@ -316,6 +316,14 @@ pub(super) struct LeftTeardown(Child);
 
 impl LeftTeardown {
     pub(super) async fn of(store: &mut EventStore, id: TaskId) -> Self {
+        Self::recorded(store, id, |started| started).await
+    }
+
+    pub(super) async fn recorded(
+        store: &mut EventStore,
+        id: TaskId,
+        change: impl FnOnce(ProcessGroupStarted) -> ProcessGroupStarted,
+    ) -> Self {
         let mut teardown = Command::new("sh");
         teardown.args(["-c", &format!("exec {}", run_until_stopped())]);
         teardown.process_group(0).stdin(Stdio::null());
@@ -327,7 +335,7 @@ impl LeftTeardown {
             mark: None,
         };
         let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
-        store.record_process_group(id, started).unwrap();
+        store.record_process_group(id, change(started)).unwrap();
         teardown
     }
 

@@ -329,7 +329,8 @@ fn a_hold_says_which_limit_it_is_and_which_tasks_are_in_the_way() {
         ),
         (
             Hold::Teardown { group: 4242 },
-            "its last teardown may still run, in process group 4242",
+            "its last teardown may still run, in process group 4242; that group may belong to another \
+             program by now, and if it does, drop the task and retry it to go on",
         ),
     ];
     let limits = Limits::new(limit(3));

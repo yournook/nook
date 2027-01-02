@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use nook_protocol::event::ProcessGroupStarted;
 use tokio::time::timeout;
 
 use crate::records::queue::Priority::{self, Normal, Urgent};
@@ -110,6 +111,49 @@ async fn a_person_can_retry_a_task_beside_the_teardown_of_an_earlier_daemon() {
     assert_eq!(app.end(id).await.runs, 2);
 }
 
+fn held_by(group: u32) -> String {
+    format!(
+        "its last teardown may still run, in process group {group}; that group may belong to \
+         another program by now, and if it does, drop the task and retry it to go on"
+    )
+}
+
+/// docs/task-model.md#what-else-holds-a-task-back
+#[tokio::test]
+async fn a_person_can_go_on_beside_a_group_that_nobody_can_tell_from_a_teardown() {
+    let app = App::new(&format!("max_parallel = 1\n{}", fails()));
+    let (scheduler, project) = (&app.scheduler, &app.project);
+    let id = app.run("a prompt").await.id;
+    let mut store = app.open_store();
+    let unknown = |started| ProcessGroupStarted {
+        leader_started: None,
+        ..started
+    };
+    let left = LeftTeardown::recorded(&mut store, id, unknown).await;
+    let active = store.create_task(|id| created(&format!("nook/{id}")));
+    let retry = || async {
+        let retried = scheduler.retry(project.clone(), id, None, None).await;
+        assert_eq!(retried.unwrap().state, TaskState::Queued);
+    };
+    retry().await;
+    let failed = change(TaskState::Preparing, TaskState::Failed, "test");
+    store.change_state(active.unwrap().id, failed).unwrap();
+    scheduler.start_queued().await;
+    assert_eq!(store.task(id).unwrap().state, TaskState::Queued);
+    let (_, next) = listed(scheduler, project).await;
+    assert_eq!(next.unwrap().reason, held_by(left.group()));
+
+    let dropped = scheduler.drop_task(project.clone(), id, None).await;
+    assert_eq!(dropped.unwrap().task.state, TaskState::Dropped);
+    let other = store.create_task(|id| created(&format!("nook/{id}")));
+    retry().await;
+    let failed = change(TaskState::Preparing, TaskState::Failed, "test");
+    store.change_state(other.unwrap().id, failed).unwrap();
+    scheduler.start_queued().await;
+
+    assert_eq!(app.end(id).await.state, TaskState::Failed);
+}
+
 /// docs/task-model.md#what-else-holds-a-task-back
 #[tokio::test]
 async fn a_queued_task_starts_by_itself_once_the_teardown_of_an_earlier_daemon_is_over() {
@@ -139,7 +183,7 @@ async fn a_queued_task_starts_by_itself_once_the_teardown_of_an_earlier_daemon_i
         let waits = store.task(id).unwrap();
         assert_eq!((waits.state, waits.runs), (TaskState::Queued, 2));
         let group = left.group();
-        let why = format!("its last teardown may still run, in process group {group}");
+        let why = held_by(group);
         let (tasks, next) = listed(scheduler, project).await;
         assert_eq!(next.unwrap().reason, why);
         let of_daemon = tasks.iter().find(|task| task.id == id).unwrap();

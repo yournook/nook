@@ -172,7 +172,8 @@ impl fmt::Display for Hold {
                 })
             }
             Self::Teardown { group } => f.write_str(&say!(
-                "its last teardown may still run, in process group {group}",
+                "its last teardown may still run, in process group {group}; that group may belong to \
+                 another program by now, and if it does, drop the task and retry it to go on",
                 group
             )),
             Self::Others => f.write_str(say!("other tasks come first")),

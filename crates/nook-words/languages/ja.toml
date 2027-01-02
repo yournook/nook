@@ -746,7 +746,7 @@
 "its clone {path} is not there" = "クローン{path}がありません"
 "its code is nested too deeply" = "コードの入れ子が深すぎます"
 "its issue is blocked" = "issueがブロックされています"
-"its last teardown may still run, in process group {group}" = "前回の後始末が、プロセスグループ{group}でまだ動いている可能性があります"
+"its last teardown may still run, in process group {group}; that group may belong to another program by now, and if it does, drop the task and retry it to go on" = "前回の後始末が、プロセスグループ{group}でまだ動いている可能性があります。このグループが別のプログラムのものになっている場合は、タスクを取りやめてからやり直すと先に進みます"
 "Its login may stay valid if nook cannot sign out of it." = "nookがサインアウトできないと、ログインは有効なままになることがあります。"
 "Its name and its group" = "名前とグループ"
 "Its priority and earlier tasks." = "優先度と、前のタスク。"

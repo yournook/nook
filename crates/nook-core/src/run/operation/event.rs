@@ -19,7 +19,7 @@ impl EventStore {
         self.record(id, Event::SessionReported(reported))
     }
 
-    pub(crate) fn record_end_announced(&mut self, id: TaskId) -> Result<(), Error> {
+    pub fn record_end_announced(&mut self, id: TaskId) -> Result<(), Error> {
         self.record(id, Event::EndAnnounced(EndAnnounced {}))
     }
 

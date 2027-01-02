@@ -266,8 +266,7 @@ pub async fn run(
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
-    let is_unfinished = store.history(id)?.unfinished_by_now().is_some();
-    let needs_a_look = has_note || is_unheard || is_unfinished;
+    let needs_a_look = has_note || is_unheard;
     let mut is_compared = false;
     let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
     // The gates were about to run before the agent began, and still can.

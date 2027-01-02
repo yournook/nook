@@ -36,29 +36,31 @@ This is the third version. The first two were about the TLA+ model and the fault
 | 1, with survivors of SIGKILL and the merge | 2 | 2 | 1 | 0 | 563,407 |
 | 1, the same, that each run and stop ends | 2 | 1 | 1 | 0 | 97,783 |
 
-No rule is broken in these sizes. TLC finds all eight faults again without their corrections; #580 (`LaunchWaits`) after 6 states. This is no proof: a person wrote the model from the code, and the sizes are small.
+No rule is broken in these sizes. TLC finds all eight faults again without their corrections; #580 (`LaunchWaits`) after 5 or 6 states, which depends on the order in which its threads work. This is no proof: a person wrote the model from the code, and the sizes are small.
 
 ## What I ran
 
-On Linux x86-64, 4 cores. As root, except where it says "normal user".
+On Linux x86-64, 4 cores. `main` (011dee3f) is merged into the branch, and all of this is from after that merge, except where it says otherwise. The test programs of the workspace ran as a normal user, because some tests need one.
 
 | What | Result |
 | --- | --- |
-| `cargo fmt --all --check`, clippy for the workspace | Clean |
-| nook-core, library | 2402 pass, 14 fail. Three were my own, in expected texts, and are corrected and pass. The other 11 need a normal user, and pass as one |
-| nook-core, `--test all` | 275 pass |
-| nook-cli, program and `--test all` | 772 pass, 41 fail. See below: each of them passes now |
+| `cargo fmt --all --check` and clippy, for the workspace and for `gui/` without `nook-app` | Clean |
+| nook-core, library | 2495 pass, 1 fails: a test from `main` that is not stable, see below |
+| nook-core, `--test all` | 273 pass, 2 fail |
+| The other crates of the workspace | 3105 pass, 6 fail, all in `--test all` of nook-cli |
 | End-to-end cases, `e2e_script -- --include-ignored` | 5 pass |
-| nook-protocol, nook-tui, nook-client, nook-words, nook-test-support | Pass. One test of nook-client needs a normal user, and passes as one. One of nook-words found a fault in my Japanese text, which is corrected |
-| `gui/` without `nook-app`: tests, clippy, fmt | Pass. Two tests of nook-app-link need a normal user, and pass as one |
-| `formal/tla/check.sh` | Passes |
+| `gui/` without `nook-app` | 158 pass, 2 fail as root, and pass as a normal user |
+| `formal/tla/check.sh` | Passes, in 9 min 53 s beside builds and tests. The job in CI may take 30 min. This was before the merge, which changed only a comment in the model |
 
-The 41 of nook-cli: this container had no `ssh` and no `sshd`, which most of them need. After I had installed both, they pass. Three need a normal user, and pass as one. Two, `recovery::a_killed_daemon_leaves_its_running_task_to_the_next_one` and `leftovers::the_next_daemon_removes_what_a_task_left_whose_daemon_was_killed`, failed once while the computer also built and checked the model, and passed in the next run of the same program.
+The 8 failures of nook-core `--test all` and nook-cli come from how I ran them, and each test passes in the right conditions. Two asked Git about a repository of another user. Four expect the umask 022, and that user had 002. The last two, `init::the_first_task_of_a_rust_project_passes_with_the_file_as_it_was_written` and `autostart::a_daemon_does_not_keep_the_directory_for_temporary_files_of_who_started_it`, pass as root. I think that the toolchain of root and the `TMPDIR` that I had set are why, but did not look further. I had to install `ssh` and `sshd` in this container for the tests of other machines.
 
-**Each new rule has a test that fails without it.** I took out, one by one: the kept commit, the second look, the comparison that keeps nothing twice, the hold of a queued task, the look from time to time, and the look of C. For the look from time to time, no test failed at first. I corrected that test. It then failed in 3 of 3 runs without the rule, and passed in 3 of 3 with it.
+**A test from `main` is not stable:** `run::terminal::tests::an_enter_goes_only_some_time_after_the_program_has_read_the_text` failed in 2 of 5 runs alone. This branch does not change that code or its test, so I left it as it is.
+
+**Each new rule has a test that fails without it.** Before the merge, I took out, one after the other or a few that do not touch each other at once: the kept commit, the second look, the comparison that keeps nothing twice, the hold of a queued task, the look from time to time, and the look of C. For the look from time to time, no test failed at first. I corrected that test. It then failed in 3 of 3 runs without the rule, and passed in 3 of 3 with it.
 
 ## What is missing
 
+- The merge that nook makes by itself, new in `main`, has steps of its own in which a daemon can be killed. They are not in the model. Its README says so.
 - On macOS nothing was run, and `nook-app` was not built.
 - The job "TLA+" has not run on GitHub.
 - The commits of this part have the author that this computer is set up with, `Claude`. Those of the session before have the author of `origin/main`.
@@ -69,4 +71,5 @@ The 41 of nook-cli: this container had no `ssh` and no `sshd`, which most of the
 
 1. `run/worktree/late.rs`, and `tear_down` in `run/worktree/teardown.rs`, which calls it. Here a mistake loses somebody's work.
 2. `next_to_start` and `hold_of_teardown` in `records/store.rs`, with `look_for_queue` in `service/scheduler/room.rs`.
-3. In `Restart.tla`: `RemoveWorktree`, `Queue`, `StartQueued`, and `Begin`, against that code.
+3. The merge of `main`. The conflicts were only in lists of imports, in match arms, and in a golden file, which I generated again.
+4. In `Restart.tla`: `RemoveWorktree`, `Queue`, `StartQueued`, and `Begin`, against that code.

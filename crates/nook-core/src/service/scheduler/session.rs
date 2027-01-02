@@ -9,7 +9,7 @@ use crate::run::terminal::{Attachment, TerminalSize};
 
 impl Scheduler {
     /// Waits until the task has started. Any number of clients can be attached. All of them see the
-    /// same and can type, and the last one that gives a size decides about it.
+    /// same and can type, and the size is that of the one who came or typed last.
     pub async fn attach(
         &self,
         project: ProjectName,

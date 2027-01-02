@@ -41,8 +41,9 @@
 //! answer.
 //!
 //! - The daemon sends `session_resized` and `session_output` messages from the start of the
-//!   session, in order, so every client has the same screen. `session_ended` is the last message,
-//!   and the only one if the agent was never started.
+//!   session, in order, so every client has the same screen. `session_caught_up` comes once, after
+//!   all of them that were there before the client. `session_ended` is the last message, and the
+//!   only one if the agent was never started.
 //! - The client sends [`SessionInput`] messages, which have no answer. A line that is not one ends
 //!   the connection.
 //! - Closing the connection detaches the client. The agent goes on.
@@ -930,6 +931,8 @@ pub enum Response {
     AccountAdded(AccountReport),
     SessionResized(TerminalSize),
     SessionOutput(SessionOutput),
+    /// The client has what was printed before it came, so its screen is the one of now.
+    SessionCaughtUp,
     SessionEnded,
     /// The connection stays open.
     Error {

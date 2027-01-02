@@ -113,6 +113,7 @@ pub fn show(
             Ok(Response::SessionResized(TerminalSize { rows, cols })) => {
                 display.parser.screen_mut().set_size(rows, cols);
             }
+            Ok(Response::SessionCaughtUp) => {}
             Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
                 if stays {

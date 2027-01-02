@@ -12,20 +12,22 @@ use std::io::{self, Write};
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::FileExt as _;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pty_process::{Pts, Pty};
 use rustix::io::{Errno, fcntl_dupfd_cloexec};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
-use tokio::time::timeout;
+use tokio::time::{Instant, sleep, sleep_until, timeout};
 
 use crate::Error;
 use crate::records::activity::{Session, Watch};
 use crate::run::step::End;
 use crate::system::private;
 use crate::system::spawn;
+#[cfg(doc)]
+use nook_protocol::protocol::SessionInput;
 use nook_protocol::protocol::{Response, SessionOutput};
 
 pub use nook_protocol::terminal::*;
@@ -33,6 +35,12 @@ pub use nook_protocol::terminal::*;
 const CHUNK: usize = 16 * 1024;
 
 const WAITING_INPUT: usize = 16;
+
+/// Between a text that the program has read and the enter after it. Agents that take the two for
+/// one paste wait for less.
+const ENTER_AFTER: Duration = Duration::from_millis(250);
+/// How often it looks whether the program has read a text.
+const LOOK_AGAIN: Duration = Duration::from_millis(10);
 
 /// In bytes. A recording has to be whole to be of use, so an agent that prints more is stopped.
 const RECORDING_LIMIT: u64 = 1024 * 1024 * 1024;
@@ -49,7 +57,7 @@ struct Recorded {
 #[derive(Debug)]
 pub(crate) struct Host {
     size: watch::Receiver<TerminalSize>,
-    input: mpsc::Receiver<Vec<u8>>,
+    input: mpsc::Receiver<Input>,
     finished: watch::Receiver<bool>,
     recorded: watch::Sender<Recorded>,
     pub(crate) watch: Watch,
@@ -58,15 +66,72 @@ pub(crate) struct Host {
 #[derive(Debug, Clone)]
 pub(crate) struct Terminal {
     pub(crate) watch: Watch,
-    keyboard: Keyboard,
+    clients: Arc<Mutex<Clients>>,
+    input: mpsc::Sender<Input>,
     finished: watch::Sender<bool>,
     recorded: watch::Receiver<Recorded>,
 }
 
+#[derive(Debug)]
+struct Input {
+    bytes: Vec<u8>,
+    /// An enter goes after it.
+    is_submitted: bool,
+}
+
+/// Of one client.
 #[derive(Debug, Clone)]
 pub(crate) struct Keyboard {
+    client: u64,
+    clients: Arc<Mutex<Clients>>,
+    input: mpsc::Sender<Input>,
+}
+
+/// The terminal has one size for all clients: that of the one who came or typed last. Once that one
+/// leaves, it is the size of the one before.
+#[derive(Debug)]
+struct Clients {
     size: watch::Sender<TerminalSize>,
-    input: mpsc::Sender<Vec<u8>>,
+    next: u64,
+    /// The one whose size counts is last.
+    all: Vec<(u64, TerminalSize)>,
+}
+
+impl Clients {
+    fn come(&mut self, size: TerminalSize) -> u64 {
+        self.next += 1;
+        self.all.push((self.next, size));
+        self.follow_last();
+        self.next
+    }
+
+    fn typed(&mut self, client: u64) {
+        if let Some(at) = self.all.iter().position(|(it, _)| *it == client) {
+            let client = self.all.remove(at);
+            self.all.push(client);
+            self.follow_last();
+        }
+    }
+
+    fn resize(&mut self, client: u64, size: TerminalSize) {
+        if let Some((_, known)) = self.all.iter_mut().find(|(it, _)| *it == client) {
+            *known = size;
+            self.follow_last();
+        }
+    }
+
+    fn leave(&mut self, client: u64) {
+        self.all.retain(|(it, _)| *it != client);
+        self.follow_last();
+    }
+
+    /// Without any client, the terminal stays as it is.
+    fn follow_last(&self) {
+        if let Some(&(_, size)) = self.all.last() {
+            self.size
+                .send_if_modified(|now| std::mem::replace(now, size) != size);
+        }
+    }
 }
 
 pub(crate) fn channel() -> (Host, Terminal) {
@@ -84,7 +149,12 @@ pub(crate) fn channel() -> (Host, Terminal) {
     };
     let terminal = Terminal {
         watch,
-        keyboard: Keyboard { size, input },
+        clients: Arc::new(Mutex::new(Clients {
+            size,
+            next: 0,
+            all: Vec::new(),
+        })),
+        input,
         finished: finish,
         recorded: recording,
     };
@@ -93,11 +163,16 @@ pub(crate) fn channel() -> (Host, Terminal) {
 
 impl Terminal {
     pub(crate) fn attach(&self, size: TerminalSize) -> Attachment {
-        self.keyboard.resize(size);
+        let client = lock(&self.clients).come(size);
         Attachment {
-            keyboard: self.keyboard.clone(),
+            keyboard: Keyboard {
+                client,
+                clients: Arc::clone(&self.clients),
+                input: self.input.clone(),
+            },
             recorded: self.recorded.clone(),
             sent: 0,
+            replay: Replay::Waits,
         }
     }
 
@@ -108,21 +183,54 @@ impl Terminal {
 
 impl Keyboard {
     pub(crate) fn resize(&self, size: TerminalSize) {
-        self.size
-            .send_if_modified(|now| std::mem::replace(now, size) != size);
+        lock(&self.clients).resize(self.client, size);
     }
 
     pub(crate) async fn send(&self, bytes: Vec<u8>) {
+        self.put(Input {
+            bytes,
+            is_submitted: false,
+        })
+        .await;
+    }
+
+    /// A text, and then an enter, see [`SessionInput::Submit`].
+    pub(crate) async fn submit(&self, bytes: Vec<u8>) {
+        self.put(Input {
+            bytes,
+            is_submitted: true,
+        })
+        .await;
+    }
+
+    async fn put(&self, input: Input) {
+        lock(&self.clients).typed(self.client);
         // The session has ended if this fails, and nobody reads the input.
-        let _ = self.input.send(bytes).await;
+        let _ = self.input.send(input).await;
     }
 }
 
+fn lock(clients: &Mutex<Clients>) -> MutexGuard<'_, Clients> {
+    clients.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// To drop it is to leave.
 #[derive(Debug)]
 pub struct Attachment {
     pub(crate) keyboard: Keyboard,
     recorded: watch::Receiver<Recorded>,
     sent: u64,
+    replay: Replay,
+}
+
+/// What was recorded before the client came.
+#[derive(Debug, Clone, Copy)]
+enum Replay {
+    /// For the first record.
+    Waits,
+    Until(u64),
+    /// The client knows that it has all of it.
+    Over,
 }
 
 impl Attachment {
@@ -131,10 +239,21 @@ impl Attachment {
     pub(crate) async fn next(&mut self) -> io::Result<Option<Vec<u8>>> {
         loop {
             let Recorded { file, len } = self.recorded.borrow_and_update().clone();
+            if matches!(self.replay, Replay::Waits) && len > 0 {
+                self.replay = Replay::Until(len);
+            }
+            let end = match self.replay {
+                Replay::Until(end) if end == self.sent => {
+                    self.replay = Replay::Over;
+                    return line(&Response::SessionCaughtUp).map(Some);
+                }
+                Replay::Until(end) => end,
+                Replay::Waits | Replay::Over => len,
+            };
             if let Some(file) = file
-                && self.sent < len
+                && self.sent < end
             {
-                let rest = usize::try_from(len - self.sent).unwrap_or(CHUNK);
+                let rest = usize::try_from(end - self.sent).unwrap_or(CHUNK);
                 let mut part = vec![0; rest.min(CHUNK)];
                 file.read_exact_at(&mut part, self.sent)?;
                 self.sent += part.len() as u64;
@@ -145,6 +264,12 @@ impl Attachment {
                 return Ok(None);
             }
         }
+    }
+}
+
+impl Drop for Attachment {
+    fn drop(&mut self) {
+        lock(&self.keyboard.clients).leave(self.keyboard.client);
     }
 }
 
@@ -177,10 +302,7 @@ impl Recording {
         message: &Response,
         clients: &watch::Sender<Recorded>,
     ) -> Result<(), Error> {
-        let mut line = serde_json::to_vec(message)
-            .map_err(io::Error::other)
-            .map_err(not_recorded)?;
-        line.push(b'\n');
+        let line = line(message).map_err(not_recorded)?;
         let len = self.len + line.len() as u64;
         if len > self.limit {
             return Err(Error::other(format!(
@@ -198,6 +320,12 @@ impl Recording {
     }
 }
 
+fn line(message: &Response) -> io::Result<Vec<u8>> {
+    let mut line = serde_json::to_vec(message).map_err(io::Error::other)?;
+    line.push(b'\n');
+    Ok(line)
+}
+
 fn not_recorded(source: io::Error) -> Error {
     Error::failed("could not record the session", source)
 }
@@ -205,7 +333,10 @@ fn not_recorded(source: io::Error) -> Error {
 enum Activity {
     Output(io::Result<usize>),
     InputTaken(io::Result<usize>),
-    Input(Vec<u8>),
+    Input(Input),
+    /// The program has the text that an enter goes after.
+    TextRead,
+    Enter,
     Resized,
 }
 
@@ -222,15 +353,23 @@ impl Host {
         let screen = Screen {
             host: self,
             pty,
-            _end_of_agent: end_of_agent,
+            end_of_agent,
             recording: Some(recording),
             log,
             input: Vec::new(),
+            enter: Enter::No,
             output_ended: false,
             buffer: vec![0; CHUNK],
         };
         Ok((pts, screen))
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Enter {
+    No,
+    OnceRead,
+    At(Instant),
 }
 
 /// The methods can be cancelled without losing anything.
@@ -240,11 +379,13 @@ pub(crate) struct Screen<'h> {
     /// The end of the terminal that the agent has too. If the agent were the last to close it,
     /// macOS would throw away what is not read within less than a second. It is after `pty`, so
     /// that it closes last: closing it can wait for unread output as long as `pty` is open.
-    _end_of_agent: OwnedFd,
+    end_of_agent: OwnedFd,
     /// `None` once it could not be written.
     recording: Option<Recording>,
     log: File,
     input: Vec<u8>,
+    /// After `input`, and before the next one.
+    enter: Enter,
     output_ended: bool,
     buffer: Vec<u8>,
 }
@@ -290,33 +431,47 @@ impl Screen<'_> {
     async fn step(&mut self) -> Result<(), Error> {
         let activity = {
             let (mut output, mut input) = self.pty.split();
+            let is_written = self.input.is_empty();
+            let enter_at = match self.enter {
+                Enter::At(at) if is_written => Some(at),
+                _ => None,
+            };
             tokio::select! {
                 read = output.read(&mut self.buffer), if !self.output_ended => {
                     Activity::Output(read)
                 }
-                taken = input.write(&self.input), if !self.input.is_empty() => {
+                taken = input.write(&self.input), if !is_written => {
                     Activity::InputTaken(taken)
                 }
-                Some(bytes) = self.host.input.recv(), if self.input.is_empty() => {
-                    Activity::Input(bytes)
-                }
+                () = until_read(&self.end_of_agent),
+                    if is_written && self.enter == Enter::OnceRead => Activity::TextRead,
+                () = sleep_until(enter_at.unwrap_or_else(Instant::now)),
+                    if enter_at.is_some() => Activity::Enter,
+                Some(input) = self.host.input.recv(),
+                    if is_written && self.enter == Enter::No => Activity::Input(input),
                 Ok(()) = self.host.size.changed() => Activity::Resized,
                 else => pending().await,
             }
         };
         match activity {
             Activity::Output(Ok(read @ 1..)) => self.record_output(read)?,
-            // On macOS, the agent has ended. On Linux, `_end_of_agent` prevents this.
+            // On macOS, the agent has ended. On Linux, `end_of_agent` prevents this.
             Activity::Output(_) => self.output_ended = true,
             Activity::InputTaken(Ok(taken)) => drop(self.input.drain(..taken)),
             Activity::InputTaken(Err(error)) => {
                 tracing::debug!(%error, "the agent does not take input");
                 self.input.clear();
             }
-            Activity::Input(bytes) => {
-                let watch = &self.host.watch;
-                watch.in_session(|session, now| session.typed(&bytes, now));
-                self.input = bytes;
+            Activity::Input(input) => {
+                if input.is_submitted {
+                    self.enter = Enter::OnceRead;
+                }
+                self.type_in(input.bytes);
+            }
+            Activity::TextRead => self.enter = Enter::At(Instant::now() + ENTER_AFTER),
+            Activity::Enter => {
+                self.enter = Enter::No;
+                self.type_in(b"\r".to_vec());
             }
             Activity::Resized => {
                 let size = *self.host.size.borrow_and_update();
@@ -330,6 +485,12 @@ impl Screen<'_> {
             }
         }
         Ok(())
+    }
+
+    fn type_in(&mut self, bytes: Vec<u8>) {
+        let watch = &self.host.watch;
+        watch.in_session(|session, now| session.typed(&bytes, now));
+        self.input = bytes;
     }
 
     fn drain(&mut self) -> Result<(), Error> {
@@ -363,6 +524,14 @@ impl Screen<'_> {
         recording
             .append(message, &self.host.recorded)
             .inspect_err(|_| self.recording = None)
+    }
+}
+
+/// A program that is busy reads what is typed only later.
+async fn until_read(end_of_agent: &OwnedFd) {
+    // Without an answer, only the time counts.
+    while rustix::io::ioctl_fionread(end_of_agent).is_ok_and(|unread| unread > 0) {
+        sleep(LOOK_AGAIN).await;
     }
 }
 

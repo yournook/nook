@@ -239,6 +239,26 @@ fn a_socket_file_with_no_listener_is_replaced() {
     assert_handshake_welcomes(&home);
 }
 
+/// Without the cause, a person would only read that no daemon answers, after many attempts.
+#[test]
+fn a_daemon_that_cannot_start_says_why() {
+    let home = TempHome::new();
+    let _stop = StopDaemon(&home);
+    create_private_nook_dir(&home);
+    let projects = nook_dir_of(&home).join("projects.toml");
+    std::fs::create_dir(&projects).expect("it should be created");
+
+    let output = nook_start(&home).output().expect("nook should run");
+
+    let says = stderr_of(&output);
+    assert!(!output.status.success(), "{says}");
+    assert!(
+        says.contains("could not start the daemon (exit status"),
+        "{says}"
+    );
+    assert!(says.contains(&projects.display().to_string()), "{says}");
+}
+
 #[test]
 fn two_commands_at_once_start_exactly_one_daemon() {
     let home = TempHome::new();

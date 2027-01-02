@@ -20,7 +20,7 @@ use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths;
 
 use crate::project::ProjectCommand;
-use crate::{Command, current_dir};
+use crate::{Command, current_dir, terminal};
 
 /// Each try is a login on the other machine, and some machines lock out who tries too often.
 const RETRY: Duration = Duration::from_secs(5);
@@ -210,11 +210,9 @@ pub fn bridge(linger: Duration) -> anyhow::Result<ExitCode> {
 fn pass_on(from: &mut impl Read, to: &mut impl Write) -> io::Result<()> {
     let mut buffer = [0; 16_384];
     loop {
-        match from.read(&mut buffer) {
-            Ok(0) => return Ok(()),
-            Ok(read) => to.write_all(&buffer[..read])?,
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) => return Err(error),
+        match terminal::read(from, &mut buffer)? {
+            0 => return Ok(()),
+            read => to.write_all(&buffer[..read])?,
         }
     }
 }

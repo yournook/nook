@@ -95,16 +95,12 @@ fn check_socket_path(path: &Path) -> Result<(), Error> {
 }
 
 /// The caller holds the lock, so no other daemon is using it. Anything else at the path is left
-/// alone, and the bind that follows reports it.
+/// alone, and the bind that follows reports it, also if nobody can look at the path.
 fn remove_stale_socket(path: &Path) -> Result<(), Error> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.file_type().is_socket() => {
-            fs::remove_file(path).map_err(socket_error(path))
-        }
-        Ok(_) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(socket_error(path)(error)),
+    if fs::symlink_metadata(path).is_ok_and(|found| found.file_type().is_socket()) {
+        fs::remove_file(path).map_err(socket_error(path))?;
     }
+    Ok(())
 }
 
 /// The caller holds the lock.
@@ -305,11 +301,7 @@ impl Daemon {
                 },
             }
         };
-        match fs::remove_file(&self.socket) {
-            Ok(()) => {}
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => tracing::warn!(%error, "could not remove the socket"),
-        }
+        remove_own_socket(&self.socket);
         if ended == Ended::ToRestart {
             // One that waits for a task that is not active gets no answer.
             let _ = timeout(GRACE, self.engine.all_answered()).await;
@@ -324,6 +316,14 @@ impl Daemon {
             tracing::warn!("tasks did not end in time; the next daemon records how they ended");
         }
         result.map(|()| ended)
+    }
+}
+
+fn remove_own_socket(socket: &Path) {
+    match fs::remove_file(socket) {
+        Ok(()) => {}
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => tracing::warn!(%error, "could not remove the socket"),
     }
 }
 

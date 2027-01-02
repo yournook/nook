@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Child;
 
 use common::{LONG, assert_lock_is_held, error_code};
+use nook_client::EXIT_ALREADY_RUNNING;
 use nook_core::service::protocol::{
     ErrorCode, MAX_LINE_BYTES, PROTOCOL_VERSION, Request, Response,
 };
@@ -142,7 +143,9 @@ fn a_second_daemon_exits_and_the_first_keeps_the_lock() {
         .expect("nook should run");
 
     let stderr = String::from_utf8_lossy(&second.stderr);
-    assert!(!second.status.success(), "{stderr}");
+    // The command that started it goes on to the other one only with this code.
+    let code = second.status.code();
+    assert_eq!(code, Some(EXIT_ALREADY_RUNNING.into()), "{stderr}");
     assert!(stderr.contains("already running"), "{stderr}");
     assert!(
         first.0.try_wait().unwrap().is_none(),

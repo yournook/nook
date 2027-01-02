@@ -186,6 +186,28 @@ fn a_commit_in_a_submodule_that_git_ignores_is_committed() {
 }
 
 #[test]
+fn only_a_submodule_that_was_filled_in_is_missing_if_it_is_empty() {
+    let fixture = Fixture::new();
+    let repo = &fixture.repo;
+    let empty = |path: &str| {
+        let dir = repo.path().join(path);
+        fs::remove_dir_all(&dir).unwrap();
+        fs::create_dir(dir).unwrap();
+    };
+    empty("sub/inner");
+    let mut git = fixture.git();
+    git.remember_submodules().unwrap();
+    assert_eq!(git.filled_in, [PathBuf::from("sub")]);
+    let (head, left_out) = (repo.head(), LeftOut::default());
+    git.ensure_matches(&head, &left_out).unwrap();
+
+    empty("sub");
+
+    let error = describe(&git.ensure_matches(&head, &left_out).unwrap_err());
+    assert!(error.ends_with("\n D sub/"), "{error}");
+}
+
+#[test]
 fn a_submodule_that_git_ignores_stays_outside_a_sparse_checkout_or_without_a_commit() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;

@@ -401,6 +401,19 @@ fn the_chosen_row_stays_if_the_file_changes_under_it() {
 }
 
 #[test]
+fn what_would_change_is_shown_anew_if_the_file_changes_under_it() {
+    let mut app = plain("[gui.notify]\nsound = false\n", "");
+    press_keys(&mut app, "G\n");
+    assert!(shown(&mut app).contains("Sound"));
+    app.take_settings(&file("[gui.screen]\nmotion = false\n"));
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("Moving marks") && !screen.contains("Sound"),
+        "{screen}"
+    );
+}
+
+#[test]
 fn a_click_and_the_wheel_do_what_the_keys_do() {
     let mut app = plain("", "");
     let at = |app: &mut App, does: Does| {

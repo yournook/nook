@@ -158,6 +158,12 @@ impl Open {
             let mut items = self.items().into_iter();
             self.at = items.position(|it| what(&it) == wanted).unwrap_or(self.at);
         }
+        // Nobody agrees to something else than what is on the screen.
+        if let Some(Over::Shows { change, .. }) =
+            self.over.take_if(|it| matches!(it, Over::Shows { .. }))
+        {
+            self.show_before(change);
+        }
     }
 
     /// Returns what the person has changed by this.

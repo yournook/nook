@@ -9,6 +9,7 @@ use nook_protocol::note::NOTE_LEFT;
 use nook_protocol::pull_request::{PullRequestStatus, Readiness, you_decide};
 use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskState};
+use nook_protocol::tokens::{in_short, tight};
 use nook_words::{said_by_daemon, say};
 
 use crate::by_hand;
@@ -390,6 +391,14 @@ fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<St
         .unwrap_or_default()
 }
 
+/// The last label of the top line, in the longest way that fits. Everything else there comes
+/// before it. `None` if nobody knows how many it used.
+fn tokens(overview: &Task, has_room: impl Fn(&str) -> bool) -> Option<String> {
+    let used = overview.tokens.sum()?;
+    let ways = [in_short(&used), tight(&used)];
+    ways.into_iter().flatten().find(|way| has_room(way))
+}
+
 /// In columns: the most for the name of a project, so that the issue has room beside it, and the
 /// least that are worth to be shown of a name that is cut.
 pub(crate) const PROJECT_NAME: usize = 16;
@@ -456,9 +465,13 @@ pub(crate) fn draw(
         let age = if with_age { 1 + columns(&age) } else { 0 };
         4 + columns(&number) + labels + age < inside.width
     };
-    let labels = labels(overview, |labels, with_age| {
+    let mut labels = labels(overview, |labels, with_age| {
         has_room(labels, with_age || side.is_some())
     });
+    let used = tokens(overview, |used| {
+        has_room(&[&labels[..], &[used.to_owned()]].concat(), true)
+    });
+    labels.extend(used);
     let mut top = inside.row(0);
     // The line of the border stays where nothing is put.
     let mark = format!(" {} ", ui.look.motion.symbol(mark));

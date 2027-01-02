@@ -14,7 +14,7 @@ use super::{STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::hold::Limits;
-use crate::records::store::fixture::{change, created};
+use crate::records::store::fixture::{change, created, group};
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::operations;
 use crate::repository::branch::BranchName;
@@ -90,6 +90,24 @@ async fn an_error_of_nook_leaves_in_doubt_what_an_agent_got_that_told_of_nothing
     };
     assert_eq!(change.to, TaskState::Error);
     assert!(change.agent_in_doubt);
+}
+
+#[tokio::test]
+async fn an_error_of_nook_does_not_hide_that_the_agent_ran() {
+    let app = App::new(DO_NOTHING);
+    let mut store = app.open_store();
+    let id = store.create_task(|_| created("nook/1")).unwrap().id;
+    let ready = change(TaskState::Preparing, TaskState::Running, "ready");
+    store.change_state(id, ready).unwrap();
+    store.record_process_group(id, group(7, None)).unwrap();
+    let done = change(TaskState::Running, TaskState::Verifying, "it is done");
+    store.keep_end(id, &done);
+
+    let reason = "the disk is full".to_owned();
+    let recorded = app.scheduler.record_error(&app.project, id, reason, false);
+
+    recorded.unwrap();
+    assert!(store.task(id).unwrap().tokens.sum().is_some());
 }
 
 /// The request reads the configuration and then waits for `running`, and `meanwhile` happens then.

@@ -1,6 +1,6 @@
 mod pulled;
 
-use std::cell::{Cell, LazyCell};
+use std::cell::LazyCell;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt as _;
@@ -210,14 +210,15 @@ impl Fixture {
     fn record_kept(&mut self) -> Result<bool, Error> {
         let (task, git_dir) = (self.task(), self.repo.path().join(".git"));
         let environment = [("PATH", system_path())].into_iter().collect();
-        record_kept_end(
+        let recorded = record_kept_end(
             &self.nook,
             &self.project,
             &git_dir,
             &mut self.store,
             &task,
             &environment,
-        )
+        );
+        recorded.map(|(was_kept, _)| was_kept)
     }
 }
 

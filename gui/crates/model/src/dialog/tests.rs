@@ -345,7 +345,7 @@ fn asked_and_sent(task: &Task, by: Do) -> (Question, String, Request) {
     let followed = Followed::new(&fake);
     let machine = &followed.machine;
     let question = machine.question(&key(), task, &details(), 0, by).unwrap();
-    fake.answer(Response::Task(TaskReport::from(task.clone())));
+    fake.answer(Response::Task(Box::new(TaskReport::from(task.clone()))));
     let said = machine.perform(&key(), &question, &Given::default());
     let request = fake.requests().pop().unwrap();
     (question, said.unwrap(), request)

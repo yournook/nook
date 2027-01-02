@@ -1,0 +1,68 @@
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ ┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 24 · 5m ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                      Next: a pull request ┃
+ ┃ ✓ Ready  Every check passed                                                ┃
+ ┃╭─ Task ───────────────────────────────────────────────────────────────────╮┃
+ ┃│ Asked                                                                    │┃
+ ┃│   Add the limit                                                   claude │┃
+ ┃│ Tokens  at least 2.1M                                                    │┃
+ ┃│   All runs                                                 at least 2.1M │┃
+ ┃│   Fix of a review  resumed, run 3                          at least 850k │┃
+ ┃│   Automatic retry  new, run 2                                    unknown │┃
+ ┃│ ▸ First run  new, run 1                                             1.3M │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 3 more ─╯┃
+ ┃╭─ Tokens: First run ──────────────────────────────────────────────────────╮┃
+ ┃│ Total                    1.3M                                            │┃
+ ┃│ Input                    12k                                             │┃
+ ┃│ Read from the cache      1.2M                                            │┃
+ ┃│ Written to the cache     60k                                             │┃
+ ┃│ Output                   28k                                             │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃                                                                            ┃
+ ┃  space More   q Close   p Pull request   i Talk   t Resume   o Task        ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   p Pull request   i Talk…   n New
+--- looks
+maaamncnbbbbnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmkkkkkkkmkkkkkmkkkmmkmkkmkmkkkkkkkm
+.hh.i..iiii.iiiiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.ffff.ff.f.ff.hprphpqphh.
+nh.h.hhhhh.l.h.hhhhh.l.f.fff.l.f.ff......................fffff.f.ffff.fffffff.hn
+.hojojjjjjooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooh.
+.hhh.iiii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+.hh.ddddd....................................................................hh.
+.hh...................................................................ffffff.hh.
+.hh.dddddd..dd.ddddd.dddd....................................................hh.
+.hh............................................................ff.fffff.ffff.hh.
+.hh....................ffffffff.fff.f..........................ff.fffff.ffff.hh.
+.hh....................ffff.fff.f....................................fffffff.hh.
+.hhpepqqqqqpqqqppggggpgggpgpppppppppppppppppppppppppppppppppppppppppppppggggphh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.f.f.ffff.hhh.
+.hll.ddddddd.ddddd.ddd.lllllllllllllllllllllllllllllllllllllllllllllllllllllllh.
+.hl..........................................................................lh.
+.hl..........................................................................lh.
+.hl..........................................................................lh.
+.hl..........................................................................lh.
+.hl..........................................................................lh.
+.hllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.fff.ff.f.llh.
+.h............................................................................h.
+.hoprrrrrppppppoprpppppppoprppppppppppppppoprppppppoprppppppppoprppppppoooooooh.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+mncccccnbbbbnmncccccnbbbbnmncnbbbbnbbbbbbbnmncnbbbbbnmncnbbbnmmmmmmmmmmmmmmmmmmm
+
+a #5b5e73 on #1c1c2b bold
+b #5b5e73 on #252536
+c #6b635b on #252536 bold
+d blue bold
+e blue on surface
+f dim
+g dim on surface
+h green
+i green bold
+j green on panel bold
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on panel
+p on surface
+q on surface bold
+r yellow on surface bold

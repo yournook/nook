@@ -5,11 +5,14 @@ mod hook;
 mod message;
 mod resume;
 mod sandbox;
+mod tokens;
 mod usage;
 
+use std::io;
+
 use crate::{
-    Adapter, Arg, Hook, LeadContext, LeadStart, Login, ReachedLimit, Resume, Sandbox, Start,
-    StartContext, UsageQuery,
+    Adapter, Arg, Hook, LeadContext, LeadStart, Login, ReachedLimit, Resume, RunRecords, Sandbox,
+    Start, StartContext, Tokens, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("codex/template.toml");
@@ -124,6 +127,10 @@ impl Adapter for Codex {
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
         usage::reached_limit(transcript)
+    }
+
+    fn tokens(&self, run: &RunRecords<'_>) -> io::Result<Tokens> {
+        tokens::tokens(run)
     }
 
     fn last_message(&self, printed: &[u8]) -> Option<String> {

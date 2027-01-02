@@ -156,6 +156,13 @@ impl StateChanged {
         (self.from.is_finished() && !self.to.is_finished()) || self.asks_to_solve()
     }
 
+    /// For one that leaves Running: only an agent that ran succeeds, fails by itself, or stops at a
+    /// limit.
+    #[must_use]
+    pub fn says_agent_ran(&self) -> bool {
+        self.to == TaskState::Verifying || self.failure.is_some() || self.usage_limit.is_some()
+    }
+
     /// Solving a conflict before the gates is a run of its own, but it goes on with the one before:
     /// nobody began it, so whatever counts the runs of a person or those of Nook leaves it out.
     #[must_use]

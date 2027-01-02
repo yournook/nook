@@ -163,6 +163,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            tokens: Box::default(),
             not_merged: None,
             project_is_stopped: false,
         }
@@ -242,6 +243,8 @@ impl Task {
             // Whose they are has to be found out anew.
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(recorded.seq, found),
+            Event::AgentStarted(_) => self.tokens.start(),
+            Event::TokensUsed(used) => self.tokens.add(used.tokens),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
             Event::TaskCreated(_)
             | Event::ProcessGroupStarted(_)
@@ -251,7 +254,6 @@ impl Task {
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
-            | Event::AgentStarted(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)
@@ -384,6 +386,7 @@ impl Task {
         self.start_failed = None;
         self.by_hand = None;
         self.retries.change_state(change);
+        self.tokens.change_state(change);
         self.limit_wait.change_state(change, at);
         // Only the end of an agent says something about the limit, unless nothing happened.
         let did_nothing = change.back_from.is_some() || change.conversation_gone;

@@ -416,7 +416,9 @@ impl Fake {
                 return None;
             }
             Request::Run(_) => self.about_task("run", |state| {
-                Response::Task(task_of(TaskId::new(7).unwrap(), state, state.phase).1.task)
+                Response::Task(Box::new(
+                    task_of(TaskId::new(7).unwrap(), state, state.phase).1.task,
+                ))
             }),
             Request::PlanMerge { .. } => {
                 let samples = features().into_iter().flat_map(|(_, it)| it.responses);

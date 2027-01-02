@@ -7,7 +7,10 @@ mod hook;
 mod lead;
 mod resume;
 mod sandbox;
+mod tokens;
 mod transcript;
+
+use std::io;
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -16,7 +19,7 @@ use crate::text::short_line;
 use crate::usage::{NEAR, whole_percent};
 use crate::{
     Adapter, Hook, LeadContext, LeadStart, Limit, LimitKind, Login, ReachedLimit, Report, Resume,
-    Sandbox, Start, StartContext, UsageQuery,
+    RunRecords, Sandbox, Start, StartContext, Tokens, UsageQuery,
 };
 
 const TEMPLATE: &str = include_str!("claude_code/template.toml");
@@ -146,6 +149,10 @@ impl Adapter for ClaudeCode {
 
     fn reached_limit(&self, transcript: &[u8]) -> Option<ReachedLimit> {
         transcript::reached_limit(transcript)
+    }
+
+    fn tokens(&self, run: &RunRecords<'_>) -> io::Result<Tokens> {
+        tokens::tokens(run)
     }
 }
 

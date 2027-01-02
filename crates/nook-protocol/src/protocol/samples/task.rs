@@ -7,7 +7,10 @@ use crate::scheduler::{NewTask, Work};
 use crate::task::{TaskId, event};
 
 pub fn all() -> Samples {
-    let mut responses = vec![Response::Task(sample_task()), Response::InterruptRequested];
+    let mut responses = vec![
+        Response::Task(Box::new(sample_task())),
+        Response::InterruptRequested,
+    ];
     responses.extend(event::samples::all());
     Samples {
         requests: vec![

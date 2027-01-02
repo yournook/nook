@@ -72,6 +72,7 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 
 **Understand nook**
 
+- [How nook decides](docs/how-nook-decides.md): who says that a task passed, and when nook asks you
 - [The security model](docs/security-model.md)
 - [The rules of a task](docs/task-model.md)
 - [When and why a task stopped](docs/task-history.md)

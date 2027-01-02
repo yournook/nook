@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use nook_protocol::base::StartedBase;
 use nook_protocol::event::BuiltOn;
 
 use crate::Error;
@@ -27,6 +28,7 @@ pub(crate) fn create(
     store: &mut EventStore,
     making: &Making<'_>,
     built_on: BuiltOn,
+    base: Option<StartedBase>,
 ) -> Result<(), Error> {
     let Making {
         lock, repo, task, ..
@@ -37,7 +39,7 @@ pub(crate) fn create(
     worktree::ensure_none(repo, task)?;
     store.record_start_found(task.id, built_on.clone())?;
     making.make(store, locks, &built_on.start, true)?;
-    store.record_worktree_at(task.id, built_on)
+    store.record_worktree_at(task.id, built_on, base)
 }
 
 /// Git makes the branch first, and leaves it if there is no room for the worktree. Then no later
@@ -86,7 +88,7 @@ pub(crate) fn complete(
     if !ensure_finished(repo, task, &history, keeper)? {
         return Ok(history);
     }
-    store.record_worktree_at(task.id, history.starts[made_at].clone())?;
+    store.record_worktree_at(task.id, history.starts[made_at].clone(), None)?;
     store.history(task.id)
 }
 

@@ -86,6 +86,7 @@ impl Patience {
             | Request::RemoveGroup { .. }
             | Request::StopProject { now: false, .. }
             | Request::StartProject { .. }
+            | Request::UpdateBase { .. }
             | Request::StartLead { .. }
             | Request::ClearLead { .. } => Some(LONG),
             Request::Hello { .. }

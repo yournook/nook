@@ -485,6 +485,7 @@ pub(crate) fn results(overview: &Task) -> Results {
         worktree_now: None,
         kept_output: Vec::new(),
         logs: vec![log("setup", "setup", true), log("agent", "agent", true)],
+        settings_from: None,
     };
     Results {
         details: Box::new(details),

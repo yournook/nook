@@ -11,7 +11,7 @@ use super::{
     NextReason, NextWaiting, OpenOnGitHub, OpenTask, PageDown, PageUp, PreviousFound,
     PreviousProject, PreviousReason, PreviousWaiting, ReadIssue, Right, ShowClosed, ShowHelp,
     ShowIssues, ShowLead, ShowMenu, ShowSettings, ShowUsage, StopProject, SwitchPlaces,
-    SwitchSidebar, TalkToGroup, TalkToProject, Up,
+    SwitchSidebar, TalkToGroup, TalkToProject, Up, UpdateBase,
 };
 
 /// Where the keys of the window count. Letters are never for what is being written.
@@ -75,6 +75,7 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (Key::Closed, Board) => Box::new(ShowClosed),
         (Key::Usage, Board | Projects) => Box::new(ShowUsage),
         (Key::UpdateNook, Board | Projects) => Box::new(LookForVersion),
+        (Key::UpdateBase, Board | Projects) => Box::new(UpdateBase),
         (Key::Settings, Board | Projects) => Box::new(ShowSettings),
         // The window reads them anew, and says which of them wait.
         (Key::WaitingIssues | Key::ReadIssues, Board) => Box::new(ShowIssues),

@@ -190,6 +190,8 @@ pub(crate) type Alone = OwnedMutexGuard<()>;
 pub(crate) struct Seat {
     alone: Arc<tokio::sync::Mutex<()>>,
     program: Mutex<Option<Arc<Program>>>,
+    /// The projects whose clones it has, from before its program starts until that is over.
+    works_in: Mutex<Vec<ProjectName>>,
 }
 
 impl Seat {
@@ -203,6 +205,14 @@ impl Seat {
 
     pub(crate) fn set_program(&self, program: Option<Arc<Program>>) {
         *lock(&self.program) = program;
+    }
+
+    pub(crate) fn set_works_in(&self, projects: Vec<ProjectName>) {
+        *lock(&self.works_in) = projects;
+    }
+
+    pub(crate) fn take_works_in(&self) -> Vec<ProjectName> {
+        std::mem::take(&mut lock(&self.works_in))
     }
 
     pub(crate) fn works(&self) -> bool {
@@ -246,6 +256,14 @@ impl Leads {
         while state.runners.try_join_next().is_some() {}
         state.runners.spawn(runner);
         Ok(())
+    }
+
+    /// Whether one has the clone of the `project`. It keeps that also if the project leaves its
+    /// group.
+    pub(crate) fn work_in(&self, project: &ProjectName) -> bool {
+        let state = lock(&self.0);
+        let mut seats = state.seats.values();
+        seats.any(|seat| lock(&seat.works_in).contains(project))
     }
 
     pub(crate) fn working(&self) -> u32 {

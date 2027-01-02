@@ -8,8 +8,10 @@ use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::records::config::load_project;
+use crate::records::github_base;
 use crate::records::task::history::History;
 use crate::records::task::{Seen, Task, TaskState};
+use crate::repository::branch::find_branch;
 use crate::repository::project::ProjectName;
 use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
@@ -60,9 +62,13 @@ impl Scheduler {
         let (commit, changes) = recheck::verified(id, &history)?;
         // The merge makes commits, and Nook tries it again and again.
         self.ensure_room(&registered, &loaded.config, &store, id)?;
+        let (repo, base) = (&registered.git_dir, loaded.base_branch());
+        let here = find_branch(repo, base)?;
+        let on_github = github_base::newest(&self.0.nook, project, repo, &loaded, here.as_deref())?;
         let starts = Starts {
-            repo: &registered.git_dir,
-            base: loaded.base_branch(),
+            repo,
+            base,
+            on_github: on_github.as_deref(),
             environment: &self.0.environment,
         };
         let built_on = match starts.find_newer(&store, &task, &changes.base_commit)? {

@@ -22,5 +22,6 @@ pub(crate) mod task_run;
 pub mod terminal;
 pub(crate) mod test_files;
 pub(crate) mod tokens;
+pub(crate) mod update_base;
 pub mod usage;
 pub mod worktree;

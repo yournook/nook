@@ -12,6 +12,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -46,6 +47,7 @@ use crate::system::task_dir;
 
 pub use nook_protocol::scheduler::*;
 
+pub(crate) use base::look::Look;
 pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, Unclosed, Unmerged};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -55,6 +57,7 @@ pub(crate) use update::ensure_updatable;
 
 mod account;
 mod agreement;
+mod base;
 mod by_hand;
 mod check_again;
 mod clean;
@@ -65,6 +68,7 @@ mod decision;
 mod end;
 mod fix;
 mod follow;
+mod gates;
 mod groups;
 mod hold_merge;
 mod interrupt;
@@ -139,6 +143,12 @@ struct Inner {
     /// GitHub do not make two tasks of one issue.
     issues: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
     questions: Mutex<follow::Questions>,
+    /// What GitHub is asked about the base branch of each project at the moment.
+    asking: Mutex<HashMap<ProjectName, base::Question>>,
+    /// The turn of each project to move its base branch.
+    updating: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
+    base_changed: watch::Sender<()>,
+    base_looks: Mutex<base::look::Looks>,
     unclosed: watch::Sender<Unclosed>,
     unmerged: watch::Sender<Unmerged>,
     /// Why nobody can tell whether a project has tasks, see `unclear.rs`.
@@ -207,10 +217,10 @@ impl Running {
             self.took_turn(project);
         }
         let (interruption, session) = self.control(scheduler, project, &task);
-        let run =
-            scheduler
-                .clone()
-                .run(project.clone(), task, loaded.clone(), interruption, session);
+        let git_dir = loaded.0.git_dir.clone();
+        let run = scheduler
+            .clone()
+            .run(project.clone(), task, git_dir, interruption, session);
         // A run that is over is kept until it is taken out.
         while self.tasks.try_join_next().is_some() {}
         self.tasks.spawn(run);
@@ -263,6 +273,10 @@ impl Scheduler {
             restart: Notify::new(),
             issues: Mutex::default(),
             questions: Mutex::default(),
+            asking: Mutex::default(),
+            updating: Mutex::default(),
+            base_changed: watch::Sender::default(),
+            base_looks: Mutex::default(),
             unclosed: watch::Sender::default(),
             unmerged: watch::Sender::default(),
             unclear: Mutex::default(),
@@ -458,14 +472,13 @@ impl Scheduler {
         self,
         project: ProjectName,
         task: Task,
-        loaded: (Project, LoadedConfig),
+        git_dir: PathBuf,
         interruption: Interruption,
         session: (Host, changes::Shared),
     ) {
         tracing::info!(project = project.as_str(), task = %task.id, "started the task");
-        let git_dir = loaded.0.git_dir.clone();
         // The future of a whole run is large.
-        let runs = Box::pin(self.run_to_end(&project, &task, loaded, &interruption, session));
+        let runs = Box::pin(self.run_to_end(&project, &task, &git_dir, &interruption, session));
         if let Err(error) = runs.await {
             tracing::error!(
                 project = project.as_str(),
@@ -489,6 +502,7 @@ impl Scheduler {
                 running.controls.remove(&key);
             }
         }
+        self.look_at_gates_after(&project).await;
         if is_closed {
             self.0.closed.notify_one();
         }
@@ -517,7 +531,7 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         task: &Task,
-        config: (Project, LoadedConfig),
+        git_dir: &Path,
         interruption: &Interruption,
         (host, changes): (Host, changes::Shared),
     ) -> Result<(), Error> {
@@ -525,11 +539,8 @@ impl Scheduler {
         // clients only after the error is recorded.
         let mut host = Some(host);
         let session = (&mut host, &changes);
-        let git_dir = config.0.git_dir.clone();
-        let Err(error) = self
-            .run_steps(project, task, config, interruption, session)
-            .await
-        else {
+        let git_dir = git_dir.to_owned();
+        let Err(error) = self.run_steps(project, task, interruption, session).await else {
             return Ok(());
         };
         let id = task.id;
@@ -581,11 +592,13 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         task: &Task,
-        (registered, loaded): (Project, LoadedConfig),
         interruption: &Interruption,
         (host, changes): (&mut Option<Host>, &changes::Shared),
     ) -> Result<(), Error> {
+        // First, because without it nothing else can be found out either.
         let mut store = self.open_store(project)?;
+        let settings = self.settings_of_run(project, task, interruption);
+        let ((registered, loaded), asked) = settings.await?;
         let Inner {
             nook,
             stores,
@@ -611,6 +624,7 @@ impl Scheduler {
                 .with_temporary(temporary),
             daemon_environment: environment,
             loaded,
+            asked,
         };
         run.run(&mut store, task, host, changes).await
     }
@@ -724,6 +738,17 @@ impl Scheduler {
             tasks.spawn(async move { while leads.join_next().await.is_some() {} });
         }
         tasks
+    }
+
+    fn asking(&self) -> MutexGuard<'_, HashMap<ProjectName, base::Question>> {
+        self.0.asking.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn updating(&self) -> MutexGuard<'_, HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>> {
+        self.0
+            .updating
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn running(&self) -> Quick<MutexGuard<'_, Option<Running>>> {

@@ -13,12 +13,12 @@ use nook_protocol::event::{Event, HoldBy, MergeFailed, MergeHeld, MergeStarted};
 use nook_protocol::text::one_line;
 use tokio::time::Instant;
 
-use super::detail_of;
+use super::{Fetches, detail_of};
 use crate::Error;
 use crate::records::config::{LoadedConfig, load_at, load_project};
 use crate::records::pull_request::{
-    self, BaseChecks, BaseNow, ByNook, DefaultBranch, MergeMethod, MergeTarget, Mergeability,
-    Message, NotMerged, PullRequestStatus, Rules, SettingsThere, Wait, merge_target,
+    BaseChecks, BaseNow, ByNook, DefaultBranch, MergeMethod, MergeTarget, Mergeability, Message,
+    NotMerged, PullRequestStatus, Rules, SettingsThere, Wait, merge_target,
 };
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
@@ -334,17 +334,19 @@ pub(super) fn look(
     environment: &Environment,
     task: &Task,
     status: &mut PullRequestStatus,
+    fetches: &mut Fetches,
 ) -> Result<(), Error> {
+    let mut get = |commit: &str| fetches.get(repo, environment, commit);
     if status.base_now.is_none()
         && let Some(base) = &status.base_commit
     {
-        status.base_now = Some(base_now(repo, environment, base, &status.commit)?);
+        status.base_now = Some(base_now(repo, &mut get, base, &status.commit)?);
     }
     if let (Some(more), Some(used)) = (&mut status.if_nook_merges, task.settings_to_merge_with())
         && let Some(DefaultBranch { commit, .. }) = &more.default_branch
         && { more.settings.as_ref() }.is_none_or(|known| known.commit != used)
     {
-        pull_request::fetch(repo, environment, commit)?;
+        get(commit)?;
         more.settings = Some(SettingsThere {
             commit: used.to_owned(),
             are_there: is_ancestor(repo, used, commit)?,
@@ -355,13 +357,13 @@ pub(super) fn look(
 
 fn base_now(
     repo: &Path,
-    environment: &Environment,
+    mut get: impl FnMut(&str) -> Result<(), Error>,
     base: &str,
     commit: &str,
 ) -> Result<BaseNow, Error> {
     const LIST: [&str; 4] = ["ls-tree", "-z", "--name-only", "--full-tree"];
-    pull_request::fetch(repo, environment, base)?;
-    pull_request::fetch(repo, environment, commit)?;
+    get(base)?;
+    get(commit)?;
     let root = git(repo, LIST).args([base]).entries()?;
     let workflows = git(repo, LIST)
         .args([base, ".github/workflows/"])

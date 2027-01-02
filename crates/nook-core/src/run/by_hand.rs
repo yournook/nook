@@ -18,7 +18,7 @@ use nook_protocol::text::one_line;
 use crate::Error;
 use crate::records::task::history::{AgentLeft, History};
 use crate::repository::bases::there;
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::find_branch;
 use crate::repository::git::git;
 use crate::repository::prepared::made::{LeftOut, is_left_out};
 use crate::repository::task_git::TaskGit;
@@ -47,10 +47,7 @@ pub(crate) fn find(
     branch: &str,
     history: &History,
 ) -> Result<CommitsFound, Error> {
-    let commit = match resolve_branch(repo, branch) {
-        Err(Error::BranchNotFound { .. }) => None,
-        resolved => Some(resolved?),
-    };
+    let commit = find_branch(repo, branch)?;
     let recorded = history.recorded_commit();
     let has: Vec<_> = recorded.into_iter().chain(commit.as_deref()).collect();
     let kept = kept(repo, history, &has)?;

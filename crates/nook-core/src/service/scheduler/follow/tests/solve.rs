@@ -53,7 +53,10 @@ impl Fixture {
         let fixture = Self::with_gate(gate);
         fs::remove_file(fixture.home.nook_dir().join("nook.toml")).unwrap();
         let home = fixture.home.path();
-        let script = format!("#!/bin/sh\nset -eu\nhome='{}'\n{CODEX}", home.display());
+        let script = format!(
+            "#!/bin/sh\nset -eu\nhome='{}'\n{WORKS}{CODEX}",
+            home.display()
+        );
         write_executable(&agent(&fixture.home), &script);
         fixture.solves(solves);
         let toml = fixture.repo.git(&["show", "main:nook.toml"]);
@@ -82,6 +85,20 @@ impl Fixture {
         self.commit_on_github(|main| {
             main.write("code", "theirs\n");
         })
+    }
+
+    /// A commit on GitHub, on top of the one of the last call, that is only in a branch
+    /// `theirs-<number>` there.
+    fn comes_with(&self, number: u64) -> String {
+        let remote = self.github.repository();
+        let remote = remote.to_str().unwrap();
+        let clone = TestRepo::init(self.at("clone"));
+        clone.git(&["pull", "-q", remote, "main"]);
+        clone.write("code", format!("theirs {number}\n"));
+        let commit = clone.commit("what others did");
+        let to = format!("HEAD:theirs-{number}");
+        clone.git(&["push", "-q", remote, &to]);
+        commit
     }
 
     /// A script that says that it runs with the file `name`, waits for the file `go-<name>`, and then
@@ -813,22 +830,27 @@ fn exclusive(fixture: &Fixture, slots: usize) {
     fixture.repo.git(&push);
 }
 
+/// Others change the same file again while each of the agents works.
 #[tokio::test]
 async fn three_tasks_that_all_conflict_end_one_after_the_other_in_one_slot() {
     let fixture = Fixture::solving("", "true", "");
     exclusive(&fixture, 1);
     fixture.solves(&fixture.holds("solving", SOLVES));
-    let main = fixture.conflicts();
-    for script in ["echo 1 > code", "echo 2 > code", "echo 3 > code"] {
-        fixture.request_after(&[], script).await;
+    let theirs = [1, 2, 3].map(|number| fixture.comes_with(number));
+    for number in 1..=3 {
+        let script = format!(
+            "echo {number} > code; git --git-dir=\"$home/github/app.git\" \
+             update-ref refs/heads/main refs/heads/theirs-{number}"
+        );
+        fixture.request_after(&[], &script).await;
     }
     fixture.until_held("solving").await;
     let states = || [2, 3].map(|number| fixture.store().task(id(number)).unwrap().state);
     assert_eq!(states(), [TaskState::Queued; 2]);
     fixture.go("solving");
 
-    for number in [1, 2, 3] {
-        fixture.is_solved(&fixture.end(number).await, &main);
+    for (number, main) in (1..).zip(&theirs) {
+        fixture.is_solved(&fixture.end(number).await, main);
         assert_eq!(fixture.times_asked(number), 1, "{number}");
         let code = fixture.file_at(&format!("nook/{number}"), "code");
         assert_eq!(code, format!("both {number}"));

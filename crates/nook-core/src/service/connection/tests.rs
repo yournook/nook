@@ -269,12 +269,13 @@ impl Client {
     }
 }
 
-fn all_of(project: &str) -> [String; 7] {
+fn all_of(project: &str) -> [String; 8] {
     [
         "snapshot",
         "slots",
         "project_stop",
         "issue_sync",
+        "project_base",
         "no_room",
         "tasks_not_closed",
         "tasks_not_merged",

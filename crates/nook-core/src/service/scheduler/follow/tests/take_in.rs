@@ -41,7 +41,8 @@ impl Fixture {
         self.repo.git(&fetch);
     }
 
-    /// Git does this each time that it asks GitHub, before it gets an answer.
+    /// Git does this each time that it asks GitHub, before it gets an answer. That is also before
+    /// the task starts, when there is no file `works` in the home yet.
     fn when_asked(&self, script: &str) {
         let answer = format!(
             "exec \"${{2%% *}}\" '{}'",
@@ -56,9 +57,10 @@ impl Fixture {
     async fn wait_when_asked(&self) -> Pid {
         let [part, asked, go] = ["part", "asked", "go"].map(|name| self.in_home_file(name));
         let wait = wait_until_exists(&format!("'{}'", go.display()));
-        let (part, asked) = (part.display(), asked.display());
+        let works = self.in_home_file("works");
+        let (part, asked, works) = (part.display(), asked.display(), works.display());
         self.when_asked(&format!(
-            "echo $$ > '{part}'; mv '{part}' '{asked}'; {wait}"
+            "if [ -e '{works}' ]; then echo $$ > '{part}'; mv '{part}' '{asked}'; {wait}; fi"
         ));
         self.request_after(&[], MINE).await;
         let pid = self.until_there("asked").await.trim().parse().unwrap();
@@ -70,7 +72,7 @@ impl Fixture {
         let [place, first] = ["place", "first"].map(|name| self.in_home_file(name));
         let (place, first) = (place.display(), first.display());
         self.when_asked(&format!(
-            "if mkdir '{first}' 2>&-; then (cd \"$(cat '{place}')\" && {does}) >&2; fi"
+            "if [ -e '{place}' ] && mkdir '{first}' 2>&-; then (cd \"$(cat '{place}')\" && {does}) >&2; fi"
         ));
         self.run(&format!("{MINE}; pwd > '{place}'")).await
     }
@@ -1028,8 +1030,11 @@ async fn who_waits_for_github_holds_nobody_up() {
     let main = fixture.new_on_github("new");
     let [first, go] = ["first", "go"].map(|name| fixture.in_home_file(name));
     let wait = wait_until_exists(&format!("'{}'", go.display()));
-    let first = first.display();
-    fixture.when_asked(&format!("if mkdir '{first}' 2>&-; then {wait}; fi"));
+    let (first, works) = (first.display(), fixture.in_home_file("works"));
+    let works = works.display();
+    fixture.when_asked(&format!(
+        "if [ -e '{works}' ] && mkdir '{first}' 2>&-; then {wait}; fi"
+    ));
     fixture.request_after(&[], MINE).await;
     let is_there = fixture.in_home_file("first");
     let is_there = move || is_there.exists().then_some(()).ok_or("nobody asks");

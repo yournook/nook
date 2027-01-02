@@ -6,19 +6,21 @@
 //! ref that is an alias, and with a Git before 2.42, which cannot say where the configuration of
 //! the user is.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock};
 
-use super::resolve_branch;
+use super::{find_branch, resolve_branch};
 use crate::Error;
 use crate::repository::git::git;
+use crate::repository::recent::Recent;
 use crate::system::files::{file_error, read_if_exists};
 
 const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
+const PACKED_REFS: &str = "packed-refs";
 
 /// The first that exists as a local branch: what `origin/HEAD` points to, `init.defaultBranch`,
 /// `main`, `master`. Nothing is fetched.
@@ -27,30 +29,52 @@ pub fn default_branch(repo: &Path) -> Result<String, Error> {
 }
 
 pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
-    static LAST: Mutex<BTreeMap<PathBuf, Arc<Kept>>> = Mutex::new(BTreeMap::new());
-    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    // Not compared under the lock, so that a slow disk holds up only its own project.
-    let kept = last().get(repo).cloned();
-    if let Some(kept) = kept
+    static LAST: Recent<(), Arc<Kept>> = Recent::new();
+    let found = if let Some(kept) = LAST.get(repo, &())
         && kept.files.are_unchanged()
     {
-        return Ok(kept.found.clone());
-    }
-    let (found, files) = find(repo)?;
-    if let Some(files) = files {
-        let found = found.clone();
-        last().insert(repo.to_owned(), Arc::new(Kept { found, files }));
-    }
-    Ok(found)
+        kept.found.clone()
+    } else {
+        let (found, files) = find(repo)?;
+        if let Some(files) = files {
+            let found = found.clone();
+            LAST.keep(repo, (), Arc::new(Kept { found, files }));
+        }
+        found
+    };
+    found.ok_or(Error::DefaultBranchNotFound)
 }
 
+/// As [`find_branch`], kept in the same way.
+pub(crate) fn commit_at(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+    static LAST: Recent<String, Arc<(Option<String>, Files)>> = Recent::new();
+    let key = branch.to_owned();
+    if let Some(kept) = LAST.get(repo, &key)
+        && kept.1.are_unchanged()
+    {
+        return Ok(kept.0.clone());
+    }
+    let commit = find_branch(repo, branch)?;
+    let name = format!("refs/heads/{branch}");
+    let files = Files::read([&*name, PACKED_REFS].map(|name| repo.join(name)));
+    if let Ok(files) = files
+        && files.commit_of(repo, &name) == commit
+    {
+        LAST.keep(repo, key, Arc::new((commit.clone(), files)));
+    }
+    Ok(commit)
+}
+
+/// `None` if there is none.
+type Found = Option<(String, String)>;
+
 struct Kept {
-    found: (String, String),
+    found: Found,
     files: Files,
 }
 
 /// The files are `None` if they do not explain the answer.
-fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
+fn find(repo: &Path) -> Result<(Found, Option<Files>), Error> {
     let target = git(repo, ["symbolic-ref", "--quiet", ORIGIN_HEAD]).line()?;
     let origin_head = target
         .as_deref()
@@ -63,14 +87,14 @@ fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
     };
     let of_origin = origin_head.and_then(|name| look_for(name.to_owned()));
     let (found, configuration) = if let Some(found) = of_origin {
-        (found, Some(Files::default()))
+        (Some(found), Some(Files::default()))
     } else {
         let (configured, files) = configured(repo)?;
         let fallbacks = ["main", "master"].map(str::to_owned);
         let found = configured.into_iter().chain(fallbacks).find_map(look_for);
-        (found.ok_or(Error::DefaultBranchNotFound)?, files)
+        (found, files)
     };
-    let refs = refs_that_explain(repo, target.as_deref(), &tried, &found.1);
+    let refs = refs_that_explain(repo, target.as_deref(), &tried, found.as_ref());
     let files = configuration.zip(refs).map(|(mut files, refs)| {
         files.0.extend(refs.0);
         files
@@ -84,31 +108,26 @@ fn refs_that_explain(
     repo: &Path,
     target: Option<&str>,
     tried: &[String],
-    commit: &str,
+    found: Option<&(String, String)>,
 ) -> Option<Files> {
     let names = [ORIGIN_HEAD].into_iter().chain(target);
     let names = names.chain(tried.iter().map(String::as_str));
     // `packed-refs` is last: git writes a ref there before it deletes its file.
-    let names = names.chain(["packed-refs"]);
+    let names = names.chain([PACKED_REFS]);
     let files = Files::read(names.map(|name| repo.join(name))).ok()?;
 
-    let text = |name: &str| files.text(&repo.join(name));
-    let origin_head = text(ORIGIN_HEAD);
+    let origin_head = files.text(&repo.join(ORIGIN_HEAD));
     let points_to = origin_head.as_deref().and_then(|text| {
         let target = text.strip_prefix("ref:")?;
         Some(target.trim())
     });
-    let packed = text("packed-refs").unwrap_or_default();
-    let commit_of = |name: &String| {
-        text(name).or_else(|| {
-            let mut refs = packed.lines().filter_map(|line| line.split_once(' '));
-            refs.find_map(|(commit, of)| (of == name).then(|| commit.to_owned()))
-        })
+    let commit_of = |name: &String| files.commit_of(repo, name);
+    let commits = tried.iter().map(commit_of);
+    let is_there = |(at, commit): (usize, Option<String>)| {
+        let is_last = at + 1 == tried.len();
+        commit.as_ref() == found.filter(|_| is_last).map(|(_, commit)| commit)
     };
-    let (last, earlier) = tried.split_last()?;
-    let is_explained = points_to == target
-        && commit_of(last).as_deref() == Some(commit)
-        && earlier.iter().all(|name| commit_of(name).is_none());
+    let is_explained = points_to == target && commits.enumerate().all(is_there);
     is_explained.then_some(files)
 }
 
@@ -228,6 +247,15 @@ impl Files {
         self.0
             .iter()
             .all(|(path, content)| Content::read(path).is_ok_and(|now| now == *content))
+    }
+
+    /// What the file of the ref `name` says, or else `packed-refs`.
+    fn commit_of(&self, repo: &Path, name: &str) -> Option<String> {
+        self.text(&repo.join(name)).or_else(|| {
+            let packed = self.text(&repo.join(PACKED_REFS))?;
+            let mut refs = packed.lines().filter_map(|line| line.split_once(' '));
+            refs.find_map(|(commit, of)| (of == name).then(|| commit.to_owned()))
+        })
     }
 
     fn text(&self, path: &Path) -> Option<String> {

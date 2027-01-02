@@ -731,6 +731,8 @@ fn with_much_beside_it(size: (u16, u16)) -> App {
     results.details.start = Some(StartedAt {
         commit: "1f3c5a7d9b".to_owned(),
         contains: Vec::new(),
+        base: None,
+        first: None,
     });
     let mut app = app(Scheme::Dark, vec![overview]);
     render(&mut app, size.0, size.1);

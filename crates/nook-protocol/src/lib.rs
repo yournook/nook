@@ -10,6 +10,7 @@
 pub mod account;
 pub mod activity;
 pub mod agent;
+pub mod base;
 pub mod board;
 pub mod branch;
 pub mod by_hand;

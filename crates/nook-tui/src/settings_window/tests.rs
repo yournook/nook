@@ -450,9 +450,9 @@ fn a_change_is_written_and_counts_at_once() {
     // The keys of a screen behind it change too.
     press_keys(&mut app, "\t\t");
     go_to(&mut app, "A new task");
-    press_keys(&mut app, "\nB");
+    press_keys(&mut app, "\nZ");
     write(&mut app);
-    press_keys(&mut app, "qB");
+    press_keys(&mut app, "qZ");
     assert!(app.form.is_some());
 
     app.form = None;

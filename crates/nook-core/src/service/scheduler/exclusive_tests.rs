@@ -9,6 +9,7 @@ use nook_test_support::{
 use tokio::time::{advance, pause, resume, timeout};
 
 use super::Scheduler;
+use super::restarted_checks_tests::agree_to_settings;
 use crate::records::status::{self, UnfinishedState};
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId, TaskState};
@@ -341,6 +342,7 @@ async fn the_names_of_the_gates_stay_those_of_the_run_when_nook_toml_changes() {
     );
 
     fixture.start(second).await;
+    agree_to_settings(&fixture.scheduler, &named(second).0).await;
     assert_eq!(fixture.end(second).await, TaskState::NeedsReview);
     assert_eq!(fixture.checks(second), ["other starts", "other passed"]);
 

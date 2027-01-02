@@ -11,7 +11,7 @@ use crate::shell::{say, warn};
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Told {
     what: String,
-    /// What is wrong, if something is.
+    is_wrong: bool,
     why: Option<String>,
 }
 
@@ -20,15 +20,25 @@ impl Told {
     pub fn done(what: impl Into<String>) -> Self {
         Self {
             what: what.into(),
+            is_wrong: false,
             why: None,
+        }
+    }
+
+    /// The sentence also says why.
+    #[must_use]
+    pub fn refused(what: impl Into<String>) -> Self {
+        Self {
+            is_wrong: true,
+            ..Self::done(what)
         }
     }
 
     #[must_use]
     pub fn wrong(what: impl Into<String>, why: impl Into<String>) -> Self {
         Self {
-            what: what.into(),
             why: Some(why.into()),
+            ..Self::refused(what)
         }
     }
 
@@ -39,8 +49,13 @@ impl Told {
 
     /// In the window if it can be seen, or else as a notification of the system.
     pub fn tell(self, window: Option<&mut Window>, cx: &mut App) {
-        let Self { what, why } = self;
+        let Self {
+            what,
+            is_wrong,
+            why,
+        } = self;
         match (window.filter(|window| window.is_visible()), why) {
+            (Some(window), None) if is_wrong => warn(what, window, cx),
             (Some(window), None) => say(what, window, cx),
             (Some(window), Some(why)) => warn(say!("{what} {why}", what, why), window, cx),
             (None, why) => cx.show_system_notification(SystemNotification {

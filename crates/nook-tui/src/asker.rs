@@ -84,6 +84,7 @@ pub(crate) enum Then {
     },
     Lead(AboutLead),
     Sync(AboutSync),
+    BaseUpdated(ProjectKey),
     /// Nothing but what went wrong, which is said at the bottom.
     Tried,
 }

@@ -12,7 +12,6 @@
 //! only read refs, commits, and the index, for which Git runs none, and they fetch nothing.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::ErrorKind;
@@ -26,15 +25,13 @@ use super::remove_listed;
 use super::rest::Keeper;
 use crate::Error;
 use crate::repository::git::{Git, PROTOCOLS, git};
+use crate::repository::objects::{ALTERNATES, object_dirs};
 use crate::repository::task_git::{TaskGit, dir_of};
 use crate::system::error::describe;
 use crate::system::files::{canonical, file_error, read_if_exists};
 use crate::system::paths::{NookDir, is_there};
 
 const MODULES: &str = "modules";
-
-/// The file that names other directories with objects.
-const ALTERNATES: &str = "info/alternates";
 
 /// The status with which Git ends if it only says how a command is used.
 const WRONG_USAGE: i32 = 129;
@@ -465,31 +462,7 @@ fn are_whole_without(repository: &Path, mut needed: Vec<PathBuf>, going: &[PathB
 fn objects_of(repository: &Path) -> Result<Vec<PathBuf>, Error> {
     let own = ["--path-format=absolute", "--git-path", "objects"];
     let own = git_of(repository, &["rev-parse"]).args(own).path()?;
-    let own = own
-        .canonicalize()
-        .map_err(|error| file_error(&own, &error))?;
-    let mut found = vec![own];
-    let mut searched = 0;
-    // Such a directory can name more of them.
-    while let Some(objects) = found.get(searched).cloned() {
-        searched += 1;
-        let file = objects.join(ALTERNATES);
-        let content = read_if_exists(&file)?.unwrap_or_default();
-        for line in content.split(|&byte| byte == b'\n') {
-            if line.is_empty() || line.starts_with(b"#") {
-                continue;
-            }
-            if line.starts_with(b"\"") {
-                let why = format!("{} has a path in quotes", file.display());
-                return Err(Error::refused(why));
-            }
-            let place = canonical(&objects.join(OsStr::from_bytes(line)));
-            if !found.contains(&place) {
-                found.push(place);
-            }
-        }
-    }
-    Ok(found)
+    object_dirs(&own)
 }
 
 /// `path` is canonical.

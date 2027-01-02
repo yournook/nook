@@ -290,6 +290,8 @@ fn the_details_say_where_the_branch_started_if_that_is_known() {
         results.details.start = contains.map(|contains| StartedAt {
             commit: "1f3c5a7d9b".to_owned(),
             contains: contains.iter().map(|&task| id(task)).collect(),
+            base: None,
+            first: None,
         });
         give_results(&mut app, results);
         press_keys(&mut app, "G\n");

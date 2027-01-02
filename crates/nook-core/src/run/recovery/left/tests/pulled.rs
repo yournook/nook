@@ -98,6 +98,7 @@ impl Cloned {
             agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: true,
             asks_with: Some(&self.environment),
+            time_to_count: &Cell::new(tokens::TIME),
         };
         in_runtime(|| left.settle(store))
     }

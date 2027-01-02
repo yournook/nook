@@ -3,15 +3,17 @@
 use std::path::Path;
 
 use crate::claude_code::ClaudeCode;
-use crate::tokens::tests::{Dir, shown, time};
-use crate::{Adapter as _, Amount, RunRecords, SpokenIn, Tokens};
+use crate::claude_code::tokens::subagents;
+use crate::file::Reading;
+use crate::tokens::tests::{Dir, WIDE, shown, time};
+use crate::{Adapter as _, Amount, ReadLimit, RunRecords, SpokenIn, Tokens};
 
 const SINCE: &str = "2027-01-02T08:10:00Z";
 const ONE: &str = "7f0c.jsonl";
 
 fn user(minute: u32) -> String {
     format!(
-        r#"{{"parentUuid":null,"message":{{"role":"user","content":"fix it"}},"type":"user","timestamp":"2027-01-02T08:{minute}:00.000Z"}}"#
+        r#"{{"parentUuid":null,"message":{{"role":"user","content":"fix it"}},"type":"user","timestamp":"2027-01-02T08:{minute:02}:00.000Z"}}"#
     ) + "\n"
 }
 
@@ -19,7 +21,7 @@ fn user(minute: u32) -> String {
 /// thought.
 fn answer(minute: u32, id: &str, model: &str, input: u64) -> String {
     format!(
-        r#"{{"message":{{"id":"{id}","role":"assistant","model":"{model}","content":[],"usage":{{"input_tokens":{input},"cache_creation_input_tokens":20,"cache_read_input_tokens":10,"output_tokens":30,"output_tokens_details":{{"thinking_tokens":4}}}}}},"type":"assistant","timestamp":"2027-01-02T08:{minute}:01.000Z"}}"#
+        r#"{{"message":{{"id":"{id}","role":"assistant","model":"{model}","content":[],"usage":{{"input_tokens":{input},"cache_creation_input_tokens":20,"cache_read_input_tokens":10,"output_tokens":30,"output_tokens_details":{{"thinking_tokens":4}}}}}},"type":"assistant","timestamp":"2027-01-02T08:{minute:02}:01.000Z"}}"#
     ) + "\n"
 }
 
@@ -43,6 +45,7 @@ fn read(dir: &Dir, names: &[&str], is_whole: bool) -> Tokens {
             files: Path::new("/gone"),
             since: time(SINCE),
             is_whole,
+            limit: WIDE,
         })
         .unwrap()
 }
@@ -179,4 +182,33 @@ fn without_a_transcript_all_is_unknown() {
     let dir = Dir::new("claude-none");
     assert_eq!(read(&dir, &[], true), Tokens::UNKNOWN);
     assert_eq!(read(&dir, &[ONE], true), Tokens::UNKNOWN);
+}
+
+#[test]
+fn a_line_that_nobody_can_read_makes_the_numbers_a_lower_bound() {
+    let one = answer(11, "msg_1", "m", 100);
+    for line in [
+        "{\"type\":\"assi\n".to_owned(),
+        one.replace("\"input_tokens\"", "\"input\""),
+        sums(1, 100, 0.5).replace("modelUsage", "models"),
+    ] {
+        let tokens = read_lines(
+            &[user(11), one.clone(), line.clone(), sums(1, 100, 0.5)],
+            true,
+        );
+        assert_eq!(shown(&tokens), "160+ 100+ 10+ 20+ 30+ 4+", "{line}");
+    }
+}
+
+#[test]
+fn a_directory_of_subagents_is_not_listed_beyond_the_limit() {
+    let dir = Dir::new("claude-limit");
+    dir.write("7f0c/subagents/agent-a1.jsonl", "");
+    let found = |bytes| {
+        let reading = Reading::within(ReadLimit { bytes, ..WIDE });
+        let found = subagents(&dir.path().join(ONE), &reading).unwrap().len();
+        (found, reading.has_all())
+    };
+    assert_eq!(found(1), (1, true));
+    assert_eq!(found(0), (0, false));
 }

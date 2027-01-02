@@ -5,8 +5,9 @@
 //! one](groups), then records the refs that changed (see [`refs`](crate::run::refs)), and then what
 //! becomes of the task, see [`left`].
 
-use std::cell::LazyCell;
+use std::cell::{Cell, LazyCell};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use nook_protocol::event::ProcessGroupStarted;
 use tokio::runtime::Handle;
@@ -17,7 +18,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::{self, Step};
 use crate::repository::project::{Project, ProjectName, Registry};
-use crate::run::git_step;
+use crate::run::{git_step, tokens};
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -83,7 +84,9 @@ pub(crate) async fn recover_without_an_answer(nook: &NookDir) -> Recovered {
     let boot = boot_id().unwrap();
     let stop = async |groups: Vec<&mut Group>| groups::tests::nobody_says(groups);
     let stores = Stores::new(nook.clone());
-    recover_with(&stores, Some(&boot), stop).await.unwrap()
+    let time_to_count = Cell::new(tokens::TIME_AT_START);
+    let recovered = recover_with(&stores, Some(&boot), stop, &time_to_count);
+    recovered.await.unwrap()
 }
 
 /// `boot` is `None` if it is not known.
@@ -106,14 +109,16 @@ async fn recover_in_boot(
     let stop = async |groups: Vec<&mut Group>| {
         groups::stop(groups, boot.is_some(), time.to_stop()).await;
     };
-    recover_with(stores, boot, stop).await
+    recover_with(stores, boot, stop, &Cell::new(tokens::TIME_AT_START)).await
 }
 
-/// [`recover_within`] with this way to `stop`.
+/// [`recover_within`] with this way to `stop`. All tasks share the `time_to_count` what their agents
+/// used.
 async fn recover_with(
     stores: &Stores,
     boot: Option<&str>,
     stop: impl AsyncFnOnce(Vec<&mut Group>),
+    time_to_count: &Cell<Duration>,
 ) -> Result<Recovered, Error> {
     let nook = stores.nook();
     let is_open = |group: &Group| boot.is_some() && group.is_open();
@@ -180,7 +185,7 @@ async fn recover_with(
         }
         for found in settling {
             let id = found.task.id;
-            match settle(nook, &found, &mut store, None) {
+            match settle(nook, &found, &mut store, None, time_to_count) {
                 Ok(now) if now.state == TaskState::Verifying => {
                     to_check.push((project.clone(), id));
                 }
@@ -206,6 +211,7 @@ fn settle(
     found: &OpenTask,
     store: &mut EventStore,
     asks_with: Option<&Environment>,
+    time_to_count: &Cell<Duration>,
 ) -> Result<Task, Error> {
     let OpenTask {
         project,
@@ -225,6 +231,7 @@ fn settle(
         still_runs,
         is_repeated: asks_with.is_some(),
         asks_with,
+        time_to_count,
     };
     let now = left.settle(store)?;
     remove_git_files(nook, project, task.id);
@@ -282,6 +289,7 @@ pub(crate) fn record_kept_end(
         agent_may_run: LazyCell::new(Box::new(|| ensure_over(task, started).is_err())),
         is_repeated: true,
         asks_with: Some(environment),
+        time_to_count: &Cell::new(tokens::TIME),
     };
     left.settle(store)?;
     Ok(true)

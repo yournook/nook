@@ -406,7 +406,9 @@ async fn a_task_does_not_wait_for_an_answer_if_the_boot_is_not_known() {
     app.store.record_process_group(app.id, started).unwrap();
 
     let says_nothing = async |groups: Vec<&mut Group>| nobody_says(groups);
-    let recovered = recover_with(&Stores::new(app.nook.clone()), None, says_nothing)
+    let time_to_count = Cell::new(tokens::TIME);
+    let stores = Stores::new(app.nook.clone());
+    let recovered = recover_with(&stores, None, says_nothing, &time_to_count)
         .await
         .unwrap();
 
@@ -454,7 +456,9 @@ async fn only_the_task_that_nobody_could_say_anything_of_waits() {
         nobody_says(silent);
     };
 
-    let recovered = recover_with(&Stores::new(app.nook.clone()), Some(&boot), stop)
+    let time_to_count = Cell::new(tokens::TIME);
+    let stores = Stores::new(app.nook.clone());
+    let recovered = recover_with(&stores, Some(&boot), stop, &time_to_count)
         .await
         .unwrap();
 

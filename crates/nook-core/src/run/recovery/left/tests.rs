@@ -22,6 +22,7 @@ use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
 use crate::run::recovery::{record_kept_end, recover};
 use crate::run::refs::{Snapshot, note};
+use crate::run::tokens;
 use crate::system::boot::boot_id;
 use crate::system::left::group;
 use crate::system::paths::NookDir;
@@ -182,6 +183,7 @@ impl Fixture {
             agent_may_run: LazyCell::new(Box::new(agent_may_run)),
             is_repeated: false,
             asks_with: None,
+            time_to_count: &Cell::new(tokens::TIME),
         };
         let settled = left.settle(&mut self.store).unwrap();
         assert_eq!(settled, self.task());

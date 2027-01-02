@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use jiff::Timestamp;
 use serde::Deserialize;
 
-use crate::file::{each_line, first_line};
+use crate::file::Reading;
 use crate::tokens::Used;
 use crate::{RunRecords, Tokens};
 
@@ -30,6 +30,14 @@ struct Line {
     #[serde(rename = "type")]
     kind: String,
     timestamp: Timestamp,
+    payload: OfEvent,
+}
+
+#[derive(Debug, Deserialize)]
+struct OfEvent {
+    /// Only an event has it, and an item of the conversation.
+    #[serde(rename = "type")]
+    kind: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -39,9 +47,6 @@ struct Recorded {
 
 #[derive(Debug, Deserialize)]
 struct Answer {
-    /// Only an event has it.
-    #[serde(rename = "type")]
-    kind: Option<String>,
     response_id: Option<String>,
     #[serde(alias = "token_usage")]
     usage: Usage,
@@ -91,17 +96,20 @@ struct Meta {
 
 pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut records: HashSet<PathBuf> = HashSet::new();
-    let mut is_whole = run.is_whole;
+    let reading = Reading::within(run.limit);
     for conversation in run.conversations {
         let Some(transcript) = conversation.transcript else {
-            is_whole = false;
+            reading.lack();
             continue;
         };
         records.insert(transcript.to_owned());
-        for record in changed_next_to(transcript, run.since) {
-            let first = first_line::<First>(&record)?;
-            if first.is_some_and(|first| first.payload.session_id == conversation.session) {
-                records.insert(record);
+        for record in changed_next_to(transcript, run.since, &reading) {
+            match reading.first_line::<First>(&record)? {
+                Some(first) if first.payload.session_id == conversation.session => {
+                    records.insert(record);
+                }
+                Some(_) => {}
+                None => reading.lack(),
             }
         }
     }
@@ -109,19 +117,25 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut has_answers = false;
     let mut known = HashSet::new();
     for record in records {
-        each_line(&record, |line| {
-            let Ok(Line { kind, timestamp }) = serde_json::from_slice(line) else {
-                return;
+        reading.each_line(&record, |line| {
+            let Ok(Line {
+                kind,
+                timestamp,
+                payload,
+            }) = serde_json::from_slice(line)
+            else {
+                return reading.lack();
             };
-            if SystemTime::from(timestamp) < run.since || ![ANSWER, EVENT].contains(&&*kind) {
+            if SystemTime::from(timestamp) < run.since {
                 return;
+            }
+            match (kind.as_str(), payload.kind.as_deref()) {
+                (ANSWER, _) | (EVENT, Some(OF_REVIEW)) => {}
+                _ => return,
             }
             let Ok(Recorded { payload }) = serde_json::from_slice(line) else {
-                return;
+                return reading.lack();
             };
-            if kind == EVENT && payload.kind.as_deref() != Some(OF_REVIEW) {
-                return;
-            }
             if payload.response_id.is_none_or(|id| known.insert(id)) {
                 used += payload.usage.into();
                 has_answers = true;
@@ -132,7 +146,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
         // Versions that do not write such lines are still in use.
         return Ok(Tokens::UNKNOWN);
     }
-    let tokens = used.tokens(is_whole);
+    let tokens = used.tokens(run.is_whole && reading.has_all());
     Ok(Tokens {
         cache_read: tokens.cache_read.unless_zero(),
         cache_written: tokens.cache_written.unless_zero(),
@@ -142,16 +156,21 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
 
 /// The records of all conversations that changed since then. Those of subagents are among them, in
 /// the directory of the day on which each began. What cannot be read is left out.
-fn changed_next_to(transcript: &Path, since: SystemTime) -> Vec<PathBuf> {
+fn changed_next_to(transcript: &Path, since: SystemTime, reading: &Reading) -> Vec<PathBuf> {
     let records = { transcript.ancestors().nth(DEPTH + 1) }
         .filter(|dir| dir.file_name() == Some(OsStr::new(RECORDS)));
-    let mut dirs: Vec<_> = records.map(Path::to_owned).into_iter().collect();
+    let Some(records) = records else {
+        reading.lack();
+        return Vec::new();
+    };
+    let entries = |dir: &PathBuf| entries(dir).take_while(|_| reading.goes_on());
+    let mut dirs = vec![records.to_owned()];
     for _ in 0..DEPTH {
-        let below = dirs.iter().flat_map(|dir| entries(dir));
+        let below = dirs.iter().flat_map(entries);
         let below = below.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
         dirs = below.map(|entry| entry.path()).collect();
     }
-    let files = dirs.iter().flat_map(|dir| entries(dir));
+    let files = dirs.iter().flat_map(entries);
     let changed = files.filter(|entry| {
         let changed = { entry.metadata().ok() }.filter(fs::Metadata::is_file);
         changed.is_some_and(|it| it.modified().is_ok_and(|at| at >= since))

@@ -4,8 +4,10 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use crate::codex::Codex;
-use crate::tokens::tests::{Dir, shown, time};
-use crate::{Adapter as _, Amount, RunRecords, SpokenIn, Tokens};
+use crate::codex::tokens::changed_next_to;
+use crate::file::Reading;
+use crate::tokens::tests::{Dir, WIDE, shown, time};
+use crate::{Adapter as _, Amount, ReadLimit, RunRecords, SpokenIn, Tokens};
 
 const ROOT: &str = "01a2d576-3361-7701-8871-b41fd3533971";
 const OTHER: &str = "01a2d576-9999-7701-8871-b41fd3533971";
@@ -20,9 +22,19 @@ fn meta(session: &str) -> String {
 /// 600 of the input were read from the cache, and 100 written to it.
 fn answer(minute: u32, id: &str, input: u64) -> String {
     format!(
-        r#"{{"timestamp":"2027-01-02T08:{minute}:00.000Z","type":"token_usage_record","payload":{{"session_id":"{ROOT}","response_id":"{id}","model":"m","usage":{{"input_tokens":{input},"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
+        r#"{{"timestamp":"2027-01-02T08:{minute:02}:00.000Z","type":"token_usage_record","payload":{{"session_id":"{ROOT}","response_id":"{id}","model":"m","usage":{{"input_tokens":{input},"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
     ) + "\n"
 }
+
+/// `read` of the record of the agent with these lines.
+fn read_lines(lines: &[String]) -> Tokens {
+    let dir = Dir::new("codex-lines");
+    dir.write(RECORD, &(meta(ROOT) + &lines.concat()));
+    read(&dir, true)
+}
+
+const ONE: &str = "1050 300 600 100 50 20";
+const AT_LEAST_ONE: &str = "1050+ 300+ 600+ 100+ 50+ 20+";
 
 fn read(dir: &Dir, is_whole: bool) -> Tokens {
     let conversation = SpokenIn {
@@ -39,6 +51,7 @@ fn read_in(conversations: &[SpokenIn<'_>], is_whole: bool) -> Tokens {
             files: Path::new("/gone"),
             since: time("2027-01-02T08:10:00Z"),
             is_whole,
+            limit: WIDE,
         })
         .unwrap()
 }
@@ -85,7 +98,7 @@ fn the_records_of_subagents_count_and_those_of_other_agents_do_not() {
 /// It is from the source of Codex (`RawResponseCompletedEvent`), because no review was tried.
 fn review(minute: u32, id: &str, kind: &str) -> String {
     format!(
-        r#"{{"timestamp":"2027-01-02T08:{minute}:00.000Z","type":"event_msg","payload":{{"type":"{kind}","response_id":"{id}","guardian":{{"parent_turn_id":"t","model":"m"}},"token_usage":{{"input_tokens":800,"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
+        r#"{{"timestamp":"2027-01-02T08:{minute:02}:00.000Z","type":"event_msg","payload":{{"type":"{kind}","response_id":"{id}","guardian":{{"parent_turn_id":"t","model":"m"}},"token_usage":{{"input_tokens":800,"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
     ) + "\n"
 }
 
@@ -141,5 +154,51 @@ fn a_conversation_without_a_transcript_makes_the_numbers_a_lower_bound() {
     };
     assert_eq!(read_in(&[unknown], true), Tokens::UNKNOWN);
     let tokens = read_in(&[known, unknown], true);
-    assert_eq!(shown(&tokens), "1050+ 300+ 600+ 100+ 50+ 20+");
+    assert_eq!(shown(&tokens), AT_LEAST_ONE);
+}
+
+#[test]
+fn a_line_that_nobody_can_read_makes_the_numbers_a_lower_bound() {
+    let one = answer(11, "resp_1", 1000);
+    for line in [
+        "{\"type\":\"tok\n".to_owned(),
+        answer(12, "resp_2", 1000).replace("\"input_tokens\"", "\"input\""),
+    ] {
+        let tokens = read_lines(&[one.clone(), line.clone()]);
+        assert_eq!(shown(&tokens), AT_LEAST_ONE, "{line}");
+    }
+}
+
+#[test]
+fn a_record_of_which_nobody_knows_whose_it_is_makes_the_numbers_a_lower_bound() {
+    let dir = Dir::new("codex-unknown");
+    let lines = meta(ROOT) + &answer(11, "resp_1", 1000);
+    dir.write(RECORD, &lines);
+    let other = "sessions/2027/01/02/rollout-b.jsonl";
+    dir.write(other, &meta(OTHER));
+    assert_eq!(shown(&read(&dir, true)), ONE);
+    dir.write(other, "{}\n");
+    assert_eq!(shown(&read(&dir, true)), AT_LEAST_ONE);
+
+    // Nobody knows where the records of its subagents are.
+    let path = dir.write("elsewhere/2027/01/02/rollout-a.jsonl", &lines);
+    let conversation = SpokenIn {
+        session: ROOT,
+        transcript: Some(&path),
+    };
+    let tokens = read_in(&[conversation], true);
+    assert_eq!(shown(&tokens), AT_LEAST_ONE);
+}
+
+#[test]
+fn the_directories_of_the_records_are_not_listed_beyond_the_limit() {
+    let dir = Dir::new("codex-limit");
+    let path = dir.write(RECORD, "");
+    let found = |bytes| {
+        let reading = Reading::within(ReadLimit { bytes, ..WIDE });
+        let found = changed_next_to(&path, SystemTime::UNIX_EPOCH, &reading).len();
+        (found, reading.has_all())
+    };
+    assert_eq!(found(1), (1, true));
+    assert_eq!(found(0), (0, false));
 }

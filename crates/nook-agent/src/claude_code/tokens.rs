@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use jiff::Timestamp;
 use serde::Deserialize;
 
-use crate::file::each_line;
+use crate::file::Reading;
 use crate::tokens::Used;
 use crate::{RunRecords, Tokens};
 
@@ -107,8 +107,9 @@ impl CostState {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 struct Read {
+    reading: Reading,
     /// By the ID of the answer, because each of its blocks has a line.
     answers: HashMap<String, Used>,
     /// What the sums of Claude Code say about the run.
@@ -124,13 +125,18 @@ struct Sums {
 }
 
 pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
-    let mut read = Read::default();
+    let mut read = Read {
+        reading: Reading::within(run.limit),
+        answers: HashMap::new(),
+        sums: None,
+    };
     for transcript in run.conversations.iter().filter_map(|it| it.transcript) {
         read.transcript(transcript, run.since)?;
-        for subagent in subagents(transcript)? {
+        for subagent in subagents(transcript, &read.reading)? {
             read.answers_in(&subagent, run.since, |_| {})?;
         }
     }
+    let has_all = read.reading.has_all();
     let answers = read.answers.into_values().sum::<Used>();
     // One transcript can have been copied into another one, with its sums.
     let sums = read.sums.filter(|_| run.conversations.len() == 1);
@@ -139,7 +145,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     };
     let used = sums.used.or_more(answers);
     // An answer that the sums lack makes them too small.
-    let is_exact = run.is_whole && sums.are_last && used == sums.used;
+    let is_exact = run.is_whole && has_all && sums.are_last && used == sums.used;
     Ok(Tokens {
         cost_micro_usd: used.cost(is_exact && sums.knows_cost),
         ..used.tokens(is_exact)
@@ -153,14 +159,17 @@ impl Read {
         let mut last = None;
         let mut has_begun = false;
         let mut are_last = false;
+        let mut can_read = true;
         self.answers_in(path, since, |line| match line {
             Seen::OfRun => has_begun = true,
             Seen::Answer => are_last = false,
-            Seen::Sums(sums) if has_begun => (last, are_last) = (Some(sums), true),
-            Seen::Sums(sums) => before = Some(sums),
+            Seen::Sums(None) => can_read = false,
+            Seen::Sums(sums) if has_begun => (last, are_last) = (sums, true),
+            Seen::Sums(sums) => before = sums,
         })?;
         let earlier = before.map_or_default(|sums| sums.used());
-        self.sums = last.and_then(|sums| {
+        // Without all of them, nobody knows which are of the run before.
+        self.sums = last.filter(|_| can_read).and_then(|sums| {
             Some(Sums {
                 used: sums.used().since(earlier)?,
                 knows_cost: !sums.has_unknown_model_cost,
@@ -176,28 +185,27 @@ impl Read {
         since: SystemTime,
         mut see: impl FnMut(Seen),
     ) -> io::Result<()> {
-        each_line(path, |line| {
+        let Self {
+            reading, answers, ..
+        } = self;
+        reading.each_line(path, |line| {
             let Ok(Line { kind, timestamp }) = serde_json::from_slice(line) else {
-                return;
+                return reading.lack();
             };
             let is_of_run = timestamp.is_some_and(|at| SystemTime::from(at) >= since);
             if is_of_run {
                 see(Seen::OfRun);
             }
             match kind.as_str() {
-                "cost-state" => {
-                    if let Ok(sums) = serde_json::from_slice(line) {
-                        see(Seen::Sums(sums));
-                    }
-                }
-                "assistant" if is_of_run => {
-                    if let Ok(Assistant { message }) = serde_json::from_slice(line)
-                        && message.model != NO_MODEL
-                    {
-                        self.answers.insert(message.id, message.usage.into());
+                "cost-state" => see(Seen::Sums(serde_json::from_slice(line).ok())),
+                "assistant" if is_of_run => match serde_json::from_slice(line) {
+                    Ok(Assistant { message }) if message.model == NO_MODEL => {}
+                    Ok(Assistant { message }) => {
+                        answers.insert(message.id, message.usage.into());
                         see(Seen::Answer);
                     }
-                }
+                    Err(_) => reading.lack(),
+                },
                 _ => {}
             }
         })
@@ -207,17 +215,19 @@ impl Read {
 enum Seen {
     OfRun,
     Answer,
-    Sums(CostState),
+    /// `None` if they have another form.
+    Sums(Option<CostState>),
 }
 
 /// The transcripts of the subagents, next to that of the agent.
-fn subagents(transcript: &Path) -> io::Result<Vec<PathBuf>> {
+fn subagents(transcript: &Path, reading: &Reading) -> io::Result<Vec<PathBuf>> {
     let entries = match fs::read_dir(transcript.with_extension("").join("subagents")) {
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
             return Ok(Vec::new());
         }
         entries => entries?,
     };
+    let entries = entries.take_while(|_| reading.goes_on());
     let paths = entries.map(|entry| entry.map(|entry| entry.path()));
     let is_transcript = |path: &PathBuf| path.extension() == Some(OsStr::new("jsonl"));
     paths

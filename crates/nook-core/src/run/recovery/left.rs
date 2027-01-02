@@ -13,8 +13,9 @@
 //! that never came to its agent [is tried again](crate::records::limit_wait::start). Nothing is
 //! committed here.
 
-use std::cell::LazyCell;
+use std::cell::{Cell, LazyCell};
 use std::path::Path;
+use std::time::Duration;
 
 use nook_protocol::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 
@@ -61,6 +62,8 @@ pub(super) struct Left<'a> {
     /// For asking the remote whether a branch that moved was only pulled. `None` if a daemon
     /// starts, which would wait for the answer.
     pub(super) asks_with: Option<&'a Environment>,
+    /// For reading what the agent used. If a daemon starts, all tasks share it.
+    pub(super) time_to_count: &'a Cell<Duration>,
 }
 
 impl Left<'_> {
@@ -118,6 +121,7 @@ impl Left<'_> {
                     store,
                     self.task.id,
                     &task_log::run_dir(&logs, self.task.runs),
+                    self.time_to_count,
                 );
                 let end = self.end_agent(ended, stopped)?;
                 let end = store.end_of_start(self.task.id, end, false)?;

@@ -4,7 +4,7 @@ use serde_json::json;
 
 use super::{FILE, beginning};
 use crate::opencode::OpenCode;
-use crate::tokens::tests::{Dir, shown, time};
+use crate::tokens::tests::{Dir, WIDE, shown, time};
 use crate::{Adapter as _, Amount, RunRecords, Tokens};
 
 fn owned(args: &[&str]) -> Vec<String> {
@@ -57,6 +57,7 @@ fn read(args: &[&str], lines: &[String], is_whole: bool) -> Tokens {
             files: dir.path(),
             since: time("2027-01-02T08:10:00Z"),
             is_whole,
+            limit: WIDE,
         })
         .unwrap()
 }
@@ -130,6 +131,7 @@ fn what_is_missing_makes_the_numbers_a_lower_bound() {
         started("ses_1", "msg_4"),
         plain("session.step.failed", "ses_1", "msg_4"),
         json!({ "type": "nook.lost" }).to_string() + "\n",
+        "{\"type\":\"session.step.sta\n".to_owned(),
     ] {
         let lines = [all.as_slice(), std::slice::from_ref(&missing)].concat();
         assert_eq!(shows(&lines, true), expected, "{missing}");

@@ -43,7 +43,7 @@ pub(crate) fn used(dir: &str) -> String {
 }
 
 /// In UTC, to the millisecond.
-fn now() -> String {
+pub(crate) fn now() -> String {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     let now = now.unwrap_or_else(|error| fail(error));
     let (days, rest) = (now.as_secs() / 86_400, now.as_secs() % 86_400);

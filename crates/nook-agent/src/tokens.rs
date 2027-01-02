@@ -4,7 +4,7 @@
 use std::iter::Sum;
 use std::ops::{Add, AddAssign};
 use std::path::Path;
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -174,6 +174,15 @@ pub struct RunRecords<'a> {
     pub since: SystemTime,
     /// Whether the agent ended by itself. Otherwise an answer can be missing, so no number is exact.
     pub is_whole: bool,
+    pub limit: ReadLimit,
+}
+
+/// For everything that is read of one run together. What was not read makes the numbers a lower
+/// bound.
+#[derive(Debug, Clone, Copy)]
+pub struct ReadLimit {
+    pub bytes: u64,
+    pub time: Duration,
 }
 
 #[derive(Debug, Clone, Copy)]

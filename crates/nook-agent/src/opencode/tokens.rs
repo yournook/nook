@@ -6,7 +6,7 @@ use std::io;
 
 use serde::Deserialize;
 
-use crate::file::each_line;
+use crate::file::Reading;
 use crate::tokens::Used;
 use crate::{RunRecords, Tokens};
 
@@ -152,9 +152,10 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut sessions: BTreeMap<String, Session> = BTreeMap::new();
     let mut first_is_new = false;
     let mut is_lost = false;
-    each_line(&run.files.join(FILE), |line| {
+    let reading = Reading::within(run.limit);
+    reading.each_line(&run.files.join(FILE), |line| {
         let Ok(line) = serde_json::from_slice::<Line>(line) else {
-            return;
+            return reading.lack();
         };
         let new = Session {
             is_new: first_is_new && sessions.is_empty(),
@@ -179,7 +180,8 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
         }
     })?;
     let used = sessions.values().map(Session::used).sum::<Used>();
-    let is_exact = run.is_whole && !is_lost && sessions.values().all(Session::is_whole);
+    let has_all = reading.has_all() && !is_lost;
+    let is_exact = run.is_whole && has_all && sessions.values().all(Session::is_whole);
     let knows_cost = !sessions.values().any(|session| session.lacks_cost);
     let tokens = used.tokens(is_exact);
     Ok(Tokens {

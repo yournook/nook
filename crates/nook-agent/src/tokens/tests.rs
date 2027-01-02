@@ -1,12 +1,18 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use jiff::Timestamp;
 use serde_json::json;
 
-use super::{Amount, Tokens, Used};
+use super::{Amount, ReadLimit, Tokens, Used};
+
+/// More than any test reads.
+pub(crate) const WIDE: ReadLimit = ReadLimit {
+    bytes: u64::MAX,
+    time: Duration::from_hours(1),
+};
 
 /// An empty directory that is deleted at the end.
 pub(crate) struct Dir(PathBuf);

@@ -7,6 +7,7 @@ use common::bash;
 use common::project::{CliProject, NOOK, Project};
 use nook_test_support::{Cli, FakeCli, TempHome, wait_until_exists};
 use serde_json::{Value, json};
+use std::fs::File;
 use std::path::Path;
 
 /// An answer of Claude Code with this `input`, 10 tokens read from the cache, and 5 of output. It
@@ -18,7 +19,7 @@ fn answer(id: &str, input: u64) -> String {
         "cache_creation_input_tokens": 0,
         "output_tokens": 5,
     });
-    let message = json!({ "id": id, "model": "m", "usage": usage });
+    let message = json!({ "id": id, "model": "m", "stop_reason": "end_turn", "usage": usage });
     let line = json!({ "type": "assistant", "timestamp": "{now}", "message": message });
     format!("{line}\n{line}\n")
 }
@@ -148,6 +149,36 @@ fn an_agent_that_failed_has_used_what_it_told() {
     assert_eq!(fixture.totals(), [("first".to_owned(), exactly(115))]);
 }
 
+/// The gates and the retry do not depend on it either.
+#[test]
+fn a_transcript_without_an_end_does_not_hold_up_the_task() {
+    let fixture = fixture(Cli::ClaudeCode, "\"--print\", ");
+    fixture.agent.will_use(&answer("msg_1", 100));
+    let go = wait_until_exists(&format!("'{}'", fixture.path("go").display()));
+    let waits = format!(
+        "touch '{}'; {go}; echo x > added",
+        fixture.path("taken").display()
+    );
+    fixture.agent.will_call(&[bash(&waits)]);
+    fixture.nook(&["run", "do it"], 0);
+    fixture.wait_for_file("taken");
+    let files = std::fs::read_dir(fixture.path("agent")).unwrap();
+    let mut files = files.map(|entry| entry.unwrap().path());
+    let transcript = files.find(|path| {
+        path.extension().is_some_and(|it| it == "jsonl")
+            && path.to_string_lossy().contains("conversation-")
+    });
+    let transcript = File::options()
+        .write(true)
+        .open(transcript.unwrap())
+        .unwrap();
+    // Without a byte on the disk.
+    transcript.set_len(1 << 40).unwrap();
+    fixture.put("go", "");
+    fixture.wait_for(1, |task| task["state"] == "passed");
+    assert_eq!(fixture.totals(), [("first".to_owned(), at_least(115))]);
+}
+
 #[test]
 fn the_next_daemon_counts_the_tokens_of_an_agent_whose_daemon_was_killed() {
     let fixture = fixture(Cli::ClaudeCode, "\"--print\", ");
@@ -182,9 +213,21 @@ fn codex_and_opencode_tell_their_tokens_too() {
     let tokens = json!({
         "input": 30, "output": 3, "reasoning": 2, "cache": { "read": 60, "write": 10 },
     });
-    let lines = ["session.step.ended", "session.usage.updated"].map(|kind| {
+    let of_title = json!({
+        "input": 20, "output": 0, "reasoning": 0, "cache": { "read": 0, "write": 0 },
+    });
+    let of_step = json!({
+        "input": 10, "output": 3, "reasoning": 2, "cache": { "read": 60, "write": 10 },
+    });
+    let lines = [
+        ("session.usage.updated", 0.125, &of_title),
+        ("session.renamed", 0.0, &Value::Null),
+        ("session.step.ended", 0.375, &of_step),
+        ("session.usage.updated", 0.5, &tokens),
+    ];
+    let lines = lines.map(|(kind, cost, tokens)| {
         let data = json!({
-            "sessionID": "ses_1", "assistantMessageID": "msg_1", "cost": 0.5, "tokens": tokens,
+            "sessionID": "ses_1", "assistantMessageID": "msg_1", "cost": cost, "tokens": tokens,
         });
         format!("{}\n", json!({ "type": kind, "data": data }))
     });

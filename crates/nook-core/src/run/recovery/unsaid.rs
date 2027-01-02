@@ -10,6 +10,7 @@
 //! A teardown is recorded at the start as something that may still run, because its temporary files
 //! can go at any moment.
 
+use std::cell::Cell;
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -22,6 +23,7 @@ use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
+use crate::run::tokens;
 use crate::system::environment::Environment;
 use crate::system::paths::NookDir;
 use crate::system::start_time::ToStop;
@@ -150,7 +152,8 @@ impl OpenTask {
         store: &mut EventStore,
         environment: &Environment,
     ) -> Result<Task, Error> {
-        settle(nook, self, store, Some(environment))
+        let time_to_count = Cell::new(tokens::TIME);
+        settle(nook, self, store, Some(environment), &time_to_count)
     }
 }
 

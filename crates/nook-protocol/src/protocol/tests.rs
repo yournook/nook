@@ -110,7 +110,8 @@ fn every_request_type_is_known() {
     assert_eq!(sampled, known.collect());
 }
 
-/// Protects #720. A new request about a task has to say for which run it was decided, or to be here.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// A new request about a task has to say for which run it was decided, or to be here.
 #[test]
 fn a_request_that_acts_on_a_task_can_name_the_run_that_was_seen() {
     let only_reads = [

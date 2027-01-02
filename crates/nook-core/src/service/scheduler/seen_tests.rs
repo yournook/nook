@@ -1,4 +1,5 @@
-//! What a person decides about a run is not done to another one. Protects #720.
+//! What a person decides about a run is not done to another one. These tests protect
+//! `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 
 use nook_protocol::protocol::samples::seen;
 

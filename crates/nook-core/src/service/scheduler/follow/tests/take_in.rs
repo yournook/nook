@@ -763,7 +763,7 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
     }
 }
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[tokio::test]
 async fn an_update_is_refused_if_the_task_runs_again_while_git_merges() {
     let fixture = Fixture::with_one_on_another().await;

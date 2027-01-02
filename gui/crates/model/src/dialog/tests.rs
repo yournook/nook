@@ -127,7 +127,8 @@ fn a_question_is_answered_only_about_the_task_that_it_was_asked_about() {
     assert_eq!(fake.requests().len(), all.len());
 }
 
-/// Protects #720. The app can hear of the other run only after the daemon refused.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// The app can hear of the other run only after the daemon refused.
 #[test]
 fn each_answer_names_the_run_that_was_seen_and_asks_anew_if_there_is_another() {
     let pull_request = serde_json::from_value(serde_json::json!({

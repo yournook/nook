@@ -442,7 +442,7 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
     assert_eq!(github.merges(), Vec::<serde_json::Value>::new());
 }
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[tokio::test]
 async fn a_pull_request_stays_open_if_the_task_runs_again_while_github_is_asked() {
     let fixture = Fixture::pushed_here("echo mine > code").await;

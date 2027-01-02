@@ -398,7 +398,8 @@ fn a_refusal_is_told_from_a_lost_answer() {
     assert!(failure.says().ends_with("o task 1"), "{failure}");
 }
 
-/// Protects #720. The terminal can show a conversation that the tasks do not have yet.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// The terminal can show a conversation that the tasks do not have yet.
 #[test]
 fn the_end_of_a_conversation_names_its_run_once_that_is_known() {
     let talks = Task {

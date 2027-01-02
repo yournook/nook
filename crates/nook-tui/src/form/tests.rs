@@ -556,7 +556,7 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
     nothing_sent(&mut app);
 }
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[test]
 fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
     let in_state_of = |state| task(1, state, "why", 1);

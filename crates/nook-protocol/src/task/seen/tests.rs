@@ -3,7 +3,7 @@ use crate::Error;
 use crate::task::samples::task;
 use crate::task::{Task, TaskState};
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[test]
 fn only_what_was_decided_about_the_run_of_now_counts() {
     for state in [TaskState::Queued, TaskState::Running, TaskState::Failed] {

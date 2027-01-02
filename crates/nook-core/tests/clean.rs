@@ -503,7 +503,7 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
     );
 }
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[test]
 fn a_task_that_ran_again_since_it_was_seen_is_not_cleaned() {
     let mut fixture = Fixture::new();

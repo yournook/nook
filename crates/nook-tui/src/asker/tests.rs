@@ -247,7 +247,7 @@ fn what_goes_wrong_is_said() {
     assert!(error.ends_with("no list"), "{error}");
 }
 
-/// Protects #720.
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[test]
 fn only_the_refusal_because_the_task_ran_again_is_told_from_the_others() {
     for (code, is_told) in [

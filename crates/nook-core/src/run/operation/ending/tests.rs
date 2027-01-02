@@ -1,6 +1,8 @@
 use std::time::{Duration, Instant};
 
-use super::Ending;
+use jiff::Zoned;
+
+use super::{Ending, text};
 
 const fn secs(secs: u64) -> Duration {
     Duration::from_secs(secs)
@@ -22,9 +24,9 @@ fn an_agent_has_a_sixth_of_its_limit_to_end_but_neither_too_little_nor_too_much(
     ] {
         let from = secs(limit - before);
         let mut ending = Ending::new(now, secs(limit));
-        let too_early = ending.tell(now + from.saturating_sub(Duration::from_millis(1)));
+        let too_early = ending.tell(now + from.saturating_sub(Duration::from_millis(1)), true);
         assert_eq!(too_early, None, "{limit}");
-        assert!(ending.tell(now + from).is_some(), "{limit}");
+        assert!(ending.tell(now + from, true).is_some(), "{limit}");
     }
 }
 
@@ -32,25 +34,45 @@ fn an_agent_has_a_sixth_of_its_limit_to_end_but_neither_too_little_nor_too_much(
 fn an_agent_hears_it_once() {
     let now = Instant::now();
     let mut ending = Ending::new(now, secs(3600));
-    assert!(ending.tell(now + secs(3300)).is_some());
+    assert!(ending.tell(now + secs(3300), true).is_some());
     for later in [3300, 3599, 3600, 4000] {
-        assert_eq!(ending.tell(now + secs(later)), None);
+        assert_eq!(ending.tell(now + secs(later), true), None);
     }
 }
 
 #[test]
-fn an_agent_hears_how_many_whole_minutes_are_left() {
-    let now = Instant::now();
-    for (after, left) in [
-        (3000, "in about 10 minutes, when"),
-        (3001, "in about 9 minutes, when"),
-        (3480, "in about 2 minutes, when"),
-        (3481, "in about 1 minute, when"),
-        (3541, "in less than a minute, when"),
-        (3601, "in less than a minute, when"),
+fn an_agent_hears_when_its_run_ends_and_how_soon_only_if_it_reads_that_at_once() {
+    let end: Zoned = "2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap();
+    for (left, says) in [
+        (None, ""),
+        (Some(600), ", in about 10 minutes"),
+        (Some(599), ", in about 9 minutes"),
+        (Some(120), ", in about 2 minutes"),
+        (Some(119), ", in about 1 minute"),
+        (Some(59), ", in less than a minute"),
+        (Some(0), ", in less than a minute"),
     ] {
-        let told = Ending::new(now, secs(3600)).tell(now + secs(after));
-        let told = told.unwrap();
-        assert!(told.contains(left), "{after}: {told}");
+        let told = text(&end, left.map(secs));
+        let says = format!("stops this run at 14:05:09 (UTC+02:00){says}, when");
+        assert!(told.contains(&says), "{left:?}: {told}");
+    }
+}
+
+#[test]
+fn the_time_that_an_agent_hears_is_that_of_the_end_of_its_limit() {
+    for at_once in [true, false] {
+        let (now, before) = (Instant::now(), Zoned::now());
+        let mut ending = Ending::new(now, secs(3600));
+        let told = ending.tell(now + secs(3300), at_once).unwrap();
+        let after = Zoned::now();
+        // It can be told in any second from before to after.
+        let seconds = (0..).map(secs).map(|later| &before + later);
+        let mut seconds = seconds.take_while(|at| *at <= &after + secs(1));
+        let is_it = |at: Zoned| {
+            let end = at + secs(300);
+            told.contains(&end.strftime(" at %H:%M:%S (UTC%:z)").to_string())
+        };
+        assert!(seconds.any(is_it), "{told}");
+        assert_eq!(told.contains("in about 5 minutes"), at_once, "{told}");
     }
 }

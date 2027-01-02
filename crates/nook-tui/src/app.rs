@@ -383,6 +383,9 @@ impl App {
                 space.link = Link::Refused(message);
             }
             Update::Message(message) => {
+                if let Some(merged) = space.merges_now(&message) {
+                    self.notifier.add_merged(number, merged);
+                }
                 let tasks = space.apply(message);
                 begins_to_need_you = !tasks.is_empty();
                 if is_news {

@@ -31,6 +31,8 @@ pub enum ActionKind {
     /// Pushes the task, and opens a pull request if none is open.
     OpenPullRequest,
     Merge,
+    /// Ends the hold, so that Nook merges it by itself.
+    LetNookMerge,
     /// Takes something away from what the task waits for.
     Change,
     CorrectOther,

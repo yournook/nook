@@ -9,7 +9,8 @@ use common::project::{FAKE, GitHubProject};
 use nook_core::records::task::{TaskId, TaskState};
 use nook_protocol::event::{Event, PullRequest};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, Step, TempHome, Terminal, git, wait_until, write_executable,
+    FakeAgent, FakeGitHub, Step, TempHome, Terminal, git, stderr_of, stdout_of, wait_until,
+    write_executable,
 };
 use serde_json::{Value, json};
 
@@ -166,7 +167,7 @@ impl GitHubProject {
     }
 }
 
-/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
+/// Protects `docs/security-model.md#what-nook-protects`, "nook merges only what you confirmed"
 #[test]
 fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
     let fixture = GitHubProject::new();
@@ -189,7 +190,7 @@ fn a_key_and_enter_merge_only_after_the_confirmation_and_the_task_closes() {
     fixture.assert_merged(&commit, "merge");
 }
 
-/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
+/// Protects `docs/security-model.md#what-nook-protects`, "nook merges only what you confirmed"
 #[test]
 fn the_merge_command_needs_no_terminal_and_has_to_name_the_pull_request() {
     let fixture = GitHubProject::new();
@@ -285,7 +286,7 @@ put pull request #1 into the merge queue; task 1 is closed once GitHub has merge
     assert!(status.contains("in the merge queue"), "{status}");
 }
 
-/// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
+/// Protects `docs/security-model.md#what-nook-protects`, "nook merges only what you confirmed"
 #[test]
 fn a_failed_check_stops_the_merge_command_and_the_key() {
     let fixture = GitHubProject::new();
@@ -303,6 +304,72 @@ fn a_failed_check_stops_the_merge_command_and_the_key() {
         "Pull request #1 cannot be merged now: CI failed: test",
     );
     fixture.assert_nothing_merged();
+}
+
+/// Protects `docs/terminal-ui/pull-requests.md#let-nook-merge`.
+#[test]
+fn a_task_that_is_held_back_from_its_start_waits_until_it_is_released() {
+    let on = "[pull_request]\nauto_merge = true\n";
+    let fixture = GitHubProject::with(on);
+    // So nothing is there that nook could merge.
+    fixture.github.refuse(Some("No"));
+    fixture.nook(&["daemon", "start"], 0);
+    fs::write(fixture.home.nook_dir().join("nook.toml"), on).unwrap();
+    fixture.nook(&["run", "--no-auto-merge", "Add the file"], 0);
+    fixture.wait_for_failure();
+    let status = fixture.prints(&["status", "1"]);
+    let waits = "you merge it, because you hold it back\n";
+    assert!(status.contains(waits), "{status}");
+
+    // Nobody is there to read what it ends.
+    let release = ["task", "hold-merge", "1", "--release"];
+    let number = fixture.details(1)["merge_holds"][0]["number"].to_string();
+    let refused = fixture.nook(&release, 1);
+    let holds = format!("task 1 waits for you because\n  {number}: you hold it back\n");
+    assert_eq!(stdout_of(&refused), holds);
+    let command = format!("`nook task hold-merge 1 --release {number}`");
+    let how = stderr_of(&refused);
+    assert!(
+        how.contains("changed nothing") && how.contains(&command),
+        "{how}"
+    );
+    let other = fixture.refused(&[&release[..], &["999"]].concat());
+    assert!(other.contains("999 does not hold task 1 back"), "{other}");
+    assert!(fixture.prints(&["status", "1"]).contains(waits));
+
+    assert_eq!(
+        fixture.prints(&[&release[..], &[&number]].concat()),
+        "task 1: nook merges it by itself\n"
+    );
+    assert_eq!(
+        fixture.prints(&release),
+        "nothing holds task 1 back\ntask 1: nook merges it by itself\n"
+    );
+    assert_eq!(
+        fixture.prints(&["task", "hold-merge", "1"]),
+        "task 1 waits for you to merge it, and `nook task hold-merge 1 --release` can let nook do \
+         it again\n"
+    );
+
+    for (answer, says, then) in [
+        (b"n\r", "changed nothing", waits),
+        (
+            b"y\r",
+            "task 1: nook merges it by itself",
+            "nook merges it by itself\n",
+        ),
+    ] {
+        let mut terminal = fixture.open(&release, 24, 100);
+        terminal.wait_for_text(LONG, "Go on? [y/N]");
+        let asked = terminal.screen_text();
+        assert!(asked.contains(": you hold it back"), "{asked}");
+        terminal.send(answer);
+        let status = terminal.wait_for_exit(LONG);
+        let screen = terminal.screen_text();
+        assert!(status.success() && screen.contains(says), "{screen}");
+        let status = fixture.prints(&["status", "1"]);
+        assert!(status.contains(then), "{status}");
+    }
 }
 
 #[test]

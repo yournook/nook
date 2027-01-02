@@ -315,7 +315,9 @@
             "origin": "unwatched"
           }
         ],
-        "is_held_by_person": true,
+        "unwatched_before": 2,
+        "found_at": "ba5eba11",
+        "held_by_person": 6,
         "is_on": true,
         "base": "main",
         "settings": "ba5e",
@@ -335,9 +337,9 @@
           "method": "squash"
         },
         "refused": {
+          "number": 7,
           "commit": "c0ffee",
-          "detail": "pull request #40 was not merged: a rule does not allow it",
-          "was_held": false
+          "detail": "pull request #40 was not merged: a rule does not allow it"
         }
       },
       "issue": {
@@ -725,7 +727,9 @@
             "origin": "unwatched"
           }
         ],
-        "is_held_by_person": true,
+        "unwatched_before": 2,
+        "found_at": "ba5eba11",
+        "held_by_person": 6,
         "is_on": true,
         "base": "main",
         "settings": "ba5e",
@@ -745,9 +749,9 @@
           "method": "squash"
         },
         "refused": {
+          "number": 7,
           "commit": "c0ffee",
-          "detail": "pull request #40 was not merged: a rule does not allow it",
-          "was_held": false
+          "detail": "pull request #40 was not merged: a rule does not allow it"
         }
       },
       "issue": {

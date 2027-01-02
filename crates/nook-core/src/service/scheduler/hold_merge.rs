@@ -27,8 +27,8 @@ impl Scheduler {
         let (project, id, shown) = (project.clone(), *task, shown.clone());
         self.blocking(move |this| {
             let task = this.open_store(&project)?.task(id)?;
-            let others = task.others_shown(&shown);
-            Ok(others.map(|it| it.origin.describe()).collect())
+            let holds = task.holds_shown(&shown).into_iter();
+            Ok(holds.map(|hold| hold.why().to_string()).collect())
         })
         .await
     }
@@ -39,9 +39,9 @@ impl Scheduler {
     /// Only the end of a hold is for the run that was `seen`, because nook may then merge what the
     /// task has. A hold is safe whatever the task does now, and holds every later run too.
     ///
-    /// A release ends the holds with the numbers `shown`, and a person's own one. If nobody knew
-    /// what the files were, it counts for them as they are at this moment: what somebody changes
-    /// later holds the task back again.
+    /// A release ends the holds with the numbers `shown`. If nobody knew what the files were, it
+    /// counts for them as they are at this moment: what somebody changes later holds the task back
+    /// again.
     pub(crate) async fn hold_merge(
         &self,
         project: ProjectName,
@@ -66,7 +66,7 @@ impl Scheduler {
                     files.accept();
                 }
             }
-            let task = store.record_all_checked(id, |task| {
+            let mut task = store.record_all_checked(id, |task| {
                 if !held {
                     seen.ensure_still(task)?;
                 }
@@ -76,6 +76,9 @@ impl Scheduler {
                 let changes = task.change_merge_holds(held, &shown).into_iter();
                 Ok(changes.map(Event::MergeHeld).collect())
             })?;
+            // The answer says who merges it now, like [`Self::tasks`].
+            task.project_is_stopped = store.stop()?.is_some();
+            task.not_merged = this.why_not_merged(&project, &task);
             this.try_merge_soon(&project, id);
             this.0.pushed.notify_one();
             Ok(task)

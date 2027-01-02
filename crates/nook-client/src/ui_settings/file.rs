@@ -22,30 +22,38 @@ pub(super) const LOCK_WAIT: Duration = Duration::from_secs(3);
 /// Only the person who it is of.
 const OWN: u32 = 0o600;
 
-/// A link that leads nowhere is not missing, because somebody made it.
-#[must_use]
-pub fn look(nook: &NookDir) -> Look {
-    let path = nook.ui_file();
-    let bytes = match fs::read(&path) {
+/// `None` if it is missing. A link that leads nowhere is not, because somebody made it. `name` is
+/// what a person calls the file, and an error names it.
+pub(super) fn text_of(path: &Path, name: &str) -> Result<Option<String>, String> {
+    let bytes = match fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound && !path.is_symlink() => {
-            return Look::Missing;
+            return Ok(None);
         }
         Err(error) => {
-            return Look::Unreadable(Problem::of_the_file(say!(
-                "{file} cannot be read: {error}",
-                file = UI_FILE,
-                error,
-            )));
+            return Err(say!("{file} cannot be read: {error}", file = name, error,));
         }
     };
-    String::from_utf8(bytes).map_or_else(
-        |error| {
-            let line = line_of(error.as_bytes(), error.utf8_error().valid_up_to());
-            Look::Unreadable(Problem::on_line(line, say!("the text is not valid UTF-8")))
-        },
-        Look::Text,
-    )
+    String::from_utf8(bytes).map(Some).map_err(|error| {
+        say!(
+            "{file}, line {line}: {what}",
+            file = name,
+            line = line_of(error.as_bytes(), error.utf8_error().valid_up_to()),
+            what = say!("the text is not valid UTF-8"),
+        )
+    })
+}
+
+#[must_use]
+pub fn look(nook: &NookDir) -> Look {
+    match text_of(&nook.ui_file(), UI_FILE) {
+        Ok(text) => of_text(text),
+        Err(why) => Look::Unreadable(Problem::of_the_file(why)),
+    }
+}
+
+fn of_text(text: Option<String>) -> Look {
+    text.map_or(Look::Missing, Look::Text)
 }
 
 /// Tells a change from a file that somebody is still writing.
@@ -84,19 +92,28 @@ pub fn watch(nook: &NookDir, told: Look, mut tell: impl FnMut(Look) -> bool) {
     }
 }
 
-/// Writes what `change` makes of the text, and returns what the file has then. Nothing is written if
-/// that is the same. An error says what to do. `wait` is for somebody else who writes.
 pub(super) fn write(
     nook: &NookDir,
     wait: Duration,
     change: impl Fn(&str) -> Result<String, String>,
 ) -> Result<Look, String> {
-    let failed =
-        |error: io::Error| say!("{file} cannot be written: {error}", file = UI_FILE, error,);
+    in_place(nook, &nook.ui_file(), UI_FILE, wait, change).map(of_text)
+}
+
+/// Writes what `change` makes of the text, and returns what the file has then. Nothing is written if
+/// that is the same. An error says what to do. `wait` is for somebody else who writes.
+pub(super) fn in_place(
+    nook: &NookDir,
+    path: &Path,
+    name: &str,
+    wait: Duration,
+    change: impl Fn(&str) -> Result<String, String>,
+) -> Result<Option<String>, String> {
+    let failed = |error: io::Error| say!("{file} cannot be written: {error}", file = name, error,);
     let is_busy = || {
         say!(
             "Something else is writing {file}. Try it again",
-            file = UI_FILE,
+            file = name,
         )
     };
     let Some(_lock) = lock(nook, wait).map_err(failed)? else {
@@ -104,22 +121,18 @@ pub(super) fn write(
     };
     // An editor knows nothing of the lock.
     for _ in 0..2 {
-        let before = look(nook);
-        let text = match &before {
-            Look::Missing => "",
-            Look::Text(text) => text,
-            Look::Unreadable(problem) => return Err(problem.to_string()),
-        };
+        let before = text_of(path, name)?;
+        let text = before.as_deref().unwrap_or_default();
         let now = change(text)?;
         if now == text {
             return Ok(before);
         }
-        let new = beside(&nook.ui_file(), &now).map_err(failed)?;
-        if look(nook) == before {
+        let new = beside(path, &now).map_err(failed)?;
+        if text_of(path, name)? == before {
             // The link stays, if it is one.
             let (new, file) = new;
             new.persist(file).map_err(|error| failed(error.error))?;
-            return Ok(Look::Text(now));
+            return Ok(Some(now));
         }
     }
     Err(is_busy())

@@ -139,7 +139,22 @@ If the command fails, for example because the task does not exist, it prints not
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 1,
+          "what": {
+            "by": "unknown"
+          }
+        },
+        {
+          "number": 2,
+          "what": {
+            "by": "unwatched"
+          }
+        }
+      ]
     },
     {
       "id": 2,
@@ -157,7 +172,16 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 16,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     }
   ],
   "next": null,
@@ -190,6 +214,8 @@ If the command fails, for example because the task does not exist, it prints not
 | [`queued_by`](status-json/next-start.md) | string | Why nook began this run by itself. Present only if it did and the task is `queued` or `waiting`. |
 | [`by_hand`](status-json/by-hand.md) | object or null | The commits that the branch of a stopped task has besides `commit`, because somebody committed after the checks. Null if there are none, or if nook has not looked yet. |
 | [`needs_you`](status-json/needs-you.md) | object or null | Why the task needs you, where you can see it, and the commands that help, the best one first. Null if it needs nobody, and in the output of any command other than `nook status`. |
+| [`merger`](status-json/merger.md) | object or null | Who merges the pull request, nook or you, and why, or who merged it. Null if the settings do not let nook merge by itself and the task is not merged. |
+| [`merge_holds`](status-json/merger.md#merge_holds) | array | Everything that keeps nook from merging the task by itself until a person releases it, also if the settings are off. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`: the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`: how far nook has read the issues of the project, or null if it does not read them or has not tried yet. |
 | `stop` | object or null | Next to `tasks`: who [stopped](terminal-ui/projects.md#stopping) the project, why, and when, or null if it is not stopped. |
@@ -347,6 +373,21 @@ If the command fails, for example because the task does not exist, it prints not
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 1,
+        "what": {
+          "by": "unknown"
+        }
+      },
+      {
+        "number": 2,
+        "what": {
+          "by": "unwatched"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -591,7 +632,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, and `needs_you` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, `needs_you`, `merger`, and `merge_holds` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -703,7 +744,16 @@ Each item of `logs`:
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
-    "needs_you": null
+    "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 7,
+        "what": {
+          "by": "unwatched"
+        }
+      }
+    ]
   },
   "pull_request": {
     "number": 1,

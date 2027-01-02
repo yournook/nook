@@ -1,22 +1,48 @@
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::protocol::Response;
 use nook_protocol::protocol::samples::status::all;
+use nook_protocol::pull_request::merger::samples::{sample_hold_of_gate, sample_task_to_merge};
+use nook_protocol::status::TaskDetails;
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
 
 use super::{Look, beyond_title, sections};
 use crate::card::Mark;
 
+fn details() -> TaskDetails {
+    let mut responses = all().responses.into_iter();
+    let found = responses.find_map(|response| match response {
+        Response::TaskDetails(details) => Some(*details),
+        _ => None,
+    });
+    found.unwrap()
+}
+
+#[test]
+fn the_pull_request_says_who_merges_it() {
+    let mut details = details();
+    let task = sample_task_to_merge([sample_hold_of_gate()]);
+    details.task.merge.merger = task.merger();
+    details.task.state = task.state;
+    details.commit.clone_from(&task.commit);
+    details.pull_request.clone_from(&task.pull_request);
+    details
+        .pull_request_status
+        .clone_from(&task.pull_request_status);
+    let sections = sections(&task, &details, &[]);
+    let texts = { sections.iter() }.flat_map(|section| &section.items);
+    let mut texts = texts.filter_map(|item| match &item.look {
+        Look::Text(text) => Some(text),
+        _ => None,
+    });
+    let says = "\nMerge: You merge it, because files changed after a gate was \
+                interrupted (src/plan.rs, src/invoice.rs and 1 more)\n";
+    assert!(texts.any(|text| text.contains(says)), "{sections:#?}");
+}
+
 #[test]
 fn what_is_known_is_listed_with_what_to_show_of_it() {
-    let mut details = all()
-        .responses
-        .into_iter()
-        .find_map(|response| match response {
-            Response::TaskDetails(details) => Some(*details),
-            _ => None,
-        })
-        .unwrap();
+    let mut details = details();
     details.task.needs_you = None;
     let commit = TaskCommit {
         hash: "0123456789abcdef".to_owned(),

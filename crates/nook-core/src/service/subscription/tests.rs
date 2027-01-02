@@ -314,6 +314,7 @@ fn create(store: &mut EventStore, prompt: Option<String>) {
         blocked_by: Vec::new(),
         priority: Priority::Urgent,
         started_by: None,
+        holds_merge: false,
     });
     created.unwrap();
 }

@@ -57,8 +57,8 @@ pub struct MergeHeld {
     /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<Origin>,
-    /// The [number](super::FromOthers::number) of the one that is over. An older Nook did not say
-    /// it, and then all of them are.
+    /// The [number](super::MergeHold::number) of the one that is over. An older Nook did not say it,
+    /// and then all of them are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ends: Option<u64>,
 }
@@ -100,54 +100,17 @@ pub enum Origin {
         /// How many others there are.
         more: usize,
     },
+    /// The same after a gate had started, which [`fold`](crate::task::fold) tells from the events.
+    /// Nobody can tell whether a gate left them or somebody edited them.
+    InGates {
+        names: Vec<String>,
+        more: usize,
+        is_interrupted: bool,
+    },
     /// Nook could not look whether somebody changed something.
     Unseen { why: String },
     /// An agent ran without the setting, so Nook did not look.
     Unwatched,
-}
-
-impl Origin {
-    /// For a person who decides whether Nook may merge the task.
-    #[must_use]
-    pub fn describe(&self) -> String {
-        match self {
-            Self::Unknown => say!("an earlier nook did not record who started it").to_owned(),
-            Self::Issue => say!("its text is from an issue").to_owned(),
-            Self::Lead => say!("a lead started it or wrote something for it").to_owned(),
-            Self::Commit { hash, by } => {
-                let hash = hash.get(..7).unwrap_or(hash);
-                match by {
-                    CommitBy::Person => say!("you made commit {hash}", hash),
-                    CommitBy::Agent | CommitBy::Unknown => {
-                        say!("nook cannot tell who made commit {hash}", hash)
-                    }
-                }
-            }
-            Self::Files { names, more: 0 } => {
-                let names = names.join(", ");
-                say!("nook cannot tell who changed {names}", names)
-            }
-            Self::Files { names, more } => {
-                let names = names.join(", ");
-                say!(
-                    one "nook cannot tell who changed {names} and {count} more file",
-                    many "nook cannot tell who changed {names} and {count} more files",
-                    count = more,
-                    names
-                )
-            }
-            Self::Unseen { why } => {
-                say!(
-                    "nook could not look whether somebody changed its files: {why}",
-                    why
-                )
-            }
-            Self::Unwatched => {
-                say!("an agent ran before nook looked whether somebody changed its files")
-                    .to_owned()
-            }
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

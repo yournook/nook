@@ -20,6 +20,8 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
 | `U` | Merges [the last changes of the tasks that it needs](../task-model.md#when-an-earlier-task-changes) into the task, and runs the gates again | Needs review, Failed, or Passed, if one of these tasks has a new commit or was merged, and you didn't reject the task | `nook task update` |
 | `p` | Pushes the task and opens a [pull request](pull-requests.md). If a task that it needs isn't merged or has changed, the dialog says that it is too early | Passed, if it has no open pull request, or commits that the open one lacks | `nook task pr`, which doesn't ask. If it is too early, it needs `--early` |
 | `m` | [Merges the pull request](pull-requests.md#merge-or-close-it) on GitHub | Passed, if its pull request can be merged now | `nook task merge <id> --pr <number>`, which doesn't ask |
+| `M` | Keeps nook from [merging the task by itself](pull-requests.md#let-nook-merge). The task then waits for you | If the settings let nook merge it, in every open state | `nook task hold-merge`, which doesn't ask |
+| `M` | Lets nook merge the task by itself again. The dialog lists everything that held it back | If something holds the task back that you can release | `nook task hold-merge --release`, which [asks unless it has the numbers of the reasons](pull-requests.md#let-nook-merge) |
 | `X` | [Closes the pull request](pull-requests.md#merge-or-close-it) on GitHub without a merge, with a comment if you write a reason | If the task has an open pull request | `nook task close-pr`, which doesn't ask |
 | `D` | Drops the task, with a note if you write one: removes the worktree, but keeps the branch, and keeps the logs until 20 more tasks are closed. Cancels a task that has never run | Every open state except Working | `nook task drop` |
 | `I` | Opens [an issue from a note](notes.md#an-issue-from-a-note) of the agent | If the agent left a note | |
@@ -38,7 +40,7 @@ Each key except `i` opens a dialog, and nothing happens until you press `enter` 
   - nook can't tell whether the worktree is still there, for example because its disk isn't connected. The message names the path that can't be read.
   - While the teardown runs, somebody makes a commit in a submodule that may be nowhere else. The teardown has run by then, and the message [says what to do](../security-model.md#what-nook-protects).
 - **After an action in the details, you are back on the board,** and the next task that needs you is chosen, so `enter` opens it. The last row says what was done. It names a key for the task only while that task is chosen.
-  - The details stay open if the daemon refuses, and after `C`, `E`, `I`, and the `s` that keeps nook from resuming a task, because the task doesn't go on then.
+  - The details stay open if the daemon refuses, and after `C`, `E`, `I`, `M`, and the `s` that keeps nook from resuming a task, because the task doesn't go on then.
   - If no other task needs you, the same one stays chosen.
   - If you closed the dialog before the daemon answered, nothing closes once you have pressed another key or clicked somewhere, or while [the conversation](talking.md) with the agent is open. The last row still says what was done.
   - If you opened the details from [the closed tasks](closed-tasks.md), you are back in that list, or on the board if the task is open again.

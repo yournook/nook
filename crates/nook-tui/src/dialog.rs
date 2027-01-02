@@ -208,6 +208,8 @@ pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String
         Action::Update => say!("Update").to_owned(),
         Action::Recheck => say!("Check again").to_owned(),
         Action::Merge => say!("Merge").to_owned(),
+        Action::HoldMerge => say!("Hold merge").to_owned(),
+        Action::LetNookMerge => say!("Let nook merge").to_owned(),
         Action::Close => say!("Close the pull request").to_owned(),
         Action::Drop => say!("Drop").to_owned(),
     }

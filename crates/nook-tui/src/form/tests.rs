@@ -59,7 +59,7 @@ pub(super) fn board(state: TaskState, size: (u16, u16)) -> App {
 }
 
 /// Leaves out what reads the agents.
-fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
+pub(super) fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
     let asks = app.asks.drain(..).map(answers::asked);
     asks.filter_map(|asked| match asked {
         (form, Asked::Do(_, purpose, request)) => Some((form, purpose, *request)),
@@ -287,6 +287,7 @@ fn a_new_task_gets_the_pasted_prompt_unchanged_and_the_other_rows() {
         title: None,
         after: Vec::new(),
         priority: Priority::Normal,
+        holds_merge: false,
     });
     assert_eq!(asked.2, expected);
 
@@ -427,6 +428,7 @@ fn a_new_task_can_begin_a_conversation_and_then_needs_no_prompt() {
             title: None,
             after: Vec::new(),
             priority: Priority::Normal,
+            holds_merge: false,
         });
         assert_eq!(asked.2, expected);
 
@@ -975,7 +977,13 @@ fn what_only_changes_the_task_leaves_its_details_open() {
     press(&mut app, KeyCode::Right);
     decide(&mut app, "", &queued, true);
     assert_eq!(opened(&app), Some(id(2)));
-    let stays = [Action::Change, Action::Prompt, Action::NoResume];
+    let stays = [
+        Action::Change,
+        Action::Prompt,
+        Action::NoResume,
+        Action::HoldMerge,
+        Action::LetNookMerge,
+    ];
     let mut all = Action::ALL.to_vec();
     all.retain(|action| !action.ends_the_turn());
     assert_eq!(all, stays);

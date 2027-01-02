@@ -72,6 +72,16 @@ fn that_the_projects_changed_is_heard_without_a_handshake_and_is_none() {
 }
 
 #[test]
+fn the_settings_are_checked_also_for_a_client_of_another_version() {
+    let mut session = Session::new();
+
+    let response = handle(&mut session, r#"{"type":"check_settings"}"#);
+
+    assert_eq!(response, Response::SettingsChecked { mistake: None });
+    assert_eq!(session, Session::AwaitingHello);
+}
+
+#[test]
 fn a_handshake_with_another_version_reports_both_versions() {
     let mut session = Session::new();
     let client = PROTOCOL_VERSION + 1;

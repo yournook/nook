@@ -4,6 +4,7 @@ When a task begins to need you, in any project of the list, nook sends a notific
 
 - The notification names the project, the task, and why it needs you, such as `a gate did not pass: checks failed: "test" exited with code 101`. If there are several causes, it has as many of them as there is room for. `nook status <task-id>` also says where to look and [what helps](../status-json/needs-you.md).
 - If the pull request of a task was merged and [nook can't close the task](pull-requests.md#a-merged-task-that-stays-open), the task begins to need you once the second try has failed. Later tries that fail send nothing.
+- If [nook has merged a task by itself](pull-requests.md#let-nook-merge), a notification without a sound says so, such as `nook merged task 12`. A merge by a person sends nothing.
 - nook waits 2 seconds for other tasks. If several need you by then, you get one notification with their number.
 - While the terminal has the focus, you get only the sound. A terminal that doesn't report its focus gets both.
 - nook sends nothing in these cases:

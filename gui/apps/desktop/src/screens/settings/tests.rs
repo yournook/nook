@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
+use nook_app_model::LocalDaemon;
 use nook_app_model::nook_client::ui_settings::KeyAction;
 use nook_words::Language;
 use tempfile::TempDir;
@@ -83,7 +84,7 @@ fn a_switch_turns_and_what_has_choices_opens_them(cx: &mut TestAppContext) {
     assert_eq!(super::tests::view(&shell, cx), view);
 
     later(cx);
-    press("G k", cx);
+    press("G k k", cx);
     press("enter", cx);
     until(cx, |cx| {
         cx.update(|_, cx| !settings::is_on(Setting::Motion, cx))
@@ -91,6 +92,55 @@ fn a_switch_turns_and_what_has_choices_opens_them(cx: &mut TestAppContext) {
     let text = read(&home);
     assert!(text.starts_with("# mine\n"), "{text}");
     assert!(text.contains("language = \"ja\"") && text.contains("motion = false"));
+}
+
+/// It is in another file, and the one of the app stays as it is.
+#[gpui::test]
+fn nook_merges_by_itself_once_the_person_turns_it_on(cx: &mut TestAppContext) {
+    let (_shell, _view, [home, _files], cx) = opened("# mine\n", cx);
+    let now = |cx: &mut VisualTestContext| cx.update(|_, cx| settings::auto_merge(cx).cloned());
+    until(cx, |cx| now(cx) == Some(Ok(false)));
+    later(cx);
+    press("G k", cx);
+    press("enter", cx);
+    until(cx, |cx| now(cx) == Some(Ok(true)));
+    let file = own_settings(&home);
+    let text = std::fs::read_to_string(&file).unwrap();
+    assert_eq!(text, "[pull_request]\nauto_merge = true\n");
+    assert_eq!(read(&home), "# mine\n");
+
+    // Somebody else has written something that nobody can read, and nook does not touch it.
+    std::fs::write(&file, "[pull_request\n").unwrap();
+    press("q cmd-,", cx);
+    until(cx, |cx| matches!(now(cx), Some(Err(_))));
+    later(cx);
+    press("G k", cx);
+    press("enter", cx);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "[pull_request\n");
+    assert!(cx.update(|_, cx| settings::problem(cx).is_none()));
+}
+
+/// While the window is open, the file can get a mistake.
+#[gpui::test]
+fn a_switch_that_cannot_be_written_says_why(cx: &mut TestAppContext) {
+    let (_shell, _view, [home, _files], cx) = opened("", cx);
+    until(cx, |cx| {
+        cx.update(|_, cx| settings::auto_merge(cx).is_some())
+    });
+    std::fs::write(own_settings(&home), "[pull_request\n").unwrap();
+    later(cx);
+    press("G k enter", cx);
+    until(cx, |cx| cx.update(|_, cx| settings::problem(cx).is_some()));
+    let why = cx.update(|_, cx| settings::problem(cx).unwrap().to_owned());
+    assert!(why.starts_with("~/.nook/nook.toml has a mistake."), "{why}");
+    assert_eq!(
+        cx.update(|_, cx| settings::auto_merge(cx).cloned()),
+        Some(Ok(false))
+    );
+}
+
+fn own_settings(home: &TempDir) -> std::path::PathBuf {
+    LocalDaemon::new(home.path()).nook().config_file()
 }
 
 #[gpui::test]

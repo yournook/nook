@@ -351,6 +351,7 @@ impl App {
             | KeyAction::Recheck
             | KeyAction::PullRequest
             | KeyAction::Merge
+            | KeyAction::HoldMerge
             | KeyAction::ClosePullRequest
             | KeyAction::Drop => {
                 let live = &self.spaces.shown().live;

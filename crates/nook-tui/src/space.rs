@@ -3,10 +3,11 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use nook_protocol::board::{Board, Group};
+use nook_protocol::event::Event;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::protocol::Response;
 use nook_protocol::subscription::LiveTasks;
-use nook_protocol::task::{Task, TaskId};
+use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::Link;
 use crate::details::Looked;
@@ -117,6 +118,18 @@ impl Space {
         let entered = { self.needed.as_ref() }.map_or_else(BTreeSet::new, |before| &now - before);
         self.needed = Some(now);
         entered
+    }
+
+    /// The task that Nook has merged by itself, if the next message closes it for that.
+    pub(crate) fn merges_now(&self, message: &Response) -> Option<TaskId> {
+        let Response::Event(recorded) = message else {
+            return None;
+        };
+        let Event::StateChanged(change) = &recorded.event else {
+            return None;
+        };
+        let task = self.live.task(recorded.task)?;
+        (change.to == TaskState::Merged && task.was_merged_by_nook()).then_some(task.id)
     }
 
     fn waiting(&self) -> BTreeSet<TaskId> {

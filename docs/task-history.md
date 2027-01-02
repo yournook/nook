@@ -45,7 +45,7 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `✗ no start` | nook tried to start the task on its own and could not. It [tries again](status-json/next-start.md). Or the agent did not start for a conversation, and only the gates run. |
 | `‖ no resume` | You told nook not to resume the task after the limit. |
 | `‖ waits` | The changes of the tasks it needs conflict with each other, so it can't start yet. |
-| `✓ merged`, `✗ dropped`, `✓ cleaned` | The task was closed. |
+| `✓ merged`, `✗ dropped`, `✓ cleaned` | The task was closed. A merge is `by nook` if [nook did it by itself](terminal-ui/pull-requests.md#let-nook-merge), and `by a person` otherwise, here or on GitHub. |
 
 Below a start, `told:` shows what new information the agent got: the log of the failed gates, why you rejected the task, or what you wrote. It is one line, cut after 200 characters with a `…`. nook also describes the task to the agent, but that isn't shown here. If you wrote nothing for a retry, the line says `the first prompt`.
 

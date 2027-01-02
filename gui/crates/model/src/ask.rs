@@ -16,11 +16,12 @@ use nook_protocol::limit::GateLimit;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
-use nook_protocol::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_protocol::pull_request::{MergeHold, MergeMethod, MergePlan, Plan};
 use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::stop::Stop;
+use nook_protocol::task::Seen;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
@@ -191,6 +192,15 @@ impl Machine {
         let path = path.to_owned();
         let text = self.text(key, TaskText::File { path })?;
         Ok(Patch::parse(&text.bytes))
+    }
+
+    pub fn files(&self, key: &TaskKey, paths: &[String]) -> Answer<Patch> {
+        let patches = paths.iter().map(|path| self.file(key, path));
+        let patches = patches.collect::<Answer<Vec<_>>>()?;
+        let files = patches.into_iter().flat_map(|patch| patch.files);
+        Ok(Patch {
+            files: files.collect(),
+        })
     }
 
     pub fn commit(&self, key: &TaskKey, hash: &str) -> Answer<Patch> {
@@ -492,6 +502,35 @@ impl Machine {
                 method,
             },
         )
+    }
+
+    /// Keeps Nook from merging the task by itself.
+    pub fn hold_merge(&self, key: &TaskKey) -> Answer<TaskReport> {
+        self.ask_task(
+            key,
+            &Request::HoldMerge {
+                project: key.project.clone(),
+                task: key.task,
+                run: None,
+                held: true,
+                shown: Vec::new(),
+            },
+        )
+    }
+
+    /// Ends what the person was `shown`, and not what came after that.
+    pub fn let_nook_merge(
+        &self,
+        key: &TaskKey,
+        run: u32,
+        shown: &[MergeHold],
+    ) -> Answer<TaskReport> {
+        let seen = Seen {
+            task: key.task,
+            run: Some(run),
+        };
+        let request = Request::release_merge(key.project.clone(), seen, shown);
+        self.ask_task(key, &request)
     }
 
     /// Closes it without a merge. The `reason` becomes a comment.

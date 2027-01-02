@@ -18,6 +18,7 @@ pub use self::place::Place;
 use crate::dependency::describe_stuck;
 use crate::event::{Signal, SignalKind, unix_millis};
 use crate::pull_request::Problem;
+use crate::pull_request::merger::all_of;
 use crate::task::{Need, StoppedBy, Task, TaskState};
 
 pub mod action;
@@ -99,6 +100,8 @@ pub enum CauseKind {
     CiFailed,
     /// GitHub took the pull request out of the merge queue.
     TakenOutOfQueue,
+    /// Nook does not merge it by itself, although the settings ask for it.
+    YouMerge,
     /// Nook could not push it, or not open its pull request. This alone does not stop the task: it
     /// stays Ready on the board.
     PushFailed,
@@ -149,6 +152,7 @@ impl CauseKind {
             Self::ChangesRequested => say!("changes were requested on the pull request"),
             Self::CiFailed => say!("CI failed"),
             Self::TakenOutOfQueue => say!("GitHub took it out of the merge queue"),
+            Self::YouMerge => say!("nook leaves the merge to you"),
             Self::PushFailed => say!("nook could not push the task or open its pull request"),
         }
     }
@@ -243,6 +247,7 @@ impl Cause {
             Need::UpdateFailed => Self::new(CauseKind::UpdateFailed, task.why_not_pushed()),
             Need::NotClosed(why) => Self::new(CauseKind::NotClosed, Some((*why).to_owned())),
             Need::PullRequest(problem) => Self::of_problem(problem),
+            Need::Merge(why) => Self::new(CauseKind::YouMerge, Some(all_of(why))),
         }
     }
 

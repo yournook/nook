@@ -32,9 +32,14 @@ pub fn read(from: &mut impl Read, buffer: &mut [u8]) -> io::Result<usize> {
     }
 }
 
+/// Whether somebody is there to answer [`confirm`].
+pub fn can_ask() -> bool {
+    io::stdin().is_terminal() && io::stdout().is_terminal()
+}
+
 /// An empty answer means no.
 pub fn confirm(says: &str) -> anyhow::Result<bool> {
-    if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
+    if !can_ask() {
         bail!("changed nothing: this {says}, so without a terminal it needs `--yes`");
     }
     loop {

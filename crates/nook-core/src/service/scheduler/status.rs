@@ -29,9 +29,12 @@ impl Scheduler {
             let tasks = store.tasks()?;
             let activities = this.read_activities(&name);
             let settings = OnceCell::new();
+            let is_stopped = store.stop()?.is_some();
             let report = |mut task: Task| {
                 task.tell(activities.get(&task.id).copied());
                 task.not_closed = this.why_not_closed(&name, &task);
+                task.not_merged = this.why_not_merged(&name, &task);
+                task.project_is_stopped = is_stopped;
                 let needs_you = this.what_it_needs(&name, store, &task, &settings);
                 TaskReport {
                     needs_you: needs_you.map(Box::new),
@@ -203,11 +206,16 @@ impl Scheduler {
         let logs = self.0.nook.task_logs(project, id);
         let (this, name) = (self.clone(), project.clone());
         let read = self.with_store(project, move |store| {
+            let is_stopped = store.stop()?.is_some();
             let (details, known) = status::details_and(store, &logs, id, |task, history| {
                 let settings = this.settings_of(&name);
                 let if_resumed = this.if_resumed(task, history, &settings);
                 let accepted = this.accepted(store, task, history, &settings);
-                (if_resumed, accepted, task.clone())
+                let task = Task {
+                    project_is_stopped: is_stopped,
+                    ..task.clone()
+                };
+                (if_resumed, accepted, task)
             })?;
             let (if_resumed, accepted, task) = known;
             Ok((details, if_resumed, accepted?, task))
@@ -221,6 +229,8 @@ impl Scheduler {
         details.task.activity = activity.filter(|_| runs);
         task.tell(activity);
         task.not_closed = self.why_not_closed(project, &task);
+        task.not_merged = self.why_not_merged(project, &task);
+        details.task.merge.merger = task.merger();
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);
         let project = project.clone();
         let told = self.blocking(move |this| {

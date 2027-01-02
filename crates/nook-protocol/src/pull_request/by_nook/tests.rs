@@ -1,3 +1,5 @@
+use std::slice;
+
 use super::{ByNook, Held, Never, Wait, is_about_ci, skips_ci};
 use crate::by_hand::samples::sample_by_hand;
 use crate::by_hand::{ByHand, CommitBy};
@@ -11,12 +13,13 @@ use crate::event::{
 use crate::protocol::Request;
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_unreachable};
+use crate::pull_request::merger::samples::{sample_run_to_merge, sample_status_to_merge};
 use crate::pull_request::{
     BaseChecks, BaseNow, Comment, Conflict, FromOthers, IfNookMerges, MergeQueue, Mergeability,
     NotPassed, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
-    Review, ReviewVerdict, Rules, SettingsThere,
+    Review, ReviewVerdict, Rules, SettingsThere, numbers_of,
 };
-use crate::task::{Task, TaskId, TaskState};
+use crate::task::{Seen, Task, TaskId, TaskState};
 
 const COMMIT: &str = "c0ffee";
 
@@ -31,8 +34,8 @@ fn after(events: impl IntoIterator<Item = Event>) -> Task {
 /// No event has the number of an earlier one that holds the task.
 fn with(task: &Task, events: impl IntoIterator<Item = Event>) -> Task {
     let mut events = recorded(events);
-    let last = numbers(task).into_iter().max().unwrap_or_default();
-    { events.iter_mut() }.for_each(|event| event.seq += last);
+    let last = { numbers_of(&task.merge_holds()).into_iter() }.max();
+    { events.iter_mut() }.for_each(|event| event.seq += last.unwrap_or_default());
     { events.iter() }
         .fold(Some(task.clone()), Task::after)
         .unwrap()
@@ -93,38 +96,11 @@ fn decided(from: TaskState, verdict: Verdict) -> Event {
 }
 
 fn check() -> PullRequestCheck {
-    PullRequestCheck {
-        name: "test".to_owned(),
-        outcome: PullRequestCheckOutcome::Passed,
-        url: None,
-        job: Some(1),
-        proves_nothing: false,
-        log: None,
-    }
+    sample_status_to_merge().checks.remove(0)
 }
 
 fn status() -> PullRequestStatus {
-    PullRequestStatus {
-        state: PullRequestState::Open,
-        commit: COMMIT.to_owned(),
-        base: "main".into(),
-        base_commit: Some("ba5e2".to_owned()),
-        mergeability: Mergeability::Clean,
-        checks: vec![check()],
-        reviews: Vec::new(),
-        comments: Vec::new(),
-        has_more: false,
-        is_draft: false,
-        rules: Rules::Met,
-        checks_registered: true,
-        had_time_for_checks: true,
-        has_checks_to_come: false,
-        has_open_suite: false,
-        is_before_base_moved: false,
-        base_now: base(BaseChecks::Workflows, "ba5e"),
-        if_nook_merges: Some(settings(&sample_config().config_commit, true).into()),
-        merge_queue: MergeQueue::NoQueue,
-    }
+    sample_status_to_merge()
 }
 
 fn settings(commit: &str, are_there: bool) -> IfNookMerges {
@@ -152,19 +128,8 @@ fn observed(status: PullRequestStatus) -> Event {
     Event::PullRequestObserved(Box::new(status))
 }
 
-/// What happens to a task until Nook merges it.
 fn run(task: TaskCreated, auto_merge: bool) -> Vec<Event> {
-    vec![
-        Event::TaskCreated(task),
-        Event::ConfigRecorded(config(auto_merge)),
-        moved(TaskState::Preparing, TaskState::Running),
-        moved(TaskState::Running, TaskState::Verifying),
-        committed(),
-        changed("src/lib.rs"),
-        moved(TaskState::Verifying, TaskState::Passed),
-        Event::PullRequestRecorded(sample_pull_request()),
-        observed(status()),
-    ]
+    sample_run_to_merge(task, auto_merge)
 }
 
 fn ready() -> Task {
@@ -635,7 +600,11 @@ fn a_request_to_release_has_the_number_of_each_reason_of_the_task() {
         held: false,
         shown: vec![2, 3],
     };
-    let request = Request::release_merge("app".parse().unwrap(), &task);
+    let seen = Seen {
+        task: task.id,
+        run: Some(task.runs),
+    };
+    let request = Request::release_merge("app".parse().unwrap(), seen, &task.merge_holds());
     assert_eq!(request, expected);
 }
 
@@ -1181,57 +1150,171 @@ fn a_setting_that_was_turned_off_counts_until_the_next_run_starts_with_it_on() {
     assert_eq!(answer(&off), ByNook::Off);
 }
 
-/// So that each event says what a person decided about.
+/// So that each event says what a person decided about, and ends nothing that they were not shown.
 #[test]
-fn a_release_is_for_each_hold_and_for_what_github_refused() {
-    let change = |held, by| MergeHeld {
+fn a_release_ends_exactly_what_has_the_numbers() {
+    let change = |held, by, what, ends| MergeHeld {
         held,
         by,
-        what: None,
-        ends: None,
+        what,
+        ends,
     };
     let (person, nobody) = (HoldBy::Person, HoldBy::Nobody);
-    let of_unknown = |number| MergeHeld {
-        what: Some(Origin::Unknown),
-        ends: Some(number),
-        ..change(false, nobody)
-    };
-    let task = ready();
-    assert_eq!(task.change_merge_holds(false, &[]), []);
-    assert_eq!(task.change_merge_holds(true, &[]), [change(true, person)]);
+    let held = change(true, person, None, None);
+    assert_eq!(ready().change_merge_holds(false, &[]), []);
+    assert_eq!(ready().change_merge_holds(true, &[]), [held]);
 
-    let held = [person, nobody, HoldBy::Settings].map(|by| hold(true, by));
-    let task = with(&task, held);
-    assert_eq!(task.change_merge_holds(true, &[]), []);
-    // The settings are not theirs to release.
-    let released = [of_unknown(2), change(false, person)];
-    assert_eq!(task.change_merge_holds(false, &[2]), released);
-
-    let refused = MergeFailed {
+    let refused = Event::MergeFailed(MergeFailed {
         commit: ready().commit.unwrap(),
         detail: "Not allowed".to_owned(),
         was_held: false,
-    };
-    // A person holds it back already, and only that counts.
-    let held = with(&ready(), [hold(true, person)]);
-    let held = with(&held, [Event::MergeFailed(refused.clone())]);
-    assert_eq!(why_held(&held), [Held::ByPerson]);
-    for (held, released) in [
-        (None, change(false, person)),
-        (Some(hold(true, nobody)), of_unknown(1)),
-    ] {
-        let events = held
-            .into_iter()
-            .chain([Event::MergeFailed(refused.clone())]);
-        let task = with(&ready(), events);
-        assert!(matches!(answer(&task), ByNook::Never(Never::Refused(_))));
+    });
+    let holds = [hold(true, person), hold(true, nobody), refused];
+    let task = with(
+        &ready(),
+        holds.into_iter().chain([hold(true, HoldBy::Settings)]),
+    );
+    let left = |task: &Task| numbers_of(&task.merge_holds());
+    assert_eq!(left(&task), [1, 2, 3]);
+    assert_eq!(task.change_merge_holds(true, &[]), [], "it is held already");
+
+    let ends = [
+        change(false, person, None, Some(1)),
+        change(false, nobody, Some(Origin::Unknown), Some(2)),
+        change(false, person, None, Some(3)),
+    ];
+    for (end, others) in ends.iter().zip([[2, 3], [1, 3], [1, 2]]) {
+        let number = end.ends.unwrap();
         assert_eq!(
-            task.change_merge_holds(false, &[1]),
-            std::slice::from_ref(&released)
+            task.change_merge_holds(false, &[number]),
+            slice::from_ref(end)
         );
-        let task = with(&task, [Event::MergeHeld(released)]);
-        assert_eq!(answer(&task), ByNook::Now);
+        let after = with(&task, [Event::MergeHeld(end.clone())]);
+        assert_eq!(left(&after), others, "{number}");
     }
+    assert_eq!(task.change_merge_holds(false, &[1, 2, 3]), ends);
+    // The settings are not theirs to release.
+    let released = with(&task, ends.map(Event::MergeHeld));
+    assert_eq!(why_held(&released), [Held::TurnedOff]);
+
+    // An older Nook did not say which one.
+    for (by, others) in [(person, [2]), (nobody, [1])] {
+        let after = with(&task, [hold(false, by)]);
+        assert_eq!(left(&after), others, "{by:?}");
+    }
+}
+
+/// The task is from a lead that has asked for it to be held back.
+#[test]
+fn one_event_that_gives_two_reasons_is_ended_with_one_number() {
+    let task = after(run(
+        TaskCreated {
+            started_by: Some(StartedBy::Lead),
+            holds_merge: true,
+            ..created("nook/1")
+        },
+        true,
+    ));
+    let holds = task.merge_holds();
+    assert_eq!(holds.len(), 2);
+    assert_eq!(numbers_of(&holds), [1]);
+    let ends = task.change_merge_holds(false, &[1]);
+    let released = with(&task, ends.into_iter().map(Event::MergeHeld));
+    assert_eq!(answer(&released), ByNook::Now);
+}
+
+/// A person who has read a reason hears of it again only if something came in since.
+#[test]
+fn a_run_in_which_nothing_happened_gives_no_reason_a_new_number() {
+    use TaskState::{Passed, Running};
+    let moved = |from, to| Event::StateChanged(change(from, to, "why"));
+    let starts = || moved(Passed, Running);
+    let back = || {
+        Event::StateChanged(StateChanged {
+            back_from: Some(TaskState::Verifying),
+            ..change(Running, Passed, "why")
+        })
+    };
+    let gone = || {
+        Event::StateChanged(StateChanged {
+            conversation_gone: true,
+            ..change(Running, TaskState::Failed, "why")
+        })
+    };
+    let off = Event::ConfigRecorded(config(false));
+    let lead = || Event::MergeHeld(MergeHeld::because(Origin::Lead));
+    let before = with(&ready(), [off, starts(), moved(Running, Passed)]);
+    let numbers = |events: Vec<Event>| numbers_of(&with(&before, events).merge_holds());
+    assert_eq!(numbers(vec![]), [2]);
+    // It starts at the event after the last number.
+    assert_eq!(numbers(vec![starts()]), [3], "an agent runs");
+    assert_eq!(numbers(vec![starts(), back()]), [2]);
+    assert_eq!(numbers(vec![starts(), gone()]), [2]);
+    assert_eq!(numbers(vec![starts(), back(), starts(), back()]), [2]);
+    assert_eq!(numbers(vec![starts(), moved(Running, Passed)]), [3]);
+
+    // Another reason that came meanwhile stays new, and the older one is still the first.
+    let with_lead = with(&before, [lead(), starts(), lead(), back()]);
+    assert_eq!(
+        with_lead.others_in_it(),
+        [(2, Origin::Unwatched), (5, Origin::Lead)]
+            .map(|(number, origin)| FromOthers { number, origin })
+    );
+    // What ends before an agent starts says nothing about the run before it.
+    let not_started = Event::StateChanged(StateChanged {
+        back_from: Some(TaskState::Verifying),
+        ..change(TaskState::Preparing, Passed, "why")
+    });
+    let after = vec![starts(), moved(Running, Passed), not_started];
+    assert_eq!(numbers(after), [3]);
+}
+
+/// Each change of the state makes Nook look again for commits that no run made.
+#[test]
+fn the_same_commits_that_are_found_again_keep_their_number() {
+    let found = |by_hand: &ByHand| {
+        Event::CommitsFound(CommitsFound {
+            by_hand: Some(Box::new(by_hand.clone())),
+            kept: Vec::new(),
+            without_base: false,
+        })
+    };
+    let first = sample_by_hand();
+    let numbers = |events: Vec<Event>| numbers_of(&with(&ready(), events).merge_holds());
+    assert_eq!(numbers(vec![found(&first), found(&first)]), [1]);
+
+    // The last one that a person made is the same, and somebody made another one after it.
+    let mut more = first.clone();
+    more.commit = "0123".to_owned();
+    more.commits.insert(0, more.commits[0].clone());
+    more.commits[0].by = CommitBy::Unknown;
+    assert_eq!(more.origin_of_others(), first.origin_of_others());
+    assert_eq!(numbers(vec![found(&first), found(&more)]), [2]);
+    assert_eq!(
+        numbers(vec![found(&first), found(&more), found(&first)]),
+        [3]
+    );
+
+    let ended = hold(false, HoldBy::Nobody);
+    assert_eq!(numbers(vec![found(&first), ended, found(&first)]), [3]);
+}
+
+/// Both are shown then, and the person decides about each.
+#[test]
+fn a_refusal_counts_also_while_a_person_holds_the_task() {
+    let refused = |commit: &str| {
+        Event::MergeFailed(MergeFailed {
+            commit: commit.to_owned(),
+            detail: "Not allowed".to_owned(),
+            was_held: false,
+        })
+    };
+    let numbers = |commit| {
+        let task = with(&ready(), [hold(true, HoldBy::Person), refused(commit)]);
+        numbers_of(&task.merge_holds())
+    };
+    assert_eq!(numbers(COMMIT), [1, 2]);
+    assert_eq!(numbers("01d"), [1], "it was about another commit");
 }
 
 #[test]

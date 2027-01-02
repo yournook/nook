@@ -247,7 +247,32 @@
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": {
+        "by": "person",
+        "is_merged": false,
+        "why": [
+          {
+            "kind": "commit_by_hand",
+            "text": "you made a commit",
+            "detail": "ba5eba11"
+          }
+        ],
+        "can": "release"
+      },
+      "merge_holds": [
+        {
+          "number": 5,
+          "what": {
+            "by": {
+              "commit": {
+                "hash": "ba5eba11",
+                "by": "person"
+              }
+            }
+          }
+        }
+      ]
     }
   ]
 }

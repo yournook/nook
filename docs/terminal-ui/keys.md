@@ -186,6 +186,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `recheck` | `c` | run the gates again | board, details, closed, talk |
 | `pull_request` | `p` | open a pull request, or push to it | board, details, closed, talk |
 | `merge` | `m` | merge the pull request | board, details, closed, talk |
+| `hold_merge` | `M` | keep nook from merging by itself, or let it | board, details, closed, talk |
 | `close_pull_request` | `X` | close the pull request | board, details, closed, talk |
 | `drop` | `D` | drop the task | board, details, closed, talk |
 | `other_output` | `e` | the other output of a log | details |

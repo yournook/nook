@@ -447,6 +447,7 @@ task 15 merged
   commit        c0ffee
   pull request  https://github.com/yournook/app/pull/40
   on GitHub     merged
+  merge         a person merged it
 
 changed files (2)
   +10 -2  src/lib.rs

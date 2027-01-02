@@ -24,7 +24,7 @@ nook                                              # opens the board in your term
 1. **The agent works alone.** Each task has its own branch and its own directory, so several can run at once, and your files stay as they are.
 2. **nook runs your checks.** They are ordinary commands in the `nook.toml`, such as your tests and your linter. They run on exactly the commit that nook made.
 3. **You are asked only when it matters.** If a check fails, you see its output and can let the agent fix it. Even if every check passes, nook can hold a task back until you approve or reject it, for example because it changed a file that your `nook.toml` protects, or weakened a test. The board says why.
-4. **What passed becomes a pull request, without asking you first.** nook pushes the branch and opens the pull request, which contains what you asked the agent. Then it follows the checks and reviews there. It never merges on its own. To open pull requests yourself, set [`auto = false`](docs/terminal-ui/pull-requests.md).
+4. **What passed becomes a pull request, without asking you first.** nook pushes the branch and opens the pull request, which contains what you asked the agent. Then it follows the checks and reviews there. You merge it, or [turn on that nook does](docs/terminal-ui/pull-requests.md#let-nook-merge) what passed everything. To open pull requests yourself, set [`auto = false`](docs/terminal-ui/pull-requests.md).
 
 nook runs on your machine and keeps the record of each task there. Your agent talks to its provider as it always does. At most once a day, nook asks GitHub whether a newer version of nook is out. You can [turn this check off](docs/install.md#learn-about-a-new-version).
 

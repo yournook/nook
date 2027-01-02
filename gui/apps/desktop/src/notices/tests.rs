@@ -14,12 +14,19 @@ impl Global for Sounds {}
 
 /// One more task needs the person, and the time to gather others is over.
 fn tell(cx: &mut VisualTestContext) -> (usize, usize) {
+    hear(&[NookEvent::Waiting(vec![key(1)])], cx)
+}
+
+/// How many sounds and notifications there are then.
+fn hear(events: &[NookEvent], cx: &mut VisualTestContext) -> (usize, usize) {
     let home = tempfile::tempdir().unwrap();
     cx.update(|_, cx| {
         devices::start(home.path(), cx);
         cx.set_global(Sounds::default());
         follow(cx);
-        Nook::of(cx).update(cx, |_, cx| cx.emit(NookEvent::Waiting(vec![key(1)])));
+        for event in events {
+            Nook::of(cx).update(cx, |_, cx| cx.emit(event.clone()));
+        }
     });
     cx.run_until_parked();
     cx.executor().advance_clock(GATHER);
@@ -45,6 +52,30 @@ fn a_notification_and_a_sound_come_while_the_person_is_away(cx: &mut TestAppCont
     let (_shell, _files, cx) = window_of(&Fake::new(), cx);
     away(cx);
     assert_eq!(tell(cx), (1, 1));
+}
+
+#[gpui::test]
+fn what_nook_merged_is_shown_and_not_heard(cx: &mut TestAppContext) {
+    let (_shell, _files, cx) = window_of(&Fake::new(), cx);
+    away(cx);
+    let merged = NookEvent::Merged(vec![key(1)]);
+    assert_eq!(hear(std::slice::from_ref(&merged), cx), (0, 1));
+    let shown = cx.cx.shown_system_notifications();
+    assert_eq!(shown[0].title, "nook merged task 1");
+    assert_eq!(shown[0].body, "App · one");
+    // What needs the person comes in the same moment.
+    let both = [merged, NookEvent::Waiting(vec![key(1)])];
+    assert_eq!(hear(&both, cx), (1, 3));
+}
+
+#[gpui::test]
+fn several_merged_tasks_are_one_notification(cx: &mut TestAppContext) {
+    let (_shell, _files, cx) = window_of(&Fake::new(), cx);
+    away(cx);
+    let merged = [1, 2].map(|task| NookEvent::Merged(vec![key(task)]));
+    assert_eq!(hear(&merged, cx), (0, 1));
+    let shown = cx.cx.shown_system_notifications();
+    assert_eq!(shown[0].title, "nook merged 2 tasks");
 }
 
 #[gpui::test]

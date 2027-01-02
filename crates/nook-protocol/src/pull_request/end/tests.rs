@@ -21,6 +21,7 @@ fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
             has_other_commits: false,
             checks,
             stops: stops.iter().copied().map(str::to_owned).collect(),
+            merger: None,
         })
     };
     let why = |state, readiness| {
@@ -69,6 +70,7 @@ fn a_pull_request_that_is_not_ready_says_why_it_is_not_merged() {
             has_other_commits: true,
             checks,
             stops: vec!["draft".to_owned()],
+            merger: None,
         });
         let expected = "pull request #40 has commits that no gate checked, \
                         so merge it at https://github.com/yournook/app/pull/40";
@@ -93,6 +95,7 @@ fn a_pull_request_that_lacks_commits_of_the_branch_says_so_instead_of_being_merg
         has_other_commits: false,
         checks: Checks::Passed,
         stops: Vec::new(),
+        merger: None,
     });
     let mut task = with_pull_request(TaskState::Passed);
     let found = ByHand {

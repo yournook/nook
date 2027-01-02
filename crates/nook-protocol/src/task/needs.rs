@@ -4,7 +4,7 @@ use super::{Task, TaskState};
 use crate::Error;
 use crate::error::describe;
 use crate::protocol::TaskNotClosed;
-use crate::pull_request::Problem;
+use crate::pull_request::{Problem, Why};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Need<'a> {
@@ -28,6 +28,8 @@ pub enum Need<'a> {
     /// Nook could not close it after the merge, because of this, and tries again.
     NotClosed(&'a str),
     PullRequest(Problem<'a>),
+    /// Nothing else is left, and Nook does not merge it by itself although the settings ask for it.
+    Merge(Vec<Why>),
 }
 
 /// Nook could not close a task whose pull request was merged, and tries again.
@@ -87,6 +89,15 @@ impl Task {
     /// if it is closed.
     #[must_use]
     pub fn needs_from_person(&self) -> Vec<Need<'_>> {
+        let needs = self.needs_before_merge();
+        if needs.is_empty() {
+            return self.need_of_merge().into_iter().collect();
+        }
+        needs
+    }
+
+    /// The same without the merge itself.
+    pub(crate) fn needs_before_merge(&self) -> Vec<Need<'_>> {
         if self.next_start().is_some() {
             return Vec::new();
         }

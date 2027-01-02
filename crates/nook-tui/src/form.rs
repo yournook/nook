@@ -29,6 +29,7 @@ pub(crate) mod fix;
 pub(crate) mod issue;
 mod keys;
 pub(crate) mod merge;
+pub(crate) mod merge_hold;
 pub(crate) mod new_task;
 pub(crate) mod pull_request;
 pub(crate) mod recheck;
@@ -37,6 +38,7 @@ pub(crate) mod said;
 use fix::ForFix;
 use issue::ForIssue;
 use merge::ForMerge;
+use merge_hold::ForRelease;
 use pull_request::ForPullRequest;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +105,7 @@ pub(crate) struct Form {
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
     pub(crate) closes: Option<u64>,
+    pub(crate) release: ForRelease,
     /// The run that the user has seen: the one that the screen showed when the dialog was opened,
     /// or the one that the last refusal named.
     pub(crate) run: Option<u32>,
@@ -165,6 +168,7 @@ impl Form {
             pull_request: ForPullRequest::default(),
             merge: ForMerge::default(),
             closes: None,
+            release: ForRelease::default(),
             run: None,
             ran_again: None,
             fix: ForFix::default(),
@@ -254,7 +258,9 @@ impl Form {
                 | Action::Update
                 | Action::Recheck
                 | Action::PullRequest
-                | Action::Merge,
+                | Action::Merge
+                | Action::HoldMerge
+                | Action::LetNookMerge,
                 _,
             )
             | Purpose::Issue(_) => &[],
@@ -427,11 +433,13 @@ impl App {
         let expects = prompt_form::seen(overview);
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
+        let holds = overview.merge_holds();
         self.open_form(Purpose::Act(action, id), &first, text);
         if let Some(form) = &mut self.form {
             match action {
                 Action::Change => form.schedule = schedule,
                 Action::Close => form.closes = number,
+                Action::LetNookMerge => form.release = ForRelease::new(holds),
                 Action::Prompt => form.expects = expects,
                 _ => {}
             }
@@ -494,6 +502,7 @@ fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
     match action {
         Action::Prompt => return prompt_form::why_not(overview, keys),
         Action::NoResume => return no_resume::why_not(id),
+        Action::HoldMerge | Action::LetNookMerge => return merge_hold::why_not(overview),
         Action::Fix => {
             return say!(
                 "Nothing is wrong with task {id} that its agent could fix.",

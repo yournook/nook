@@ -10,7 +10,7 @@ use super::{TaskWindow, decide, evidence::Shown, next_task_switch};
 use crate::nook::Nook;
 use crate::ui::button::{Button, button};
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, mono, strong, words};
+use crate::ui::words::{line, mono, strong, told, words};
 
 /// Above a text that the person began when they saw another run.
 fn of_earlier_run() -> &'static str {
@@ -193,7 +193,7 @@ impl TaskWindow {
             let caption = if step.by == Some(Do::Approve) && left > 0 {
                 strong(say!("{left} not looked at yet", left), 12.5, theme.yellow)
             } else {
-                words(step.does.clone(), 12.5, theme.muted)
+                told(&step.does, 12.5, theme.muted)
                     .max_w(px(280.))
                     .text_right()
             };

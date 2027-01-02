@@ -143,6 +143,7 @@ fn each_verb_decides_what_it_says() {
         ("recheck", Do::Recheck),
         ("pull_request", Do::OpenPullRequest),
         ("merge", Do::Merge),
+        ("hold_merge", Do::HoldMerge),
         ("close_pull_request", Do::ClosePullRequest),
         ("drop", Do::Drop),
         ("talk", Do::Talk),

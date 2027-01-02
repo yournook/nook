@@ -133,6 +133,7 @@ fn decides(action: KeyAction) -> Option<Do> {
         KeyAction::Recheck => Do::Recheck,
         KeyAction::PullRequest => Do::OpenPullRequest,
         KeyAction::Merge => Do::Merge,
+        KeyAction::HoldMerge => Do::HoldMerge,
         KeyAction::ClosePullRequest => Do::ClosePullRequest,
         KeyAction::Drop => Do::Drop,
         _ => return None,

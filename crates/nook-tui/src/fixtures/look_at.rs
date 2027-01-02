@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use nook_protocol::cause::place::before_merge;
 use nook_protocol::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
 use nook_protocol::event::{CheckOutcome, SignalKind};
 use nook_protocol::protocol::{Response, TaskNotClosed};
@@ -142,6 +143,7 @@ fn places(kind: CauseKind, details: &TaskDetails) -> Vec<Place> {
             let path = details.worktree.clone();
             [Place::Worktree { path }].into_iter().chain(page).collect()
         }
+        CauseKind::YouMerge => before_merge(details),
         _ if details.task.state == TaskState::Passed => page.collect(),
         _ if details.task.state == TaskState::Error => {
             details.logs.last().map(log).into_iter().collect()

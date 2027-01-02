@@ -248,6 +248,7 @@ fn only_one_check_runs_or_waits_and_none_after_a_result() {
     let none = at_rest(before.clone());
     let running = Task {
         running_check: Some(started("test")),
+        gate_cut_off: true,
         ..none.clone()
     };
     let waiting = Task {

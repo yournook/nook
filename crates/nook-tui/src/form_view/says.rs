@@ -3,6 +3,7 @@ use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
+use crate::form::merge_hold;
 use crate::form::{
     Form, Purpose, approve, drop, fix, issue, merge, new_task, pull_request, recheck,
 };
@@ -71,6 +72,12 @@ impl Says {
         self.before.extend(rows.map(|row| (row, style)));
     }
 
+    /// All of it, in as many rows as it takes.
+    pub(crate) fn reason(&mut self, text: &str, style: Style) {
+        let rows = wrap_between_words(text, self.room, usize::MAX).into_iter();
+        self.reasons.extend(rows.map(|row| (row, style)));
+    }
+
     /// Before the daemon said what would be done, says what the dialog `waits` for, and after a
     /// refusal why nothing can be done, and then the `rest`.
     pub(crate) fn plan<'a, T>(
@@ -90,6 +97,15 @@ impl Says {
         }
         None
     }
+}
+
+fn closes() -> [&'static str; 4] {
+    [
+        say!("It is closed on GitHub and not merged."),
+        say!("The task, its worktree, and its branches stay."),
+        "",
+        say!("Why, if you want a comment there that says so"),
+    ]
 }
 
 pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
@@ -149,6 +165,16 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 says.line(&said, text);
             }
         }
+        Action::HoldMerge => {
+            says.title = merge_hold::title(action, task);
+            for said in overview.map_or_default(|it| merge_hold::says_of_hold(it, &app.keys())) {
+                says.line(&said, text);
+            }
+        }
+        Action::LetNookMerge => {
+            says.title = merge_hold::title(action, task);
+            merge_hold::says_of_release(form, &mut says, text);
+        }
         Action::Retry => {
             says.title = say!("Retry task {task}?", task);
             says.before
@@ -174,17 +200,9 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             says.lines(&does, text);
         }
         Action::Close => {
-            says.title = say!(
-                "Close pull request #{number}",
-                number = form.closes.unwrap_or(0)
-            );
-            let closes = [
-                say!("It is closed on GitHub and not merged."),
-                say!("The task, its worktree, and its branches stay."),
-                "",
-                say!("Why, if you want a comment there that says so"),
-            ];
-            says.lines(&closes, text);
+            let number = form.closes.unwrap_or(0);
+            says.title = say!("Close pull request #{number}", number);
+            says.lines(&closes(), text);
         }
     }
     says

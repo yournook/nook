@@ -129,6 +129,7 @@ pub mod samples {
             running_check,
             waiting_check: None,
             checks_passed: Some(false),
+            gate_cut_off: false,
             commit: Some("c0ffee".to_owned()),
             pull_request: Some(sample_pull_request()),
             pull_request_status: Some(sample_status()),
@@ -159,6 +160,7 @@ pub mod samples {
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
             not_merged: None,
+            project_is_stopped: false,
         }
     }
 

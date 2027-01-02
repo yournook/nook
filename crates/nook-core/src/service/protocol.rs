@@ -57,7 +57,8 @@ pub enum Reply {
 /// Feed it the lines of a connection in order.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub enum Session {
-    /// Every command but `hello` is refused, except for `refresh_projects`.
+    /// Every command but `hello` is refused, except for those of a client that does not care which
+    /// version it meets.
     #[default]
     AwaitingHello,
     Ready,
@@ -75,7 +76,10 @@ impl Session {
             Ok(request) => request,
             Err(response) => return Reply::One(*response),
         };
-        let needs_hello = !matches!(request, Request::Hello { .. } | Request::RefreshProjects);
+        let needs_hello = !matches!(
+            request,
+            Request::Hello { .. } | Request::RefreshProjects | Request::CheckSettings
+        );
         if *self == Self::AwaitingHello && needs_hello {
             return Reply::One(handshake_required());
         }

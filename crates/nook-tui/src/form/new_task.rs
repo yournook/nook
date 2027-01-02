@@ -82,5 +82,6 @@ pub(super) fn request(
         title: None,
         after: form.schedule.after.iter().copied().collect(),
         priority: form.schedule.priority,
+        holds_merge: false,
     }))
 }

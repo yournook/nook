@@ -2,6 +2,8 @@ use clap::Parser;
 use nook_core::run::lead::ASKS_BEFORE;
 use nook_protocol::protocol::Allowed;
 use nook_protocol::protocol::samples::features;
+use nook_protocol::pull_request::command_to_release;
+use nook_protocol::task::TaskId;
 
 use crate::Cli;
 
@@ -73,6 +75,8 @@ fn a_lead_asks_before_every_request_that_needs_a_yes() {
     let (holds, releases) = ("nook task hold-merge 7", "nook task hold-merge --release 7");
     let asks = |command: &str| ASKS_BEFORE.iter().any(|it| matches(it, command));
     assert!(asks(releases) && !asks(holds));
+    let with_numbers = command_to_release(TaskId::new(7).unwrap(), &[3, 9]);
+    assert!(asks(&with_numbers), "{with_numbers}");
 }
 
 #[test]

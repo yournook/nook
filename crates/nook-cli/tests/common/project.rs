@@ -235,6 +235,7 @@ impl Project {
                 blocked_by: Vec::new(),
                 priority: Priority::Normal,
                 started_by: None,
+                holds_merge: false,
             }
         };
         let store = EventStore::create(&nook, &project());

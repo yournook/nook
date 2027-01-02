@@ -72,6 +72,7 @@ fn key_of(kind: ActionKind) -> Option<(char, Opens)> {
         ActionKind::Update => ('U', Action::Update),
         ActionKind::OpenPullRequest => ('p', Action::PullRequest),
         ActionKind::Merge => ('m', Action::Merge),
+        ActionKind::LetNookMerge => ('M', Action::LetNookMerge),
         ActionKind::Change => ('C', Action::Change),
         ActionKind::Drop => ('D', Action::Drop),
         ActionKind::CorrectOther

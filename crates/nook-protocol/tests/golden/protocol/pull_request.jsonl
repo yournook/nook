@@ -39,13 +39,17 @@
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": true
+  "held": true,
+  "shown": null
 }
 {
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": false
+  "held": false,
+  "shown": [
+    "lead"
+  ]
 }
 {
   "type": "close_pull_request",
@@ -247,7 +251,29 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "somebody made a commit by hand",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "by": {
+          "commit": {
+            "hash": "ba5eba11",
+            "by": "person"
+          }
+        }
+      }
+    ]
   },
   "pull_request": {
     "number": 40,

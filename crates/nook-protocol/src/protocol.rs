@@ -70,7 +70,7 @@ use serde::{Deserialize, Serialize};
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
-use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
+use crate::event::{IssueOpened, Origin, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
@@ -395,11 +395,17 @@ pub enum Request {
     },
     /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
     /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
-    /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
+    /// If Nook has asked GitHub for the merge already, the merge can still come, see
+    /// [`Task::is_held_too_late`](crate::task::Task::is_held_too_late). It answers
+    /// [`Response::Task`].
     HoldMerge {
         project: ProjectName,
         task: TaskId,
         held: bool,
+        /// For the end of a hold: the [reasons](crate::task::Task::others_in_it) that the person was
+        /// shown. One that came after that holds the task again. `None` ends all of them.
+        #[serde(default)]
+        shown: Option<Vec<Origin>>,
     },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent

@@ -2,6 +2,7 @@ mod by_hand;
 pub mod change;
 pub mod fix;
 pub mod history;
+pub mod hold_merge;
 pub mod log;
 pub mod no_resume;
 pub mod prompt;
@@ -240,6 +241,7 @@ pub enum TaskCommand {
     Prompt(prompt::PromptArgs),
     Pr(pull_request::PrArgs),
     Merge(pull_request::MergeArgs),
+    HoldMerge(hold_merge::HoldMergeArgs),
     ClosePr(pull_request::ClosePrArgs),
     /// Give up a task that is waiting or queued, or has ended.
     ///
@@ -360,6 +362,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
         TaskCommand::Prompt(args) => return prompt::prompt(&mut here, args),
         TaskCommand::Pr(args) => return pull_request::open_pull_request(&mut here, args),
         TaskCommand::Merge(args) => return pull_request::merge(&mut here, args),
+        TaskCommand::HoldMerge(args) => return hold_merge::hold_merge(&mut here, &args),
         TaskCommand::ClosePr(args) => return pull_request::close_pull_request(&mut here, args),
         TaskCommand::Drop { task_id: id, note } => {
             let request = Request::DropTask {

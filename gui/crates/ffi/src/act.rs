@@ -48,6 +48,8 @@ actions!(
     Recheck,
     OpenPullRequest,
     Merge,
+    HoldMerge,
+    LetNookMerge,
     ClosePullRequest,
     Clean,
     Drop,

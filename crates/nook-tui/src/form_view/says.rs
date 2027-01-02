@@ -3,6 +3,7 @@ use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
+use crate::form::merge_hold;
 use crate::form::{
     Form, Purpose, approve, drop, fix, issue, merge, new_task, pull_request, recheck,
 };
@@ -92,6 +93,15 @@ impl Says {
     }
 }
 
+fn closes() -> [&'static str; 4] {
+    [
+        say!("It is closed on GitHub and not merged."),
+        say!("The task, its worktree, and its branches stay."),
+        "",
+        say!("Why, if you want a comment there that says so"),
+    ]
+}
+
 pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let mut says = Says::new(String::new(), room);
@@ -149,6 +159,13 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 says.line(&said, text);
             }
         }
+        Action::HoldMerge | Action::LetNookMerge => {
+            says.title = merge_hold::title(action, task);
+            let all = overview.map_or_default(|it| merge_hold::says(form, it, &app.keys()));
+            for said in all {
+                says.wrapped(&said, MISSING_ROWS, text);
+            }
+        }
         Action::Retry => {
             says.title = say!("Retry task {task}?", task);
             says.before
@@ -174,17 +191,9 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             says.lines(&does, text);
         }
         Action::Close => {
-            says.title = say!(
-                "Close pull request #{number}",
-                number = form.closes.unwrap_or(0)
-            );
-            let closes = [
-                say!("It is closed on GitHub and not merged."),
-                say!("The task, its worktree, and its branches stay."),
-                "",
-                say!("Why, if you want a comment there that says so"),
-            ];
-            says.lines(&closes, text);
+            let number = form.closes.unwrap_or(0);
+            says.title = say!("Close pull request #{number}", number);
+            says.lines(&closes(), text);
         }
     }
     says

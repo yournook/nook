@@ -10,7 +10,9 @@ use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::hold;
 use nook_protocol::limit::{self, GateLimit};
 use nook_protocol::prompt::{Expected, NewPrompt, PromptEdit};
-use nook_protocol::pull_request::{MergeMethod, MergePlan, Plan as PullRequestPlan, reviews_said};
+use nook_protocol::pull_request::{
+    HoldChange, MergeMethod, MergePlan, MergeReport, Plan as PullRequestPlan, reviews_said,
+};
 use nook_protocol::queue::{Priority, Reschedule, Turn};
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::{Task, TaskState};
@@ -22,6 +24,8 @@ use crate::action::Do;
 use crate::ask::{Answer, Failure};
 use crate::clean::{everything, one_line, sentence};
 use crate::snapshot::TaskKey;
+
+mod merge_hold;
 
 /// Every text is cleaned, but for that of the field, which goes back as it is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,6 +143,8 @@ enum Plan {
     Fix(Box<FixPlan>),
     PullRequest(Box<PullRequestPlan>),
     Merge(Box<MergePlan>),
+    /// What held the task back when the person was asked.
+    Release(MergeReport),
     Close(u64),
     Prompt(Expected),
     Recheck {
@@ -265,6 +271,8 @@ impl Machine {
             Do::Recheck => recheck(task, details),
             Do::OpenPullRequest => pull_request(task, self.plan_pull_request(key)?),
             Do::Merge => merge(task, self.plan_merge(key)?),
+            Do::HoldMerge => merge_hold::hold(task),
+            Do::LetNookMerge => merge_hold::release(task),
             Do::ClosePullRequest => close(task)?,
             Do::Drop => give_up(task),
             _ => simple(task, details, by),
@@ -356,6 +364,10 @@ impl Machine {
                     )
                 }
             }
+            (Plan::Release(shown), _) => {
+                let task = self.let_nook_merge(key, shown)?;
+                merge_hold::said(HoldChange::Release, &task)
+            }
             (Plan::Close(number), _) => {
                 self.close_pull_request(key, *number, text)?;
                 say!("Closed the pull request of task {id}.", id)
@@ -430,6 +442,7 @@ impl Machine {
                 self.decline_resume(key)?;
                 say!("nook does not resume task {id} by itself.", id)
             }
+            Do::HoldMerge => merge_hold::said(HoldChange::Hold, &self.hold_merge(key)?),
             Do::Update => {
                 self.update(key)?;
                 say!("The gates of task {id} run again.", id)
@@ -462,6 +475,7 @@ impl Machine {
             | Do::Recheck
             | Do::OpenPullRequest
             | Do::Merge
+            | Do::LetNookMerge
             | Do::ClosePullRequest => return Err(Failure::new(say!("Open the task again."))),
         })
     }

@@ -24,6 +24,8 @@ use crate::screens::project::stopped;
 pub enum NookEvent {
     /// These tasks began to wait for the person.
     Waiting(Vec<TaskKey>),
+    /// nook has merged these tasks by itself.
+    Merged(Vec<TaskKey>),
     /// Another second is over. Only while somebody can see the window.
     Ticked,
 }
@@ -140,6 +142,7 @@ impl Nook {
     fn take(&mut self, cx: &mut Context<Self>) {
         let snapshot = self.machine.snapshot();
         let waiting = snapshot.new_since(&self.snapshot);
+        let merged = snapshot.merged_since(&self.snapshot);
         self.snapshot = snapshot;
         let now = Arc::clone(&self.snapshot);
         self.done.retain(|key, event| is_in(&now, key, *event));
@@ -153,6 +156,9 @@ impl Nook {
         self.now = SystemTime::now();
         if !waiting.is_empty() {
             cx.emit(NookEvent::Waiting(waiting));
+        }
+        if !merged.is_empty() {
+            cx.emit(NookEvent::Merged(merged));
         }
         cx.notify();
     }

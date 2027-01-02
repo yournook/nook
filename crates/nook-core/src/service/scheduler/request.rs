@@ -60,6 +60,7 @@ impl Scheduler {
             title,
             mut after,
             priority,
+            holds_merge,
         } = new;
         after.sort_unstable();
         after.dedup();
@@ -141,6 +142,7 @@ impl Scheduler {
                     by_label: by_label.is_some(),
                     started_by,
                     priority,
+                    holds_merge,
                     ..TaskCreated::new(trigger, branch.as_str().to_owned(), worktree, reason)?
                 };
                 let created = created

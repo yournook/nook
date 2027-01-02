@@ -88,7 +88,7 @@ pub enum Held<'a> {
 pub enum Wait<'a> {
     /// The task is not Passed.
     Verdict,
-    /// Something else needs a person first, see [`Task::needs_from_person`].
+    /// Something else needs a person first.
     Person,
     /// Its pull request would bring in the changes of this task too.
     EarlierTask(TaskId),
@@ -327,9 +327,10 @@ impl Task {
     }
 
     /// What is to be recorded if a person holds the merge back, or lets Nook do it from now on. The
-    /// hold of the settings is theirs alone.
+    /// hold of the settings is theirs alone. Of [what is not from them or the
+    /// agent](Self::others_in_it), that ends only what they were `shown`, or all of it without that.
     #[must_use]
-    pub fn change_merge_holds(&self, held: bool) -> Vec<MergeHeld> {
+    pub fn change_merge_holds(&self, held: bool, shown: Option<&[Origin]>) -> Vec<MergeHeld> {
         let merging = &self.merging;
         let change = |by| MergeHeld {
             held,
@@ -340,9 +341,11 @@ impl Task {
             let is_new = !merging.is_held_by_person;
             return is_new.then(|| change(HoldBy::Person)).into_iter().collect();
         }
-        let is_refused = merging.refused.is_some() && merging.from == Origin::Person;
+        let mut others = self.others_in_it().iter();
+        let releases = others.any(|it| shown.is_none_or(|shown| shown.contains(it)));
+        let is_refused = merging.refused.is_some() && !releases;
         let holds = [
-            (merging.from != Origin::Person, HoldBy::Nobody),
+            (releases, HoldBy::Nobody),
             (merging.is_held_by_person || is_refused, HoldBy::Person),
         ];
         let holds = holds.into_iter().filter(|(is_so, _)| *is_so);
@@ -358,6 +361,18 @@ impl Task {
             by: HoldBy::Nobody,
             what: Some(origin),
         })
+    }
+
+    /// What a person has to read before they let Nook merge the task, and then
+    /// [releases](Self::change_merge_holds), in the order in which it came. Empty if all of the task
+    /// is from a person who asked for it and from its agent.
+    #[must_use]
+    pub fn others_in_it(&self) -> &[Origin] {
+        match &self.merging.from {
+            Origin::Person => &[],
+            // Only the first one is kept.
+            other => std::slice::from_ref(other),
+        }
     }
 
     /// What GitHub merged is the commit that Nook had begun to merge.
@@ -473,7 +488,7 @@ impl Task {
         if self.state != TaskState::Passed {
             return Some(Wait::Verdict);
         }
-        if !self.needs_from_person().is_empty() {
+        if !self.needs_before_merge().is_empty() {
             return Some(Wait::Person);
         }
         let mut earlier = self.earlier.iter();

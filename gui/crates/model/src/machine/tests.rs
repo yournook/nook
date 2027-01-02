@@ -7,6 +7,7 @@ use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
     ErrorCode, ListedProject, Place, ProjectList, Request, Response, Snapshot as Tasks,
 };
+use nook_protocol::pull_request::merger::samples::{sample_merged_by_nook, sample_task_to_merge};
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
@@ -291,6 +292,29 @@ fn what_was_known_stays_and_goes_on_after_the_last_event() {
         subscribed,
         [("app".to_owned(), None), ("app".to_owned(), Some(5))]
     );
+}
+
+/// The tasks in the snapshot of an app that begins with them.
+fn with(task: Task) -> Arc<Snapshot> {
+    Followed::new(&Fake::new(vec![task])).with_tasks()
+}
+
+#[test]
+fn only_what_nook_merged_itself_while_the_app_looked_is_new() {
+    let open = with(sample_task_to_merge([]));
+    let by_nook = with(sample_task_to_merge(sample_merged_by_nook()));
+    let [_, seen, closed] = sample_merged_by_nook();
+    let by_person = with(sample_task_to_merge([seen.clone(), closed]));
+    assert_eq!(by_nook.merged_since(&open), [first()]);
+    assert_eq!(by_nook.merged_since(&by_nook), []);
+    assert_eq!(by_person.merged_since(&open), []);
+    // GitHub has merged it, and nook has not closed the task yet.
+    let [started, ..] = sample_merged_by_nook();
+    let not_closed = with(sample_task_to_merge([started, seen]));
+    assert_eq!(not_closed.merged_since(&open), []);
+    assert_eq!(by_nook.merged_since(&not_closed), [first()]);
+    let before = with(task(TaskState::Queued));
+    assert_eq!(open.merged_since(&before), []);
 }
 
 /// For what the app does not hear of.

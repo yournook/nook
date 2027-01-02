@@ -348,6 +348,10 @@ pub struct Task {
     pub waiting_check: Option<Box<CheckWaiting>>,
     /// About the checks since they began last. `None` if none has ended.
     pub checks_passed: Option<bool>,
+    /// The last step that ran is a gate, and its end was not recorded, also if the task is in
+    /// another state by now.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub gate_cut_off: bool,
     /// `None` as long as there is none and if nothing changed.
     pub commit: Option<String>,
     /// What its branch has besides what Nook recorded, if the task has ended.
@@ -415,6 +419,9 @@ pub struct Task {
     /// that follows the project knows it.
     #[serde(skip)]
     pub not_merged: Option<Box<str>>,
+    /// Only a client that follows the project knows it.
+    #[serde(skip)]
+    pub project_is_stopped: bool,
 }
 
 impl Task {
@@ -533,6 +540,11 @@ impl Task {
 
     #[must_use]
     pub fn pull_request_readiness(&self) -> Readiness<'_> {
+        self.readiness_on_github().with(self.merger().as_ref())
+    }
+
+    /// Without who merges it.
+    pub(crate) fn readiness_on_github(&self) -> Readiness<'_> {
         pull_request::readiness(
             self.state,
             self.commit.as_deref(),
@@ -564,6 +576,7 @@ pub mod samples {
             run_event: 1,
             runs: 1,
             checks_passed: None,
+            gate_cut_off: false,
             prompt: None,
             has_own_prompt: false,
             state_since: UNIX_EPOCH,
@@ -608,6 +621,7 @@ pub mod samples {
             stopped_by: None,
             not_closed: None,
             not_merged: None,
+            project_is_stopped: false,
         }
     }
 }

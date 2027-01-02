@@ -164,6 +164,7 @@ actions! {
     Recheck "recheck" ["c"], RESULT, say!("run the gates again");
     PullRequest "pull_request" ["p"], RESULT, say!("open a pull request, or push to it");
     Merge "merge" ["m"], RESULT, say!("merge the pull request");
+    HoldMerge "hold_merge" ["M"], RESULT, say!("keep nook from merging by itself, or let it");
     // Also while an agent talks about a task that has one already.
     ClosePullRequest "close_pull_request" ["X"], TASK, say!("close the pull request");
     Drop "drop" ["D"], TASK, say!("drop the task");

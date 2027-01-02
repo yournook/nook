@@ -265,7 +265,9 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
             | Action::NoResume
             | Action::Update
             | Action::Recheck
-            | Action::Merge,
+            | Action::Merge
+            | Action::HoldMerge
+            | Action::LetNookMerge,
             _,
         )
         | Purpose::Issue(_) => 0,

@@ -8,6 +8,7 @@
 
 use std::fmt;
 
+use super::merger::{MergedBy, Merger};
 use super::status::{
     Mergeability, Problem, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Rules,
     problems,
@@ -36,6 +37,18 @@ pub struct Open {
     pub checks: Checks,
     /// What else stops a merge, in words.
     pub stops: Vec<String>,
+    /// Who merges it, if the settings ask Nook to.
+    pub merger: Option<Merger>,
+}
+
+impl Readiness<'_> {
+    #[must_use]
+    pub(crate) fn with(mut self, merger: Option<&Merger>) -> Self {
+        if let Self::Open(open) = &mut self {
+            open.merger = merger.cloned();
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -64,6 +77,47 @@ impl Open {
             Checks::Run | Checks::Undecided | Checks::Queued
         )
     }
+
+    fn ready(&self) -> String {
+        let Some(merger) = &self.merger else {
+            return say!("✓ ready to merge").to_owned();
+        };
+        let Some(why) = first_of(merger) else {
+            return say!("✓ ready, nook merges it").to_owned();
+        };
+        match merger.by {
+            _ if merger.is_held_too_late() => say!("✓ ready: {why}", why),
+            MergedBy::Nook => say!("✓ ready, but {why}", why),
+            MergedBy::Person => say!("✓ ready: {why}, so you merge it", why),
+        }
+    }
+
+    /// Nobody merges it here if it has other commits or is in the merge queue.
+    fn then(&self) -> Option<String> {
+        let merger = self.merger.as_ref()?;
+        if merger.is_held_too_late() {
+            return first_of(merger);
+        }
+        if self.has_other_commits || self.checks == Checks::Queued {
+            return None;
+        }
+        let then = match merger.by {
+            MergedBy::Nook => say!("then nook merges it"),
+            MergedBy::Person => say!("then you merge it"),
+        };
+        Some(then.to_owned())
+    }
+}
+
+/// The first reason, and how many others there are. It has no detail, because a narrow card would
+/// cut that, and what follows with it.
+fn first_of(merger: &Merger) -> Option<String> {
+    let (first, others) = merger.why.split_first()?;
+    let text = first.kind.text();
+    Some(match others.len() {
+        0 => text.to_owned(),
+        more => format!("{text} +{more}"),
+    })
 }
 
 impl fmt::Display for Open {
@@ -72,14 +126,16 @@ impl fmt::Display for Open {
             Checks::Run => Some(say!("▸ checks run")),
             Checks::Undecided => Some(say!("▸ waits for GitHub")),
             Checks::Queued => Some(say!("▸ in the merge queue")),
-            _ if self.can_be_merged() => Some(say!("✓ ready to merge")),
+            _ if self.can_be_merged() => return f.write_str(&self.ready()),
             Checks::Passed => Some(say!("✓ checks passed")),
             Checks::None => None,
         };
         // The checks are those of the other commits, and a narrow card cuts the end.
         let other = self.has_other_commits.then(|| say!("has other commits"));
         let stops = self.stops.iter().map(String::as_str);
-        f.write_str(&list(other.into_iter().chain(checks).chain(stops)))
+        let said = other.into_iter().chain(checks).chain(stops);
+        let then = self.then();
+        f.write_str(&list(said.chain(then.as_deref())))
     }
 }
 
@@ -111,6 +167,7 @@ pub fn readiness<'a>(
             has_other_commits: false,
             checks: Checks::Undecided,
             stops: Vec::new(),
+            merger: None,
         },
         |status| if_open(pull_request, status),
     ))
@@ -151,6 +208,7 @@ pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) ->
         has_other_commits: has_other_commits(pull_request, status),
         checks,
         stops: draft.into_iter().chain(rule).collect(),
+        merger: None,
     }
 }
 

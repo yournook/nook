@@ -2,8 +2,8 @@ use nook_client::text::one_line;
 use nook_protocol::event::PullRequest;
 use nook_protocol::issue::Issue;
 use nook_protocol::pull_request::{
-    Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Readiness, ReviewVerdict, reviews_said,
+    Comment, Mergeability, MergedBy, Merger, Problem, PullRequestCheck, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, Readiness, ReviewVerdict, reviews_said,
 };
 use nook_words::say;
 
@@ -84,7 +84,11 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        lines.extend(review_lines(status, known.other_commits));
+        let merger = match &known.readiness {
+            Readiness::Open(open) => open.merger.as_ref(),
+            _ => None,
+        };
+        lines.extend(review_lines(status, known.other_commits, merger));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -138,19 +142,21 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
 fn review_lines(
     status: &PullRequestStatus,
     other_commits: Option<&str>,
+    merger: Option<&Merger>,
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
     let names = [
         say!("Other commits"),
         say!("Checks on GitHub"),
         say!("Review"),
+        say!("Merge"),
     ];
     let widest = names.into_iter().map(width).max().unwrap_or(0);
     let row = |name: &str, text: &str| {
         let space = " ".repeat(widest + 2 - width(name));
         format!("{name}{space}{text}")
     };
-    let [other_name, checks_name, review_name] = names;
+    let [other_name, checks_name, review_name, merge_name] = names;
     let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
         say!("None").to_owned()
@@ -179,6 +185,15 @@ fn review_lines(
         if is_waiting { Waits } else { Plain },
         row(review_name, &review),
     ));
+    if let Some(merger) = merger {
+        let kind = if merger.by == MergedBy::Person {
+            Waits
+        } else {
+            Plain
+        };
+        let who = sentence(&one_line(&merger.to_string()));
+        lines.push((kind, row(merge_name, &who)));
+    }
     if let Mergeability::Conflict(conflict) = &status.mergeability {
         let base = one_line(&status.base.to_string());
         match conflict.files.as_deref() {

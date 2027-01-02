@@ -207,6 +207,13 @@ impl App {
             Action::Fix => return fix::request(form, project, task, agent()),
             Action::PullRequest => return pull_request::request(form, project, task),
             Action::Merge => return merge::request(form, project, task),
+            Action::HoldMerge => Request::HoldMerge {
+                project,
+                task,
+                held: true,
+                shown: None,
+            },
+            Action::LetNookMerge => form.releases.release(project, task),
             Action::Close => Request::ClosePullRequest {
                 project,
                 task,

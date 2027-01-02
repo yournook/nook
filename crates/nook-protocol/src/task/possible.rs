@@ -3,9 +3,15 @@
 
 use super::{Task, TaskState};
 use crate::cause::ActionKind;
+use crate::pull_request::HoldChange;
 use crate::transition::{Trigger, allows};
 
 impl Task {
+    #[must_use]
+    pub fn can_change_hold(&self, change: HoldChange) -> bool {
+        self.merger().is_some_and(|it| it.can == Some(change))
+    }
+
     /// A task that a person rejected is not checked again, because the gates do not judge what a
     /// person decided.
     #[must_use]
@@ -28,6 +34,10 @@ impl Task {
             ActionKind::Update => self.may_need_update() && judged(Trigger::Update),
             ActionKind::OpenPullRequest => self.commit_to_push().is_ok(),
             ActionKind::Merge => self.pull_request_to_merge().is_ok(),
+            ActionKind::LetNookMerge => {
+                let merger = self.merger();
+                merger.is_some_and(|it| it.can == Some(HoldChange::Release))
+            }
             ActionKind::Change => self.state.is_pending(),
             ActionKind::Clean => now(Trigger::Clean),
             ActionKind::Drop => now(Trigger::Drop),

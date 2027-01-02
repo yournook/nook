@@ -56,6 +56,7 @@ More values of `kind` can be added later:
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |
 | `taken_out_of_queue` | GitHub took the pull request out of the merge queue. The `detail` is the reason it gave. |
+| `you_merge` | The pull request is ready, the settings let nook merge by itself, and nook leaves this one to you. The `detail` has [every reason](merger.md). |
 | `push_failed` | nook could not push the task or open its pull request, and does not try again. The task stays `passed`, and nothing else is wrong with it. |
 
 Each item of `look_at` has a `type`, which determines its other fields. More types can be added later:
@@ -89,7 +90,8 @@ Each item of `actions`:
 | `more_time` | `nook task recheck --more-time` |
 | `update` | `nook task update` |
 | `open_pull_request` | `nook task pr` |
-| `merge` | `nook task merge`, which puts the same commit into the merge queue again |
+| `merge` | `nook task merge`. For `taken_out_of_queue`, it puts the same commit into the merge queue again |
+| `let_nook_merge` | `nook task hold-merge <id> --release`, which [lets nook merge it](../terminal-ui/pull-requests.md#let-nook-merge) |
 | `change` | `nook task change`, with what the task no longer waits for |
 | `attach` | `nook task attach` |
 | `clean` | `nook task clean` |

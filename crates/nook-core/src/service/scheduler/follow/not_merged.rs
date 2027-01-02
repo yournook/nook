@@ -48,6 +48,12 @@ impl Unmerged {
         told
     }
 
+    fn why(&self, project: &ProjectName, task: &Task) -> Option<Box<str>> {
+        let tries = self.0.get(&(project.clone(), task.id))?;
+        let is_of = task.pull_request.as_ref()?.commit == tries.commit;
+        (tries.is_shown && is_of).then(|| tries.why.as_str().into())
+    }
+
     /// Returns whether that is another reason than the last time. Without `pauses`, this is no try
     /// that was in vain, and makes no wait longer.
     fn note(
@@ -85,6 +91,14 @@ impl Unmerged {
 impl Scheduler {
     pub(crate) fn unmerged(&self) -> watch::Receiver<Unmerged> {
         self.0.unmerged.subscribe()
+    }
+
+    pub(in crate::service::scheduler) fn why_not_merged(
+        &self,
+        project: &ProjectName,
+        task: &Task,
+    ) -> Option<Box<str>> {
+        self.0.unmerged.borrow().why(project, task)
     }
 
     /// Tells those who follow `project` if a person is told something else then.

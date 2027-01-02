@@ -10,7 +10,7 @@ use gpui::{
 };
 use nook_app_model::nook_client::ui_settings::{
     Change, Differs, Interface, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting,
-    Settings, Value, What, keys_of_the_app,
+    Settings, Value, What, auto_merge, keys_of_the_app,
 };
 use nook_words::{say, sentence};
 
@@ -36,6 +36,7 @@ const DIFFERS: f32 = 30.;
 
 pub fn open(window: &mut Window, cx: &mut App) {
     settings::forget_problem(cx);
+    settings::read_auto_merge(cx);
     shell::with(window, cx, |shell, window, cx| {
         if shell.front::<SettingsWindow>().is_none() {
             let view = cx.new(|cx| SettingsWindow::new(window, cx));
@@ -99,6 +100,7 @@ impl Over {
 #[derive(Clone)]
 enum Item {
     Row(Row),
+    AutoMerge,
     TakeOver,
     AllKeysToDefault,
 }
@@ -194,9 +196,9 @@ impl SettingsWindow {
             self.settings.rows(self.part)
         };
         let last = match self.part {
-            Part::General => Some(Item::TakeOver),
-            Part::Keys if !is_searched => Some(Item::AllKeysToDefault),
-            _ => None,
+            Part::General => vec![Item::AutoMerge, Item::TakeOver],
+            Part::Keys if !is_searched => vec![Item::AllKeysToDefault],
+            _ => Vec::new(),
         };
         rows.into_iter().map(Item::Row).chain(last).collect()
     }
@@ -293,6 +295,12 @@ impl SettingsWindow {
             return;
         };
         match item {
+            Item::AutoMerge => {
+                // With a mistake in the file, nobody knows what the other one is.
+                if let Some(Ok(is_on)) = settings::auto_merge(cx) {
+                    settings::turn_auto_merge(!is_on, cx);
+                }
+            }
             Item::TakeOver => self.show_before(Change::TakeOver, cx),
             Item::AllKeysToDefault => self.show_before(Change::AllKeysToDefault, cx),
             Item::Row(row) => match row.what {
@@ -606,6 +614,7 @@ impl SettingsWindow {
                 .child(mono(keys, 12.5, theme.muted).flex_none())
                 .into_any_element(),
             Line::Item(at, Item::Row(row)) => self.row(at, &row, cx).into_any_element(),
+            Line::Item(at, Item::AutoMerge) => self.auto_merge(at, cx).into_any_element(),
             Line::Item(at, item) => {
                 let name = match item {
                     Item::AllKeysToDefault => say!("All keys back to the default…").to_owned(),
@@ -630,9 +639,61 @@ impl SettingsWindow {
         }
     }
 
+    /// The only one that is not in the file of the others.
+    fn auto_merge(&self, at: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+        let theme = cx.theme().clone();
+        let now = settings::auto_merge(cx);
+        let knob = now.and_then(|now| now.as_ref().ok().map(|&is_on| knob(is_on, &theme)));
+        let value = match now {
+            Some(Ok(is_on)) => Value::On(*is_on).shown(),
+            _ => "",
+        };
+        let about = match now {
+            Some(Err(why)) => words(format!("{why}."), 12.5, theme.red),
+            _ => words(auto_merge::about(), 12.5, theme.muted),
+        };
+        let says = div()
+            .flex_1()
+            .min_w_0()
+            .child(words(auto_merge::name(), 14., theme.ink))
+            .child(about);
+        Self::frame(at, at == self.at, cx)
+            .aria_label(format!("{}: {value}", auto_merge::name()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(16.))
+                    .min_h(px(24.))
+                    .child(says)
+                    .child(div().flex_none().children(knob))
+                    .child(div().flex_none().w(px(24.))),
+            )
+    }
+
+    /// What can be clicked and chosen of a row.
+    fn frame(at: usize, is_chosen: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let hovered = cx.theme().card_hover.opacity(0.5);
+        div()
+            .id(("row", at))
+            .role(gpui::Role::Button)
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(3.))
+            .px(px(12.))
+            .py(px(8.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .when(is_chosen, |it| it.bg(hovered))
+            .hover(move |style| style.bg(hovered))
+            .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
+                view.go_on(at, Some(event.position()), window, cx);
+            }))
+    }
+
     fn row(&mut self, at: usize, row: &Row, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme().clone();
-        let hovered = theme.card_hover.opacity(0.5);
         let mine = match row.what {
             What::Keys(name) => self.over.as_mut().filter(|over| over.name() == Some(name)),
             What::Setting(_) => None,
@@ -706,20 +767,8 @@ impl SettingsWindow {
                     view.open_more(&row, event.position(), window, cx);
                 }))
         });
-        div()
-            .id(("row", at))
-            .role(gpui::Role::Button)
+        Self::frame(at, at == self.at, cx)
             .aria_label(format!("{}: {}", row.name, row.value))
-            .flex()
-            .flex_col()
-            .flex_none()
-            .gap(px(3.))
-            .px(px(12.))
-            .py(px(8.))
-            .rounded(px(8.))
-            .cursor_pointer()
-            .when(at == self.at, |it| it.bg(hovered))
-            .hover(move |style| style.bg(hovered))
             .child(
                 div()
                     .flex()
@@ -738,9 +787,6 @@ impl SettingsWindow {
             )
             .children(other)
             .children(below)
-            .on_click(cx.listener(move |view, event: &ClickEvent, window, cx| {
-                view.go_on(at, Some(event.position()), window, cx);
-            }))
     }
 
     /// What is wrong with the key that somebody has pressed.

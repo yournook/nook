@@ -5,6 +5,10 @@ use gpui::{
 };
 use nook_app_model::TaskKey;
 use nook_app_model::action::Do;
+use nook_app_model::nook_protocol::event::HoldBy;
+use nook_app_model::nook_protocol::pull_request::merger::samples::{
+    sample_hold, sample_task_to_merge,
+};
 use nook_app_model::nook_protocol::task::TaskState;
 use nook_app_model::notes::Side;
 
@@ -125,6 +129,25 @@ fn a_key_decides_about_the_task_in_front_wherever_the_keys_go(cx: &mut TestAppCo
         let asks = asks.unwrap_or_else(|| panic!("{pressed} asks nothing"));
         let about = asks.read_with(cx, |asks, _| (asks.key.clone(), asks.by));
         assert_eq!(about, (key(1), by));
+    }
+}
+
+#[gpui::test]
+fn one_key_holds_a_task_back_from_a_merge_and_lets_nook_do_it_again(cx: &mut TestAppContext) {
+    let held = sample_hold(HoldBy::Person, None);
+    for (task, by) in [
+        (sample_task_to_merge([]), Do::HoldMerge),
+        (sample_task_to_merge([held]), Do::LetNookMerge),
+    ] {
+        let fake = Fake::new();
+        fake.state().phase = TaskState::Passed;
+        fake.state().passed = Some(Box::new(task));
+        let mut app = cx.new_app();
+        let (shell, _files, cx) = window(&fake, &mut app);
+        open_task(&key(1), &shell, cx);
+        press(cx, "shift-m");
+        let asks = shell.read_with(cx, |shell, _| shell.front::<Asking>());
+        assert_eq!(asks.unwrap().read_with(cx, |asks, _| asks.by), by);
     }
 }
 

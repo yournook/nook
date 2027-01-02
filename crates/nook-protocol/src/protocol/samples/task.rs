@@ -21,6 +21,7 @@ pub fn all() -> Samples {
                 title: Some("Fix \"it\"".parse().unwrap()),
                 after: [5, 6].map(|id| TaskId::new(id).unwrap()).to_vec(),
                 priority: Priority::Urgent,
+                holds_merge: true,
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -32,6 +33,7 @@ pub fn all() -> Samples {
                 title: Some("Fix \"it\"".parse().unwrap()),
                 after: Vec::new(),
                 priority: Priority::Low,
+                holds_merge: false,
             }),
             Request::Run(NewTask {
                 project: "app".parse().unwrap(),
@@ -43,6 +45,7 @@ pub fn all() -> Samples {
                 title: None,
                 after: Vec::new(),
                 priority: Priority::Normal,
+                holds_merge: false,
             }),
             Request::Wait {
                 project: "app".parse().unwrap(),

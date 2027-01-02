@@ -4,7 +4,9 @@
 //! [`killed_while_merging`]: super::killed_while_merging
 
 use nook_protocol::event::{HoldBy, MergeHeld};
-use nook_protocol::pull_request::{BaseChecks, ByNook, Held, MergeQueue, Never, NotPassed, Wait};
+use nook_protocol::pull_request::{
+    BaseChecks, ByNook, Held, MergeQueue, Never, NotPassed, Wait, WhyKind,
+};
 use nook_test_support::Suite;
 use serde_json::json;
 
@@ -342,7 +344,7 @@ async fn settings_that_only_this_clone_has_leave_the_merge_to_a_person() {
 async fn a_person_can_hold_it_back_or_stop_the_project_until_it_begins() {
     let mut fixture = Fixture::about_to_merge().await;
     let hold = async |it: &Fixture, held| {
-        let held = it.scheduler.hold_merge(project(), id(1), held);
+        let held = it.scheduler.hold_merge(project(), id(1), held, None);
         held.await.unwrap()
     };
     fixture
@@ -470,10 +472,11 @@ async fn what_github_refuses_is_not_tried_again_until_a_person_allows_it() {
     };
     let is_plain = !why.contains(char::is_control);
     assert!(why.contains("allowed (HTTP 405)") && is_plain, "{why:?}");
-    assert_eq!(fixture.readiness(), "✓ ready to merge");
+    let says = "✓ ready: nook could not merge it, so you merge it";
+    assert_eq!(fixture.readiness(), says);
 
     fixture.github.refuse_merges(None);
-    let released = fixture.scheduler.hold_merge(project(), id(1), false);
+    let released = fixture.scheduler.hold_merge(project(), id(1), false, None);
     released.await.unwrap();
     fixture.round().await;
     fixture.assert_merged_once("a person allowed it");
@@ -554,7 +557,7 @@ impl Fixture {
     }
 
     async fn hold_back(&self, held: bool) -> Task {
-        let held = self.scheduler.hold_merge(project(), id(1), held);
+        let held = self.scheduler.hold_merge(project(), id(1), held, None);
         held.await.unwrap()
     }
 }
@@ -645,7 +648,9 @@ async fn a_hold_while_it_waits_in_the_merge_queue_counts_once_it_is_out_again() 
         for _ in 0..2 {
             fixture.round().await;
             fixture.assert_held(HELD_LATE, "it is in the queue");
-            assert_eq!(fixture.readiness(), "▸ in the merge queue");
+            let says =
+                "▸ in the merge queue, you hold it back, but the merge queue may still merge it";
+            assert_eq!(fixture.readiness(), says);
         }
         let commits = [fixture.task().commit.unwrap()];
         assert_eq!(fixture.github.queuings(), commits);
@@ -825,6 +830,15 @@ async fn whatever_keeps_nook_from_trying_is_said_to_those_who_follow_the_project
             matches!(&reasons[..], [(1, why)] if why.contains(expected)),
             "{reasons:?}"
         );
+        let (scheduler, name) = (&fixture.scheduler, project());
+        let details = scheduler.task_details(&name, id(1)).await.unwrap();
+        let listed = scheduler.tasks(&name).await.unwrap();
+        for report in [&details.task, &listed[0]] {
+            let merger = report.merge.merger.as_ref().unwrap();
+            let why: Vec<_> = merger.why.iter().map(|it| (it.kind, &it.detail)).collect();
+            let tries_again = (WhyKind::TriesAgain, &Some(reasons[0].1.clone()));
+            assert_eq!(why, [tries_again]);
+        }
     }
 }
 
@@ -902,7 +916,8 @@ async fn a_commit_that_had_a_conflict_is_left_to_a_person() {
         fixture.assert_not_merged("it had a conflict");
         let never = ByNook::Never(Never::HadConflict);
         assert_eq!(fixture.task().merge_by_nook(false), never);
-        assert_eq!(fixture.readiness(), "✓ ready to merge");
+        let says = "✓ ready: it had a conflict, so you merge it";
+        assert_eq!(fixture.readiness(), says);
     }
 }
 
@@ -926,7 +941,7 @@ async fn every_run_of_github_actions_has_to_end_well_also_without_a_job() {
     fixture.assert_not_merged("a run waits");
     let waits = ByNook::NotYet(Wait::Checks);
     assert_eq!(fixture.task().merge_by_nook(false), waits);
-    assert_eq!(fixture.readiness(), "✓ ready to merge");
+    assert_eq!(fixture.readiness(), "✓ ready, nook merges it");
 
     // Another one of its group began, or it could not start.
     for (ended, said) in [
@@ -942,7 +957,10 @@ async fn every_run_of_github_actions_has_to_end_well_also_without_a_job() {
         };
         let never = ByNook::Never(Never::NotPassed(&not_passed));
         assert_eq!(fixture.task().merge_by_nook(false), never);
-        assert_eq!(fixture.readiness(), "✓ ready to merge");
+        assert_eq!(
+            fixture.readiness(),
+            "✓ ready: not all that GitHub ran ended well, so you merge it"
+        );
     }
 
     // Such as one for a label, which skips the tests.

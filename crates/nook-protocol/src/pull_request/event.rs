@@ -85,6 +85,13 @@ pub enum Origin {
         /// How many others there are.
         more: usize,
     },
+    /// The same after a gate had started, which [`fold`](crate::task::fold) tells from the events.
+    /// Nobody can tell whether a gate left them or somebody edited them.
+    InGates {
+        names: Vec<String>,
+        more: usize,
+        is_interrupted: bool,
+    },
     /// Nook could not look whether somebody changed something.
     Unseen { why: String },
     /// An agent ran without the setting, so Nook did not look.

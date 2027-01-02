@@ -1,9 +1,10 @@
 //! What a person can do about a task. The [core](nook_protocol::cause) says what helps, in which
 //! order, and what of it takes the task on, and [`Task::allows`] what is possible at all.
 
+use nook_client::merge_hold;
 use nook_protocol::cause::{self, ActionKind, NeedsYou};
 use nook_protocol::prompt::PromptEdit;
-use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::pull_request::{HoldChange, MergedBy, PullRequestState};
 use nook_protocol::task::Task;
 use nook_words::{said_by_daemon, say};
 
@@ -31,6 +32,10 @@ pub enum Do {
     Recheck,
     OpenPullRequest,
     Merge,
+    /// nook does not merge the task by itself then.
+    HoldMerge,
+    /// The end of everything that holds the task back.
+    LetNookMerge,
     ClosePullRequest,
     Clean,
     Drop,
@@ -38,7 +43,7 @@ pub enum Do {
 
 impl Do {
     /// In the order in which they are offered.
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 17] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
@@ -52,6 +57,8 @@ impl Do {
         Self::Recheck,
         Self::OpenPullRequest,
         Self::Merge,
+        Self::LetNookMerge,
+        Self::HoldMerge,
         Self::ClosePullRequest,
         Self::Drop,
     ];
@@ -69,6 +76,7 @@ impl Do {
             ActionKind::Update => Self::Update,
             ActionKind::OpenPullRequest => Self::OpenPullRequest,
             ActionKind::Merge => Self::Merge,
+            ActionKind::LetNookMerge => Self::LetNookMerge,
             ActionKind::Change => Self::Change,
             ActionKind::Clean => Self::Clean,
             ActionKind::Drop => Self::Drop,
@@ -98,6 +106,8 @@ impl Do {
             | Self::EditPrompt
             | Self::DeclineResume
             | Self::Merge
+            | Self::HoldMerge
+            | Self::LetNookMerge
             | Self::ClosePullRequest => return None,
         })
     }
@@ -111,8 +121,20 @@ impl Do {
             Self::EditPrompt => task.prompt_edit().is_some(),
             Self::DeclineResume => task.can_decline_resume(),
             Self::Merge => task.pull_request_to_merge().is_ok(),
+            Self::HoldMerge => task.can_change_hold(HoldChange::Hold),
+            Self::LetNookMerge => task.can_change_hold(HoldChange::Release),
             Self::ClosePullRequest => task.pull_request_to_close().is_ok(),
             _ => self.kind().is_some_and(|kind| task.allows(kind)),
+        }
+    }
+
+    /// One key holds a task back and lets Nook merge it again.
+    #[must_use]
+    pub fn or_release(self, task: &Task) -> Self {
+        if self == Self::HoldMerge && Self::LetNookMerge.is_possible(task) {
+            Self::LetNookMerge
+        } else {
+            self
         }
     }
 
@@ -189,6 +211,7 @@ impl Do {
                 state
             ),
             Self::Merge => say!("Task {id} is {state}, so it cannot be merged.", id, state),
+            Self::HoldMerge | Self::LetNookMerge => one_line(&merge_hold::why_not(task)),
             Self::ClosePullRequest => {
                 say!("Task {id} is {state}, so it cannot be closed.", id, state)
             }
@@ -225,6 +248,8 @@ impl Do {
             }
             Self::OpenPullRequest => say!("Open a pull request"),
             Self::Merge => say!("Merge"),
+            Self::HoldMerge => say!("Hold it back"),
+            Self::LetNookMerge => say!("Let nook merge it"),
             Self::ClosePullRequest => say!("Close the pull request"),
             Self::Clean => say!("Clean up"),
             Self::Drop => say!("Drop"),
@@ -249,6 +274,8 @@ impl Do {
             Self::Recheck => say!("Runs the gates again"),
             Self::OpenPullRequest => say!("Pushes the branch to GitHub"),
             Self::Merge => say!("Merges the pull request on GitHub"),
+            Self::HoldMerge => say!("Keeps nook from merging it by itself"),
+            Self::LetNookMerge => say!("Lets nook merge it once everything has passed"),
             Self::ClosePullRequest => say!("Closes it on GitHub without a merge"),
             Self::Clean => say!("Removes the worktree"),
             Self::Drop => say!("Gives the task up and keeps its branch"),
@@ -279,10 +306,15 @@ impl Do {
             | Self::Recheck
             | Self::OpenPullRequest
             | Self::Merge
+            | Self::LetNookMerge
             | Self::ClosePullRequest
             | Self::Clean
             | Self::Drop => true,
-            Self::Talk | Self::Change | Self::EditPrompt | Self::DeclineResume => false,
+            Self::Talk
+            | Self::Change
+            | Self::EditPrompt
+            | Self::DeclineResume
+            | Self::HoldMerge => false,
         }
     }
 
@@ -296,10 +328,12 @@ impl Do {
                 | Self::EditPrompt
                 | Self::DeclineResume
                 | Self::Recheck
+                | Self::HoldMerge
                 | Self::ClosePullRequest
                 | Self::Clean
                 | Self::Drop
         ) || is_beside
+            || self == Self::LetNookMerge && !task.needs_only_merge()
     }
 }
 
@@ -336,9 +370,11 @@ pub fn possible(task: &Task) -> Vec<Step> {
     let is_sure = |by: &Do| !asks || by.kind().is_none() || *by == Do::Change;
     let all = Do::ALL.into_iter().chain([Do::Talk]);
     let all = all.filter(|by| by.is_possible(task) && is_sure(by));
+    let is_for_nook = { task.merger() }.is_some_and(|merger| merger.by == MergedBy::Nook);
     let goes_on = |by| {
         let talks = by == Do::Talk && task.has_open_talk();
-        !asks && (talks || matches!(by, Do::OpenPullRequest | Do::Merge))
+        let merges = by == Do::Merge && !is_for_nook;
+        !asks && (talks || merges || by == Do::OpenPullRequest)
     };
     let steps = all.map(|by| Step {
         goes_on: goes_on(by),
@@ -428,10 +464,13 @@ pub fn why_no_merge(task: &Task) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    use nook_protocol::cause::{Action, ActionKind, NeedsYou};
+    use nook_protocol::event::HoldBy;
+    use nook_protocol::pull_request::merger::samples::{sample_hold, sample_task_to_merge};
     use nook_protocol::task::TaskState;
     use nook_protocol::task::samples::task;
 
-    use super::Do;
+    use super::{Do, Step, possible, that_help};
 
     #[test]
     fn an_action_that_is_not_possible_says_why() {
@@ -440,5 +479,52 @@ mod tests {
         let expected = "Task 1 is running, so it cannot be approved.";
         assert_eq!(why.as_deref(), Some(expected));
         assert_eq!(Do::Stop.why_not(&task), None);
+        let why = Do::HoldMerge.why_not(&task);
+        let expected = "The settings do not ask nook to merge task 1 by itself.";
+        assert_eq!(why.as_deref(), Some(expected));
+    }
+
+    fn step(steps: &[Step], by: Do) -> Option<(bool, bool)> {
+        let step = steps.iter().find(|step| step.by == Some(by))?;
+        Some((step.goes_on, step.is_small))
+    }
+
+    /// The button for the merge stands out only if the merge is up to the person.
+    #[test]
+    fn what_nook_merges_can_be_held_back_and_what_waits_can_be_merged_or_let_go() {
+        let by_nook = sample_task_to_merge([]);
+        let steps = possible(&by_nook);
+        assert_eq!(step(&steps, Do::Merge), Some((false, false)));
+        assert_eq!(step(&steps, Do::HoldMerge), Some((false, true)));
+        assert_eq!(step(&steps, Do::LetNookMerge), None);
+        assert_eq!(Do::HoldMerge.or_release(&by_nook), Do::HoldMerge);
+
+        let held = sample_task_to_merge([sample_hold(HoldBy::Person, None)]);
+        let helps = |kind| Action {
+            kind,
+            command: None,
+            does: "does it".to_owned(),
+            goes_on: true,
+        };
+        let needs_you = NeedsYou {
+            causes: held.causes(),
+            actions: [ActionKind::Merge, ActionKind::LetNookMerge]
+                .map(helps)
+                .into(),
+        };
+        let steps = that_help(&held, &needs_you, 0);
+        assert_eq!(step(&steps, Do::Merge), Some((true, false)));
+        assert_eq!(step(&steps, Do::LetNookMerge), Some((true, false)));
+        assert_eq!(step(&steps, Do::HoldMerge), None);
+        assert_eq!(Do::HoldMerge.or_release(&held), Do::LetNookMerge);
+        assert_eq!(Do::Merge.or_release(&held), Do::Merge);
+
+        // It is not what the person has to do now.
+        let mut works = held;
+        works.state = TaskState::Running;
+        assert_eq!(
+            step(&possible(&works), Do::LetNookMerge),
+            Some((false, true))
+        );
     }
 }

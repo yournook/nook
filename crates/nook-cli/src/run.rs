@@ -124,6 +124,12 @@ pub struct RunArgs {
     /// `nook task change` changes the priority of a task that has not started.
     #[arg(long, value_parser = priority_parser(), default_value = "normal")]
     priority: Priority,
+    /// Keep nook from merging the pull request of this task by itself.
+    ///
+    /// It waits for you then, also if the settings ask nook to merge what passed
+    /// everything. `nook task hold-merge <ID> --release` lets nook do it later.
+    #[arg(long)]
+    no_auto_merge: bool,
     /// Wait until the task ends and print the result.
     ///
     /// With --after, this also waits for the other tasks. Ctrl-C interrupts the
@@ -147,6 +153,7 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
         title,
         after,
         priority,
+        no_auto_merge,
         wait,
     } = args;
     if interactive {
@@ -169,6 +176,7 @@ pub fn run(daemon: &Address, args: RunArgs) -> anyhow::Result<ExitCode> {
         title,
         after,
         priority,
+        holds_merge: no_auto_merge,
     });
     if !wait {
         let task = create(&mut here, &request)?;

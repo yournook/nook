@@ -24,6 +24,8 @@ Press `,` on the board, or choose `Settings` in the list after `space`. The wind
 
 At the end of `Keys`, `All keys back to the default` takes away all your lines for keys, except those for only the app. It shows first what changes, also in the app.
 
+`Merge by itself` in `General` is the only setting there that isn't about the screen. It [lets nook merge](pull-requests.md#let-nook-merge) what passed everything, and it changes `auto_merge` in `~/.nook/nook.toml` instead of `ui.toml`. The `nook.toml` of each project has to ask for it too, and nook doesn't write that one.
+
 At the end of `General`, `Take over from the app` gives the terminal UI all settings and keys of the app. It shows each old and new value first. After that, both have the same.
 
 ### In the app

@@ -280,13 +280,13 @@ These rules are for a merge that nook begins by itself, which needs `auto_merge 
 2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task is also held back if not all of it is known to be what a person asked for and an agent wrote in a run of nook, see below. These are two holds, and the end of one leaves the other.
 3. Nothing is merged while the project is stopped or the setting is off.
 
-The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or releases it.
+The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or [releases it](terminal-ui/pull-requests.md#let-nook-merge) with `M` or `nook task hold-merge --release`.
 
 - **No person asked for it.** The task is from an issue with a label or from a lead, or from an older nook, which did not record who started it. Or a lead changed the text of a task that waits, started its agent again, typed into its terminal, or opened its pull request with a title of its own. A recheck of the recorded commit by a lead holds nothing.
 - **Something in it was written by hand.** nook looks at each start of an agent whether the branch and the files are as the last step of the task left them, also if the run waited before. It looks again if the gates cannot go on, for example because somebody edited a file before the next gate. Files in submodules count, and so does a merge that somebody began and did not finish. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too. nook cannot tell who wrote them: you, a lead, or anybody else.
 - **nook could not look.** Git failed, or reading the files took more than a minute, or the daemon was killed while a step ran, or the agent ran while the setting was off. nook compares the files only with the setting. It reads all of them once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, that is about a tenth of a second.
 
-nook records which of these it was, with the commit or the names of the files.
+nook records which of these it was, with the commit or the names of the files. If the files changed between the start of a gate and its end, it also records whether the gate was interrupted, because then the gate can have left them. A task can have several of these, and a release names all of them and ends them together. It does not end one that came after the person was shown the others.
 
 Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, and the files that macOS writes by itself, which are `.DS_Store` and those that begin with `._`. nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
 

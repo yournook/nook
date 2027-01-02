@@ -238,6 +238,8 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         not_closed: None,
         not_merged: None,
         merging: Box::default(),
+        project_is_stopped: false,
+        gate_cut_off: false,
     }
 }
 

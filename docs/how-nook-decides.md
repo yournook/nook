@@ -77,7 +77,9 @@ The card and the details say which of these it is, with the files and the tests,
 
 ## Does nook merge?
 
-Not on its own. It opens the pull request, follows its checks and reviews, and [merges when you press `m`](terminal-ui/pull-requests.md#merge-or-close-it) or run `nook task merge`.
+Not unless you turn it on. By default, nook opens the pull request, follows its checks and reviews, and [merges when you press `m`](terminal-ui/pull-requests.md#merge-or-close-it) or run `nook task merge`.
+
+You can [let nook merge](terminal-ui/pull-requests.md#let-nook-merge), which both your own settings and the `nook.toml` of the project have to ask for. Even then, it merges only what every gate and every check passed, what a person asked for, and what no person had to look at or changed by hand. For everything else, it says why you merge it.
 
 ## What can't nook see?
 

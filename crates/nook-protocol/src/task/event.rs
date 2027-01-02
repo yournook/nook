@@ -47,6 +47,9 @@ pub struct TaskCreated {
     /// `None` if it is `by_label`, or if an older Nook made the task.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub started_by: Option<StartedBy>,
+    /// The person held it back from the merge by Nook at once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holds_merge: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -297,6 +300,7 @@ pub mod samples {
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
                     started_by: Some(StartedBy::Lead),
+                    holds_merge: true,
                 }),
             ),
             sample_recorded(

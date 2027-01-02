@@ -1,5 +1,6 @@
-//! What macOS tells the person while the app is not in front: tasks that need them, and devices that
-//! were paired. Tasks are also heard, wherever the person is. The Dock has the number of them.
+//! What macOS tells the person while the app is not in front: tasks that need them or that Nook has
+//! merged, and devices that were paired. Tasks that need them are also heard, wherever the person
+//! is. The Dock has the number of them.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -25,10 +26,13 @@ use crate::{shell, window};
 const GATHER: Duration = Duration::from_secs(2);
 const DEVICES: &str = "devices";
 const SEVERAL: &str = "several";
+const MERGED: &str = "merged";
 
 struct Notices {
     /// Since the first of them, a timer runs.
     gathered: Vec<TaskKey>,
+    /// By nook, gathered in the same time.
+    merged: Vec<TaskKey>,
     timer: Option<Task<()>>,
     /// What each notice is about.
     shown: HashMap<SharedString, TaskKey>,
@@ -43,9 +47,12 @@ pub fn follow(cx: &mut App) {
     let notices = cx.new(|cx: &mut Context<Notices>| {
         let nook = Nook::of(cx);
         cx.subscribe(&nook, |notices, _, event, cx| {
-            if let NookEvent::Waiting(tasks) = event {
-                notices.gather(tasks, cx);
+            match event {
+                NookEvent::Waiting(tasks) => notices.gathered.extend_from_slice(tasks),
+                NookEvent::Merged(tasks) => notices.merged.extend_from_slice(tasks),
+                NookEvent::Ticked => return,
             }
+            notices.gather(cx);
         })
         .detach();
         cx.observe(&nook, |notices, nook, cx| {
@@ -62,6 +69,7 @@ pub fn follow(cx: &mut App) {
         .detach();
         Notices {
             gathered: Vec::new(),
+            merged: Vec::new(),
             timer: None,
             shown: HashMap::new(),
             count: 0,
@@ -87,8 +95,7 @@ fn go_to(tag: &str, task: Option<TaskKey>, window: &mut Window, cx: &mut App) {
 }
 
 impl Notices {
-    fn gather(&mut self, tasks: &[TaskKey], cx: &mut Context<Self>) {
-        self.gathered.extend_from_slice(tasks);
+    fn gather(&mut self, cx: &mut Context<Self>) {
         if self.timer.is_none() {
             self.timer = Some(cx.spawn(async move |notices, cx| {
                 cx.background_executor().timer(GATHER).await;
@@ -100,11 +107,11 @@ impl Notices {
     fn tell(&mut self, cx: &mut Context<Self>) {
         self.timer = None;
         let gathered = std::mem::take(&mut self.gathered);
+        let merged = std::mem::take(&mut self.merged);
         let nook = Nook::read(cx);
-        let Some((notice, key)) = of_tasks(&gathered, nook.snapshot(), nook.now()) else {
-            return;
-        };
-        if is_on(Setting::Sound, cx) {
+        let merged = of_merged(&merged, nook.snapshot());
+        let needs_you = of_tasks(&gathered, nook.snapshot(), nook.now());
+        if needs_you.is_some() && is_on(Setting::Sound, cx) {
             sound(cx);
         }
         if !is_on(Setting::Desktop, cx) {
@@ -121,31 +128,57 @@ impl Notices {
         {
             return;
         }
-        if let Some(key) = key {
-            self.shown.insert(notice.tag.clone(), key);
+        for (notice, key) in merged.into_iter().chain(needs_you) {
+            if let Some(key) = key {
+                self.shown.insert(notice.tag.clone(), key);
+            }
+            cx.show_system_notification(notice);
         }
-        cx.show_system_notification(notice);
     }
 }
 
-/// `None` if none of them needs the person anymore. Returns the task too if it is about one.
-fn of_tasks(
-    gathered: &[TaskKey],
-    snapshot: &Snapshot,
-    now: Now<'_>,
-) -> Option<(SystemNotification, Option<TaskKey>)> {
+/// With the task if it is about one.
+type Notice = (SystemNotification, Option<TaskKey>);
+
+fn notice(tag: String, title: String, body: String) -> SystemNotification {
+    SystemNotification {
+        tag: tag.into(),
+        title: title.into(),
+        body: body.into(),
+        actions: Vec::new(),
+    }
+}
+
+fn of_merged(merged: &[TaskKey], snapshot: &Snapshot) -> Option<Notice> {
+    match merged {
+        [] => None,
+        [key] => {
+            let project = snapshot.project(&key.project)?;
+            let title = say!("nook merged task {id}", id = key.task);
+            let task = one_line(&project.task(key.task)?.title());
+            let body = format!("{} · {task}", one_line(&project.label));
+            let tag = format!("{MERGED}/{}/{}", key.project, key.task);
+            Some((notice(tag, title, body), Some(key.clone())))
+        }
+        several => {
+            let title = say!(
+                one "nook merged {count} task",
+                many "nook merged {count} tasks",
+                count = several.len()
+            );
+            Some((notice(MERGED.to_owned(), title, String::new()), None))
+        }
+    }
+}
+
+/// `None` if none of them needs the person anymore.
+fn of_tasks(gathered: &[TaskKey], snapshot: &Snapshot, now: Now<'_>) -> Option<Notice> {
     let mut waiting: Vec<_> = gathered
         .iter()
         .filter_map(|key| Some((key, snapshot.task(key).filter(|task| task.needs_person())?)))
         .collect();
     waiting.sort_by_key(|(key, _)| key.task);
     waiting.dedup_by(|one, other| one.0 == other.0);
-    let notice = |tag: String, title: String, body: String| SystemNotification {
-        tag: tag.into(),
-        title: title.into(),
-        body: body.into(),
-        actions: Vec::new(),
-    };
     match waiting.as_slice() {
         [] => None,
         [(key, task)] => {

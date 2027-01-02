@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui::{TestAppContext, VisualTestContext};
 use nook_app_model::LocalDaemon;

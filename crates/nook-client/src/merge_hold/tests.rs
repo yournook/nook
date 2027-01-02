@@ -1,0 +1,106 @@
+use nook_protocol::event::{Event, HoldBy};
+use nook_protocol::pull_request::HoldChange;
+use nook_protocol::pull_request::event::samples::sample_merge_started;
+use nook_protocol::pull_request::merger::samples::{
+    sample_hold, sample_hold_of_gate, sample_in_merge_queue, sample_merged_by_nook,
+    sample_task_to_merge,
+};
+use nook_protocol::status::TaskReport;
+use nook_protocol::task::Task;
+
+use super::{Said, said, says_of_release, title, too_late, why_not};
+
+fn by_person() -> Event {
+    sample_hold(HoldBy::Person, None)
+}
+
+#[test]
+fn the_question_names_the_task() {
+    let task = sample_task_to_merge([]).id;
+    assert_eq!(
+        title(HoldChange::Hold, task),
+        "Keep nook from merging task 1 by itself?"
+    );
+    assert_eq!(
+        title(HoldChange::Release, task),
+        "Let nook merge task 1 by itself?"
+    );
+}
+
+#[test]
+fn a_hold_that_github_may_not_follow_says_so_before() {
+    assert_eq!(too_late(&sample_task_to_merge([])), None);
+    let queued = too_late(&sample_task_to_merge([sample_in_merge_queue()]));
+    assert!(queued.unwrap().starts_with("The merge queue has it"));
+    let sent = Event::MergeStarted(sample_merge_started());
+    let sent = too_late(&sample_task_to_merge([sent]));
+    assert!(sent.unwrap().starts_with("nook has sent the merge"));
+}
+
+#[test]
+fn a_release_names_each_reason() {
+    let task = sample_task_to_merge([sample_hold_of_gate(), by_person()]);
+    let says = says_of_release(&task.merge_holds());
+    assert_eq!(says.len(), 3, "{says:?}");
+    assert_eq!(says[0], "It waits for you because:");
+    let of_gate = says.iter().filter(|line| line.contains("src/plan.rs"));
+    assert_eq!(of_gate.count(), 1, "{says:?}");
+    assert!(says.contains(&"· You hold it back".to_owned()), "{says:?}");
+}
+
+#[test]
+fn the_answer_says_who_merges_it_now() {
+    let said =
+        |change, then: Vec<Event>| said(change, &TaskReport::from(sample_task_to_merge(then)));
+    assert_eq!(
+        said(HoldChange::Hold, vec![by_person()]),
+        Said {
+            text: "nook does not merge task 1 by itself.".to_owned(),
+            waits_for_you: true,
+        }
+    );
+    let queued = said(HoldChange::Hold, vec![sample_in_merge_queue(), by_person()]);
+    assert!(!queued.waits_for_you);
+    assert!(queued.text.contains("the merge queue may still merge it"));
+    // It came after the person had read the rest.
+    assert_eq!(
+        said(HoldChange::Release, vec![by_person()]),
+        Said {
+            text:
+                "Another reason holds task 1 back by now. You merge it, because you hold it back."
+                    .to_owned(),
+            waits_for_you: true,
+        }
+    );
+    assert_eq!(
+        said(HoldChange::Release, vec![]),
+        Said {
+            text: "Nothing holds task 1 back now. nook merges it by itself.".to_owned(),
+            waits_for_you: false,
+        }
+    );
+    let mut is_off = TaskReport::from(sample_task_to_merge([]));
+    is_off.merge.merger = None;
+    assert_eq!(
+        super::said(HoldChange::Release, &is_off).text,
+        "Nothing holds task 1 back now. The settings let nook merge nothing."
+    );
+    let mut still_held = TaskReport::from(sample_task_to_merge([by_person()]));
+    still_held.merge.merger = None;
+    let still_held = super::said(HoldChange::Release, &still_held);
+    assert!(still_held.text.starts_with("Another reason") && !still_held.waits_for_you);
+}
+
+#[test]
+fn what_is_not_possible_says_why() {
+    let merged = sample_task_to_merge(sample_merged_by_nook());
+    assert_eq!(why_not(&merged), "nook merged it.");
+    let is_off = Task {
+        merging: Box::default(),
+        ..sample_task_to_merge([])
+    };
+    assert_eq!(
+        why_not(&is_off),
+        "The settings do not ask nook to merge task 1 by itself."
+    );
+}

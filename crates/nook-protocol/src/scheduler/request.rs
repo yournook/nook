@@ -76,6 +76,9 @@ pub struct NewTask {
     pub after: Vec<TaskId>,
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
+    /// Nook does not merge it by itself until a person lets it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub holds_merge: bool,
 }
 
 impl NewTask {
@@ -91,6 +94,7 @@ impl NewTask {
             title: None,
             after: Vec::new(),
             priority: Priority::Normal,
+            holds_merge: false,
         }
     }
 }

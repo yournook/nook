@@ -275,7 +275,12 @@ fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -
     if let Some(said) = status.and_then(|status| on_github(cause.kind, status)) {
         evidence.insert(0, said);
     }
-    let detail = cause.detail.as_deref().filter(|it| !it.trim().is_empty());
+    let merger = details.task.merge.merger.as_ref();
+    // The daemon wrote the detail in English.
+    let why_you = merger.filter(|_| cause.kind == CauseKind::YouMerge);
+    let why_you = why_you.map(ToString::to_string);
+    let detail = why_you.as_deref().or(cause.detail.as_deref());
+    let detail = detail.filter(|it| !it.trim().is_empty());
     let detail = detail.map(|detail| {
         let is_name = matches!(
             cause.kind,

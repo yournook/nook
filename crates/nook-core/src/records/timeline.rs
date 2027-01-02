@@ -277,7 +277,7 @@ impl Reader {
             | TaskState::Preparing
             | TaskState::Running
             | TaskState::Verifying => return None,
-            TaskState::Merged => (What::Merged, None, recorded),
+            TaskState::Merged => merged(after, &change.reason),
             TaskState::Dropped => (What::Dropped, None, recorded),
             TaskState::Cleaned => (What::Cleaned, None, recorded),
             TaskState::Passed | TaskState::Failed | TaskState::NeedsReview | TaskState::Error => {
@@ -410,6 +410,16 @@ fn short(text: &str, most: usize) -> String {
 fn by_you(what: What, detail: Option<String>) -> Said {
     let reason = detail.map_or_else(|| "by you".to_owned(), |detail| format!("by you: {detail}"));
     (what, Some(By::User), Some(reason))
+}
+
+/// Nobody can tell which person it was, or whether it was here or on GitHub.
+fn merged(after: &Task, recorded: &str) -> Said {
+    if after.was_merged_by_nook() {
+        let reason = format!("by nook: {recorded}");
+        (What::Merged, Some(By::Nook), Some(reason))
+    } else {
+        (What::Merged, None, Some(format!("by a person: {recorded}")))
+    }
 }
 
 fn began(change: &StateChanged, after: &Task, is_update: bool, taken: Option<String>) -> Said {

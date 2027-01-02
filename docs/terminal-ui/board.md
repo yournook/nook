@@ -72,6 +72,7 @@ If nook found [a conflict with the base branch](../task-model.md#a-conflict-with
 | A rule of GitHub stops the merge: a draft, a required approval | `·PR`, yellow, and the card says why |
 | [Somebody else pushed to it](pull-requests.md#after-the-pull-request-is-open), so nook does not merge it | `·PR`, yellow, and the card says why |
 | It can be merged | `✓PR`, green |
+| It can be merged, and [nook leaves that to you](pull-requests.md#let-nook-merge) although it merges by itself | `✓PR`, in Needs you |
 | It was merged | `✓PR`, green |
 
 If a card is wide enough, the step includes the number of the pull request, such as `✓PR #213`, and the reason leaves the number out:

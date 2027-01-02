@@ -330,6 +330,7 @@ impl TaskCreated {
             blocked_by: Vec::new(),
             priority: Priority::Normal,
             started_by: None,
+            holds_merge: false,
         })
     }
 

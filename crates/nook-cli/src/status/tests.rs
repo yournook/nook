@@ -49,6 +49,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
             waits_for_user,
         }),
         starts: Box::default(),
+        merge: Box::default(),
         by_hand: None,
         needs_you: None,
     };
@@ -213,6 +214,7 @@ pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> Task
         turn: None,
         activity: None,
         starts: Box::new(starts),
+        merge: Box::default(),
         by_hand: None,
         needs_you: None,
     }
@@ -447,6 +449,7 @@ fn the_line_about_github_says_what_the_card_says() {
         has_other_commits: false,
         checks: Checks::Passed,
         stops: vec!["draft".to_owned()],
+        merger: None,
     });
     assert_eq!(
         pull_request_line(&status, &[], &open),

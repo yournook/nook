@@ -16,7 +16,7 @@ use nook_protocol::limit::GateLimit;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
-use nook_protocol::pull_request::{MergeMethod, MergePlan, Plan};
+use nook_protocol::pull_request::{MergeMethod, MergePlan, MergeReport, Plan};
 use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
@@ -464,6 +464,24 @@ impl Machine {
                 method,
             },
         )
+    }
+
+    /// Keeps Nook from merging the task by itself.
+    pub fn hold_merge(&self, key: &TaskKey) -> Answer<TaskReport> {
+        self.ask_task(
+            key,
+            &Request::HoldMerge {
+                project: key.project.clone(),
+                task: key.task,
+                held: true,
+                shown: None,
+            },
+        )
+    }
+
+    /// Ends what the person was `shown`, and not what came after that.
+    pub fn let_nook_merge(&self, key: &TaskKey, shown: &MergeReport) -> Answer<TaskReport> {
+        self.ask_task(key, &shown.release(key.project.clone(), key.task))
     }
 
     /// Closes it without a merge. The `reason` becomes a comment.

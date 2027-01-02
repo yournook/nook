@@ -1,6 +1,7 @@
 //! Which action a task allows is not decided here: [`Task`] says it for every client.
 
 use nook_protocol::cause::ActionKind;
+use nook_protocol::pull_request::HoldChange;
 use nook_protocol::task::Task;
 use nook_words::say;
 
@@ -28,13 +29,16 @@ pub(crate) enum Action {
     Recheck,
     PullRequest,
     Merge,
+    /// Nook does not merge it by itself then.
+    HoldMerge,
+    LetNookMerge,
     Close,
     Drop,
 }
 
 impl Action {
     /// In the order in which they are offered.
-    pub(crate) const ALL: [Self; 15] = [
+    pub(crate) const ALL: [Self; 17] = [
         Self::Approve,
         Self::Reject,
         Self::Stop,
@@ -48,6 +52,8 @@ impl Action {
         Self::Recheck,
         Self::PullRequest,
         Self::Merge,
+        Self::HoldMerge,
+        Self::LetNookMerge,
         Self::Close,
         Self::Drop,
     ];
@@ -66,7 +72,13 @@ impl Action {
             Self::Recheck => ActionKind::Recheck,
             Self::PullRequest => ActionKind::OpenPullRequest,
             Self::Drop => ActionKind::Drop,
-            Self::Stop | Self::Prompt | Self::NoResume | Self::Merge | Self::Close => return None,
+            Self::Stop
+            | Self::Prompt
+            | Self::NoResume
+            | Self::Merge
+            | Self::HoldMerge
+            | Self::LetNookMerge
+            | Self::Close => return None,
         })
     }
 
@@ -76,6 +88,8 @@ impl Action {
             Self::Prompt => overview.prompt_edit().is_some(),
             Self::NoResume => overview.can_decline_resume(),
             Self::Merge => overview.pull_request_to_merge().is_ok(),
+            Self::HoldMerge => overview.can_change_hold(HoldChange::Hold),
+            Self::LetNookMerge => overview.can_change_hold(HoldChange::Release),
             Self::Close => overview.pull_request_to_close().is_ok(),
             _ => self.kind().is_some_and(|kind| overview.allows(kind)),
         }
@@ -100,30 +114,39 @@ impl Action {
     pub(crate) fn is_small(self, overview: &Task) -> bool {
         matches!(
             self,
-            Self::Change | Self::Prompt | Self::NoResume | Self::Recheck | Self::Close | Self::Drop
+            Self::Change
+                | Self::Prompt
+                | Self::NoResume
+                | Self::Recheck
+                | Self::HoldMerge
+                | Self::LetNookMerge
+                | Self::Close
+                | Self::Drop
         ) || self.is_beside_a_decision(overview)
     }
 
     /// Whether the task goes on without the person then. What only changes the task, or keeps nook
     /// from going on with it, does not.
     pub(crate) fn ends_the_turn(self) -> bool {
-        !matches!(self, Self::Change | Self::Prompt | Self::NoResume)
+        !matches!(
+            self,
+            Self::Change | Self::Prompt | Self::NoResume | Self::HoldMerge | Self::LetNookMerge
+        )
     }
 
-    /// What stops a task that works also stops the plan to resume one.
+    /// Of two with the same key, no task allows both. The first one says why neither can be done.
     pub(crate) fn of_key(key: KeyAction, overview: Option<&Task>) -> Option<Self> {
-        let action = Self::ALL.into_iter().find(|action| action.key() == key)?;
-        if action == Self::Stop && overview.is_some_and(|it| Self::NoResume.is_possible(it)) {
-            return Some(Self::NoResume);
-        }
-        Some(action)
+        let mut all = Self::ALL.into_iter().filter(|action| action.key() == key);
+        let first = all.next()?;
+        let other = all.find(|other| overview.is_some_and(|it| other.is_possible(it)));
+        Some(other.unwrap_or(first))
     }
 
     pub(crate) fn key(self) -> KeyAction {
         match self {
             Self::Approve => KeyAction::Approve,
             Self::Reject => KeyAction::Reject,
-            // No task has both.
+            // What stops a task that works also stops the plan to resume one.
             Self::Stop | Self::NoResume => KeyAction::Stop,
             Self::Change => KeyAction::Change,
             Self::Fix => KeyAction::Fix,
@@ -134,6 +157,7 @@ impl Action {
             Self::Recheck => KeyAction::Recheck,
             Self::PullRequest => KeyAction::PullRequest,
             Self::Merge => KeyAction::Merge,
+            Self::HoldMerge | Self::LetNookMerge => KeyAction::HoldMerge,
             Self::Close => KeyAction::ClosePullRequest,
             Self::Drop => KeyAction::Drop,
         }
@@ -155,6 +179,8 @@ impl Action {
             Self::Recheck => "recheck",
             Self::PullRequest => "pr",
             Self::Merge => "merge",
+            Self::HoldMerge => "hold-merge",
+            Self::LetNookMerge => "release-merge",
             // Closing alone could mean the details.
             Self::Close => "close-pr",
             Self::Drop => "drop",
@@ -177,6 +203,8 @@ impl Action {
             Self::Recheck => say!("Recheck"),
             Self::PullRequest => say!("Pull request"),
             Self::Merge => say!("Merge"),
+            Self::HoldMerge => say!("Hold merge"),
+            Self::LetNookMerge => say!("Let nook merge"),
             Self::Close => say!("Close PR"),
             Self::Drop => say!("Drop"),
         }
@@ -243,7 +271,9 @@ impl Action {
                 id,
                 state
             ),
-            Self::Merge => say!("Task {id} is {state}, so it cannot be merged.", id, state),
+            Self::Merge | Self::HoldMerge | Self::LetNookMerge => {
+                say!("Task {id} is {state}, so it cannot be merged.", id, state)
+            }
             Self::Close => say!("Task {id} is {state}, so it cannot be closed.", id, state),
             Self::Drop => say!("Task {id} is {state}, so it cannot be dropped.", id, state),
         }
@@ -265,6 +295,8 @@ impl Action {
             Self::Recheck => say!("Task {task} was not checked again", task),
             Self::PullRequest => say!("Task {task} was not put into a pull request", task),
             Self::Merge => say!("The pull request of task {task} was not merged", task),
+            Self::HoldMerge => say!("Task {task} was not held back from the merge", task),
+            Self::LetNookMerge => say!("Task {task} was not given to nook to merge", task),
             Self::Close => say!("The pull request of task {task} was not closed", task),
             Self::Drop => say!("Task {task} was not dropped", task),
         }
@@ -272,8 +304,13 @@ impl Action {
 
     pub(crate) fn hue(self) -> Hue {
         match self {
-            Self::Approve | Self::PullRequest | Self::Merge => Hue::Green,
-            Self::Reject | Self::Stop | Self::NoResume | Self::Close | Self::Drop => Hue::Red,
+            Self::Approve | Self::PullRequest | Self::Merge | Self::LetNookMerge => Hue::Green,
+            Self::Reject
+            | Self::Stop
+            | Self::NoResume
+            | Self::HoldMerge
+            | Self::Close
+            | Self::Drop => Hue::Red,
             Self::Change
             | Self::Fix
             | Self::Resume

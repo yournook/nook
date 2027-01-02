@@ -12,7 +12,9 @@ use clap::Args;
 use nook_core::records::config::OnFail;
 use nook_core::records::issue::known::IssueSync;
 use nook_core::records::next_start::{NextStart, StartReason};
-use nook_core::records::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
+use nook_core::records::pull_request::{
+    Merger, Problem, PullRequestState, PullRequestStatus, Readiness,
+};
 use nook_core::records::queue::Next;
 use nook_core::records::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
@@ -600,6 +602,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|status| pull_request_line(status, &problems, &readiness)),
         ),
+        ("merge", task.merge.merger.as_ref().map(Merger::to_string)),
         (
             "other commits",
             details.about_other_commits().map(str::to_owned),

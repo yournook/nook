@@ -33,6 +33,8 @@ pub(crate) struct Notifier {
     pub(crate) has_focus: Option<bool>,
     /// Each has the number of its space.
     tasks: BTreeSet<(u64, TaskId)>,
+    /// Those that Nook merged by itself.
+    merged: BTreeSet<(u64, TaskId)>,
     /// Set once the loop has seen the first task.
     at: Option<Instant>,
 }
@@ -50,9 +52,13 @@ impl Notifier {
         self.tasks.extend(tasks.into_iter().map(|id| (number, id)));
     }
 
+    pub(crate) fn add_merged(&mut self, number: u64, task: TaskId) {
+        self.merged.insert((number, task));
+    }
+
     pub(crate) fn forget(&mut self, number: u64, id: TaskId) {
         self.tasks.remove(&(number, id));
-        if self.tasks.is_empty() {
+        if self.tasks.is_empty() && self.merged.is_empty() {
             self.at = None;
         }
     }
@@ -64,32 +70,45 @@ impl Notifier {
     /// Call it after everything that happened was taken in. A task that does not need the user
     /// anymore is left out.
     pub(crate) fn due(&mut self, spaces: &Spaces, now: Instant, clock: Now<'_>) -> Option<Vec<u8>> {
-        if self.tasks.is_empty() || now < *self.at.get_or_insert(now + GATHER) {
+        if self.tasks.is_empty() && self.merged.is_empty()
+            || now < *self.at.get_or_insert(now + GATHER)
+        {
             return None;
         }
         self.at = None;
         let tasks = std::mem::take(&mut self.tasks);
-        let waiting: Vec<(&Space, &Task)> = tasks
-            .into_iter()
-            .filter_map(|(number, id)| {
-                let space = spaces.iter().find(|space| space.number == number)?;
-                let overview = space.live.task(id)?;
-                (overview.needs_person()).then_some((space, overview))
-            })
-            .collect();
-        let text = match waiting.as_slice() {
-            [] => return None,
-            [(space, overview)] => about(space, overview, clock),
-            several => format!(
+        let find = |(number, id)| {
+            let space = spaces.iter().find(|space| space.number == number)?;
+            Some((space, space.live.task(id)?))
+        };
+        let waiting = tasks.into_iter().filter_map(find);
+        let waiting: Vec<_> = waiting.filter(|(_, it)| it.needs_person()).collect();
+        let needs_you = match waiting.as_slice() {
+            [] => None,
+            [(space, overview)] => Some(about(space, overview, clock)),
+            several => Some(format!(
                 "nook: {}",
                 say!(one "{count} task needs you", many "{count} tasks need you", count = several.len())
-            ),
+            )),
         };
+        let merged = std::mem::take(&mut self.merged);
+        let merged: Vec<_> = merged.into_iter().filter_map(find).collect();
+        let merged = match merged.as_slice() {
+            [] => None,
+            [(space, overview)] => Some(about_merged(space, overview)),
+            several => Some(format!(
+                "nook: {}",
+                say!(one "merged {count} task", many "merged {count} tasks", count = several.len())
+            )),
+        };
+        let has_sound = self.settings.sound && needs_you.is_some();
         let mut bytes = Vec::new();
         if self.settings.desktop && self.has_focus != Some(true) {
-            bytes.extend(osc(&format!("9;{text}"), self.in_tmux).into_bytes());
+            for text in merged.into_iter().chain(needs_you) {
+                bytes.extend(osc(&format!("9;{text}"), self.in_tmux).into_bytes());
+            }
         }
-        if self.settings.sound {
+        if has_sound {
             bytes.push(b'\x07');
         }
         (!bytes.is_empty()).then_some(bytes)
@@ -126,6 +145,15 @@ fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
         text.push_str(&clean(&why, REASON));
     }
     text
+}
+
+fn about_merged(space: &Space, overview: &Task) -> String {
+    format!(
+        "nook: {} · {} · {}",
+        clean(&space.label, LABEL),
+        say!("nook merged task {id}", id = overview.id),
+        clean(&overview.title(), TITLE),
+    )
 }
 
 /// What helps is not there: only the daemon knows which of it would be refused.

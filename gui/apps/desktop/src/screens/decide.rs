@@ -40,6 +40,7 @@ pub fn start(key: &TaskKey, by: Do, from: Option<Asker>, window: &mut Window, cx
     let Some(task) = snapshot.task(key) else {
         return;
     };
+    let by = by.or_release(task);
     if let Some(why) = by.why_not(task) {
         return warn(why, window, cx);
     }

@@ -1,10 +1,12 @@
 //! The window in which a person changes the settings and the keys. What it has, and what a change
 //! makes of the file, is said by [`nook_client::ui_settings`], as for the app.
 
+use nook_client::ui_settings::auto_merge;
 use nook_client::ui_settings::{
     Change, Differs, InUse, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting, Settings,
     Value, What,
 };
+use nook_protocol::paths::NookDir;
 use nook_words::say;
 
 use crate::app::{App, Bottom};
@@ -41,6 +43,10 @@ pub(crate) struct Open {
     pub(crate) is_typing: bool,
     pub(crate) over: Option<Over>,
     pub(crate) error: Option<String>,
+    /// Whether Nook may merge by itself, or why that cannot be read. `None` before that was read.
+    pub(crate) auto_merge: Option<Result<bool, String>>,
+    /// The person has turned it on or off, until that is written.
+    turns: Option<bool>,
 }
 
 /// What takes the place of the rows until it is done.
@@ -76,6 +82,7 @@ pub(crate) enum Over {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Item {
     Row(Row),
+    AutoMerge,
     TakeOver,
     AllKeysToDefault,
 }
@@ -91,6 +98,8 @@ impl Open {
             is_typing: false,
             over: None,
             error: None,
+            auto_merge: None,
+            turns: None,
         }
     }
 
@@ -100,9 +109,9 @@ impl Open {
             _ => self.settings.rows(self.part),
         };
         let last = match self.part {
-            Part::General => Some(Item::TakeOver),
-            Part::Keys if self.find.is_none() => Some(Item::AllKeysToDefault),
-            _ => None,
+            Part::General => vec![Item::AutoMerge, Item::TakeOver],
+            Part::Keys if self.find.is_none() => vec![Item::AllKeysToDefault],
+            _ => Vec::new(),
         };
         rows.into_iter().map(Item::Row).chain(last).collect()
     }
@@ -154,7 +163,7 @@ impl Open {
         self.settings = Settings::new(file, in_use);
         let what = |item: &Item| match item {
             Item::Row(row) => Some(row.what),
-            Item::TakeOver | Item::AllKeysToDefault => None,
+            Item::AutoMerge | Item::TakeOver | Item::AllKeysToDefault => None,
         };
         if let Some(wanted) = chosen.as_ref().map(what) {
             let mut items = self.items().into_iter();
@@ -171,6 +180,10 @@ impl Open {
     /// Returns what the person has changed by this.
     fn go_on(&mut self) -> Option<Change> {
         match self.chosen()? {
+            Item::AutoMerge => {
+                let now = { self.auto_merge.as_ref() }.and_then(|now| now.as_ref().ok());
+                self.turns = now.map(|is_on| !is_on);
+            }
             Item::TakeOver => self.show_before(Change::TakeOver),
             Item::AllKeysToDefault => self.show_before(Change::AllKeysToDefault),
             Item::Row(row) if row.is_fixed => {}
@@ -393,6 +406,22 @@ impl App {
                     self.bottom = Bottom::Wrong(format!("{why}."));
                 }
             }
+        }
+    }
+
+    /// The switch is in the file of the daemon, which nobody watches here. So it is read when the
+    /// window opens.
+    pub(crate) fn settle_auto_merge(&mut self, nook: &NookDir) {
+        let Some(open) = &mut self.settings_window.open else {
+            return;
+        };
+        if let Some(on) = open.turns.take() {
+            match auto_merge::turn(nook, on) {
+                Ok(now) => open.auto_merge = Some(Ok(now)),
+                Err(why) => open.error = Some(why),
+            }
+        } else if open.auto_merge.is_none() {
+            open.auto_merge = Some(auto_merge::look(nook));
         }
     }
 

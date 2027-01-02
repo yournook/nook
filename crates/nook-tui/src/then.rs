@@ -49,6 +49,7 @@ impl By {
             ActionKind::Update => Self::Act(Action::Update),
             ActionKind::OpenPullRequest => Self::Act(Action::PullRequest),
             ActionKind::Merge => Self::Act(Action::Merge),
+            ActionKind::LetNookMerge => Self::Act(Action::LetNookMerge),
             ActionKind::Change => Self::Act(Action::Change),
             ActionKind::Drop => Self::Act(Action::Drop),
             ActionKind::CorrectOther
@@ -128,6 +129,7 @@ fn does(action: Action) -> &'static str {
     match action {
         Action::Stop => say!("stops the agent"),
         Action::Merge => say!("merges the pull request on GitHub"),
+        Action::LetNookMerge => say!("lets nook merge it by itself, once it can"),
         _ => say!("opens a dialog that says what it does"),
     }
 }

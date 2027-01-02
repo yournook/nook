@@ -138,3 +138,20 @@ fn the_task_of_an_issue_is_the_last_one_that_is_open() {
     let found = live.open_task_of(&sample_issue()).map(|task| task.id);
     assert_eq!(found, TaskId::new(2));
 }
+
+#[test]
+fn each_task_of_a_stopped_project_knows_that_it_is_stopped() {
+    let mut live = LiveTasks::default();
+    let tasks = vec![samples::task(TaskState::Passed)];
+    live.apply(Response::Snapshot(Snapshot { seq: 1, tasks }));
+    let mut is_stopped = |stop| {
+        live.apply(Response::ProjectStop { stop });
+        live.tasks().all(|task| task.project_is_stopped)
+    };
+    assert!(is_stopped(Some(Stop {
+        by: StoppedBy::User,
+        reason: None,
+        at: UNIX_EPOCH,
+    })));
+    assert!(!is_stopped(None));
+}

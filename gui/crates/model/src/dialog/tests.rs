@@ -1,6 +1,10 @@
 use nook_protocol::by_hand::samples::sample_by_hand;
+use nook_protocol::event::HoldBy;
 use nook_protocol::protocol::samples::status::all;
 use nook_protocol::protocol::{ErrorCode, Request, Response};
+use nook_protocol::pull_request::merger::samples::{
+    sample_hold, sample_hold_of_gate, sample_in_merge_queue, sample_task_to_merge,
+};
 use nook_protocol::pull_request::{MergePlan, MergeTarget};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
@@ -256,4 +260,69 @@ fn a_recheck_of_a_rewritten_branch_names_what_is_lost_and_is_harsh() {
     let question = recheck(&task, &details);
     assert!(!question.is_harsh() && question.warns.is_empty());
     assert_eq!(question.says[0], "1 commit by you.");
+}
+
+/// What is asked about it, and what the daemon is asked once the person has agreed.
+fn asked_and_sent(task: &Task, by: Do) -> (Question, String, Request) {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let machine = &followed.machine;
+    let question = machine.question(&key(), task, &details(), 0, by).unwrap();
+    fake.answer(Response::Task(TaskReport::from(task.clone())));
+    let said = machine.perform(&key(), &question, &Given::default());
+    let request = fake.requests().pop().unwrap();
+    (question, said.unwrap(), request)
+}
+
+#[test]
+fn a_hold_says_what_it_does_and_when_it_comes_too_late() {
+    let task = sample_task_to_merge([]);
+    let (question, _, request) = asked_and_sent(&task, Do::HoldMerge);
+    assert_eq!(question.title, "Keep nook from merging task 1 by itself?");
+    assert_eq!(
+        question.says,
+        ["It waits for you then. You can merge it, or let nook do it again."]
+    );
+    assert!(question.warns.is_empty() && !question.is_harsh());
+    assert!(matches!(request, Request::HoldMerge { task, held: true, .. } if task == key().task));
+
+    let queued = sample_task_to_merge([sample_in_merge_queue()]);
+    let (question, ..) = asked_and_sent(&queued, Do::HoldMerge);
+    assert_eq!(
+        question.says,
+        ["If GitHub does not merge it, it waits for you."]
+    );
+    assert_eq!(
+        question.warns,
+        ["The merge queue has it already and may still merge it. Only GitHub can take it out."]
+    );
+
+    let held = sample_task_to_merge([sample_hold(HoldBy::Person, None)]);
+    assert!(Do::HoldMerge.why_not(&held).is_some());
+    let said = merge_hold::said(HoldChange::Hold, &TaskReport::from(held));
+    assert_eq!(said, "nook does not merge task 1 by itself.");
+}
+
+#[test]
+fn letting_nook_merge_names_every_hold_and_ends_only_those() {
+    let task = sample_task_to_merge([sample_hold(HoldBy::Person, None), sample_hold_of_gate()]);
+    let (question, said, request) = asked_and_sent(&task, Do::LetNookMerge);
+    assert_eq!(question.title, "Let nook merge task 1 by itself?");
+    assert_eq!(
+        question.says[..3],
+        [
+            "It waits for you because:",
+            "· You hold it back",
+            "· A gate was interrupted and left files (src/plan.rs, src/invoice.rs and 1 more)",
+        ]
+    );
+    assert!(question.says[3].starts_with("Look at the changes first."));
+    assert!(
+        said.starts_with("Another reason holds task 1 back"),
+        "{said}"
+    );
+    let Request::HoldMerge { held, shown, .. } = request else {
+        panic!("{request:?}");
+    };
+    assert_eq!((held, shown.as_deref()), (false, Some(task.others_in_it())));
 }

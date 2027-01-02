@@ -10,6 +10,7 @@ use crate::event::{
 };
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_unreachable};
+use crate::pull_request::merger::samples::{sample_run_to_merge, sample_status_to_merge};
 use crate::pull_request::{
     BaseChecks, BaseNow, Comment, Conflict, IfNookMerges, MergeQueue, Mergeability, NotPassed,
     PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review,
@@ -88,38 +89,11 @@ fn decided(from: TaskState, verdict: Verdict) -> Event {
 }
 
 fn check() -> PullRequestCheck {
-    PullRequestCheck {
-        name: "test".to_owned(),
-        outcome: PullRequestCheckOutcome::Passed,
-        url: None,
-        job: Some(1),
-        proves_nothing: false,
-        log: None,
-    }
+    sample_status_to_merge().checks.remove(0)
 }
 
 fn status() -> PullRequestStatus {
-    PullRequestStatus {
-        state: PullRequestState::Open,
-        commit: COMMIT.to_owned(),
-        base: "main".into(),
-        base_commit: Some("ba5e2".to_owned()),
-        mergeability: Mergeability::Clean,
-        checks: vec![check()],
-        reviews: Vec::new(),
-        comments: Vec::new(),
-        has_more: false,
-        is_draft: false,
-        rules: Rules::Met,
-        checks_registered: true,
-        had_time_for_checks: true,
-        has_checks_to_come: false,
-        has_open_suite: false,
-        is_before_base_moved: false,
-        base_now: base(BaseChecks::Workflows, "ba5e"),
-        if_nook_merges: Some(settings(&sample_config().config_commit, true).into()),
-        merge_queue: MergeQueue::NoQueue,
-    }
+    sample_status_to_merge()
 }
 
 fn settings(commit: &str, are_there: bool) -> IfNookMerges {
@@ -147,19 +121,8 @@ fn observed(status: PullRequestStatus) -> Event {
     Event::PullRequestObserved(Box::new(status))
 }
 
-/// What happens to a task until Nook merges it.
 fn run(task: TaskCreated, auto_merge: bool) -> Vec<Event> {
-    vec![
-        Event::TaskCreated(task),
-        Event::ConfigRecorded(config(auto_merge)),
-        moved(TaskState::Preparing, TaskState::Running),
-        moved(TaskState::Running, TaskState::Verifying),
-        committed(),
-        changed("src/lib.rs"),
-        moved(TaskState::Verifying, TaskState::Passed),
-        Event::PullRequestRecorded(sample_pull_request()),
-        observed(status()),
-    ]
+    sample_run_to_merge(task, auto_merge)
 }
 
 fn ready() -> Task {
@@ -1026,17 +989,22 @@ fn a_release_is_for_each_hold_and_for_what_github_refused() {
     };
     let (person, nobody) = (HoldBy::Person, HoldBy::Nobody);
     let task = ready();
-    assert_eq!(task.change_merge_holds(false), []);
-    assert_eq!(task.change_merge_holds(true), [change(true, person)]);
+    assert_eq!(task.change_merge_holds(false, None), []);
+    assert_eq!(task.change_merge_holds(true, None), [change(true, person)]);
     assert_eq!(task.hold_merge_because(Origin::Lead), Some(by_lead));
 
     let held = [person, nobody, HoldBy::Settings].map(|by| hold(true, by));
     let task = with(&task, held);
-    assert_eq!(task.change_merge_holds(true), []);
+    assert_eq!(task.change_merge_holds(true, None), []);
     assert_eq!(task.hold_merge_because(Origin::Lead), None);
     // The settings are not theirs to release.
     let released = [change(false, nobody), change(false, person)];
-    assert_eq!(task.change_merge_holds(false), released);
+    assert_eq!(task.change_merge_holds(false, None), released);
+    let shown = task.others_in_it().to_vec();
+    assert_eq!(task.change_merge_holds(false, Some(&shown)), released);
+    // It came after the person had read the rest.
+    let released = [change(false, person)];
+    assert_eq!(task.change_merge_holds(false, Some(&[])), released);
 
     let refused = MergeFailed {
         commit: ready().commit.unwrap(),
@@ -1056,7 +1024,7 @@ fn a_release_is_for_each_hold_and_for_what_github_refused() {
         let task = with(&ready(), events);
         assert!(matches!(answer(&task), ByNook::Never(Never::Refused(_))));
         assert_eq!(
-            task.change_merge_holds(false),
+            task.change_merge_holds(false, None),
             std::slice::from_ref(&released)
         );
         let task = with(&task, [Event::MergeHeld(released)]);

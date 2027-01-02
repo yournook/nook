@@ -510,6 +510,7 @@ fn event_loop(
         for change in std::mem::take(&mut app.settings_window.changes) {
             app.settings_saved(Settings::save(own.nook, &app.settings, &change));
         }
+        app.settle_auto_merge(own.nook);
         for work in app.new_version.to_worker.drain(..) {
             // A thread that has ended is reported as a message.
             let _ = own.to_worker.send(work);

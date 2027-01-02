@@ -51,10 +51,13 @@ pub struct PrArgs {
 
 /// Merge the open pull request of a task on GitHub.
 ///
-/// nook never does this on its own. The command does not ask, so it has to name the
-/// pull request with `--pr`, and is refused without it. Prints the pull request, the
-/// base branch, the commit, its checks, its review, and the way of merging, and then
-/// merges. A merge cannot be undone.
+/// nook does this by itself only if both nook.toml and ~/.nook/nook.toml have
+/// `auto_merge = true` below `[pull_request]`, see `nook task hold-merge`.
+///
+/// The command does not ask, so it has to name the pull request with `--pr`, and is
+/// refused without it. Prints the pull request, the base branch, the commit, its
+/// checks, its review, and the way of merging, and then merges. A merge cannot be
+/// undone.
 ///
 /// It is refused, and nothing is merged, if the pull request is not that of the
 /// task, if a check failed or still runs, if a request for changes has no answer, if

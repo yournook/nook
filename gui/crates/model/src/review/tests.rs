@@ -4,8 +4,10 @@ use std::time::{Duration, SystemTime};
 
 use nook_protocol::activity::Activity;
 use nook_protocol::cause::{Action, ActionKind, CauseKind, NeedsYou, Place};
+use nook_protocol::event::HoldBy;
 use nook_protocol::protocol::Response;
 use nook_protocol::protocol::samples::status::{all, sample_task};
+use nook_protocol::pull_request::merger::samples::{sample_hold, sample_task_to_merge};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState, Tried};
@@ -240,6 +242,23 @@ fn why_it_stopped_says_what_did_not_help() {
         ..task.clone()
     };
     assert_eq!(reasons[0].says_now(&other, now), reasons[0].says);
+}
+
+/// The detail of the cause is in the English of the daemon.
+#[test]
+fn a_merge_that_is_up_to_the_person_says_why_in_their_language() {
+    let (_, mut details) = needs_review();
+    let task = sample_task_to_merge([sample_hold(HoldBy::Person, None)]);
+    details.task.needs_you.as_mut().unwrap().causes = task.causes();
+    details.task.merge.merger = task.merger();
+    let [reason] = &Review::of(&task, &details).reasons[..] else {
+        panic!("{:?}", task.causes());
+    };
+    assert_eq!(reason.title, "nook leaves the merge to you");
+    let says = || Review::of(&task, &details).reasons.remove(0).says.unwrap();
+    assert_eq!(says(), "You merge it, because you hold it back");
+    let in_german = with_language(Language::German, says);
+    assert_eq!(in_german, "Du mergst ihn, denn du hältst ihn zurück");
 }
 
 #[test]

@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 use nook_protocol::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, PushFailed, Retry, Signal,
-    SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
+    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, HoldBy, MergeHeld, Origin,
+    PushFailed, Retry, Signal, SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
 };
 use nook_protocol::pull_request::closing::samples::left_in_the_queue;
+use nook_protocol::pull_request::merger::samples::{sample_run_to_merge, sample_status_to_merge};
 use nook_test_support::assert_golden;
 use strum::VariantArray as _;
 
@@ -21,7 +22,7 @@ use crate::records::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status,
 };
 use crate::records::pull_request::{
-    MergeQueue, Mergeability, PullRequestCheckOutcome, PullRequestState, Rules,
+    MergeQueue, Mergeability, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Rules,
 };
 use crate::records::queue::Turn;
 use crate::records::status::{IfResumed, StepLog, TaskDetails, outline};
@@ -273,6 +274,33 @@ fn ci(outcomes: &[PullRequestCheckOutcome]) -> Shown {
         });
         status.checks = checks.collect();
     })
+}
+
+/// The settings ask Nook to merge it, and `why` keeps it from that.
+fn not_merged_by_nook(why: Event) -> Shown {
+    let mut events = sample_run_to_merge(created("nook/1"), true);
+    events.push(why);
+    Shown::of(events)
+}
+
+fn held_for_files() -> Event {
+    Event::MergeHeld(MergeHeld {
+        held: true,
+        by: HoldBy::Nobody,
+        what: Some(Origin::InGates {
+            names: vec!["src/plan.rs".to_owned()],
+            more: 2,
+            is_interrupted: true,
+        }),
+    })
+}
+
+fn nothing_ran() -> Event {
+    let status = PullRequestStatus {
+        checks: Vec::new(),
+        ..sample_status_to_merge()
+    };
+    Event::PullRequestObserved(Box::new(status))
 }
 
 /// Each way in which a task comes to a person, with the causes and the actions in their order.
@@ -732,6 +760,17 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "taken_out_of_queue",
             "merge, resume, drop",
         ),
+        (
+            not_merged_by_nook(held_for_files()),
+            "you_merge",
+            "merge, let_nook_merge, resume, drop",
+        ),
+        // Nobody can let Nook merge what it cannot prove.
+        (
+            not_merged_by_nook(nothing_ran()),
+            "you_merge",
+            "merge, resume, drop",
+        ),
     ]
 }
 
@@ -851,6 +890,7 @@ fn trigger_of(kind: ActionKind) -> Option<Trigger> {
         ActionKind::Attach
         | ActionKind::OpenPullRequest
         | ActionKind::Merge
+        | ActionKind::LetNookMerge
         | ActionKind::Change
         | ActionKind::CorrectOther
         | ActionKind::CorrectSettings
@@ -1232,6 +1272,7 @@ fn a_command_names_the_task_and_no_other_one() {
             "nook task clean 1",
             "nook task drop 1",
             "nook task fix 1",
+            "nook task hold-merge 1 --release",
             "nook task merge 1 --pr 40",
             "nook task pr 1",
             "nook task recheck 1",

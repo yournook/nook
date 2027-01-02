@@ -3,6 +3,7 @@
 
 use nook_protocol::prompt::Expected;
 use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::MergeReport;
 use nook_protocol::task::{Task, TaskId};
 use nook_words::say;
 
@@ -29,6 +30,7 @@ pub(crate) mod fix;
 pub(crate) mod issue;
 mod keys;
 pub(crate) mod merge;
+pub(crate) mod merge_hold;
 pub(crate) mod new_task;
 pub(crate) mod pull_request;
 pub(crate) mod recheck;
@@ -103,6 +105,8 @@ pub(crate) struct Form {
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
     pub(crate) closes: Option<u64>,
+    /// What held the task back from the merge by Nook when the dialog was opened.
+    pub(crate) releases: MergeReport,
     /// The last run of the task when the dialog was opened, or when the daemon refused
     /// what it asks for.
     run: Option<u32>,
@@ -154,6 +158,7 @@ impl Form {
             pull_request: ForPullRequest::default(),
             merge: ForMerge::default(),
             closes: None,
+            releases: MergeReport::default(),
             run: None,
             fix: ForFix::default(),
             resume: ForResume::default(),
@@ -242,7 +247,9 @@ impl Form {
                 | Action::Update
                 | Action::Recheck
                 | Action::PullRequest
-                | Action::Merge,
+                | Action::Merge
+                | Action::HoldMerge
+                | Action::LetNookMerge,
                 _,
             )
             | Purpose::Issue(_) => &[],
@@ -386,11 +393,13 @@ impl App {
         let expects = prompt_form::seen(overview);
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
+        let releases = MergeReport::of(overview);
         self.open_form(Purpose::Act(action, id), &first, text);
         if let Some(form) = &mut self.form {
             match action {
                 Action::Change => form.schedule = schedule,
                 Action::Close => form.closes = number,
+                Action::LetNookMerge => form.releases = releases,
                 Action::Prompt => form.expects = expects,
                 _ => {}
             }
@@ -450,6 +459,7 @@ fn why_not(action: Action, overview: &Task, keys: &Keys) -> String {
     match action {
         Action::Prompt => return prompt_form::why_not(overview, keys),
         Action::NoResume => return no_resume::why_not(id),
+        Action::HoldMerge | Action::LetNookMerge => return merge_hold::why_not(overview),
         Action::Fix => {
             return say!(
                 "Nothing is wrong with task {id} that its agent could fix.",

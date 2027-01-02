@@ -1,5 +1,5 @@
 use nook_client::ui_settings::{
-    Change, KeyAction, Keys, Look, Part, Setting, Settings, Value, What,
+    Change, KeyAction, Keys, Look, Part, Setting, Settings, Value, What, auto_merge,
 };
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
@@ -37,7 +37,9 @@ fn with_file(scheme: Scheme, size: (u16, u16), text: &str) -> App {
 
 fn opened(scheme: Scheme, size: (u16, u16), text: &str, keys: &str) -> App {
     let mut app = with_file(scheme, size, text);
-    press_keys(&mut app, &format!(",{keys}"));
+    press_keys(&mut app, ",");
+    app.settle_auto_merge(&NookDir::new(TempHome::new().path()));
+    press_keys(&mut app, keys);
     render(&mut app, size.0, size.1);
     app
 }
@@ -93,6 +95,46 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     ]
 }
 
+/// The lowest row but one.
+#[test]
+fn the_merge_by_nook_is_turned_on_in_the_file_of_the_daemon() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path());
+    let mut app = with_file(Scheme::Plain, SMALL, "");
+    app.settle_auto_merge(&nook);
+    press_keys(&mut app, ",Gk");
+    app.settle_auto_merge(&nook);
+    let row = |app: &mut App| {
+        let screen = shown(app);
+        let row = screen.lines().find(|row| row.contains("Merge by itself"));
+        row.unwrap_or_else(|| panic!("{screen}")).to_owned()
+    };
+    assert!(row(&mut app).contains("Off"));
+    for (value, written) in [("On", "true"), ("Off", "false")] {
+        press(&mut app, KeyCode::Enter);
+        app.settle_auto_merge(&nook);
+        assert!(row(&mut app).contains(value));
+        let file = std::fs::read_to_string(nook.config_file()).unwrap();
+        assert_eq!(file, format!("[pull_request]\nauto_merge = {written}\n"));
+    }
+    assert!(changes(&mut app).is_empty() && !nook.ui_file().exists());
+
+    std::fs::write(nook.config_file(), "[pull_request\n").unwrap();
+    press(&mut app, KeyCode::Enter);
+    app.settle_auto_merge(&nook);
+    let mistake = "~/.nook/nook.toml has a mistake. Correct it with an editor first.";
+    assert!(shown(&mut app).contains(mistake));
+    // The window says it also if it opens with the mistake.
+    press(&mut app, KeyCode::Esc);
+    press_keys(&mut app, ",Gk");
+    app.settle_auto_merge(&nook);
+    assert!(shown(&mut app).contains(mistake) && row(&mut app).contains('?'));
+    press(&mut app, KeyCode::Enter);
+    app.settle_auto_merge(&nook);
+    let file = std::fs::read_to_string(nook.config_file()).unwrap();
+    assert_eq!(file, "[pull_request\n");
+}
+
 /// `docs/terminal-ui/settings.md#change-them-on-a-screen`
 #[test]
 fn the_window_has_its_place_in_both_sizes() {
@@ -126,6 +168,11 @@ fn every_name_value_and_button_can_be_read_whole_in_every_language() {
                     let shown = shown(&mut app);
                     let open = app.settings_window.open.as_ref().unwrap();
                     let mut wanted = vec!["esc".to_owned()];
+                    if let Some(super::Item::AutoMerge) = open.chosen() {
+                        let said = [auto_merge::name(), auto_merge::about()];
+                        let words = said.into_iter().flat_map(|said| said.split(' '));
+                        wanted.extend(words.map(str::to_owned));
+                    }
                     if let Some(super::Item::Row(row)) = open.chosen() {
                         wanted.extend([row.name.clone(), row.value.clone()]);
                         wanted.extend(row.other);

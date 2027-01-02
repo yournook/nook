@@ -9,11 +9,11 @@
  W│ Talking to the agent   │             the agent fix it, i talks to it.    │
   │ Talking to the lead    │ c           Runs its failed checks there again. │s
   │ GitHub                 │ m           Merges it, once you confirm.        │m
-  │ Issues                 │ X           Only closes it. The task stays.     │m
-  │ Agents                 │ #40         A number of GitHub. Task 18 is one  │m
- Q│ Keys                   │             of nook.                            │
-  │                        │                                                 │m
- R│                        │                                                 │
+  │ Issues                 │ M           Keeps nook from merging it by       │m
+  │ Agents                 │             itself, or lets it again.           │m
+ Q│ Keys                   │ X           Only closes it. The task stays.     │
+  │                        │ #40         A number of GitHub. Task 18 is one  │m
+ R│                        │             of nook.                            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/pull-requests.md                   │
@@ -35,9 +35,9 @@ qvboooooooooooooooooooooooomouuoooooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..bqeeeeeeqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooobf.
-.gboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
+.gboooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomodddddddddddddddddddddddddddddddddddddddddddddddobf.

@@ -4,6 +4,7 @@ use std::time::Duration;
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{Event as Recorded, PullRequest, RecordedEvent};
 use nook_protocol::protocol::Response;
+use nook_protocol::pull_request::merger::samples::sample_task_to_merge;
 use nook_protocol::pull_request::{
     Comment, Conflict, MergeMethod, MergePlan, MergeQueue, MergeTarget, Mergeability, Plan,
     PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
@@ -362,6 +363,16 @@ pub(crate) fn pull_request_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'s
         ("details-pull-request-conflict", details(main_moved_on())),
         ("details-pull-request-taken-out", details(taken_out())),
     ]
+}
+
+/// Nook merges it by itself, if nothing of `then` keeps it from that.
+pub(crate) fn to_merge(id: u64, then: impl IntoIterator<Item = Recorded>) -> Task {
+    Task {
+        id: TaskId::new(id).unwrap(),
+        prompt: Some("Show the plan on the invoice".to_owned()),
+        state_since: now() - Duration::from_mins(20),
+        ..sample_task_to_merge(then)
+    }
 }
 
 /// One for each way that GitHub can be about a pull request that needs nothing of the user, and one

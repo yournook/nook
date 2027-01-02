@@ -139,6 +139,7 @@ fn needs_care(need: &Need<'_>) -> &'static str {
         Need::UpdateConflict => "it conflicts with an earlier task",
         Need::UpdateFailed => "the changes of an earlier task could not be brought in",
         Need::NotClosed(_) => "the pull request was merged, but the task is still open",
+        Need::Merge(_) => "the pull request is ready, and somebody has to merge it",
         Need::PullRequest(problem) => match problem {
             Problem::Closed => "the pull request was closed without a merge",
             Problem::Merged => "the pull request was merged, but the task is still open",

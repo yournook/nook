@@ -1,4 +1,4 @@
-use super::{RustTest, tests_in};
+use super::{MAX_DEPTH, RustTest, tests_in};
 
 fn found(source: &str) -> Vec<(String, u32, usize)> {
     let tests = tests_in(source).unwrap();
@@ -185,4 +185,34 @@ fn a_file_that_cannot_be_read_says_why() {
         tests_in(&format!("#![cfg({long})]\n{tests}")).unwrap_err(),
         "its tests have too many conditions"
     );
+}
+
+#[test]
+fn brackets_can_be_nested_up_to_the_limit() {
+    let nested = |depth| format!("{}{}", "(".repeat(depth), ")".repeat(depth));
+    assert!(tests_in(&nested(MAX_DEPTH)).is_ok());
+    assert!(tests_in(&nested(MAX_DEPTH + 1)).is_err());
+}
+
+#[test]
+fn the_first_line_of_a_script_need_not_be_rust() {
+    let source = "#!/usr/bin/env -S sh -c 'cargo script'\n#[test] fn a() {}";
+    assert_eq!(found(source), [("a".to_owned(), 2, 0)]);
+    let source = "#! [allow(unused)]\n#[test] fn a() {}";
+    assert_eq!(found(source), [("a".to_owned(), 2, 0)]);
+}
+
+#[test]
+fn the_value_of_an_attribute_is_not_its_name() {
+    assert_eq!(found("#[version = latest] fn a() {}"), []);
+}
+
+#[test]
+fn the_arguments_of_a_macro_are_no_condition_for_the_tests_after_it() {
+    for before in ["items![cfg(unix)];", "# items [cfg(unix)];"] {
+        let source = format!("{before} #[test] fn a() {{}}");
+        let tests = tests_in(&source).unwrap();
+        assert_eq!(tests.len(), 1, "{before}");
+        assert_eq!(tests[0].conditions, [""; 0], "{before}");
+    }
 }

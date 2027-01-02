@@ -761,6 +761,25 @@ async fn a_kept_result_has_the_name_and_the_on_fail_that_its_gate_has_now() {
 }
 
 #[tokio::test]
+async fn a_kept_failure_keeps_the_gates_for_review_from_running_whatever_ran_after_it() {
+    let mut fixture = Fixture::new();
+    let earlier = [
+        fixture.earlier(1, "exit 1", CheckOutcome::Failed),
+        fixture.earlier(2, "true", CheckOutcome::Passed),
+    ];
+
+    let checks = [
+        check("first", "exit 1"),
+        check("second", "true"),
+        review("mutants", "echo ran > log"),
+    ];
+    let task = fixture.run_after(&checks, &earlier, true).await;
+
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+    assert!(!task.worktree.join("log").exists());
+}
+
+#[tokio::test]
 async fn only_the_same_check_on_the_same_code_gets_the_files_of_its_stopped_run() {
     type Change = fn(&mut CheckReport);
     let checks = [

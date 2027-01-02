@@ -4,7 +4,7 @@ use std::time::Duration;
 use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Daemon, SOCKET_PATH_LIMIT};
+use super::{Daemon, SOCKET_PATH_LIMIT, check_socket_path, remove_own_socket};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::store::fixture::created;
@@ -12,6 +12,7 @@ use crate::records::task::TaskState;
 use crate::run::recovery::event::Leader;
 use crate::run::recovery::recover_without_an_answer;
 use crate::system::boot::boot_id;
+use crate::system::logging::logged;
 use crate::system::paths::NookDir;
 
 #[tokio::test]
@@ -83,4 +84,40 @@ async fn a_daemon_whose_socket_path_is_too_long_names_the_path() {
             socket.as_os_str().len()
         )
     );
+}
+
+#[test]
+fn a_socket_path_can_have_exactly_the_limit() {
+    let path = |length| std::path::PathBuf::from("s".repeat(length));
+    check_socket_path(&path(SOCKET_PATH_LIMIT)).unwrap();
+    check_socket_path(&path(SOCKET_PATH_LIMIT + 1)).unwrap_err();
+}
+
+#[tokio::test]
+async fn what_is_no_socket_stays_in_the_place_of_the_socket() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    std::fs::create_dir(nook.root()).unwrap();
+    std::fs::write(nook.socket(), "mine").unwrap();
+
+    let error = Daemon::start(&nook).await.unwrap_err().to_string();
+
+    let says = format!(
+        "could not set up the daemon socket {}",
+        nook.socket().display()
+    );
+    assert!(error.starts_with(&says), "{error}");
+    assert_eq!(std::fs::read_to_string(nook.socket()).unwrap(), "mine");
+}
+
+#[test]
+fn the_log_says_why_the_socket_stays_but_not_that_somebody_else_removed_it() {
+    let home = TempHome::new();
+    let socket = home.path().join("daemon.sock");
+    let ((), log) = logged(|| remove_own_socket(&socket));
+    assert_eq!(log, "");
+
+    std::fs::create_dir(&socket).unwrap();
+    let ((), log) = logged(|| remove_own_socket(&socket));
+    assert!(log.contains("could not remove the socket"), "{log}");
 }

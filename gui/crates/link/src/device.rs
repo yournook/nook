@@ -444,10 +444,22 @@ fn close((ours, computer): &(UnixStream, TcpStream)) {
     let _ = computer.shutdown(Shutdown::Both);
 }
 
-fn receive_all(computer: &TcpStream, mut ours: &UnixStream, opener: &mut Opener) -> io::Result<()> {
+/// Until the computer says that it ends. Once the app has closed, the rest is thrown away, because
+/// what the app wrote last can still be on its way, and closing would lose that.
+pub(crate) fn receive_all(
+    computer: &TcpStream,
+    mut ours: &UnixStream,
+    opener: &mut Opener,
+) -> io::Result<()> {
+    let mut app_closed: Option<Instant> = None;
     loop {
-        match opener.receive(computer, Instant::now() + SILENCE)? {
-            (Kind::Data, bytes) => ours.write_all(bytes)?,
+        let since = app_closed.unwrap_or_else(Instant::now);
+        match opener.receive(computer, since + SILENCE)? {
+            (Kind::Data, bytes) => {
+                if app_closed.is_none() && ours.write_all(bytes).is_err() {
+                    app_closed = Some(Instant::now());
+                }
+            }
             (Kind::Ping, _) => {}
             (Kind::End, _) => return Ok(()),
             (Kind::Word, _) => return Err(io::ErrorKind::InvalidData.into()),

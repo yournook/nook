@@ -592,6 +592,20 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "earlier_changed",
             "resume, drop",
         ),
+        // The gates would have nothing that they ran on before.
+        (
+            {
+                let (from, trigger) = (TaskState::Verifying, Trigger::ChecksPassed);
+                let passed = StateChanged::new(from, trigger, "it passed".to_owned()).unwrap();
+                let events = [
+                    Event::TaskCreated(created("nook/1")),
+                    Event::StateChanged(passed),
+                ];
+                Shown::of(events.into()).with(|task| task.earlier = changed_earlier())
+            },
+            "earlier_changed",
+            "resume, drop",
+        ),
         (
             Shown::passed_with_commits_of_a_person().with(|task| task.earlier = changed_earlier()),
             "earlier_changed",

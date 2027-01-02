@@ -1,4 +1,4 @@
-use super::{CUT, LIMIT, Parts, shortened};
+use super::{CUT, LIMIT, Parts, share_of, shortened};
 use crate::records::prompt::LONGEST_TEXT;
 
 fn between(parts: &[(&'static str, &str, bool)]) -> String {
@@ -61,4 +61,12 @@ fn a_part_that_has_no_room_at_all_says_so() {
         &text[..99]
     );
     assert!(text.contains(&asked));
+}
+
+#[test]
+fn what_a_short_part_does_not_need_is_for_the_long_ones() {
+    assert_eq!(share_of(vec![9, 3, 9], 15), 6);
+    // The short one needs just its share, and a byte is left over.
+    assert_eq!(share_of(vec![5, 9], 11), 6);
+    assert_eq!(share_of(vec![5, 5], 10), usize::MAX);
 }

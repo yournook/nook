@@ -172,3 +172,15 @@ async fn a_task_from_an_issue_closes_it_and_has_what_was_added_to_it() {
     let expected = format!("Closes #52.\n\nexit 3\n\n{checked}");
     assert_eq!(fixture.opened().await, expected);
 }
+
+#[tokio::test]
+async fn github_is_not_asked_about_the_pull_request_of_a_closed_task() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.round().await;
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None);
+    assert_eq!(dropped.await.unwrap().task.state, TaskState::Dropped);
+    fixture.github.fail(Some("nobody may ask"));
+
+    let ask = |this: &Scheduler| this.ask_about(&project(), id(1));
+    fixture.scheduler.blocking(ask).await.unwrap();
+}

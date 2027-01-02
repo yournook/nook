@@ -2,13 +2,17 @@ use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::mpsc;
 use std::thread::sleep;
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_protocol::event::WorktreePrepared;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Change, Changes, ChangesSoFar, Compared, Content, MAX_FILE, MAX_PATCH};
+use super::{
+    Change, Changes, ChangesSoFar, Compared, Content, MAX_FILE, MAX_PATCH, content_of_new,
+};
 use crate::records::config;
 use crate::repository::bases::Bases;
 use crate::repository::prepared::made::{self, LeftOut};
@@ -448,4 +452,79 @@ fn the_files_from_the_start_are_deleted_at_the_end() {
     drop(changes);
 
     assert_eq!(count(), before);
+}
+
+#[test]
+fn a_tracked_file_of_exactly_the_limit_is_shown() {
+    let home = TempHome::new();
+    let repo = repo(&home);
+    repo.write("data", "small\n");
+    repo.commit("base");
+    let mut changes = open(&home, &repo, Bases::default(), &[]);
+
+    repo.write("data", "x".repeat(usize::try_from(MAX_FILE).unwrap()));
+
+    let found = now(&mut changes);
+    assert_eq!(found.files.len(), 1);
+    let content = &found.files[0].content;
+    assert!(
+        matches!(content, Content::Lines { added: 1, .. }),
+        "{}",
+        &format!("{content:?}")[..40]
+    );
+}
+
+#[test]
+fn the_last_file_is_left_out_only_if_the_patch_is_longer_than_the_limit() {
+    let home = TempHome::new();
+    let repo = repo(&home);
+    let names = ["a", "b", "c", "d", "e"];
+    for name in names {
+        repo.write(name, "");
+    }
+    repo.commit("base");
+    let mut changes = open(&home, &repo, Bases::default(), &[]);
+    for name in &names[..4] {
+        repo.write(name, format!("{}\n", "x".repeat(500_000)));
+    }
+    repo.write("e", "x\n");
+    let length = |changes: &Changes| {
+        let names = names.as_slice();
+        let patch = changes
+            .git
+            .patch_of_tracked(&changes.start, names, MAX_FILE, usize::MAX);
+        patch.unwrap().len()
+    };
+    now(&mut changes);
+    let missing = MAX_PATCH - length(&changes);
+
+    repo.write("e", format!("{}\n", "x".repeat(1 + missing)));
+    let found = now(&mut changes);
+    assert_eq!(length(&changes), MAX_PATCH);
+    assert_eq!((found.files.len(), found.total), (5, 5));
+
+    repo.write("e", format!("{}\n", "x".repeat(2 + missing)));
+    let found = now(&mut changes);
+    assert_eq!((found.files.len(), found.total), (4, 5));
+}
+
+#[test]
+fn a_new_file_is_left_out_only_if_it_is_gone_and_nothing_waits_for_a_writer() {
+    let home = TempHome::new();
+    let dir = home.path();
+    fs::write(dir.join("file"), "x\n").unwrap();
+    symlink("loop", dir.join("loop")).unwrap();
+    for gone in ["none", "file/below"] {
+        assert_eq!(content_of_new(dir, gone), None, "{gone}");
+    }
+    let unreadable = Some(Content::Unreadable);
+    assert_eq!(content_of_new(dir, "loop/below"), unreadable);
+
+    let made = crate::system::spawn::output(Command::new("mkfifo").arg(dir.join("fifo"))).unwrap();
+    assert!(made.status.success());
+    let (sender, receiver) = mpsc::channel();
+    let worktree = dir.to_path_buf();
+    std::thread::spawn(move || sender.send(content_of_new(&worktree, "fifo")));
+    let found = receiver.recv_timeout(Duration::from_secs(60));
+    assert_eq!(found.expect("it does not wait"), unreadable);
 }

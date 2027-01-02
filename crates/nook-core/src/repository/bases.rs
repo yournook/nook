@@ -14,6 +14,7 @@ use std::sync::{Mutex, PoisonError};
 use crate::Error;
 use crate::repository::git::{Git, PROTOCOLS, git, merge_tree};
 use crate::repository::task_git::TaskGit;
+use crate::system::paths::is_there;
 
 /// The commits that GitHub named while the task had a pull request.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -136,7 +137,7 @@ pub(crate) fn has_commit_still(repo: &Path, commit: &str) -> Result<bool, Error>
     const LAST: usize = 64;
     static SEEN: Mutex<Seen> = Mutex::new(BTreeMap::new());
     let seen = || SEEN.lock().unwrap_or_else(PoisonError::into_inner);
-    let Some(places) = places_of(repo, commit) else {
+    let Some(places) = places_of(repo, commit)? else {
         return has_commit(repo, commit);
     };
     let key = (repo.to_owned(), commit.to_owned());
@@ -158,16 +159,17 @@ pub(crate) fn has_commit_still(repo: &Path, commit: &str) -> Result<bool, Error>
 type Places = [Option<(u64, i64, i64)>; 2];
 
 /// `None` if the commit can also be in another repository.
-fn places_of(repo: &Path, commit: &str) -> Option<Places> {
+fn places_of(repo: &Path, commit: &str) -> Result<Option<Places>, Error> {
     let objects = repo.join("objects");
-    if objects.join("info/alternates").exists() {
-        return None;
+    if is_there(&objects.join("info/alternates"))? {
+        return Ok(None);
     }
     let changed = |dir: &str| {
         let dir = fs::metadata(objects.join(dir)).ok()?;
         Some((dir.ino(), dir.ctime(), dir.ctime_nsec()))
     };
-    Some([changed("pack"), changed(commit.get(..2)?)])
+    let of_commit = commit.get(..2).and_then(changed);
+    Ok(Some([changed("pack"), of_commit]))
 }
 
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {

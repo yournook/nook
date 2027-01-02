@@ -16,6 +16,7 @@ use crate::Error;
 use crate::repository::git::{Git, Hooks, git};
 use crate::system::environment::Environment;
 use crate::system::files::file_error;
+use crate::system::paths::is_there;
 
 const MISSING: &str = "000000";
 const SUBMODULE: &str = "160000";
@@ -288,7 +289,7 @@ impl Index {
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(file_error(&path, &error)),
             Ok(_) => Self {
-                is_locked: lock_of(&path).exists(),
+                is_locked: is_there(&lock_of(&path))?,
                 path,
                 copy,
                 entries: entries(place)?,

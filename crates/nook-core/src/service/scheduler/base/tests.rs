@@ -395,12 +395,17 @@ async fn a_client_hears_of_a_pull_also_if_nothing_runs() {
     on.run(WRITES).await;
     let mut client = scheduler.subscribe(project.clone(), None).await.unwrap();
     let limit = Duration::from_secs(30);
-    // Until nothing more is told, so that the client waits when the branch moves.
-    while timeout(Duration::from_secs(1), client.next()).await.is_ok() {}
-
-    on.app.repo.git(&["update-ref", "refs/heads/main", &theirs]);
-    let told = timeout(limit, client.next()).await.expect("it is told");
-    let told = told.unwrap();
+    // So time passes only while nobody has anything to do.
+    pause();
+    let told = loop {
+        // The same wait goes on after the pull, because a new one begins with a look.
+        let mut next = std::pin::pin!(client.next());
+        if timeout(Duration::from_secs(1), &mut next).await.is_err() {
+            let args = ["update-ref", "refs/heads/main", &theirs];
+            on.app.repo.git(&args);
+            break timeout(limit, next).await.expect("it is told").unwrap();
+        }
+    };
     let [Response::ProjectBase { base: Some(base) }] = &*told else {
         panic!("{told:?}");
     };

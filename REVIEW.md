@@ -1,8 +1,10 @@
-# Review of claude/nook-task-scheduler-teardown-8ufm8i (31a2f24b)
+# Review of claude/nook-task-scheduler-teardown-8ufm8i (31cbd40e)
 
 ## Verdict
 
 **After corrections.** The three additions work in the usual cases. But the new second look can leave a task that nobody can close (1), the new commit can store secrets that Git ignored (2), and some teardowns now keep their task open for good (3).
+
+I ran the findings on 31a2f24b. Then the author merged main. `late.rs` and `away.rs` are the same since, and I ran 3 again on the new state.
 
 ## Findings
 
@@ -41,7 +43,7 @@ Proposal: let a person close it all the same, for example with an option, and sa
 
 ### 4. Another program can hold a queued task for ever
 
-`run/recovery.rs:295`, `records/store.rs:126`. **Ran it.**
+`run/recovery.rs:296`, `records/store.rs:382`. **Ran it.**
 
 If nook could not read when the leader started, which the code allows for, nothing shows that another program has the number by now. I recorded such a teardown with the number of a foreign `sleep`: the task stayed Queued, with "its last teardown may still run, in process group 15745". With a start time, it started.
 
@@ -51,7 +53,7 @@ Proposal: add "(may be another program)" if nothing proves the group.
 
 ### 5. One kind of teardown does not hold the task back
 
-`records/store.rs:320`, `run/worktree/drop_task.rs:82`. **Ran it with recorded events**, without killing a daemon.
+`records/store.rs:323`, `run/worktree/drop_task.rs:82`. **Ran it with recorded events**, without killing a daemon.
 
 If a dropped conversation is resumed and nothing is written, its run drops it again. That teardown starts while the task is active, and `note_teardown` skips it. If the daemon dies then, and the next one gets no answer, a queued retry starts beside the teardown.
 
@@ -74,13 +76,13 @@ Proposal: a variable for what is kept, and a step for each of these.
 
 ## Where #740 touches it
 
-I merged main on trial. Five files conflict: `store.rs`, `subscription/protocol.rs` and its `tests.rs`, `subscribe.rs`, and `ways.jsonl`, which has to be written again. All need both sides. Git does not report one more: `all_of` in `service/connection/tests.rs` needs 8 messages instead of 7. After that, 588 tests of nook-core about following, merging, the queue, and subscriptions pass. One fails as root, because it needs `chmod` to have an effect.
+The branch has #740 now. The conflicts were in imports, match arms, and a golden file, and my own trial merge gave the same code. Today's main (cf9a11a6) merges without a conflict.
 
-A task that nook merged itself is closed in `Round::close` too, so it also waits for an old teardown.
+A task that nook merged itself is closed in `Round::close` too, so it also waits for an old teardown (read). The model does not have the steps of that merge, and its README says so.
 
 ## Checked and found right
 
-- All tests of nook-core, nook-protocol, and nook-tui pass: 11 fail as root, and pass as a normal user.
+- All tests of nook-core and nook-protocol pass with today's main merged in, as a normal user. Those of nook-tui pass on 31a2f24b.
 - Without the hold, the second look, the look of the close, and that of the build output, 5 tests fail.
 - `check.sh` passes, with the numbers of states in HANDOVER.md.
 - A broken index, a failing required filter, a sparse checkout, and a branch without a commit: the worktree stays.

@@ -235,10 +235,17 @@ impl Hooks {
             run.not_kept(&error);
         }
         let can_be_told = message.can_be_told && answer == Answer::Allow;
-        let ending = { run.ending.as_mut() }.filter(|_| can_be_told);
-        let news = ending.and_then(|ending| ending.tell(Instant::now(), at_once));
+        let ending = { run.ending.as_ref() }.filter(|_| can_be_told);
+        let mut news = ending.and_then(|ending| ending.tells(Instant::now(), at_once));
+        // What the agent does then is judged by this, so without it, the agent is not told yet.
+        if news.is_some() && !self.record(&run, |store| store.record_end_announced(task)) {
+            news = None;
+        }
         if news.is_some() {
             tracing::info!(%task, "told the agent that its time is nearly over");
+            if let Some(ending) = &mut run.ending {
+                ending.is_told = true;
+            }
         }
         Ok(Answered { answer, news })
     }

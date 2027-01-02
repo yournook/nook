@@ -162,7 +162,8 @@ struct ToStart<'h, 'a> {
 /// The future `unchanged` is awaited once the agent has exited with code 0 and no process of it is
 /// left. If the agent changed nothing and that needs no check, it gives what happens to the task
 /// instead. A task that would be Passed again goes on to Verifying if the agent left a note or was
-/// not heard. If the agent was asked to solve a conflict before the gates, it is awaited after a
+/// not heard, or if it did not say that everything is done although it was asked. If the agent was
+/// asked to solve a conflict before the gates, it is awaited after a
 /// failure or a timeout instead, and says whether everything is committed, so that the gates can
 /// run all the same.
 ///
@@ -247,6 +248,7 @@ pub async fn run(
         let gone = (gone, reason, cause);
         return leave(store, &run, gone, changed_refs, cancel).await;
     }
+    let has_ended = ended.is_ok();
     let note = { ended.as_ref().ok() }.and_then(|_| read_note(&run, prompt.as_deref()));
     let has_note = note.is_some();
     let is_unheard = unheard.is_some();
@@ -257,13 +259,15 @@ pub async fn run(
     let latest = latest.filter(|_| trigger == Trigger::AgentTimedOut);
     let latest = latest.unwrap_or_default();
     let ends = end(trigger, format!("{reason}{latest}"), cause)?;
-    if let Err(error) = record_said(store, id, unheard, note) {
+    let says_done = has_ended && says_done(&run);
+    if let Err(error) = record_said(store, id, unheard, note, says_done) {
         // Nobody records anymore whether the agent was heard.
         keep_and_record(store, id, Some(&out_of_sight(ends, run.logs)), left).await;
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
-    let needs_a_look = has_note || is_unheard;
+    let is_unfinished = store.history(id)?.unfinished_by_now().is_some();
+    let needs_a_look = has_note || is_unheard || is_unfinished;
     let mut is_compared = false;
     let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
     // The gates were about to run before the agent began, and still can.
@@ -314,12 +318,16 @@ fn record_said(
     id: TaskId,
     unheard: Option<AgentUnheard>,
     note: Option<AgentNote>,
+    says_done: bool,
 ) -> Result<(), Error> {
     if let Some(unheard) = unheard {
         store.record_agent_unheard(id, unheard)?;
     }
     if let Some(note) = note {
         store.record_note(id, note)?;
+    }
+    if says_done && store.history(id)?.asks_whether_done() {
+        store.record_done_said(id)?;
     }
     Ok(())
 }
@@ -656,14 +664,21 @@ async fn find<'a>(
     mut cancel: Pin<&mut impl Future<Output = ()>>,
 ) -> Result<Found<'a>, Error> {
     let (task, agent) = (run.task, run.agent);
+    let history = store.history(task.id)?;
     let (args, complete): (&[String], fn(&str) -> String) = if talks {
         // The settings can have changed while the task waited.
         agent.check_interactive(run.prompt.is_some())?;
         (agent.interactive_args()?, str::to_owned)
     } else {
-        (&agent.args, note::with_form)
+        let is_asked = history.asks_whether_done();
+        let complete = if is_asked {
+            note::with_question
+        } else {
+            note::with_form
+        };
+        (&agent.args, complete)
     };
-    let rules = store.history(task.id)?.forbidden();
+    let rules = history.forbidden();
     let (taken, account) = take_account(supervisor, run, cancel.as_mut()).await;
     let opened = async {
         let account = account?;
@@ -832,6 +847,14 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     note::read(&path, prompt.unwrap_or_default(), run.agent.kind).unwrap_or_else(|error| {
         tracing::error!(path = %path.display(), %error, "could not look for a note");
         None
+    })
+}
+
+fn says_done(run: &AgentRun<'_>) -> bool {
+    let path = task_log::agent_stdout(run.logs);
+    note::says_done(&path, run.agent.kind).unwrap_or_else(|error| {
+        tracing::error!(path = %path.display(), %error, "could not look whether it is done");
+        false
     })
 }
 

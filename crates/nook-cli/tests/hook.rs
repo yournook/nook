@@ -68,6 +68,7 @@ for_every_kind! {
     a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest
     a_conversation_refuses_too_and_names_what_the_user_can_do
     an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself
+    an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look
     an_agent_that_its_limit_ended_leaves_what_it_did_last_in_the_reason
     an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
     every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon
@@ -304,11 +305,28 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
     assert_eq!(arrived.collect::<Vec<_>>(), expected);
 }
 
+/// It ended only because it was asked to, and its gate passes all the same.
+fn an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look(cli: Cli) {
+    let fixture = CliProject::with_limit(cli, true, "10s");
+    fixture.agent.will_work_until_told();
+    fixture.agent.will_call(&[bash("echo half >> work")]);
+    fixture.agent.will_say("Everything is done.");
+
+    fixture.nook(&["run", "--wait", "do it"], 6);
+
+    let detail = "the agent of run 1 was told that its time was nearly over, and ended without \
+                  saying that everything is done";
+    let subject = json!({ "type": "agent", "run": 1 });
+    let signal = json!({ "kind": "work_unfinished", "subject": subject, "detail": detail });
+    assert_eq!(fixture.details(1)["signals"], json!([signal]));
+}
+
 /// The agent works on until it is told, so without that, its limit ends it and the task fails.
 fn an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself(cli: Cli) {
     let fixture = CliProject::with_limit(cli, true, "10s");
     fixture.agent.will_work_until_told();
     fixture.agent.will_call(&[bash("echo done >> work")]);
+    fixture.agent.will_say("All of it is there.\n<nook-done/>");
 
     fixture.nook(&["run", "--wait", "do it"], 0);
 

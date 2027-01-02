@@ -32,7 +32,7 @@ use tokio::process::Command;
 use tokio::task::spawn_blocking;
 
 use crate::Error;
-use crate::records::config::{self, LoadedConfig, OnFail};
+use crate::records::config::{self, Failure, LoadedConfig, OnFail};
 use crate::records::status::CheckReport;
 use crate::records::stop;
 use crate::records::store::EventStore;
@@ -47,7 +47,7 @@ use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
 use crate::run::by_hand::files::FilesAt;
 use crate::run::interruption::lasting;
-use crate::run::judgment::{self, EndedCheck, Facts};
+use crate::run::judgment::{self, EndedCheck, Facts, work_unfinished};
 use crate::run::refs::{self, GitSettings};
 use crate::run::step::{self, End, StepCommand, Surroundings};
 use crate::run::test_files::{self, TestFiles};
@@ -200,7 +200,15 @@ pub async fn run(
         .iter()
         .filter_map(|check| check.failure_with(OnFail::Fail))
         .collect();
-    let (trigger, reason) = if failures.is_empty() {
+    let (trigger, reason) = if !failures.is_empty() {
+        let reason = format!("checks failed: {}", failures.join(", "));
+        (Trigger::CheckFailed, reason)
+    } else if let Some(unfinished) = unfinished_and_retried(store, id)? {
+        (
+            Trigger::WorkUnfinished,
+            work_unfinished::describe(unfinished),
+        )
+    } else {
         let tests = match read_tests(&run).await {
             Ok(files) => files,
             Err(error) => {
@@ -226,14 +234,12 @@ pub async fn run(
             ref_changes: &ref_changes,
             notes: &history.unread_notes,
             unheard: &history.unheard,
+            unfinished: history.unfinished,
             started_from: &now.earlier,
             base_conflict: now.base_conflict(),
             asked_to_solve,
         });
         judgment::judge(store, id, risk, signals)?
-    } else {
-        let reason = format!("checks failed: {}", failures.join(", "));
-        (Trigger::CheckFailed, reason)
     };
     // Last, because every verdict is one about the commit.
     if let Err(error) = ensure_still_at(&run).await {
@@ -246,6 +252,15 @@ pub async fn run(
         return store.change_state(id, end(Trigger::CheckNotStarted, reason)?);
     }
     store.change_state(id, end(trigger, reason)?)
+}
+
+/// The run whose work may be unfinished, if nook goes on with it by itself, as after a run that its
+/// limit ended. After a conversation or a recheck, a person is there and decides.
+fn unfinished_and_retried(store: &mut EventStore, id: TaskId) -> Result<Option<u32>, Error> {
+    let history = store.history(id)?;
+    let is_by_agent = history.agent_started() && !history.talks();
+    let is_retried = is_by_agent && store.task(id)?.retries.would_follow(Failure::Timeout);
+    Ok(history.unfinished.filter(|_| is_retried))
 }
 
 /// Somebody can have committed since the last gate began.

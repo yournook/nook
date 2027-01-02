@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use jiff::Zoned;
+use nook_protocol::note::DONE;
 
 const MINUTE: Duration = Duration::from_mins(1);
 
@@ -16,7 +17,8 @@ pub(super) struct Ending {
     at: Instant,
     /// The agent hears it from then on.
     tell_from: Instant,
-    is_told: bool,
+    /// It hears it once.
+    pub(super) is_told: bool,
 }
 
 impl Ending {
@@ -28,13 +30,12 @@ impl Ending {
         }
     }
 
-    /// What to tell the agent now, if so. Whoever gets it has to tell it: this returns it once. An
-    /// agent that does not read it `at_once` does so when a command of any length has ended.
-    pub(super) fn tell(&mut self, now: Instant, at_once: bool) -> Option<String> {
+    /// What to tell the agent now, if so, until it [is told](Self::is_told). An agent that does not
+    /// read it `at_once` does so when a command of any length has ended.
+    pub(super) fn tells(&self, now: Instant, at_once: bool) -> Option<String> {
         if self.is_told || now < self.tell_from {
             return None;
         }
-        self.is_told = true;
         let left = self.at.saturating_duration_since(now);
         Some(text(&(Zoned::now() + left), at_once.then_some(left)))
     }
@@ -56,10 +57,14 @@ fn text(end: &Zoned, left: Option<Duration>) -> String {
     let end = end.strftime("%H:%M:%S (UTC%:z)");
     format!(
         "nook, which runs you for the user, stops this run at {end}{left}, when its time limit is \
-         over, also in the middle of an edit or a command. The worktree then stays as it is. So please \
-         bring it into a state that can stay now: finish or take back what is half done, and repair \
-         what you broke on purpose, such as for a test. Then end your work with your last message, \
-         and say there what is not done. Your work is checked after you end by yourself."
+         over, also in the middle of an edit or a command. The worktree then stays as it is. So \
+         please bring it into a state that can stay now: finish or take back what is half done, \
+         and repair what you broke on purpose, such as for a test. Then end your work with your \
+         last message. If anything of your task is not done, say what in a note at its end: a line \
+         with <nook-note>, then what is missing, then a line with </nook-note>. If all of it is \
+         done, end the message with a line that has only {DONE} instead, also after a note about \
+         something else. Without that line, nook takes the work as unfinished. Your work is \
+         checked after you end by yourself."
     )
 }
 

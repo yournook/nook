@@ -8,6 +8,7 @@ pub fn all() -> Samples {
         requests: vec![Request::DeclineResume {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
+            run: None,
         }],
         responses: event::samples::all(),
         ..Samples::default()

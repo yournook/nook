@@ -14,7 +14,7 @@ use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Link};
-use crate::asker::{Answer, Got, Then};
+use crate::asker::{Answer, Ask, Got, Then};
 use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
 use crate::keys::action_with;
@@ -554,6 +554,69 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
     assert!(shown.contains(" Too slow "), "{shown}");
     assert_eq!(app.spaces.shown().selected, Some(id(1)));
     nothing_sent(&mut app);
+}
+
+/// Protects #720.
+#[test]
+fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
+    let in_state_of = |state| task(1, state, "why", 1);
+    let with_runs = |runs, overview: &Task| Task {
+        runs,
+        ..overview.clone()
+    };
+    for (action, overview, typed) in [
+        (
+            Action::Reject,
+            in_state_of(TaskState::NeedsReview),
+            "Too slow",
+        ),
+        (Action::Stop, in_state_of(TaskState::Running), ""),
+        (Action::Change, in_state_of(TaskState::Queued), ""),
+        (Action::Resume, in_state_of(TaskState::Failed), ""),
+        (Action::Retry, in_state_of(TaskState::Failed), ""),
+        (Action::Prompt, waits_for_retry(), "Be quick"),
+        (Action::NoResume, resumes_after(Duration::from_hours(1)), ""),
+        (Action::Update, behind(), ""),
+        (Action::Recheck, in_state_of(TaskState::NeedsReview), ""),
+        (Action::Close, with_status(1, github(), 60), ""),
+        (Action::Drop, in_state_of(TaskState::Failed), ""),
+    ] {
+        let mut app = app(Scheme::Plain, vec![with_runs(3, &overview)]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results(&with_runs(3, &overview)));
+        app.act(action, "");
+        render(&mut app, 120, 34);
+        type_keys(&mut app, typed);
+        if action == Action::Change {
+            press(&mut app, KeyCode::Right);
+        }
+        put(&mut app, with_runs(4, &overview));
+        give_results(&mut app, results(&with_runs(4, &overview)));
+        let confirm = |app: &mut App| {
+            let is_resume = |ask: &Ask| matches!(answers::asked(ask.clone()).1, Asked::Resume(..));
+            app.asks.retain(is_resume);
+            if !app.asks.is_empty() {
+                give_resume(app, None);
+            }
+            render(app, 120, 34);
+            app.asks.clear();
+            press(app, KeyCode::Enter);
+            let (form, purpose, request) = only_request(app);
+            let sent = serde_json::to_value(&request).unwrap();
+            (form, purpose, sent["run"].as_u64())
+        };
+        let project = app.spaces.shown().project.clone();
+
+        let (form, purpose, run) = confirm(&mut app);
+        assert_eq!(run, Some(3), "{action:?}");
+        // The request can have been done.
+        let lost = Err("the connection was lost".to_owned());
+        app.answered(answers::done(form, project.clone(), purpose, lost));
+        let (form, purpose, run) = confirm(&mut app);
+        assert_eq!(run, Some(3), "{action:?}");
+        app.answered(answers::ran_again(form, project, purpose));
+        assert_eq!(confirm(&mut app).2, Some(4), "{action:?}");
+    }
 }
 
 #[test]

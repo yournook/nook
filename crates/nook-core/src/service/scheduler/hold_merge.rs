@@ -6,19 +6,24 @@ use nook_protocol::event::Event;
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::records::pull_request::{PullRequestState, PullRequestStatus};
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::error::describe;
 
 impl Scheduler {
     /// A hold counts from when this returns. Once Nook has asked GitHub for the merge, or is about
     /// to, it is refused, because nothing could keep GitHub from it.
+    ///
+    /// Only the end of a hold is for the run that was `seen`, because nook may then merge what the
+    /// task has. A hold is safe whatever the task does now, and holds every later run too.
     pub(crate) async fn hold_merge(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         held: bool,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
             let mut store = this.open_store(&project)?;
@@ -35,6 +40,9 @@ impl Scheduler {
                 let is_merging =
                     alone.is_none() && running.pushing.contains(&(project.clone(), id));
                 store.record_all_checked(id, |task| {
+                    if !held {
+                        seen.ensure_still(task)?;
+                    }
                     ensure_may_change(task, held, is_merging)?;
                     let changes = task.change_merge_holds(held).into_iter();
                     Ok(changes.map(Event::MergeHeld).collect())

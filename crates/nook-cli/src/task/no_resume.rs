@@ -26,6 +26,7 @@ pub fn no_resume(here: &mut Here, args: &NoResumeArgs) -> anyhow::Result<()> {
     here.connection.request_task(&Request::DeclineResume {
         project: here.name(),
         task: id,
+        run: None,
     })?;
     println!("task {id} waits for you now, and nook does not resume it by itself");
     Ok(())

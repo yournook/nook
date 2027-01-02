@@ -47,7 +47,7 @@ use crate::records::queue::{self, PrioritySource, Reschedule};
 use crate::records::stop::{Stop, lets_start};
 use crate::records::store::kept::Kept;
 use crate::records::task::fold::{fold, fold_unarranged, miss};
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
@@ -639,13 +639,20 @@ impl EventStore {
     /// Queues the task in the same transaction if all that it still needs is done, or lets it wait
     /// again. Nothing is recorded if the task is so already, unless `change` names the priority
     /// that it has from a label, which then stays.
-    pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
+    pub fn reschedule(
+        &mut self,
+        seen: impl Into<Seen>,
+        change: &Reschedule,
+    ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         let has_other_agent = match change.agent.as_deref() {
             Some(agent) => self.history(id)?.agent() != Some(agent),
             None => false,
         };
         let changed = self.append(|tasks| {
             let task = tasks.task(id)?;
+            seen.ensure_still(task)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
             let is_changed = (task.priority, &task.after) != (new.priority, &new.after)

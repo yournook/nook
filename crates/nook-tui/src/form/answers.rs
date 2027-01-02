@@ -73,6 +73,22 @@ impl App {
                     project,
                     purpose,
                 },
+                Ok(Got::RanAgain(error)),
+            ) => {
+                self.was_refused(form, &project, purpose, &error);
+                // The user reads that, so what they confirm next is about the last run. No other
+                // error says it, such as that no answer came.
+                let run = self.form.as_ref().and_then(|open| self.last_run(open));
+                if let Some(open) = self.form_numbered(form) {
+                    open.run = run;
+                }
+            }
+            (
+                Then::Done {
+                    form,
+                    project,
+                    purpose,
+                },
                 Err(error),
             ) => {
                 self.was_refused(form, &project, purpose, &error);
@@ -148,7 +164,6 @@ impl App {
             // A part of it may be done, such as the push, or something else may be
             // wrong by now.
             self.ask_for_plan(&mut open);
-            open.run = self.last_run(&open);
             // The user has read that the task is not as before.
             let space = self.spaces.by_project(&open.project);
             let overview = open.task().and_then(|id| space?.live.task(id));

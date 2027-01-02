@@ -31,6 +31,7 @@ use crate::retry::auto::AutoRetries;
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
 pub use progress::{Progress, Sign};
+pub use seen::Seen;
 pub use stopped_by::StoppedBy;
 pub use tried::Tried;
 
@@ -40,6 +41,7 @@ mod lost_conversation;
 mod needs;
 mod possible;
 mod progress;
+mod seen;
 mod stopped_by;
 mod tried;
 

@@ -350,6 +350,7 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     let urgent = Request::ChangeTask {
         project: project_of.clone(),
         task,
+        run: None,
         change: Reschedule {
             priority: Some(Priority::Urgent),
             ..Reschedule::default()
@@ -358,6 +359,7 @@ async fn a_reason_from_when_the_task_was_queued_never_says_that_the_machine_lack
     let edit = Request::EditPrompt {
         project: project_of,
         task,
+        run: None,
         new: NewPrompt {
             text: "another prompt".to_owned(),
             expects: None,

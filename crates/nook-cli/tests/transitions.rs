@@ -221,6 +221,7 @@ command = \"{}\"
         let fixed = self.request(&Request::FixTask {
             project,
             task,
+            run: None,
             faults: plan.faults(),
             prompt: plan.prompt,
             as_of: plan.as_of,
@@ -899,7 +900,11 @@ fn every_stopped_task_is_talked_about() {
     };
     let start = |id| {
         let (project, task) = (project(), TaskId::new(id).expect("the ID is valid"));
-        let request = Request::StartConversation { project, task };
+        let request = Request::StartConversation {
+            project,
+            task,
+            run: None,
+        };
         let started = connection().request_task(&request);
         assert_eq!(started.expect("it starts").state, Running);
         task
@@ -1111,7 +1116,11 @@ fn tasks_wait_for_others() {
     fixture.assert_status(3, Queued, "every task that it needs is done");
     let task = TaskId::new(1).expect("it is not 0");
     let project = project();
-    fixture.request(&Request::StartConversation { project, task });
+    fixture.request(&Request::StartConversation {
+        project,
+        task,
+        run: None,
+    });
     fixture.wait_for_state(1, Passed.as_str());
     fixture.assert_status(3, Queued, "every task that it needs is done");
 

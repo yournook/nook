@@ -247,6 +247,28 @@ fn what_goes_wrong_is_said() {
     assert!(error.ends_with("no list"), "{error}");
 }
 
+/// Protects #720.
+#[test]
+fn only_the_refusal_because_the_task_ran_again_is_told_from_the_others() {
+    for (code, is_told) in [
+        (ErrorCode::TaskRanAgain, true),
+        (ErrorCode::RequestFailed, false),
+    ] {
+        let request = Request::StopTask {
+            project: name("shop").name,
+            task: 1.try_into().unwrap(),
+            run: Some(1),
+        };
+        let want = Want::Daemon(MachineId::FIRST, Box::new(request));
+        let (got, _) = get(want, |_| Response::error(code.clone(), "it ran again"));
+        match got {
+            Ok(Got::RanAgain(says)) if is_told => assert_eq!(says, "it ran again"),
+            Err(says) if !is_told => assert_eq!(says, "it ran again"),
+            other => panic!("{code:?}: {other:?}"),
+        }
+    }
+}
+
 /// Each further handshake could stop a daemon that somebody has started since.
 #[test]
 fn nothing_that_the_user_asks_for_connects_to_a_daemon_of_another_version_again() {

@@ -105,7 +105,7 @@ pub(crate) struct Form {
     pub(crate) closes: Option<u64>,
     /// The last run of the task when the dialog was opened, or when the daemon refused
     /// what it asks for.
-    run: Option<u32>,
+    pub(crate) run: Option<u32>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
     pub(crate) expects: Option<Expected>,

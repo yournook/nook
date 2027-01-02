@@ -129,7 +129,8 @@ the text of issue #{number} changed, and nobody has agreed to the new one
 the text of issue #{number} changed: {reason}
 GitHub shows no open issue #{number} in {repository}
 task {id} ran again since you looked at it, so nothing was decided about run {shown}
-look at the results of run {last} and decide again
+run {last} is {state} now
+look at it and decide again
 task {id} is {state}
 only a task that needs review can be approved or rejected
 only a task that failed, ended in an error, or was dropped can be retried

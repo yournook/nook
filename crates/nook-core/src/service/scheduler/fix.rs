@@ -11,7 +11,7 @@ use crate::Error;
 use crate::records::config::Config;
 use crate::records::status::{self, TaskDetails};
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::run::fix::{self, Fault, FixPlan};
@@ -53,12 +53,14 @@ impl Scheduler {
     pub async fn fix(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         faults: Vec<Fault>,
         prompt: String,
         as_of: u64,
         agent: Option<String>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         let confirmed = Confirmed {
             faults,
             prompt,
@@ -68,7 +70,8 @@ impl Scheduler {
         self.blocking(move |this| {
             this.ask_again(&project, id)?;
             let logs = this.0.nook.task_logs(&project, id);
-            this.run_again(&project, id, |_, history, store, config| {
+            this.run_again(&project, id, |task, history, store, config| {
+                seen.ensure_still(task)?;
                 by_the_user(
                     &status::details(store, &logs, id)?,
                     history,

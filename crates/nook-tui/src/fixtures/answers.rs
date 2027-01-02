@@ -34,6 +34,16 @@ pub(crate) fn done(
     answer(then, result.map(|response| Got::Response(*response)))
 }
 
+pub(crate) fn ran_again(form: u64, project: ProjectKey, purpose: Purpose) -> Answer {
+    let then = Then::Done {
+        form,
+        project,
+        purpose,
+    };
+    let error = "task 1 ran again since you looked at it".to_owned();
+    answer(then, Ok(Got::RanAgain(error)))
+}
+
 #[track_caller]
 pub(crate) fn now_is(app: &mut App, now: Task) {
     let (form, asked) = asked(app.asks.pop().unwrap());

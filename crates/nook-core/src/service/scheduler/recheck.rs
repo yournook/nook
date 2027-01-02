@@ -6,7 +6,7 @@ use nook_protocol::limit::GateLimit;
 use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 use crate::repository::project::ProjectName;
 use crate::run::recheck;
 
@@ -27,7 +27,7 @@ impl Scheduler {
     pub async fn recheck(
         &self,
         project: ProjectName,
-        id: TaskId,
+        id: impl Into<Seen>,
         more_time: Vec<GateLimit>,
     ) -> Result<Task, Error> {
         self.recheck_seen(project, id, more_time, None).await
@@ -39,12 +39,15 @@ impl Scheduler {
     pub async fn recheck_seen(
         &self,
         project: ProjectName,
-        id: TaskId,
+        task_seen: impl Into<Seen>,
         more_time: Vec<GateLimit>,
         seen: Option<String>,
     ) -> Result<Task, Error> {
+        let task_seen = task_seen.into();
+        let id = task_seen.task;
         self.blocking(move |this| {
             let started = this.run_again(&project, id, |task, history, _, _| {
+                task_seen.ensure_still(task)?;
                 let found = task.by_hand.as_deref().cloned();
                 recheck::ensure_checkable(task, history, &more_time)?;
                 recheck::ensure_seen(id, found.as_ref(), seen.as_deref())?;

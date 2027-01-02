@@ -1,0 +1,119 @@
+{
+  "type": "finish_session",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "interrupt",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "stop_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "change_task",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "priority": "urgent"
+}
+{
+  "type": "edit_prompt",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "text": "fix the lint"
+}
+{
+  "type": "decline_resume",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "clean_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "drop_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "decide_task",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "verdict": {
+    "verdict": "approved",
+    "reason": null
+  }
+}
+{
+  "type": "recheck_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "update_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "retry_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "resume_task",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "fix_task",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "faults": [],
+  "prompt": "fix the lint",
+  "as_of": 12
+}
+{
+  "type": "start_conversation",
+  "project": "app",
+  "task": 7,
+  "run": 2
+}
+{
+  "type": "hold_merge",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "held": false
+}
+{
+  "type": "close_pull_request",
+  "project": "app",
+  "task": 7,
+  "run": 2,
+  "number": 41,
+  "reason": null
+}
+{
+  "type": "error",
+  "code": "task_ran_again",
+  "message": "task 7 ran again since you looked at it"
+}

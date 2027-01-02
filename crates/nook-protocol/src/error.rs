@@ -17,6 +17,17 @@ pub enum Error {
     DaemonAlreadyRunning { dir: PathBuf },
     #[error("no task {id}")]
     TaskNotFound { id: crate::task::TaskId },
+    /// Somebody decided about the run `shown`, and the task is at the run `last` by now.
+    #[error(
+        "task {id} ran again since you looked at it, so nothing was decided about run {shown}; \
+         run {last} is {state} now; look at it and decide again"
+    )]
+    TaskRanAgain {
+        id: crate::task::TaskId,
+        shown: u32,
+        last: u32,
+        state: crate::task::TaskState,
+    },
     /// A task is pushed for one request at a time.
     #[error("task {id} is being pushed; try again when that is over")]
     PushInProgress { id: crate::task::TaskId },

@@ -1,2 +1,3 @@
 the lead of this project does not run
 there is no [[agent]] in nook.toml or ~/.nook/nook.toml
+look at the results of run {last} and decide again

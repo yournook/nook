@@ -755,7 +755,7 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
         let Response::Error { message, .. } = decide(1, verdict) else {
             panic!("the decision should be refused");
         };
-        let says = "look at the results of run 2";
+        let says = "run 2 is needs_review now";
         assert!(message.contains(says), "{message}");
     }
     assert_eq!(fixture.events_in_order(1), before);

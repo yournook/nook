@@ -63,12 +63,10 @@ fn a_decision_names_the_run_that_was_shown() {
     put(&mut app, after(2));
     let (form, purpose, run) = decided_run(&mut app);
     assert_eq!(run, Some(1));
-    app.answered(answers::done(
-        form,
-        app.spaces.shown().project.clone(),
-        purpose,
-        Err("task 1 ran again since you looked at it".to_owned()),
-    ));
+    let project = app.spaces.shown().project.clone();
+    app.answered(answers::ran_again(form, project, purpose));
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("ran again since you looked"), "{shown}");
     assert_eq!(decided_run(&mut app).2, Some(2));
 }
 

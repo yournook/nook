@@ -499,6 +499,7 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
         let finish = Request::FinishSession {
             project: project(),
             task: id(),
+            run: None,
         };
         fixture.connection().request(&finish).expect("it answers")
     };

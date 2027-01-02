@@ -5,14 +5,14 @@ use nook_protocol::event::{Decider, Decision, StateChanged, Verdict};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::repository::branch::ensure_at;
 use crate::system::lock::ProjectLock;
 
 pub(crate) mod event;
 
 /// `shown` is the run whose results the person saw, as in [`Task::runs`], and the decision is
-/// refused if it is not the last one. The commit would not tell, because a recheck judges the same
+/// refused if it is not the last one, whatever the task does in that. The commit would not tell, because a recheck judges the same
 /// one again.
 ///
 /// An approval also needs the task branch to still point to the last recorded commit, so that
@@ -31,14 +31,12 @@ pub fn decide(
 ) -> Result<Task, Error> {
     let _lock = ProjectLock::acquire(lock)?;
     let task = store.task(id)?;
-    let commit = ensure_decidable(&task, &store.history(id)?)?.to_owned();
-    let last = task.runs;
-    if let Some(shown) = shown.filter(|&shown| shown != last) {
-        return Err(Error::other(format!(
-            "task {id} ran again since you looked at it, so nothing was decided about run {shown}; \
-             look at the results of run {last} and decide again"
-        )));
+    Seen {
+        task: id,
+        run: shown,
     }
+    .ensure_still(&task)?;
+    let commit = ensure_decidable(&task, &store.history(id)?)?.to_owned();
     if matches!(verdict, Verdict::Approved { .. }) {
         ensure_at(repo, id, &task.branch, &commit, "approved")?;
     }

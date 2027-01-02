@@ -72,3 +72,6 @@ impl OtherWorktrees {
 fn leads_to(line: &str, commit: &str) -> bool {
     line.split(' ').nth(1) == Some(commit)
 }
+
+#[cfg(test)]
+mod tests;

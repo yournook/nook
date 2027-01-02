@@ -118,3 +118,6 @@ fn not_interactive(id: TaskId) -> Error {
         "task {id} is not interactive, so there is no session to attach to"
     ))
 }
+
+#[cfg(test)]
+mod tests;

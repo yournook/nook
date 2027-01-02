@@ -370,3 +370,12 @@ fn only_the_base_branch_can_say_how_to_merge() {
         assert_eq!(found.is_some(), is_selected, "{found:?}");
     }
 }
+
+#[test]
+fn the_log_says_why_the_base_branch_was_not_taken_in() {
+    let id = TaskId::new(4).unwrap();
+    let ((), log) = logged(|| not_taken_in(id, &Error::other("the disk is full")));
+    assert!(log.contains("could not take the base branch in"), "{log}");
+    assert!(log.contains("the disk is full"), "{log}");
+    assert!(log.contains("task=4"), "{log}");
+}

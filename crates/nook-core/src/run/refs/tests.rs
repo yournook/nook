@@ -20,3 +20,19 @@ fn a_changed_setting_is_named_unless_it_only_says_when_git_cleans_up() {
     assert!(error.to_lowercase().contains("core.hookspath"), "{error}");
     assert!(!error.contains("gc.auto"), "{error}");
 }
+
+#[test]
+fn a_repository_can_have_no_hooks_but_hooks_that_cannot_be_read_are_an_error() {
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("code", "x").commit("init");
+    let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+    let hooks = repo.path().join(".git/hooks");
+    if hooks.exists() {
+        std::fs::remove_dir_all(&hooks).unwrap();
+    }
+    GitSettings::read(&git).unwrap();
+    std::fs::write(&hooks, "a file").unwrap();
+    let error = GitSettings::read(&git).unwrap_err().to_string();
+    assert!(error.contains(&hooks.display().to_string()), "{error}");
+}

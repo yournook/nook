@@ -1,7 +1,10 @@
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
+use std::time::Duration;
 
+use nook_test_support::TempHome;
 use tokio::process::Command;
 
 use super::{Environment, TASK_VARIABLES, TaskId, TaskVariables};
@@ -110,4 +113,21 @@ fn a_value_has_the_number_0_outside_of_any_task() {
         Some(("DATABASE".as_ref(), "nook-0-app".as_ref()))
     );
     assert_eq!(set.next(), None);
+}
+
+/// What a profile prints comes before the environment.
+#[tokio::test]
+async fn nothing_that_the_profile_of_the_shell_prints_is_a_variable() {
+    let home = TempHome::new();
+    let shell = home.path().join("shell");
+    let prints = r"printf 'Welcome to this computer\0NOISE=1\0'";
+    let script = format!("#!/bin/sh\n{prints}\nexec /bin/sh -c \"$3\"\n");
+    std::fs::write(&shell, script).unwrap();
+    std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let found = Environment::from_shell(&shell, Duration::from_secs(60)).await;
+
+    let found = found.unwrap();
+    assert!(found.variables().contains_key(OsStr::new("PATH")));
+    assert!(!found.variables().contains_key(OsStr::new("NOISE")));
 }

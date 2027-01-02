@@ -146,3 +146,17 @@ fn what_cannot_be_deleted_for_the_directory_of_a_check_is_an_error_that_says_why
     );
     assert!(error.starts_with(&expected), "{error}");
 }
+
+#[test]
+fn logs_that_cannot_be_deleted_are_not_taken_for_none() {
+    let home = TempHome::new();
+    let logs = home.path().join("1");
+    assert!(!delete(&logs).unwrap());
+    fs::create_dir(&logs).unwrap();
+    assert!(delete(&logs).unwrap());
+
+    fs::write(&logs, "a file").unwrap();
+    let error = delete(&logs.join("2")).unwrap_err().to_string();
+    let says = format!("could not delete the task logs {}", logs.display());
+    assert!(error.starts_with(&says), "{error}");
+}

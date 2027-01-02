@@ -75,7 +75,7 @@ pub(super) fn forget_over(found: &[Found]) {
         match shell.as_ref().and_then(|shell| shell.still_runs(NO_TASK)) {
             None => remove(record),
             Some(why) => {
-                tracing::warn!(why, "something of a terminal of an earlier daemon is left")
+                tracing::warn!(why, "something of a terminal of an earlier daemon is left");
             }
         }
     }

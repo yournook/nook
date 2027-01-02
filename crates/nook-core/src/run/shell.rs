@@ -2,7 +2,8 @@
 //! a project.
 //!
 //! It is no agent. [`crate::service::peer`] takes what runs in it for a person, so only a person may
-//! open it, type in it, or read it. Nothing of it is kept: neither what it prints nor, once it is over, that it ran.
+//! open it, type in it, or read it. Nothing of it is kept: neither what it prints nor, once it is
+//! over, that it ran.
 
 use std::ffi::{OsStr, OsString};
 use std::os::unix::process::CommandExt as _;

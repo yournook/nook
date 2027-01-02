@@ -103,7 +103,7 @@ impl Scheduler {
     ///
     /// This waits for no seat, because whoever removes a worktree can hold one for minutes. One that
     /// opens just now ends [by itself](Self::run_shell).
-    pub fn close_terminals_of_devices(&self, only: Option<&str>) -> bool {
+    pub(crate) fn close_terminals_of_devices(&self, only: Option<&str>) -> bool {
         self.0.devices_closed.fetch_add(1, Ordering::SeqCst);
         let all = self.0.terminals.programs().into_iter();
         let of_devices: Vec<_> = all.filter(|(_, shell)| shell.is_of_device(only)).collect();

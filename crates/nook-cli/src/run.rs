@@ -319,6 +319,7 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 let interrupt = Request::Interrupt {
                     project: project.clone(),
                     task: id,
+                    run: None,
                 };
                 let daemon = here.daemon.clone();
                 let ask = move || host::interrupt(&daemon, &interrupt);

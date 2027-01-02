@@ -147,15 +147,18 @@ pub mod samples {
                 Request::CleanTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: None,
                 },
                 Request::DropTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: None,
                     note: None,
                 },
                 Request::DropTask {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: None,
                     note: Some("superseded by task 9".to_owned()),
                 },
             ],

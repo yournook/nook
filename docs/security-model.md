@@ -33,7 +33,7 @@ nook is not a sandbox. The agent and the checks run as your user. They can do wh
 - The task [conflicts with the base branch](task-model.md#the-base-branch-before-the-gates).
 - The agent left a note for you.
 
-Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. In the terminal UI, it is also refused if the task ran again after its results were shown. nook records who decided, why, and about which commit.
+Only a person makes such a task Passed, with `nook task approve`. The approval is about the commit that was checked, and it is refused if the task branch no longer points to that commit. In the terminal UI and the apps, it is also refused if the task ran again after its results were shown. nook records who decided, why, and about which commit.
 
 The details:
 

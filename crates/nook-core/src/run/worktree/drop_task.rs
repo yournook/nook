@@ -23,7 +23,7 @@ use crate::records::pull_request::PullRequestStatus;
 use crate::records::pull_request::merged::was_merged_with;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::records::transition::{Trigger, allows};
 use crate::repository::git::{STATUS, listed, untracked_path};
 use crate::repository::prepared::{self, Comparison, made::LeftOut};
@@ -48,16 +48,20 @@ pub(crate) struct Place<'a> {
 /// Ignored files are not committed and go with the worktree. If a copy or link that nook put there
 /// holds something else now, the task is not dropped, because nothing would have that any more.
 ///
+/// Refused if the task is at another run than the one that was `seen`.
+///
 /// The caller makes sure that no run of the task goes on, and that it does not start meanwhile.
 pub(crate) fn drop_task(
     store: &mut EventStore,
     place: &Place<'_>,
-    id: TaskId,
+    seen: Seen,
     note: Option<String>,
 ) -> Result<Ended<DropOutcome>, Error> {
     // Held until the new state is recorded, because the branch may move.
     let _lock = ProjectLock::acquire(place.lock)?;
+    let id = seen.task;
     let task = store.task(id)?;
+    seen.ensure_still(&task)?;
     StateChanged::new(task.state, Trigger::Drop, "checking".to_owned()).map_err(|_| {
         Error::other(format!(
             "task {id} is {}; only a task that is waiting or queued, needs review, passed, \

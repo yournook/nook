@@ -2,6 +2,7 @@ use nook_test_support::wait_while_exists;
 
 use super::*;
 use crate::Error;
+use crate::records::task::Seen;
 use crate::service::cause::{ActionKind, CauseKind};
 
 fn gate() -> String {
@@ -380,6 +381,23 @@ async fn p_lets_nook_follow_a_closed_pull_request_that_was_opened_again_and_merg
     fixture.round().await;
     let task = fixture.task();
     assert_eq!((task.state, &*task.reason), (TaskState::Merged, "PR #1"));
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// Otherwise the person would hear of a merge, and a merged task could be closed.
+#[tokio::test]
+async fn a_clean_says_first_that_a_merged_task_ran_again() {
+    let (mut fixture, _) = Fixture::moved_back().await;
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    let task = fixture.task();
+    let run = Some(task.runs + 1);
+
+    let seen = Seen { task: task.id, run };
+    let error = fixture.scheduler.clean(project(), seen).await.unwrap_err();
+
+    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+    assert_eq!(fixture.task().state, TaskState::Passed);
 }
 
 #[tokio::test]

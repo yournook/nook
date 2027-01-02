@@ -19,6 +19,7 @@ use nook_protocol::event::{Event, PushFailed, RecordedEvent};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::timeout;
 
+use super::update::Why;
 use super::{FOLLOW_INTERVAL, Pushing, STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::records::config::load_project;
@@ -26,8 +27,6 @@ use crate::records::pull_request::{is_left_to_nook, lacks_commit};
 use crate::records::task::TaskId;
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::error::describe;
-
-const AFTER_MERGE: &str = "its pull request would show changes that were merged already";
 
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
 
@@ -209,7 +208,7 @@ impl Scheduler {
             tracing::debug!(%project, task = %id, error, "the task is not updated yet");
             return Ok(());
         }
-        match self.bring_up_to_date(project, id, AFTER_MERGE, |_, _, again| Ok(again)) {
+        match self.bring_up_to_date(project, id, Why::AfterMerge, |_, _, again| Ok(again)) {
             Err(Error::HeldBack { hold }) => {
                 self.note_refused_update(project, hold);
                 Ok(())

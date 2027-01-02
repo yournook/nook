@@ -48,6 +48,7 @@ pub fn resume(here: &mut Here, args: ResumeArgs) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::ResumeTask {
         project: here.name(),
         task: id,
+        run: None,
         prompt: args.prompt,
         or_retry: args.or_retry,
     })?;

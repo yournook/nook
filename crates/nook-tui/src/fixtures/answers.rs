@@ -34,6 +34,17 @@ pub(crate) fn done(
     answer(then, result.map(|response| Got::Response(*response)))
 }
 
+/// The task is at the run `last` now.
+pub(crate) fn ran_again((form, purpose): (u64, Purpose), project: ProjectKey, last: u32) -> Answer {
+    let then = Then::Done {
+        form,
+        project,
+        purpose,
+    };
+    let says = "task 1 ran again since you looked at it".to_owned();
+    answer(then, Ok(Got::RanAgain { says, last }))
+}
+
 #[track_caller]
 pub(crate) fn now_is(app: &mut App, now: Task) {
     let (form, asked) = asked(app.asks.pop().unwrap());

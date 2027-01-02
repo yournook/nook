@@ -67,6 +67,7 @@ impl Fixture {
     async fn update(&self) -> Task {
         let updated = self.scheduler.update(project(), id(2)).await.unwrap();
         assert_eq!(updated.state, TaskState::Verifying);
+        assert_eq!(updated.unasked_runs, 0, "the user asked for it");
         let task = self.scheduler.wait(&project(), id(2)).await.unwrap();
         assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
         task
@@ -261,6 +262,7 @@ async fn the_pull_request_opens_after_the_merge_with_only_its_own_changes() {
         assert_eq!(changed(&second), ["added"], "{how:?}");
         let runs = if how == Merge::Commit { 1 } else { 2 };
         assert_eq!(second.runs, runs, "{how:?}");
+        assert_eq!(task.unasked_runs, runs - 1, "{how:?}");
         fixture.round().await;
         let problems = fixture.second().pull_request_problems().len();
         assert_eq!(problems, 0, "{how:?}");

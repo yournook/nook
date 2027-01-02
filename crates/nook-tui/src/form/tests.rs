@@ -14,7 +14,7 @@ use nook_protocol::worktree::{DropOutcome, Ended};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Link};
-use crate::asker::{Answer, Got, Then};
+use crate::asker::{Answer, Ask, Got, Then, Want};
 use crate::fixtures::answers::{self, Asked};
 use crate::fixtures::*;
 use crate::keys::action_with;
@@ -555,6 +555,186 @@ fn a_refusal_is_shown_in_the_dialog_and_nothing_else_happens() {
     assert!(shown.contains(" Too slow "), "{shown}");
     assert_eq!(app.spaces.shown().selected, Some(id(1)));
     nothing_sent(&mut app);
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
+    let in_state_of = |state| task(1, state, "why", 1);
+    let with_runs = |runs, overview: &Task| Task {
+        runs,
+        ..overview.clone()
+    };
+    for (action, overview, typed) in vec![
+        (
+            Action::Reject,
+            in_state_of(TaskState::NeedsReview),
+            "Too slow",
+        ),
+        (Action::Stop, in_state_of(TaskState::Running), ""),
+        (Action::Change, in_state_of(TaskState::Queued), ""),
+        (Action::Resume, in_state_of(TaskState::Failed), ""),
+        (Action::Retry, in_state_of(TaskState::Failed), ""),
+        (Action::Prompt, waits_for_retry(), "Be quick"),
+        (Action::NoResume, resumes_after(Duration::from_hours(1)), ""),
+        (Action::Update, behind(), ""),
+        (Action::Recheck, in_state_of(TaskState::NeedsReview), ""),
+        (Action::Close, with_status(1, github(), 60), ""),
+        (Action::Drop, in_state_of(TaskState::Failed), ""),
+    ] {
+        let mut app = app(Scheme::Plain, vec![with_runs(3, &overview)]);
+        render(&mut app, 120, 34);
+        give_results(&mut app, results(&with_runs(3, &overview)));
+        app.act(action, "");
+        render(&mut app, 120, 34);
+        type_keys(&mut app, typed);
+        if action == Action::Change {
+            press(&mut app, KeyCode::Right);
+        }
+        put(&mut app, with_runs(4, &overview));
+        give_results(&mut app, results(&with_runs(4, &overview)));
+        let confirm = |app: &mut App| {
+            let is_resume = |ask: &Ask| matches!(answers::asked(ask.clone()).1, Asked::Resume(..));
+            app.asks.retain(is_resume);
+            if !app.asks.is_empty() {
+                give_resume(app, None);
+            }
+            render(app, 120, 34);
+            app.asks.clear();
+            press(app, KeyCode::Enter);
+            let (form, purpose, request) = only_request(app);
+            let sent = serde_json::to_value(&request).unwrap();
+            (form, purpose, sent["run"].as_u64())
+        };
+        let project = app.spaces.shown().project.clone();
+
+        let (form, purpose, run) = confirm(&mut app);
+        assert_eq!(run, Some(3), "{action:?}");
+        // The request can have been done.
+        let lost = Err("the connection was lost".to_owned());
+        app.answered(answers::done(form, project.clone(), purpose, lost));
+        let (form, purpose, run) = confirm(&mut app);
+        assert_eq!(run, Some(3), "{action:?}");
+        // The board is not as far as the refusal.
+        app.answered(answers::ran_again((form, purpose), project, 5));
+        assert_eq!(confirm(&mut app).2, Some(5), "{action:?}");
+    }
+}
+
+/// The task is at the run `runs`, and so are its results.
+fn at_run(runs: u32) -> Task {
+    Task {
+        runs,
+        ..task(1, TaskState::NeedsReview, "why", 1)
+    }
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn a_dialog_over_the_details_is_about_the_run_that_they_show() {
+    let results_of = |runs| {
+        let mut results = results(&at_run(runs));
+        results.details.runs = runs;
+        results
+    };
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    press(&mut app, KeyCode::Enter);
+    assert_eq!(app.run_on_screen(id(1)), Some(3), "only the board has one");
+    render(&mut app, 120, 34);
+    give_results(&mut app, results_of(3));
+    render(&mut app, 120, 34);
+
+    // The results of this run are still being read.
+    put(&mut app, at_run(4));
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+
+    let sent = only_request(&mut app).2;
+    assert!(
+        matches!(sent, Request::DecideTask { run: Some(3), .. }),
+        "{sent:?}"
+    );
+    press(&mut app, KeyCode::Esc);
+    type_keys(&mut app, "i");
+    let talks = app.asks.drain(..).find_map(|ask| match ask.want {
+        Want::Daemon(_, request) => match *request {
+            Request::StartConversation { run, .. } => Some(run),
+            _ => None,
+        },
+        _ => None,
+    });
+    assert_eq!(talks, Some(Some(3)), "a conversation is about it too");
+    render(&mut app, 120, 34);
+    give_results(&mut app, results_of(4));
+    assert_eq!(app.run_on_screen(id(1)), Some(4));
+    put(
+        &mut app,
+        Task {
+            id: id(2),
+            ..at_run(7)
+        },
+    );
+    assert_eq!(
+        app.run_on_screen(id(2)),
+        Some(7),
+        "the details show another"
+    );
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn what_is_pressed_before_the_refusal_was_drawn_does_nothing_and_does_not_hide_it() {
+    const SAYS: &str = "Task 1 ran again since you looked at it";
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, _) = only_request(&mut app);
+    let project = app.spaces.shown().project.clone();
+    put(&mut app, at_run(4));
+    app.answered(answers::ran_again((form, purpose), project, 4));
+
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "!");
+    press(&mut app, KeyCode::Enter);
+
+    nothing_sent(&mut app);
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains(SAYS), "{shown}");
+    assert!(shown.contains("Too slow!"), "{shown}");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, sent) = only_request(&mut app);
+    assert!(
+        matches!(sent, Request::DecideTask { run: Some(4), .. }),
+        "{sent:?}"
+    );
+    let shown = screen(&mut app, (120, 34));
+    assert!(!shown.contains(SAYS), "it is about run 4 now: {shown}");
+
+    let project = app.spaces.shown().project.clone();
+    let lost = Err("the connection was lost".to_owned());
+    app.answered(answers::done(form, project, purpose, lost));
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("The connection was lost"), "{shown}");
+    assert!(!shown.contains(SAYS), "{shown}");
+}
+
+#[test]
+fn that_the_task_ran_again_goes_away_once_the_user_goes_on() {
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, _) = only_request(&mut app);
+    let project = app.spaces.shown().project.clone();
+    app.answered(answers::ran_again((form, purpose), project, 4));
+    assert!(screen(&mut app, (120, 34)).contains("ran again"));
+
+    type_keys(&mut app, "!");
+
+    assert!(!screen(&mut app, (120, 34)).contains("ran again"));
 }
 
 #[test]

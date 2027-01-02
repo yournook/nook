@@ -282,7 +282,7 @@ impl Machine {
         Ok(question)
     }
 
-    /// Does what the `question` said. Returns what to say about it. Nothing is sent if the task has
+    /// Does what the `question` said. Returns what to say about it. Nothing is done if the task has
     /// gone on since it was asked, see [`Failure::asks_anew`].
     pub fn perform(&self, key: &TaskKey, question: &Question, given: &Given) -> Answer<String> {
         let id = key.task;
@@ -302,7 +302,7 @@ impl Machine {
         {
             return Err(Failure::gone_on());
         }
-        let agent = question.agent(given);
+        let (run, agent) = (question.about.run, question.agent(given));
         Ok(match (&question.plan, question.by) {
             (Plan::Run(run), Do::Approve) => {
                 if self.approve(key, *run, text)?.is_pushed {
@@ -322,7 +322,7 @@ impl Machine {
                 say!("Rejected task {id}. You can resume or retry it.", id)
             }
             (Plan::Fix(plan), _) => {
-                let task = self.fix(key, plan, text, agent)?;
+                let task = self.fix(key, run, plan, text, agent)?;
                 match why_it_is_pending(&task) {
                     Some(why) => say!("{why} Then the agent fixes task {id}.", why, id),
                     None => say!("The agent fixes task {id}.", id),
@@ -357,7 +357,7 @@ impl Machine {
                 }
             }
             (Plan::Close(number), _) => {
-                self.close_pull_request(key, *number, text)?;
+                self.close_pull_request(key, run, *number, text)?;
                 say!("Closed the pull request of task {id}.", id)
             }
             (Plan::Prompt(expects), _) => {
@@ -365,7 +365,7 @@ impl Machine {
                     text: text.to_owned(),
                     expects: Some(expects.clone()),
                 };
-                match self.edit_prompt(key, new)?.took_text() {
+                match self.edit_prompt(key, run, new)?.took_text() {
                     PromptEdit::Change => say!("Changed what task {id} is asked.", id),
                     PromptEdit::Add => say!("The next run of task {id} gets your text.", id),
                 }
@@ -375,7 +375,7 @@ impl Machine {
                     Some((_, 0)) => more_time.clone(),
                     _ => Vec::new(),
                 };
-                self.recheck(key, more_time, seen.clone())?;
+                self.recheck(key, run, more_time, seen.clone())?;
                 say!("The gates of task {id} run again.", id)
             }
             (Plan::Nothing, _) => self.perform_simple(key, question, given, agent)?,
@@ -389,14 +389,14 @@ impl Machine {
         given: &Given,
         agent: Option<String>,
     ) -> Answer<String> {
-        let (id, text) = (key.task, given.text.as_str());
+        let (id, run, text) = (key.task, question.about.run, given.text.as_str());
         Ok(match question.by {
             Do::Talk => {
-                self.start_conversation(key)?;
+                self.start_conversation(key, run)?;
                 say!("Talking about task {id}.", id)
             }
             Do::Stop => {
-                self.stop(key)?;
+                self.stop(key, run)?;
                 say!("Stopping task {id}.", id)
             }
             Do::Change => {
@@ -411,35 +411,35 @@ impl Machine {
                 if change.priority.is_none() && change.agent.is_none() {
                     return Err(Failure::new(say!("Nothing is changed yet.")));
                 }
-                let task = self.change(key, change)?;
+                let task = self.change(key, run, change)?;
                 if task.state.is_pending() {
                     say!("Changed task {id}. {why}", id, why = why_it_waits(&task))
                 } else {
                     say!("Changed task {id}. It starts now.", id)
                 }
             }
-            Do::Resume => match why_it_is_pending(&self.resume(key, text)?) {
+            Do::Resume => match why_it_is_pending(&self.resume(key, run, text)?) {
                 Some(why) => say!("{why} Then the agent of task {id} goes on.", why, id),
                 None => say!("The agent of task {id} goes on.", id),
             },
-            Do::Retry => match why_it_is_pending(&self.retry(key, text, agent)?) {
+            Do::Retry => match why_it_is_pending(&self.retry(key, run, text, agent)?) {
                 Some(why) => say!("{why} Then task {id} runs again.", why, id),
                 None => say!("Task {id} runs again.", id),
             },
             Do::DeclineResume => {
-                self.decline_resume(key)?;
+                self.decline_resume(key, run)?;
                 say!("nook does not resume task {id} by itself.", id)
             }
             Do::Update => {
-                self.update(key)?;
+                self.update(key, run)?;
                 say!("The gates of task {id} run again.", id)
             }
             Do::Clean => {
-                let ended = self.clean(key)?;
+                let ended = self.clean(key, run)?;
                 but(say!("Cleaned up task {id}.", id), ended.remarks())
             }
             Do::Drop => {
-                let ended = self.drop_task(key, text)?;
+                let ended = self.drop_task(key, run, text)?;
                 let said = match &ended.outcome {
                     DropOutcome::Cancelled => say!("Cancelled task {id}.", id),
                     DropOutcome::WorktreeRemoved {

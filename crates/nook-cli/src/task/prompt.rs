@@ -43,6 +43,7 @@ pub fn prompt(here: &mut Here, args: PromptArgs) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::EditPrompt {
         project: here.name(),
         task: id,
+        run: None,
         new: NewPrompt {
             text: prompt,
             expects: None,

@@ -17,7 +17,7 @@ use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::bases::is_ancestor;
 use crate::repository::branch::resolve_branch;
@@ -43,6 +43,8 @@ pub(super) const NOT_ITS_WORKTREE: &str = "it is no longer a worktree of this re
 /// [may be nowhere else](super::submodules). The branch is deleted only if it still points to the
 /// commit that was checked as merged.
 ///
+/// Refused if the task is at another run than the one that was `seen`.
+///
 /// The caller makes sure that a task that waits for a retry does not start meanwhile. This needs a
 /// Tokio runtime.
 pub fn clean(
@@ -50,11 +52,12 @@ pub fn clean(
     lock: &Path,
     repo: &Path,
     index: PathBuf,
-    id: TaskId,
+    seen: impl Into<Seen>,
     base: &str,
     teardown: Option<&Teardown<'_>>,
 ) -> Result<Ended<Outcome>, Error> {
-    let (mut task, mut trigger) = cleanable(store, id)?;
+    let seen = seen.into();
+    let (mut task, mut trigger) = cleanable(store, seen.task)?;
 
     let _lock;
     let (outcome, problems) = if task.never_ran() {
@@ -64,8 +67,9 @@ pub fn clean(
         // never sees the branch gone and the task not yet Cleaned. Listing the worktrees needs it
         // too: that fails while another operation has half written `.git/worktrees`.
         _lock = ProjectLock::acquire(lock)?;
-        // A decision or another clean may have changed the task while this waited.
-        (task, trigger) = cleanable(store, id)?;
+        // A decision, a retry, or another clean may have changed the task while this waited.
+        (task, trigger) = cleanable(store, seen.task)?;
+        seen.ensure_still(&task)?;
         let keeper = teardown.map(|teardown| teardown.keeper(&task));
         if let Some(keeper) = keeper {
             away::forget_if_replaced(repo, &task.worktree, keeper)?;
@@ -80,7 +84,7 @@ pub fn clean(
     };
     let reason = with_details(outcome.to_string(), problems.details());
     let change = StateChanged::new(task.state, trigger, reason)?;
-    let task = store.change_state(id, change)?;
+    let task = store.change_state(seen.task, change)?;
     Ok(Ended::new(task, outcome, problems))
 }
 

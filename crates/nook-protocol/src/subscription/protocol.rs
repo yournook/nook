@@ -126,6 +126,7 @@ pub mod samples {
             turn: Some(Box::new(sample_turn())),
             state_since: UNIX_EPOCH + Duration::from_millis(1_700_000_000_123),
             runs: 2,
+            unasked_runs: 1,
             previous_state: Some(TaskState::Running),
             before_resume: Some(Box::new(BeforeResume {
                 state: TaskState::Failed,

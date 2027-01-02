@@ -31,6 +31,7 @@ pub fn all() -> Samples {
     let change = |change| Request::ChangeTask {
         project: "app".parse().unwrap(),
         task: TaskId::new(7).unwrap(),
+        run: None,
         change,
     };
     Samples {

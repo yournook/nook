@@ -132,6 +132,7 @@ impl Client {
         let response = self.request(&Request::Interrupt {
             project: project.clone(),
             task,
+            run: None,
         });
         assert_eq!(response, Response::InterruptRequested);
     }

@@ -105,6 +105,11 @@ impl FakeCli {
         fs::write(self.dir.join("works-until-told"), "").expect("the file should be written");
     }
 
+    /// Every later run makes each call once, also if it was to work until it is told something.
+    pub fn will_work_once(&self) {
+        fs::remove_file(self.dir.join("works-until-told")).expect("a run was to be told something");
+    }
+
     /// What hooks told the agent in all its runs without blocking a call.
     #[must_use]
     pub fn told(&self) -> Vec<String> {

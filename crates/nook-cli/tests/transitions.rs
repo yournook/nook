@@ -847,15 +847,18 @@ fn work_stays_unfinished_if_the_agent_that_was_told_fails() {
     claude.will_fail("The second half is missing.", "");
     let config = format!(
         "kind = \"claude-code\"\nargs = [\"{{prompt}}\"]\ntimeout = \"10s\"\n{PASSING}\
-         [retry]\nmax = 1\nwait = \"1s\"\non = [\"agent\"]\n"
+         [retry]\nmax = 1\nwait = \"3s\"\non = [\"agent\"]\n"
     );
     let fixture = Project::with_command(home, &claude.path(), &config);
 
     fixture.nook(&["run", "a prompt", "--wait"], 5);
+    claude.will_work_once();
     claude.will_succeed();
 
     let stopped = fixture.wait_for_state(1, NeedsReview.as_str());
-    assert_eq!(stopped["signals"][0]["kind"], "work_unfinished");
+    let signal = &stopped["signals"][0];
+    assert_eq!(signal["kind"], "work_unfinished");
+    assert_eq!(signal["subject"]["run"], 1, "only the first one was told");
 }
 
 /// The agent of task 2 does not know its conversation anymore, so the gates run without the merge.

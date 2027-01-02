@@ -236,6 +236,37 @@ fn a_pressed_key_is_free_or_taken_or_cannot_be() {
     assert_eq!(not(key("cmd+k")), "`cmd+k`: a terminal never sends cmd");
 }
 
+#[test]
+fn a_default_key_that_something_else_has_now_is_taken_from_it() {
+    let usage = on(Window::Board, KeyAction::Usage);
+    let back = |text: &str| {
+        let here = settings(text, Terminal);
+        let (is_taken, change) = match here.to_default(usage) {
+            Pressed::Free(change) => (false, change),
+            Pressed::Taken { change, .. } => (true, change),
+            Pressed::Not(why) => panic!("{why}"),
+        };
+        let all = here.preview(&change).unwrap().into_iter();
+        let all = all.map(|it| format!("{}: {} → {}", it.name, it.old, it.new));
+        (is_taken, all.collect::<Vec<_>>())
+    };
+    let usage = "The usage of your plan: x → u";
+    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\n");
+    assert_eq!((is_taken, changes), (false, vec![usage.to_owned()]));
+    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\nclosed = \"u\"\n");
+    assert!(is_taken);
+    assert_eq!(changes, ["The closed tasks: u → No key", usage]);
+}
+
+#[test]
+fn what_copying_means_is_said_for_each_of_them() {
+    let about = |of| settings("", of).row(What::Setting(Setting::Copy)).about;
+    let in_app = "The terminal of an agent copies what you select in it with the mouse";
+    assert_eq!(about(App).as_deref(), Some(in_app));
+    let in_terminal = "Without it, nook never writes the clipboard, also not for an agent";
+    assert_eq!(about(Terminal).as_deref(), Some(in_terminal));
+}
+
 /// In the details, `f` does not ask for a fix anymore there, so it is free for something else.
 #[test]
 fn a_key_is_taken_only_by_what_has_it_in_the_same_window() {

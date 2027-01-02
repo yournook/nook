@@ -908,4 +908,7 @@ fn what_the_app_has_besides_goes_where_an_action_has_the_key_or_begins_with_it()
     let file = "[keys.details]\napprove = \"w x\"\nfix = \"pageup\"\n";
     assert_eq!(besides(file, Window::Details), ["pagedown", "W"]);
     assert_eq!(besides(file, Window::Closed), all[..2]);
+    // The app does not have this action, so the key does what it always does there.
+    let file = "[keys.details]\nother_output = \"w\"\n";
+    assert_eq!(besides(file, Window::Details), all);
 }

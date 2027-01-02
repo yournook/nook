@@ -138,6 +138,7 @@ nook does not notice all of this. An agent without a sandbox, or a lead, works u
 - **Files outside of the clone.** nook compares settings of the repository, but not your own, such as `~/.gitconfig`, `~/.ssh/config`, and `~/.nook/nook.toml`, and not the data of nook in `~/.nook`.
 - **What a setting names.** If `core.sshCommand` names a script, nook sees another name, but not another content of that script.
 - **Objects of Git that are written over.** nook believes Git that the content of a commit belongs to its name.
+- **The first commit of a repository.** As long as the clone has none, there is nothing to compare with.
 - **What a lead does to the other Git settings of the clone,** such as hooks and filters. nook compares those while a task runs, as described below, but not for a lead.
 
 **A branch that moved to what GitHub has does not need a person.** If you run `git pull` on `main` while a task runs, the task can still become Passed. nook [keeps the Git of an agent from pushing](#what-nook-protects) to GitHub, so a commit that is on the same branch there is not one that the agent just made. That is why it does not matter who moved the branch, or what the agent ran. All of the following must hold, or the change needs a person:

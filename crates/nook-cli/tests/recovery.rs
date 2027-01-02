@@ -383,6 +383,44 @@ fn a_stopping_daemon_ends_the_running_task_and_keeps_the_queue() {
     wait_for_states(&store, &[TaskState::Error, TaskState::Queued]);
 }
 
+/// A process of the agent ignores SIGTERM, and the daemon is killed before it can send SIGKILL. The
+/// task may not have ended by then, because the next daemon looks only for what an active one left.
+#[test]
+fn what_a_stopping_daemon_had_no_time_to_end_is_ended_by_the_next_one() {
+    let home = TempHome::new();
+    let is_deaf = home.path().join("is-deaf");
+    let agent = FakeAgent::new()
+        .step(Step::Background(vec![
+            Step::IgnoreSigterm,
+            Step::Write {
+                path: is_deaf.display().to_string(),
+                contents: String::new(),
+            },
+            Step::RunUntilStopped,
+        ]))
+        .step(Step::RunUntilStopped);
+    let store = queue_tasks(&home, &agent, 1);
+    let id = store.tasks().expect("the tasks should be read")[0].id;
+    let mut daemon = start_daemon(&home);
+    wait_until(LONG, || is_deaf.exists().then_some(()).ok_or("no agent"));
+    let events = store.events(id).expect("the events should be read");
+    let pgid = { events.iter().rev() }
+        .find_map(|recorded| match &recorded.event {
+            Event::ProcessGroupStarted(group) => Some(group.pgid),
+            _ => None,
+        })
+        .expect("the group of the agent is recorded");
+    daemon.pgid = Some(pgid);
+
+    terminate(&daemon);
+    wait_for_states(&store, &[TaskState::Error]);
+    daemon.process.kill().expect("SIGKILL should be sent");
+    daemon.process.wait().expect("the daemon should be reaped");
+    let _daemon = start_daemon(&home);
+
+    assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
+}
+
 /// The daemon answers nobody before it has started the queued tasks for the first time.
 fn greet(home: &TempHome, protocol: u32) -> String {
     let mut client =
@@ -426,9 +464,13 @@ fn queued_tasks_start_once_the_disk_is_back_that_was_away_when_the_daemon_starte
     wait_for_states(&store, &[TaskState::Passed]);
 }
 
-fn stop_in_order(daemon: &mut Cleanup) {
+fn terminate(daemon: &Cleanup) {
     let pid = Pid::from_raw(daemon.process.id().cast_signed()).expect("the pid is valid");
     kill_process(pid, Signal::TERM).expect("SIGTERM should be sent");
+}
+
+fn stop_in_order(daemon: &mut Cleanup) {
+    terminate(daemon);
     let status = wait_until(LONG, || {
         let status = daemon.process.try_wait().expect("the daemon is a child");
         status.ok_or("the daemon is still running")

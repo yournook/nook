@@ -240,6 +240,11 @@ pub(crate) async fn run(
         // The step cannot finish its exit while nobody reads.
         never = keep_reading(screen.as_mut()) => match never {},
     };
+    // If this daemon is killed before, the task has not ended, so the next one looks for the group.
+    tokio::select! {
+        () = supervisor.left_to_shutdown(pgid) => {}
+        never = keep_reading(screen.as_mut()) => match never {},
+    }
     let recorded = screen.map_or(Ok(()), Screen::finish);
     if let Some(trimmer) = trimmer {
         trimmer.finish().await;

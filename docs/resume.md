@@ -105,7 +105,7 @@ If the daemon crashed, was killed, or the machine went down, the next daemon fin
 
 The details and the row `began again` of `nook status 1` say why the gates or the agent ran again.
 
-**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that are running end in an Error, and neither their agents nor their gates start again by themselves. nook notes this before it stops the first process, so it also holds if a task takes longer to end than the daemon waits, or if the daemon is killed in the meantime. The next daemon then records the Error.
+**What you stopped stays stopped.** If you stop a task, its project with `--now`, or the daemon with `nook daemon stop`, the tasks that are running end in an Error, and neither their agents nor their gates start again by themselves. nook notes this before it stops the first process, so it also holds if a task takes longer to end than the daemon waits, or if the daemon is killed in the meantime. The next daemon then records the Error, after it has stopped what the task left running.
 
 What happened just before your stop still matters:
 

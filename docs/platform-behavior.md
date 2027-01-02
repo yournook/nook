@@ -1011,6 +1011,11 @@ A recorded group therefore does not show that its command ran. For an agent, noo
 separately, once the command runs. If an agent never ran, the text that you wrote for it goes to the
 next one.
 
+The same holds at the other end of a step. If a daemon stops in order, it is the shutdown that ends
+the processes, and one that ignores SIGTERM has 5 seconds. The step is over only after that, also if
+its leader ended at once. So a daemon that is killed in these seconds leaves an active task, and the
+next one looks for the group.
+
 **What the command sees of it.** Nothing, on either system. `exec` keeps the process ID, the group,
 the session, the terminal with its size and any input that was already typed, the environment, and
 the directory. The standard input is replaced, and the sockets close. The signals and their mask are

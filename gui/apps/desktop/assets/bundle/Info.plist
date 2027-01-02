@@ -29,6 +29,18 @@
 	<string>0</string>
 	<key>CFBundleVersion</key>
 	<string>0</string>
+	<!-- The link that pairs this Mac with another one. The app asks before it does. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.yournook.nook</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>nook</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.developer-tools</string>
 	<key>LSMinimumSystemVersion</key>

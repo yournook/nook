@@ -1,5 +1,5 @@
 use nook_client::ui_settings::{
-    Change, Differs, Interface, KeyName, Part, Row, Setting, Settings, Value, What, auto_merge,
+    Change, Differs, Interface, KeyName, Part, Row, Setting, Settings, Turned, Value, What,
 };
 use nook_words::say;
 
@@ -81,9 +81,10 @@ fn inside(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, rest: &mut Rect) -> Opt
             let (text, style) = match (&open.error, open.chosen()) {
                 (Some(error), _) => (format!("{error}."), theme.bold(Hue::Red)),
                 (None, Some(Item::Row(row))) => (row.about.unwrap_or_default(), theme.fg(Hue::Dim)),
-                (None, Some(Item::AutoMerge)) => match &open.auto_merge {
+                (None, Some(Item::Switch(switch))) => match open.switches.get(&switch) {
                     Some(Err(why)) => (format!("{why}."), theme.bold(Hue::Red)),
-                    _ => (auto_merge::about().to_owned(), theme.fg(Hue::Dim)),
+                    Some(Ok(now)) => (now.about.to_owned(), theme.fg(Hue::Dim)),
+                    None => (String::new(), theme.fg(Hue::Dim)),
                 },
                 (None, _) => (String::new(), theme.fg(Hue::Dim)),
             };
@@ -206,13 +207,13 @@ fn rows(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, mut rest: Rect) -> Option
                 let name = row.take_left(value_at);
                 let hue = match item {
                     Item::Row(row) if row.is_fixed => Hue::Dim,
-                    Item::Row(_) | Item::AutoMerge => Hue::Text,
+                    Item::Row(_) | Item::Switch(_) => Hue::Text,
                     Item::TakeOver | Item::AllKeysToDefault => Hue::Blue,
                 };
                 let style = theme.marked(hue, is_chosen);
                 let value = match item {
                     Item::Row(row) => Some(row.value.clone()),
-                    Item::AutoMerge => Some(auto_merge_of(open.auto_merge.as_ref())),
+                    Item::Switch(switch) => Some(value_of(open.switches.get(switch))),
                     Item::TakeOver | Item::AllKeysToDefault => None,
                 };
                 if let Some(value) = value {
@@ -234,10 +235,10 @@ fn rows(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, mut rest: Rect) -> Option
     cursor
 }
 
-fn auto_merge_of(now: Option<&Result<bool, String>>) -> String {
+fn value_of(now: Option<&Result<Turned, String>>) -> String {
     match now {
         None => String::new(),
-        Some(Ok(is_on)) => Value::On(*is_on).shown().to_owned(),
+        Some(Ok(now)) => Value::On(now.is_on).shown().to_owned(),
         Some(Err(_)) => "?".to_owned(),
     }
 }
@@ -245,7 +246,7 @@ fn auto_merge_of(now: Option<&Result<bool, String>>) -> String {
 fn name_of(item: &Item) -> String {
     match item {
         Item::Row(row) => row.name.clone(),
-        Item::AutoMerge => auto_merge::name().to_owned(),
+        Item::Switch(switch) => switch.name().to_owned(),
         Item::TakeOver => format!("{}…", Interface::Terminal.take_over()),
         Item::AllKeysToDefault => say!("All keys back to the default…").to_owned(),
     }

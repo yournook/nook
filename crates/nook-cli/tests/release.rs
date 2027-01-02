@@ -29,6 +29,7 @@ const TARGETS: [&str; 3] = [
 ];
 
 const APP_ARCHIVE: &str = "nook-app-aarch64-apple-darwin.tar.gz";
+const APP_IMAGE: &str = "nook-app-aarch64-apple-darwin.dmg";
 
 /// The `sh` of this system, and dash, which is the `sh` of Debian and which macOS has too.
 fn shells() -> impl Iterator<Item = &'static str> {
@@ -161,6 +162,8 @@ impl Machine {
         let mut tar = self.command("tar");
         let tar = tar.args(["-czf", &format!("files/{APP_ARCHIVE}"), "nook.app"]);
         succeeded(&tar.output().expect("tar should run"));
+        // Nothing here opens it.
+        fs::write(self.path("files").join(APP_IMAGE), "").expect("the file should be written");
         succeeded(&self.release(&["assemble", "files"]));
     }
 
@@ -523,7 +526,7 @@ fn a_release_has_the_archives_the_script_the_formula_and_the_checksums() {
 
     let mut expected = vec!["SHA256SUMS".to_owned(), "install.sh".to_owned()];
     expected.extend(TARGETS.map(|target| format!("nook-{target}.tar.gz")));
-    expected.push(APP_ARCHIVE.to_owned());
+    expected.extend([APP_ARCHIVE, APP_IMAGE].map(str::to_owned));
     expected.sort();
     expected.push("nook.rb".to_owned());
     assert_eq!(names_in(&machine.path("files")), expected);
@@ -616,10 +619,43 @@ fn only_an_app_of_this_release_with_its_licenses_is_packaged() {
     assert_eq!(succeeded(&same.expect("diff should run")), "");
 }
 
+/// With the tools of macOS, which are on no other system.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_disk_image_has_the_app_of_this_release_and_the_way_to_the_applications() {
+    let machine = Machine::without_files();
+    let app = machine.path("made/nook.app");
+    let signed = || {
+        let sign = Command::new("codesign")
+            .args(["--force", "--sign", "-"])
+            .arg(&app)
+            .output();
+        succeeded(&sign.expect("codesign should run"));
+    };
+    write_app(&app, "99.0.0");
+    let package = || machine.release(&["package-image", "made/nook.app", "files"]);
+    let says = format!("error: made/nook.app is not nook {VERSION}\n");
+    assert_eq!(stderr_of(&package()), says);
+
+    write_app(&app, VERSION);
+    signed();
+    succeeded(&package());
+    assert_eq!(names_in(&machine.path("files")), [APP_IMAGE]);
+    succeeded(&machine.release(&["check-image", "files"]));
+
+    let program = app.join("Contents/MacOS/nook");
+    fs::write(&program, "#!/bin/sh\necho nook 99.0.0\n").expect("the program should be written");
+    signed();
+    succeeded(&package());
+    let refused = machine.release(&["check-image", "files"]);
+    assert!(stderr_of(&refused).contains("and not nook"), "{refused:?}");
+}
+
 #[test]
 fn a_release_without_one_of_the_archives_is_refused() {
     let archives = TARGETS.map(|target| format!("nook-{target}.tar.gz"));
-    for archive in archives.into_iter().chain([APP_ARCHIVE.to_owned()]) {
+    let of_app = [APP_ARCHIVE, APP_IMAGE].map(str::to_owned);
+    for archive in archives.into_iter().chain(of_app) {
         let machine = Machine::new();
         fs::remove_file(machine.path("files").join(&archive)).expect("it should be deleted");
 

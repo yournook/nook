@@ -24,7 +24,10 @@ Press `,` on the board, or choose `Settings` in the list after `space`. The wind
 
 At the end of `Keys`, `All keys back to the default` takes away all your lines for keys, except those for only the app. It shows first what changes, also in the app.
 
-`Merge by itself` in `General` is the only setting there that isn't about the screen. It [lets nook merge](pull-requests.md#let-nook-merge) what passed everything, and it changes `auto_merge` in `~/.nook/nook.toml` instead of `ui.toml`. The `nook.toml` of each project has to ask for it too, and nook doesn't write that one.
+Two settings in `General` aren't about the screen, and always about the machine in front of you:
+
+- **`Start the daemon at login`** does the same as [`nook daemon install`](../install.md#start-it-when-you-log-in). If another nook starts at login, the window says so, and turning it on starts this one instead.
+- **`Merge by itself`** [lets nook merge](pull-requests.md#let-nook-merge) what passed everything, and it changes `auto_merge` in `~/.nook/nook.toml` instead of `ui.toml`. The `nook.toml` of each project has to ask for it too, and nook doesn't write that one.
 
 At the end of `General`, `Take over from the app` gives the terminal UI all settings and keys of the app. It shows each old and new value first. After that, both have the same.
 

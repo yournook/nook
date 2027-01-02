@@ -53,7 +53,7 @@ pub struct Nook {
     opens_next_task: bool,
     now: SystemTime,
     zone: TimeZone,
-    _follows: Task<()>,
+    follows: Task<()>,
 }
 
 /// What should change about a task, until it is sent.
@@ -97,26 +97,9 @@ impl Nook {
     }
 
     pub fn start_with(way: Arc<dyn Open>, files: &Path, cx: &mut App) -> Entity<Self> {
-        let (tell, told) = async_channel::bounded(1);
-        let changed = move || {
-            // If one is waiting already, it stands for this one too.
-            let _ = tell.try_send(());
-        };
-        let machine = Machine::follow(
-            MachineId::this_computer(),
-            say!("This Mac"),
-            way,
-            Follow { usage: true },
-            changed,
-        );
         let nook = cx.new(|cx: &mut Context<Self>| {
-            let follows = cx.spawn(async move |nook, cx| {
-                while told.recv().await.is_ok() {
-                    if nook.update(cx, Self::take).is_err() {
-                        return;
-                    }
-                }
-            });
+            let here = MachineId::this_computer();
+            let (machine, follows) = Self::follow(here, this_mac(), way, cx);
             Self {
                 snapshot: machine.snapshot(),
                 machine: Arc::new(machine),
@@ -132,11 +115,50 @@ impl Nook {
                 opens_next_task: false,
                 now: SystemTime::now(),
                 zone: TimeZone::system(),
-                _follows: follows,
+                follows,
             }
         });
         cx.set_global(TheNook(nook.clone()));
         nook
+    }
+
+    fn follow(
+        id: MachineId,
+        name: &str,
+        way: Arc<dyn Open>,
+        cx: &Context<Self>,
+    ) -> (Machine, Task<()>) {
+        let (tell, told) = async_channel::bounded(1);
+        let changed = move || {
+            // If one is waiting already, it stands for this one too.
+            let _ = tell.try_send(());
+        };
+        let machine = Machine::follow(id, name, way, Follow { usage: true }, changed);
+        let follows = cx.spawn(async move |nook, cx| {
+            while told.recv().await.is_ok() {
+                if nook.update(cx, Self::take).is_err() {
+                    return;
+                }
+            }
+        });
+        (machine, follows)
+    }
+
+    /// Follows this machine in place of the one before, whose connections close once nothing that
+    /// was sent there waits for an answer. What the person wrote about its tasks stays.
+    pub(crate) fn turn_to(
+        &mut self,
+        id: MachineId,
+        name: &str,
+        way: Arc<dyn Open>,
+        cx: &mut Context<Self>,
+    ) {
+        let (machine, follows) = Self::follow(id, name, way, cx);
+        self.snapshot = machine.snapshot();
+        self.machine = Arc::new(machine);
+        // Nothing that the machine before still tells comes here.
+        self.follows = follows;
+        cx.notify();
     }
 
     fn take(&mut self, cx: &mut Context<Self>) {
@@ -326,11 +348,16 @@ impl Nook {
     #[must_use]
     pub fn has_written(&self, task: &TaskKey) -> bool {
         let runs = self.snapshot.task(task).map(|task| task.runs);
+        // Nobody knows here how often that one has run by now.
+        let is_last = |attempt: &Attempt| self.is_elsewhere(task) || Some(attempt.run) == runs;
         let mut notes = self.notes.iter();
         !self.draft(task).trim().is_empty()
-            || notes.any(|((of, attempt), notes)| {
-                of == task && Some(attempt.run) == runs && !notes.is_empty()
-            })
+            || notes
+                .any(|((of, attempt), notes)| of == task && is_last(attempt) && !notes.is_empty())
+    }
+
+    fn is_elsewhere(&self, task: &TaskKey) -> bool {
+        task.machine != self.snapshot.machine
     }
 
     /// The same about any task that is still there. This is the first of them.
@@ -338,7 +365,8 @@ impl Nook {
     pub fn unsent(&self) -> Option<&TaskKey> {
         let with_notes = self.notes.keys().map(|(task, _)| task);
         let tasks = self.drafts.keys().chain(with_notes);
-        let can_be_sent = |task: &&TaskKey| self.snapshot.task(task).is_some();
+        let can_be_sent =
+            |task: &&TaskKey| self.is_elsewhere(task) || self.snapshot.task(task).is_some();
         let tasks = tasks.filter(can_be_sent);
         tasks.filter(|task| self.has_written(task)).min()
     }
@@ -404,6 +432,11 @@ impl Nook {
         }
         cx.notify();
     }
+}
+
+#[must_use]
+pub fn this_mac() -> &'static str {
+    say!("This Mac")
 }
 
 fn is_in(snapshot: &Snapshot, task: &TaskKey, state_event: u64) -> bool {

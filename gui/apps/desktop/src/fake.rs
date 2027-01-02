@@ -38,6 +38,7 @@ use nook_app_model::nook_protocol::task_text::{TaskText, TextPiece};
 use nook_app_model::{MachineId, NoWay, Open, ProjectKey, TaskKey};
 use tempfile::TempDir;
 
+use crate::machines;
 use crate::nook::Nook;
 use crate::open_at::OpenAt;
 use crate::shell::Shell;
@@ -425,6 +426,10 @@ impl Fake {
                     is_last: true,
                 })
             }),
+            Request::ProposeProject { dir, .. } => self
+                .about_task(&format!("propose {}", dir.display()), |_| {
+                    Response::ProjectProposed { file: None }
+                }),
             Request::Run(new) if self.state().stops => {
                 let Work::Prompt(text) = new.work else {
                     return None;
@@ -584,7 +589,9 @@ pub fn window<'a>(
     let files = tempfile::tempdir().unwrap();
     cx.update(|cx| {
         crate::set_up(cx);
-        Nook::start_with(Arc::new(fake.clone()), files.path(), cx);
+        let here = Arc::new(fake.clone());
+        Nook::start_with(here.clone(), files.path(), cx);
+        machines::start_with(here, &files.path().join("computers"), cx);
         updates::start_with(None, cx);
     });
     let (shell, cx) = cx.add_window_view(Shell::new);

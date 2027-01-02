@@ -14,6 +14,8 @@ mod act;
 mod after;
 #[path = "../agent_limits.rs"]
 mod agent_limits;
+#[path = "../at_login.rs"]
+mod at_login;
 #[path = "../auto_retry.rs"]
 mod auto_retry;
 #[path = "../autostart.rs"]

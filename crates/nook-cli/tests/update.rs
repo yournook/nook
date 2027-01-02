@@ -55,6 +55,7 @@ const READ: [&str; 5] = [
     "scripts/release.sh",
 ];
 const APP_ARCHIVE: &str = "nook-app-aarch64-apple-darwin.tar.gz";
+const APP_IMAGE: &str = "nook-app-aarch64-apple-darwin.dmg";
 /// Names the one build for developers that replaces itself.
 const REPLACES_BUILD: &str = "NOOK_TEST_REPLACES_BUILD";
 const LICENSES: &str = "The licenses\n";
@@ -306,6 +307,7 @@ impl Machine {
     }
 
     fn assemble_in(&self, files: &Path, version: &str) {
+        fs::write(files.join(APP_IMAGE), "no test opens it").expect("it should be written");
         self.release(&["assemble", files.to_str().expect("the path is UTF-8")]);
         let formula = files.join("nook.rb");
         let text = fs::read_to_string(&formula).expect("the formula should be read");

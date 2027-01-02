@@ -1,5 +1,8 @@
+use std::path::Path;
+
+use nook_client::at_login::AtLogin;
 use nook_client::ui_settings::{
-    Change, KeyAction, Keys, Look, Part, Setting, Settings, Value, What, auto_merge,
+    Change, KeyAction, Keys, Look, Part, Setting, Settings, Switches, Value, What,
 };
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
@@ -22,6 +25,14 @@ const MIXED: &str = "[notify]\nsound = false\nvolume = 3\n\n[tui.notify]\nsound 
                      [gui.screen]\nmotion = false\n\n[keys.board]\napprove = \"w\"\n\n\
                      [keys.details]\nreject = \"e\"\n\n[gui.keys.board]\nusage = \"x\"\n";
 
+fn switches_in(home: &Path) -> Switches {
+    let nook = NookDir::new(home);
+    Switches {
+        at_login: Ok(AtLogin::of(Path::new("/opt/nook"), home, &nook)),
+        nook,
+    }
+}
+
 fn file(text: &str) -> Look {
     Look::Text(text.to_owned())
 }
@@ -38,7 +49,7 @@ fn with_file(scheme: Scheme, size: (u16, u16), text: &str) -> App {
 fn opened(scheme: Scheme, size: (u16, u16), text: &str, keys: &str) -> App {
     let mut app = with_file(scheme, size, text);
     press_keys(&mut app, ",");
-    app.settle_auto_merge(&NookDir::new(TempHome::new().path()));
+    app.settle_switches(&switches_in(TempHome::new().path()));
     press_keys(&mut app, keys);
     render(&mut app, size.0, size.1);
     app
@@ -99,11 +110,12 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
 #[test]
 fn the_merge_by_nook_is_turned_on_in_the_file_of_the_daemon() {
     let home = TempHome::new();
-    let nook = NookDir::new(home.path());
+    let switches = switches_in(home.path());
+    let nook = &switches.nook;
     let mut app = with_file(Scheme::Plain, SMALL, "");
-    app.settle_auto_merge(&nook);
+    app.settle_switches(&switches);
     press_keys(&mut app, ",Gk");
-    app.settle_auto_merge(&nook);
+    app.settle_switches(&switches);
     let row = |app: &mut App| {
         let screen = shown(app);
         let row = screen.lines().find(|row| row.contains("Merge by itself"));
@@ -112,7 +124,7 @@ fn the_merge_by_nook_is_turned_on_in_the_file_of_the_daemon() {
     assert!(row(&mut app).contains("Off"));
     for (value, written) in [("On", "true"), ("Off", "false")] {
         press(&mut app, KeyCode::Enter);
-        app.settle_auto_merge(&nook);
+        app.settle_switches(&switches);
         assert!(row(&mut app).contains(value));
         let file = std::fs::read_to_string(nook.config_file()).unwrap();
         assert_eq!(file, format!("[pull_request]\nauto_merge = {written}\n"));
@@ -121,18 +133,43 @@ fn the_merge_by_nook_is_turned_on_in_the_file_of_the_daemon() {
 
     std::fs::write(nook.config_file(), "[pull_request\n").unwrap();
     press(&mut app, KeyCode::Enter);
-    app.settle_auto_merge(&nook);
+    app.settle_switches(&switches);
     let mistake = "~/.nook/nook.toml has a mistake. Correct it with an editor first.";
     assert!(shown(&mut app).contains(mistake));
     // The window says it also if it opens with the mistake.
     press(&mut app, KeyCode::Esc);
     press_keys(&mut app, ",Gk");
-    app.settle_auto_merge(&nook);
+    app.settle_switches(&switches);
     assert!(shown(&mut app).contains(mistake) && row(&mut app).contains('?'));
     press(&mut app, KeyCode::Enter);
-    app.settle_auto_merge(&nook);
+    app.settle_switches(&switches);
     let file = std::fs::read_to_string(nook.config_file()).unwrap();
     assert_eq!(file, "[pull_request\n");
+}
+
+/// launchd takes a file, and nothing else is asked. What systemd does is in the tests of
+/// [`AtLogin`].
+#[cfg(target_os = "macos")]
+#[test]
+fn the_daemon_starts_at_login_once_the_person_turns_it_on() {
+    use nook_client::ui_settings::Switch;
+
+    let home = TempHome::new();
+    let switches = switches_in(home.path());
+    let file = switches.at_login.as_ref().unwrap().file();
+    let mut app = with_file(Scheme::Plain, SMALL, "");
+    press_keys(&mut app, ",Gkk");
+    app.settle_switches(&switches);
+    for is_on in [true, false] {
+        press(&mut app, KeyCode::Enter);
+        app.settle_switches(&switches);
+        assert_eq!(file.exists(), is_on);
+        let open = app.settings_window.open.as_ref().unwrap();
+        assert_eq!(
+            open.switches[&Switch::AtLogin].as_ref().unwrap().is_on,
+            is_on
+        );
+    }
 }
 
 /// `docs/terminal-ui/settings.md#change-them-on-a-screen`
@@ -168,8 +205,9 @@ fn every_name_value_and_button_can_be_read_whole_in_every_language() {
                     let shown = shown(&mut app);
                     let open = app.settings_window.open.as_ref().unwrap();
                     let mut wanted = vec!["esc".to_owned()];
-                    if let Some(super::Item::AutoMerge) = open.chosen() {
-                        let said = [auto_merge::name(), auto_merge::about()];
+                    if let Some(super::Item::Switch(switch)) = open.chosen() {
+                        let now = open.switches[&switch].as_ref().unwrap();
+                        let said = [switch.name(), now.about];
                         let words = said.into_iter().flat_map(|said| said.split(' '));
                         wanted.extend(words.map(str::to_owned));
                     }

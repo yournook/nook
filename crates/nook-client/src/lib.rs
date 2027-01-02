@@ -1,6 +1,7 @@
 //! The client side of the daemon protocol. The functions block: a client needs no async runtime to
 //! talk to the daemon.
 
+pub mod at_login;
 pub mod by_hand;
 pub mod clock;
 pub mod data_dir;

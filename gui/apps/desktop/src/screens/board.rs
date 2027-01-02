@@ -19,6 +19,7 @@ use nook_words::say;
 use super::card::CardFace;
 use super::{issues, new_task, new_version, project, talk};
 use crate::keys;
+use crate::machines;
 use crate::nook::Nook;
 use crate::settings::in_use;
 use crate::shell::{Shell, name_of};
@@ -239,6 +240,10 @@ impl Shell {
             .pl(px(if self.hides_sidebar { 86. } else { 34. }))
             .pr(px(12.))
             .child(strong(name_of(self.scope(), &snapshot), 18., theme.ink).truncate())
+            .children((!machines::is_here(cx)).then(|| {
+                let on = say!("on {name}", name = machines::name_of(&snapshot.machine, cx));
+                words(on, 12.5, theme.muted).flex_none()
+            }))
             .children(needs_you.filter(|count| *count > 0).map(|count| {
                 mono(count.to_string(), 13., theme.yellow).font(fonts::mono(FontWeight::BOLD))
             }))
@@ -573,7 +578,7 @@ impl Shell {
         } else if let Some(says) = snapshot.link.says() {
             let again = button(
                 "again",
-                if snapshot.link == Link::NotRunning {
+                if snapshot.link == Link::NotRunning && machines::is_here(cx) {
                     say!("Start it")
                 } else {
                     say!("Try now")
@@ -642,6 +647,10 @@ impl Misfit {
         let Link::OtherVersion { older, .. } = link else {
             return None;
         };
+        if !machines::is_here(cx) {
+            // An update here changes nothing there.
+            return None;
+        }
         let updates = Updates::of(cx).read(cx);
         let (says, label) = { updates.can_update() }.then(|| misfit(*older, updates.waits()))?;
         let button = label.map(|label| {

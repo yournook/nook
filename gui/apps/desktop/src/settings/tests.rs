@@ -23,8 +23,8 @@ pub(crate) fn with_file(text: &str, cx: &mut VisualTestContext) -> TempDir {
 
 /// As when the app starts there. Its own old files are in `old`.
 fn begin_at(home: &TempDir, cx: &mut VisualTestContext) {
-    let nook = LocalDaemon::new(home.path()).nook().clone();
-    cx.update(|_, cx| start(&nook, &home.path().join("old"), cx));
+    let daemon = LocalDaemon::new(home.path()).with_program(home.path().join("nook"));
+    cx.update(|_, cx| start(&daemon, &home.path().join("old"), cx));
     cx.run_until_parked();
 }
 

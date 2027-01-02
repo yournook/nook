@@ -18,11 +18,16 @@ use zeroize::Zeroizing;
 
 use crate::code::{Invitation, PairingCode};
 use crate::key::{KEY, random};
-use crate::store::{Kept, KeptDevice, Store, seconds, time};
+use crate::store::{Kept, KeptDevice, Names, Store, seconds, time};
 use crate::words::clean_name;
 use crate::{Error, PrivateKey, PublicKey, Result, here};
 
 pub(crate) mod serve;
+
+const FILES: Names = Names {
+    key: "computer.key",
+    list: "devices.json",
+};
 
 const FIRST_PORT: u16 = 47600;
 /// How many ports are tried.
@@ -179,7 +184,7 @@ impl Host {
         on_change: impl Fn() + Send + Sync + 'static,
     ) -> Result<Self> {
         settings.name = clean_name(&settings.name, "Computer");
-        let (store, key, kept) = Store::open(&settings.dir)?;
+        let (store, key, kept): (_, _, Kept) = Store::open(&settings.dir, FILES)?;
         let is_on = kept.is_on;
         let inner = Inner {
             kept,

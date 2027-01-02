@@ -1,6 +1,6 @@
 # The connection between a device and your computer
 
-This crate lets your phone or tablet use nook on your computer. The daemon of nook opens no port. The app on your computer does, once you turn devices on, and passes each connection on to the daemon.
+This crate lets your phone, tablet, or another Mac use nook on your computer. The daemon of nook opens no port. The app on your computer does, once you turn devices on, and passes each connection on to the daemon.
 
 ## What it protects
 
@@ -39,11 +39,14 @@ Before the computer joins a device to the daemon, it asks the daemon for its ver
 
 The files are in `~/.nook/devices`, which only you can read. nook refuses it when an agent with a `kind` edits a file under `~/.nook` with its own tools, but it does not see what a program that the agent starts writes there.
 
-
 - `computer.key`: the private key of the computer.
 - `devices.json`: whether devices are turned on, the port, and for each device its name, public key, and when it was paired and last seen.
 - `lock`: held while the app is open, so that no second one listens with the same key.
 
 If a change cannot be saved, for example because the disk is full, it holds until the app is closed, and the app says so. Revoke the device again once there is room.
 
-On the device, the app keeps the private key, in the Keychain on an iPhone or iPad.
+On the device, the app keeps the private key, in the Keychain on an iPhone or iPad. A Mac that uses another computer has it in `~/.nook/computers`, which only you can read either: the app is not signed by a known developer, so the Keychain would ask you again after each update.
+
+- `device.key`: the private key of this Mac as a device. It is another one than that in `computer.key`.
+- `computers.json`: the name, the public key, and the addresses of each computer.
+- `lock`: held while the app is open.

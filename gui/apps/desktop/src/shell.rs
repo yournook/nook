@@ -14,11 +14,12 @@ use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::project::group::GroupId;
-use nook_app_model::{LeadKey, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
+use nook_app_model::{LeadKey, MachineId, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey};
 use nook_words::say;
 
 use crate::appearance;
 use crate::keys;
+use crate::machines;
 use crate::nook::Nook;
 use crate::open_at::OpenAt;
 use crate::screens::menu::Menu;
@@ -84,6 +85,8 @@ pub struct Shell {
     focus: FocusHandle,
     /// Where the keys go while the board is in front.
     keys: FocusHandle,
+    /// Whose board this is.
+    machine: MachineId,
     scope: Scope,
     /// Not before the projects are known.
     has_arrived: bool,
@@ -238,6 +241,10 @@ pub fn give_keys<V: 'static>(
 /// Opens the window of the task, over the board of its project.
 pub fn open_task(key: TaskKey, window: &mut Window, cx: &mut App) {
     with(window, cx, move |shell, window, cx| {
+        if key.machine != shell.machine {
+            // Its tasks are not known yet.
+            return shell.turn_to_task(key, window, cx);
+        }
         shell.show(&key, window, cx);
         screens::task::open(key, window, cx);
     });
@@ -312,6 +319,7 @@ impl Shell {
         let mut shell = Self {
             keys: focus.clone(),
             focus,
+            machine: nook.read(cx).snapshot().machine.clone(),
             scope: Scope::All,
             has_arrived: false,
             chosen: None,
@@ -483,6 +491,13 @@ impl Shell {
     /// Keeps the chosen task, or the one that came into its place.
     fn settle(&mut self, nook: &Entity<Nook>, cx: &mut Context<Self>) {
         let snapshot = nook.read(cx).snapshot().clone();
+        if self.machine != snapshot.machine {
+            self.machine = snapshot.machine.clone();
+            (self.scope, self.has_arrived) = (Scope::All, false);
+            (self.chosen, self.place) = (None, None);
+            self.folded.clear();
+            self.empty_find(cx);
+        }
         self.come_back(&snapshot);
         let is_there = self.is_there(&self.scope, &snapshot);
         if !is_there && let Some(project) = snapshot.projects.first() {
@@ -524,6 +539,30 @@ impl Shell {
         match snapshot.project(&key.project) {
             Some(project) if project.tasks().next().is_none() => self.comes_from = Some(from),
             _ => self.chosen = Some(key.clone()),
+        }
+    }
+
+    /// Shows another machine, unless something is open, which is about the one before.
+    pub(crate) fn turn_to_machine(
+        &mut self,
+        id: &MachineId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let turns = *id != self.machine && self.layers.is_empty() && machines::show(id, cx);
+        if turns {
+            self.comes_from = None;
+            self.focus_on_board(self.focus.clone(), window, cx);
+        }
+        turns
+    }
+
+    fn turn_to_task(&mut self, key: TaskKey, window: &mut Window, cx: &mut Context<Self>) {
+        if self.turn_to_machine(&key.machine, window, cx) {
+            self.comes_from = Some(OpenAt::of(key));
+        } else if !self.layers.is_empty() {
+            let says = say!("This is on another machine. Close what is open, and try again.");
+            self.say(says.into(), true, cx);
         }
     }
 

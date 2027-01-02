@@ -86,7 +86,7 @@ git push origin --delete release-test/1
 
 ## Check the draft
 
-1. The draft has seven files: three archives of `nook`, the archive of the app, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive of `nook` contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite. `nook-app-aarch64-apple-darwin.tar.gz` contains only `nook.app`, which has its own two files with licenses in `Contents/Resources`.
+1. The draft has eight files: three archives of `nook`, the archive of the app, the disk image of the app, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive of `nook` contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite. `nook-app-aarch64-apple-darwin.tar.gz` contains only `nook.app`, which has its own two files with licenses in `Contents/Resources`. `nook-app-aarch64-apple-darwin.dmg` has the same app beside a link to `Applications`.
 2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what users won't notice, combine what belongs together, and begin with anything people have to do after the update. If `VERSION` was raised, say that an older `nook` can't read the tasks after the update, and [how to go back](install.md#go-back). For the first release, write the notes yourself.
 3. Install from the files of the draft on your own machine, and run a task:
 
@@ -96,7 +96,7 @@ git push origin --delete release-test/1
    nook --version
    ```
 
-   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. On macOS, it also unpacks the app and checks that `nook` takes it for the app of this release, but doesn't open it. The script also tries an update and the way back if you give it the files of a later version, on macOS with the app. To get some, raise `version` in `Cargo.toml`, `gui/Cargo.toml`, and both `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both, or the script can't go back:
+   The workflow has already gone the way of a new user on each system with [scripts/try-release.sh](../scripts/try-release.sh): install, one task with a script as its agent, and remove. On macOS, it also unpacks the app and checks that `nook` takes it for the app of this release, but doesn't open it. Another job has opened the disk image and checked the version and the signature of the app in it. The script also tries an update and the way back if you give it the files of a later version, on macOS with the app. To get some, raise `version` in `Cargo.toml`, `gui/Cargo.toml`, and both `Cargo.lock` on a branch `release-test/...` only, and [try the workflow](#try-the-workflow) with it. `VERSION` of the database has to be the same in both, or the script can't go back:
 
    ```sh
    scripts/try-release.sh /tmp/nook-draft /tmp/nook-newer

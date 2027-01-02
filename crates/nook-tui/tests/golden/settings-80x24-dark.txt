@@ -4,16 +4,16 @@
   │                                                                          │m
   │  General   Notifications   Copying   Keys                                │h
   │                                                                          │h
-  │ Language                 Follow the system                               │m
-  │ Appearance               As the terminal                                 │h
- W│ Moving marks             On                                              │
-  │ The row of keys          On                                              │s
+  │ Language                   Follow the system                             │m
+  │ Appearance                 As the terminal                               │h
+ W│ Moving marks               On                                            │
+  │ The row of keys            On                                            │s
   │                                                                          │m
-  │ Merge by itself          Off                                             │m
+  │ Start the daemon at login  Off                                           │m
   │                                                                          │m
- Q│ Take over from the app…                                                  │
+ Q│ Merge by itself            Off                                           │
   │                                                                          │m
- R│                                                                          │
+ R│ Take over from the app…                                                  │
   │                                                                          │h
   │                                                                          │d
   │                                                                          │
@@ -29,16 +29,16 @@ ptbnfffffnffffffffnffffnfffnfffnfffnfffnfffnfffffffffnnnnnnnnnnnnnnnnnnnnnnnnbgp
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnliiiiiiilnpppppppppppppppnpppppppppnppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
-..bpqqqqqqqqpppppppppppppppppqqqqqqpqqqpqqqqqqpppppppppppppppppppppppppppppppbd.
-..bnffffffffffnnnnnnnnnnnnnnnffnfffnffffffffnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
+..bpqqqqqqqqpppppppppppppppppppqqqqqqpqqqpqqqqqqpppppppppppppppppppppppppppppbd.
+..bnffffffffffnnnnnnnnnnnnnnnnnffnfffnffffffffnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 .abnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
-.ebnbbbbnbbbbnbbbbnbbbnbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+.ebnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
-.hbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+.hbnbbbbnbbbbnbbbbnbbbnbbbbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..

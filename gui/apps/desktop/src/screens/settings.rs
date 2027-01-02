@@ -10,7 +10,7 @@ use gpui::{
 };
 use nook_app_model::nook_client::ui_settings::{
     Change, Differs, Interface, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting,
-    Settings, Value, What, auto_merge, keys_of_the_app,
+    Settings, Switch, Value, What, keys_of_the_app,
 };
 use nook_words::{say, sentence};
 
@@ -36,7 +36,7 @@ const DIFFERS: f32 = 30.;
 
 pub fn open(window: &mut Window, cx: &mut App) {
     settings::forget_problem(cx);
-    settings::read_auto_merge(cx);
+    settings::read_switches(cx);
     shell::with(window, cx, |shell, window, cx| {
         if shell.front::<SettingsWindow>().is_none() {
             let view = cx.new(|cx| SettingsWindow::new(window, cx));
@@ -100,7 +100,7 @@ impl Over {
 #[derive(Clone)]
 enum Item {
     Row(Row),
-    AutoMerge,
+    Switch(Switch),
     TakeOver,
     AllKeysToDefault,
 }
@@ -196,7 +196,10 @@ impl SettingsWindow {
             self.settings.rows(self.part)
         };
         let last = match self.part {
-            Part::General => vec![Item::AutoMerge, Item::TakeOver],
+            Part::General => {
+                let switches = Switch::ALL.map(Item::Switch).into_iter();
+                switches.chain([Item::TakeOver]).collect()
+            }
             Part::Keys if !is_searched => vec![Item::AllKeysToDefault],
             _ => Vec::new(),
         };
@@ -295,10 +298,10 @@ impl SettingsWindow {
             return;
         };
         match item {
-            Item::AutoMerge => {
-                // With a mistake in the file, nobody knows what the other one is.
-                if let Some(Ok(is_on)) = settings::auto_merge(cx) {
-                    settings::turn_auto_merge(!is_on, cx);
+            Item::Switch(switch) => {
+                // If it cannot be read, nobody knows what the other one is.
+                if let Some(Ok(now)) = settings::switch(switch, cx) {
+                    settings::turn(switch, !now.is_on, cx);
                 }
             }
             Item::TakeOver => self.show_before(Change::TakeOver, cx),
@@ -614,7 +617,7 @@ impl SettingsWindow {
                 .child(mono(keys, 12.5, theme.muted).flex_none())
                 .into_any_element(),
             Line::Item(at, Item::Row(row)) => self.row(at, &row, cx).into_any_element(),
-            Line::Item(at, Item::AutoMerge) => self.auto_merge(at, cx).into_any_element(),
+            Line::Item(at, Item::Switch(switch)) => self.switch(at, switch, cx).into_any_element(),
             Line::Item(at, item) => {
                 let name = match item {
                     Item::AllKeysToDefault => say!("All keys back to the default…").to_owned(),
@@ -639,26 +642,24 @@ impl SettingsWindow {
         }
     }
 
-    /// The only one that is not in the file of the others.
-    fn auto_merge(&self, at: usize, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// What is not in the file of the others.
+    fn switch(&self, at: usize, switch: Switch, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = cx.theme().clone();
-        let now = settings::auto_merge(cx);
-        let knob = now.and_then(|now| now.as_ref().ok().map(|&is_on| knob(is_on, &theme)));
-        let value = match now {
-            Some(Ok(is_on)) => Value::On(*is_on).shown(),
-            _ => "",
-        };
-        let about = match now {
-            Some(Err(why)) => told(&format!("{why}."), 12.5, theme.red),
-            _ => told(auto_merge::about(), 12.5, theme.muted),
-        };
+        let now = settings::switch(switch, cx);
+        let is_on = { now.and_then(|now| now.as_ref().ok()) }.map(|now| now.is_on);
+        let knob = is_on.map(|is_on| knob(is_on, &theme));
+        let value = is_on.map_or("", |is_on| Value::On(is_on).shown());
+        let about = now.map(|now| match now {
+            Err(why) => told(&format!("{why}."), 12.5, theme.red),
+            Ok(now) => told(now.about, 12.5, theme.muted),
+        });
         let says = div()
             .flex_1()
             .min_w_0()
-            .child(words(auto_merge::name(), 14., theme.ink))
-            .child(about);
+            .child(words(switch.name(), 14., theme.ink))
+            .children(about);
         Self::frame(at, at == self.at, cx)
-            .aria_label(format!("{}: {value}", auto_merge::name()))
+            .aria_label(format!("{}: {value}", switch.name()))
             .child(
                 div()
                     .flex()

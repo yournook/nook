@@ -10,6 +10,7 @@ use nook_app_model::clean::one_line;
 use nook_app_model::nook_client::update::Version;
 use nook_words::say;
 
+use super::connect;
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{self, close};
@@ -76,6 +77,11 @@ impl Menu {
                 say!("Devices"),
                 say!("Pair a phone or another computer"),
                 keys::ShowDevices,
+            ),
+            Item::new(
+                say!("Connect to another Mac"),
+                say!("Use the nook there from here"),
+                |window, cx| connect::open(None, window, cx),
             ),
             Item::action(
                 say!("Issues"),

@@ -56,6 +56,8 @@ set_value CFBundleVersion "$version"
 if [ "${2-}" = --trial ]; then
   set_value CFBundleIdentifier dev.yournook.nook.trial
   set_value CFBundleName 'nook trial'
+  # The links are for the app of the person.
+  /usr/libexec/PlistBuddy -c 'Delete CFBundleURLTypes' "$contents/Info.plist"
 fi
 if [ -n "$release" ]; then
   cp "$gui/../LICENSE" "$contents/Resources/LICENSE"

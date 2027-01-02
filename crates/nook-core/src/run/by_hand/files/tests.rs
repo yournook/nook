@@ -42,8 +42,8 @@ impl Files {
 fn named(names: &[&str]) -> Vec<Origin> {
     let names: Vec<_> = names.iter().map(ToString::to_string).collect();
     let more = 0;
-    let named = (!names.is_empty()).then_some(Origin::Files { names, more });
-    named.into_iter().collect()
+    let files = (!names.is_empty()).then_some(Origin::Files { names, more });
+    files.into_iter().collect()
 }
 
 fn commit_by(hash: String) -> Origin {

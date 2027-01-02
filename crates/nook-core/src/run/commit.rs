@@ -272,7 +272,7 @@ pub(crate) fn commit(
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
     // What somebody changes from now on is not in the commit.
-    let others = files.map(Files::in_commit_by_others).unwrap_or_default();
+    let others = files.map_or_default(Files::in_commit_by_others);
 
     let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
     // Without a commit now, the next commit would take the merge in.

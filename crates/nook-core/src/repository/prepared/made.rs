@@ -195,7 +195,11 @@ impl LeftOut {
 
 /// For an untracked `path`: whether it is one of `paths` or below one, or macOS wrote it by itself.
 pub(crate) fn is_left_out(paths: &HashSet<PathBuf>, path: &Path) -> bool {
-    path.ancestors().any(|dir| paths.contains(dir)) || is_from_system(path)
+    is_below(paths, path) || is_from_system(path)
+}
+
+pub(crate) fn is_below(paths: &HashSet<PathBuf>, path: &Path) -> bool {
+    path.ancestors().any(|dir| paths.contains(dir))
 }
 
 /// Files with these names, for `git add`: see [`is_from_system`].

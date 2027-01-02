@@ -39,3 +39,6 @@ pub(crate) fn object_dirs(own: &Path) -> Result<Vec<PathBuf>, Error> {
     }
     Ok(found)
 }
+
+#[cfg(test)]
+mod tests;

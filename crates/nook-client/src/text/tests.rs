@@ -1,6 +1,8 @@
 use std::time::{Duration, UNIX_EPOCH};
 
 use nook_protocol::activity::Activity;
+use nook_protocol::base::samples::base;
+use nook_protocol::base::{LeftFile, Unfinished};
 use nook_protocol::event::LeftProcess;
 use nook_protocol::next_start::{NextStart, StartReason};
 use nook_protocol::retry::auto::samples::sample_retries;
@@ -10,7 +12,7 @@ use nook_protocol::task::{BeforeResume, Task, TaskState, Tried};
 use nook_words::{Language, with_language};
 
 use super::{
-    age, at, everything, left_command, next_start, next_start_within, one_line, quiet,
+    about_base, age, at, everything, left_command, next_start, next_start_within, one_line, quiet,
     why_it_stopped,
 };
 use crate::clock::tests::friday;
@@ -238,4 +240,24 @@ fn a_character_that_is_not_shown_is_escaped_where_a_person_has_to_see_everything
     }
     let shown = "\tif x:\n\t\t変更 e\u{301} 👩 \\u{200b}\n";
     assert_eq!(everything(shown), shown);
+}
+
+#[test]
+fn files_that_are_left_come_before_how_far_the_base_branch_is_behind() {
+    let now = base(0, 3).on_github.unwrap().asked_at + Duration::from_mins(2);
+    assert_eq!(about_base(&base(0, 0), now), None);
+    let mut behind = base(0, 3);
+    let said = about_base(&behind, now).unwrap();
+    assert_eq!(said, "main is 3 commits behind GitHub, as of 2m ago");
+
+    let file = LeftFile {
+        path: "code".to_owned(),
+        back: None,
+    };
+    behind.unfinished = Some(Unfinished {
+        files: vec![file],
+        copies: "/copies".to_owned(),
+    });
+    let said = about_base(&behind, now).unwrap();
+    assert_eq!(said, "An update of main stopped halfway: 1 file needs you");
 }

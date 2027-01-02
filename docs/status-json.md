@@ -140,6 +140,16 @@ If the command fails, for example because the task does not exist, it prints not
           }
         ]
       },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -173,6 +183,7 @@ If the command fails, for example because the task does not exist, it prints not
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -214,6 +225,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`queued_by`](status-json/next-start.md) | string | Why nook began this run by itself. Present only if it did and the task is `queued` or `waiting`. |
 | [`by_hand`](status-json/by-hand.md) | object or null | The commits that the branch of a stopped task has besides `commit`, because somebody committed after the checks. Null if there are none, or if nook has not looked yet. |
 | [`needs_you`](status-json/needs-you.md) | object or null | Why the task needs you, where you can see it, and the commands that help, the best one first. Null if it needs nobody, and in the output of any command other than `nook status`. |
+| [`tokens`](status-json/tokens.md) | object or null | How many tokens the agents of the task used in all runs together, as far as they told it. Null before the first agent has started. |
 | [`merger`](status-json/merger.md) | object or null | Who merges the pull request, nook or you, and why, or who merged it. Null if the settings do not let nook merge by itself and the task is not merged. |
 | [`merge_holds`](status-json/merger.md#merge_holds) | array | Everything that keeps nook from merging the task by itself until a person releases it, also if the settings are off. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`: the task that starts next and why it has not started yet, or null if none is to start. |
@@ -373,6 +385,16 @@ If the command fails, for example because the task does not exist, it prints not
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -408,6 +430,7 @@ If the command fails, for example because the task does not exist, it prints not
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -429,6 +452,16 @@ If the command fails, for example because the task does not exist, it prints not
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -632,7 +665,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, `needs_you`, `merger`, and `merge_holds` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, `needs_you`, `tokens`, `merger`, and `merge_holds` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -745,6 +778,16 @@ Each item of `logs`:
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {

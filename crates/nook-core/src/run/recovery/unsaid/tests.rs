@@ -349,7 +349,7 @@ async fn look_again(app: &App, unsaid: Unsaid) -> Vec<TaskState> {
             open.record_left(number, &mut store).unwrap();
         }
         let settled = open.settle(&app.nook, &mut store, &Environment::default());
-        states.push(settled.unwrap().state);
+        states.push(settled.unwrap().0.state);
     }
     states
 }
@@ -364,7 +364,9 @@ async fn an_active_task_stays_so_until_the_same_daemon_has_looked_again() {
         let running = Started::in_dir(&app.worktree());
         let started = running.recorded(&boot_id().unwrap()).await;
 
-        let Recovered { to_check, unsaid } = starts_unsaid(&mut app, started).await;
+        let Recovered {
+            to_check, unsaid, ..
+        } = starts_unsaid(&mut app, started).await;
 
         assert_eq!(to_check, []);
         assert_eq!(unsaid.tasks().count(), 1);
@@ -406,9 +408,8 @@ async fn a_task_does_not_wait_for_an_answer_if_the_boot_is_not_known() {
     app.store.record_process_group(app.id, started).unwrap();
 
     let says_nothing = async |groups: Vec<&mut Group>| nobody_says(groups);
-    let recovered = recover_with(&Stores::new(app.nook.clone()), None, says_nothing)
-        .await
-        .unwrap();
+    let stores = Stores::new(app.nook.clone());
+    let recovered = recover_with(&stores, None, says_nothing).await.unwrap();
 
     assert_eq!(recovered.unsaid.tasks().count(), 0);
     assert!(recovered.unsaid.others.is_empty());
@@ -454,9 +455,8 @@ async fn only_the_task_that_nobody_could_say_anything_of_waits() {
         nobody_says(silent);
     };
 
-    let recovered = recover_with(&Stores::new(app.nook.clone()), Some(&boot), stop)
-        .await
-        .unwrap();
+    let stores = Stores::new(app.nook.clone());
+    let recovered = recover_with(&stores, Some(&boot), stop).await.unwrap();
 
     let waits: Vec<_> = recovered.unsaid.tasks().map(|open| open.task.id).collect();
     assert_eq!(waits, [second]);
@@ -484,7 +484,7 @@ async fn a_task_of_which_nobody_can_say_anything_ends_with_what_may_still_run() 
     let open = settled.borrow_mut().remove(0);
     open.record_left(0, &mut app.store).unwrap();
     let environment = Environment::default();
-    let ended = open
+    let (ended, _) = open
         .settle(&app.nook, &mut app.store, &environment)
         .unwrap();
 

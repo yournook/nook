@@ -194,16 +194,17 @@ pub(crate) async fn run(
     let recorded = store.record_process_group(id, group);
     // The command did not run while its group was recorded.
     let started = Instant::now();
+    let mut unrecorded = None;
     let end = match recorded {
         Ok(()) => {
             let begins = || {
                 tracing::info!(task = %id, pgid, "started a step");
-                // Without the event, the next agent is told the text once more. That is no reason
-                // to stop this agent.
+                // That is no reason to stop this agent.
                 if agent.is_some()
                     && let Err(error) = store.record_agent_started(id, AgentStarted { pgid })
                 {
                     tracing::error!(task = %id, %error, "could not record that the agent runs");
+                    unrecorded = Some(AgentStarted { pgid });
                 }
                 // Nobody may want to know the ID anymore.
                 let _ = tell.map(|tell| tell.send(pgid));
@@ -241,6 +242,13 @@ pub(crate) async fn run(
         never = keep_reading(screen.as_mut()) => match never {},
     };
     let recorded = screen.map_or(Ok(()), Screen::finish);
+    // The store can work again by now. Without the event, the next agent is told the text once more,
+    // and nobody reads what this one used.
+    if let Some(agent) = unrecorded
+        && let Err(error) = store.record_agent_started(id, agent)
+    {
+        tracing::error!(task = %id, %error, "could not record that the agent ran");
+    }
     if let Some(trimmer) = trimmer {
         trimmer.finish().await;
     }

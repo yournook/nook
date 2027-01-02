@@ -13,6 +13,7 @@ use nook_protocol::event::{
 use nook_protocol::limit_wait::LimitWait;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::protocol::{Response, Snapshot};
+use nook_protocol::purpose::Purpose;
 use nook_protocol::queue::{Priority, PrioritySource};
 use nook_protocol::retry::auto::AutoRetries;
 use nook_protocol::status::{AgentReport, CheckReport, Operations, StepLog, TaskDetails};
@@ -81,6 +82,7 @@ mod signals;
 mod stop;
 mod sync;
 mod talk;
+mod tokens;
 mod usage;
 mod waits;
 
@@ -233,6 +235,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         tried: None,
         limit_wait: LimitWait::default(),
         start_failed: None,
+        tokens: Box::default(),
         activity: None,
         no_room: None,
         queue_hold: None,
@@ -419,6 +422,8 @@ pub(crate) fn text(buffer: &Buffer) -> String {
 
 pub(crate) fn results(overview: &Task) -> Results {
     let run = AgentReport {
+        purpose: Purpose::First,
+        tokens: None,
         run: 1,
         agent: "claude".to_owned(),
         account: None,

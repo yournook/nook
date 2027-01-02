@@ -60,6 +60,7 @@ mod check_again;
 mod clean;
 mod close;
 mod conversation;
+mod count_left;
 mod decision;
 mod end;
 mod fix;
@@ -550,7 +551,9 @@ impl Scheduler {
                 )
             }
         });
-        if recorded.await? {
+        let (is_recorded, uncounted) = recorded.await?;
+        self.count_left(uncounted).await;
+        if is_recorded {
             return Ok(());
         }
         self.end_with_error((project, id), &error, failure).await
@@ -669,6 +672,11 @@ impl Scheduler {
             | TaskState::Dropped
             | TaskState::Merged => return Ok(()),
         };
+        if state == TaskState::Running
+            && let Err(error) = store.record_missed_start(id)
+        {
+            tracing::error!(task = %id, %error, "could not record that the agent ran");
+        }
         let logs = crate::records::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);
         let change = out_of_sight(StateChanged::new(state, trigger, reason)?, &logs);
         let change = store.end_of_start(id, change, false)?;

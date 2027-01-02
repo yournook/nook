@@ -20,6 +20,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": {
         "by": "person",
         "is_merged": true,
@@ -58,6 +68,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -91,6 +111,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -154,6 +184,16 @@
           }
         ]
       },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -210,6 +250,16 @@
             "goes_on": false
           }
         ]
+      },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
       },
       "merger": null,
       "merge_holds": [
@@ -280,6 +330,16 @@
           }
         ]
       },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -313,6 +373,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -374,6 +444,16 @@
           }
         ]
       },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -407,6 +487,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -440,6 +530,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -473,6 +573,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -518,6 +628,7 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -545,6 +656,7 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -572,6 +684,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -605,6 +727,16 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "input_has_cache": false,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      },
       "merger": null,
       "merge_holds": [
         {
@@ -647,6 +779,7 @@
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -686,6 +819,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": {
       "by": "person",
       "is_merged": true,
@@ -721,6 +864,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -742,6 +886,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -884,6 +1038,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -914,6 +1078,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -935,6 +1100,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1073,6 +1248,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -1103,6 +1288,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1124,10 +1310,21 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       },
       {
         "run": 2,
+        "purpose": "retry",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1149,6 +1346,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1293,6 +1500,16 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -1323,6 +1540,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1344,6 +1562,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1468,6 +1696,16 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -1498,6 +1736,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1519,6 +1758,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1623,6 +1872,16 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -1653,6 +1912,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1674,6 +1934,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1792,6 +2062,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -1822,6 +2102,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1843,6 +2124,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1994,6 +2285,16 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -2024,6 +2325,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2045,6 +2347,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2168,6 +2480,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -2198,6 +2520,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2219,6 +2542,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2323,6 +2656,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -2353,6 +2696,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2374,6 +2718,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2478,6 +2832,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -2513,6 +2877,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2534,6 +2899,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2655,6 +3030,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2679,6 +3055,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2700,7 +3077,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2760,6 +3138,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2784,6 +3163,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2805,7 +3185,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2868,6 +3249,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -2900,6 +3291,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2921,6 +3313,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2984,6 +3386,16 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "input_has_cache": false,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "merger": null,
     "merge_holds": [
       {
@@ -3014,6 +3426,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -3035,6 +3448,16 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "input_has_cache": false,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -3120,6 +3543,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -3146,6 +3570,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -3167,7 +3592,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [

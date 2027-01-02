@@ -43,6 +43,7 @@ use crate::run::resume::in_the_way::stopped_by_account;
 use crate::run::resume::{self, printed};
 use crate::run::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::run::terminal::Host;
+use crate::run::tokens;
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
 use crate::system::supervisor::{Role, Supervisor};
@@ -233,6 +234,7 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
+    let is_whole = ended_by_itself(&ended);
     let latest = latest(&run, asking.as_ref());
     drop(asking);
     if let Some(reason) = lost {
@@ -243,6 +245,7 @@ pub async fn run(
         let ends = end(gone, reason.clone(), cause)?;
         // Otherwise the task does not end, because another agent starts in it.
         keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
+        count(supervisor, store, &run, is_whole, cancel.as_mut()).await;
         let gone = (gone, reason, cause);
         return leave(store, &run, gone, changed_refs, cancel).await;
     }
@@ -264,6 +267,7 @@ pub async fn run(
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
+    count(supervisor, store, &run, is_whole, cancel.as_mut()).await;
     let is_unfinished = store.history(id)?.unfinished_by_now().is_some();
     let needs_a_look = has_note || is_unheard || is_unfinished;
     let mut is_compared = false;
@@ -472,6 +476,8 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
     let latest = latest(&run, asking.as_ref());
     drop(asking);
+    let is_whole = ended_by_itself(&ended);
+    count(supervisor, store, &run, is_whole, cancel.as_mut()).await;
     let has_message = host.watch.end_session();
     if let Some(reason) = lost {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
@@ -845,6 +851,39 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     note::read(&path, prompt.unwrap_or_default(), run.agent.kind).unwrap_or_else(|error| {
         tracing::error!(path = %path.display(), %error, "could not look for a note");
         None
+    })
+}
+
+/// Records what the agent used. A stop by `cancel` or of the daemon hardly waits for it.
+async fn count(
+    supervisor: &Supervisor,
+    store: &mut EventStore,
+    run: &AgentRun<'_>,
+    is_whole: bool,
+    cancel: Pin<&mut impl Future<Output = ()>>,
+) {
+    let stop = async {
+        tokio::select! {
+            () = cancel => {}
+            () = supervisor.stopping() => {}
+        }
+    };
+    tokens::record(store, run.task.id, run.logs, is_whole, stop).await;
+}
+
+/// The exit code of a program that ends itself because of the signal 1. Those of the other signals
+/// follow.
+const FIRST_OF_SIGNALS: i32 = 129;
+
+/// Whether nothing cut the agent off, so that it could tell everything about itself.
+fn ended_by_itself(ended: &Result<Ended, Error>) -> bool {
+    { ended.as_ref() }.is_ok_and(|ended| match &ended.end {
+        // Without a code, a signal ended it.
+        Ok(End::Exited(status)) => {
+            let of_itself = { status.code() }.is_some_and(|code| code < FIRST_OF_SIGNALS);
+            of_itself && !ended.daemon_stopping
+        }
+        _ => false,
     })
 }
 

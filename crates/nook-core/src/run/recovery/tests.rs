@@ -1,3 +1,4 @@
+use std::future::pending;
 use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
@@ -6,6 +7,7 @@ use std::process::Stdio;
 use nook_protocol::event::{
     Event, ProcessGroupStarted, RefChange, RefsRead, StateChanged, TaskCreated,
 };
+use nook_protocol::tokens::Amount;
 use nook_test_support::{
     TempHome, TestRepo, kill_process_group, live_processes_in_group, run_until_stopped,
 };
@@ -14,15 +16,17 @@ use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
 use tokio::task::spawn_blocking;
 
 use super::event::Leader;
-use super::{REASON, ensure_over, recover, recover_in};
+use super::{REASON, ensure_over, recover, recover_in, recover_with};
 use crate::records::config::Failure;
-use crate::records::store::EventStore;
 use crate::records::store::fixture::created;
+use crate::records::store::{EventStore, Stores};
 use crate::records::task::samples::task;
 use crate::records::task::{TaskId, TaskState};
 use crate::records::task_log;
 use crate::records::task_log::operations;
 use crate::records::transition::Trigger;
+use crate::run::recovery::groups::Group;
+use crate::run::tokens::tests::{ANSWER, SUMS, with_agent};
 use crate::system::boot::boot_id;
 use crate::system::left::group::started;
 use crate::system::paths::NookDir;
@@ -453,4 +457,41 @@ async fn a_run_is_not_over_while_a_process_of_its_last_group_may_run() {
     assert_eq!(why_not(Some(earlier)).await, None);
     assert_eq!(why_not(None).await, None);
     assert!(group.runs(), "nothing is stopped");
+}
+
+/// A daemon that starts answers nobody until then, and the read can hang.
+#[tokio::test]
+async fn what_an_agent_used_is_not_read_before_the_daemon_has_started() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    let repo = TestRepo::init(home.path().join("repo"));
+    home.register_project("app", repo.path());
+    let transcript = home.path().join("transcript.jsonl");
+    std::fs::write(&transcript, format!("{ANSWER}\n{SUMS}\n")).unwrap();
+    let project = "app".parse().unwrap();
+    let mut store = EventStore::create(&nook, &project).unwrap();
+    let stores = Stores::new(nook.clone());
+    for (runs_again, used) in [
+        // Nobody knows whether the agent had ended by itself.
+        (false, Amount::at_least(12)),
+        // The next agent can have written it.
+        (true, Amount::UNKNOWN),
+    ] {
+        let id = with_agent(&mut store, &transcript);
+        let total = |store: &EventStore| store.task(id).unwrap().tokens.sum().unwrap().total;
+        let nothing_runs = async |_: Vec<&mut Group>| {};
+        let recovered = recover_with(&stores, None, nothing_runs).await.unwrap();
+        assert_eq!(store.task(id).unwrap().state, TaskState::Error);
+        assert_eq!(total(&store), Amount::UNKNOWN);
+
+        let [left] = <[_; 1]>::try_from(recovered.uncounted).unwrap();
+        let record = left.read(pending()).await.expect("the numbers are known");
+        if runs_again {
+            let again = "again".to_owned();
+            let again = StateChanged::new(TaskState::Error, Trigger::Retry, again).unwrap();
+            store.change_state(id, again).unwrap();
+        }
+        record(stores.open(&project));
+        assert_eq!(total(&store), used, "{runs_again}");
+    }
 }

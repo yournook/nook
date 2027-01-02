@@ -99,7 +99,7 @@ impl Connection {
 
     pub fn request_task(&mut self, request: &Request) -> anyhow::Result<TaskReport> {
         match self.request(request)? {
-            Response::Task(task) => Ok(task),
+            Response::Task(task) => Ok(*task),
             other => Err(unexpected(other)),
         }
     }

@@ -12,7 +12,6 @@ use nook_protocol::event::SessionReported;
 use tokio::task::spawn_blocking;
 use tokio::time::sleep;
 
-use super::record;
 use crate::records::task_log;
 use crate::run::operation::Asking;
 
@@ -90,7 +89,7 @@ enum Line {
 }
 
 fn first_line(path: &Path) -> io::Result<Line> {
-    let Some(file) = record::open(path)? else {
+    let Some(file) = nook_agent::open_file(path)? else {
         return Ok(Line::NoFile);
     };
     let mut line = Vec::new();

@@ -150,8 +150,7 @@ pub(crate) fn said(
 ) -> Bottom {
     let for_it = is_chosen.then_some(keys);
     let (task, dropped) = match response {
-        Response::Task(task) => (task, None),
-        Response::TaskDecided { task, .. } => (task.as_ref(), None),
+        Response::Task(task) | Response::TaskDecided { task, .. } => (task.as_ref(), None),
         Response::PullRequest { task, pull_request } => {
             return Bottom::Message(said_of_push(task.id, pull_request.number, for_it));
         }

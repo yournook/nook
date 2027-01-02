@@ -91,13 +91,14 @@ fn the_run_gets_a_plugin_that_knows_nook_and_the_worktree_and_no_permission() {
     assert_eq!(settings(&start), json!({ "plugins": ["/n/files"] }));
     assert_eq!(start.env["OPENCODE_DISABLE_FREE_MODELS"], "1");
     assert_eq!(start.env.len(), 2);
-    let [(name, plugin)] = &start.files[..] else {
-        panic!("not one file: {:?}", start.files);
+    let [(name, plugin), (tokens, _)] = &start.files[..] else {
+        panic!("not two files: {:?}", start.files);
     };
-    assert_eq!(name, "index.js");
+    assert_eq!([name, tokens], ["index.js", "tokens.jsonl"]);
     for line in [
         "const NOOK = \"/it's/nook\";",
         "const WORKTREE = \"/w \\\"1\\\"\";",
+        "const TOKENS = \"/n/files/tokens.jsonl\";",
     ] {
         assert!(plugin.lines().any(|it| it == line), "{plugin}");
     }

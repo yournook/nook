@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use nook_agent::Kind;
 use nook_protocol::event::{
     AccountUsed, AgentNote, AgentUnheard, BranchLeft, BuiltOn, CheckResult, CommitsFound,
     ConfigRecorded, Decision, DiffSummary, Event, IssueOpened, PlannedCheck, ProcessGroupStarted,
@@ -12,7 +13,9 @@ use nook_protocol::event::{
 };
 use nook_protocol::limit::GateLimit;
 use nook_protocol::pattern::PathPattern;
+use nook_protocol::purpose::Purpose;
 use nook_protocol::requests::{AskedBy, AskedPart, Requests};
+use nook_protocol::tokens::{Tokens, TokensSoFar};
 use nook_shell::Rules;
 
 use crate::Error;
@@ -179,6 +182,12 @@ pub(crate) struct Run {
     /// another conflict.
     has_solved: bool,
     agent_started: bool,
+    tokens: TokensSoFar,
+    /// Whether those of the agent that started last are in `tokens`.
+    are_tokens_told: bool,
+    /// Of the agent that starts or started last in this run, each with the file that it named
+    /// last.
+    sessions: Vec<SessionReported>,
     /// The agent was told that its time is nearly over.
     end_announced: bool,
     /// The agent said that everything is done.
@@ -346,12 +355,20 @@ impl History {
             Event::AgentPrompted(prompted) => {
                 run.anew_because = prompted.anew_because;
                 if let Some(last) = self.agent_runs.last_mut() {
+                    if run.anew_because.is_some() {
+                        last.begin_anew();
+                    }
                     last.agent_prompt = Some(prompted.prompt);
                 }
                 self.tell();
             }
             Event::ConversationLeft(_) => {
                 self.undelivered.begin();
+                self.runs
+                    .last_mut()
+                    .expect("there is a run")
+                    .sessions
+                    .clear();
                 // The next agent can wait for days, such as for its project.
                 self.process_group = None;
             }
@@ -364,6 +381,7 @@ impl History {
                 }
             }
             Event::SessionReported(reported) => self.take_session(reported),
+            Event::TokensUsed(used) => self.take_tokens(used.tokens),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
             Event::EndAnnounced(_) => run.end_announced = true,
             Event::DoneSaid(_) => run.done_said = true,
@@ -489,8 +507,33 @@ impl History {
     }
 
     fn start_agent(&mut self) {
-        self.runs.last_mut().expect("there is a run").agent_started = true;
+        let run = self.runs.last_mut().expect("there is a run");
+        run.agent_started = true;
+        run.are_tokens_told = false;
+        run.tokens.start();
+        let tokens = run.tokens.sum();
+        self.in_last_run(|last| last.tokens = tokens);
         self.undelivered.start();
+    }
+
+    fn take_tokens(&mut self, used: Tokens) {
+        let run = self.runs.last_mut().expect("there is a run");
+        run.are_tokens_told = true;
+        run.tokens.add(used);
+        let tokens = run.tokens.sum();
+        self.in_last_run(|last| last.tokens = tokens);
+    }
+
+    /// The conversations of the agent that started last in the last run, if nobody has recorded
+    /// what it used.
+    pub(crate) fn to_count(&self) -> Option<&[SessionReported]> {
+        let run = self.runs.last()?;
+        (run.agent_started && !run.are_tokens_told).then_some(&run.sessions)
+    }
+
+    /// `None` if nook does not know it.
+    pub(crate) fn kind_of_agent(&self) -> Option<Kind> {
+        agent_in(self.config.as_ref(), self.agent()?)?.kind
     }
 
     fn start_process(&mut self, started: ProcessGroupStarted) {
@@ -561,9 +604,13 @@ impl History {
     }
 
     fn take_created(&mut self, created: TaskCreated) {
+        let purpose = Purpose::of_first(&created);
         self.scope = created.scope;
         let run = self.run();
-        let report = |agent| AgentReport::new(run, agent, None);
+        let report = |agent| AgentReport {
+            purpose,
+            ..AgentReport::new(run, agent, None)
+        };
         self.agent_runs.extend(created.agent.map(report));
         // The user can have added something to the text of the issue.
         let by = if created.prompt == created.issue.as_ref().map(Issue::text) {
@@ -632,6 +679,10 @@ impl History {
             self.conversations.begin(self.resumes());
             self.undelivered.begin();
         }
+        let run = self.runs.last_mut().expect("there is a run");
+        run.tokens.change_state(&change);
+        let tokens = run.tokens.sum();
+        self.in_last_run(|last| last.tokens = tokens);
         if change.from == TaskState::Running {
             // However it ended: the next run has to know it.
             self.unfinished = self.unfinished_by_now();
@@ -868,6 +919,7 @@ impl History {
         if let Some(retry) = change.retry.clone() {
             self.replaces_closed |= retry.fix.contains(&Fault::Closed);
             let report = AgentReport {
+                purpose: Purpose::of(change),
                 resumed: change.resumes,
                 fix: retry.fix,
                 ..AgentReport::new(run, retry.agent, retry.prompt)
@@ -972,6 +1024,11 @@ impl History {
     }
 
     fn take_session(&mut self, reported: SessionReported) {
+        let sessions = &mut self.runs.last_mut().expect("there is a run").sessions;
+        match { sessions.iter_mut() }.find(|known| known.session == reported.session) {
+            Some(known) => *known = reported.clone(),
+            None => sessions.push(reported.clone()),
+        }
         if let Some(last) = self.agent_runs.last_mut() {
             last.session = Some(reported.session.clone());
             let agent = agent_in(self.config.as_ref(), &last.agent);
@@ -1011,6 +1068,9 @@ impl History {
         if let (Some(run), Some(last)) = (self.runs.last_mut(), self.agent_runs.last_mut()) {
             run.resumes = knows;
             last.resumed = knows;
+            if !knows && last.purpose == Purpose::Resume {
+                last.purpose = Purpose::Retry;
+            }
             last.agent = agent;
         }
     }

@@ -148,7 +148,7 @@ impl Machine {
     }
 
     fn ask_task(&self, key: &TaskKey, request: &Request) -> Answer<TaskReport> {
-        expect!(self.ask(&key.machine, request), Response::Task(task) => task)
+        expect!(self.ask(&key.machine, request), Response::Task(task) => *task)
     }
 
     /// Everything that was recorded about the task, with its reasons and what helps. The daemon also
@@ -435,7 +435,7 @@ impl Machine {
 
     /// `new.project` is that of a project of this machine.
     pub fn new_task(&self, new: NewTask) -> Answer<TaskReport> {
-        expect!(self.request(&Request::Run(new)), Response::Task(task) => task)
+        expect!(self.request(&Request::Run(new)), Response::Task(task) => *task)
     }
 
     pub(crate) fn tasks(&self, key: &ProjectKey) -> Answer<Vec<TaskReport>> {

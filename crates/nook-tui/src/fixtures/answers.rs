@@ -51,7 +51,7 @@ pub(crate) fn now_is(app: &mut App, now: Task) {
     let Asked::Do(project, purpose, _) = asked else {
         panic!("{asked:?}");
     };
-    let response = Box::new(Response::Task(now.into()));
+    let response = Box::new(Response::Task(Box::new(now.into())));
     app.answered(done(form, project, purpose, Ok(response)));
 }
 
@@ -120,7 +120,7 @@ pub(crate) fn started(project: ProjectKey, task: TaskId, result: Answered<()>) -
 
 pub(crate) fn started_for(project: ProjectKey, task: TaskId, reason: Answered<&str>) -> Answer {
     let report = |reason| super::task(task.get(), TaskState::Running, reason, 1).into();
-    let got = reason.map(|reason| Got::Response(Response::Task(report(reason))));
+    let got = reason.map(|reason| Got::Response(Response::Task(Box::new(report(reason)))));
     answer(Then::Started { project, task }, got)
 }
 
@@ -223,7 +223,12 @@ pub(crate) fn granted(app: &App, form: u64, asked: Asked) -> Answer {
         Asked::Do(project, purpose, _) => {
             let id = purpose.task().map_or(1, TaskId::get);
             let task = super::task(id, TaskState::Running, "why", 1).into();
-            done(form, project, purpose, Ok(Box::new(Response::Task(task))))
+            done(
+                form,
+                project,
+                purpose,
+                Ok(Box::new(Response::Task(Box::new(task)))),
+            )
         }
         Asked::Project(work) => {
             let spaces = app.spaces.iter();

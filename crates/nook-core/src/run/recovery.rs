@@ -18,6 +18,7 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::{self, Step};
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::run::git_step;
+use crate::run::tokens::Uncounted;
 use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -55,6 +56,8 @@ pub(crate) struct Recovered {
     /// again](crate::service::scheduler::Scheduler::check_again).
     pub(crate) to_check: Vec<(ProjectName, TaskId)>,
     pub(crate) unsaid: Unsaid,
+    /// To be [read](crate::service::scheduler::Scheduler::count_left) once the clients are served.
+    pub(crate) uncounted: Vec<Uncounted>,
 }
 
 /// The caller holds the single-instance lock, and has to go on with what this returns.
@@ -144,7 +147,7 @@ async fn recover_with(
             git_step::remove_left(&nook.project_dir(&project.name));
         }
     }
-    let mut to_check = Vec::new();
+    let (mut to_check, mut uncounted) = (Vec::new(), Vec::new());
     for Orphans {
         project,
         git_dir,
@@ -181,10 +184,12 @@ async fn recover_with(
         for found in settling {
             let id = found.task.id;
             match settle(nook, &found, &mut store, None) {
-                Ok(now) if now.state == TaskState::Verifying => {
-                    to_check.push((project.clone(), id));
+                Ok((now, left)) => {
+                    uncounted.extend(left);
+                    if now.state == TaskState::Verifying {
+                        to_check.push((project.clone(), id));
+                    }
                 }
-                Ok(_) => {}
                 Err(error) => tracing::error!(
                     project = project.as_str(),
                     task = %id,
@@ -194,10 +199,14 @@ async fn recover_with(
             }
         }
     }
-    Ok(Recovered { to_check, unsaid })
+    Ok(Recovered {
+        to_check,
+        unsaid,
+        uncounted,
+    })
 }
 
-/// Returns the task as it is then.
+/// Returns the task as it is then, and what its agent used if nobody has read that.
 ///
 /// A daemon that starts has no time to ask the remote, and does not try again after an error of the
 /// store. A later caller does both, and gives the environment that it `asks_with`.
@@ -206,7 +215,7 @@ fn settle(
     found: &OpenTask,
     store: &mut EventStore,
     asks_with: Option<&Environment>,
-) -> Result<Task, Error> {
+) -> Result<(Task, Option<Uncounted>), Error> {
     let OpenTask {
         project,
         git_dir,
@@ -226,6 +235,7 @@ fn settle(
         is_repeated: asks_with.is_some(),
         asks_with,
     };
+    let uncounted = Uncounted::of(store, nook, project, task);
     let now = left.settle(store)?;
     remove_git_files(nook, project, task.id);
     tracing::warn!(
@@ -236,7 +246,7 @@ fn settle(
         reason = now.reason,
         "found a task left active by an earlier daemon"
     );
-    Ok(now)
+    Ok((now, uncounted))
 }
 
 /// Git needed them only while the task was active.
@@ -249,7 +259,8 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
 }
 
 /// For a step whose end this daemon could not record because the event store failed. The settings
-/// are compared first, and a stop by the user counts. Returns whether there was such an end.
+/// are compared first, and a stop by the user counts. Returns whether there was such an end, and
+/// what the agent used if nobody has read that.
 ///
 /// A step that succeeded is left to the caller, because nothing went on after it.
 ///
@@ -262,11 +273,11 @@ pub(crate) fn record_kept_end(
     store: &mut EventStore,
     task: &Task,
     environment: &Environment,
-) -> Result<bool, Error> {
+) -> Result<(bool, Option<Uncounted>), Error> {
     let Some(ended) =
         { store.kept(task.id)?.ended }.filter(|ended| ended.to != TaskState::Verifying)
     else {
-        return Ok(false);
+        return Ok((false, None));
     };
     // The comparison can take a while, and the next daemon has to know the end if this one stops
     // then.
@@ -283,8 +294,9 @@ pub(crate) fn record_kept_end(
         is_repeated: true,
         asks_with: Some(environment),
     };
+    let uncounted = Uncounted::of(store, nook, project, task);
     left.settle(store)?;
-    Ok(true)
+    Ok((true, uncounted))
 }
 
 /// The run has ended, but it may be that nobody could stop the group, or that the daemon was gone

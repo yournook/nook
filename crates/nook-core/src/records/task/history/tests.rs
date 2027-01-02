@@ -257,6 +257,7 @@ fn every_update_counts_in_its_order_until_one_is_recorded_as_taken() {
             merged: "c0de".to_owned(),
             built_on: at(start),
             base: None,
+            for_pull_request: false,
         }))
     };
     let conflicted = Event::UpdateConflicted(Box::new(UpdateConflict {
@@ -306,6 +307,7 @@ fn the_merges_of_the_base_branch_are_known_until_what_the_branch_has_is_recorded
             merged: merged.to_owned(),
             built_on: sample_built_on(),
             base: base.map(Into::into),
+            for_pull_request: false,
         }))
     };
     let mut events = vec![

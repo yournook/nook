@@ -49,6 +49,7 @@ More values of `kind` can be added later:
 | `earlier_changed` | A task that this one started from now has other changes. |
 | `update_conflict` | Those changes conflict with the changes of this task. |
 | `update_failed` | nook could not bring in those changes. |
+| `base_failed` | nook could not bring the base branch into the pull request, which [has to be up to date](../task-model.md#a-pull-request-that-has-to-be-up-to-date). The task stays `passed`. |
 | `pull_request_closed` | The pull request was closed without a merge. |
 | `pull_request_merged` | The pull request was merged, and the task is still open. |
 | `not_closed` | The pull request was merged, and closing the task failed at least twice. nook [tries again](../terminal-ui/pull-requests.md#a-merged-task-that-stays-open). The `detail` says what is in the way. |

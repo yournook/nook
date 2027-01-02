@@ -651,6 +651,7 @@ fn what_the_core_does_not_name_says_below_what_it_does() {
             detail: "git merge failed".to_owned(),
             in_update: true,
             tries_again: false,
+            base: None,
         }),
         ..with_status(1, approved, 60)
     };

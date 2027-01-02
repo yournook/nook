@@ -331,7 +331,11 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         let mut causes = needs_you.iter().flat_map(|it| &it.causes);
         causes.any(|cause| kinds.contains(&cause.kind))
     };
-    let has_the_push = is_a_cause(&[CauseKind::PushFailed, CauseKind::UpdateFailed]);
+    let has_the_push = is_a_cause(&[
+        CauseKind::PushFailed,
+        CauseKind::UpdateFailed,
+        CauseKind::BaseFailed,
+    ]);
     let has_the_signals = needs_you.is_some_and(look_at::has_the_signals);
     let mut all = vec![section(
         &heading(

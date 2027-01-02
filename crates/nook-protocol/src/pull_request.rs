@@ -16,6 +16,7 @@ pub use status::{
     Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
     PullRequestUnreachable, Review, ReviewVerdict, Rules, SettingsThere, problems, reviews_said,
 };
+pub use up_to_date::{BaseTurn, BroughtIn, UpToDate, base_turn};
 
 mod base;
 pub mod by_nook;
@@ -25,6 +26,7 @@ pub mod event;
 mod queue;
 mod readiness;
 pub mod status;
+mod up_to_date;
 
 /// The user confirms it before a push.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -429,7 +429,7 @@ impl Task {
         (status.had_time_for_checks && status.lacks_proof()).then_some(Never::NothingRan)
     }
 
-    fn open_status(&self) -> Option<&PullRequestStatus> {
+    pub(super) fn open_status(&self) -> Option<&PullRequestStatus> {
         { self.pull_request_status.as_ref() }
             .filter(|status| status.state == PullRequestState::Open)
     }
@@ -497,7 +497,7 @@ impl Task {
 }
 
 impl PullRequestStatus {
-    fn keeps_nook_from_merging(&self) -> Option<Wait<'_>> {
+    pub(super) fn keeps_nook_from_merging(&self) -> Option<Wait<'_>> {
         let mut reviews = self.reviews.iter();
         let requests = reviews.find(|it| it.verdict == ReviewVerdict::ChangesRequested);
         if let Some(review) = requests {

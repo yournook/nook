@@ -68,7 +68,7 @@ The table has the triggers below for a task that runs again without a person ret
 These rules hold for them:
 
 1. nook retries a task by itself no more often than the limit of that task allows, not counting the retries that gave way before their agent started. Without a limit, it never does.
-2. A task in Needs review or Passed never moves by itself. Only something that a person did to this task, or the merge of its pull request, moves it. The one exception is the update of a Passed task [before its pull request opens](#the-pull-request-of-a-later-task), which starts no agent.
+2. A task in Needs review or Passed never moves by itself. Only something that a person did to this task, or the merge of its pull request, moves it. The one exception is the update of a Passed task, [before its pull request opens](#the-pull-request-of-a-later-task) or if that [has to be up to date](#a-pull-request-that-has-to-be-up-to-date), which starts no agent.
 3. While a project is stopped, no automatic retry starts in it.
 4. Nothing that cleaning may remove belongs to a task that runs, that waits for its start or for a decision, or that is in a conversation. This is about the worktree, the temporary files, and the processes of a task. The build output that `[worktree] reclaim` names is different: it is made again when a gate needs it, so it can also go while a task waits for a decision.
 5. A resumed task becomes Passed only if its gates pass or a person approves it, whatever state it had before.
@@ -139,6 +139,22 @@ nook opens the pull request once all the tasks that the later task needs are mer
 - **If the update conflicts or fails,** the task stays Passed and moves to Needs you with the reason. nook does not try again on its own.
 
 A pull request that is open already gets the new commits of its task without waiting, unless an earlier task has changed.
+
+## A pull request that has to be up to date
+
+A repository can require a branch to be up to date before a merge. GitHub then refuses the merge of a pull request as soon as anything else was merged. nook brings the base branch into such a pull request by itself, whether nook or a person merges it. It merges the base branch into the branch of the task, without a rebase or a force push, runs the gates on the new commit, and pushes it if they pass. No agent runs.
+
+- **Only if nothing else is missing.** The task is Passed, nothing about it needs you, its checks on GitHub have passed, and GitHub says that only the last changes of the base branch are missing. Nothing is brought in while the project is stopped, or if the base branch has a [merge queue](terminal-ui/pull-requests.md#a-merge-queue).
+- **One at a time for each base branch.** Each merge puts all the other pull requests behind again, and CI would run for all of them each time. So the others wait until this one is merged, or until it needs you. Those that nook merges by itself come first. Among them, as among the others, one that got the base branch before comes first, and then the one with the lowest ID. A task that you hold back comes last. While a pull request is ready to be merged, none gets the base branch, except that those that nook merges do not wait for one that only you merge.
+- **nook asks GitHub for the rule,** in the protection of the branch and in the rulesets. If there is none, it does nothing. Often only an administrator can see the protection of a branch. What nook cannot see does not count as missing: GitHub calls a pull request behind only if a rule requires it to be up to date, so nook goes by that.
+- **If the base branch moves again** while the gates or the checks on GitHub run, nook brings in the newest commit after that, in one of its next rounds. `nook status <task-id>`, the details, and [the history of the task](task-history.md) say how often that has happened since an agent last worked on the task.
+- **An approval stays.** What came in from the base branch is not new work of the agent. If you approved the task, and the gates find nothing but exactly what you knew when you approved it, the task is Passed again. Anything else needs your review: a new signal, one that is now about another line or another number, and every gate that did not pass with `on_fail = "review"`.
+- **A conflict or a failed gate needs you,** and nook does not try again by itself. If it could not make the merge, the task stays Passed and moves to Needs you with the reason. If a gate failed, the task is Failed, and nothing is pushed.
+- **If there is no connection, no free slot, or too little space,** nook tries again in a later round, and the task stays where it is.
+- **You can have it done at once,** with `U` or `nook task update <task-id>`, if it is not the turn of the task yet or if it failed before.
+- **It is pushed also with `auto = false`** under `[pull_request]`, because the pull request is open already and only lacks what its repository asks for.
+
+[up_to_date.rs](../crates/nook-protocol/src/pull_request/up_to_date.rs) decides which task is next, and [bring_in_base.rs](../crates/nook-core/src/service/scheduler/follow/bring_in_base.rs) makes the merge.
 
 ## The base branch before the gates
 

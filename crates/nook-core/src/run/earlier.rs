@@ -11,7 +11,7 @@ use crate::Error;
 use crate::records::pull_request::{BaseBranch, Push, fetch};
 use crate::records::store::EventStore;
 use crate::records::task::TaskId;
-use crate::repository::bases::is_ancestor;
+use crate::repository::bases::{has_changes_of, is_ancestor};
 use crate::repository::git::{git, merge};
 use crate::repository::github::lines;
 use crate::run::recheck;
@@ -64,6 +64,7 @@ pub(crate) fn update(
             merged: commit.to_owned(),
             built_on,
             base,
+            for_pull_request: false,
         }));
     }
     let message = match &base {
@@ -90,7 +91,35 @@ pub(crate) fn update(
         merged: commit_tree(repo, &message, &merged.tree, parents)?,
         built_on,
         base,
+        for_pull_request: false,
     }))
+}
+
+/// Merges the commit `newest` of the branch `base` into `commit` of the task. No branch moves. `None`
+/// if the merge would take something away.
+pub(crate) fn update_to(
+    (repo, id, base): (&Path, TaskId, &str),
+    newest: String,
+    commit: &str,
+    recorded: &BuiltOn,
+) -> Result<Option<Merged>, Error> {
+    let start = &*recorded.start;
+    if is_ancestor(repo, &newest, commit)? {
+        return Ok(Some(Merged::Nothing));
+    }
+    // Otherwise the merge would take away what else the start has, such as changes of an earlier
+    // task or commits that nobody has pushed.
+    let has_start = is_ancestor(repo, start, &newest)?
+        || has_changes_of(|| git(repo, [""; 0]), &newest, start)?;
+    if !has_start {
+        return Ok(None);
+    }
+    let built_on = BuiltOn {
+        start: newest.clone(),
+        of: recorded.of.clone(),
+        from_github: Some(newest),
+    };
+    update(repo, id, Some(base.into()), built_on, commit, recorded).map(Some)
 }
 
 /// Git merges no commit a second time, so an update cannot bring back the changes of one that the

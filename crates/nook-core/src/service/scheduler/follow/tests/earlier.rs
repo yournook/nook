@@ -697,7 +697,8 @@ async fn an_update_brings_in_no_more_of_the_base_branch_than_the_task_has() {
 #[tokio::test]
 async fn an_update_is_refused_if_there_is_nothing_to_bring_in_or_the_user_rejected_it() {
     let fixture = Fixture::with_first().await;
-    let alone = "task 1 did not start from the changes of another task";
+    let alone = "task 1 did not start from the changes of another task, and it has no pull \
+                 request that only lacks the last changes of its base branch";
     assert_eq!(fixture.update_error(1).await, alone);
     fixture
         .change_while_the_second_runs(MORE, "echo better > code")

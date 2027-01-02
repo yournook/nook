@@ -131,6 +131,7 @@ impl Host {
             | CauseKind::Answer
             | CauseKind::EarlierChanged
             | CauseKind::UpdateConflict
+            | CauseKind::BaseFailed
             | CauseKind::PullRequestClosed
             | CauseKind::PullRequestMerged
             | CauseKind::PullRequestConflict

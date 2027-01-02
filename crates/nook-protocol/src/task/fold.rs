@@ -131,6 +131,7 @@ impl Task {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            brought_in: None,
             closed_undecided: false,
             merging: Box::new(Merging::new(created.started_by, created.by_label)),
             issue: created.issue,
@@ -179,7 +180,10 @@ impl Task {
             }
             Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
-            Event::UpdatePrepared(update) => self.note_update(update),
+            Event::UpdatePrepared(update) => {
+                self.note_update(update);
+                self.note_base(update);
+            }
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
             Event::DiffSummaryRecorded(diff) => {
                 if diff.files.is_empty() {
@@ -354,6 +358,7 @@ impl Task {
         }
         if change.to == TaskState::Running {
             self.merging.start_agent();
+            self.brought_in = None;
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

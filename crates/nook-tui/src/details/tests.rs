@@ -788,6 +788,7 @@ fn why_a_task_was_not_pushed_is_the_first_choice() {
                 detail: "the remote said no".to_owned(),
                 in_update: false,
                 tries_again: false,
+                base: None,
             }),
             ..overview
         };
@@ -938,6 +939,7 @@ fn what_decides_about_a_task_is_never_behind_more() {
             detail: "no room".to_owned(),
             in_update: false,
             tries_again: false,
+            base: None,
         }),
         ..overview
     });

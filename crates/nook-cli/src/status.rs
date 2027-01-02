@@ -12,7 +12,9 @@ use clap::Args;
 use nook_core::records::config::OnFail;
 use nook_core::records::issue::known::IssueSync;
 use nook_core::records::next_start::{NextStart, StartReason};
-use nook_core::records::pull_request::{Problem, PullRequestState, PullRequestStatus, Readiness};
+use nook_core::records::pull_request::{
+    Problem, PullRequestState, PullRequestStatus, Readiness, UpToDate,
+};
 use nook_core::records::queue::Next;
 use nook_core::records::status::{
     AgentReport, LeftRunning, Operations, StartedAt, StepLog, TaskDetails, TaskReport,
@@ -441,6 +443,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         pull_request: _,
         pull_request_status: _,
         pull_request_unreachable: _,
+        up_to_date: _,
         push_failed: _,
         issue_write_failed: _,
         update_conflict: _,
@@ -543,6 +546,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         pull_request,
         pull_request_status,
         pull_request_unreachable,
+        up_to_date,
         push_failed,
         ..
     } = details;
@@ -552,7 +556,9 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     let worktree = has_worktree.then(|| worktree.to_string_lossy().into_owned());
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
-    let not_pushed = if pull_request.is_some() {
+    let not_pushed = if { push_failed.as_ref() }.is_some_and(|failed| failed.base.is_some()) {
+        "not up to date"
+    } else if pull_request.is_some() {
         "not pushed"
     } else {
         "no pull request"
@@ -610,6 +616,7 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
                 .as_ref()
                 .map(|unreachable| unreachable.detail.clone()),
         ),
+        ("base branch", up_to_date.as_ref().map(UpToDate::describe)),
         (not_pushed, push_failed.as_ref().map(PushFailed::told)),
         ("runs", runs),
         ("retries", retries(task, here).map(named)),

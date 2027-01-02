@@ -1,0 +1,394 @@
+//! GitHub merges only what is up to date with the base branch. These tests protect
+//! `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`. Which task is next is tested where
+//! it is decided, in `nook-protocol`.
+
+use nook_protocol::cause::CauseKind;
+use nook_protocol::pull_request::BaseTurn;
+
+use super::*;
+
+const MINE: &str = "echo mine > code";
+
+impl Fixture {
+    /// Task 1 passed and has a pull request that only a person merges.
+    async fn to_merge_by_a_person(script: &str) -> Self {
+        let fixture = Self::with_pull_request(script).await;
+        fixture.pass_on_github(1);
+        fixture.github.require_up_to_date();
+        fixture
+    }
+
+    fn pass_on_github(&self, number: u64) {
+        self.github.set_checks(number, &[("test", Some("SUCCESS"))]);
+        let long_ago = "recorded_at = recorded_at - 180000 WHERE kind = 'pull_request_recorded'";
+        update_events(&self.database(), long_ago);
+    }
+
+    fn others_merge(&self, file: &str) -> String {
+        self.commit_on_github(|main| {
+            main.write(file, "theirs\n");
+        })
+    }
+
+    async fn over(&self, number: u64) -> Task {
+        self.scheduler.wait(&project(), id(number)).await.unwrap()
+    }
+
+    /// As the daemon does by itself once a run has ended.
+    async fn push_by_itself(&self, number: u64) {
+        let to_push = self.scheduler.tasks_to_push_of(&project()).unwrap();
+        assert_eq!(to_push, [id(number)]);
+        let push = move |this: &Scheduler| this.push_unasked(&project(), id(number));
+        self.scheduler.blocking(push).await;
+        let task = self.store().task(id(number)).unwrap();
+        assert_eq!(task.push_failed, None);
+        assert_eq!(self.github.branch(&format!("nook/{number}")), task.commit);
+    }
+
+    fn of(&self, number: u64) -> Task {
+        self.store().task(id(number)).unwrap()
+    }
+
+    fn times(&self, number: u64) -> u32 {
+        self.of(number).brought_in.map_or(0, |it| it.times)
+    }
+
+    /// The next round does nothing either.
+    #[track_caller]
+    fn was_left_alone(&self, before: &Task) {
+        let now = self.task();
+        assert_eq!((now.runs, &now.commit), (before.runs, &before.commit));
+        assert_eq!(now.state, TaskState::Passed);
+    }
+}
+
+#[tokio::test]
+async fn a_task_gets_from_ready_to_merged_without_a_visit_to_github() {
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.github.require_up_to_date();
+    let own = fixture.task().commit.unwrap();
+    let main = fixture.others_merge("new");
+
+    fixture.round().await;
+    let task = fixture.over(1).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let merged = task.commit.unwrap();
+    assert_eq!(fixture.parents(&merged), format!("{own} {main}"));
+    assert_eq!(fixture.github.branch("nook/1").unwrap(), own);
+    fixture.push_by_itself(1).await;
+    assert_eq!(fixture.github.merge_tries(), 0);
+    fixture.pass_on_github(1);
+    fixture.round().await;
+    fixture.assert_merged_once("it is up to date");
+    assert_eq!(fixture.times(1), 1);
+}
+
+#[tokio::test]
+async fn it_is_done_also_if_a_person_merges() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    let main = fixture.others_merge("new");
+
+    fixture.round().await;
+    let task = fixture.over(1).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    fixture.push_by_itself(1).await;
+    fixture.pass_on_github(1);
+    fixture.round().await;
+
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+    let merged = fixture.task().commit.unwrap();
+    assert!(fixture.parents(&merged).ends_with(&main));
+    let before = fixture.task();
+    fixture.round().await;
+    fixture.was_left_alone(&before);
+}
+
+/// Otherwise GitHub would run the checks of all of them for each merge.
+#[tokio::test]
+async fn only_the_next_one_gets_the_base_branch() {
+    let mut fixture = Fixture::with_two().await;
+    for number in [1, 2] {
+        fixture.push(id(number)).await;
+        fixture.pass_on_github(number);
+    }
+    fixture.github.require_up_to_date();
+    fixture.others_merge("new");
+
+    fixture.round().await;
+    assert_eq!(fixture.over(1).await.state, TaskState::Passed);
+    for _ in 0..2 {
+        fixture.round().await;
+        assert_eq!((fixture.times(1), fixture.times(2)), (1, 0));
+    }
+    let turn = fixture.details_of(2).await.up_to_date.unwrap().turn;
+    assert_eq!(turn, Some(BaseTurn::After { task: id(1) }));
+    fixture.push_by_itself(1).await;
+    fixture.pass_on_github(1);
+    fixture.round().await;
+    assert_eq!(fixture.times(2), 0);
+
+    fixture.github.merge(1, Merge::Squash);
+    fixture.round().await;
+    fixture.over(2).await;
+    assert_eq!((fixture.times(1), fixture.times(2)), (1, 1));
+}
+
+#[tokio::test]
+async fn a_base_branch_that_moves_again_is_brought_in_again_and_counted() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    for (times, file) in [(1, "one"), (2, "two"), (3, "three")] {
+        let main = fixture.others_merge(file);
+        fixture.round().await;
+        let task = fixture.over(1).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        assert!(fixture.parents(&task.commit.unwrap()).ends_with(&main));
+        assert_eq!(fixture.times(1), times);
+        fixture.push_by_itself(1).await;
+        fixture.pass_on_github(1);
+    }
+    let said = fixture.details().await.up_to_date.unwrap().describe();
+    assert_eq!(said, "nook brought main in 3 times");
+}
+
+/// GitHub has not seen the conflict when it says that the pull request is behind.
+#[tokio::test]
+async fn a_conflict_needs_the_person_and_is_not_tried_again() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    let before = fixture.task();
+    fixture
+        .round_with_change(1, async |it| {
+            it.others_merge("code");
+        })
+        .await;
+
+    fixture.was_left_alone(&before);
+    let failed = fixture.task().push_failed.unwrap();
+    assert_eq!(failed.detail, "it conflicts in code");
+    let kinds = |task: &Task| -> Vec<_> { task.causes().iter().map(|it| it.kind).collect() };
+    assert_eq!(kinds(&fixture.task()), [CauseKind::BaseFailed]);
+
+    for _ in 0..2 {
+        let asked = fixture.github.rule_questions();
+        fixture.round().await;
+        assert_eq!(fixture.github.rule_questions(), asked);
+        fixture.was_left_alone(&before);
+        // Now GitHub says it too, and one cause is enough for the person.
+        assert_eq!(kinds(&fixture.task()), [CauseKind::PullRequestConflict]);
+    }
+}
+
+#[tokio::test]
+async fn a_gate_that_fails_on_the_merge_needs_the_person_and_nothing_is_pushed() {
+    let mut fixture = Fixture::with_gate("test ! -e new");
+    fixture.run(MINE).await;
+    fixture.push(id(1)).await;
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    let own = fixture.task().commit;
+    fixture.others_merge("new");
+
+    fixture.round().await;
+    let task = fixture.over(1).await;
+    assert_eq!(task.state, TaskState::Failed, "{}", task.reason);
+    assert_eq!(fixture.scheduler.tasks_to_push_of(&project()).unwrap(), []);
+
+    fixture.others_merge("more");
+    fixture.round().await;
+    let now = fixture.task();
+    assert_eq!((now.state, now.runs), (task.state, task.runs));
+    assert_eq!(fixture.github.branch("nook/1"), own);
+}
+
+#[tokio::test]
+async fn nothing_is_brought_in_with_a_merge_queue_or_without_the_rule() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    let before = fixture.task();
+    fixture.github.say_of_the_rule(Some(false));
+    fixture.round().await;
+    assert_eq!(fixture.github.rule_questions(), 1);
+    fixture.was_left_alone(&before);
+    assert_eq!(fixture.task().push_failed, None);
+
+    fixture.github.say_of_the_rule(Some(true));
+    fixture.github.have_merge_queue();
+    fixture.round().await;
+    assert_eq!(fixture.github.rule_questions(), 1);
+    fixture.was_left_alone(&before);
+}
+
+#[tokio::test]
+async fn a_rule_that_nobody_may_read_is_not_a_missing_one() {
+    for refused in [None, Some("gh: Resource not accessible by integration")] {
+        let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+        fixture.github.say_of_the_rule(None);
+        fixture.github.fail_rule_questions(refused);
+        fixture.others_merge("new");
+        fixture.round().await;
+        fixture.over(1).await;
+        assert_eq!(fixture.times(1), 1, "{refused:?}");
+    }
+}
+
+#[tokio::test]
+async fn without_a_connection_it_is_tried_again_and_nobody_is_told() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    let before = fixture.task();
+    let offline = "echo 'ssh: connect to host github.com port 22: Connection refused' >&2; \
+                   exit 255";
+    for cut_off in ["the question", "the branch", "the limit"] {
+        match cut_off {
+            "the question" => {
+                let why = "error connecting to api.github.com";
+                fixture.github.fail_rule_questions(Some(why));
+            }
+            "the branch" => fixture.connect_with(offline),
+            _ => {
+                let why = "gh: API rate limit exceeded for user ID 1.";
+                fixture.github.fail_rule_questions(Some(why));
+            }
+        }
+        fixture.round().await;
+        fixture.was_left_alone(&before);
+        assert_eq!(fixture.task().push_failed, None, "{cut_off}");
+        fixture.github = FakeGitHub::at(fixture.home.path());
+        fixture.github.fail_rule_questions(None);
+    }
+    fixture.round().await;
+    fixture.over(1).await;
+    assert_eq!(fixture.times(1), 1);
+}
+
+/// What came in from the base branch is not new work of the agent.
+#[tokio::test]
+async fn an_approval_stays_for_what_the_person_saw() {
+    let mut fixture = Fixture::with_gate("true");
+    let task = fixture.run("echo mine > code; echo mine > guarded").await;
+    assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+    fixture.approve(1).await;
+    fixture.push(id(1)).await;
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    for (times, file) in [(1, "one"), (2, "two")] {
+        fixture.others_merge(file);
+        fixture.round().await;
+        let task = fixture.over(1).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        assert_eq!(fixture.times(1), times);
+        let says = "every check passed, and a person approved the same changes before";
+        assert_eq!(task.reason, says);
+        // They are still there for who looks.
+        let kinds: Vec<_> = { fixture.details().await.signals.iter() }
+            .map(|signal| signal.kind)
+            .collect();
+        assert_eq!(kinds, [SignalKind::ProtectedFileChanged]);
+        fixture.push_by_itself(1).await;
+        fixture.pass_on_github(1);
+    }
+
+    fixture
+        .change_the_first_to_review("echo more > guarded")
+        .await;
+}
+
+impl Fixture {
+    async fn change_the_first_to_review(&self, line: &str) {
+        self.talk().await;
+        let task = self.say(line).await;
+        assert_eq!(task.state, TaskState::NeedsReview, "{}", task.reason);
+        assert_eq!(task.brought_in, None);
+    }
+}
+
+#[tokio::test]
+async fn it_is_pushed_although_the_first_push_was_left_to_the_person() {
+    let mut fixture = Fixture::new();
+    let settings = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    let settings = format!("{settings}[pull_request]\nauto = false\n");
+    fixture.repo.write_nook_toml(&settings);
+    fixture.repo.commit("push nothing");
+    let remote = fixture.github.repository();
+    let push = ["push", "-q", remote.to_str().unwrap(), "main"];
+    fixture.repo.git(&push);
+    fixture.run(MINE).await;
+    assert_eq!(fixture.scheduler.tasks_to_push_of(&project()).unwrap(), []);
+    fixture.push(id(1)).await;
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    fixture.others_merge("new");
+
+    fixture.round().await;
+    fixture.over(1).await;
+    fixture.push_by_itself(1).await;
+}
+
+#[tokio::test]
+async fn a_person_can_have_it_done_before_it_is_the_turn_of_the_task() {
+    let mut fixture = Fixture::with_two().await;
+    for number in [1, 2] {
+        fixture.push(id(number)).await;
+        fixture.pass_on_github(number);
+    }
+    let refused = fixture.scheduler.update(project(), id(1)).await;
+    let refused = refused.unwrap_err().to_string();
+    assert!(
+        refused.contains("no pull request that only lacks"),
+        "{refused}"
+    );
+
+    fixture.github.require_up_to_date();
+    fixture.others_merge("new");
+    fixture.round().await;
+    fixture.over(1).await;
+    assert_eq!((fixture.times(1), fixture.times(2)), (1, 0));
+    fixture.scheduler.update(project(), id(2)).await.unwrap();
+    let task = fixture.over(2).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.times(2), 1);
+}
+
+#[tokio::test]
+async fn a_person_can_have_it_tried_again_after_a_failure() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    let conflict = async |it: &Fixture| {
+        it.others_merge("code");
+    };
+    fixture.round_with_change(1, conflict).await;
+    assert!(fixture.task().push_failed.is_some());
+    fixture.commit_on_github(|main| {
+        main.write("code", "base\n");
+    });
+    let before = fixture.task();
+    fixture.round().await;
+    fixture.was_left_alone(&before);
+    assert!(fixture.task().push_failed.is_some());
+
+    fixture.scheduler.update(project(), id(1)).await.unwrap();
+    let task = fixture.over(1).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(task.causes(), []);
+    fixture.push_by_itself(1).await;
+}
+
+/// Otherwise the merge would take them away.
+#[tokio::test]
+async fn commits_that_only_this_clone_has_leave_it_to_the_person() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write("local", "x\n").commit("only here");
+    fixture.run(MINE).await;
+    fixture.push(id(1)).await;
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    fixture.others_merge("new");
+    let before = fixture.task();
+
+    fixture.round().await;
+    fixture.was_left_alone(&before);
+    let failed = fixture.task().push_failed.unwrap();
+    let says = "main on GitHub lacks commits that the task started from";
+    assert_eq!(failed.detail, says);
+}

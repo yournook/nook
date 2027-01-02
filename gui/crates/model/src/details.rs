@@ -106,7 +106,10 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
     let is_about_github = kinds.iter().any(|kind| {
         matches!(
             kind,
-            CauseKind::PushFailed | CauseKind::UpdateFailed | CauseKind::CiFailed
+            CauseKind::PushFailed
+                | CauseKind::UpdateFailed
+                | CauseKind::BaseFailed
+                | CauseKind::CiFailed
         )
     });
     let last = details.checked_run();

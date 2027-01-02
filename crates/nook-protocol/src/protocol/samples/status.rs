@@ -32,6 +32,7 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
+use crate::pull_request::{BaseTurn, UpToDate};
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
@@ -184,6 +185,13 @@ fn sample_details() -> TaskDetails {
         pull_request: Some(sample_pull_request()),
         pull_request_status: Some(sample_status()),
         pull_request_unreachable: Some(sample_unreachable()),
+        up_to_date: Some(UpToDate {
+            base: "main".into(),
+            times: 2,
+            turn: Some(BaseTurn::After {
+                task: TaskId::new(3).unwrap(),
+            }),
+        }),
         push_failed: Some(sample_push_failed()),
         issue_write_failed: Some("the issue is locked (HTTP 403)".to_owned()),
         update_conflict: None,

@@ -897,6 +897,14 @@
     "last_answer_ms": 1700000000456,
     "detail": "no answer after 60 seconds"
   },
+  "up_to_date": {
+    "base": "main",
+    "times": 2,
+    "turn": {
+      "kind": "after",
+      "task": 3
+    }
+  },
   "push_failed": {
     "commit": "c0ffee",
     "detail": "the repository has no remote",

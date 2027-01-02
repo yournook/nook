@@ -485,6 +485,7 @@ async fn no_text_of_an_agent_no_path_and_no_secret_gets_into_the_comment() {
                     detail: SECRET.to_owned(),
                     in_update: false,
                     tries_again: false,
+                    base: None,
                 };
                 fixture.store().record_push_failed(id, failed).unwrap();
             }

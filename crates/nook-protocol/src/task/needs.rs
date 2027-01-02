@@ -3,8 +3,9 @@
 use super::{Task, TaskState};
 use crate::Error;
 use crate::error::describe;
+use crate::event::PushFailed;
 use crate::protocol::TaskNotClosed;
-use crate::pull_request::Problem;
+use crate::pull_request::{Mergeability, Problem};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Need<'a> {
@@ -25,6 +26,8 @@ pub enum Need<'a> {
     UpdateConflict,
     /// Nook could not bring in what an earlier task became with its merge.
     UpdateFailed,
+    /// Nook could not bring the base branch in for the pull request.
+    BaseFailed,
     /// Nook could not close it after the merge, because of this, and tries again.
     NotClosed(&'a str),
     PullRequest(Problem<'a>),
@@ -124,6 +127,11 @@ impl Task {
         needs
     }
 
+    fn has_github_conflict(&self) -> bool {
+        { self.pull_request_status.as_ref() }
+            .is_some_and(|status| matches!(status.mergeability, Mergeability::Conflict(_)))
+    }
+
     fn needs_to_start(&self) -> Vec<Need<'_>> {
         of([
             (!self.stuck_behind().is_empty(), Need::StuckBehind),
@@ -132,7 +140,8 @@ impl Task {
         ])
     }
 
-    /// Together, these are [`Task::needs_update`].
+    /// The first three are [`Task::needs_update`]. A conflict that GitHub sees too is one of the pull
+    /// request.
     fn needs_for_update(&self) -> Vec<Need<'_>> {
         let failed = self.push_failed.as_ref();
         of([
@@ -142,8 +151,12 @@ impl Task {
             ),
             (self.conflicts_with_earlier(), Need::UpdateConflict),
             (
-                failed.is_some_and(|failed| failed.in_update),
+                failed.is_some_and(PushFailed::is_about_earlier),
                 Need::UpdateFailed,
+            ),
+            (
+                failed.is_some_and(|failed| failed.base.is_some()) && !self.has_github_conflict(),
+                Need::BaseFailed,
             ),
         ])
     }

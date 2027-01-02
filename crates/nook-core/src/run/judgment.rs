@@ -118,12 +118,14 @@ fn run(detectors: &[Detector], facts: &Facts<'_>) -> Vec<Signal> {
     signals
 }
 
-/// Returns how the task, which no check failed, ends and why.
+/// Returns how the task, which no check failed, ends and why. `is_approved` is whether a person has
+/// accepted the same signals before only the base branch was brought in.
 pub(crate) fn judge(
     store: &mut EventStore,
     id: TaskId,
     risk: Risk,
     signals: Vec<Signal>,
+    is_approved: bool,
 ) -> Result<(Trigger, String), Error> {
     store.record_risk(id, risk)?;
     if signals.is_empty() {
@@ -131,6 +133,10 @@ pub(crate) fn judge(
     }
     let reason = reason_of(&signals);
     store.record_signals(id, SignalsFound { signals })?;
+    if is_approved {
+        let reason = "every check passed, and a person approved the same changes before";
+        return Ok((Trigger::ChecksPassed, reason.to_owned()));
+    }
     Ok((Trigger::SignalsFound, reason))
 }
 

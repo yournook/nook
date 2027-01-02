@@ -21,6 +21,10 @@ impl Scheduler {
         self.blocking(move |this| {
             let (_, loaded) = load_project(&this.0.nook, &project)?;
             this.ensure_git(&loaded.config)?;
+            let task = this.open_store(&project)?.task(id)?;
+            if task.may_bring_base_in() {
+                return this.bring_base_in_as_asked(&project, id);
+            }
             this.bring_up_to_date(&project, id, reason, |_, _, again| Ok(again))
         })
         .await
@@ -94,9 +98,13 @@ impl Scheduler {
 
 pub(crate) fn ensure_updatable(task: &Task, history: &History) -> Result<(), Error> {
     let id = task.id;
+    if task.may_bring_base_in() {
+        return Ok(());
+    }
     if task.earlier.is_empty() {
         return Err(Error::other(format!(
-            "task {id} did not start from the changes of another task"
+            "task {id} did not start from the changes of another task, and it has no pull request \
+             that only lacks the last changes of its base branch"
         )));
     }
     if !matches!(

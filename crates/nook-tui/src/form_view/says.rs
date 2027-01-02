@@ -165,13 +165,17 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         }
         Action::Update => {
             says.title = say!("Bring the new changes into task {task}?", task);
-            let does = [
-                say!(
-                    "What the tasks that it needs have now is merged into its branch, and the gates run again."
+            let merged = match &form.base {
+                Some(base) => say!(
+                    "What {base} has now is merged into its branch, and the gates run again. nook pushes it if they pass.",
+                    base
                 ),
-                say!("The agent does not run."),
-            ];
-            says.lines(&does, text);
+                None => say!(
+                    "What the tasks that it needs have now is merged into its branch, and the gates run again."
+                )
+                .to_owned(),
+            };
+            says.lines(&[&*merged, say!("The agent does not run.")], text);
         }
         Action::Close => {
             says.title = say!(

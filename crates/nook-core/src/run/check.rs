@@ -226,7 +226,8 @@ pub async fn run(
             base_conflict: now.base_conflict(),
             asked_to_solve,
         });
-        judgment::judge(store, id, risk, signals)?
+        let is_approved = now.has_base_as_commit() && history.found.was_approved_with(&signals);
+        judgment::judge(store, id, risk, signals, is_approved)?
     } else {
         let reason = format!("checks failed: {}", failures.join(", "));
         (Trigger::CheckFailed, reason)

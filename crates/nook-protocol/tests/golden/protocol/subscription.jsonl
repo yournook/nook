@@ -301,6 +301,11 @@
         "detail": "the repository has no remote",
         "in_update": false
       },
+      "brought_in": {
+        "base": "main",
+        "commit": "c0ffee",
+        "times": 2
+      },
       "closed_undecided": true,
       "merging": {
         "is_from_person": true,
@@ -698,6 +703,11 @@
         "commit": "c0ffee",
         "detail": "the repository has no remote",
         "in_update": false
+      },
+      "brought_in": {
+        "base": "main",
+        "commit": "c0ffee",
+        "times": 2
       },
       "closed_undecided": true,
       "merging": {

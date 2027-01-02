@@ -25,7 +25,7 @@ use crate::records::config::LoadedConfig;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
-use crate::repository::bases::{Bases, has_changes_of, is_ancestor};
+use crate::repository::bases::Bases;
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
@@ -118,8 +118,8 @@ impl TaskRun<'_> {
         Ok(TakenIn::Merged(merged.0, merged.1))
     }
 
-    /// Returns whether the branch has the update then. An update with the base branch is forgotten
-    /// if the daemon ended before the branch got it.
+    /// Returns whether the branch has the update then. One with the base branch before the
+    /// gates of an agent is forgotten if the daemon ended before the branch got it.
     pub(super) async fn bring_in(
         &self,
         store: &mut EventStore,
@@ -127,7 +127,7 @@ impl TaskRun<'_> {
         git: &Arc<TaskGit>,
         (update, left_out): (&Update, &LeftOut),
     ) -> Result<bool, Error> {
-        if update.base.is_some() {
+        if update.is_before_gates() {
             // If it does not move, the files are those of the commit of the task.
             return is_at(git, update.merged.clone()).await;
         }
@@ -295,32 +295,14 @@ impl Look {
     /// `dir` is for temporary files. `None` if the merge would take something away, or if nobody
     /// knows whether the base branch has something newer than the task.
     fn merge(&self, newest: Newest, dir: &Path) -> Result<Option<Merged>, Error> {
-        let (repo, commit, start) = (&*self.repo, &*self.commit, &*self.recorded.start);
-        let Newest {
-            commit: newest,
-            is_from_now,
-        } = newest;
-        if is_ancestor(repo, &newest, commit)? {
-            return Ok(is_from_now.then_some(Merged::Nothing));
+        let (commit, recorded) = (&*self.commit, &self.recorded);
+        let of = (&*self.repo, self.id, &*self.base);
+        let merged = earlier::update_to(of, newest.commit, commit, recorded)?;
+        if let Some(Merged::To(update)) = &merged {
+            ensure_plain(&self.repo, dir, commit, &update.merged)?;
         }
-        // Otherwise the merge would take away what else the start has, such as changes of an
-        // earlier task or commits that nobody has pushed.
-        let has_start = is_ancestor(repo, start, &newest)?
-            || has_changes_of(|| git(repo, [""; 0]), &newest, start)?;
-        if !has_start {
-            return Ok(None);
-        }
-        let built_on = BuiltOn {
-            start: newest.clone(),
-            of: self.recorded.of.clone(),
-            from_github: Some(newest),
-        };
-        let base = Some(self.base.as_str().into());
-        let merged = earlier::update(repo, self.id, base, built_on, commit, &self.recorded)?;
-        if let Merged::To(update) = &merged {
-            ensure_plain(repo, dir, commit, &update.merged)?;
-        }
-        Ok(Some(merged))
+        // Without an answer, GitHub can have a newer one.
+        Ok(merged.filter(|merged| newest.is_from_now || *merged != Merged::Nothing))
     }
 
     /// The last one that is known if GitHub does not answer.

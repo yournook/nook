@@ -84,7 +84,8 @@ def Event.isVerdict : Event → Bool
 
 /-- What happens only because a person asked for it. `interrupted` is not in it, because the
 daemon also interrupts tasks when it stops. `update` is in it although Nook also updates a task
-before it pushes it, because it does so only with a Passed one and starts no agent for it. -/
+before it pushes it, or if its pull request has to be up to date, because it does so only with a
+Passed one and starts no agent for it. -/
 def Trigger.isByPerson : Trigger → Bool
   | .run | .runAtLimit | .runWaiting | .cancel | .approve | .reject | .clean | .drop | .recheck
   | .retry | .retryAtLimit | .talk | .fix | .fixAtLimit | .update | .resume | .resumeAtLimit => true

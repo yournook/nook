@@ -23,7 +23,7 @@ use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{
-    self, Merging, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+    self, BroughtIn, Merging, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
 };
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
@@ -361,6 +361,9 @@ pub struct Task {
     /// If Nook tried to push on its own and failed.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub push_failed: Option<PushFailed>,
+    /// If Nook merged the base branch for the pull request since the last agent began.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brought_in: Option<Box<BroughtIn>>,
     /// Its pull request was closed without a merge, and no person has decided yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed_undecided: bool,
@@ -577,6 +580,7 @@ pub mod samples {
             pull_request_status: None,
             pull_request_unreachable: None,
             push_failed: None,
+            brought_in: None,
             closed_undecided: false,
             merging: Box::default(),
             interactive: false,

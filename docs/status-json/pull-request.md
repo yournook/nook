@@ -58,11 +58,20 @@ The `outcome` of a check:
 | `last_answer_ms` | number | When GitHub last answered, in milliseconds since 1970 in UTC. |
 | `detail` | string | Why there is no newer answer. |
 
+`up_to_date`, for a pull request that [has to be up to date](../task-model.md#a-pull-request-that-has-to-be-up-to-date) with its base branch:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `base` | string | The base branch, by its name on GitHub. |
+| `times` | number | How often nook brought it in since an agent last worked on the task. |
+| `turn` | object or null | Null if the pull request does not wait for the base branch, or waits for something else too. Otherwise `kind` is `next` if nook brings it in next, or `after` if the pull request of another `task` comes first. |
+
 `push_failed`:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `commit` | string | The commit of the task that its pull request lacks. |
 | `detail` | string | The reason. If the push succeeded and only the pull request is missing, it says so. |
-| `in_update` | boolean | Whether it was the [update after the merge of an earlier task](../task-model.md#the-pull-request-of-a-later-task) that failed, before anything was pushed. |
+| `in_update` | boolean | Whether it was the [update after the merge of an earlier task](../task-model.md#the-pull-request-of-a-later-task) that failed, or that with the base branch, before anything was pushed. |
+| `base` | string | The base branch, if nook could not bring that in for a pull request that [has to be up to date](../task-model.md#a-pull-request-that-has-to-be-up-to-date). `commit` is the commit of the task then, which the pull request has. Missing otherwise. |
 | `tries_again` | boolean | True if the only problem was a missing connection. nook then pushes the task again by itself once GitHub answers. Missing otherwise. |

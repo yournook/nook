@@ -405,6 +405,7 @@ fn a_task_that_could_not_be_pushed_says_why_and_stays_ready() {
         detail: "no remote".to_owned(),
         in_update: false,
         tries_again: false,
+        base: None,
     };
     for (open, says) in [
         (None, "no PR: no remote"),
@@ -433,6 +434,7 @@ fn a_task_that_nook_pushes_again_says_so_and_needs_nobody() {
             detail: "nook/1 was not pushed".to_owned(),
             in_update: false,
             tries_again: true,
+            base: None,
         }),
         ..task(1, TaskState::Passed, "recorded", 1)
     };
@@ -449,6 +451,7 @@ fn a_task_that_could_not_be_updated_after_a_merge_needs_the_user() {
             detail: "git merge failed".to_owned(),
             in_update: true,
             tries_again: false,
+            base: None,
         }),
         ..task(1, TaskState::Passed, "recorded", 1)
     };

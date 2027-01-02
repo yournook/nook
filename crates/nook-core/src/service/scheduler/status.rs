@@ -210,6 +210,11 @@ impl Scheduler {
                 (if_resumed, accepted, task.clone())
             })?;
             let (if_resumed, accepted, task) = known;
+            let up_to_date = task.up_to_date(&store.tasks()?, store.stop()?.is_some());
+            let details = TaskDetails {
+                up_to_date,
+                ..details
+            };
             Ok((details, if_resumed, accepted?, task))
         });
         let (mut details, if_resumed, accepted, mut task) = read.await?;

@@ -30,6 +30,7 @@ use crate::repository::bases::Bases;
 use crate::repository::task_git::sparse::staged::Expected;
 use nook_protocol::by_hand::{ByHand, CommitBy, NewCommit};
 use nook_protocol::fix::Fault;
+use nook_protocol::judgment;
 
 #[derive(Debug, Default)]
 pub(crate) struct History {
@@ -260,9 +261,18 @@ pub(crate) struct Found {
     pub(crate) risk: Option<Risk>,
     pub(crate) signals: Vec<Signal>,
     pub(crate) decision: Option<Decision>,
+    /// What a person knew when they approved the task.
+    accepted: Vec<Signal>,
 }
 
 impl Found {
+    /// A person approved the same work although they knew all of the `signals`.
+    pub(crate) fn was_approved_with(&self, signals: &[Signal]) -> bool {
+        let verdict = self.decision.as_ref().map(|decision| &decision.verdict);
+        matches!(verdict, Some(Verdict::Approved { .. }))
+            && judgment::are_known(signals, &self.accepted)
+    }
+
     fn in_run(run: u32) -> Self {
         Self {
             run,
@@ -427,6 +437,7 @@ impl History {
 
     fn take_commits(&mut self, taken: ByHand) {
         self.found.decision = None;
+        self.found.accepted.clear();
         self.taken = Some(taken.clone());
         self.note_makers(&taken);
         self.by_hand = Some(taken);
@@ -668,6 +679,7 @@ impl History {
         }
         if change.decision.is_some() {
             self.found.decision.clone_from(&change.decision);
+            self.found.accepted.clone_from(&self.found.signals);
             // A task that goes back has an earlier decision again. Whoever made that did not know what
             // came after it.
             if change.back_from.is_none() {

@@ -25,7 +25,10 @@ impl Task {
                 let is_open = self.verdict_state() != TaskState::Passed;
                 self.by_hand.is_some() || is_open && judged(Trigger::Recheck)
             }
-            ActionKind::Update => self.may_need_update() && judged(Trigger::Update),
+            ActionKind::Update => {
+                let has_news = self.may_need_update() || self.may_bring_base_in();
+                has_news && judged(Trigger::Update)
+            }
             ActionKind::OpenPullRequest => self.commit_to_push().is_ok(),
             ActionKind::Merge => self.pull_request_to_merge().is_ok(),
             ActionKind::Change => self.state.is_pending(),

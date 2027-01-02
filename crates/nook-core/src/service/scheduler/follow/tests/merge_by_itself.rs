@@ -73,7 +73,11 @@ impl Fixture {
     /// Calls `change` once GitHub has given the answer `after` of a round, and before Nook has it.
     /// The first answer is about all pull requests, the second one about this one again, and the
     /// third one has the ways of merging.
-    async fn round_with_change(&mut self, after: usize, change: impl AsyncFnOnce(&Self)) {
+    pub(super) async fn round_with_change(
+        &mut self,
+        after: usize,
+        change: impl AsyncFnOnce(&Self),
+    ) {
         const NAMES: [&str; 3] = ["first", "second", "third"];
         let scheduler = self.scheduler.clone();
         let mut memory = self.memory.take().unwrap();

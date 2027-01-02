@@ -3,6 +3,7 @@
 //! to GitHub, but it can push to a remote on this machine.
 
 use std::collections::{BTreeMap, HashMap};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -13,7 +14,7 @@ use crate::Error;
 use crate::records::pull_request::{fetch, fetch_within};
 use crate::repository::bases::is_ancestor;
 use crate::repository::git::{Git, Hooks, git_with_remote, without_logins};
-use crate::repository::github::{REMOTE, parse_url, run};
+use crate::repository::github::{REMOTE, is_lost, parse_url, run};
 use crate::system::environment::Environment;
 use crate::system::error::describe;
 
@@ -47,10 +48,10 @@ fn unless_silent<T>(
     let since = silent().get(repo).copied();
     let left = since.and_then(|since| pause.checked_sub(since.elapsed()));
     if left.is_some() {
-        return Err(Error::other(format!(
-            "{REMOTE} did not answer less than {} seconds ago",
-            pause.as_secs()
-        )));
+        return Err(Error::NoAnswer {
+            what: format!("{REMOTE} was not asked"),
+            detail: format!("no answer less than {} seconds ago", pause.as_secs()),
+        });
     }
     let asked = Instant::now();
     let answer = ask();
@@ -129,10 +130,22 @@ fn tips<'a>(
     let args = ["ls-remote", "--quiet", REMOTE].into_iter().chain(names);
     let git = git_with_remote(Hooks::Off, environment, repo, args);
     let failed = |detail: &str| Error::git("ls-remote", detail);
-    let output = run(git, &[], TIMEOUT).map_err(|error| failed(&error.to_string()))?;
+    let no_answer = |detail: String| Error::NoAnswer {
+        what: "git ls-remote failed".to_owned(),
+        detail,
+    };
+    let output = run(git, &[], TIMEOUT).map_err(|error| match error.kind() {
+        io::ErrorKind::TimedOut => no_answer(error.to_string()),
+        _ => failed(&error.to_string()),
+    })?;
     if !output.status.success() {
         let said = String::from_utf8_lossy(&output.stderr);
-        return Err(failed(&without_logins(said.trim())));
+        let said = without_logins(said.trim());
+        return Err(if is_lost(&said) {
+            no_answer(said)
+        } else {
+            failed(&said)
+        });
     }
     let listed = String::from_utf8_lossy(&output.stdout);
     let listed = listed.lines().filter_map(|line| line.split_once('\t'));

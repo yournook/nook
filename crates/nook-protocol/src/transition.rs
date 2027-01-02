@@ -83,7 +83,8 @@ pub enum Trigger {
     /// started; the table does not.
     NothingFixed,
     /// The user asked for the newer changes of the tasks that it needs, or the pull request of a
-    /// Passed task would show changes that were merged already.
+    /// Passed task would show changes that were merged already, or has to be up to date with its
+    /// base branch.
     Update,
     /// A rule lets Nook do this by itself for a task that is Failed or in Error.
     AutoRetry,

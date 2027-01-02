@@ -88,7 +88,7 @@ fn judged(signals: Vec<Signal>) -> ((Trigger, String), Vec<Event>) {
         "run".to_owned(),
     );
     let id = store.create_task(|_| created.unwrap()).unwrap().id;
-    let end = judge(&mut store, id, low(), signals).unwrap();
+    let end = judge(&mut store, id, low(), signals, false).unwrap();
     let events = store.events(id).unwrap().into_iter().skip(1);
     (end, events.map(|recorded| recorded.event).collect())
 }

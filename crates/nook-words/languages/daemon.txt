@@ -1,4 +1,5 @@
 every check passed
+every check passed, and a person approved the same changes before
 checks failed: {why}
 the gate {why}
 {name} exited with code {code}
@@ -58,6 +59,7 @@ runs the gates again, without the agent
 runs the gates that ran out of time again, with more of it
 runs the gates on the commits that a person made
 brings the changes in and runs the gates again
+brings the base branch in and runs the gates again
 tries the push again
 opens a new pull request
 puts the same commit into the merge queue again
@@ -157,7 +159,10 @@ there is nothing left to fix about task {id}, so no agent was started
 nook could not get the last commit of {base} from GitHub
 try again in a moment
 task {id} already has the last changes of the tasks that it needs
-task {id} did not start from the changes of another task
+task {id} did not start from the changes of another task, and it has no pull request that only lacks the last changes of its base branch
+the pull request of task {id} has the last changes of its base branch
+it conflicts in {files}
+{base} on GitHub lacks commits that the task started from
 task {id} has another commit by now, so it was not updated
 try again
 task {id} would go elsewhere than you confirmed, so nothing was pushed
@@ -197,6 +202,8 @@ the user asked for a recheck
 the user resumed the task
 the user gave more time: {gates}
 the user asked for the new changes of the tasks that it needs
+the user asked for the last changes of the base branch
+its pull request has to be up to date with {base}
 a slot is free, so it starts in a moment
 this lead does not run
 `nook {command}` gives up its conversation, so that a new one can begin
@@ -223,6 +230,7 @@ task {id} has no open pull request
 task {id} is {state}; only a waiting or queued task can be changed
 what task {id} is asked was changed meanwhile, so nothing was changed now; look at it again
 task {id} has another commit by now, so it was not updated; try again
+task {id} has changed by now, so it was not updated; try again
 task {id} is {state}; only a task that needs review can be approved or rejected
 the worktree of task {id} was never ready, so there is nothing to talk about yet; retry the task instead
 task {id} is {state}; its session has ended

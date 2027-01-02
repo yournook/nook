@@ -6,6 +6,7 @@ use std::{iter, mem};
 use nook_words::{Language, and, say, with_language};
 use serde::{Deserialize, Serialize};
 
+use crate::event::PushFailed;
 use crate::pull_request::{PullRequestState, lacks_commit};
 use crate::task::{Task, TaskId, TaskState};
 
@@ -99,7 +100,7 @@ impl Task {
     /// does not try that again.
     #[must_use]
     pub fn needs_update(&self) -> bool {
-        self.is_behind() || { self.push_failed.as_ref() }.is_some_and(|failed| failed.in_update)
+        self.is_behind() || { self.push_failed.as_ref() }.is_some_and(PushFailed::is_about_earlier)
     }
 
     /// After a squash only git can tell, so the merge of an earlier task is enough as long as there

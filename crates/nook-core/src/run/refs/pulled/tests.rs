@@ -17,7 +17,7 @@ fn a_remote_that_kept_one_run_waiting_is_not_asked_again_until_the_pause_is_over
     let error = unless_silent(silent, (Duration::ZERO, LONG), fails).unwrap_err();
     assert_eq!(error.to_string(), "asked");
 
-    let says = "origin did not answer less than 1000 seconds ago";
+    let says = "origin was not asked: no answer less than 1000 seconds ago";
     assert_eq!(next(silent, LONG), Err(says.to_owned()));
     assert_eq!(next(other, LONG), Ok("an answer"));
     assert_eq!(next(silent, Duration::ZERO), Ok("an answer"));

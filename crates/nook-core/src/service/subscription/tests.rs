@@ -255,6 +255,7 @@ fn fail_to_push(store: &mut EventStore, id: TaskId) {
         detail: "no remote".to_owned(),
         in_update: false,
         tries_again: false,
+        base: None,
     };
     store.record_push_failed(id, failed).unwrap();
 }

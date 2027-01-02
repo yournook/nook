@@ -12,6 +12,7 @@
 
 mod answers;
 mod blockers;
+mod bring_in_base;
 mod issues;
 mod label;
 mod merge;
@@ -220,7 +221,8 @@ impl Scheduler {
                 log_tries: &mut memory.log_tries,
             };
             round.ask(&mut memory.pace, labels)?;
-            self.merge_what_passed(&project)
+            self.merge_what_passed(&project)?;
+            self.bring_base_branches_in(&project, loaded.as_ref())
         });
         if let Err(error) = asked {
             tracing::error!(

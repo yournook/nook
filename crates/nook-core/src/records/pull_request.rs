@@ -41,6 +41,7 @@ pub(crate) use answer::{
     Asked, BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses,
 };
 pub(crate) use end::{Message, NotMerged, merge_target};
+pub(crate) use up_to_date::UpToDateRule;
 
 mod answer;
 pub mod end;
@@ -48,6 +49,7 @@ pub mod event;
 #[cfg(test)]
 mod malformed;
 pub(crate) mod merged;
+mod up_to_date;
 
 /// A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);

@@ -110,6 +110,18 @@ pub struct Update {
     /// As in [`UpdateConflict::base`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<BaseBranch>,
+    /// The run began for this alone, because the pull request has to be up to date with `base`.
+    /// Otherwise, an update with a `base` is from a run of the agent, before its gates.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub for_pull_request: bool,
+}
+
+impl Update {
+    /// Nook took the base branch in during a run of the agent, for which nobody waits.
+    #[must_use]
+    pub fn is_before_gates(&self) -> bool {
+        self.base.is_some() && !self.for_pull_request
+    }
 }
 
 #[cfg(any(test, feature = "samples"))]
@@ -127,10 +139,15 @@ pub mod samples {
             built_on: sample_built_on(),
             merged: "m3r6e".to_owned(),
             base: None,
+            for_pull_request: false,
         };
         let of_base = Update {
             base: Some("main".into()),
             ..update.clone()
+        };
+        let for_pull_request = Update {
+            for_pull_request: true,
+            ..of_base.clone()
         };
         vec![
             sample_recorded(35, Event::ChangesTaken(sample_built_on())),
@@ -141,6 +158,7 @@ pub mod samples {
                 77,
                 Event::UpdateConflicted(Box::new(sample_base_conflict())),
             ),
+            sample_recorded(78, Event::UpdatePrepared(Box::new(for_pull_request))),
         ]
     }
 

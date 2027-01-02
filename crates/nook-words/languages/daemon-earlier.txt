@@ -1,2 +1,3 @@
 the lead of this project does not run
 there is no [[agent]] in nook.toml or ~/.nook/nook.toml
+task {id} did not start from the changes of another task

@@ -275,6 +275,25 @@ fn ci(outcomes: &[PullRequestCheckOutcome]) -> Shown {
     })
 }
 
+/// Nook could not make the merge that the pull request waits for.
+fn behind_its_base() -> Shown {
+    ci(&[PullRequestCheckOutcome::Passed]).with(|task| {
+        let status = task.pull_request_status.as_mut().unwrap();
+        status.is_draft = false;
+        status.is_before_base_moved = false;
+        status.rules = Rules::Behind;
+        status.merge_queue = MergeQueue::NoQueue;
+        let pushed = task.pull_request.as_mut().unwrap();
+        pushed.commit.clone_from(&status.commit);
+        task.commit = Some(status.commit.clone());
+        task.push_failed = Some(PushFailed {
+            in_update: true,
+            base: Some(status.base.clone()),
+            ..sample_push_failed()
+        });
+    })
+}
+
 /// Each way in which a task comes to a person, with the causes and the actions in their order.
 #[expect(clippy::too_many_lines, reason = "it is a table")]
 fn ways() -> Vec<(Shown, &'static str, &'static str)> {
@@ -732,6 +751,7 @@ fn ways() -> Vec<(Shown, &'static str, &'static str)> {
             "taken_out_of_queue",
             "merge, resume, drop",
         ),
+        (behind_its_base(), "base_failed", "update, resume, drop"),
     ]
 }
 
@@ -1088,6 +1108,8 @@ fn what_a_command_does_fits_the_cause() {
             });
         })
     };
+    let brings_in = "brings the base branch in and runs the gates again";
+    assert_eq!(does(&behind_its_base(), ActionKind::Update), brings_in);
     let again = does(&not_pushed(Shown::passed()), ActionKind::OpenPullRequest);
     assert_eq!(again, "tries the push again");
     let by_hand = not_pushed(Shown::passed_with_commits_of_a_person());

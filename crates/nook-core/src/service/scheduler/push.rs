@@ -3,7 +3,8 @@
 //! remembered over a restart, and a push that was cut short is done again.
 //!
 //! A task is pushed only if its last run was started with that setting on and it still is. Turning
-//! it on therefore pushes no task that passed before.
+//! it on therefore pushes no task that passed before. Only a merge with the base branch for a pull
+//! request that is open already is pushed whatever that says.
 //!
 //! If only the connection failed, a push is done again once GitHub answers, see `follow.rs`, after
 //! more time each time. Any other failure needs the user, so nothing is tried again.
@@ -23,7 +24,7 @@ use super::{FOLLOW_INTERVAL, Pushing, STORE_RETRY, Scheduler};
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::pull_request::{is_left_to_nook, lacks_commit};
-use crate::records::task::TaskId;
+use crate::records::task::{Task, TaskId};
 use crate::repository::project::{ProjectName, Registry};
 use crate::system::error::describe;
 
@@ -112,12 +113,13 @@ impl Scheduler {
         if let Ok((_, loaded)) = load_project(&self.0.nook, project)
             && !loaded.config.auto_pull_request
         {
-            return Ok(Vec::new());
+            tasks.retain(Task::has_base_to_push);
         }
         let mut found = Vec::new();
         for task in &tasks {
             let history = store.history(task.id)?;
-            if is_left_to_nook(task, &history) && history.ran_with_auto() {
+            let is_for_nook = task.has_base_to_push() || history.ran_with_auto();
+            if is_for_nook && is_left_to_nook(task, &history) {
                 found.push(task.id);
             }
         }
@@ -234,6 +236,7 @@ impl Scheduler {
             detail,
             in_update,
             tries_again: error.is_no_answer() && !in_update,
+            base: None,
         };
         self.open_store(project)?.record_push_failed(id, failed)
     }

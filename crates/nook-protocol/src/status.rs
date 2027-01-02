@@ -23,7 +23,9 @@ use crate::limit::{self, GateLimit};
 use crate::next_start::StartReport;
 use crate::note::LastMessage;
 use crate::pattern::PathPattern;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness, UpToDate,
+};
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
@@ -161,6 +163,10 @@ pub struct TaskDetails {
     pub pull_request_status: Option<PullRequestStatus>,
     /// If GitHub does not answer anymore.
     pub pull_request_unreachable: Option<PullRequestUnreachable>,
+    /// How often Nook brought the base branch in because the pull request has to be up to date with
+    /// it, and whether it does so next. Only the scheduler looks.
+    #[serde(default)]
+    pub up_to_date: Option<UpToDate>,
     /// If Nook tried to push on its own and failed.
     pub push_failed: Option<PushFailed>,
     /// Why the issue does not have the current state of the task. Nook tries again.

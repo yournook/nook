@@ -88,6 +88,8 @@ pub enum CauseKind {
     UpdateConflict,
     /// Nook could not bring them in.
     UpdateFailed,
+    /// Nook could not bring the base branch in, with which the pull request has to be up to date.
+    BaseFailed,
     /// Its pull request was closed without a merge.
     PullRequestClosed,
     /// Its pull request was merged, and Nook leaves it to a person to close the task.
@@ -139,6 +141,9 @@ impl CauseKind {
             }
             Self::UpdateFailed => {
                 say!("the last changes of an earlier task could not be brought in")
+            }
+            Self::BaseFailed => {
+                say!("nook could not bring the base branch into the pull request")
             }
             Self::PullRequestClosed => say!("the pull request was closed without a merge"),
             Self::PullRequestMerged => say!("the pull request was merged, but the task is open"),
@@ -241,6 +246,7 @@ impl Cause {
                 Self::new(CauseKind::UpdateConflict, detail)
             }
             Need::UpdateFailed => Self::new(CauseKind::UpdateFailed, task.why_not_pushed()),
+            Need::BaseFailed => Self::new(CauseKind::BaseFailed, task.why_not_pushed()),
             Need::NotClosed(why) => Self::new(CauseKind::NotClosed, Some((*why).to_owned())),
             Need::PullRequest(problem) => Self::of_problem(problem),
         }

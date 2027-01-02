@@ -184,6 +184,10 @@ pub enum TaskCommand {
     /// Nothing is rewritten, and the agent does not run. Then every check runs, and
     /// the state is decided as for a new task.
     ///
+    /// If the pull request of the task only lacks the last changes of its base branch,
+    /// which the repository requires, this merges those. nook does that by itself too,
+    /// for one pull request at a time, and pushes the merge if the checks pass.
+    ///
     /// Only a task that needs review, passed, or failed is updated, and not one that
     /// you rejected. It is refused, and nothing changes, if there is nothing to bring
     /// in, if the worktree has changes, or if no slot is free. If the changes conflict,

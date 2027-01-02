@@ -44,6 +44,7 @@ fn pushes_without_a_connection_get_rarer() {
             detail: "Connection refused".to_owned(),
             in_update: false,
             tries_again: true,
+            base: None,
         })
     };
     let minute = Duration::from_mins(1);

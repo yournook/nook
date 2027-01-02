@@ -248,7 +248,9 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         }
         // What it was to do is named by the cause before it.
         CauseKind::StartFailed => vec![],
-        CauseKind::EarlierChanged | CauseKind::UpdateFailed => vec![Update, Resume, Drop],
+        CauseKind::EarlierChanged | CauseKind::UpdateFailed | CauseKind::BaseFailed => {
+            vec![Update, Resume, Drop]
+        }
         CauseKind::PullRequestClosed => vec![Fix, OpenPullRequest, Drop],
         CauseKind::PullRequestMerged => vec![OpenPullRequest, Clean, Drop],
         // Another pull request could show again what was merged already.
@@ -333,6 +335,9 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Retry, _) => return retry_does(cause, details),
         (ActionKind::Recheck, _) => "runs the gates again, without the agent",
         (ActionKind::MoreTime, _) => "runs the gates that ran out of time again, with more of it",
+        (ActionKind::Update, CauseKind::BaseFailed) => {
+            "brings the base branch in and runs the gates again"
+        }
         (ActionKind::Update, _) => "brings the changes in and runs the gates again",
         (ActionKind::OpenPullRequest, CauseKind::PushFailed) => "tries the push again",
         (ActionKind::OpenPullRequest, _) => "opens a new pull request",

@@ -33,6 +33,9 @@ pub(super) fn text(details: &TaskDetails, open: &PullRequest, commits: usize) ->
         if let Some(others) = details.about_other_commits() {
             lines.push(sentence(others));
         }
+        if let Some(up_to_date) = &details.up_to_date {
+            lines.push(sentence(&one_line(&up_to_date.describe())));
+        }
         lines.extend(checks(status));
         for comment in &status.comments {
             lines.push(String::new());

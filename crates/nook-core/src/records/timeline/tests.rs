@@ -696,6 +696,7 @@ fn an_update_has_its_recorded_reason_and_the_next_recheck_does_not() {
         built_on: sample_built_on(),
         merged: "m3r6e".to_owned(),
         base: None,
+        for_pull_request: false,
     })));
     told.fire(Trigger::Update, "task 1 was merged");
     told.check(&[failed("test")], Trigger::CheckFailed);
@@ -715,6 +716,7 @@ fn a_run_that_takes_the_base_branch_in_is_no_update() {
             built_on: sample_built_on(),
             merged: "m3r6e".to_owned(),
             base: Some("main".into()),
+            for_pull_request: false,
         })));
     };
     takes_in(&mut told);

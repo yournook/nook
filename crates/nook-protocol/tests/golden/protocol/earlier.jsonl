@@ -110,3 +110,26 @@
     "base": "main"
   }
 }
+{
+  "type": "event",
+  "seq": 78,
+  "task": 7,
+  "recorded_at_ms": 1700000000078,
+  "kind": "update_prepared",
+  "data": {
+    "commit": "c0ffee",
+    "built_on": {
+      "start": "ba5e2",
+      "of": [
+        {
+          "task": 1,
+          "commit": "c2"
+        }
+      ],
+      "from_github": null
+    },
+    "merged": "m3r6e",
+    "base": "main",
+    "for_pull_request": true
+  }
+}

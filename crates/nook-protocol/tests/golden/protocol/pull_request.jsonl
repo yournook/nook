@@ -426,6 +426,19 @@
 }
 {
   "type": "event",
+  "seq": 79,
+  "task": 7,
+  "recorded_at_ms": 1700000000079,
+  "kind": "push_failed",
+  "data": {
+    "commit": "c0ffee",
+    "detail": "the repository has no remote",
+    "in_update": true,
+    "base": "main"
+  }
+}
+{
+  "type": "event",
   "seq": 27,
   "task": 7,
   "recorded_at_ms": 1700000000027,

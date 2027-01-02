@@ -61,6 +61,10 @@ merges() {
     esac
     return "$code"
 }
+# Whether the branch at $1 lacks commits of the base branch at $2, and a rule asks for them.
+is_behind() {
+    [ -e "$dir/needs-up-to-date" ] && ! in_app merge-base --is-ancestor "$2" "$1"
+}
 status() {
     part head ''
     commit_of "$part"
@@ -70,6 +74,7 @@ status() {
         mergeable=UNKNOWN merge_state=UNKNOWN
     elif merges "$head" "$base"; then
         mergeable=MERGEABLE merge_state=CLEAN
+        ! is_behind "$head" "$base" || merge_state=BEHIND
     else
         mergeable=CONFLICTING merge_state=DIRTY
     fi
@@ -301,6 +306,16 @@ graphql)
     *'...fields '*) killed_at question ;;
     esac
     case "$request" in
+    *requiresStrictStatusChecks*)
+        echo rule >> "$dir/rule-questions"
+        if [ -e "$dir/fails-rules" ]; then
+            cat "$dir/fails-rules" >&2
+            exit 1
+        fi
+        printf '{"data":{"repository":%s}}' "$(cat "$dir/rules")"
+        hold_answer
+        exit
+        ;;
     *mergeCommitAllowed*)
         killed_at methods
         printf '{"data":{"repository":%s}}' "$(cat "$dir/merge-methods")"
@@ -633,6 +648,11 @@ graphql)
         exit 1
         ;;
     esac
+    commit_of main
+    if is_behind "$head" "$commit"; then
+        echo 'gh: Head branch is out of date (HTTP 405)' >&2
+        exit 1
+    fi
     tree=$(in_app merge-tree --write-tree main "$head")
     set -- -p main -m 'Merged by nook'
     case "$request" in *'"merge_method":"merge"'*) set -- "$@" -p "$head" ;; esac

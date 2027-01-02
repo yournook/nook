@@ -1,10 +1,12 @@
 //! The [`Update`] is recorded before the move. Git runs in the process group of a [step](git_step),
 //! so if the daemon is killed, the next one stops it before it looks at the worktree.
 //!
-//! Nobody asked for a merge with the base branch, so it must not end in the middle. It is made only
+//! Nobody waits for the merge with the base branch that comes before the gates of an agent, so it
+//! must not end in the middle. It is made only
 //! if Git has just [plain files](super::plain) to write then. A stop of the task and the end of the
-//! daemon wait for that. An update with the changes of earlier tasks can run a filter that
-//! downloads files, such as Git LFS. Somebody asked for it, and can stop it.
+//! daemon wait for that. An update with the changes of earlier tasks, or one that brings a pull
+//! request up to date, can run a filter that downloads files, such as Git LFS. The run is there for
+//! it alone, and can be stopped.
 //!
 //! What is left if Git ended in the middle is for a person to decide, see [`TaskGit::finish_move`].
 
@@ -53,8 +55,9 @@ impl TaskRun<'_> {
         git_step::run_in(self.supervisor, store, step, limit, over, dir, work).await
     }
 
-    /// Nobody asked for a merge with the base branch. So for one, the branch stays where it is if
-    /// anything differs from the commit of the task, or if an ignored file is in the way.
+    /// For a merge with the base branch, the branch stays where it is if an ignored file is in the
+    /// way. If nobody waits for that merge, it also does if anything differs from the commit of the
+    /// task.
     pub(super) async fn move_branch(
         &self,
         store: &mut EventStore,
@@ -73,7 +76,7 @@ impl TaskRun<'_> {
                 }
             }
         };
-        let moved = if update.base.is_some() {
+        let moved = if update.is_before_gates() {
             // This reads every file, which can run filters. So it can be cut off.
             let is_same = {
                 let (git, branch) = (git.clone(), task.branch.clone());

@@ -2,7 +2,7 @@
 //! [`Signal`](event::Signal), and how much harm it does if it is wrong is its
 //! [`Risk`](risk::event::Risk).
 
-use event::Signal;
+use event::{Signal, SignalKind};
 
 pub use no_gate::NOTHING_CHECKED;
 
@@ -23,6 +23,15 @@ pub fn reason_of(signals: &[Signal]) -> String {
     }
     let [and, more] = MORE;
     format!("{first}{and}{}{more}{}", others.len(), others.join(", "))
+}
+
+/// Whether a person who accepted the signals in `known` has nothing new to decide about these, which
+/// were found after the base branch was brought in. What a gate says is always about the new commit.
+#[must_use]
+pub fn are_known(signals: &[Signal], known: &[Signal]) -> bool {
+    let is_about_the_commit =
+        |kind| matches!(kind, SignalKind::GateNotPassed | SignalKind::ResultChanged);
+    { signals.iter() }.all(|signal| !is_about_the_commit(signal.kind) && known.contains(signal))
 }
 
 #[must_use]

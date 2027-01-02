@@ -3,7 +3,7 @@ use nook_protocol::event::PullRequest;
 use nook_protocol::issue::Issue;
 use nook_protocol::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Readiness, ReviewVerdict, reviews_said,
+    PullRequestStatus, Readiness, ReviewVerdict, UpToDate, reviews_said,
 };
 use nook_words::say;
 
@@ -37,6 +37,7 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
         problems,
         readiness: details.pull_request_readiness(),
         other_commits: details.about_other_commits(),
+        up_to_date: details.up_to_date.as_ref(),
         issue: details.issue.as_ref(),
         branch: &details.task.branch,
         commits: results.commits.as_ref().map_or(0, Vec::len),
@@ -64,6 +65,7 @@ pub(crate) struct KnownPullRequest<'a> {
     pub(crate) readiness: Readiness<'a>,
     /// What the user has to know about commits that Nook did not push.
     pub(crate) other_commits: Option<&'static str>,
+    pub(crate) up_to_date: Option<&'a UpToDate>,
     pub(crate) issue: Option<&'a Issue>,
     pub(crate) branch: &'a str,
     /// How many commits the task has, or 0 if that is not known.
@@ -84,7 +86,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         lines.push(state_line(known, status));
         lines.extend(closes);
         lines.push(blank());
-        lines.extend(review_lines(status, known.other_commits));
+        lines.extend(review_lines(status, known));
         for comment in &status.comments {
             lines.push(blank());
             lines.extend(comment_lines(comment));
@@ -137,11 +139,12 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
 
 fn review_lines(
     status: &PullRequestStatus,
-    other_commits: Option<&str>,
+    known: &KnownPullRequest<'_>,
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
     let names = [
         say!("Other commits"),
+        say!("Base branch"),
         say!("Checks on GitHub"),
         say!("Review"),
     ];
@@ -150,7 +153,7 @@ fn review_lines(
         let space = " ".repeat(widest + 2 - width(name));
         format!("{name}{space}{text}")
     };
-    let [other_name, checks_name, review_name] = names;
+    let [other_name, base_name, checks_name, review_name] = names;
     let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
         say!("None").to_owned()
@@ -159,8 +162,12 @@ fn review_lines(
     };
     let failed = |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
     let has_failed = status.checks.iter().any(|check| failed(&check));
-    let other = other_commits.map(|said| (Plain, row(other_name, &sentence(said))));
-    let mut lines: Vec<_> = other.into_iter().collect();
+    let other = { known.other_commits }.map(|said| (Plain, row(other_name, &sentence(said))));
+    let base = known.up_to_date.map(|it| {
+        let said = one_line(&it.describe());
+        (Plain, row(base_name, &sentence(&said)))
+    });
+    let mut lines: Vec<_> = other.into_iter().chain(base).collect();
     lines.push((
         if has_failed { Failure } else { Plain },
         row(checks_name, &checks),

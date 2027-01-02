@@ -258,6 +258,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         pull_request: None,
         pull_request_status: None,
         pull_request_unreachable: None,
+        up_to_date: None,
         push_failed: None,
         issue_write_failed: None,
         update_conflict: None,

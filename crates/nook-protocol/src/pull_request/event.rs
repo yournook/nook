@@ -31,6 +31,10 @@ pub struct PushFailed {
     /// There was only no connection. Nook does it again once GitHub answers.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub tries_again: bool,
+    /// If it is `in_update`, the base branch that Nook could not bring in for the pull request.
+    /// `None` if that were the changes of an earlier task.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<BaseBranch>,
 }
 
 impl PushFailed {
@@ -42,6 +46,12 @@ impl PushFailed {
         } else {
             detail.clone()
         }
+    }
+
+    /// Nook could not bring in what an earlier task became.
+    #[must_use]
+    pub fn is_about_earlier(&self) -> bool {
+        self.in_update && self.base.is_none()
     }
 }
 
@@ -217,6 +227,7 @@ pub mod samples {
             detail: "the repository has no remote".to_owned(),
             in_update: false,
             tries_again: false,
+            base: None,
         }
     }
 
@@ -245,6 +256,14 @@ pub mod samples {
             sample_recorded(24, Event::PullRequestObserved(Box::new(sample_status()))),
             sample_recorded(25, Event::PullRequestUnreachable(sample_unreachable())),
             sample_recorded(26, Event::PushFailed(sample_push_failed())),
+            sample_recorded(
+                79,
+                Event::PushFailed(PushFailed {
+                    in_update: true,
+                    base: Some("main".into()),
+                    ..sample_push_failed()
+                }),
+            ),
             sample_recorded(
                 27,
                 Event::MergeHeld(MergeHeld {

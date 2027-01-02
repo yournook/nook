@@ -60,7 +60,7 @@ nook asks GitHub about once a minute, and right after a push. The details show t
 - **Right after a push,** GitHub may not have registered the checks of the commit yet. If a commit has no checks, nook accepts that only two minutes after it pushed the commit. Until then, the card says `▸ Waits for GitHub`.
 - **If GitHub still reports on an earlier commit** than the one that nook pushed last, that doesn't count, and the card waits.
 - **If somebody else pushed to the branch,** for example a merge of `main`, the card says `has other commits`. Your gates didn't check them, so nook doesn't merge the pull request. Merge it on GitHub, which `O` opens. The checks, the reviews, and a conflict that you see are those of the last commit on GitHub. If one of them is wrong, the task needs you as always. If such a commit has no checks, nook accepts that two minutes after GitHub first told nook about the commit.
-- **`behind main`** appears only if the repository requires a branch to be up to date before a merge.
+- **`behind main`** appears only if the repository requires a branch to be up to date before a merge. nook [brings `main` in by itself](../task-model.md#a-pull-request-that-has-to-be-up-to-date) then, for one pull request at a time. The details say how often it did that, and which task comes first.
 
 The task stays Passed whatever GitHub says. If something is wrong, it moves to Needs you, and the card says what:
 
@@ -70,6 +70,7 @@ The task stays Passed whatever GitHub says. If something is wrong, it moves to N
 | `PR #40 changes requested` | `f`: the agent does what the unresolved comments ask for |
 | `PR #40 CI failed: test` | `f`: the agent gets the log of the failed check and fixes it. A check that was canceled or cut off counts as failed too. If its machine was the reason, run it again on GitHub |
 | `PR #40 was taken out of the merge queue: failed checks` | `m` puts the same commit into [the queue](#a-merge-queue) again. If the change itself has to be different, press `i` and then `t` to talk with the agent about it |
+| `nook could not bring the base branch into the pull request` | Correct what the details name, and press `U` to have nook try again |
 | `PR #40 was closed without a merge` | `f`: the agent does the task again in another way. `p` opens another pull request, and `D` drops the task. See [below](#a-pull-request-that-was-closed) |
 | `PR #40 was merged, but the task is open` | Usually, the task has commits that the pull request lacked. `p` opens another one for them, and `D` drops the task. If nook [couldn't close it](#a-merged-task-that-stays-open), the details say why, and that nook tries again |
 

@@ -109,6 +109,7 @@ fn the_details_say_what_comes_next_for_a_later_task() {
             detail: "git merge failed".to_owned(),
             in_update: true,
             tries_again: false,
+            base: None,
         }),
         ..later(2, "c0de0001", Some(TaskState::Merged))
     };

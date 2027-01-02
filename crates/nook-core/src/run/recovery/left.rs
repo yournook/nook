@@ -309,19 +309,27 @@ impl Left<'_> {
             Some(Update {
                 base: Some(base),
                 merged,
+                for_pull_request,
                 ..
-            }) => ensure_at(merged).is_ok().then(|| base.clone()),
+            }) => {
+                let is_there = ensure_at(merged).is_ok();
+                if !is_there {
+                    ensure_at(recheck::to_check(task.id, &history)?)?;
+                }
+                // The run moves the branch there if it was made for that.
+                (is_there || *for_pull_request).then(|| base.clone())
+            }
             // The commit of these changes is not recorded.
             Some(_) => {
                 return Err(Error::other(
                     "the new changes of the earlier tasks were not brought in yet",
                 ));
             }
-            None => None,
+            None => {
+                ensure_at(recheck::to_check(task.id, &history)?)?;
+                None
+            }
         };
-        if base.is_none() {
-            ensure_at(recheck::to_check(task.id, &history)?)?;
-        }
         if !has_worktree(repo, task)? {
             return Err(worktree_gone(task.id, &task.worktree));
         }

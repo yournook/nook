@@ -640,6 +640,38 @@ impl FakeGitHub {
         self.merge_commit(number, &head.expect("the branch should exist"), how);
     }
 
+    /// From now on, a pull request that lacks commits of its base branch is not merged.
+    pub fn require_up_to_date(&self) {
+        self.set("needs-up-to-date", Some(""));
+        self.say_of_the_rule(Some(true));
+    }
+
+    /// What GitHub says if it is asked whether there is such a rule, whatever it does. With `None`,
+    /// the login has no right to see that.
+    pub fn say_of_the_rule(&self, strict: Option<bool>) {
+        let protection = strict.map(
+            |strict| json!({ "requiresStatusChecks": true, "requiresStrictStatusChecks": strict }),
+        );
+        let answer = json!({
+            "viewerPermission": "WRITE",
+            "ref": {
+                "branchProtectionRule": protection,
+                "rules": { "pageInfo": { "hasNextPage": false }, "nodes": [] },
+            },
+        });
+        self.set("rules", Some(&answer.to_string()));
+    }
+
+    /// Only that question fails then, with `why`.
+    pub fn fail_rule_questions(&self, why: Option<&str>) {
+        self.set("fails-rules", why);
+    }
+
+    #[must_use]
+    pub fn rule_questions(&self) -> usize {
+        self.lines("rule-questions").len()
+    }
+
     /// Nothing is merged into `main` past the queue then.
     pub fn have_merge_queue(&self) {
         self.set("merge-queue", Some(""));

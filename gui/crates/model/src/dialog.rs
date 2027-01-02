@@ -567,10 +567,18 @@ fn simple(task: &Task, details: &TaskDetails, by: Do) -> Question {
             say!("Bring the new changes into task {id}?", id),
             say!("Update"),
         )
-        .says(&[say!(
-            "What the tasks that it needs have now is merged into its branch, and the gates run \
-             again. The agent does not run."
-        )]),
+        .says(&[&*match task.base_for_update() {
+            Some(base) => say!(
+                "What {base} has now is merged into its branch, and the gates run again. nook \
+                 pushes it if they pass. The agent does not run.",
+                base
+            ),
+            None => say!(
+                "What the tasks that it needs have now is merged into its branch, and the gates \
+                 run again. The agent does not run."
+            )
+            .to_owned(),
+        }]),
         Do::Clean => new(say!("Clean up task {id}?", id), say!("Clean up")).says(&[say!(
             "The worktree is removed, and the branch too if it is merged. The logs are kept."
         )]),

@@ -69,6 +69,7 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails, runs: &Runs) -> Vec<Pl
         | CauseKind::ChangesRequested
         | CauseKind::TakenOutOfQueue
         | CauseKind::UpdateFailed
+        | CauseKind::BaseFailed
         | CauseKind::PushFailed => page().collect(),
         CauseKind::NotClosed => [worktree()].into_iter().chain(page()).collect(),
         CauseKind::CiFailed => {

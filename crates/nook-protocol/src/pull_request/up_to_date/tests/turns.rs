@@ -23,9 +23,9 @@ fn at(task: &Task, minute: u64, events: impl IntoIterator<Item = Event>) -> Task
         recorded_at: minutes(minute),
         event,
     });
-    { recorded.into_iter() }
-        .fold(Some(task.clone()), |task, event| Task::after(task, &event))
-        .unwrap()
+    let after = { recorded.into_iter() }
+        .try_fold(task.clone(), |task, event| Task::after(Some(task), &event));
+    after.unwrap()
 }
 
 fn changed(from: TaskState, to: TaskState) -> Event {

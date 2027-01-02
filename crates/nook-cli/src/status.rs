@@ -574,7 +574,6 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         pull_request,
         pull_request_status,
         pull_request_unreachable,
-        up_to_date,
         push_failed,
         ..
     } = details;
@@ -584,6 +583,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     let worktree = has_worktree.then(|| worktree.to_string_lossy().into_owned());
     let how = if *interactive { " (interactive)" } else { "" };
     let patterns: Vec<_> = scope.iter().map(PathPattern::to_string).collect();
+    let no_answer = pull_request_unreachable.as_ref();
+    let base = details.up_to_date.as_ref().map(|it| it.describe(now));
     let not_pushed = if { push_failed.as_ref() }.is_some_and(|failed| failed.base.is_some()) {
         "not up to date"
     } else if pull_request.is_some() {
@@ -645,16 +646,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             "other commits",
             details.about_other_commits().map(str::to_owned),
         ),
-        (
-            "no answer",
-            pull_request_unreachable
-                .as_ref()
-                .map(|unreachable| unreachable.detail.clone()),
-        ),
-        (
-            "base branch",
-            up_to_date.as_ref().map(|it| it.describe(now)),
-        ),
+        ("no answer", no_answer.map(|it| it.detail.clone())),
+        ("base branch", base),
         (not_pushed, push_failed.as_ref().map(PushFailed::told)),
         ("runs", runs),
         ("retries", retries(task, here).map(named)),

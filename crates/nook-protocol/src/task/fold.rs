@@ -159,7 +159,6 @@ impl Task {
         match &recorded.event {
             Event::StateChanged(change) => {
                 self.change_state(change, recorded.recorded_at);
-                self.note_end_with_base(change, recorded.seq);
                 self.state_event = recorded.seq;
                 if change.starts_run() {
                     self.run_event = recorded.seq;
@@ -181,10 +180,7 @@ impl Task {
             }
             Event::CommitRecorded(recorded) => self.record_commit(&recorded.commit),
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
-            Event::UpdatePrepared(update) => {
-                self.note_update(update);
-                self.note_base(update, recorded.seq, recorded.recorded_at);
-            }
+            Event::UpdatePrepared(update) => self.note_update(update),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
             Event::DiffSummaryRecorded(diff) => {
                 if diff.files.is_empty() {
@@ -193,11 +189,7 @@ impl Task {
                 self.merging.note_changes(diff);
             }
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
-            Event::PullRequestRecorded(pull_request) => {
-                self.record_pull_request(pull_request);
-                let commit = &pull_request.commit;
-                self.at_base.note_push(commit, recorded.recorded_at);
-            }
+            Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => self.observe_pull_request(status),
             Event::PullRequestUnreachable(unreachable) => {
                 self.pull_request_unreachable = Some(unreachable.clone());
@@ -205,10 +197,7 @@ impl Task {
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::MergeHeld(change) => self.merging.change_hold(change),
             Event::MergeStarted(started) => self.merging.start(started),
-            Event::MergeFailed(failed) => {
-                self.merging.fail(failed);
-                self.at_base.fail_merge(recorded.recorded_at);
-            }
+            Event::MergeFailed(failed) => self.merging.fail(failed),
             Event::ConfigRecorded(config) => {
                 self.retries.keep_rule(&config.retry);
                 self.merging.take_config(config);
@@ -264,6 +253,7 @@ impl Task {
             | Event::ConversationLeft(_)
             | Event::PromptAdded(_) => {}
         }
+        self.note_at_base(recorded);
     }
 
     fn take_changes(&mut self, built_on: &BuiltOn) {

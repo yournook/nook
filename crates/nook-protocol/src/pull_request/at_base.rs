@@ -6,7 +6,7 @@ use std::time::SystemTime;
 use serde::{Deserialize, Serialize};
 
 use super::BaseBranch;
-use crate::event::{StateChanged, Update, unix_millis};
+use crate::event::{Event, RecordedEvent, StateChanged, Update, unix_millis};
 use crate::task::{Task, TaskState};
 
 /// What the events say about it, see [`fold`](crate::task::fold).
@@ -57,11 +57,7 @@ impl AtBase {
         *self == Self::default()
     }
 
-    pub(crate) fn fail_merge(&mut self, at: SystemTime) {
-        self.merge_failed_at = Some(at);
-    }
-
-    pub(crate) fn note_push(&mut self, commit: &str, at: SystemTime) {
+    fn note_push(&mut self, commit: &str, at: SystemTime) {
         self.pushed_at = Some(at);
         self.merge_failed_at = None;
         if let Some(merge) = self.brought_in.as_mut().filter(|it| it.commit == commit) {
@@ -72,7 +68,19 @@ impl AtBase {
 }
 
 impl Task {
-    pub(crate) fn note_base(&mut self, update: &Update, event: u64, at: SystemTime) {
+    /// Everything else that the event says about `self` is known by then.
+    pub(crate) fn note_at_base(&mut self, recorded: &RecordedEvent) {
+        let (event, at) = (recorded.seq, recorded.recorded_at);
+        match &recorded.event {
+            Event::StateChanged(change) => self.note_end_with_base(change, event),
+            Event::UpdatePrepared(update) => self.note_base(update, event, at),
+            Event::PullRequestRecorded(pushed) => self.at_base.note_push(&pushed.commit, at),
+            Event::MergeFailed(_) => self.at_base.merge_failed_at = Some(at),
+            _ => {}
+        }
+    }
+
+    fn note_base(&mut self, update: &Update, event: u64, at: SystemTime) {
         let Some(base) = update.base.as_ref().filter(|_| update.for_pull_request) else {
             return;
         };
@@ -96,8 +104,7 @@ impl Task {
         (at_base.pushed_at, at_base.merge_failed_at) = (None, None);
     }
 
-    /// `self` is in the state after the `change`.
-    pub(crate) fn note_end_with_base(&mut self, change: &StateChanged, event: u64) {
+    fn note_end_with_base(&mut self, change: &StateChanged, event: u64) {
         if change.from == TaskState::Running && !change.goes_back() {
             self.at_base.brought_in = None;
         }

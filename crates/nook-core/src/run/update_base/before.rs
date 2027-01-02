@@ -118,7 +118,10 @@ impl Before {
             branch: branch.to_owned(),
             from: from.to_owned(),
             to: to.to_owned(),
-            head: (head.clone().into(), read_if_exists(&head)?.unwrap_or_default()),
+            head: (
+                head.clone().into(),
+                read_if_exists(&head)?.unwrap_or_default(),
+            ),
             common: dir_of("--git-common-dir")?.into(),
             files,
             dirs,

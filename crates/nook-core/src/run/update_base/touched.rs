@@ -288,9 +288,11 @@ fn is_copy(file: &File, now: &Metadata, kept: &Path) -> io::Result<bool> {
         copy => copy?,
     };
     let before = copy.metadata()?;
-    Ok(before.size() == now.size() && before.mode() == now.mode() && {
-        begins(copy, file.try_clone()?)?
-    })
+    Ok(
+        before.size() == now.size() && before.mode() == now.mode() && {
+            begins(copy, file.try_clone()?)?
+        },
+    )
 }
 
 fn stamp(now: &Metadata) -> Stamp {

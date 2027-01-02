@@ -194,18 +194,7 @@ impl Update<'_> {
             return Ok(Some(WhyNotUpdated::Git { said }));
         }
         before.keep(dir)?;
-        let args = [
-            "merge",
-            "--quiet",
-            "--ff-only",
-            // `branch.<name>.mergeOptions` can have any option.
-            "--commit",
-            "--no-squash",
-            "--no-autostash",
-            "--no-overwrite-ignore",
-            to,
-        ];
-        let ended = self.run(git_with_remote(Hooks::On, self.environment, place, args));
+        let ended = self.merge_with_git(place, to);
         let ended = ended.map_err(|error| Error::git("merge", error))?;
         // A hook can fail after the branch has moved.
         if resolve_branch(self.repo, branch)? == to {
@@ -219,6 +208,21 @@ impl Update<'_> {
                 left,
             },
         }))
+    }
+
+    fn merge_with_git(self, place: &Path, to: &str) -> io::Result<Ended> {
+        let args = [
+            "merge",
+            "--quiet",
+            "--ff-only",
+            // `branch.<name>.mergeOptions` can have any option.
+            "--commit",
+            "--no-squash",
+            "--no-autostash",
+            "--no-overwrite-ignore",
+            to,
+        ];
+        self.run(git_with_remote(Hooks::On, self.environment, place, args))
     }
 
     /// Git deletes a file before it writes the new one, but to put everything back, both have to
@@ -245,11 +249,7 @@ impl Update<'_> {
 
     /// In a partial clone, nobody knows the size of a file before Git has fetched it. Neither does
     /// Git know what a filter makes of one.
-    fn size_of<'b>(
-        self,
-        place: &Path,
-        blobs: impl Iterator<Item = &'b str>,
-    ) -> Result<u64, Error> {
+    fn size_of<'b>(self, place: &Path, blobs: impl Iterator<Item = &'b str>) -> Result<u64, Error> {
         let list = self.dir.join("blobs");
         let blobs: String = blobs.map(|blob| format!("{blob}\n")).collect();
         let list = fs::write(&list, blobs).and_then(|()| File::open(&list));
@@ -257,7 +257,10 @@ impl Update<'_> {
         let sizes = git(place, ["cat-file", "--batch-check=%(objectsize)"]);
         let sizes = sizes.env(PROTOCOLS, "").input(list).output()?;
         let sizes = String::from_utf8_lossy(&sizes.stdout);
-        Ok(sizes.lines().filter_map(|size| size.parse::<u64>().ok()).sum())
+        Ok(sizes
+            .lines()
+            .filter_map(|size| size.parse::<u64>().ok())
+            .sum())
     }
 
     /// For a branch that is checked out nowhere. Git also refuses it while a rebase of the branch

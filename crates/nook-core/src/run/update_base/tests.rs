@@ -1,11 +1,19 @@
 //! Protects `docs/task-model.md#updating-the-base-branch-here`. Whole updates are in
 //! `service/scheduler/base/tests/update.rs`.
 
+use std::fs::Permissions;
+use std::os::unix::fs::PermissionsExt as _;
+use std::time::SystemTime;
+
 use nook_protocol::base::WhyNotUpdated;
 use nook_test_support::{TempHome, TestRepo, run_until_stopped, write_executable};
 use tokio::task::spawn_blocking;
 
 use super::*;
+use crate::system::room::tests::Fake;
+
+mod earlier;
+mod put_back;
 
 /// `main` is checked out. The commit `to` changes `code`, and adds `new`.
 struct Fixture {
@@ -13,6 +21,7 @@ struct Fixture {
     repo: TestRepo,
     from: String,
     to: String,
+    room: Room,
 }
 
 impl Fixture {
@@ -29,7 +38,36 @@ impl Fixture {
             repo,
             from,
             to,
+            room: Room::default(),
         }
+    }
+
+    /// `main` has what `ours` makes, and the commit `to` what `theirs` makes of that. Both are
+    /// scripts.
+    fn with(ours: &str, theirs: &str) -> Self {
+        let mut fixture = Self::new();
+        let repo = &fixture.repo;
+        let run = |script: &str| {
+            let script = format!("alias.does=!set -e\n{script}");
+            repo.git(&["-c", &script, "does"]);
+            repo.git(&["add", "-A"]);
+            repo.git(&["commit", "-q", "--allow-empty", "-m", "a script"]);
+        };
+        run(ours);
+        fixture.from = repo.head();
+        repo.git(&["checkout", "-q", "-B", "theirs"]);
+        run(theirs);
+        fixture.to = repo.head();
+        repo.git(&["checkout", "-q", "main"]);
+        fixture
+    }
+
+    fn dir(&self) -> PathBuf {
+        self.home.path().join("update")
+    }
+
+    fn path(&self, file: &str) -> PathBuf {
+        self.repo.path().join(file)
     }
 
     /// Runs the `script` once Git has written the files and is about to move `main`.
@@ -41,16 +79,15 @@ impl Fixture {
         write_executable(&hook, &text);
     }
 
-    async fn with<T: Send + 'static>(
+    async fn works<T: Send + 'static>(
         &self,
         limit: Duration,
         work: impl FnOnce(Update<'_>, &str) -> T + Send + 'static,
     ) -> T {
         let (repo, to) = (self.repo.path().to_owned(), self.to.clone());
-        let dir = self.home.path().join("update");
+        let (dir, room) = (self.dir(), self.room.clone());
         let path = ("PATH", std::env::var("PATH").unwrap());
         let environment = Environment::from_iter([path]);
-        let room = Room::default();
         let work = move || {
             let update = Update {
                 repo: &repo,
@@ -66,7 +103,7 @@ impl Fixture {
     }
 
     async fn moves(&self, limit: Duration) -> Option<WhyNotUpdated> {
-        let moves = self.with(limit, |update, to| move_to(update, "main", to));
+        let moves = self.works(limit, |update, to| move_to(update, "main", to));
         moves.await.unwrap()
     }
 
@@ -74,12 +111,26 @@ impl Fixture {
         self.repo.git(&["status", "--porcelain"])
     }
 
+    /// Nothing of an update that failed is in the clone, or kept of it.
+    #[track_caller]
+    fn assert_as_before(&self) {
+        assert_eq!(
+            (self.main(), self.status()),
+            (self.from.clone(), String::new())
+        );
+        assert!(!self.dir().exists());
+        let git = fs::read_dir(self.path(".git")).unwrap();
+        let names = git.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+        let locks: Vec<_> = names.filter(|name| name.ends_with(".lock")).collect();
+        assert_eq!(locks, Vec::<String>::new());
+    }
+
     fn main(&self) -> String {
         self.repo.git(&["rev-parse", "main"])
     }
 
     fn read(&self, file: &str) -> String {
-        fs::read_to_string(self.repo.path().join(file)).unwrap()
+        fs::read_to_string(self.path(file)).unwrap()
     }
 }
 
@@ -159,7 +210,7 @@ async fn a_branch_that_is_checked_out_only_now_is_not_moved_instead() {
     let fixture = Fixture::new();
     fixture.repo.git(&["checkout", "-q", "-b", "mine"]);
     let place = fixture.repo.path().to_owned();
-    let why = fixture.with(LIMIT, move |update, to| {
+    let why = fixture.works(LIMIT, move |update, to| {
         private::create_dir(update.dir).unwrap();
         update.merge(&place, "main", to).unwrap()
     });

@@ -102,8 +102,8 @@ impl BaseStatus {
     /// update has left.
     #[must_use]
     pub fn can_update(&self) -> bool {
-        self.unfinished.is_some()
-            || { self.on_github.as_ref() }.is_some_and(|it| it.ahead == 0 && it.behind > 0)
+        self.unfinished.is_some() || { self.on_github.as_ref() }
+            .is_some_and(|it| it.ahead == 0 && it.behind > 0)
     }
 
     /// The name of the action.
@@ -348,14 +348,18 @@ impl fmt::Display for Unfinished {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let named = { self.files.iter() }.take(NAMED).map(|file| &*file.path);
         let named: Vec<_> = named.collect();
-        let more = if self.files.len() > NAMED { ", …" } else { "" };
+        let more = if self.files.len() > NAMED {
+            ", …"
+        } else {
+            ""
+        };
         f.write_str(&say!(
             "These files are not as they were before: {files}. The copies are in {copies}.",
             files = named.join(", ") + more,
             copies = self.copies
         ))?;
-        let Some((path, back)) = { self.files.iter() }
-            .find_map(|file| Some((&file.path, file.back.as_ref()?)))
+        let Some((path, back)) =
+            { self.files.iter() }.find_map(|file| Some((&file.path, file.back.as_ref()?)))
         else {
             return Ok(());
         };

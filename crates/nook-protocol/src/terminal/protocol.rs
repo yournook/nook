@@ -61,6 +61,7 @@ pub mod samples {
                 Request::FinishSession {
                     project: "app".parse().unwrap(),
                     task: TaskId::new(7).unwrap(),
+                    run: None,
                 },
             ],
             inputs: vec![

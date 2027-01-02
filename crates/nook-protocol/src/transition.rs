@@ -397,6 +397,7 @@ impl StateChanged {
                 _ => None,
             },
             auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
+            auto_update: false,
             limit_step: match (from, trigger) {
                 // From Queued, it is about the disk space and the memory of the machine.
                 (TaskState::Error, Trigger::ConditionMet | Trigger::ConditionMetAtLimit) => {
@@ -417,6 +418,7 @@ impl StateChanged {
             failure: stop.failure,
             stopped_by: stop.stopped_by,
             auto_retry: false,
+            auto_update: false,
             limit_step: None,
             back_from: Some(stop.previous_state()),
             from: TaskState::Running,
@@ -479,6 +481,14 @@ impl StateChanged {
         Self {
             resumes,
             or_anew,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn with_auto_update(self, auto_update: bool) -> Self {
+        Self {
+            auto_update,
             ..self
         }
     }

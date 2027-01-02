@@ -216,7 +216,12 @@ pub(crate) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
     }
     let expects = form.expects.clone();
     let new = NewPrompt { text, expects };
-    Ok(Request::EditPrompt { project, task, new })
+    Ok(Request::EditPrompt {
+        project,
+        task,
+        run: form.run,
+        new,
+    })
 }
 
 pub(crate) fn said(task: &TaskReport) -> String {

@@ -60,6 +60,7 @@ pub fn change(here: &mut Here, args: ChangeArgs) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::ChangeTask {
         project: here.name(),
         task: id,
+        run: None,
         change: Reschedule {
             priority,
             after,

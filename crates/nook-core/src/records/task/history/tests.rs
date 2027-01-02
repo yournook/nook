@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use nook_agent::{Adapter, Kind, Sandbox, Start, StartContext};
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
-    CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
-    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, TokensUsed,
-    Unused, Verdict, WorktreeCreated, WorktreePrepared,
+    ConversationLeft, CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted,
+    PromptAdded, PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated,
+    TokensUsed, Unused, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use nook_protocol::purpose::Purpose;
 use nook_protocol::status::AgentReport;
@@ -1317,4 +1317,13 @@ fn the_agent_that_started_last_is_counted_once_and_with_its_own_conversations() 
     events.push(again(TaskState::Failed, Trigger::Retry, None));
     events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
     assert_eq!(sessions(&events).unwrap(), [""; 0]);
+
+    // The next agent of the same run has nothing to do with the conversation that is gone.
+    events.push(said("gone"));
+    events.push(Event::ConversationLeft(ConversationLeft {
+        reason: "test".to_owned(),
+    }));
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    events.push(said("new"));
+    assert_eq!(sessions(&events).unwrap(), ["new"]);
 }

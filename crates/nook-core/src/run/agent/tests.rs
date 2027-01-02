@@ -7,10 +7,10 @@ use std::pin::pin;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use nook_agent::Kind;
+use nook_agent::{Amount, Kind};
 use nook_protocol::event::{
-    AccountUsed, AgentPrompted, Event, ProcessGroupStarted, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
+    AccountUsed, AgentPrompted, ConfigRecorded, Event, ProcessGroupStarted, RefChange, RefsChanged,
+    StateChanged, TaskCreated,
 };
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
@@ -23,6 +23,7 @@ use super::{
 };
 use crate::Error;
 use crate::records::activity::Watch;
+use crate::records::config::event::samples::sample_config;
 use crate::records::config::{Agent, ConfigFile, Failure};
 use crate::records::note::FORM;
 use crate::records::stop::StoppedBy;
@@ -38,6 +39,7 @@ use crate::run::account::{AccountId, Accounts};
 use crate::run::operation::{Hooks, RefWatch};
 use crate::run::step::{End, Ended};
 use crate::run::terminal::{Host, channel};
+use crate::run::tokens::tests::ANSWER;
 use crate::system::environment::Environment;
 use crate::system::supervisor::Supervisor;
 
@@ -709,6 +711,7 @@ async fn goes_on_or(
     }
     let created = TaskCreated {
         worktree: repo.path().to_owned(),
+        agent: Some("fake".to_owned()),
         interactive: talks,
         ..created("nook/1")
     };
@@ -730,6 +733,13 @@ async fn goes_on_or(
         timeout: Duration::from_secs(60),
         file: ConfigFile::Project,
     };
+    let config = ConfigRecorded {
+        agents: vec![agent.clone()],
+        ..sample_config()
+    };
+    store
+        .record(task.id, Event::ConfigRecorded(config))
+        .unwrap();
     let conversation = Conversation {
         agent: agent.name.clone(),
         kind,
@@ -1349,6 +1359,25 @@ fn an_agent_that_a_signal_or_nook_ended_did_not_end_by_itself() {
     assert!(!is(End::TimedOut, false));
     assert!(!is(End::Interrupted, false));
     assert!(!ended_by_itself(&Err(Error::other("no program"))));
+}
+
+#[tokio::test]
+async fn an_agent_whose_conversation_is_gone_has_used_what_it_told() {
+    let unknown = format!("No conversation found with session ID: {SESSION}\n");
+    let steps = [
+        Step::Write {
+            path: "record".to_owned(),
+            contents: format!("{ANSWER}\n"),
+        },
+        Step::Stderr(unknown),
+        Step::Exit(1),
+    ];
+    for talks in [false, true] {
+        let (task, _) = goes_on_or(None, &steps, Some(SAID), talks).await;
+        assert_eq!(task.state, TaskState::Failed);
+        let used = task.tokens.sum().unwrap();
+        assert_eq!(used.total, Amount::at_least(12), "{talks}");
+    }
 }
 
 #[tokio::test]

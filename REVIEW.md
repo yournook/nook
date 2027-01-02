@@ -1,8 +1,8 @@
 # Review: the tokens of each run (#607)
 
-**Verdict: it can go in after corrections.** Finding 1 can stop the daemon for all projects. Findings 2 to 4 make numbers wrong that are called exact, which #608 would compare. The rest is small.
+**Verdict: it can go in after corrections.** Finding 1 can stop the daemon for all projects. Findings 2 to 4 make numbers wrong that are called exact, which #608 would compare.
 
-"Real" below means Claude Code 2.1.358, Codex 0.180.0, and OpenCode 2.6.7 from npm against a fake server on this machine. I then gave their files to the adapters of the branch.
+For 2 to 4, I ran Claude Code 2.1.358, Codex 0.180.0, and OpenCode 2.6.7 against a fake server, and gave their files to the adapters of the branch.
 
 ## Findings
 
@@ -15,7 +15,7 @@ Steps: the agent runs `truncate -s 60G` on its transcript, which takes no space 
 - The agent ends: the task stayed `running` for 20 seconds. `nook task stop` was accepted and did not shorten it.
 - The daemon is killed while the agent runs: the next one answered nobody for about 22 seconds. `nook status` failed twice with "did not answer within 10 seconds".
 
-Without the huge file, both took about 2 seconds. At this speed, 16 TiB would take about 1.5 hours. `RECORD_LIMIT` in `run/resume.rs` limits another reader of the same file.
+Without the huge file, both took about 2 seconds. At this speed, 16 TiB would take about 1.5 hours.
 
 Proposal: one limit in bytes and time for everything that is read for a run, with the files of subagents. Beyond it, the numbers are "at least". A starting daemon should answer first.
 
@@ -25,8 +25,8 @@ Proposal: one limit in bytes and time for everything that is read for a run, wit
 
 Steps: send SIGTERM to the agent, not through nook, while it gets an answer.
 
-- Claude Code, first answer: **exactly 0 tokens and exactly $0**, although a request with 1000 tokens was running.
-- Codex, second answer: exactly 1050, without the second request.
+- Claude Code, first answer: **exactly 0 tokens and exactly $0**.
+- Codex, second answer: exactly 1050, which is only the first one.
 - A whole run of nook with the fake Claude Code and exit code 143: `is_exact: true`.
 
 `esc` in a conversation with the real Claude Code, then `/exit`, is the same: code 0, and exactly 1 token of output for the answer that was cut off.
@@ -37,7 +37,7 @@ Proposal: codes from 129 on are not whole. For Codex, `turn_aborted` in the tran
 
 ### 3. Codex: an answer that broke off and was tried again is missing, and the sum is exact (ran it)
 
-`crates/nook-agent/src/codex/tokens.rs:135`. Steps: the server closes the first stream before `response.completed`. Codex reconnects and exits with 0. nook says exactly 2050. The first request, with 1000 tokens of input, is nowhere. HANDOVER.md admits this for an answer without usage, but the documents for users do not. Claude Code counts such a request.
+`crates/nook-agent/src/codex/tokens.rs:135`. Steps: the server closes the first stream before `response.completed`. Codex reconnects and exits with 0. nook says exactly 2050. The first request, with 1000 tokens of input, is nowhere. HANDOVER.md admits something like this, but the documents for users do not.
 
 Proposal: say in `docs/terminal-ui/tokens.md` what "exact" leaves out for Codex, or never call its sums exact.
 
@@ -45,7 +45,7 @@ Proposal: say in `docs/terminal-ui/tokens.md` what "exact" leaves out for Codex,
 
 `crates/nook-agent/src/opencode/tokens.rs:146`. OpenCode asks for the title beside the first answer and does not wait for it. Steps: let the request for the title hang and the answer succeed. OpenCode exits with 0, and nook says exactly 2050 without the 1000 of the title. So "All of these events came before `location.shutdown`" in `docs/agent-behavior.md` 4.11 does not always hold.
 
-The same function accepts a last sum that is too old: title 100, step 10, sum 110, step 20, and no more sum gives exactly 110 of input instead of 130 (unit test).
+The same function accepts a last sum that is too old: title 100, step 10, sum 110, step 20, and no more sum gives exactly 110 of input instead of 130.
 
 Proposal: exact only if the last sum came after the last step and is at least the steps. If the sum equals the steps in a new session, no title was counted, so say "at least".
 
@@ -53,7 +53,7 @@ Proposal: exact only if the last sum came after the last step and is at least th
 
 `change_agent` (`crates/nook-core/src/records/task/history.rs:1020`) sets `resumed` to false when a person gives a queued resume another agent, but leaves `purpose`. A unit test shows `Resume` with `resumed: false`. `purpose.rs:31` says "The agent goes on in its conversation", and #608 compares that.
 
-Proposal: make it `retry` there, or tell #608 and the documents to group by `resumed` too.
+Proposal: make it `retry` there.
 
 ### 6. Three corrections have no test (ran it)
 
@@ -64,9 +64,9 @@ I took out all three at once: the check of exit code and daemon stop in `ended_b
 - Resume: each run has only its own tokens, in the end-to-end test of Claude Code and in one that I wrote for Codex, both with fake agents.
 - Claude Code: an answer in several lines counts once, and a retried request is in the sums.
 - Codex: the real compaction has its own `token_usage_record` and is counted.
-- OpenCode: title and answer of a normal real run are counted. I read the plugin: its errors are caught and nothing waits for it.
-- A start is recorded at most once, also by the next daemon: the event itself marks it (read, and the tests pass).
-- Pipes, directories, and long lines do no harm. The numbers decide nothing, and agents get no new right.
+- OpenCode: title and answer of a normal run are counted. The plugin catches its errors, and nothing waits for it (read).
+- A start is recorded at most once, also by the next daemon (read, and the tests pass).
+- Pipes, directories, and long lines do no harm. Agents get no new right.
 - New fields have defaults, and the unchanged versions follow CONTRIBUTING.md (read only).
 - The tests of `nook-agent` and `nook-protocol`, and the five of `tokens.rs`, pass.
 

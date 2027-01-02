@@ -126,6 +126,20 @@ impl CliProject {
         go
     }
 
+    /// The person commits these settings while the tasks work, which stops the project until they
+    /// have said that it was them.
+    fn commit_settings_and_go(&self, toml: &str, go: &Path) {
+        self.repo.write_nook_toml(toml);
+        self.repo.commit("a key of its own");
+        fs::write(go, "").expect("the gate should open");
+        wait_until(LONG, || {
+            let status: Value = serde_json::from_str(&self.prints(&["status", "--json"])).unwrap();
+            let stop = status["stop"].clone();
+            if stop.is_null() { Err(stop) } else { Ok(()) }
+        });
+        self.nook(&["project", "start"], 0);
+    }
+
     #[track_caller]
     fn wait_for_second_run(&self) -> Value {
         self.wait_for(1, |details| {
@@ -376,9 +390,7 @@ fn a_variable_that_comes_while_a_resume_waits_leads_to_a_new_conversation_if_the
         let settings = fixture.repo.path().join("nook.toml");
         let before = fs::read_to_string(settings).expect("the settings can be read");
         let key = "ANTHROPIC_API_KEY = \"key\"\n";
-        fixture.repo.write_nook_toml(&(before + key));
-        fixture.repo.commit("a key of its own");
-        fs::write(go, "").expect("the gate should open");
+        fixture.commit_settings_and_go(&(before + key), &go);
 
         if or_retry {
             began_anew_with_both_texts(&fixture.wait_for_second_run());
@@ -415,9 +427,7 @@ fn a_rejected_task_stays_so_while_a_variable_is_in_the_way_and_then_goes_on_as_i
         fixture.nook(&["task", "resume", "1", "Keep the name."], 0);
 
         let key = "ANTHROPIC_API_KEY = \"key\"\n";
-        fixture.repo.write_nook_toml(&(without.clone() + key));
-        fixture.repo.commit("a key of its own");
-        fs::write(go, "").expect("the gate should open");
+        fixture.commit_settings_and_go(&(without.clone() + key), &go);
 
         let stopped = fixture.wait_for_second_run();
         assert_eq!(stopped["reason"], VARIABLE_ASKS);

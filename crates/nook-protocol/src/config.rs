@@ -12,6 +12,7 @@ use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::base::SettingsFrom;
 use crate::event::millis;
 use crate::pattern::PathPattern;
 pub use crate::retry::rule::{Failure, RetryRule};
@@ -339,6 +340,8 @@ pub struct LoadedConfig {
     pub branch: String,
     /// The full hash. The `nook.toml` was read from this commit, or it has none.
     pub config_commit: String,
+    /// `None` if that commit is the one here and on GitHub, or if nobody knows the one there.
+    pub settings_from: Option<SettingsFrom>,
 }
 
 impl LoadedConfig {

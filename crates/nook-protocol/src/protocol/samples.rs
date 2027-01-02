@@ -60,6 +60,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         // Sorted by name.
         ("account", account::all()),
         ("agent", Samples::of_events(crate::agent::event::samples::all())),
+        ("base", crate::base::samples::all()),
         ("by_hand", Samples::of_events(crate::by_hand::event::samples::all())),
         ("changes", changes::all()),
         ("check", Samples::of_events(crate::check::event::samples::all())),

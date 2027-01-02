@@ -102,12 +102,27 @@ Between what you read and what you press, a task can run again: nook retries it,
 
 ## Where a task starts
 
-A task that needs no other task starts at the default branch here. One that needs others starts with their changes:
+A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[worktree]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.
+
+It starts at the base branch here instead if that one has something that GitHub doesn't have, or if GitHub can't say what it has. The details of the task and `nook status <task-id>` say where it started, and why:
+
+| What is so | Where it starts |
+| --- | --- |
+| The base branch here is the same as on GitHub, or behind it | At the newest commit on GitHub |
+| The base branch here has commits that GitHub doesn't have | At the base branch here, with your commits, and without what is new on GitHub |
+| GitHub doesn't answer within 10 seconds | At the last commit that GitHub named before, if the base branch here is a part of it, and otherwise at the base branch here |
+| `origin` is not a repository on GitHub, or it has no such branch | At the base branch here |
+| There is no such branch here | At the newest commit on GitHub, or at the last one that GitHub named before |
+| `take_in_base = false` is set | At the base branch here |
+
+Tasks that start at the same time ask once. If GitHub answers later than that, the next task has the answer.
+
+A task that needs others starts with their changes:
 
 | The tasks that it needs | Where it starts |
 | --- | --- |
-| All are merged, and the default branch here has their changes | At the default branch here |
-| All are merged, and the default branch here is behind | At the commit of the default branch that GitHub named when the last of them was merged |
+| All are merged, and the base branch has their changes | Where a task starts that needs none |
+| All are merged, and the base branch, as nook knows it, does not have their changes | At the commit of the default branch that GitHub named when the last of them was merged |
 | One is not merged | At the commit of that task that passed |
 | Several, and at least one is not merged | At a commit in which nook merges them, in the order of their numbers |
 
@@ -116,10 +131,25 @@ A task that needs no other task starts at the default branch here. One that need
 - **How GitHub merged does not matter.** After a squash or a rebase, the default branch does not have the commit of the task. The commit that GitHub named has the change in every case.
 - **Only the task's own changes count.** The diff, the signals, the risk, and `NOOK_DIFF` compare with the commit where the task started. `nook status <task-id>` and [what was asked](terminal-ui/details.md#what-was-asked) name that commit and the tasks whose changes it has.
 - **If the daemon is killed while the task starts, none of this is lost.** nook records where the task starts before it creates the branch. The next retry or drop finds the worktree and completes the record. If Git was cut off before it had made the whole worktree, both refuse it and say how to remove it, because the missing files would look deleted. If there is a worktree at that path that nook did not make, a retry ends in Error, and a drop and a clean leave it there.
-- **`nook.toml` comes from the default branch here,** as for every task. If an earlier task changes the file, the change applies once that task is merged and the branch here has it.
+- **Which `nook.toml` counts.** It is the one in the last commit of the default branch that GitHub named, for a start, a retry, and a recheck. If the default branch here has commits that GitHub doesn't have, the one there counts. If the two files say something different, `nook status` and the details say which one counts. The rules in `~/.nook/nook.toml` are added to it as always. A `nook.toml` that you edited and didn't commit doesn't count. If an earlier task changes the file, the change applies once that task is merged.
 - **The pull request waits for the merge of the earlier tasks.** It compares with the default branch, so before that it would show their changes too. See [below](#the-pull-request-of-a-later-task).
 
 If the changes conflict, the task does not start. It goes back to Waiting and says which tasks conflict in which files. It starts by itself once one of these tasks has a new commit or is merged, if that solves the conflict. You can also remove one of them with `nook task change --not-after`.
+
+### Updating the base branch here
+
+The base branch in your clone never moves by itself. If it is behind GitHub, the first row of the board says so, such as `main is 3 commits behind GitHub, as of 2m ago`, and so does `nook status`. Press `B`, click that line, or run `nook project update-base` to bring it to what GitHub has. You need this only for your own work in the clone. While a board is open, nook looks every 2 seconds whether you moved the branch yourself, for example with `git pull`. If it cannot read the branch, it waits longer each time, up to a minute.
+
+nook runs `git merge --ff-only` for this, so the branch only moves forward, and Git changes no file that is not as in your last commit. nook itself writes and deletes no file in your clone. If one of these is so, nothing changes, and nook says what to do:
+
+- The branch has commits that GitHub doesn't have.
+- A file that you changed is in the way, or one that Git doesn't track, also if it is ignored. nook names the files. Other changes of yours don't matter and stay as they are.
+- A rebase of the branch is going on, or a task has the branch checked out in its worktree.
+- GitHub doesn't answer, or `origin` is not there.
+
+Git can also stop halfway: a hook refuses, a filter such as that of Git LFS fails, the disk is full, or it takes longer than 10 minutes. Then the branch stays, nook says what Git said, and `git status` shows the files that Git has written already. Remove the cause and press `B` again. nook finds the files that are already as on GitHub, and Git goes on with the others. A file that Git wrote only in part is named as in the way: bring it back with `git restore`, or delete it if it is new. Also delete a new file that is named because it is in the place of a directory. If Git was killed, it can leave a lock such as `.git/index.lock`, and names it the next time, so that you can delete it.
+
+If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. If the daemon stops meanwhile, Git goes on without it. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
 
 ### When an earlier task changes
 
@@ -183,7 +213,7 @@ nook does not take the base branch in where that would do harm, or where Git wou
 - The merge would add a file whose path differs from another one only in upper and lower case, such as `readme.md` beside `README.md`, on a disk that does not tell the two apart, as is usual on macOS.
 - Somebody else changed or committed something in the worktree after the agent had ended.
 
-To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started.
+To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, starts each task at the base branch here, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started. The `nook.toml` in the default branch here decides this, also if the one on GitHub says something else: update your clone to take the setting over.
 
 ### A conflict with the base branch
 

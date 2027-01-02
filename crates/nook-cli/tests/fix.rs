@@ -102,11 +102,16 @@ impl GitHubProject {
 
     /// Pull request 1 conflicts with that change. Returns its commit.
     fn change_main(&self) -> String {
+        self.change("main")
+    }
+
+    /// Changes the `branch` here, and on GitHub too.
+    fn change(&self, branch: &str) -> String {
         self.repo.write("code", "theirs\n");
         let theirs = self.repo.commit("Change the code too");
         let remote = self.github.repository();
         let remote = remote.to_str().expect("the path is UTF-8");
-        self.repo.git(&["push", "-q", remote, "main"]);
+        self.repo.git(&["push", "-q", remote, branch]);
         theirs
     }
 
@@ -289,10 +294,14 @@ fn the_command_fixes_a_conflict_in_the_same_pull_request_and_does_not_wait_for_t
 
 #[test]
 fn the_command_fixes_a_conflict_that_nook_found_before_the_gates() {
-    let fixture = GitHubProject::new("echo broken > code", MERGE);
-    // Only GitHub has the change, or the task would start with it.
-    let theirs = fixture.change_main();
-    fixture.repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    // Others change it while the agent works, or the task would start with that.
+    let others = r#"echo broken > code
+git --git-dir="$home/github/app.git" update-ref refs/heads/main refs/heads/theirs
+"#;
+    let fixture = GitHubProject::new(others, MERGE);
+    fixture.repo.git(&["switch", "-q", "-c", "theirs"]);
+    let theirs = fixture.change("theirs");
+    fixture.repo.git(&["switch", "-q", "main"]);
     fixture.run_once();
     let status = fixture.command(&["status", "1"]).output();
     let status = stdout_of(&status.expect("nook should run"));

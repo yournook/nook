@@ -12,8 +12,8 @@
   │ Issues                 │ M           Keeps nook from merging it by       │m
   │ Agents                 │             itself, or lets it again.           │m
  Q│ Keys                   │ X           Only closes it. The task stays.     │
-  │                        │ #40         A number of GitHub. Task 18 is one  │m
- R│                        │             of nook.                            │
+  │                        │ B           Updates the base branch here.       │m
+ R│                        │ #40         A number of GitHub, not of a task.  │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
   │                        │ /terminal-ui/pull-requests.md                   │
@@ -37,8 +37,8 @@ qvboooooooooooooooooooooooomouuoooooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .gboooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooob..
-..boooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooobf.
-.jboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+.jboooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomodddddddddddddddddddddddddddddddddddddddddddddddobf.
 ..boooooooooooooooooooooooomodddddddddddddddddddddddddddddooooooooooooooooooob..

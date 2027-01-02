@@ -1,3 +1,4 @@
+use nook_protocol::base::StartedBase;
 use nook_protocol::event::{BuiltOn, Event, StateChanged, WorktreeCreated};
 
 use crate::Error;
@@ -13,15 +14,18 @@ impl EventStore {
     }
 
     /// Records the worktree together with the changes that its branch has, all or nothing.
+    /// `base` is why it starts there, if that is known.
     pub(crate) fn record_worktree_at(
         &mut self,
         id: TaskId,
         built_on: BuiltOn,
+        base: Option<StartedBase>,
     ) -> Result<(), Error> {
         let mut events = vec![Event::WorktreeCreated(WorktreeCreated {
             base_commit: built_on.start.clone(),
             contains: built_on.of.iter().map(|of| of.task).collect(),
             from_github: built_on.from_github.clone(),
+            base,
         })];
         if !built_on.of.is_empty() {
             events.push(Event::ChangesTaken(built_on));

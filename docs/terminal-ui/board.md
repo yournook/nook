@@ -13,6 +13,8 @@ If your terminal has at least 100 columns, the groups are shown as columns. From
 
 If the project is [stopped](projects.md#stopping), the second row says so after `■`, with the reason and the keys that start it again. Otherwise, if nook reads [the issues with a label](issues.md#tasks-from-a-label), the row says how many of them [wait for you](issues.md#the-issues-that-wait-for-you), and, if nook couldn't read them, why. If there is nothing to say, the row isn't there.
 
+If the base branch in your clone is behind GitHub, the first row says so, such as `main is 3 commits behind GitHub, as of 2m ago`. `B` or a click [updates it](../task-model.md#updating-the-base-branch-here). On the board of a group, the line is about the first project that `B` can update. If there is none, it is about the first one whose base branch has diverged from GitHub.
+
 ### A task that waits for others
 
 A task that you start with `nook run --after 12 --after 13` waits until the tasks 12 and 13 have passed or are merged. A task from a label also waits for [the issues that block its issue](issues.md#issues-that-block-each-other).

@@ -156,6 +156,8 @@ mod transitions;
 mod ui;
 #[path = "../update.rs"]
 mod update;
+#[path = "../update_base.rs"]
+mod update_base;
 #[path = "../usage.rs"]
 mod usage;
 #[path = "../usage_limit.rs"]

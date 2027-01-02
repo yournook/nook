@@ -159,6 +159,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `closed` | `v` | the closed tasks | board, closed |
 | `usage` | `u` | the usage of your plan | board, projects |
 | `update_nook` | `V` | update nook, or look for a new version | board, projects |
+| `update_base` | `B` | update the base branch here from GitHub | board, projects |
 | `settings` | `,` | the settings and the keys | board, projects |
 | `waiting_issues` | `A` | the issues that wait for you | board |
 | `read_issues` | `S` | read the issues now | board |

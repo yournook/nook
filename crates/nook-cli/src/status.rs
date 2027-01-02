@@ -24,6 +24,7 @@ use nook_core::records::stop::{HOW_TO_START, Stop};
 use nook_core::records::task::TaskId;
 use nook_core::repository::project::{DisplayName, Project, ProjectName};
 use nook_core::service::protocol::{Request, Response};
+use nook_protocol::base::BaseStatus;
 use nook_protocol::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     PushFailed, Risk, Signal, Subject, Verdict,
@@ -35,8 +36,8 @@ use serde::Serialize;
 
 use nook_client::clock::{Now, TimeZone};
 use nook_client::text::{
-    age, kept_advice, left_command, made_advice, made_rule, next_start, not_found, one_line, quiet,
-    waits_for_you,
+    age, behind, kept_advice, left_command, made_advice, made_rule, next_start, not_found,
+    one_line, quiet, waits_for_you,
 };
 use nook_client::{self as client, Address};
 
@@ -70,6 +71,9 @@ pub const JSON_VERSION: u32 = 2;
 ///
 /// If the project is stopped, the list begins with that, the reason, and how to start it
 /// again.
+///
+/// If the base branch here is behind GitHub, the next lines say by how much. nook.toml can
+/// differ between the two, and a line says which one counts for the next task.
 ///
 /// If nook keeps reading the issues of the project, the list ends with when it read them
 /// last, why not later, and which of them have no task yet. After that, it says which agents
@@ -107,6 +111,7 @@ struct List {
     next: Option<Next>,
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
+    base: Option<Box<BaseStatus>>,
 }
 
 #[derive(Debug, Serialize)]
@@ -146,16 +151,18 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints) = match here.connection.request(&request)? {
-            Response::Tasks {
-                tasks,
-                next,
-                issues,
-                stop,
-                hints,
-            } => (tasks, next, issues, stop, hints),
-            other => return Err(client::unexpected(other)),
-        };
+        let (mut tasks, next, issues, stop, hints, base) =
+            match here.connection.request(&request)? {
+                Response::Tasks {
+                    tasks,
+                    next,
+                    issues,
+                    stop,
+                    hints,
+                    base,
+                } => (tasks, next, issues, stop, hints, base),
+                other => return Err(client::unexpected(other)),
+            };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -165,12 +172,14 @@ pub fn status(
                 next,
                 issues,
                 stop,
+                base,
             };
             to_json(&here.project, list)?
         } else if closed {
             closed_list(&here.label, &tasks)
         } else {
             let mut text = { stop.as_deref() }.map_or_default(|stop| stop_text(daemon, stop));
+            text += &{ base.as_deref() }.map_or_default(|base| base_text(daemon, base));
             text += &list(daemon, &here.label, &tasks, next.as_ref());
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
@@ -228,6 +237,26 @@ fn stop_text(daemon: &Address, stop: &Stop) -> String {
     let (why, ago) = (one_line(&stop.to_string()), age(stop.at, SystemTime::now()));
     let how = host::commands_in(daemon, HOW_TO_START);
     format!("{why}\nstopped {ago} ago, {how}\n\n")
+}
+
+/// Empty if there is nothing that the person has to know.
+fn base_text(daemon: &Address, base: &BaseStatus) -> String {
+    let mut text = String::new();
+    if let Some(behind) = behind(base, SystemTime::now()) {
+        let how = host::command_for(daemon, "project update-base");
+        text += &one_line(&behind);
+        if base.can_update() {
+            let _ = write!(text, ", `{how}` gets them");
+        }
+        text.push('\n');
+    }
+    if let Some(settings) = &base.settings {
+        let _ = writeln!(text, "{}", one_line(&settings.to_string()));
+    }
+    if !text.is_empty() {
+        text.push('\n');
+    }
+    text
 }
 
 /// The open tasks, the order in which they start, and how many are closed.
@@ -412,6 +441,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
         task,
         worktree: _,
         agent: _,
+        settings_from: _,
         interactive: _,
         prompt: _,
         issue: _,
@@ -563,6 +593,9 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     let zone = &TimeZone::system();
     let here = Now { at: now, zone };
     let [priority, queue] = queue::facts(task, now);
+    let start = { start.as_ref() }
+        .filter(|start| start.base.is_some() || start.describe().is_some())
+        .map(StartedAt::told);
     let named = |text: String| host::commands_in(daemon, &text);
     let facts = [
         ("activity", activity(task, now)),
@@ -575,7 +608,11 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
             (!began_again.is_empty()).then(|| began_again.join("; ")),
         ),
         ("branch", Some(task.branch.clone())),
-        ("start", start.as_ref().and_then(StartedAt::describe)),
+        ("start", start),
+        (
+            "settings",
+            details.settings_from.as_ref().map(ToString::to_string),
+        ),
         // It is about the earlier tasks or the base branch, and names them itself.
         ("built on", task.about_earlier.clone()),
         ("worktree", worktree),

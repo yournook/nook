@@ -1,6 +1,8 @@
 use std::path::PathBuf;
 
 use nook_agent::{Adapter, Kind, Sandbox, Start, StartContext};
+use nook_protocol::base::SettingsFrom;
+use nook_protocol::config::event::ConfigRecorded;
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
     CopiedFile, Decider, Decision, DoneSaid, EndAnnounced, Event, OperationRefused,
@@ -324,6 +326,7 @@ fn the_start_and_the_tasks_that_it_has_change_together() {
         base_commit: "ba5e".to_owned(),
         contains: vec![TaskId::new(5).unwrap()],
         from_github: None,
+        base: None,
     });
     let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
     assert_eq!(taken.base_commit, Some(sample_built_on().start));
@@ -600,6 +603,7 @@ fn a_conversation_that_is_gone_leaves_the_worktree_as_ready_as_it_was() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         }),
         not_prepared.clone(),
     ];
@@ -1199,6 +1203,7 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         })
     };
     let events = [
@@ -1304,4 +1309,23 @@ fn work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that
         let ended = vec![told(), by(end)];
         assert_eq!(unfinished(&[ended]), Some(1), "{end}");
     }
+}
+
+#[test]
+fn the_settings_that_counted_are_those_of_the_last_run() {
+    let config = |settings_from| {
+        let sample = sample_config();
+        Event::ConfigRecorded(ConfigRecorded {
+            settings_from,
+            ..sample
+        })
+    };
+    let from = SettingsFrom::GitHub {
+        branch: "main".to_owned(),
+        newer: 2,
+    };
+    let (github, same) = (config(Some(from.clone())), config(None));
+    let events = [&same, &github].map(Clone::clone).to_vec();
+    assert_eq!(history(events).settings_from(), Some(&from));
+    assert_eq!(history(vec![github, same]).settings_from(), None);
 }

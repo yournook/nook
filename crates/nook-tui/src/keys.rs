@@ -319,6 +319,7 @@ impl App {
             KeyAction::Closed => self.open_closed(),
             KeyAction::Usage => self.open_usage(),
             KeyAction::UpdateNook => self.open_new_version(),
+            KeyAction::UpdateBase => self.update_base(),
             KeyAction::Settings => self.open_settings(),
             KeyAction::WaitingIssues => self.open_waiting_issues(),
             KeyAction::ReadIssues => self.read_issues_now(),

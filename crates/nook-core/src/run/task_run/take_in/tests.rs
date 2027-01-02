@@ -84,6 +84,8 @@ impl Fixture {
             ("GIT_CONFIG_NOSYSTEM", "1"),
         ];
         Look {
+            nook: NookDir::new(self.home.nook_dir()),
+            project: "app".parse().unwrap(),
             repo: self.repo.path().join(".git"),
             environment: environment.into_iter().collect(),
             id: TaskId::new(1).unwrap(),
@@ -170,7 +172,7 @@ fn nothing_is_taken_in_if_the_repository_is_not_from_github() {
 
     fixture.repo.write(".git/config", "[broken\n");
     let error = found(&look).unwrap_err().to_string();
-    assert!(error.contains("remote get-url origin failed"), "{error}");
+    assert!(error.contains("bad config line"), "{error}");
 }
 
 #[tokio::test]
@@ -378,4 +380,11 @@ fn the_log_says_why_the_base_branch_was_not_taken_in() {
     assert!(log.contains("could not take the base branch in"), "{log}");
     assert!(log.contains("the disk is full"), "{log}");
     assert!(log.contains("task=4"), "{log}");
+}
+
+#[test]
+fn the_log_says_why_it_was_not_kept_what_github_has() {
+    let ((), log) = logged(|| not_kept(&Error::other("the disk is full")));
+    assert!(log.contains("could not keep what GitHub has"), "{log}");
+    assert!(log.contains("the disk is full"), "{log}");
 }

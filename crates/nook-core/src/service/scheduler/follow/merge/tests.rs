@@ -61,7 +61,8 @@ fn whether_github_has_the_settings_is_looked_up_once_for_each_commit() {
             })),
             ..sample_status()
         };
-        look(repo.path(), &Environment::default(), &task, &mut status).unwrap();
+        let (environment, mut fetches) = (Environment::default(), Fetches::default());
+        look(repo.path(), &environment, &task, &mut status, &mut fetches).unwrap();
         let found = status.if_nook_merges.unwrap().settings.unwrap();
         assert_eq!((&*found.commit, found.are_there), (&*used, are_there));
     }

@@ -14,12 +14,13 @@ use super::rest::{Keeper, LEFT};
 use super::submodules;
 use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
+use crate::records::github_base::Known;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Seen, Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::bases::is_ancestor;
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::{find_branch, resolve_branch};
 use crate::repository::git::{git, listed, untracked_path};
 use crate::repository::prepared::{self, made::is_left_out};
 use crate::repository::task_git::{TaskGit, dir_of};
@@ -107,6 +108,15 @@ fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     Ok((task, trigger))
 }
 
+/// Whether GitHub has named the base branch, so that only the clone lacks it.
+fn is_on_github(repo: &Path, base: &str, teardown: Option<&Teardown<'_>>) -> Result<bool, Error> {
+    let Some(Teardown { nook, project, .. }) = teardown else {
+        return Ok(false);
+    };
+    let known = Known::read(nook, project);
+    Ok(known.only_on_github(repo, base)?.is_some())
+}
+
 /// The caller holds the [`ProjectLock`].
 fn remove_worktree_and_branch(
     store: &mut EventStore,
@@ -142,11 +152,19 @@ fn remove_worktree_and_branch(
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
         untracked_prepared = check_no_changes(git, &unchanged)?;
     }
-    let base_commit = resolve_branch(repo, base)?;
+    let base_commit = find_branch(repo, base)?;
+    if base_commit.is_none() && !is_on_github(repo, base, teardown)? {
+        return Err(Error::BranchNotFound {
+            branch: base.to_owned(),
+        });
+    }
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
-    let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
+    let merged = match base_commit {
+        Some(base_commit) => is_ancestor(repo, &branch_commit, &base_commit)?,
+        None => false,
+    };
 
     let git = git.as_ref();
     let problems = tear_down(store, repo, task, git, &untracked_prepared, teardown)?;

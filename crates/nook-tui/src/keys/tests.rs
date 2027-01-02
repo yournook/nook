@@ -3,11 +3,13 @@ use std::fs;
 use std::path::Path;
 use std::sync::LazyLock;
 
+use nook_protocol::base::samples::base;
 use nook_protocol::protocol::Response;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::{Task, TaskState};
 
 use super::{command, label, name, named, pair, *};
+use crate::app::Update;
 use crate::asker::Answer;
 use crate::fixtures::*;
 use crate::help::Topic;
@@ -107,9 +109,15 @@ fn everywhere() -> Vec<(String, App)> {
     type_keys(&mut closed, "/a\n");
     all.push(("a search in the closed tasks".to_owned(), closed));
     let mut projects = managing(Scheme::Plain);
+    let with_base = |app: &mut App| {
+        let base = Some(base(0, 3));
+        from_daemon(app, Update::Message(Response::ProjectBase { base }));
+    };
+    with_base(&mut projects);
     render(&mut projects, SIZE.0, SIZE.1);
     all.push(("the first project".to_owned(), projects.clone()));
     press(&mut projects, control('j'));
+    with_base(&mut projects);
     all.push(("the second project".to_owned(), projects.clone()));
     press(&mut projects, control('p'));
     all.push(("the list of projects".to_owned(), projects));

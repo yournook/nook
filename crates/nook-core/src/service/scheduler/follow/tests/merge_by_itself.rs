@@ -214,7 +214,7 @@ async fn without_both_files_nothing_is_asked_for_or_merged() {
         assert_eq!(asked, vec![asked[0].clone(); 2], "{why}");
         assert!(asked[0].contains("graphql"), "{why}");
         assert_eq!(fixture.github.suites_asked(), Vec::<String>::new(), "{why}");
-        assert!(!fetched(&fixture), "{why}");
+        assert!(fetched(&fixture), "the next task starts from it: {why}");
         assert_eq!(fixture.status().base_now, None, "{why}");
         assert_eq!(fixture.changed_holds(), [], "{why}");
         // That the base branch has moved.
@@ -725,7 +725,8 @@ async fn after_a_release_nook_tries_at_once() {
     fixture.assert_merged_once("the person released it");
 }
 
-/// The base branch is asked for in each round, and without a connection, each try takes its time.
+/// Without a connection, each try takes its time. The base branch is fetched for the tasks that start
+/// next, and then for each one that could be merged.
 #[tokio::test]
 async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only() {
     let mut fixture = Fixture::about_to_merge().await;
@@ -739,7 +740,7 @@ async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only
             "ssh: connect to host github.com port 22: Connection refused",
             1,
         ),
-        ("git@github.com: Permission denied (publickey).", 2),
+        ("git@github.com: Permission denied (publickey).", 3),
     ] {
         fs::write(&asked, "").unwrap();
         fixture.connect_with(&format!(

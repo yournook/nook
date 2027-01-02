@@ -1170,6 +1170,11 @@ impl Render for Shell {
                     screens::issues::open(project, window, cx);
                 }
             }))
+            .on_action(cx.listener(|it, _: &keys::UpdateBase, window, cx| {
+                if let Some(project) = it.project_key(cx) {
+                    screens::project::update_base(&project, window, cx);
+                }
+            }))
             .on_action(cx.listener(|it, _: &keys::ShowLead, window, cx| {
                 if let Some(of) = it.leads(Nook::read(cx).snapshot()) {
                     screens::talk::open_lead(of, window, cx);

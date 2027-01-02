@@ -1,9 +1,13 @@
 //! A person can have pulled since the run read the refs. See
 //! `docs/security-model.md#what-nook-protects`.
 
+use std::collections::BTreeMap;
+use std::time::SystemTime;
+
 use nook_test_support::{FakeGitHub, write_executable};
 
 use super::*;
+use crate::records::github_base::{heard, whom_to_ask};
 use crate::system::environment::Environment;
 
 fn in_runtime<T>(work: impl FnOnce() -> T) -> T {
@@ -359,4 +363,21 @@ fn a_pull_before_a_kept_end_is_recorded_needs_nobody_once_the_agent_has_ended() 
         };
         assert_eq!(cloned.found(), expected);
     }
+}
+
+/// Nook can have moved the branch itself before the daemon ended, and GitHub can be silent now.
+#[test]
+fn what_github_had_named_before_counts_as_pulled_without_a_question() {
+    let mut cloned = Cloned::new(true);
+    let moved = cloned.moves("main", false);
+    let (nook, project) = (&cloned.fixture.nook, &cloned.fixture.project);
+    let git_dir = cloned.fixture.repo.path().join(".git");
+    let remote = whom_to_ask(nook, project, &git_dir, &cloned.environment).unwrap();
+    let origin = remote.unwrap().origin;
+    let named = BTreeMap::from([("main".to_owned(), moved.new.unwrap())]);
+    heard(nook, project, &origin, &named, SystemTime::now()).unwrap();
+
+    assert_eq!(cloned.settle().unwrap().state, TaskState::Verifying);
+    assert!(!cloned.was_asked());
+    assert_eq!(cloned.found(), [vec![], vec![MAIN.to_owned()]]);
 }

@@ -5,10 +5,14 @@
 //! the base branch, only the hashes that GitHub named, so a change of the agent is always counted.
 //! The exception is the commits of earlier tasks that the task needs, which nook recorded itself.
 
-use std::path::Path;
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
-use crate::repository::git::{Git, git, merge_tree};
+use crate::repository::git::{Git, PROTOCOLS, git, merge_tree};
+use crate::repository::objects::{ALTERNATES, object_dirs};
+use crate::repository::recent::Recent;
 use crate::repository::task_git::TaskGit;
 
 /// The commits that GitHub named while the task had a pull request.
@@ -119,10 +123,46 @@ pub(crate) fn there(repo: &Path, commits: &[String]) -> Result<Vec<String>, Erro
     Ok(found)
 }
 
+/// In a partial clone, Git would otherwise fetch the commit to look whether it is there.
 pub(crate) fn has_commit(repo: &Path, commit: &str) -> Result<bool, Error> {
-    git(repo, ["cat-file", "-e", commit]).succeeds()
+    let look = git(repo, ["cat-file", "-e", commit]);
+    look.env(PROTOCOLS, "").succeeds()
+}
+
+/// As [`has_commit`], for who asks again and again. It takes no Git as long as nothing was deleted
+/// from where the commit can be.
+pub(crate) fn has_commit_still(repo: &Path, commit: &str) -> Result<bool, Error> {
+    static SEEN: Recent<String, Places> = Recent::new();
+    // An error says that only Git knows where the objects are.
+    let places = places_of(repo, commit).ok();
+    let key = commit.to_owned();
+    if places.is_some() && SEEN.get(repo, &key) == places {
+        return Ok(true);
+    }
+    let is_there = has_commit(repo, commit)?;
+    if is_there && let Some(places) = places {
+        SEEN.keep(repo, key, places);
+    }
+    Ok(is_there)
+}
+
+/// When each directory that can have the commit changed last, and the files that name more of them.
+type Places = Vec<[Option<(u64, i64, i64)>; 3]>;
+
+fn places_of(repo: &Path, commit: &str) -> Result<Places, Error> {
+    let of_commit = commit.get(..2).unwrap_or(commit);
+    let changed = |path: PathBuf| {
+        let found = fs::metadata(path).ok()?;
+        Some((found.ino(), found.ctime(), found.ctime_nsec()))
+    };
+    let dirs = object_dirs(&repo.join("objects"))?.into_iter();
+    let places = dirs.map(|dir| ["pack", of_commit, ALTERNATES].map(|it| changed(dir.join(it))));
+    Ok(places.collect())
 }
 
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {
     git(repo, ["merge-base", "--is-ancestor", ancestor, commit]).succeeds()
 }
+
+#[cfg(test)]
+mod tests;

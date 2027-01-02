@@ -1,19 +1,21 @@
 //! The `nook.toml` of a repository is always read from a commit, never from a working tree, so an
 //! agent cannot weaken the checks by editing it in its own worktree.
 
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
 
 use crate::Error;
+use crate::records::github_base::Known;
 use crate::repository::branch::{default_branch_at, resolve_branch};
 use crate::repository::git::git;
 use crate::repository::project::{Project, ProjectName, Registry};
+use crate::repository::recent::Recent;
 use crate::system::paths::NookDir;
 
 pub use nook_protocol::config::*;
+
+use nook_protocol::base::SettingsFrom;
 
 pub use settings::{Settings, merge};
 
@@ -39,21 +41,106 @@ pub(crate) fn load_at(
     branch: &str,
     config_commit: String,
 ) -> Result<LoadedConfig, Error> {
+    with_home(home_settings(nook)?, repo, branch, config_commit)
+}
+
+fn with_home(
+    home: Settings,
+    repo: &Path,
+    branch: &str,
+    config_commit: String,
+) -> Result<LoadedConfig, Error> {
     let project = project_settings(repo, &config_commit)?;
-    let config = merge(home_settings(nook)?, project);
+    let config = merge(home, project);
     tracing::debug!(%branch, %config_commit, "loaded the configuration");
     Ok(LoadedConfig {
         config,
         branch: branch.to_owned(),
         config_commit,
+        settings_from: None,
     })
 }
 
+/// The `nook.toml` is [the one that counts](Counts). GitHub is not asked.
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
-    let (branch, commit) = default_branch_at(&project.git_dir)?;
-    let loaded = load_at(nook, &project.git_dir, &branch, commit)?;
+    let loaded = Counts::read(nook, &project)?.load(&project.git_dir)?;
     Ok((project, loaded))
+}
+
+/// Which `nook.toml` counts, also if that one is not valid: the one that [GitHub named
+/// last](crate::records::github_base) in the default branch, if the branch here is a part of that,
+/// and otherwise the one here. So a run that starts from what GitHub has gets the gates that are
+/// there.
+pub(crate) struct Counts {
+    home: Settings,
+    /// The default branch.
+    pub(crate) branch: String,
+    /// Its last commit here.
+    pub(crate) here: String,
+    /// The commit that the `nook.toml` is from.
+    pub(crate) commit: String,
+    from: Option<SettingsFrom>,
+    takes_in_base: bool,
+}
+
+impl Counts {
+    pub(crate) fn read(nook: &NookDir, project: &Project) -> Result<Self, Error> {
+        let repo = &project.git_dir;
+        let (branch, here) = default_branch_at(repo)?;
+        let home = home_settings(nook)?;
+        let takes_in_base = takes_in_base(&home, repo, &here);
+        let on_github = if takes_in_base {
+            Known::read(nook, &project.name).on_github(repo, &branch, &here)?
+        } else {
+            None
+        };
+        let is_same = |commit| {
+            let settings = |commit| project_settings(repo, commit).ok();
+            settings(commit).is_some_and(|there| settings(&here) == Some(there))
+        };
+        let from = on_github
+            .as_ref()
+            .and_then(|it| match (it.ahead, it.behind) {
+                _ if is_same(&it.commit) => None,
+                (0, newer) => Some(SettingsFrom::GitHub {
+                    branch: branch.clone(),
+                    newer,
+                }),
+                (own, _) => Some(SettingsFrom::Here {
+                    branch: branch.clone(),
+                    own,
+                }),
+            });
+        let commit = match on_github {
+            Some(on_github) if on_github.ahead == 0 => on_github.commit,
+            _ => here.clone(),
+        };
+        Ok(Self {
+            home,
+            branch,
+            here,
+            commit,
+            from,
+            takes_in_base,
+        })
+    }
+
+    pub(crate) fn load(self, repo: &Path) -> Result<LoadedConfig, Error> {
+        let mut loaded = with_home(self.home, repo, &self.branch, self.commit)?;
+        loaded.settings_from = self.from;
+        loaded.config.take_in_base = self.takes_in_base;
+        Ok(loaded)
+    }
+}
+
+/// The `nook.toml` here says it, also for the run itself. That of GitHub counts only because nook
+/// asks there, so it could turn that off, but never on again. One that is not valid turns nothing
+/// off.
+fn takes_in_base(home: &Settings, repo: &Path, here: &str) -> bool {
+    let ours = project_settings(repo, here).ok();
+    let ours = ours.and_then(|settings| settings.worktree.take_in_base);
+    ours.or(home.worktree.take_in_base).unwrap_or(true)
 }
 
 /// Without `~/.nook/nook.toml`, there are no settings.
@@ -74,25 +161,26 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     parse_bytes(ConfigFile::Home, bytes)
 }
 
-/// The daemon asks again and again, so the settings of the last commit of each repository are kept,
-/// which takes no git to read again.
+/// The daemon asks again and again, so the last settings of each repository are kept, which takes no
+/// git to read again. So is why one is not valid.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
-    static LAST: Mutex<BTreeMap<PathBuf, (String, Settings)>> = Mutex::new(BTreeMap::new());
-    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((of, settings)) = last().get(repo)
-        && of == commit
-    {
-        return Ok(settings.clone());
-    }
-    let settings = read_project_settings(repo, commit)?;
-    last().insert(repo.to_owned(), (commit.to_owned(), settings.clone()));
-    Ok(settings)
+    static LAST: Recent<String, Result<Settings, String>> = Recent::new();
+    let key = commit.to_owned();
+    let settings = if let Some(kept) = LAST.get(repo, &key) {
+        kept
+    } else {
+        let read = read_project_settings(repo, commit)?;
+        LAST.keep(repo, key, read.clone());
+        read
+    };
+    settings.map_err(Error::other)
 }
 
-fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
+/// The inner error says why the `nook.toml` of the commit is not valid, which stays so.
+fn read_project_settings(repo: &Path, commit: &str) -> Result<Result<Settings, String>, Error> {
     let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
-        return Ok(Settings::default());
+        return Ok(Ok(Settings::default()));
     };
     let mode = entry.split_whitespace().next().unwrap_or_default();
     if !matches!(mode, "100644" | "100755") {
@@ -103,13 +191,13 @@ fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
             _ => format!("an entry of mode {mode}"),
         };
         let message = format!("must be a regular file, found {found}");
-        return Err(file_issue(ConfigFile::Project, &message));
+        return Ok(Err(file_issue(ConfigFile::Project, &message).to_string()));
     }
     let spec = format!("{commit}:{CONFIG_FILE}");
     let bytes = git(repo, ["cat-file", "blob", &spec])
         .find()?
         .unwrap_or_default();
-    parse_bytes(ConfigFile::Project, bytes)
+    Ok(parse_bytes(ConfigFile::Project, bytes).map_err(|error| error.to_string()))
 }
 
 fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {

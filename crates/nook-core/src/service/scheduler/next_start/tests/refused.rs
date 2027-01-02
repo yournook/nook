@@ -167,6 +167,7 @@ impl App {
                 base_commit: self.repo.head(),
                 contains: Vec::new(),
                 from_github: None,
+                base: None,
             }),
             step(TaskState::Preparing, Trigger::PreparationSucceeded),
             Event::AccountTaken(AccountTaken {

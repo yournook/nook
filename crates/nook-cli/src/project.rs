@@ -1,4 +1,4 @@
-use anyhow::Context;
+use anyhow::{Context, bail};
 use clap::Subcommand;
 use clap::builder::NonEmptyStringValueParser;
 use nook_client::text::{lines, one_line};
@@ -97,6 +97,17 @@ pub enum ProjectCommand {
         /// several have the same [default: the project of the current directory].
         project: Option<String>,
     },
+    /// Bring the base branch here to what GitHub has.
+    ///
+    /// Tasks start at what GitHub has in any case, so this is for your own work in the
+    /// repository. Nothing of yours is changed: if the branch has commits that GitHub does
+    /// not have, or a file that you changed is in the way, it stays where it is, and the
+    /// command says what to do.
+    UpdateBase {
+        /// The name that is shown for the project, or its internal name if
+        /// several have the same [default: the project of the current directory].
+        project: Option<String>,
+    },
 }
 
 pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
@@ -107,6 +118,7 @@ pub fn run(daemon: &Address, command: ProjectCommand) -> anyhow::Result<()> {
             now,
         } => stop(daemon, project, reason, now),
         ProjectCommand::Start { project } => start(daemon, project),
+        ProjectCommand::UpdateBase { project } => update_base(daemon, project),
         ProjectCommand::Rename { name } => rename(daemon, name),
         ProjectCommand::Join { group, project } => {
             let group = ToGroup::Existing(GroupKey::Name(group));
@@ -192,6 +204,19 @@ fn start(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
         "started the project \"{}\"",
         one_line(project.display_name.as_str())
     );
+    Ok(())
+}
+
+fn update_base(daemon: &Address, name: Option<String>) -> anyhow::Result<()> {
+    let (mut connection, project) = named_or_current(daemon, name)?;
+    let request = Request::UpdateBase {
+        project: project.name,
+    };
+    match connection.request(&request)? {
+        Response::BaseUpdated(updated) => println!("{}", one_line(&updated.to_string())),
+        Response::BaseNotUpdated(refusal) => bail!("{}", one_line(&refusal.to_string())),
+        other => return Err(client::unexpected(other)),
+    }
     Ok(())
 }
 

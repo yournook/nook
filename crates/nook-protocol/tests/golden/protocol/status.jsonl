@@ -248,6 +248,21 @@
     "reason": "while task 7 ran, hooks/pre-commit changed",
     "at_ms": 1700000000123
   },
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": {
+      "commit": "ba5e2",
+      "asked_at_ms": 1700000000123,
+      "ahead": 0,
+      "behind": 3
+    },
+    "settings": {
+      "from": "github",
+      "branch": "main",
+      "newer": 3
+    }
+  },
   "hints": [
     "the agent \"main\" has no `kind`"
   ]
@@ -607,7 +622,19 @@
     "contains": [
       5,
       6
-    ]
+    ],
+    "base": {
+      "branch": "main",
+      "from": "here",
+      "why": "own_commits",
+      "count": 2
+    },
+    "first": "ba5e0"
+  },
+  "settings_from": {
+    "from": "here",
+    "branch": "main",
+    "own": 2
   },
   "commit": "c0ffee",
   "commits_by_hand": [

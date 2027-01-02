@@ -9,7 +9,7 @@ Each field is null if nothing is known about it. Otherwise it is an object:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `count` | number | How many it is as far as nook knows. |
-| `is_exact` | boolean | Whether that is all. If not, it is at least `count`, because something unknown belongs to it, such as a run whose agent told nothing. |
+| `is_exact` | boolean | Whether that is all, as far as nook can tell. If not, it is at least `count`, because something unknown belongs to it, such as a run whose agent told nothing. |
 
 An unknown number is never given as 0.
 

@@ -110,7 +110,7 @@ fn a_line_that_begins_where_the_log_is_cut_stays_whole() {
     };
     assert_eq!(read("one\ntwo\nsix", 7), ("two\nsix".to_owned(), true));
     assert_eq!(read("one\ntwo\nsix", 6), ("six".to_owned(), true));
-    assert_eq!(read("one\ntwo\nsix", 11).1, false);
+    assert!(!read("one\ntwo\nsix", 11).1);
 }
 
 #[test]

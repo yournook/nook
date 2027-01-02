@@ -41,11 +41,11 @@ The branch starts from `origin/start-tasks-from-the-newest-base` (7e46765c, pull
 
 ## What I ran
 
-On Linux x86-64, in a container as root. What needs a normal user ran as another user, `tester`, with a umask of 022 where a test compares modes.
+On Linux x86-64, in a container as root. `nook-cli`, `gui/`, and the small crates ran before the last commit of code, which adds tests and moves a log line. What needs a normal user ran as another user, `tester`, with a umask of 022 where a test compares modes.
 
 - `cargo fmt --all --check`: clean.
 - `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
-- `nook-core`, unit tests, as `tester`: 2673 passed, 1 failed, 3 ignored. The one is `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only`. It fails on 7e46765c too: that commit fetches once more in a round, for the next task, and the test still counted without that. I corrected the two numbers in the test, and it passes.
+- `nook-core`, unit tests, as `tester`, at the last change of the code: 2680 passed, 3 ignored. In the first run, `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only` failed. It fails on 7e46765c too: since #749, a round fetches once more, for the next task, and the test did not count that. I corrected its two numbers.
 - `nook-core`, other tests, as `tester`: 276 passed, 2 failed, only because Git refuses a repository of another user. As root, both pass.
 - `nook-cli`, all tests, as `tester`: 709 passed, 56 failed, 8 ignored. Each of the 56 passed afterwards: two after I corrected the golden files of `nook status --json`, which lacked the new field `unfinished`, and the others unchanged, once `ssh` was installed and the tests ran as the owner of the built program (root, and three of `update` as `tester`, because they need a directory that cannot be written to or a umask of 022).
 - End-to-end (`e2e_script -- --include-ignored`), as root with `ssh`: 5 passed.

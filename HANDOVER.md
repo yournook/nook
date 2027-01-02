@@ -64,4 +64,24 @@ New and additive in the protocol: `WhyNotUpdated::{WhomNookAsks, Unfinished}`, `
 
 ## What I ran
 
-The last run of all tests is still going on.
+On Linux x86-64, in a container. The normal user had a clone and a build of their own.
+
+| What | Result |
+| --- | --- |
+| `cargo fmt --all --check`, in the root and in `gui/` | passes |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings`, and in `gui/` without `nook-app` | passes |
+| Every test of the workspace at 9f464e4c (after it, only one test changed), as a normal user | passes, apart from the three below |
+| `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`, as a normal user | 5 pass, and all 30 cases end as expected |
+| Every test of `gui/` without `nook-app`, as a normal user | pass |
+
+The three that failed in the run of everything:
+
+- `a_queued_task_whose_agent_was_removed_…` changed the `nook.toml` before the first task had surely begun. That was a race in the test. It now waits (b280ecba), and passed 40 of 40 times with 8 at a time.
+- `the_first_task_of_a_rust_project_passes_…` needs `cargo`, which the normal user did not have. It passes as root.
+- `the_program_is_killed_when_the_terminal_is_dropped` failed because I had started the run with `nohup`, so the signal was ignored. Without it, it passes as both users.
+
+As root, 11 tests of `nook-core` fail, and as many did before my first change, because root can read and write everything. Two of `gui/` fail as root in the same way. The case `ssh` of the end-to-end script fails as root too. All of these pass as a normal user.
+
+To see that the tests protect the corrections, I took 30 parts of them out, one at a time. In 28 cases a test failed. In two, a test never ended: if a kept commit of a branch counts for ever, and if an update waits for what a hook leaves. One of the 28 went unnoticed at first, the look for a `git pull`; I corrected its test, which fails now. I did not do this for the findings 4, 7 (only its texts), and 10 of the trust review and 2 of the other one. All but the last, which is about a document, have a test.
+
+Not run: the tests that are marked as ignored, apart from the end-to-end cases, such as those with the real `cargo-mutants`; macOS; and Git 2.43 by itself.

@@ -77,7 +77,7 @@ impl MergePlan {
 
 impl Task {
     pub fn pull_request_to_merge(&self) -> Result<&PullRequest, Error> {
-        let mut readiness = self.pull_request_readiness();
+        let mut readiness = self.readiness_on_github();
         // To queue the same commit again is up to the user: the reason can have passed.
         if let Readiness::NeedsYou(problems) = &readiness
             && let [Problem::TakenOutOfQueue(_)] = problems[..]

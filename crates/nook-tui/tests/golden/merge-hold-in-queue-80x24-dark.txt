@@ -1,0 +1,65 @@
+ app  ? Help                                  Nothing needs you  0 of 4 running
+ Ready 1
+ ▌✓ 1   Show the plan on the invoice      PR #40 ▸ in the merge queue       20m
+
+
+
+
+  ╭─ Keep nook from merging task 1 by itself? ─────────────────────────── ✕ ─╮
+  │ Show the plan on the invoice                                             │
+  │                                                                          │
+  │ The merge queue has it already and may still merge it. Only GitHub can   │
+  │ take it out.                                                             │
+  │ If GitHub does not merge it, it waits for you. M lets nook do it again.  │
+  │                                                                          │
+  │                                                                          │
+  │  enter Hold merge   esc Cancel                                           │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+
+
+
+
+
+  space More   enter Open   i Talk…   n New
+--- looks
+hiiihkokkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhbbbbbbbhbbbbbhbbbhhbhbbhbhbbbbbbbh
+.ddddd.a........................................................................
+kefkckkkllllklllkllllkllklllklllllllkkkkkkcckccckckcckccckccccckccccckkkkkkkccck
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+..mmhnnnnhnnnnhnnnnhnnnnnnnhnnnnhnhnnhnnnnnnnhmmmmmmmmmmmmmmmmmmmmmmmmmmmklkmm..
+..mhiiiihiiihiiiihiihiiihiiiiiiihhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mhjgggggjggggjgggggjhkoookkkkkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm..
+..mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm..
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+hkoooookkkkkkhkoooookkkkkkhkokkkkkkkhkokkkkkhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+
+a dim
+b dim on panel
+c dim on surface
+d green bold
+e green on surface
+f green on surface bold
+g ink on red bold
+h on panel
+i on panel bold
+j on red
+k on surface
+l on surface bold
+m red on panel
+n red on panel bold
+o yellow on surface bold

@@ -9,27 +9,27 @@
                      ││  / Suchen                                                                │
                      ││                                                                          │───────────── 1 T. ─╮
                      ││ Auf dem Board und in allen Fenstern                                      │the unused feature… │
-                     ││ Die Liste der Tasten                             space                   │üfungen bestanden   │
-                     ││ Die Hilfe                                        ?                       │✓Prüfung -Du ·PR ───╯
-                     ││ nook verlassen, zweimal gedrückt                 q                       │
-                     ││ Gewähltes öffnen, oder damit weitermachen        enter                   │
-                     ││ Einen Schritt zurück                             q                       │
-                     ││ Eins nach unten                                  j, down                 │
-                     ││ Eins nach oben                                   k, up                   │
-                     ││ Nach links, oder zurück von den Projekten        h, left                 │
-                     ││ Nach rechts                                      l, right                │
-                     ││ Zum ersten, oder zum Anfang                      g, home                 │
-                     ││ Zum letzten, oder zum Ende                       G, end                  │
-                     ││ 3 Aufgaben oder halbe Höhe nach unten            ctrl+d                  │
-                     ││ 3 Aufgaben oder halbe Höhe nach oben             ctrl+u                  │
-                     ││ Die nächste Aufgabe, die dich braucht            tab                     │
-                     ││ Die davor                                        shift+tab               │
-                     ││ Zur Liste der Projekte, oder zurück              ctrl+p                  │
+                     ││ Die Liste der Tasten                              space                  │üfungen bestanden   │
+                     ││ Die Hilfe                                         ?                      │✓Prüfung -Du ·PR ───╯
+                     ││ nook verlassen, zweimal gedrückt                  q                      │
+                     ││ Gewähltes öffnen, oder damit weitermachen         enter                  │
+                     ││ Einen Schritt zurück                              q                      │
+                     ││ Eins nach unten                                   j, down                │
+                     ││ Eins nach oben                                    k, up                  │
+                     ││ Nach links, oder zurück von den Projekten         h, left                │
+                     ││ Nach rechts                                       l, right               │
+                     ││ Zum ersten, oder zum Anfang                       g, home                │
+                     ││ Zum letzten, oder zum Ende                        G, end                 │
+                     ││ 3 Aufgaben oder halbe Höhe nach unten             ctrl+d                 │
+                     ││ 3 Aufgaben oder halbe Höhe nach oben              ctrl+u                 │
+                     ││ Die nächste Aufgabe, die dich braucht             tab                    │
+                     ││ Die davor                                         shift+tab              │
+                     ││ Zur Liste der Projekte, oder zurück               ctrl+p                 │
                      ││                                                                          │
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 58 weitere ─╯
+                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 59 weitere ─╯
   + Neues Projekt    │
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks
@@ -44,7 +44,7 @@ fssullusccssffssiisssmaqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq
 .....................maqswssssssssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqammmmmmmmmmmmm.d.dd.mm.
 .....................maqbbbqbbbqbbbbbqbbbqbbqbbbbbqbbbbbbbbqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa....................m.
-.....................mastttstttttstttsttttttssssssssssssssssssssssssssssstttttsssssssssssssssssssaddddddd.ddddddddd...m.
+.....................mastttstttttstttsttttttsssssssssssssssssssssssssssssstttttssssssssssssssssssaddddddd.ddddddddd...m.
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqagggggggg.ddd.ddd.mmmm.
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................
 .....................maqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqa......................

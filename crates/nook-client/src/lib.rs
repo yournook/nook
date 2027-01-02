@@ -8,6 +8,7 @@ mod hint;
 pub mod history;
 pub mod lead;
 mod lock_holder;
+pub mod merge_hold;
 mod patience;
 pub mod places;
 mod refusal;

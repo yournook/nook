@@ -27,7 +27,7 @@ use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::scrollbar::scrollbar;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, medium, mono, strong, words};
+use crate::ui::words::{line, medium, mono, strong, told, words};
 use crate::updates::Updates;
 
 /// How wide the columns are beside each other.
@@ -359,7 +359,7 @@ impl Shell {
             return nothing("", cx)
                 .px(px(40.))
                 .child(
-                    words(misfit.says, 16., cx.theme().body)
+                    told(&misfit.says, 16., cx.theme().body)
                         .max_w(px(560.))
                         .text_center(),
                 )

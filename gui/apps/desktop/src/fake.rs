@@ -63,6 +63,8 @@ pub struct State {
     pub more: usize,
     /// Of every task that was not decided about.
     pub phase: TaskState,
+    /// What every task that passed is like.
+    pub passed: Option<Box<Task>>,
     /// The agents wait for an answer.
     pub waits: bool,
     /// The texts of the tasks that were created in the first project.
@@ -148,6 +150,11 @@ fn task_of(id: TaskId, state: &State, phase: TaskState) -> (Task, TaskDetails) {
     details.task.state = phase;
     if phase == TaskState::Passed {
         with_pull_request(&mut now);
+        if let Some(passed) = &state.passed {
+            now.merging.clone_from(&passed.merging);
+            now.pull_request_status
+                .clone_from(&passed.pull_request_status);
+        }
     }
     let action = |kind| Action {
         kind,
@@ -188,6 +195,7 @@ impl Fake {
             titles: ["one", "two"],
             more: 0,
             phase: TaskState::NeedsReview,
+            passed: None,
             waits: false,
             created: Vec::new(),
             stops: false,

@@ -70,6 +70,7 @@ pub(super) fn of(cause: CauseKind, details: &TaskDetails, runs: &Runs) -> Vec<Pl
         | CauseKind::TakenOutOfQueue
         | CauseKind::UpdateFailed
         | CauseKind::PushFailed => page().collect(),
+        CauseKind::YouMerge => before_merge(details),
         CauseKind::NotClosed => [worktree()].into_iter().chain(page()).collect(),
         CauseKind::CiFailed => {
             let checks = checks(details, |check| {

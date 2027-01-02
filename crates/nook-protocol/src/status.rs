@@ -24,7 +24,9 @@ use crate::limit::{self, GateLimit};
 use crate::next_start::StartReport;
 use crate::note::LastMessage;
 use crate::pattern::PathPattern;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, MergeReport, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+};
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
@@ -58,12 +60,15 @@ pub struct TaskReport {
     /// `None` if it needs nobody. Only `Scheduler::tasks` and `Scheduler::task_details` know it.
     #[serde(default)]
     pub needs_you: Option<Box<NeedsYou>>,
+    #[serde(flatten)]
+    pub merge: Box<MergeReport>,
 }
 
 impl From<Task> for TaskReport {
     fn from(task: Task) -> Self {
         Self {
             about_earlier: task.about_earlier(),
+            merge: Box::new(MergeReport::of(&task)),
             starts: Box::new(StartReport::of(&task)),
             id: task.id,
             branch: task.branch,
@@ -222,6 +227,7 @@ impl TaskDetails {
             self.pull_request.as_ref(),
             self.pull_request_status.as_ref(),
         )
+        .with(self.task.merge.merger.as_ref())
     }
 
     #[must_use]

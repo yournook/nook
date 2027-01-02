@@ -1,6 +1,7 @@
 use nook_client::clock::Now;
-use nook_client::text::{quiet, waits_for_you};
+use nook_client::text::{one_line, quiet, waits_for_you};
 use nook_protocol::event::Verdict;
+use nook_protocol::pull_request::{HoldChange, MergedBy};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskState};
 use nook_words::say;
@@ -72,10 +73,13 @@ impl Status {
         let results = details.reading.results.iter();
         let by_itself = results.flat_map(|results| results.details.began_again.clone());
         let said = new.into_iter().chain(more).chain(about);
-        let said: Vec<String> = said.chain(retries(overview)).chain(by_itself).collect();
+        let said: Vec<String> = { said.chain(retries(overview)).chain(by_itself) }
+            .chain(held_back(overview))
+            .collect();
         let (name, next) = name_and_next(overview);
         let is_put_off = found.filter(|_| overview.next_start().is_none());
         let next = match Then::of(details, overview, looked, false, keys) {
+            Some(_) if overview.needs_only_merge() => fill(keys, next),
             Some(then) => then.next(),
             None => fill(keys, is_put_off.map_or(next, |_| by_hand::next())),
         };
@@ -94,6 +98,12 @@ fn retries(overview: &Task) -> Option<String> {
     let report = { overview.retries.report() }.filter(|_| has_stopped)?;
     let is_new = report.had == 0 && report.same_gate.is_none();
     (!is_new).then(|| say!("retries: {retries}", retries = report.describe()))
+}
+
+fn held_back(overview: &Task) -> Option<String> {
+    overview
+        .left_to_person()
+        .map(|merger| one_line(&merger.to_string()))
 }
 
 /// What comes next for a task that needs the user is what [`Then`] says. The text is for [`fill`].
@@ -122,7 +132,9 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
             say!("Next: you, if anything is found"),
         ),
         TaskState::NeedsReview => (say!("Undecided"), ""),
-        TaskState::Passed if overview.needs_person() => (say!("Undecided"), ""),
+        TaskState::Passed if overview.needs_person() && !overview.needs_only_merge() => {
+            (say!("Undecided"), "")
+        }
         TaskState::Passed => (say!("Ready"), next_of_ready(overview)),
         TaskState::Failed if overview.rejection().is_some() => (say!("Rejected by you"), again),
         TaskState::Failed => (say!("Failed"), again),
@@ -146,7 +158,13 @@ pub(super) fn next_of_ready(overview: &Task) -> &'static str {
     match overview.pull_request {
         Some(_) if can_push => say!("Next: a push to the pull request"),
         None if can_push => say!("Next: a pull request"),
-        Some(_) if overview.pull_request_to_merge().is_ok() => say!("<merge> merges it"),
+        Some(_) if overview.pull_request_to_merge().is_ok() => match overview.merger() {
+            Some(merger) if merger.by == MergedBy::Nook => say!("Next: nook merges it"),
+            Some(merger) if merger.can == Some(HoldChange::Release) => {
+                say!("<merge> merges it, <hold_merge> lets nook do it")
+            }
+            _ => say!("<merge> merges it"),
+        },
         Some(_) if has_other_commits(overview) => say!("<page> opens GitHub, to merge it there"),
         Some(_) => say!("It cannot be merged yet"),
         None => "",

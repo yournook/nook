@@ -13,7 +13,7 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{GroupId, ProjectGroup};
 use nook_protocol::stop::Stop;
 use nook_protocol::subscription::{LiveTasks, Slots};
-use nook_protocol::task::{Task, TaskId};
+use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::usage::Usage;
 use nook_words::say;
 use serde::{Deserialize, Serialize};
@@ -303,5 +303,20 @@ impl Snapshot {
         { self.waiting().into_iter() }
             .filter(|key| known.contains(&key.of_project()) && !waited(key))
             .collect()
+    }
+
+    /// The tasks that Nook has merged by itself since `before`, where they were still open.
+    #[must_use]
+    pub fn merged_since(&self, before: &Self) -> Vec<TaskKey> {
+        let tasks = { self.projects.iter() }.flat_map(|project| {
+            project
+                .tasks()
+                .map(|task| (project.key.task(task.id), task))
+        });
+        let is_new = |key: &TaskKey| before.task(key).is_some_and(|task| !task.state.is_closed());
+        let merged = tasks.filter(|(key, task)| {
+            task.state == TaskState::Merged && task.was_merged_by_nook() && is_new(key)
+        });
+        merged.map(|(key, _)| key).collect()
     }
 }

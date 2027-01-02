@@ -449,6 +449,9 @@ impl Engine {
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));
                 Response::OperationAnswered(answer.await?)
             }
+            Request::CheckSettings => Response::SettingsChecked {
+                mistake: s.mistake_in_settings().await,
+            },
             Request::RestartDaemon => Response::RestartPlanned {
                 active_tasks: s.plan_restart(),
             },

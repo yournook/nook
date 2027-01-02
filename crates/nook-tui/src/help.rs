@@ -424,11 +424,15 @@ fn github() -> Groups {
         says("<recheck>", say!("Runs its failed checks there again.")),
         says("<merge>", say!("Merges it, once you confirm.")),
         says(
+            "<hold_merge>",
+            say!("Keeps nook from merging it by itself, or lets it again."),
+        ),
+        says(
             "<close_pull_request>",
             say!("Only closes it. The task stays."),
         ),
         says("<update_base>", say!("Updates the base branch here.")),
-        says("#40", say!("A number of GitHub. Task 18 is one of nook.")),
+        says("#40", say!("On GitHub. Task 18 is one of nook.")),
     ]]
 }
 

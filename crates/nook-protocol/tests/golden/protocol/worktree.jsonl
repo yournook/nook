@@ -193,7 +193,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
@@ -378,7 +403,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "branch_deleted",
@@ -563,7 +613,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -754,7 +829,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -941,7 +1041,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "nothing_found",
@@ -1126,7 +1251,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -1315,7 +1465,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
@@ -1501,7 +1676,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -1691,7 +1891,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": {
@@ -1881,7 +2106,32 @@
           "goes_on": false
         }
       ]
-    }
+    },
+    "merger": {
+      "by": "person",
+      "is_merged": false,
+      "why": [
+        {
+          "kind": "commit_by_hand",
+          "text": "you made a commit",
+          "detail": "ba5eba11"
+        }
+      ],
+      "can": "release"
+    },
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
+          }
+        }
+      }
+    ]
   },
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "no_worktree",

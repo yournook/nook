@@ -27,7 +27,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 1,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 2,
@@ -45,7 +54,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 2,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 3,
@@ -63,7 +81,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 3,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 4,
@@ -81,7 +108,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 5,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 5,
@@ -99,7 +135,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 10,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 6,
@@ -187,7 +232,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 17,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 7,
@@ -239,7 +293,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 25,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 8,
@@ -257,7 +320,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 26,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 9,
@@ -332,7 +404,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 30,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 10,
@@ -350,7 +431,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 36,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 11,
@@ -396,7 +486,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 43,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 12,
@@ -460,7 +559,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 50,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 13,
@@ -520,7 +628,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 57,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 14,
@@ -599,7 +716,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 64,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 15,
@@ -617,7 +743,21 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": {
+        "by": "person",
+        "is_merged": true,
+        "why": [],
+        "can": null
+      },
+      "merge_holds": [
+        {
+          "number": 71,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 16,
@@ -643,7 +783,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 77,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 17,
@@ -669,7 +818,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 84,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 18,
@@ -687,7 +845,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 91,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 19,
@@ -745,7 +912,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 99,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 20,
@@ -809,7 +985,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 107,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 21,
@@ -827,7 +1012,16 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 115,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     },
     {
       "id": 22,
@@ -890,7 +1084,16 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "merger": null,
+      "merge_holds": [
+        {
+          "number": 125,
+          "what": {
+            "by": "unknown"
+          }
+        }
+      ]
     }
   ],
   "next": {
@@ -937,6 +1140,15 @@ $ nook status 1 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 1,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -1035,6 +1247,15 @@ $ nook status 2 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 2,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -1136,6 +1357,15 @@ $ nook status 3 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 3,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -1251,6 +1481,15 @@ $ nook status 4 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 5,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -1402,6 +1641,15 @@ $ nook status 5 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 10,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -1616,6 +1864,15 @@ $ nook status 6 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 17,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
@@ -1875,6 +2132,15 @@ $ nook status 7 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 25,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
@@ -1982,6 +2248,15 @@ $ nook status 8 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 26,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -2160,6 +2435,15 @@ $ nook status 9 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 30,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -2374,6 +2658,15 @@ $ nook status 10 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 36,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -2621,6 +2914,15 @@ $ nook status 11 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 43,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
@@ -2892,6 +3194,15 @@ $ nook status 12 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 50,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -3112,6 +3423,15 @@ $ nook status 13 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 57,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -3349,6 +3669,15 @@ $ nook status 14 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 64,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -3534,6 +3863,20 @@ $ nook status 15 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": {
+      "by": "person",
+      "is_merged": true,
+      "why": [],
+      "can": null
+    },
+    "merge_holds": [
+      {
+        "number": 71,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -3719,6 +4062,15 @@ $ nook status 16 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 77,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -3883,6 +4235,15 @@ $ nook status 17 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 84,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -4039,6 +4400,15 @@ $ nook status 18 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 91,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -4264,6 +4634,15 @@ $ nook status 19 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 99,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
@@ -4506,6 +4885,15 @@ $ nook status 20 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 107,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
@@ -4709,6 +5097,15 @@ $ nook status 21 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 115,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -4951,6 +5348,15 @@ $ nook status 22 --json
         }
       ]
     },
+    "merger": null,
+    "merge_holds": [
+      {
+        "number": 125,
+        "what": {
+          "by": "unknown"
+        }
+      }
+    ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,

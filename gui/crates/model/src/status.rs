@@ -2,7 +2,7 @@
 
 use nook_client::text::{quiet, waits_for_you};
 use nook_protocol::event::Verdict;
-use nook_protocol::pull_request::Readiness;
+use nook_protocol::pull_request::{HoldChange, MergedBy, Readiness};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskState};
 use nook_words::say;
@@ -42,7 +42,7 @@ impl Status {
                 format!("{}: {}", first.name, first.does)
             })
         });
-        let next = match first.filter(|_| task.needs_person()) {
+        let next = match first.filter(|_| task.needs_person() && !task.needs_only_merge()) {
             Some(first) => first,
             None => next.to_owned(),
         };
@@ -101,8 +101,13 @@ fn more(task: &Task, read: Option<(&TaskDetails, &Review)>, left: usize, now: No
     let by_itself = read.map_or_default(|(details, _)| details.began_again.clone());
     let more = Some(more).filter(|more| !more.is_empty());
     let said = new.into_iter().chain(more).chain(about);
-    let said: Vec<String> = said.chain(retries(task)).chain(by_itself).collect();
+    let said = said.chain(retries(task));
+    let said: Vec<String> = said.chain(by_itself).chain(held_back(task)).collect();
     with_capital(task, &one_line(&said.join(" · ")))
+}
+
+fn held_back(task: &Task) -> Option<String> {
+    task.left_to_person().map(|merger| merger.to_string())
 }
 
 /// Only for a task that has stopped: how many retries it had, and why no more come.
@@ -138,7 +143,9 @@ fn name_and_next(task: &Task) -> (&'static str, &'static str) {
             say!("Next: you, if anything is found"),
         ),
         TaskState::NeedsReview => (say!("Undecided"), ""),
-        TaskState::Passed if task.needs_person() => (say!("Undecided"), ""),
+        TaskState::Passed if task.needs_person() && !task.needs_only_merge() => {
+            (say!("Undecided"), "")
+        }
         TaskState::Passed => (say!("Ready"), next_of_ready(task)),
         TaskState::Failed if task.rejection().is_some() => (say!("Rejected by you"), again),
         TaskState::Failed => (say!("Failed"), again),
@@ -166,7 +173,13 @@ fn next_of_ready(task: &Task) -> &'static str {
     match task.pull_request {
         Some(_) if can_push => say!("Next: a push to the pull request"),
         None if can_push => say!("Next: a pull request"),
-        Some(_) if task.pull_request_to_merge().is_ok() => say!("Next: the merge"),
+        Some(_) if task.pull_request_to_merge().is_ok() => match task.merger() {
+            Some(merger) if merger.by == MergedBy::Nook => say!("Next: nook merges it"),
+            Some(merger) if merger.can == Some(HoldChange::Release) => {
+                say!("Merge it, or let nook do it")
+            }
+            _ => say!("Next: the merge"),
+        },
         Some(_) if has_others => say!("Merge it on GitHub"),
         Some(_) => say!("It cannot be merged yet"),
         None => "",
@@ -177,6 +190,10 @@ fn next_of_ready(task: &Task) -> &'static str {
 mod tests {
     use std::time::{Duration, SystemTime};
 
+    use nook_protocol::event::HoldBy;
+    use nook_protocol::pull_request::merger::samples::{
+        sample_hold, sample_in_merge_queue, sample_status_to_merge, sample_task_to_merge,
+    };
     use nook_protocol::task::samples::task;
     use nook_protocol::task::{Task, TaskState, Tried};
 
@@ -199,6 +216,43 @@ mod tests {
         assert_eq!(said(TaskState::NeedsReview), expected("Undecided", ""));
         let works = expected("Working", "Next: the gates");
         assert_eq!(said(TaskState::Running), works);
+    }
+
+    #[test]
+    fn a_ready_task_says_who_merges_it() {
+        use nook_protocol::event::Event;
+        let now = Now {
+            at: SystemTime::now(),
+            zone: &TimeZone::UTC,
+        };
+        let said = |task: &Task| {
+            let status = Status::of(task, None, 0, now);
+            (status.name, status.next)
+        };
+        let expected = |next: &str| ("Ready".to_owned(), next.to_owned());
+        let held = || sample_hold(HoldBy::Person, None);
+        let by_nook = sample_task_to_merge([]);
+        assert_eq!(said(&by_nook), expected("Next: nook merges it"));
+        let released = sample_task_to_merge([held()]);
+        assert_eq!(said(&released), expected("Merge it, or let nook do it"));
+        assert_eq!(
+            Card::of(&released, now).reason,
+            "PR ✓ ready: you hold it back, so you merge it"
+        );
+        let mut without_checks = sample_status_to_merge();
+        without_checks.checks.clear();
+        let only_you = sample_task_to_merge([Event::PullRequestObserved(Box::new(without_checks))]);
+        assert_eq!(said(&only_you), expected("Next: the merge"));
+        let queued = sample_task_to_merge([sample_in_merge_queue()]);
+        assert_eq!(said(&queued), expected("It cannot be merged yet"));
+
+        let mut works = released;
+        works.state = TaskState::Running;
+        let more = Status::of(&works, None, 0, now).more;
+        assert!(
+            more.ends_with("you merge it, because you hold it back"),
+            "{more}"
+        );
     }
 
     #[test]

@@ -85,14 +85,16 @@ use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
-use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
+use crate::pull_request::{
+    MergeHold, MergeMethod, MergePlan, MergeTarget, Plan, Target, command_to_release, numbers_of,
+};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
 use crate::subscription::Slots;
 pub use crate::subscription::protocol::*;
-use crate::task::{Task, TaskId};
+use crate::task::{Seen, Task, TaskId};
 use crate::task_text::{TaskText, TextPiece};
 use crate::terminal::TerminalSize;
 pub use crate::terminal::protocol::*;
@@ -444,7 +446,7 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
         held: bool,
-        /// For the end of a hold: the [numbers](crate::pull_request::FromOthers::number) of the
+        /// For the end of a hold: the [numbers](crate::pull_request::MergeHold::number) of the
         /// reasons that the person was shown. Every other one stays. See
         /// [`release_merge`](Self::release_merge).
         shown: Vec<u64>,
@@ -655,6 +657,9 @@ pub enum Request {
         secret: String,
         message: Message,
     },
+    /// Asks whether the daemon can read `~/.nook/nook.toml`. It answers
+    /// [`Response::SettingsChecked`].
+    CheckSettings,
     /// Starts the daemon again, with the program that is now where its own was, as soon as no task
     /// is active. It answers [`Response::RestartPlanned`].
     RestartDaemon,
@@ -667,17 +672,16 @@ impl Request {
         names_of_variants::<Self>("type")
     }
 
-    /// Lets Nook merge the `task` as the person was shown it, with [what is in
-    /// it](Task::others_in_it).
+    /// Lets Nook merge the task that the person has `seen`. Only the [holds](Task::merge_holds)
+    /// that they were `shown` end, and one that came after that stays.
     #[must_use]
-    pub fn release_merge(project: ProjectName, task: &Task) -> Self {
-        let shown = task.others_in_it().iter().map(|it| it.number);
+    pub fn release_merge(project: ProjectName, seen: Seen, shown: &[MergeHold]) -> Self {
         Self::HoldMerge {
             project,
-            task: task.id,
-            run: Some(task.runs),
+            task: seen.task,
+            run: seen.run,
             held: false,
-            shown: shown.collect(),
+            shown: numbers_of(shown),
         }
     }
 
@@ -717,6 +721,7 @@ impl Request {
             | Self::RefreshProjects
             | Self::RefreshUsage
             | Self::ListAccounts
+            | Self::CheckSettings
             | Self::HearAgent { .. } => Allowed::ToAgents,
             Self::DecideTask { task, verdict, .. } => Allowed::WithYes(match verdict {
                 Verdict::Approved { .. } => format!("nook task approve {task}"),
@@ -728,8 +733,11 @@ impl Request {
                 Allowed::WithYes(format!("nook task merge {task} --pr {}", target.number))
             }
             Self::HoldMerge {
-                task, held: false, ..
-            } => Allowed::WithYes(format!("nook task hold-merge {task} --release")),
+                task,
+                held: false,
+                shown,
+                ..
+            } => Allowed::WithYes(command_to_release(*task, shown)),
             Self::ClosePullRequest { task, .. } => {
                 Allowed::WithYes(format!("nook task close-pr {task}"))
             }
@@ -960,6 +968,11 @@ pub enum Response {
         was_there: bool,
     },
     OperationAnswered(Answered),
+    SettingsChecked {
+        /// What is wrong in the file, such as a name that is not known. While that is so, the
+        /// daemon takes no setting of it.
+        mistake: Option<String>,
+    },
     RestartPlanned {
         /// The active tasks and the leads that work, whose end the daemon waits for.
         active_tasks: u32,

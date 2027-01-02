@@ -58,6 +58,7 @@ impl Fixture {
                 blocked_by: Vec::new(),
                 priority: crate::records::queue::Priority::Normal,
                 started_by: None,
+                holds_merge: false,
             })
             .unwrap()
             .id;

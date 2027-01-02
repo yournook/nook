@@ -68,7 +68,7 @@ Clicking `✕` or outside the help closes it too. The screen behind it hasn't ch
 
 ## Commands
 
-`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, like `i` `t` on the board. `:issue` does the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action always applies to the chosen task.
+`:` takes the name of an action and opens the same dialog as its key: `new`, `approve`, `reject`, `stop`, `change`, `prompt`, `fix`, `resume`, `no-resume`, `retry`, `recheck`, `update`, `pr`, `merge`, `hold-merge`, `release-merge`, `close-pr`, or `drop`. `:talk` talks to the agent of the chosen task, like `i` `t` on the board. `:issue` does the same as `I`, `:closed` the same as `v`, and `:help` the same as `?`. An action always applies to the chosen task.
 
 - Text after `new`, `approve`, `prompt`, `resume`, `retry`, and `drop` goes into the dialog: `:new Fix the login`.
 - `:reject <reason>` rejects the task at once, and `:close-pr <reason>` closes its pull request at once. If another task was chosen while you typed, nothing happens.

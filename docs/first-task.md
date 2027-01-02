@@ -71,7 +71,7 @@ See [What you can do with a task](terminal-ui/actions.md) for everything else.
 
 ## The pull request
 
-When a task passes or you approve it, nook pushes its branch and opens the pull request. Review it as you would any other. nook never merges on its own. Merge it on GitHub, or press `m` on the board.
+When a task passes or you approve it, nook pushes its branch and opens the pull request. Review it as you would any other. Merge it on GitHub, or press `m` on the board. nook merges by itself only if you [turn that on](terminal-ui/pull-requests.md#let-nook-merge).
 
 After the merge, nook closes the task and removes its directory and its local branch. The next task starts from what GitHub has then. To bring your own default branch there too, press `B` on the board or run `nook project update-base`.
 

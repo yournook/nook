@@ -2,14 +2,14 @@
 //! and written is in [`ui_settings`], for the terminal UI too.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::thread;
 
 use async_channel::Sender;
 use gpui::{App, Global, QuitMode, Task, Window};
 use nook_app_model::nook_client::ui_settings::{
-    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, UI_FILE, Value,
+    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, UI_FILE, Value, auto_merge,
 };
 use nook_app_model::nook_protocol::paths::NookDir;
 use nook_words::{Language, say};
@@ -22,7 +22,11 @@ pub struct Chosen {
     /// The file, since the last change of it.
     look: Look,
     in_use: InUse,
-    file: Option<PathBuf>,
+    /// Whether `~/.nook/nook.toml` lets nook merge by itself, or what is wrong with that file.
+    /// `None` until it was read.
+    auto_merge: Option<Result<bool, String>>,
+    /// Where both files are. `None` before the app has started.
+    nook: Option<NookDir>,
     /// Why the last change was not written.
     problem: Option<String>,
     /// What a person changes here, until it is written.
@@ -37,7 +41,8 @@ pub fn begin(cx: &mut App) {
     cx.set_global(Chosen {
         look: Look::Missing,
         in_use: InUse::new(Interface::App),
-        file: None,
+        auto_merge: None,
+        nook: None,
         problem: None,
         changes: None,
         _follows: Vec::new(),
@@ -61,7 +66,7 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
             cx.update(|cx| take(look, cx));
         }
     });
-    let file = Some(nook.ui_file());
+    let own = Some(nook.clone());
     let nook = nook.clone();
     let writes = cx.spawn(async move |cx| {
         while let Ok(change) = changes.recv().await {
@@ -77,7 +82,8 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
     cx.set_global(Chosen {
         look,
         in_use,
-        file,
+        auto_merge: None,
+        nook: own,
         problem: None,
         changes: Some(to_file),
         _follows: vec![hears, writes],
@@ -149,6 +155,43 @@ pub fn is_on(setting: Setting, cx: &App) -> bool {
     in_use(cx).is_on(setting)
 }
 
+#[must_use]
+pub fn auto_merge(cx: &App) -> Option<&Result<bool, String>> {
+    cx.global::<Chosen>().auto_merge.as_ref()
+}
+
+/// Somebody else can have changed it since the last time.
+pub fn read_auto_merge(cx: &mut App) {
+    with_auto_merge(|nook| Ok(auto_merge::look(nook)), cx);
+}
+
+/// For `~/.nook/nook.toml`, which every project on this computer reads.
+pub fn turn_auto_merge(on: bool, cx: &mut App) {
+    with_auto_merge(move |nook| auto_merge::turn(nook, on).map(Ok), cx);
+}
+
+/// An error is about the change, and what the file says stays as it was known.
+fn with_auto_merge(
+    does: impl FnOnce(&NookDir) -> Result<Result<bool, String>, String> + Send + 'static,
+    cx: &mut App,
+) {
+    let Some(nook) = cx.global::<Chosen>().nook.clone() else {
+        return;
+    };
+    let now = { cx.background_executor() }.spawn(async move { does(&nook) });
+    let takes = cx.spawn(async move |cx| {
+        let now = now.await;
+        cx.update(|cx| {
+            let chosen = cx.global_mut::<Chosen>();
+            match now {
+                Ok(now) => chosen.auto_merge = Some(now),
+                Err(why) => chosen.problem = Some(format!("{why}.")),
+            }
+        });
+    });
+    takes.detach();
+}
+
 /// Writes it to the file, and then it counts.
 pub fn change(change: Change, cx: &mut App) {
     let chosen = cx.global_mut::<Chosen>();
@@ -171,9 +214,10 @@ pub fn forget_problem(cx: &mut App) {
 
 /// In the editor that the person has for text. macOS knows none for the ending of this file.
 pub fn open_file(window: &mut Window, cx: &mut App) {
-    let Some(file) = cx.global::<Chosen>().file.clone() else {
+    let Some(nook) = &cx.global::<Chosen>().nook else {
         return;
     };
+    let file = nook.ui_file();
     let opens = cx.background_executor().spawn(async move {
         let mut open = Command::new("/usr/bin/open");
         open.arg("-t").arg(file).status()

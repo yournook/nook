@@ -23,6 +23,7 @@ pub fn created(branch: &str) -> TaskCreated {
         blocked_by: Vec::new(),
         priority: Priority::Normal,
         started_by: Some(StartedBy::Person),
+        holds_merge: false,
     }
 }
 

@@ -6,7 +6,7 @@ use nook_protocol::task::{Task, TaskId};
 use nook_words::{said_by_daemon, say};
 
 use super::said::{but_short, said};
-use super::{Form, Purpose, RanAgain};
+use super::{ForRelease, Form, Purpose, RanAgain};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Got, Then};
@@ -121,7 +121,13 @@ impl App {
             Ok(Got::Response(response)) => self.was_done(form, project, purpose, &response),
             Ok(Got::RanAgain { says, last }) => {
                 self.was_refused(form, project, purpose, &says);
+                let space = self.spaces.by_project(project);
+                let now = purpose.task().and_then(|id| space?.live.task(id));
+                let holds = now.map(Task::merge_holds);
                 if let Some(open) = self.form_numbered(form) {
+                    // They are drawn together with the refusal.
+                    open.release = ForRelease::new(holds.unwrap_or_default());
+                    open.scroll = 0;
                     open.ran_again = open.error.take().map(|says| RanAgain {
                         says,
                         last,

@@ -1,5 +1,5 @@
 use nook_client::ui_settings::{
-    Change, Differs, Interface, KeyName, Part, Row, Setting, Settings, What,
+    Change, Differs, Interface, KeyName, Part, Row, Setting, Settings, Value, What, auto_merge,
 };
 use nook_words::say;
 
@@ -81,6 +81,10 @@ fn inside(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, rest: &mut Rect) -> Opt
             let (text, style) = match (&open.error, open.chosen()) {
                 (Some(error), _) => (format!("{error}."), theme.bold(Hue::Red)),
                 (None, Some(Item::Row(row))) => (row.about.unwrap_or_default(), theme.fg(Hue::Dim)),
+                (None, Some(Item::AutoMerge)) => match &open.auto_merge {
+                    Some(Err(why)) => (format!("{why}."), theme.bold(Hue::Red)),
+                    _ => (auto_merge::about().to_owned(), theme.fg(Hue::Dim)),
+                },
                 (None, _) => (String::new(), theme.fg(Hue::Dim)),
             };
             for line in wrapped(&text, about.width, ABOUT_ROWS) {
@@ -202,15 +206,20 @@ fn rows(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, mut rest: Rect) -> Option
                 let name = row.take_left(value_at);
                 let hue = match item {
                     Item::Row(row) if row.is_fixed => Hue::Dim,
-                    Item::Row(_) => Hue::Text,
+                    Item::Row(_) | Item::AutoMerge => Hue::Text,
                     Item::TakeOver | Item::AllKeysToDefault => Hue::Blue,
                 };
                 let style = theme.marked(hue, is_chosen);
-                if let Item::Row(item) = item {
+                let value = match item {
+                    Item::Row(row) => Some(row.value.clone()),
+                    Item::AutoMerge => Some(auto_merge_of(open.auto_merge.as_ref())),
+                    Item::TakeOver | Item::AllKeysToDefault => None,
+                };
+                if let Some(value) = value {
                     let mut name = name;
                     name.take_right(GAP);
-                    ui.put(name, &item.name, style);
-                    ui.put(row, &item.value, style);
+                    ui.put(name, &name_of(item), style);
+                    ui.put(row, &value, style);
                 } else {
                     let whole = Rect {
                         width: name.width + row.width,
@@ -225,9 +234,18 @@ fn rows(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, mut rest: Rect) -> Option
     cursor
 }
 
+fn auto_merge_of(now: Option<&Result<bool, String>>) -> String {
+    match now {
+        None => String::new(),
+        Some(Ok(is_on)) => Value::On(*is_on).shown().to_owned(),
+        Some(Err(_)) => "?".to_owned(),
+    }
+}
+
 fn name_of(item: &Item) -> String {
     match item {
         Item::Row(row) => row.name.clone(),
+        Item::AutoMerge => auto_merge::name().to_owned(),
         Item::TakeOver => format!("{}…", Interface::Terminal.take_over()),
         Item::AllKeysToDefault => say!("All keys back to the default…").to_owned(),
     }

@@ -131,6 +131,7 @@ fn everywhere() -> Vec<(String, App)> {
         ("a task that is stuck", stuck(9, (6, TaskState::Dropped))),
         ("a pull request", ready_pull_requests().remove(0)),
         ("another earlier task", behind()),
+        ("a merge by nook", to_merge(1, [])),
     ] {
         let mut app = app(Scheme::Plain, vec![overview]);
         render(&mut app, SIZE.0, SIZE.1);
@@ -659,7 +660,7 @@ fn what_a_text_names_instead_of_a_key_is_a_command() {
             assert_eq!(seen(&by_command), seen(&by_key), "{command}");
         }
     }
-    assert_eq!(found, 20);
+    assert_eq!(found, 21);
 }
 
 #[test]
@@ -1161,7 +1162,14 @@ fn a_message_after_an_action_names_a_key_only_if_it_acts_on_that_task() {
             }
         }
     }
-    let expected = ["approve", "close-pr", "no-resume", "pr", "reject"];
+    let expected = [
+        "approve",
+        "close-pr",
+        "hold-merge",
+        "no-resume",
+        "pr",
+        "reject",
+    ];
     assert_eq!(Vec::from_iter(named), expected);
 
     let started = |app: &App| answers::started(project(app), id(1), Ok(()));

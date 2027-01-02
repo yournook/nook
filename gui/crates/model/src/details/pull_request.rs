@@ -34,6 +34,12 @@ pub(super) fn text(details: &TaskDetails, open: &PullRequest, commits: usize) ->
             lines.push(sentence(others));
         }
         lines.extend(checks(status));
+        if let Readiness::Open(open) = details.pull_request_readiness()
+            && let Some(merger) = &open.merger
+        {
+            let who = sentence(&one_line(&merger.to_string()));
+            lines.push(say!("Merge: {who}", who));
+        }
         for comment in &status.comments {
             lines.push(String::new());
             lines.extend(said(comment));

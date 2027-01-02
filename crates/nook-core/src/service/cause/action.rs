@@ -211,8 +211,8 @@ pub(super) fn for_causes(
 /// The best action is first, whether or not it is accepted now.
 fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionKind> {
     use ActionKind::{
-        Approve, Attach, Clean, Drop, Fix, Merge, MoreTime, OpenPullRequest, Recheck, Reject,
-        Resume, Retry, Update,
+        Approve, Attach, Clean, Drop, Fix, LetNookMerge, Merge, MoreTime, OpenPullRequest, Recheck,
+        Reject, Resume, Retry, Update,
     };
     match cause {
         // The rest of what helps names other tasks.
@@ -259,6 +259,7 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         | CauseKind::ChangesRequested
         | CauseKind::CiFailed => vec![Fix, Resume, Drop],
         CauseKind::TakenOutOfQueue => vec![Merge, Resume, Drop],
+        CauseKind::YouMerge => vec![Merge, LetNookMerge, Resume, Drop],
         CauseKind::PushFailed => vec![OpenPullRequest, Drop],
     }
 }
@@ -281,6 +282,7 @@ fn command(kind: ActionKind, task: &Task) -> Option<String> {
             let number = task.pull_request.as_ref()?.number;
             format!("merge {id} --pr {number}")
         }
+        ActionKind::LetNookMerge => format!("hold-merge {id} --release"),
         ActionKind::Clean => format!("clean {id}"),
         ActionKind::Drop => format!("drop {id}"),
         ActionKind::Change
@@ -337,6 +339,8 @@ fn does(kind: ActionKind, cause: CauseKind, causes: &[CauseKind], details: &Task
         (ActionKind::Update, _) => "brings the changes in and runs the gates again",
         (ActionKind::OpenPullRequest, CauseKind::PushFailed) => "tries the push again",
         (ActionKind::OpenPullRequest, _) => "opens a new pull request",
+        (ActionKind::Merge, CauseKind::YouMerge) => "merges the pull request",
+        (ActionKind::LetNookMerge, _) => "lets nook merge it by itself",
         (ActionKind::Merge, _) => "puts the same commit into the merge queue again",
         (ActionKind::Clean, CauseKind::NotClosed) => "tries at once to close the task",
         (ActionKind::Clean, _) => "closes the task and removes its worktree",

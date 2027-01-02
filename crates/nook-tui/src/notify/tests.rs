@@ -5,7 +5,9 @@ use nook_protocol::activity::Activity;
 use nook_protocol::config::Notify;
 use nook_protocol::event::{Event, RecordedEvent, StateChanged};
 use nook_protocol::protocol::{Response, Snapshot, TaskActivity};
-use nook_protocol::pull_request::PullRequestState;
+use nook_protocol::pull_request::event::samples::sample_merge_started;
+use nook_protocol::pull_request::merger::samples::sample_status_to_merge;
+use nook_protocol::pull_request::{PullRequestState, PullRequestStatus};
 use nook_protocol::task::{TaskId, TaskState};
 
 use super::{GATHER, Notifier, is_tmux, why};
@@ -252,6 +254,50 @@ fn what_the_user_did_and_what_a_snapshot_shows_is_not_told() {
     change(&mut app, WEB, 1, interrupted);
     snapshot(&mut app, API, TaskState::Failed);
     assert_eq!(sent(&mut app), "");
+}
+
+/// Nook has sent the merge, and GitHub says that it is done.
+fn merged(app: &mut App, tasks: &[u64], by_nook: bool) {
+    let all = tasks.iter().map(|&id| {
+        let started = Event::MergeStarted(sample_merge_started());
+        let status = PullRequestStatus {
+            state: PullRequestState::Merged,
+            ..sample_status_to_merge()
+        };
+        let seen = Event::PullRequestObserved(Box::new(status));
+        to_merge(id, by_nook.then_some(started).into_iter().chain([seen]))
+    });
+    let tasks_now = all.collect();
+    app.daemon(
+        WEB,
+        Update::Message(Response::Snapshot(Snapshot {
+            seq: 1,
+            tasks: tasks_now,
+        })),
+    );
+    for &id in tasks {
+        let closed = changed_state(TaskState::Passed, TaskState::Merged);
+        change(app, WEB, id, closed);
+    }
+}
+
+#[test]
+fn what_nook_merged_is_told_without_a_sound_and_what_a_person_merged_is_not() {
+    let mut app = app();
+    merged(&mut app, &[1], true);
+    let one = "\x1b]9;nook: web · nook merged task 1 · Show the plan on the invoice\x1b\\";
+    assert_eq!(sent(&mut app), one);
+    assert_eq!(sent(&mut app), "", "once");
+    merged(&mut app, &[1, 2], true);
+    assert_eq!(sent(&mut app), "\x1b]9;nook: merged 2 tasks\x1b\\");
+    merged(&mut app, &[1], false);
+    assert_eq!(sent(&mut app), "");
+
+    merged(&mut app, &[1], true);
+    change(&mut app, API, 1, to(TaskState::Failed));
+    let both = sent(&mut app);
+    assert!(both.starts_with(one) && both.ends_with('\x07'), "{both:?}");
+    assert!(both.contains("api · task 1 failed"), "{both:?}");
 }
 
 #[test]

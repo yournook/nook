@@ -1,0 +1,11 @@
+{
+  "type": "check_settings"
+}
+{
+  "type": "settings_checked",
+  "mistake": null
+}
+{
+  "type": "settings_checked",
+  "mistake": "~/.nook/nook.toml is not valid:\npull_request.merge: unknown key"
+}

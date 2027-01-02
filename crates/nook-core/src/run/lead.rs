@@ -51,7 +51,9 @@ const COMMANDS: &str = "\
 const DECISIONS: &str = "\
 To approve, reject, merge, close, or drop a task, to release one whose merge is held back, and to \
 agree to the text of an issue are decisions of the person. Before such a command, show them what \
-it would do and why. Then run it by itself, without a script: they are asked.";
+it would do and why. Then run it by itself, without a script: they are asked. \
+`nook task hold-merge <task-id> --release 7,9` releases a task from the reasons with these numbers, \
+which are in `merge_holds` of `nook status <task-id> --json`.";
 
 /// What the lead of a project is told, if its kind of agent has a way.
 pub(crate) fn about_project() -> String {

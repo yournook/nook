@@ -224,6 +224,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
             activity: None,
             starts: Box::default(),
             by_hand: None,
+            merge: Box::default(),
             needs_you: None,
         },
         commits_by_hand: Vec::new(),

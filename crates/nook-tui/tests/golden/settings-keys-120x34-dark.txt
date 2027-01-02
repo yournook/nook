@@ -29,7 +29,7 @@
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter Set   + Add   o Only here   esc Close               tab Next part │
-                     │╰───────────────────────────────────────────────────────── ↑ 0  ↓ 58 more ─╯
+                     │╰───────────────────────────────────────────────────────── ↑ 0  ↓ 59 more ─╯
   + Add a project    │
   space More   enter Open   i Talk…   n New
 --- looks

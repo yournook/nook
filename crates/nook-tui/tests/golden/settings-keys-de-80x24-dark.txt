@@ -9,17 +9,17 @@
  I│  / Suchen                                                                │
   │                                                                          │.
   │ Auf dem Board und in allen Fenstern                                      │.
-  │ Die Liste der Tasten                             space                   │.
-  │ Die Hilfe                                        ?                       │.
- A│ nook verlassen, zweimal gedrückt                 q                       │
-  │ Gewähltes öffnen, oder damit weitermachen        enter                   │.
- B│ Einen Schritt zurück                             q                       │
-  │ Eins nach unten                                  j, down                 │.
+  │ Die Liste der Tasten                              space                  │.
+  │ Die Hilfe                                         ?                      │.
+ A│ nook verlassen, zweimal gedrückt                  q                      │
+  │ Gewähltes öffnen, oder damit weitermachen         enter                  │.
+ B│ Einen Schritt zurück                              q                      │
+  │ Eins nach unten                                   j, down                │.
   │                                                                          │.
   │                                                                          │
   │                                                                          │
   │  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 68 weitere ─╯
+  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 69 weitere ─╯
 
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks
@@ -34,7 +34,7 @@ pubnfffffnfffffffffffffnffffffnfffnfffnfffnfffnfffnfffffffffnnnnnnnnnnnnnnnnnbgp
 .abnpvppppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bncccncccncccccncccnccncccccnccccccccnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
-..bpqqqpqqqqqpqqqpqqqqqqpppppppppppppppppppppppppppppqqqqqpppppppppppppppppppbd.
+..bpqqqpqqqqqpqqqpqqqqqqppppppppppppppppppppppppppppppqqqqqppppppppppppppppppbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 .ebnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.

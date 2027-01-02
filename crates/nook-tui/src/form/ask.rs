@@ -7,7 +7,9 @@ use nook_words::say;
 
 use super::approve::Seen;
 use super::recheck::more_time;
-use super::{Form, Known, Place, Purpose, Row, fix, issue, merge, new_task, pull_request};
+use super::{
+    Form, Known, Place, Purpose, Row, fix, issue, merge, merge_hold, new_task, pull_request,
+};
 use crate::action::Action;
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
@@ -83,6 +85,9 @@ impl App {
             return;
         }
         form.ran_again = None;
+        if merge_hold::reads_on(form) {
+            return;
+        }
         if form.lacks_something() {
             // What was missing may be there now.
             form.error = None;
@@ -213,6 +218,7 @@ impl App {
             Action::Fix => return fix::request(form, project, task, agent()),
             Action::PullRequest => return pull_request::request(form, project, task),
             Action::Merge => return merge::request(form, project, task),
+            Action::HoldMerge | Action::LetNookMerge => merge_hold::request(form, project, task),
             Action::Close => Request::ClosePullRequest {
                 project,
                 task,

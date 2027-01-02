@@ -440,6 +440,7 @@ impl TaskScreen {
         let machine = &self.computer.machine;
         Ok(match evidence {
             Evidence::File { path, line } => shown::changes(&machine.file(&self.key, path)?, *line),
+            Evidence::Files { paths } => shown::changes(&machine.files(&self.key, paths)?, None),
             Evidence::Changes => shown::changes(&machine.diff(&self.key)?, None),
             Evidence::Log { step, .. } => shown::log(machine, &self.key, step)?,
             Evidence::Text { text, .. } => Shown::Text { text: text.clone() },

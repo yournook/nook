@@ -1,6 +1,7 @@
 //! What a person chooses for the terminal UI and the app, from `~/.nook/ui.toml` on the machine
 //! where they are open. The daemon uses none of it. `docs/terminal-ui/settings.md` has the format.
 
+pub mod auto_merge;
 mod change;
 mod edit;
 mod file;

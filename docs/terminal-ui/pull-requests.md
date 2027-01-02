@@ -1,6 +1,6 @@
 # Pull requests
 
-When a task passes, or you approve it, nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, nook pushes that to the same pull request. nook never merges on its own and never forces a push. [Merging and closing](#merge-or-close-it) are up to you.
+When a task passes, or you approve it, nook pushes its branch and opens a pull request without being asked. When the task passes again with a new commit, nook pushes that to the same pull request. nook never forces a push. [Merging and closing](#merge-or-close-it) are up to you, unless you [let nook merge](#let-nook-merge).
 
 - If the push or opening the pull request fails, the task stays Passed and in Ready. The card says why, such as `No PR: nook/1 was not pushed`, and the details have the whole reason. nook doesn't try again on its own, but `p` does.
 - If only the connection failed, you don't have to do anything. The card says `No PR: nook tries again: nook/1 was not pushed`, and nook pushes the task about a minute after GitHub can be reached again. If the push then still finds no connection, nook waits longer after each try, up to an hour. `p` pushes at once.
@@ -52,6 +52,7 @@ nook asks GitHub about once a minute, and right after a push. The details show t
 | GitHub has not answered about the last commit yet | `PR #40 ▸ waits for GitHub` |
 | Every check passed or was skipped, and it can be merged | `PR #40 ✓ ready to merge` |
 | It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
+| The same, and [nook merges by itself](#let-nook-merge) | `PR #40 ✓ ready, nook merges it`, or why you merge it, such as `✓ ready: you made a commit, so you merge it` |
 | Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
 | It has no checks, and a rule stops the merge | `PR #40 draft` |
 | It is in [the merge queue](#a-merge-queue) | `PR #40 ▸ in the merge queue` |
@@ -115,6 +116,49 @@ A task also stays open if nook can't remove its worktree. That is the case for a
   - If nook refuses the command too, it says why, and nook tries again within moments and then after the next wait. A daemon that starts also tries at once.
 - **If the worktree has no branch checked out,** as in the middle of a rebase or after `git checkout origin/main`, nothing closes the task, because the worktree can have work that is on no branch. Finish or abort what is in progress there, or switch the worktree back to the branch of the task. Then run `nook task clean <task-id>` again. The command and `nook status <task-id>` say this too.
 - **Once nothing is in the way anymore,** the next try closes the task as merged, and it leaves the board.
+
+## Let nook merge
+
+By default, nook merges only what you confirm. To let it merge what passed everything, both of these files need the same two lines, because the one is your decision and the other that of the project:
+
+```toml
+[pull_request]
+auto_merge = true
+```
+
+- **`~/.nook/nook.toml`** is for everything on your machine. `Merge by itself` [in the settings](settings.md#change-them-on-a-screen) turns it on and off there. If nook finds a mistake in the file, the switch says so instead, because nook merges nothing then.
+- **The `nook.toml` of the project** counts as it is in the last commit of the default branch on GitHub, so merge that change first. nook never writes this one for you.
+
+It does nothing with `auto = false`, because nook merges only what it also pushes by itself.
+
+nook then merges the pull request of a task into its base branch once every gate passed, GitHub has run its checks and everything there has passed, and nothing needs a person. It merges only the commit that the gates checked, and puts it into [the merge queue](#a-merge-queue) if there is one. [What nook merges by itself](../task-model.md#what-nook-merges-by-itself) has all rules. Afterwards you get [a notification](notifications.md), and [the history](history.md) of the task says `by nook`.
+
+**If nook leaves a merge to you, it says why.** The task is in Needs you then, as it waits for nothing else, and the details have the whole reason in the row `Merge`:
+
+| The card says | What you can do |
+|---|---|
+| `✓ ready: you hold it back, so you merge it` | `m` merges it, or `M` lets nook do it |
+| `✓ ready: you made a commit, so you merge it`, or that nook cannot tell who made a commit or changed the files | The same. The details name the commit or the files |
+| `✓ ready: files changed after a gate was interrupted, so you merge it` | The same. nook can't tell whether the gate wrote these files or a person, so look at them first. The details and the dialog of `M` name them |
+| `✓ ready: its text is from an issue, so you merge it`, or that a [lead](lead.md) started it or wrote something for it | The same |
+| `✓ ready: nook could not merge it, so you merge it` | The same. The details have the answer of GitHub |
+| `✓ ready: it needed you before, so you merge it` | `m` merges it. What a person had to look at once, nook never merges |
+| `✓ ready: no check ran on GitHub, so you merge it`, or that the change says what GitHub checks | `m` merges it. nook has no proof there |
+| `✓ ready, but nook could not merge it yet and tries again` | Nothing. The details say what went wrong |
+
+If a reason names files, the details show their changes first, and the pull request below them.
+
+If several things hold a task back, the card has the first one and how many more there are, such as `+1`. The details have all of them, in the order in which they came.
+
+Some tasks nook cannot merge, whatever you allow, and then `M` does nothing. The details say so: the pull request is closed, the task did not pass, or the pull request has commits that nook did not push, so you merge it on GitHub.
+
+**`M` holds a task back, or lets nook merge it again.** Each asks before it does something.
+
+- **Hold it back at any time,** also before there is a pull request. The task then waits for you. `nook run --no-auto-merge` starts a task that way.
+- **A hold can come too late.** If nook has already asked GitHub for the merge, or if the pull request is in the merge queue, GitHub may still merge it, and nook says so. You can take it out of the queue on GitHub.
+- **Letting nook merge ends everything that holds the task back.** The dialog lists all of it. If that is more than fits on the screen, `enter` goes on to the next reasons, and lets nook merge only once you have seen the last one. If something new comes up while you read, that still holds the task back, also if it is the same thing once more, and nook says so. Look at the changes before you confirm: nook asks nobody again.
+
+Without a terminal, `nook task hold-merge <id>` holds a task back, and `nook task hold-merge <id> --release` prints what holds it back, each reason with a number, and asks you before it lets nook merge it. In a script, nobody can answer, so that changes nothing and prints the command with the numbers, such as `nook task hold-merge 1 --release 7,9`. This one does not ask. It ends exactly the reasons with these numbers, and nothing if one of them does not hold the task back anymore. `nook status <id>` shows who merges the task in its row `merge`, and [`--json`](../status-json/merger.md) has every reason.
 
 ## Merge or close it
 

@@ -29,7 +29,7 @@ You can push the branch to `origin` before or after `c`. The gates judge the com
 - **Your earlier decisions don't count for the new commits.** An approval or a rejection was about other content. The risk, the protected files, and all other signals are judged again on the whole change.
 - **Every gate runs.** Gates that did not finish can't get more time in the same step.
 - **If the task passes,** it is in Ready with the new commit. If it has a pull request, the commits get there [like those of an agent](pull-requests.md), unless the branch was rewritten. If the task doesn't pass, it needs you, with the reason.
-- **You merge the task yourself,** also if nook [merges by itself](../task-model.md#what-nook-merges-by-itself) what passed. nook can't tell who wrote what no agent wrote.
+- **You merge the task yourself,** also if nook [merges by itself](../task-model.md#what-nook-merges-by-itself) what passed. `M` [lets nook do it](pull-requests.md#let-nook-merge) after all. nook can't tell who wrote what no agent wrote.
 
 `nook task recheck` names the same commits. It asks you to confirm where the dialog wants a second `enter`, and also if nook can't tell whose the commits are. `--yes` answers that, in a script too.
 

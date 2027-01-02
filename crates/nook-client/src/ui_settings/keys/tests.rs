@@ -199,13 +199,13 @@ fn each_way_in_which_a_key_can_be_wrong_is_said_with_its_line_and_the_default_st
         ("\"7\"", "7 does something else on the board".to_owned()),
     ] {
         let file = format!("[keys.board]\nmerge = \"w\"\napprove = {value}\n");
-        let file = file.replace("merge = \"w\"", "merge = \"M\"");
+        let file = file.replace("merge = \"w\"", "merge = \"Z\"");
         assert_eq!(
             problems(&file),
             [format!("3: keys.board.approve: {expected}")],
             "{value}"
         );
-        assert_eq!(changed(&file), ["merge = \"M\""], "{value}");
+        assert_eq!(changed(&file), ["merge = \"Z\""], "{value}");
     }
 }
 

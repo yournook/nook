@@ -136,7 +136,8 @@ impl Host {
             | CauseKind::PullRequestConflict
             | CauseKind::ChangesRequested
             | CauseKind::CiFailed
-            | CauseKind::TakenOutOfQueue => {}
+            | CauseKind::TakenOutOfQueue
+            | CauseKind::YouMerge => {}
         }
     }
 

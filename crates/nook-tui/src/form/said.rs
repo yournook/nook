@@ -9,7 +9,7 @@ use nook_words::{said_by_daemon, say};
 
 use super::Purpose;
 use super::answers::unexpected;
-use super::drop;
+use super::{drop, merge_hold};
 use crate::action::Action;
 use crate::app::Bottom;
 use crate::keys::fill;
@@ -128,6 +128,19 @@ fn said_of_new(task: &TaskReport, why_it_waits: Option<&str>) -> String {
 
 /// `goes_on` is whether an approved task can get a pull request, and `is_chosen` whether the keys
 /// for a task act on this one now. If not, none of them is named.
+fn said_of_merge(task: &TaskReport, keys: &Keys) -> String {
+    let id = task.id;
+    if task.state == TaskState::Merged {
+        let shows = fill(keys, shows_closed());
+        return say!("Merged and closed task {id}. {shows}", id, shows);
+    }
+    // GitHub did not say so yet, or the task has something that was not pushed.
+    say!(
+        "Merged the pull request of task {id}. The task is still open.",
+        id
+    )
+}
+
 pub(crate) fn said(
     purpose: Purpose,
     response: &Response,
@@ -204,18 +217,11 @@ pub(crate) fn said(
         Purpose::Act(Action::Retry, _) => say!("Task {id} runs again.", id),
         Purpose::Act(Action::Prompt, _) => prompt_form::said(task),
         Purpose::Act(Action::NoResume, _) => no_resume::said(id, for_it),
+        Purpose::Act(action @ (Action::HoldMerge | Action::LetNookMerge), _) => {
+            merge_hold::said(action, task, for_it)
+        }
         Purpose::Act(Action::PullRequest, _) => say!("Pushed task {id}.", id),
-        Purpose::Act(Action::Merge, _) if task.state == TaskState::Merged => {
-            let shows = fill(keys, shows_closed());
-            say!("Merged and closed task {id}. {shows}", id, shows)
-        }
-        // GitHub did not say so yet, or the task has something that was not pushed.
-        Purpose::Act(Action::Merge, _) => {
-            say!(
-                "Merged the pull request of task {id}. The task is still open.",
-                id
-            )
-        }
+        Purpose::Act(Action::Merge, _) => said_of_merge(task, keys),
         Purpose::Act(Action::Close, _) if task.state == TaskState::Passed && is_chosen => {
             let next = fill(keys, say!("<fix> does it again, <drop> drops it."));
             say!("Closed the pull request of task {id}. {next}", id, next)
@@ -232,7 +238,13 @@ pub(crate) fn said(
     match purpose {
         // They say what comes next, or which commit has the changes.
         Purpose::Act(
-            Action::Approve | Action::Reject | Action::Merge | Action::Close | Action::Drop,
+            Action::Approve
+            | Action::Reject
+            | Action::Merge
+            | Action::HoldMerge
+            | Action::LetNookMerge
+            | Action::Close
+            | Action::Drop,
             _,
         ) => Bottom::Message(text),
         _ => Bottom::done(text),

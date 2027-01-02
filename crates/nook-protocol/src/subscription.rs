@@ -83,6 +83,7 @@ impl LiveTasks {
             let commit = task.pull_request.as_ref().map(|it| &it.commit);
             let not_merged = self.not_merged.get(&task.id);
             let not_merged = not_merged.filter(|(tried, _)| Some(tried) == commit);
+            task.project_is_stopped = self.stop.is_some();
             task.not_merged = not_merged.map(|(_, why)| why.as_str().into());
         }
     }

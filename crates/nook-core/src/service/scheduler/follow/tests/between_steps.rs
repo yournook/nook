@@ -225,7 +225,16 @@ async fn what_changes_while_a_gate_runs_is_noticed_before_the_next_agent_starts(
         let retried = fixture.scheduler.retry(project(), id(1), next, None);
         retried.await.unwrap();
         fixture.ends(TaskState::Passed).await;
-        fixture.assert_from_others(&[files(&["new"])], "the next agent got it");
+        let origin = if is_stopped {
+            Origin::InGates {
+                names: vec!["new".to_owned()],
+                more: 0,
+                is_interrupted: true,
+            }
+        } else {
+            files(&["new"])
+        };
+        fixture.assert_from_others(&[origin], "the next agent got it");
     }
 }
 

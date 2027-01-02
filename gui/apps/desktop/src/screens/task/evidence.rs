@@ -51,6 +51,9 @@ pub enum Shown {
         path: String,
         line: Option<u32>,
     },
+    Files {
+        paths: Vec<String>,
+    },
     Changes,
     Commit {
         hash: String,
@@ -68,6 +71,9 @@ impl From<&Evidence> for Shown {
             Evidence::File { path, line } => Self::File {
                 path: path.clone(),
                 line: *line,
+            },
+            Evidence::Files { paths } => Self::Files {
+                paths: paths.clone(),
             },
             Evidence::Changes => Self::Changes,
             Evidence::Log { step, name } => Self::Log {
@@ -93,6 +99,7 @@ impl Shown {
                 title.clone()
             }
             Self::File { path, .. } => one_line(path),
+            Self::Files { paths } => one_line(&paths.join(", ")),
             Self::Changes => say!("All changes").to_owned(),
             Self::History => say!("History").to_owned(),
             Self::Page { .. } => say!("On GitHub").to_owned(),
@@ -303,6 +310,14 @@ impl Viewer {
             Shown::File { path, .. } => {
                 self.ask(
                     move |machine| machine.file(&key, &path),
+                    Self::take_patch,
+                    window,
+                    cx,
+                );
+            }
+            Shown::Files { paths } => {
+                self.ask(
+                    move |machine| machine.files(&key, &paths),
                     Self::take_patch,
                     window,
                     cx,

@@ -8,8 +8,10 @@ use nook_protocol::protocol::{
     ErrorCode, ListedProject, Place, ProjectList, Request, Response, SessionInput,
     Snapshot as Tasks,
 };
+use nook_protocol::pull_request::merger::samples::{sample_merged_by_nook, sample_task_to_merge};
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_protocol::task_text::{TaskText, TextPiece};
 use nook_protocol::terminal::TerminalSize;
 
 use super::*;
@@ -390,6 +392,29 @@ fn what_was_known_stays_and_goes_on_after_the_last_event() {
     );
 }
 
+/// The tasks in the snapshot of an app that begins with them.
+fn with(task: Task) -> Arc<Snapshot> {
+    Followed::new(&Fake::new(vec![task])).with_tasks()
+}
+
+#[test]
+fn only_what_nook_merged_itself_while_the_app_looked_is_new() {
+    let open = with(sample_task_to_merge([]));
+    let by_nook = with(sample_task_to_merge(sample_merged_by_nook()));
+    let [_, seen, closed] = sample_merged_by_nook();
+    let by_person = with(sample_task_to_merge([seen.clone(), closed]));
+    assert_eq!(by_nook.merged_since(&open), [first()]);
+    assert_eq!(by_nook.merged_since(&by_nook), []);
+    assert_eq!(by_person.merged_since(&open), []);
+    // GitHub has merged it, and nook has not closed the task yet.
+    let [started, ..] = sample_merged_by_nook();
+    let not_closed = with(sample_task_to_merge([started, seen]));
+    assert_eq!(not_closed.merged_since(&open), []);
+    assert_eq!(by_nook.merged_since(&not_closed), [first()]);
+    let before = with(task(TaskState::Queued));
+    assert_eq!(open.merged_since(&before), []);
+}
+
 /// For what the app does not hear of.
 pub(crate) fn wait_for(is_so: impl Fn() -> bool) {
     let start = Instant::now();
@@ -523,4 +548,33 @@ fn the_end_of_a_conversation_names_its_run_once_that_is_known() {
         };
         assert_eq!(fake.requests(), [expected]);
     }
+}
+
+#[test]
+fn several_files_are_read_one_after_the_other_and_shown_as_one_patch() {
+    let fake = Fake::new(Vec::new());
+    let followed = Followed::new(&fake);
+    let paths = ["a.rs".to_owned(), "b.rs".to_owned()];
+    let patch = |path: &String| {
+        let bytes = format!("diff --git a/{path} b/{path}\n@@ -1 +1 @@\n-old\n+new\n").into();
+        Response::TaskText(TextPiece {
+            restarts: false,
+            bytes,
+            is_last: true,
+        })
+    };
+    fake.answer_in_turn(paths.each_ref().map(patch));
+
+    let patch = followed.machine.files(&first(), &paths).unwrap();
+
+    let shown: Vec<_> = patch.files.into_iter().map(|file| file.path).collect();
+    assert_eq!(shown, paths);
+    let asked = fake.requests().into_iter().map(|request| match request {
+        Request::ReadText {
+            text: TaskText::File { path },
+            ..
+        } => path,
+        other => panic!("{other:?}"),
+    });
+    assert_eq!(asked.collect::<Vec<_>>(), paths);
 }

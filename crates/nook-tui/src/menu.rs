@@ -6,6 +6,7 @@ use crate::action::Action;
 use crate::app::{App, Layout};
 use crate::canvas::THIN;
 use crate::details::{Details, Pane};
+use crate::form::merge_hold;
 use crate::keys::{Press, has, label, pair};
 use crate::lead_talk::{LeadTalk, Phase};
 use crate::no_resume;
@@ -284,6 +285,9 @@ impl App {
                     Action::Retry => say!("Retry in a new one").to_owned(),
                     Action::Prompt => prompt_form::about(overview).to_owned(),
                     Action::NoResume => no_resume::about().to_owned(),
+                    Action::HoldMerge | Action::LetNookMerge => {
+                        merge_hold::about(action).to_owned()
+                    }
                     Action::Update => say!("Bring in the new changes").to_owned(),
                     Action::PullRequest => match &overview.pull_request {
                         Some(open) => say!("Push to PR #{number}", number = open.number),

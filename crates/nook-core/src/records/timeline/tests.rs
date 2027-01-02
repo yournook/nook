@@ -10,8 +10,11 @@ use nook_protocol::event::{
     StateChanged, Unused, Update, Verdict,
 };
 use nook_protocol::limit::GateLimit;
+use nook_protocol::pull_request::event::samples::sample_merge_started;
+use nook_protocol::pull_request::merger::samples::{sample_run_to_merge, sample_status_to_merge};
+use nook_protocol::pull_request::{PullRequestState, PullRequestStatus};
 
-use super::{MOST, Reader, Timeline, What};
+use super::{By, MOST, Reader, Timeline, What};
 use crate::records::config::event::samples::sample_config;
 use crate::records::config::{Failure, OnFail, RetryRule};
 use crate::records::limit_wait::LimitStep;
@@ -320,6 +323,30 @@ fn every_way_to_stop_or_start_a_task_has_its_entry() {
         let entries = told.history().entries;
         let shown = entries.get(before).map(|entry| entry.what);
         assert_eq!(shown, entry_of(from, trigger), "{trigger} from {from}");
+    }
+}
+
+#[test]
+fn a_merge_says_whether_nook_did_it() {
+    for (is_sent, by, reason) in [
+        (true, Some(By::Nook), "by nook: PR #40"),
+        (false, None, "by a person: PR #40"),
+    ] {
+        let mut told = Told::new();
+        for event in sample_run_to_merge(created("nook/1"), true).split_off(2) {
+            told.take(event);
+        }
+        if is_sent {
+            told.take(Event::MergeStarted(sample_merge_started()));
+        }
+        told.take(Event::PullRequestObserved(Box::new(PullRequestStatus {
+            state: PullRequestState::Merged,
+            ..sample_status_to_merge()
+        })));
+        told.fire(Trigger::Merge, "PR #40");
+        let entry = told.history().entries.pop().unwrap();
+        assert_eq!((entry.what, entry.by), (What::Merged, by));
+        assert_eq!(entry.reason.as_deref(), Some(reason));
     }
 }
 

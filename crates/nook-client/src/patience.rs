@@ -108,6 +108,7 @@ impl Patience {
             | Request::RenameGroup { .. }
             | Request::ListAgents { .. }
             | Request::ListAccounts
+            | Request::CheckSettings
             | Request::UseAccount(_)
             | Request::RenameAccount { .. }
             | Request::RefreshProjects

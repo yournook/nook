@@ -9,7 +9,7 @@ use nook_words::say;
 use super::button::Button;
 use super::fonts;
 use super::theme::ActiveTheme as _;
-use super::words::{line, mono, strong, words};
+use super::words::{line, mono, strong, told, words};
 
 /// What lifts a list or a sheet from what is under it.
 #[must_use]
@@ -171,7 +171,7 @@ impl Dialog {
                     .flex_none()
                     .px(px(26.))
                     .pt(px(4.))
-                    .child(words(problem, 13., theme.red).line_clamp(6))
+                    .child(told(&problem, 13., theme.red).line_clamp(6))
             }))
             .child(
                 div()

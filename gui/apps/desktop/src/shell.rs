@@ -29,7 +29,7 @@ use crate::settings::in_use;
 use crate::ui::field::{self, Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
-use crate::ui::words::{line, mono, words};
+use crate::ui::words::{mono, told, words};
 use crate::updates::Updates;
 use places::Places;
 use second_key::{FirstKey, Follows};
@@ -1235,7 +1235,7 @@ impl Render for Shell {
                     .filter(|_| follows.is_none())
                     .map(|said| {
                         let color = if said.is_bad { theme.red } else { theme.green };
-                        at_the_bottom(line(said.text.clone(), 13., color), cx)
+                        at_the_bottom(told(&said.text, 13., color).truncate(), cx)
                     }),
             )
     }

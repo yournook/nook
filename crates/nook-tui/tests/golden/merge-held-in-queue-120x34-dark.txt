@@ -1,0 +1,101 @@
+ app  ? Help                                                                          Nothing needs you  0 of 4 running
+                     │
+  Pr┏━ ✓  Show the plan on the invoice ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 1 · 20m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ - Gates ─ - You ─ ▸ PR                                                     It cannot be merged yet ┃──
+▌ 1 ┃ ✓ Ready  PR #40 ▸ in the merge queue, you hold it back, but the merge queue may still merge it               ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Pull request #40 ──────────────────────────────────────────╮┃e ┃
+    ┃│ Asked                                      │ │ Fix it                                                      │┃… ┃
+    ┃│   Show the plan on the invoice      claude │ │ ▸ In the merge queue, you hold it back, but the merge queue │┃━━┛
+    ┃│ Pull request                               │ │ may still merge it, nook/1 into main, 1 commit              │┃
+    ┃│ ▸ #40 Fix it                               │ │                                                             │┃
+    ┃│ Commits  1                                 │ │ Checks on GitHub  ✓ test                                    │┃
+    ┃│   ccccccc Fix it                           │ │ Review            None yet                                  │┃
+    ┃│ Changes  3 files                           │ │ Merge             You hold it back, but the merge queue may │┃
+    ┃│   README.md                          +1 -1 │ │ still merge it                                              │┃
+    ┃│   src/invoice.rs                     +1 -1 │ │                                                             │┃
+    ┃│   src/plan.rs                        +1 -1 │ │ https://github.com/yournook/app/pull/40                     │┃
+    ┃│ More                                       │ │ Pushed  c0ffee                                              │┃
+    ┃│   Logs                                     │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  m Merge, not yet    i Talk to the agent                                                                     ┃
+    ┃                                                                                                              ┃
+    ┃  space More   q Close   M Let nook merge   X Close PR   t Resume   O GitHub   o Task   D Drop       j k Move ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
+--- looks
+xfffxyiyggggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxtttttttxtttttxtttxxtxttxtxtttttttx
+.....................a..................................................................................................
+..eepp.q..qqqq.qqq.qqqq.qq.qqq.qqqqqqq.ppppppppppppppppppppppppppppppppppppppppppppppppppppp.mmmm.m.m.mmm.pBEBpBCBpp.c..
+....p.p.ppppp.w.m.mmmmm.w.m.mmm.w.j.jj.....................................................mm.mmmmmm.mm.mmmmmm.mmm.pbb..
+uyuypArArrrrrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApydd.
+uyyyppp.qqqq.pppppppppppppppppppppppppppppppppppppp.ww.kkkk.kkkkkkk.kkk.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwphyd.
+....pp.kkkkk......................................p.w.............................................................wpuyd.
+....pp.....................................mmmmmm.p.w.............................................................wpddd.
+....pp.kkkk.kkkkkkk...............................p.w.............................................................wp....
+....ppBlBCCCBCCCBCCBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBp.w.............................................................wp....
+....pp.kkkkkkk..k.................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp.kkkkkkk..k.kkkkk...........................p.w.DDDDD.............DDD.DDDD.DD.DDDDD.DDD.DDD.DDDDD.DDDDD.DDD.wp....
+....pp......................................mm.mm.p.w.DDDDD.DDDDD.DD..............................................wp....
+....pp......................................mm.mm.p.w.............................................................wp....
+....pp......................................mm.mm.p.w.mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.....................wp....
+....pp.kkkk.......................................p.w.mmmmmm..mmmmmm..............................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....pp............................................p.w.............................................................wp....
+....ppppppppppppppppppppppppppppppppppppppppppppppp.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwp....
+....p.BoBooooooBoooBoooB..zvzvvvvzvvzvvvzvvvvvz....................................................................p....
+....p..............................................................................................................p....
+....pABEEEEEBBBBBBABEBBBBBBBABEBBBBBBBBBBBBBBBBABEBBBBBBBBBBABEBBBBBBBBABEBBBBBBBBABEBBBBBBABEBBBBBBAAAAAAnAnAnnnnAp....
+....pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp....
+..s.sss.s.sssssss....a..................................................................................................
+xyiiiiiyggggyxyiiiiiyggggyxyiygggggyxyiygggyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+a #323345
+b #4e6356
+c #4e6356 bold
+d #4e6356 on #252536
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #5b5e73 on #252536 bold
+i #6b635b on #252536 bold
+j blue
+k blue bold
+l blue on surface
+m dim
+n dim on panel
+o dim on surface
+p green
+q green bold
+r green on panel bold
+s hover
+t hover on #1c1c2b
+u hover on #252536
+v ink on mauve bold
+w line
+x on #1c1c2b
+y on #252536
+z on mauve
+A on panel
+B on surface
+C on surface bold
+D yellow
+E yellow on surface bold

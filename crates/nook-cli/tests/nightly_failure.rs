@@ -88,7 +88,7 @@ fn a_failure_is_a_comment_while_an_issue_about_one_is_open() {
 
 #[test]
 fn a_run_that_passed_or_got_no_runner_writes_nothing() {
-    let passed = r#"{"id": 2, "name": "MSRV", "conclusion": "success", "steps": []}"#;
+    let passed = r#"{"id": 2, "name": "Lean", "conclusion": "success", "steps": []}"#;
     let no_runner = r#"{"id": 1, "name": "macOS", "conclusion": "failure", "steps": []}"#;
     let stopped = r#"{"id": 1, "name": "macOS", "conclusion": "cancelled",
         "steps": [{"name": "Clippy", "conclusion": "cancelled"}]}"#;

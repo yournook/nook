@@ -11,10 +11,6 @@ class Nook < Formula
       url "https://github.com/yournook/nook/releases/download/v@VERSION@/nook-aarch64-apple-darwin.tar.gz"
       sha256 "@aarch64-apple-darwin@"
     end
-    on_intel do
-      url "https://github.com/yournook/nook/releases/download/v@VERSION@/nook-x86_64-apple-darwin.tar.gz"
-      sha256 "@x86_64-apple-darwin@"
-    end
   end
 
   on_linux do

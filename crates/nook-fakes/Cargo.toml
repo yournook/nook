@@ -3,7 +3,6 @@ name = "nook-fakes"
 description = "The program that tests of nook run: fake agents, and what their scripts wait with."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

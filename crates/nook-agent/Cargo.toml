@@ -3,7 +3,6 @@ name = "nook-agent"
 description = "What nook knows about each kind of coding agent."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

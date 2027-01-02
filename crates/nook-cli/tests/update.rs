@@ -38,10 +38,9 @@ const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
 /// The file in the data directory about newer versions.
 const KNOWN: &str = "update-check.json";
-const TARGETS: [&str; 4] = [
+const TARGETS: [&str; 3] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",
-    "x86_64-apple-darwin",
     "x86_64-unknown-linux-musl",
 ];
 /// The script of [`RELEASE`] and what it reads.

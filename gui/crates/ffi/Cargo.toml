@@ -3,7 +3,6 @@ name = "nook-app-ffi"
 description = "What the app for the iPhone and the iPad calls."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

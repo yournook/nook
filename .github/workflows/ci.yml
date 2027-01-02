@@ -343,28 +343,13 @@ jobs:
         shell: bash
         run: scripts/mutants.py report | tee "$GITHUB_STEP_SUMMARY"
 
-  msrv:
-    name: MSRV
-    needs: changes
-    if: needs.changes.outputs.core == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # Keep in sync with `rust-version` in the workspace Cargo.toml.
-      - uses: dtolnay/rust-toolchain@1.99
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Check
-        run: cargo check --workspace --all-targets --locked
-
-  # Only after a merge and every night, because it runs most tests once more.
+  # Only every night, because it runs most tests once more, and few changes concern the old Git.
   # The oldest Git that nook supports, see docs/install.md, which Ubuntu 24.04 has. All tests
   # of the crates that start Git, also only in a test, run here, so that nobody has to name a
   # new one. A test in crates/nook-core/tests/repository_config.rs finds a missing crate.
   oldest-git:
     name: Oldest Git
-    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    if: contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -398,7 +383,7 @@ jobs:
   # only after a person agreed, because the author is no member of the repository.
   nightly-failure:
     name: Report a nightly failure
-    needs: [changes, lint, e2e, test, gui, gui-macos, macos-lint, macos-test, msrv, oldest-git]
+    needs: [changes, lint, e2e, test, gui, gui-macos, macos-lint, macos-test, oldest-git]
     if: always() && github.event_name == 'schedule' && contains(needs.*.result, 'failure')
     runs-on: ubuntu-latest
     permissions:

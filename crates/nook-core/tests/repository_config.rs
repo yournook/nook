@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-const ONLY_IN_CI: [&str; 19] = [
+const ONLY_IN_CI: [&str; 18] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     "scripts/changed-parts.sh \"$BASE\" >> \"$GITHUB_OUTPUT\"",
@@ -24,8 +24,6 @@ const ONLY_IN_CI: [&str; 19] = [
     "scripts/mutants.py report | tee \"$GITHUB_STEP_SUMMARY\"",
     // Needs an installed cargo-mutants.
     "cargo test -p nook-cli --test mutants --locked -- --ignored",
-    // Needs the oldest supported toolchain.
-    "cargo check --workspace --all-targets --locked",
     // Writes to GitHub.
     "bash scripts/nightly-failure.sh \"$GITHUB_RUN_ID\"",
     // Replaces the Git of the machine.

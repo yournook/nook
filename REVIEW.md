@@ -50,7 +50,7 @@ Until it is closed, the worktree stays, planned starts wait, and nook does not u
 *Proposal:* hold the seats, as `hold_unused` does.
 
 **10. Leaving wakes nothing.** Read.
-Only the end of the shell does (`sched/open_terminal.rs:230-234`). After the last client leaves or the program ends, a merged task's worktree can stay up to an hour (`follow/not_closed.rs:21`).
+Only the end of the shell does (`sched/open_terminal.rs:230-234`). After the last client leaves or the program ends, a merged task's worktree can stay up to an hour (`sched/follow/not_closed.rs:21`).
 *Proposal:* wake in `leave` (`run/terminal.rs:144`).
 
 **11. Two messages get lost.**

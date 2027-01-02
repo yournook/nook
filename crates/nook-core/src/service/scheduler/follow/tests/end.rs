@@ -5,6 +5,8 @@ use strum::VariantArray as _;
 use super::*;
 use crate::Error;
 use crate::records::pull_request::{MergeMethod, MergePlan, MergeTarget, reviews_said};
+use crate::records::task::Seen;
+use crate::service::scheduler::fixture::until;
 
 impl Fixture {
     /// Nook has not heard yet that the pull request can be merged.
@@ -438,6 +440,38 @@ async fn the_reason_is_on_the_pull_request_before_it_is_closed() {
     assert_eq!(github.comments(1), [reason]);
     assert_eq!(fixture.problems(), ["was closed without a merge"]);
     assert_eq!(github.merges(), Vec::<serde_json::Value>::new());
+}
+
+/// Protects #720.
+#[tokio::test]
+async fn a_pull_request_stays_open_if_the_task_runs_again_while_github_is_asked() {
+    let fixture = Fixture::pushed_here("echo mine > code").await;
+    let task = fixture.store().task(id(1)).unwrap();
+    let seen = Seen {
+        task: task.id,
+        run: Some(task.runs),
+    };
+    fixture.github.hold_next_answer("slow");
+    let reason = Some("Another way".to_owned());
+    let close = fixture
+        .scheduler
+        .close_pull_request(project(), seen, 1, reason);
+    let runs_again = async {
+        until("GitHub is asked", || fixture.github.held("slow").exists()).await;
+        let update = StateChanged::new(task.state, Trigger::Update, "test".to_owned());
+        fixture
+            .store()
+            .change_state(task.id, update.unwrap())
+            .unwrap();
+        fixture.github.hand_out("slow");
+    };
+
+    let (result, ()) = tokio::join!(close, runs_again);
+
+    let error = result.unwrap_err();
+    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+    assert_eq!(fixture.github.comments(1), Vec::<String>::new());
+    assert_eq!(fixture.status().state, PullRequestState::Open);
 }
 
 #[tokio::test]

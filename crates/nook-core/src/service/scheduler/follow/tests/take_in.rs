@@ -7,6 +7,9 @@ use tokio::time::{advance, pause, resume, timeout};
 
 use super::start::{changed, start};
 use super::*;
+use crate::Error;
+use crate::records::task::Seen;
+use crate::records::task::history::History;
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::fix::Fault;
 use crate::run::task_run::take_in::LIMIT;
@@ -758,6 +761,32 @@ async fn an_update_keeps_what_was_taken_in_of_the_base_branch() {
         let details = fixture.details_of(2).await;
         assert_eq!(changed(&details), ["added"], "{merged:?}");
     }
+}
+
+/// Protects #720.
+#[tokio::test]
+async fn an_update_is_refused_if_the_task_runs_again_while_git_merges() {
+    let fixture = Fixture::with_one_on_another().await;
+    fixture.change_the_first("echo first > new").await;
+    let task = fixture.store().task(id(2)).unwrap();
+    let seen = Seen {
+        task: task.id,
+        run: Some(task.runs),
+    };
+    let runs_again = |now: &Task, _: &History, again| {
+        if now.runs == task.runs {
+            let update = StateChanged::new(now.state, Trigger::Update, "test".to_owned());
+            fixture.store().change_state(now.id, update?)?;
+        }
+        Ok(again)
+    };
+
+    let scheduler = fixture.scheduler.clone();
+    let updated = scheduler.bring_up_to_date(&project(), seen, "test", runs_again);
+
+    let error = updated.unwrap_err();
+    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+    assert_eq!(fixture.store().task(id(2)).unwrap().runs, task.runs + 1);
 }
 
 #[tokio::test]

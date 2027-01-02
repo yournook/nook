@@ -2,8 +2,8 @@
 //! makes of the file, is said by [`nook_client::ui_settings`], as for the app.
 
 use nook_client::ui_settings::{
-    Change, Differs, Interface, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting,
-    Settings, Value, What,
+    Change, Differs, InUse, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting, Settings,
+    Value, What,
 };
 use nook_words::say;
 
@@ -81,9 +81,9 @@ pub(crate) enum Item {
 }
 
 impl Open {
-    fn new(file: &Look) -> Self {
+    fn new(file: &Look, in_use: &InUse) -> Self {
         Self {
-            settings: Settings::new(file, Interface::Terminal),
+            settings: Settings::new(file, in_use),
             part: Part::General,
             at: 0,
             first: 0,
@@ -147,9 +147,11 @@ impl Open {
     }
 
     /// The row stays the chosen one, also if there are more or fewer before it.
-    fn take(&mut self, file: &Look) {
+    fn take(&mut self, file: &Look, in_use: &InUse) {
         let chosen = self.chosen();
-        self.settings = Settings::new(file, Interface::Terminal);
+        // It was about the file from before.
+        self.error = None;
+        self.settings = Settings::new(file, in_use);
         let what = |item: &Item| match item {
             Item::Row(row) => Some(row.what),
             Item::TakeOver | Item::AllKeysToDefault => None,
@@ -368,14 +370,14 @@ fn steps_of(key: KeyEvent) -> Option<isize> {
 impl App {
     pub(crate) fn open_settings(&mut self) {
         let file = self.settings_window.file.as_ref();
-        self.settings_window.open = Some(Open::new(file.unwrap_or(&Look::Missing)));
+        self.settings_window.open = Some(Open::new(file.unwrap_or(&Look::Missing), &self.settings));
     }
 
     /// The file has this now.
     pub(crate) fn show_settings_of(&mut self, file: &Look) {
         self.settings_window.file = Some(file.clone());
         if let Some(open) = &mut self.settings_window.open {
-            open.take(file);
+            open.take(file, &self.settings);
         }
     }
 

@@ -5,9 +5,9 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     AnyView, App, AppContext as _, Context, Div, Entity, EntityId, FocusHandle, Focusable, Global,
-    KeyContext, KeyUpEvent, ModifiersChangedEvent, MouseDownEvent, Pixels, Point, Render,
-    ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div, prelude::*,
-    px,
+    KeyContext, KeyUpEvent, Keystroke, ModifiersChangedEvent, MouseDownEvent, Pixels, Point,
+    Render, ScrollHandle, SharedString, Subscription, Task, WeakEntity, Window, canvas, div,
+    prelude::*, px,
 };
 use nook_app_model::nook_client::ui_settings::{self, KeyAction, Sequence};
 use nook_app_model::nook_protocol::board::{Board, Group};
@@ -26,7 +26,7 @@ use crate::screens::new_version::NewVersion;
 use crate::screens::task::TaskWindow;
 use crate::screens::{self, decide};
 use crate::settings::in_use;
-use crate::ui::field::{Field, FieldEvent};
+use crate::ui::field::{self, Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, mono, words};
@@ -73,6 +73,13 @@ struct Said {
     _gone: Task<()>,
 }
 
+struct Down {
+    key: Keystroke,
+    at: Instant,
+    /// It came again without the person.
+    is_held: bool,
+}
+
 pub struct Shell {
     focus: FocusHandle,
     /// Where the keys go while the board is in front.
@@ -99,8 +106,8 @@ pub struct Shell {
     pub(crate) more: Point<Pixels>,
     layers: Vec<Layer>,
     said: Option<Said>,
-    /// When it came last, as long as it is held.
-    enter: Option<Instant>,
+    /// The last key, as long as it is held.
+    down: Option<Down>,
     first_key: Option<FirstKey>,
     /// The last [`Typed::touches`], and what was said, when the person wanted to leave.
     wants_to_leave: Option<(u64, SharedString)>,
@@ -300,7 +307,7 @@ impl Shell {
             Self::heed_second_keys(cx),
             cx.observe_pending_input(window, |_, _, cx| cx.notify()),
             Self::keep_keys_in_front(cx),
-            Self::let_enter_go(cx),
+            Self::let_keys_go(cx),
         ];
         let mut shell = Self {
             keys: focus.clone(),
@@ -320,7 +327,7 @@ impl Shell {
             more: Point::default(),
             layers: Vec::new(),
             said: None,
-            enter: None,
+            down: None,
             first_key: None,
             wants_to_leave: None,
             typed: Typed::default(),
@@ -434,26 +441,30 @@ impl Shell {
     }
 
     /// Enter goes on to the next thing, and at last it decides. Held, it would do all of that with
-    /// nothing read, so it has to be pressed for each.
-    fn let_enter_go(cx: &mut Context<Self>) -> Subscription {
+    /// nothing read, so it has to be pressed for each. So has space in the settings.
+    fn let_keys_go(cx: &mut Context<Self>) -> Subscription {
         let shell = cx.weak_entity();
         cx.intercept_keystrokes(move |event, _, cx| {
-            let modifiers = event.keystroke.modifiers;
-            let is_line = modifiers.shift || modifiers.alt || modifiers.control;
-            let is_enter = event.keystroke.key == "enter" && !is_line;
-            let is_typed = event
-                .context_stack
-                .iter()
-                .any(|it| it.contains(terminal::CONTEXT));
+            let is_in = |name| event.context_stack.iter().any(|it| it.contains(name));
             // That of a key that did not go to what is in front comes once more.
-            let is_in_front = event.context_stack.iter().any(|it| it.contains(FRONT));
-            if !is_enter || is_typed || !is_in_front {
+            if is_in(terminal::CONTEXT) || !is_in(FRONT) {
                 return;
             }
-            let now = cx.background_executor().now();
-            let last = shell.update(cx, |shell, _| shell.enter.replace(now));
-            let is_held = |last| now.saturating_duration_since(last) < COMES_AGAIN;
-            if last.is_ok_and(|last| last.is_some_and(is_held)) {
+            let (key, now) = (event.keystroke.clone(), cx.background_executor().now());
+            let goes_on = match key.key.as_str() {
+                "enter" => !(key.modifiers.shift || key.modifiers.alt || key.modifiers.control),
+                "space" => is_in("Settings") && !is_in(field::CONTEXT),
+                _ => false,
+            };
+            let is_held = shell.update(cx, |shell, _| {
+                let is_held = { shell.down.as_ref() }.is_some_and(|it| {
+                    it.key == key && now.saturating_duration_since(it.at) < COMES_AGAIN
+                });
+                let at = now;
+                shell.down = Some(Down { key, at, is_held });
+                is_held
+            });
+            if goes_on && is_held.unwrap_or(false) {
                 cx.stop_propagation();
             }
         })
@@ -836,6 +847,13 @@ impl Shell {
     /// The first press only asks, as long as nothing else is pressed.
     fn leave_nook(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let touches = self.typed.touches();
+        if self.down.as_ref().is_some_and(|it| it.is_held) {
+            // That was nothing else than the press before.
+            if let Some((before, _)) = &mut self.wants_to_leave {
+                *before = touches;
+            }
+            return;
+        }
         let keys = self.leave_keys(cx);
         // Two keys can be one after the other.
         let pressed = { keys.iter() }.map(|it| if it.then.is_some() { 2 } else { 1 });
@@ -1172,14 +1190,12 @@ impl Render for Shell {
             .on_action(|_: &keys::Minimize, window, _| window.minimize_window())
             .on_action(|_: &keys::ToggleFullScreen, window, _| window.toggle_fullscreen())
             .capture_key_up(cx.listener(|shell, event: &KeyUpEvent, _, _| {
-                if event.keystroke.key == "enter" {
-                    shell.enter = None;
-                }
+                shell.down.take_if(|it| it.key.key == event.keystroke.key);
             }))
             // macOS does not say that a key went up while `cmd` was down.
             .on_modifiers_changed(cx.listener(|shell, event: &ModifiersChangedEvent, _, cx| {
                 if !event.modifiers.platform {
-                    shell.enter = None;
+                    shell.down = None;
                 }
                 shell.heed_modifiers(event.modifiers, cx);
             }))

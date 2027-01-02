@@ -31,8 +31,11 @@ const HEIGHT: f32 = 620.;
 const PARTS: f32 = 168.;
 /// How far a page goes.
 const PAGE: isize = 10;
+/// How high one line is of what a change would do.
+const DIFFERS: f32 = 30.;
 
 pub fn open(window: &mut Window, cx: &mut App) {
+    settings::forget_problem(cx);
     shell::with(window, cx, |shell, window, cx| {
         if shell.front::<SettingsWindow>().is_none() {
             let view = cx.new(|cx| SettingsWindow::new(window, cx));
@@ -48,10 +51,14 @@ pub(crate) struct SettingsWindow {
     at: usize,
     find: Entity<Field>,
     over: Option<Over>,
-    /// Enter has chosen something and is still down, so it is not a key for an action.
-    holds_enter: bool,
+    /// The last key that was not for an action.
+    pressed: String,
+    /// It has chosen something and is still down, so it is not a key for an action.
+    holds: Option<String>,
     scroll: ScrollHandle,
-    _subscriptions: [Subscription; 3],
+    /// That of what a change would do.
+    shown: ScrollHandle,
+    _subscriptions: [Subscription; 4],
 }
 
 /// What goes on before something is changed.
@@ -109,22 +116,30 @@ impl SettingsWindow {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let find = cx.new(|cx| Field::new(|| say!("Find an action or a key"), cx));
         let view = cx.weak_entity();
+        let typed = find.focus_handle(cx);
         let subscriptions = [
             cx.observe_global::<Chosen>(Self::take),
             cx.subscribe_in(&find, window, |view, _, event, window, cx| {
                 match event {
-                    FieldEvent::Changed => view.choose(0, cx),
+                    FieldEvent::Changed => {
+                        // Its row may be gone.
+                        view.over = None;
+                        view.choose(0, cx);
+                    }
                     FieldEvent::Submitted => window.focus(&view.focus, cx),
                 }
                 cx.notify();
             }),
+            cx.on_focus(&typed, window, |view, _, cx| view.give_up(cx)),
             // Before it does anything else.
-            cx.intercept_keystrokes(move |event, _, cx| {
+            cx.intercept_keystrokes(move |event, window, cx| {
                 let is_in_front = Shell::current(cx)
                     .and_then(|shell| shell.read(cx).front::<Self>())
                     .is_some_and(|front| front.entity_id() == view.entity_id());
                 if is_in_front {
-                    let took = view.update(cx, |view, cx| view.key_pressed(&event.keystroke, cx));
+                    let took = view.update(cx, |view, cx| {
+                        view.key_pressed(&event.keystroke, window, cx)
+                    });
                     if took.unwrap_or(false) {
                         cx.stop_propagation();
                     }
@@ -133,13 +148,15 @@ impl SettingsWindow {
         ];
         Self {
             focus: cx.focus_handle(),
-            settings: Settings::new(settings::look(cx), Interface::App),
+            settings: Settings::new(settings::look(cx), settings::in_use(cx)),
             part: Part::General,
             at: 0,
             find,
             over: None,
-            holds_enter: false,
+            pressed: String::new(),
+            holds: None,
             scroll: ScrollHandle::new(),
+            shown: ScrollHandle::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -150,7 +167,7 @@ impl SettingsWindow {
             Some(Item::Row(row)) => Some(row.what),
             _ => None,
         };
-        let now = Settings::new(settings::look(cx), Interface::App);
+        let now = Settings::new(settings::look(cx), settings::in_use(cx));
         if now != self.settings {
             // The row stays the chosen one, also if there are more or fewer before it.
             let chosen = what(self.items(cx).get(self.at));
@@ -162,7 +179,7 @@ impl SettingsWindow {
             if let Some(Over::Shows { change, .. }) =
                 self.over.take_if(|it| matches!(it, Over::Shows { .. }))
             {
-                self.show_before(change);
+                self.show_before(change, cx);
             }
         }
         cx.notify();
@@ -233,8 +250,17 @@ impl SettingsWindow {
     }
 
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
-        if self.over.is_none() {
-            self.choose(self.at.saturating_add_signed(by), cx);
+        match &self.over {
+            None => self.choose(self.at.saturating_add_signed(by), cx),
+            Some(Over::Shows { .. }) => {
+                let (mut to, most) = (self.shown.offset(), self.shown.max_offset().y);
+                // Far more than there is, for the first and the last one.
+                let by = i16::try_from(by).unwrap_or(if by < 0 { i16::MIN } else { i16::MAX });
+                to.y = (to.y - px(DIFFERS) * f32::from(by)).clamp(-most, px(0.));
+                self.shown.set_offset(to);
+                cx.notify();
+            }
+            Some(Over::Press { .. } | Over::Taken { .. }) => {}
         }
     }
 
@@ -258,10 +284,17 @@ impl SettingsWindow {
         cx: &mut Context<Self>,
     ) {
         self.over = None;
+        settings::forget_problem(cx);
+        // A click leaves the field too.
+        window.focus(&self.focus, cx);
         self.choose(at, cx);
-        match self.items(cx).swap_remove(self.at) {
-            Item::TakeOver => self.show_before(Change::TakeOver),
-            Item::AllKeysToDefault => self.show_before(Change::AllKeysToDefault),
+        // Nothing may be found.
+        let Some(item) = self.items(cx).into_iter().nth(self.at) else {
+            return;
+        };
+        match item {
+            Item::TakeOver => self.show_before(Change::TakeOver, cx),
+            Item::AllKeysToDefault => self.show_before(Change::AllKeysToDefault, cx),
             Item::Row(row) => match row.what {
                 What::Keys(name) => self.wait_for_a_key(name, false),
                 What::Setting(setting) => {
@@ -349,14 +382,50 @@ impl SettingsWindow {
         cx.notify();
     }
 
-    fn show_before(&mut self, change: Change) {
-        // If the file cannot be changed, its first line that is wrong is above the rows already.
-        if let Ok(differs) = self.settings.preview(&change) {
-            self.over = Some(Over::Shows {
-                change,
-                differs,
-                drawn: Drawn::default(),
-            });
+    fn show_before(&mut self, change: Change, cx: &mut Context<Self>) {
+        match self.settings.preview(&change) {
+            Ok(differs) => {
+                self.shown.set_offset(Point::default());
+                self.over = Some(Over::Shows {
+                    change,
+                    differs,
+                    drawn: Drawn::default(),
+                });
+            }
+            Err(why) => settings::refuse(&why, cx),
+        }
+    }
+
+    /// The chosen row, unless something else is asked.
+    fn chosen(&self, cx: &App) -> Option<Row> {
+        match self.items(cx).into_iter().nth(self.at)? {
+            Item::Row(row) if self.over.is_none() => Some(row),
+            _ => None,
+        }
+    }
+
+    fn for_one_or_both(&mut self, cx: &mut Context<Self>) {
+        if let Some(change) = self.chosen(cx).and_then(|row| row.for_one_or_both()) {
+            settings::change(change, cx);
+        }
+    }
+
+    /// For the chosen row, as [`Self::press_or_default`].
+    fn press_or_default_here(&mut self, also: bool, cx: &mut Context<Self>) {
+        if let Some(row) = self.chosen(cx)
+            && let What::Keys(name) = row.what
+            && (also || !row.is_default)
+        {
+            self.holds = Some(self.pressed.clone());
+            self.press_or_default(name, also, cx);
+        }
+    }
+
+    /// The next key is for something else.
+    fn give_up(&mut self, cx: &mut Context<Self>) {
+        if matches!(self.over, Some(Over::Press { .. } | Over::Taken { .. })) {
+            self.over = None;
+            cx.notify();
         }
     }
 
@@ -395,11 +464,23 @@ impl SettingsWindow {
     }
 
     /// Returns whether the key was for an action.
-    fn key_pressed(&mut self, pressed: &Keystroke, cx: &mut Context<Self>) -> bool {
+    fn key_pressed(
+        &mut self,
+        pressed: &Keystroke,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.find.focus_handle(cx).is_focused(window) {
+            self.give_up(cx);
+        }
+        if self.holds.as_ref() != Some(&pressed.key) {
+            self.holds = None;
+        }
         let Some(Over::Press {
             name, also, first, ..
         }) = &mut self.over
         else {
+            self.pressed.clone_from(&pressed.key);
             return false;
         };
         cx.notify();
@@ -412,10 +493,10 @@ impl SettingsWindow {
             self.over = None;
             return true;
         }
-        let is_enter = pressed.key == "enter" && is_alone;
-        if is_enter && self.holds_enter {
+        if self.holds.is_some() {
             return true;
         }
+        let is_enter = pressed.key == "enter" && is_alone;
         let keys = match before {
             // Only the first one, which something else has then.
             Some(before) if is_enter => before.into(),
@@ -449,7 +530,7 @@ impl SettingsWindow {
     fn confirm(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let is_read = match &self.over {
             None => {
-                self.holds_enter = true;
+                self.holds = Some(self.pressed.clone());
                 return self.go_on(self.at, None, window, cx);
             }
             Some(Over::Press { .. }) => false,
@@ -706,16 +787,17 @@ impl SettingsWindow {
     }
 
     /// Everything that a change of many things would do, before anybody agrees.
-    fn shown(change: &Change, differs: &[Differs], cx: &mut Context<Self>) -> Div {
+    fn shown(
+        change: &Change,
+        differs: &[Differs],
+        says: &'static str,
+        scroll: &ScrollHandle,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let theme = cx.theme().clone();
         let goes_on = match change {
             Change::TakeOver => say!("Take over"),
             _ => say!("Set them back"),
-        };
-        let says = match (change, differs.len()) {
-            (Change::TakeOver, 0) => Interface::nothing_differs(),
-            (_, 0) => say!("Every key is at its default."),
-            _ => say!("This changes here:"),
         };
         let rows = differs.iter().map(|it| {
             div()
@@ -723,7 +805,7 @@ impl SettingsWindow {
                 .flex_none()
                 .items_center()
                 .gap(px(10.))
-                .py(px(5.))
+                .min_h(px(DIFFERS))
                 .child(words(it.name.clone(), 13.5, theme.body).flex_1())
                 .child(mono(it.old.clone(), 12.5, theme.muted).flex_none())
                 .child(mono("→", 12.5, theme.muted).flex_none())
@@ -731,6 +813,7 @@ impl SettingsWindow {
         });
         let list = div()
             .id("differs")
+            .track_scroll(scroll)
             .flex()
             .flex_col()
             .flex_1()
@@ -848,7 +931,8 @@ impl Render for SettingsWindow {
         }) = &mut self.over
         {
             drawn.draw(cx);
-            Self::shown(change, differs, cx)
+            let says = self.settings.says_before(change, differs);
+            Self::shown(change, differs, says, &self.shown, cx)
         } else {
             let find = (self.part == Part::Keys).then(|| {
                 let find = well(self.find.clone(), cx).flex_none().mb(px(6.));
@@ -893,6 +977,13 @@ impl Render for SettingsWindow {
             .on_action(cx.listener(|view, _: &keys::PageDown, _, cx| view.step(PAGE, cx)))
             .on_action(cx.listener(|view, _: &keys::First, _, cx| view.step(isize::MIN, cx)))
             .on_action(cx.listener(|view, _: &keys::Last, _, cx| view.step(isize::MAX, cx)))
+            .on_action(cx.listener(|view, _: &keys::ForOneOrBoth, _, cx| view.for_one_or_both(cx)))
+            .on_action(cx.listener(|view, _: &keys::OneMoreKey, _, cx| {
+                view.press_or_default_here(true, cx);
+            }))
+            .on_action(cx.listener(|view, _: &keys::ToDefault, _, cx| {
+                view.press_or_default_here(false, cx);
+            }))
             .on_action(cx.listener(|view, _: &keys::NextPart, window, cx| {
                 view.step_part(1, window, cx);
             }))
@@ -903,9 +994,7 @@ impl Render for SettingsWindow {
             .on_action(cx.listener(|view, _: &keys::Close, window, cx| view.back(window, cx)))
             .on_action(cx.listener(|view, _: &keys::Confirm, window, cx| view.confirm(window, cx)))
             .capture_key_up(cx.listener(|view, event: &KeyUpEvent, _, _| {
-                if event.keystroke.key == "enter" {
-                    view.holds_enter = false;
-                }
+                view.holds.take_if(|it| *it == event.keystroke.key);
             }))
             .child(self.head(cx))
             .child(

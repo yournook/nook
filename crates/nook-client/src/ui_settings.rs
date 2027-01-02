@@ -519,6 +519,20 @@ impl InUse {
         }
     }
 
+    fn of_the_file(&self) -> impl Iterator<Item = (Setting, Value, For)> {
+        let all = self.all();
+        let all = all.filter(|(_, used)| matches!(used.source, Source::File(_)));
+        all.map(|(setting, used)| {
+            let is_own = self.own.contains(&setting);
+            let of = if is_own {
+                For::Only(self.interface)
+            } else {
+                For::Both
+            };
+            (setting, used.value, of)
+        })
+    }
+
     fn uses_the_file(&self) -> bool {
         let mut used = self.used.iter();
         self.keys.use_the_file() || used.any(|used| matches!(used.source, Source::File(_)))

@@ -159,3 +159,37 @@ pub fn dot(color: Hsla, is_hollow: bool) -> gpui::Div {
         dot.bg(color)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+    use nook_app_model::nook_protocol::task::TaskState;
+
+    use super::{STEP, ThePulse};
+    use crate::fake::{Fake, window};
+    use crate::settings::tests::with_file;
+
+    #[gpui::test]
+    fn the_mark_of_what_works_turns_only_if_the_person_wants_it(cx: &mut TestAppContext) {
+        let fake = Fake::new();
+        fake.state().phase = TaskState::Running;
+        let (_shell, _files, cx) = window(&fake, cx);
+        let turns = |cx: &mut VisualTestContext| {
+            let step = |cx: &mut VisualTestContext| {
+                cx.update(|_, cx| cx.global::<ThePulse>().0.read(cx).step)
+            };
+            // What was drawn before it had to stop goes on for one more.
+            for _ in 0..2 {
+                cx.executor().advance_clock(STEP);
+                cx.run_until_parked();
+            }
+            let before = step(cx);
+            cx.executor().advance_clock(STEP);
+            cx.run_until_parked();
+            step(cx) != before
+        };
+        assert!(turns(cx));
+        let _home = with_file("[screen]\nmotion = false\n", cx);
+        assert!(!turns(cx));
+    }
+}

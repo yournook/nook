@@ -76,7 +76,10 @@ actions!(
         ChangeSides,
         Decided,
         Finish,
-        Clear
+        Clear,
+        ForOneOrBoth,
+        OneMoreKey,
+        ToDefault
     ]
 );
 
@@ -111,6 +114,20 @@ pub fn help(keys: &ui_settings::Keys) -> [Keys; 5] {
     let task = |actions: &[KeyAction], does| of(Window::Details, actions, does);
     let places = |actions: &[KeyAction], does| of(Window::Projects, actions, does);
     let always = |keys: &str, does: &'static str| (keys.to_owned(), does);
+    let besides = keys.on(Window::Details).besides();
+    // As long as the person gives the key to nothing else.
+    let beside = |keys: &'static str, does: &'static str| {
+        let mut besides = besides.iter();
+        let is_there = besides.any(|(key, _)| key.to_string() == keys);
+        (
+            if is_there {
+                keys.to_owned()
+            } else {
+                String::new()
+            },
+            does,
+        )
+    };
     let all = [
         Keys {
             about: say!("Go around"),
@@ -183,8 +200,8 @@ pub fn help(keys: &ui_settings::Keys) -> [Keys; 5] {
                     &[Key::NextMatch, Key::PreviousMatch],
                     say!("Next and previous reason"),
                 ),
-                always("w", say!("Review or all details")),
-                always("W", say!("Lines or side by side")),
+                beside("w", say!("Review or all details")),
+                beside("W", say!("Lines or side by side")),
                 task(&[Key::Asked], say!("Read the issue")),
                 task(&[Key::Page], say!("Open on GitHub")),
             ],
@@ -222,8 +239,6 @@ const DIGITS: [(char, [&str; 3]); 10] = [
     ('9', ["9", "cmd-9", "ctrl-9"]),
 ];
 
-const SCROLLS: &str = "(Board || Task || Closed || Talk || Lead) && !Field && !Terminal && !Places";
-
 /// What the sidebar has too while it has the keys, because it is beside the board.
 const ALSO_IN_PLACES: [KeyAction; 4] = [
     KeyAction::Find,
@@ -244,11 +259,14 @@ pub fn bind(keys: &ui_settings::Keys, cx: &mut App) {
         // The settings have read each name, and a test binds every one of them.
         all.extend(KeyBinding::load(keys, does, place, false, None, cx));
     };
-    // The app has these besides, as long as the person gives the key to nothing else.
-    add("pagedown", Box::new(PageDown), SCROLLS);
-    add("pageup", Box::new(PageUp), SCROLLS);
-    add("w", Box::new(ChangeView), "Task && !Field");
-    add("shift-w", Box::new(ChangeSides), "Task && !Field");
+    for window in Window::ALL {
+        for (key, _) in keys.on(window).besides() {
+            if let Some(does) = in_app::does_besides(key) {
+                let place = format!("{} && !Field && !Terminal", context(window));
+                add(&of_gpui(key.into()), does, &place);
+            }
+        }
+    }
     for action in ALSO_IN_PLACES {
         for keys in keys.on(Window::Board).of(action) {
             if let Some(does) = does(action, Window::Board) {
@@ -314,6 +332,16 @@ fn fixed() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-f", Find, Some("Settings")),
         KeyBinding::new("ctrl-f", Find, Some("Settings && !Field")),
         KeyBinding::new("/", Find, Some("Settings && !Field")),
+        KeyBinding::new("pagedown", PageDown, Some("Settings && !Field")),
+        KeyBinding::new("pageup", PageUp, Some("Settings && !Field")),
+        KeyBinding::new("ctrl-d", PageDown, Some("Settings && !Field")),
+        KeyBinding::new("ctrl-u", PageUp, Some("Settings && !Field")),
+        KeyBinding::new("l", NextPart, Some("Settings && !Field")),
+        KeyBinding::new("h", PreviousPart, Some("Settings && !Field")),
+        KeyBinding::new("space", Confirm, Some("Settings && !Field")),
+        KeyBinding::new("o", ForOneOrBoth, Some("Settings && !Field")),
+        KeyBinding::new("+", OneMoreKey, Some("Settings && !Field")),
+        KeyBinding::new("d", ToDefault, Some("Settings && !Field")),
         KeyBinding::new("cmd-,", ShowSettings, None),
         KeyBinding::new("cmd-w", CloseWindow, None),
         KeyBinding::new("cmd-m", Minimize, None),

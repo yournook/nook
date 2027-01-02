@@ -248,15 +248,17 @@ pub enum Code {
     Named(&'static str),
 }
 
-/// With cmd, as in every app for the Mac. Nobody can change them.
+/// What the app keeps for itself. Most are with cmd, as in every app for the Mac. Nobody can change
+/// them, and no action can have one of them, also not as the second key.
 #[must_use]
-pub fn keys_of_the_app() -> [(&'static str, &'static str); 27] {
+pub fn keys_of_the_app() -> [(&'static str, &'static str); 38] {
     let numbered = || say!("go to the project or group with the number");
+    let waiting = || say!("go to what needs you in any project");
     [
         ("cmd+n", say!("a new task")),
         ("cmd+f", say!("find")),
         ("cmd+enter", say!("confirm")),
-        ("cmd+0", say!("go to what needs you in any project")),
+        ("cmd+0", waiting()),
         ("cmd+1", numbered()),
         ("cmd+2", numbered()),
         ("cmd+3", numbered()),
@@ -266,6 +268,17 @@ pub fn keys_of_the_app() -> [(&'static str, &'static str); 27] {
         ("cmd+7", numbered()),
         ("cmd+8", numbered()),
         ("cmd+9", numbered()),
+        ("ctrl+0", waiting()),
+        ("ctrl+1", numbered()),
+        ("ctrl+2", numbered()),
+        ("ctrl+3", numbered()),
+        ("ctrl+4", numbered()),
+        ("ctrl+5", numbered()),
+        ("ctrl+6", numbered()),
+        ("ctrl+7", numbered()),
+        ("ctrl+8", numbered()),
+        ("ctrl+9", numbered()),
+        ("esc", say!("go back, or close what is in front")),
         ("cmd+,", say!("the settings")),
         ("cmd+w", say!("close the window")),
         ("cmd+m", say!("minimize the window")),
@@ -281,6 +294,29 @@ pub fn keys_of_the_app() -> [(&'static str, &'static str); 27] {
         ("cmd+a", say!("select all")),
         ("ctrl+cmd+space", say!("emoji and symbols")),
     ]
+}
+
+/// What a key does in a window of the app as long as the person gives it to no action there.
+pub(super) fn besides(window: Window) -> Vec<(Key, &'static str)> {
+    let pages = || {
+        [
+            ("pagedown", say!("one page down")),
+            ("pageup", say!("one page up")),
+        ]
+    };
+    let all: Vec<_> = match window {
+        Window::Board | Window::Closed | Window::Talk | Window::Lead => pages().to_vec(),
+        Window::Details => { pages().into_iter() }
+            .chain([
+                ("w", say!("the review, or all details")),
+                ("W", say!("lines, or side by side")),
+            ])
+            .collect(),
+        Window::Projects => Vec::new(),
+    };
+    let all = all.into_iter();
+    all.filter_map(|(key, does)| Some((parse(key, Reader::App).ok()?, does)))
+        .collect()
 }
 
 /// Apart from `space` and `f1` to `f12`.

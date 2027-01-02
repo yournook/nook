@@ -24,7 +24,7 @@ sound = false   # the bell
 
 These are personal settings, so the `nook.toml` of a repository can't have them.
 
-The app sends the notification through macOS while its window isn't in front. The sound is the alert sound that you have chosen in the settings of macOS, and it also comes while you look at the app.
+The app sends the notification through macOS while its window isn't in front. The sound is the alert sound that you have chosen in the settings of macOS, and it also comes while you look at the app. The app also tells you when a device was paired with this Mac, even with `desktop = false`, so that nobody pairs one without you.
 
 Your terminal decides what arrives. nook sends the notification as `OSC 9` and the sound as the bell (`BEL`).
 

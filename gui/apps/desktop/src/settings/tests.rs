@@ -73,6 +73,10 @@ fn what_an_older_app_kept_is_taken_over_once(cx: &mut TestAppContext) {
     assert!(has(&false, |it| it.is_on(Setting::MenuBar), cx));
     assert!(cx.update(|_, cx| cx.theme().is_dark));
     assert_eq!(old_files(&home), 0);
+    // They were chosen only for the app.
+    let look = ui_settings::look(LocalDaemon::new(home.path()).nook());
+    let (terminal, wrong) = InUse::begin(&look, Interface::Terminal);
+    assert_eq!((terminal.language(), wrong), (None, vec![]));
 
     // What the person changes after that stays so.
     let text = read(&home).replace("\"de\"", "\"fr\"");
@@ -99,6 +103,26 @@ fn a_line_in_the_file_counts_more_than_what_an_older_app_kept(cx: &mut TestAppCo
     assert_eq!(read(&home), text);
     assert!(has(&None, InUse::language, cx));
     assert_eq!(old_files(&home), 0);
+}
+
+#[gpui::test]
+fn a_wrong_line_of_the_person_stays_and_is_said(cx: &mut TestAppContext) {
+    let (_shell, _files, cx) = window(&Fake::new(), cx);
+    let home = tempfile::tempdir().unwrap();
+    let text = "[screen]\nlanguage = \"jp\"\n";
+    write(&home, text);
+    keep_old(home.path(), &[("language", "de")]);
+    begin_at(&home, cx);
+    assert_eq!(read(&home), text);
+    assert!(has(&None, InUse::language, cx));
+    assert_eq!(old_files(&home), 0);
+    cx.simulate_keystrokes("cmd-,");
+    cx.run_until_parked();
+    let wrong = cx.update(|_, cx| Settings::new(look(cx), in_use(cx)).wrong().to_vec());
+    assert!(
+        wrong[0].starts_with("~/.nook/ui.toml, line 2: screen.language"),
+        "{wrong:?}"
+    );
 }
 
 #[gpui::test]
@@ -184,6 +208,15 @@ fn a_change_that_cannot_be_written_says_why_and_changes_nothing(cx: &mut TestApp
     );
     assert!(has(&true, |it| it.is_on(Setting::Sound), cx));
     assert_eq!(read(&home), "[notify\n");
+
+    // That is over with another file, and also once the person looks at the settings again.
+    write(&home, "[screen\n");
+    until(cx, |cx| cx.update(|_, cx| problem(cx).is_none()));
+    cx.update(|_, cx| refuse("no", cx));
+    cx.simulate_keystrokes("cmd-,");
+    cx.run_until_parked();
+    assert!(cx.update(|_, cx| problem(cx).is_none()));
+    cx.simulate_keystrokes("escape");
 
     // The next one that works forgets that.
     write(&home, "");

@@ -880,3 +880,32 @@ fn the_keys_of_the_app_are_written_as_a_key_is_shown() {
     }
     assert_eq!(parse("cmd+k", Reader::App).unwrap().to_string(), "cmd+k");
 }
+
+#[test]
+fn what_the_app_keeps_is_wrong_also_as_the_second_key_and_written_by_hand() {
+    for key in ["esc", "ctrl+0", "ctrl+9", "cmd+w"] {
+        for keys in [key.to_owned(), format!("i {key}")] {
+            let file = format!("[gui.keys.details]\napprove = {keys:?}\n");
+            let problem = problems(&file).concat();
+            let why = format!("2: gui.keys.details.approve: the app keeps {key} for itself: ");
+            assert!(problem.starts_with(&why), "{problem}");
+        }
+    }
+    assert!(parse("shift+esc", Reader::App).is_ok());
+}
+
+/// A key that waits for a second one has to be free of everything else.
+#[test]
+fn what_the_app_has_besides_goes_where_an_action_has_the_key_or_begins_with_it() {
+    let besides = |file: &str, window| -> Vec<String> {
+        let (app, _) = InUse::begin(&Look::Text(file.to_owned()), Interface::App);
+        let all = app.keys().on(window).besides().into_iter();
+        all.map(|(key, _)| key.to_string()).collect()
+    };
+    let all = ["pagedown", "pageup", "w", "W"];
+    assert_eq!(besides("", Window::Details), all);
+    assert_eq!(besides("", Window::Talk), all[..2]);
+    let file = "[keys.details]\napprove = \"w x\"\nfix = \"pageup\"\n";
+    assert_eq!(besides(file, Window::Details), ["pagedown", "W"]);
+    assert_eq!(besides(file, Window::Closed), all[..2]);
+}

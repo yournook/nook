@@ -9,7 +9,7 @@ use std::thread;
 use async_channel::Sender;
 use gpui::{App, Global, QuitMode, Task, Window};
 use nook_app_model::nook_client::ui_settings::{
-    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, Source, UI_FILE, Value,
+    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, UI_FILE, Value,
 };
 use nook_app_model::nook_protocol::paths::NookDir;
 use nook_words::{Language, say};
@@ -66,9 +66,10 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
     let writes = cx.spawn(async move |cx| {
         while let Ok(change) = changes.recv().await {
             let nook = nook.clone();
+            let before = cx.update(|cx| self::in_use(cx).clone());
             let saved = cx
                 .background_executor()
-                .spawn(async move { Settings::save(&nook, Interface::App, &change) })
+                .spawn(async move { Settings::save(&nook, &before, &change) })
                 .await;
             cx.update(|cx| has_saved(saved, cx));
         }
@@ -84,33 +85,33 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
     show_all(cx);
 }
 
-/// What an older app kept in a file of its own. A line that the person has in `ui.toml` already
-/// counts more.
-fn take_over(nook: &NookDir, files: &Path, mut look: Look) -> Look {
-    for (name, setting) in [
+/// What an older app kept in files of its own, which go away with that.
+fn take_over(nook: &NookDir, files: &Path, look: Look) -> Look {
+    let all = [
         ("language", Setting::Language),
         ("appearance", Setting::Appearance),
         ("menu-bar", Setting::MenuBar),
-    ] {
+    ];
+    let all = all.into_iter().filter_map(|(name, setting)| {
         let file = files.join(name);
-        let Ok(text) = fs::read_to_string(&file) else {
-            continue;
-        };
-        let (in_use, _) = InUse::begin(&look, Interface::App);
-        let is_free = in_use
-            .all()
-            .any(|(it, used)| it == setting && used.source == Source::Default);
-        let value = kept(setting, text.trim());
-        if let Some(value) = value.filter(|it| is_free && *it != in_use.value(setting)) {
-            match Settings::save(nook, Interface::App, &Change::Set(setting, value)) {
-                Ok(now) => look = now,
-                Err(why) => {
-                    // The next start tries it again.
-                    eprintln!("{why}.");
-                    continue;
-                }
+        let text = fs::read_to_string(&file).ok()?;
+        Some((file, kept(setting, text.trim()).map(|it| (setting, it))))
+    });
+    let (files, values): (Vec<_>, Vec<_>) = all.unzip();
+    let values: Vec<_> = values.into_iter().flatten().collect();
+    let look = if values.is_empty() {
+        look
+    } else {
+        match Settings::take_kept(nook, &values) {
+            Ok(now) => now,
+            Err(why) => {
+                // The next start tries it again.
+                eprintln!("{why}.");
+                return look;
             }
         }
+    };
+    for file in files {
         // If it stays, it says the same the next time.
         let _ = fs::remove_file(file);
     }
@@ -158,6 +159,16 @@ pub fn change(change: Change, cx: &mut App) {
     }
 }
 
+/// Says why something cannot be changed, as if the file had refused it.
+pub fn refuse(why: &str, cx: &mut App) {
+    cx.global_mut::<Chosen>().problem = Some(format!("{why}."));
+}
+
+/// The person goes on to something else.
+pub fn forget_problem(cx: &mut App) {
+    cx.global_mut::<Chosen>().problem = None;
+}
+
 /// In the editor that the person has for text. macOS knows none for the ending of this file.
 pub fn open_file(window: &mut Window, cx: &mut App) {
     let Some(file) = cx.global::<Chosen>().file.clone() else {
@@ -202,6 +213,8 @@ fn take(look: Look, cx: &mut App) {
     let before = chosen.in_use.clone();
     let said = chosen.in_use.change(&look);
     chosen.look = look;
+    // It was about the file from before.
+    chosen.problem = None;
     let now = chosen.in_use.clone();
     let differs = |setting| before.value(setting) != now.value(setting);
     if before.keys() != now.keys() {

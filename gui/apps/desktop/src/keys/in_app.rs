@@ -3,15 +3,15 @@
 
 use gpui::{Action, KeyContext};
 use nook_app_model::action::Do;
-use nook_app_model::nook_client::ui_settings::{KeyAction, Window};
+use nook_app_model::nook_client::ui_settings::{Key, KeyAction, Window};
 
 use super::{
-    Act, AddProject, Clear, Close, Confirm, Decided, Down, Find, Finish, First, Fold, GoToBoard,
-    Last, Leave, Left, LookForVersion, NewTask, NextFound, NextProject, NextReason, NextWaiting,
-    OpenOnGitHub, OpenTask, PageDown, PageUp, PreviousFound, PreviousProject, PreviousReason,
-    PreviousWaiting, ReadIssue, Right, ShowClosed, ShowHelp, ShowIssues, ShowLead, ShowMenu,
-    ShowSettings, ShowUsage, StopProject, SwitchPlaces, SwitchSidebar, TalkToGroup, TalkToProject,
-    Up,
+    Act, AddProject, ChangeSides, ChangeView, Clear, Close, Confirm, Decided, Down, Find, Finish,
+    First, Fold, GoToBoard, Last, Leave, Left, LookForVersion, NewTask, NextFound, NextProject,
+    NextReason, NextWaiting, OpenOnGitHub, OpenTask, PageDown, PageUp, PreviousFound,
+    PreviousProject, PreviousReason, PreviousWaiting, ReadIssue, Right, ShowClosed, ShowHelp,
+    ShowIssues, ShowLead, ShowMenu, ShowSettings, ShowUsage, StopProject, SwitchPlaces,
+    SwitchSidebar, TalkToGroup, TalkToProject, Up,
 };
 
 /// Where the keys of the window count. Letters are never for what is being written.
@@ -103,6 +103,19 @@ pub fn does(action: KeyAction, window: Window) -> Option<Box<dyn Action>> {
         (_, Lead | Projects) => return None,
     };
     Some(does)
+}
+
+/// What a key does that no action has, which [`ui_settings::Keys::besides`] names.
+///
+/// [`ui_settings::Keys::besides`]: nook_app_model::nook_client::ui_settings::Keys::besides
+pub(super) fn does_besides(key: Key) -> Option<Box<dyn Action>> {
+    Some(match key.to_string().as_str() {
+        "pagedown" => Box::new(PageDown),
+        "pageup" => Box::new(PageUp),
+        "w" => Box::new(ChangeView),
+        "W" => Box::new(ChangeSides),
+        _ => return None,
+    })
 }
 
 /// What a person decides about a task.

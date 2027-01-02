@@ -1,11 +1,13 @@
 //! The screen for the settings, as far as it is the same in the terminal UI and the app. Each of
 //! them only draws it.
 
+use std::time::Duration;
+
 use nook_protocol::paths::NookDir;
 use nook_words::{say, sentence};
 
 use super::change::{Change, Differs, Text, What, preview};
-use super::file::write;
+use super::file::{LOCK_WAIT, write};
 use super::keys::{
     Key, KeyAction, KeyName, Reader, Sequence, Window, can_have, says_fixed, usable,
 };
@@ -113,7 +115,7 @@ pub enum Pressed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     of: Interface,
-    text: String,
+    text: Text,
     here: InUse,
     there: InUse,
     wrong: Vec<String>,
@@ -145,7 +147,7 @@ impl What {
         }
     }
 
-    fn is_for_both(self) -> bool {
+    pub(super) fn is_for_both(self) -> bool {
         self.is_for(Interface::Terminal) && self.is_for(Interface::App)
     }
 
@@ -248,7 +250,7 @@ impl Setting {
 
 impl Interface {
     /// For a heading of its value.
-    fn name(self) -> &'static str {
+    pub(super) fn name(self) -> &'static str {
         match self {
             Self::Terminal => say!("Terminal"),
             Self::App => say!("App"),
@@ -285,12 +287,6 @@ impl Interface {
             Self::App => say!("Take over from the terminal"),
         }
     }
-
-    /// Instead of an empty list of what [`Change::TakeOver`] changes.
-    #[must_use]
-    pub fn nothing_differs() -> &'static str {
-        say!("The app and the terminal have the same settings.")
-    }
 }
 
 impl Window {
@@ -306,19 +302,28 @@ impl Window {
 }
 
 impl Settings {
-    /// `of` is the one that shows them.
+    /// `in_use` is of the one that shows them. It can have more than the file says, because what was
+    /// in use before a file that is gone or broken goes on.
     #[must_use]
-    pub fn new(look: &Look, of: Interface) -> Self {
-        let (here, wrong) = InUse::begin(look, of);
+    pub fn new(look: &Look, in_use: &InUse) -> Self {
+        let of = in_use.interface;
+        let mut here = in_use.clone();
+        let wrong = here.change(look).wrong;
         let text = match look {
-            Look::Text(text) => text.clone(),
-            Look::Missing | Look::Unreadable(_) => String::new(),
+            Look::Text(text) => text,
+            Look::Missing | Look::Unreadable(_) => "",
+        };
+        let text = Text::with_in_use(text, in_use);
+        let there = match text.other() {
+            Some(there) if !matches!(look, Look::Unreadable(_)) => there,
+            // Nobody knows what the other one goes on with.
+            _ => here.clone(),
         };
         Self {
             of,
             text,
             here,
-            there: InUse::begin(look, of.other()).0,
+            there,
             wrong,
         }
     }
@@ -379,7 +384,7 @@ impl Settings {
                 value = there
             )
         });
-        let is_only_here = self.text().has_line(For::Only(self.of), what);
+        let is_only_here = self.text.has_line(For::Only(self.of), what);
         let about = match what {
             _ if is_fixed => Some(say!("The terminal has its own colors").to_owned()),
             What::Setting(setting) => setting.about(self.of).map(str::to_owned),
@@ -406,10 +411,6 @@ impl Settings {
                 }
             },
         }
-    }
-
-    fn text(&self) -> Text {
-        Text::new(&self.text, self.of)
     }
 
     /// Turns what is on or off into the other one.
@@ -452,7 +453,7 @@ impl Settings {
 
     /// `simply` is how to change it if nothing else has one of the keys.
     fn give(&self, name: KeyName, keys: Vec<Sequence>, simply: Option<Change>) -> Pressed {
-        let of = self.text().place_of(What::Keys(name));
+        let of = self.text.place_of(What::Keys(name));
         let reader = Reader::of(of);
         if let Err(why) =
             usable(&keys, reader).and_then(|()| can_have(name.window, name.action, &keys))
@@ -464,29 +465,60 @@ impl Settings {
             return Pressed::Not(sentence(&says_fixed(key, screen)));
         }
         let from = name.taken_from(&keys, self.here.keys());
+        let besides = match self.of {
+            Interface::App => name.besides(&keys, self.here.keys()),
+            Interface::Terminal => Vec::new(),
+        };
         let change = Change::Keys {
             name,
             keys,
             from: from.clone(),
         };
-        if from.is_empty() {
-            return Pressed::Free(simply.unwrap_or(change));
+        let change = match simply {
+            Some(simply) if from.is_empty() => simply,
+            _ => change,
+        };
+        if from.is_empty() && besides.is_empty() {
+            return Pressed::Free(change);
         }
         let by = from.into_iter().map(in_window);
+        let by = by.chain(besides.into_iter().map(str::to_owned));
         let says = say!("It is the key for: {names}", names = nook_words::list(by));
         Pressed::Taken { says, change }
     }
 
-    /// What `change` gives this interface, before anybody agrees to it. An error says why it cannot
-    /// be.
+    /// What `change` does, before anybody agrees to it. An error says why it cannot be.
     pub fn preview(&self, change: &Change) -> Result<Vec<Differs>, String> {
-        preview(&self.text, self.of, change)
+        preview(&self.text, change)
+    }
+
+    /// Above what [`Self::preview`] gives.
+    #[must_use]
+    pub fn says_before(&self, change: &Change, differs: &[Differs]) -> &'static str {
+        match (change, differs) {
+            (Change::TakeOver, []) => say!("The app and the terminal have the same settings."),
+            (_, []) => say!("Every key is at its default."),
+            (Change::AllKeysToDefault, _) if self.text.has_keys_for_both() => {
+                say!("This changes in the app and in the terminal:")
+            }
+            _ => say!("This changes here:"),
+        }
+    }
+
+    /// Writes what an older app kept in files of its own, for only the app if the terminal has it
+    /// too. What has a line stays as it is, also if that is wrong. It waits for a second at most.
+    pub fn take_kept(nook: &NookDir, kept: &[(Setting, Value)]) -> Result<Look, String> {
+        write(nook, Duration::from_secs(1), |text| {
+            Text::new(text, Interface::App).with_kept(kept)
+        })
     }
 
     /// Writes only what `change` is about, also if the file has changed since it was read. An error
     /// says what to do, and then nothing is written.
-    pub fn save(nook: &NookDir, of: Interface, change: &Change) -> Result<Look, String> {
-        write(nook, |text| Text::new(text, of).after(change))
+    pub fn save(nook: &NookDir, in_use: &InUse, change: &Change) -> Result<Look, String> {
+        write(nook, LOCK_WAIT, |text| {
+            Text::with_in_use(text, in_use).after(change)
+        })
     }
 }
 

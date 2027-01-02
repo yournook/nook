@@ -289,6 +289,158 @@ fn an_action_is_found_by_its_name_and_by_its_key(cx: &mut TestAppContext) {
     assert!(shell.read_with(cx, |shell, _| shell.is_board_in_front()));
 }
 
+/// A letter for the search would be the key of something else.
+#[gpui::test]
+fn a_key_that_is_awaited_is_not_taken_from_the_search(cx: &mut TestAppContext) {
+    let (_shell, view, [home, _files], cx) = opened("# mine\n", cx);
+    choose(KeyAction::Usage, &view, cx);
+    press("enter", cx);
+    assert!(view.read_with(cx, |view, _| view.over.is_some()));
+    // As a click into the field.
+    cx.update(|window, cx| {
+        let field = view.read(cx).find.focus_handle(cx);
+        window.focus(&field, cx);
+    });
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.over.is_none()));
+    cx.update(|_, cx| {
+        view.update(cx, |view, _| {
+            view.wait_for_a_key(KeyAction::Usage.into(), false);
+        });
+    });
+    cx.simulate_input("z");
+    cx.run_until_parked();
+    let (text, is_over) = view.read_with(cx, |view, cx| {
+        (view.find.read(cx).text().to_owned(), view.over.is_none())
+    });
+    assert_eq!((&*text, is_over), ("z", true));
+    assert_eq!(read(&home), "# mine\n");
+}
+
+#[gpui::test]
+fn nobody_agrees_to_a_question_whose_row_the_search_has_hidden(cx: &mut TestAppContext) {
+    let (_shell, view, [home, _files], cx) = opened("", cx);
+    choose(KeyAction::Usage, &view, cx);
+    press("enter v", cx);
+    assert!(view.read_with(cx, |view, _| matches!(view.over, Some(Over::Taken { .. }))));
+    cx.update(|_, cx| {
+        let find = view.read(cx).find.clone();
+        find.update(cx, |find, cx| find.set_text("approve", cx));
+    });
+    cx.run_until_parked();
+    assert!(view.read_with(cx, |view, _| view.over.is_none()));
+    later(cx);
+    press("enter", cx);
+    assert_eq!(read(&home), "");
+}
+
+#[gpui::test]
+fn what_cannot_be_shown_before_says_why_until_the_person_goes_on(cx: &mut TestAppContext) {
+    let text = "[keys.board]\ntalk = \"w\"\n[tui.keys.board]\nfix = \"i\"\n";
+    let (_shell, view, [home, _files], cx) = opened(text, cx);
+    let problem = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| settings::problem(cx).map(ToOwned::to_owned))
+    };
+    press("shift-tab G enter", cx);
+    assert!(view.read_with(cx, |view, _| view.over.is_none()));
+    let why = problem(cx).expect("it says why");
+    assert!(why.contains("keys.board.fix"), "{why}");
+    later(cx);
+    press("g enter", cx);
+    assert_eq!(problem(cx), None);
+    assert_eq!(read(&home), text);
+}
+
+#[gpui::test]
+fn the_window_has_the_keys_of_the_one_in_the_terminal(cx: &mut TestAppContext) {
+    let (_shell, view, [home, _files], cx) = opened("", cx);
+    let at = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| (view.part, view.at));
+    press("h", cx);
+    assert_eq!(at(cx), (Part::Keys, 0));
+    for (keys, wanted) in [
+        ("pagedown", 10),
+        ("ctrl-d", 20),
+        ("pageup", 10),
+        ("ctrl-u", 0),
+    ] {
+        press(keys, cx);
+        assert_eq!(at(cx), (Part::Keys, wanted), "{keys}");
+    }
+    press("l l", cx);
+    assert_eq!(at(cx), (Part::Notifications, 0));
+    press("space", cx);
+    until(cx, |cx| {
+        cx.update(|_, cx| !settings::is_on(Setting::Desktop, cx))
+    });
+    // Held, it would turn on and off.
+    press("space space", cx);
+    assert!(read(&home).contains("desktop = false"));
+    press("o", cx);
+    until(cx, |_| read(&home).contains("[gui.notify]"));
+
+    choose(KeyAction::Usage, &view, cx);
+    press("+", cx);
+    // Held, it is no key for the action.
+    press("+", cx);
+    press("x", cx);
+    has_keys(KeyAction::Usage, &["u", "x"], cx);
+    press("d", cx);
+    has_keys(KeyAction::Usage, &["u"], cx);
+    press("d", cx);
+    assert!(view.read_with(cx, |view, _| view.over.is_none()));
+}
+
+#[gpui::test]
+fn a_long_list_of_what_would_change_moves_with_the_keys(cx: &mut TestAppContext) {
+    let all = KeyAction::ALL.iter().enumerate();
+    let all = all.filter(|(_, action)| action.verb() != "talk");
+    let lines = all.map(|(at, action)| format!("{} = \"f9 {}\"\n", action.verb(), letter(at)));
+    let text = format!("[gui.keys.board]\n{}", lines.collect::<String>());
+    let (_shell, view, _homes, cx) = opened(&text, cx);
+    let offset = |cx: &mut VisualTestContext| view.read_with(cx, |view, _| view.shown.offset().y);
+    press("h G enter", cx);
+    assert_eq!(offset(cx), px(0.));
+    press("j", cx);
+    assert_eq!(offset(cx), px(-DIFFERS));
+    press("G", cx);
+    let most = view.read_with(cx, |view, _| view.shown.max_offset().y);
+    assert!(most > px(DIFFERS) * 10.);
+    assert_eq!(offset(cx), -most);
+    press("pageup", cx);
+    assert_eq!(offset(cx), px(DIFFERS) * 10. - most);
+    press("g", cx);
+    assert_eq!(offset(cx), px(0.));
+}
+
+/// A key of its own for each.
+fn letter(at: usize) -> char {
+    {
+        ('a'..='z')
+            .chain('A'..='Z')
+            .chain("!#$%&()*:;<=>@^_{|}~".chars())
+    }
+    .nth(at)
+    .unwrap()
+}
+
+#[gpui::test]
+fn without_the_file_the_settings_in_use_stay_on_the_screen(cx: &mut TestAppContext) {
+    let text = "[notify]\nsound = false\n[screen]\nmotion = false\n";
+    let (_shell, view, [home, _files], cx) = opened(text, cx);
+    write(&home, "");
+    until(cx, |cx| {
+        view.read_with(cx, |view, _| !view.settings.wrong().is_empty())
+    });
+    let value = |setting, cx: &mut VisualTestContext| {
+        view.read_with(cx, |view, _| view.settings.in_use().is_on(setting))
+    };
+    assert!(!value(Setting::Sound, cx));
+    press("tab j enter", cx);
+    until(cx, |cx| value(Setting::Sound, cx));
+    assert!(!value(Setting::Motion, cx));
+    assert!(read(&home).contains("motion = false"));
+}
+
 #[gpui::test]
 fn what_is_wrong_in_the_file_is_above_the_settings(cx: &mut TestAppContext) {
     let (_shell, view, [home, _files], cx) = opened("[notify]\nsuond = false\n", cx);
@@ -308,5 +460,5 @@ fn keys_that_do_the_same_are_one_row() {
         "go to the project or group with the number"
     ));
     assert!(has("cmd+n", "a new task"));
-    assert_eq!(rows.len(), keys_of_the_app().len() - 8);
+    assert_eq!(rows.len(), keys_of_the_app().len() - 16);
 }

@@ -128,6 +128,92 @@ fn a_key_is_taken_from_what_has_it() {
     );
 }
 
+#[test]
+fn a_key_that_is_taken_for_only_one_stays_as_it_was_in_the_other_one() {
+    for one in [App, Terminal] {
+        let own = one.table();
+        // What loses the key has a line for both, and then only its default.
+        for shared in ["usage = \"x\"\n", ""] {
+            let text = format!("[keys.board]\n{shared}[{own}.keys.board]\nclosed = \"y\"\n");
+            let key = if shared.is_empty() { "u" } else { "x" };
+            let take = Change::Keys {
+                name: name("board.closed"),
+                keys: keys(key),
+                from: vec![name("board.usage")],
+            };
+            let now = after(&text, one, &take);
+            assert_eq!(of(&now, one, "board.usage"), "[]");
+            assert_eq!(of(&now, one, "board.closed"), format!("{key:?}"));
+            let other = one.other();
+            assert_eq!(read(&now, other).keys(), read(&text, other).keys());
+            assert_eq!(check(&now), []);
+        }
+    }
+}
+
+/// As `docs/terminal-ui/keys.md#where-they-count` allows it.
+#[test]
+fn an_action_of_one_window_can_have_its_line_in_the_table_for_all() {
+    let text = "[gui.keys.board]\nclear = \"y\"\n";
+    let change = Change::Keys {
+        name: name("lead.clear"),
+        keys: keys("z"),
+        from: Vec::new(),
+    };
+    let now = after(text, App, &change);
+    assert_eq!(now, "[gui.keys.board]\nclear = \"z\"\n");
+    assert_eq!(of(&now, App, "lead.clear"), "\"z\"");
+    assert_eq!(after(&now, App, &Change::ToDefault(name("lead.clear"))), "");
+    let all = Change::AllKeysToDefault;
+    assert_eq!(preview(&Text::new(text, App), &all).unwrap().len(), 1);
+    assert_eq!(after(text, App, &all), "");
+}
+
+#[test]
+fn what_was_in_use_before_a_file_was_gone_goes_on_with_a_change() {
+    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"w\"\n[keys.details]\n\
+                fix = [\"y\", \"z\"]\n[gui.screen]\nmotion = false\n\
+                [gui.keys.board]\nusage = \"cmd+u\"\nstop = []\n";
+    let before = read(text, App);
+    for now in ["", "\n"] {
+        let now = Text::with_in_use(now, &before);
+        assert!(now.has_line(For::Only(App), What::Setting(Setting::Motion)));
+        assert!(now.has_line(For::Both, SOUND));
+        let now = now.after(&Change::Set(Setting::Copy, OFF)).unwrap();
+        assert_eq!(check(&now), []);
+        let now = read(&now, App);
+        assert_eq!(now.value(Setting::Copy), OFF);
+        for what in What::all().filter(|it| *it != What::Setting(Setting::Copy)) {
+            assert_eq!(what.value(&now), what.value(&before), "{what:?}");
+        }
+    }
+    // A file with something in it says everything.
+    let other = Text::with_in_use("# mine\n", &before);
+    assert_eq!(other.text, "# mine\n");
+}
+
+#[test]
+fn what_an_older_app_kept_is_for_only_the_app_and_takes_no_line_away() {
+    let japanese = Value::Language(Some(nook_words::Language::Japanese));
+    let dark = Value::Appearance(Appearance::Dark);
+    let kept = [(Setting::Language, japanese), (Setting::Appearance, dark)];
+    let with = |text: &str| Text::new(text, App).with_kept(&kept).unwrap();
+    let now = with("");
+    assert_eq!(read(&now, App).value(Setting::Language), japanese);
+    assert_eq!(read(&now, App).appearance(), Appearance::Dark);
+    assert_eq!(read(&now, Terminal).language(), None);
+    assert_eq!(check(&now), []);
+    // Also a wrong one is what the person wrote.
+    for table in ["screen", "gui.screen"] {
+        let text = format!("[{table}]\nlanguage = \"jp\"\n");
+        let now = with(&text);
+        assert!(now.starts_with(&text), "{now}");
+        assert_eq!(now.matches("language").count(), 1);
+        assert_eq!(read(&now, App).appearance(), Appearance::Dark);
+    }
+    assert!(Text::new("[screen\n", App).with_kept(&kept).is_err());
+}
+
 /// A mistake that is there already does not keep anybody from changing something else.
 #[test]
 fn only_a_new_problem_keeps_the_file_as_it_is() {
@@ -181,6 +267,45 @@ fn a_key_goes_back_to_its_default_alone_or_with_all_others() {
 }
 
 #[test]
+fn each_line_that_goes_away_with_all_keys_is_shown_before() {
+    let text = "[notify]\nsound = false\n[keys.board]\napprove = \"w\"\nusage = \"u\"\n\
+                command = \"z\"\nmenu = \"cmd+k\"\n[keys.details]\nfix = \"e\"\n\
+                [tui.keys.board]\nother_output = \"y\"\napprove = \"x\"\n\
+                [gui.keys.board]\nstop = \"cmd+u\"\n";
+    for of in [App, Terminal] {
+        let change = Change::AllKeysToDefault;
+        let shown = preview(&Text::new(text, of), &change).unwrap();
+        let (before, now) = (
+            Text::new(text, of),
+            Text::new(&after(text, of, &change), of),
+        );
+        let mut count = 0;
+        for what in What::all() {
+            let places = [For::Both, For::Only(App), For::Only(Terminal)];
+            let mut gone = places.iter();
+            if gone.any(|it| before.has_line(*it, what) && !now.has_line(*it, what)) {
+                count += 1;
+                let name = what.whole_name();
+                assert!(shown.iter().any(|it| it.name.ends_with(&name)), "{name}");
+            }
+        }
+        assert!(count >= 6, "{count}");
+    }
+    let shown = preview(&Text::new(text, App), &Change::AllKeysToDefault).unwrap();
+    let shown: Vec<_> = { shown.iter() }
+        .map(|it| format!("{}: {} → {}", it.name, it.old, it.new))
+        .collect();
+    assert!(shown.contains(&"Approve: w → a".to_owned()), "{shown:?}");
+    // The terminal keeps its own line there.
+    assert!(
+        !shown.iter().any(|it| it.starts_with("Terminal: Approve")),
+        "{shown:?}"
+    );
+    let only_there = |it: &String| it.starts_with("Terminal: ") && it.ends_with("z → :");
+    assert!(shown.iter().any(only_there), "{shown:?}");
+}
+
+#[test]
 fn taking_over_gives_both_the_same_and_shows_it_first() {
     let text = "# mine\n[notify]\nsound = true\n\n[keys.board]\napprove = \"w\"\n\n\
                 [keys.details]\nfix = \"e\"\n\n\
@@ -189,7 +314,7 @@ fn taking_over_gives_both_the_same_and_shows_it_first() {
                 [gui.screen]\nmotion = false\n\n[gui.keys.board]\nusage = \"cmd+u\"\n\
                 stop = []\n";
     let differs = |of| -> Vec<String> {
-        let all = preview(text, of, &Change::TakeOver).unwrap();
+        let all = preview(&Text::new(text, of), &Change::TakeOver).unwrap();
         all.iter()
             .map(|it| format!("{}: {} → {}", it.name, it.old, it.new))
             .collect()
@@ -222,7 +347,7 @@ fn taking_over_gives_both_the_same_and_shows_it_first() {
         }
         assert!(taken.starts_with("# mine\n"));
         // The second time, nothing differs.
-        let again = preview(&taken, of, &Change::TakeOver).unwrap();
+        let again = preview(&Text::new(&taken, of), &Change::TakeOver).unwrap();
         assert_eq!(again, []);
         assert_eq!(after(&taken, of, &Change::TakeOver), taken);
     }

@@ -12,6 +12,7 @@ use nook_app_model::action::Do;
 use nook_app_model::ask::Answer;
 use nook_app_model::card::{Card, Mark, Tone};
 use nook_app_model::clean::one_line;
+use nook_app_model::nook_client::ui_settings::{self, KeyAction};
 use nook_app_model::nook_protocol::changes::ChangesSoFar;
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::task::Task;
@@ -27,6 +28,7 @@ use super::task::sources::Text;
 use super::task::{self, TaskWindow, window_size};
 use crate::keys;
 use crate::nook::{Nook, ask, order, said};
+use crate::settings::in_use;
 use crate::shell::{self, close, close_then, close_view, give_keys, hush, say, warn};
 use crate::told::Told;
 use crate::ui::button::button;
@@ -508,6 +510,16 @@ impl Talk {
         }
     }
 
+    /// `None` if the person gave its key to nothing.
+    fn how_to_type(&self, cx: &App) -> Option<String> {
+        let keys = in_use(cx).keys().on(match self.whom {
+            Whom::Task(_) => ui_settings::Window::Talk,
+            Whom::Lead(_) => ui_settings::Window::Lead,
+        });
+        let key = { keys.of(KeyAction::Open).first() }.or(keys.of(KeyAction::Talk).first());
+        key.map(|key| say!("{key} to type", key))
+    }
+
     fn terminal_card(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let theme = cx.theme().clone();
         let is_typing = self.terminal.focus_handle(cx).is_focused(window);
@@ -528,8 +540,8 @@ impl Talk {
         };
         let hint = match self.phase {
             Phase::Ended => None,
-            _ if is_typing => Some(say!("ctrl+g stops typing")),
-            _ => Some(say!("enter to type")),
+            _ if is_typing => Some(say!("ctrl+g stops typing").to_owned()),
+            _ => self.how_to_type(cx),
         };
         let edge = if is_typing {
             theme.frame
@@ -803,6 +815,10 @@ impl Render for Talk {
             .w(width)
             .h(height)
             .on_action(cx.listener(|talk, _: &keys::Confirm, window, cx| {
+                if talk.phase == Phase::Ended {
+                    // Nobody types anymore, so its key can be that of something else.
+                    return cx.propagate();
+                }
                 window.focus(&talk.terminal.focus_handle(cx), cx);
                 cx.notify();
             }))

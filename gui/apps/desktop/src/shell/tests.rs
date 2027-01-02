@@ -269,6 +269,11 @@ fn place(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Scope {
     shell.read_with(cx, |shell, _| shell.scope.clone())
 }
 
+fn let_go(key: &'static str, cx: &mut VisualTestContext) {
+    let keystroke = Keystroke::parse(key).unwrap();
+    cx.simulate_event(KeyUpEvent { keystroke });
+}
+
 #[gpui::test]
 fn nook_is_left_only_if_its_key_is_pressed_twice(cx: &mut TestAppContext) {
     let (shell, _files, cx) = window(&Fake::new(), cx);
@@ -284,6 +289,10 @@ fn nook_is_left_only_if_its_key_is_pressed_twice(cx: &mut TestAppContext) {
     cx.executor().advance_clock(SAYS_FOR);
     press(cx, "q");
     assert_eq!(cx.windows().len(), 1);
+    // Held, it comes again without the person.
+    press(cx, "q q q");
+    assert_eq!(cx.windows().len(), 1);
+    let_go("q", cx);
     press(cx, "q");
     assert_eq!(cx.windows().len(), 0);
 }
@@ -293,9 +302,17 @@ fn two_keys_leave_nook_too(cx: &mut TestAppContext) {
     let (shell, _files, cx) = window(&Fake::new(), cx);
     let text = "[menu_bar]\nkeep = false\n[keys.board]\nleave = \"z z\"\n";
     let _home = with_file(text, cx);
-    press(cx, "z z");
+    let press_both = |cx: &mut VisualTestContext| {
+        for _ in 0..2 {
+            press(cx, "z");
+            let_go("z", cx);
+        }
+    };
+    press_both(cx);
     assert!(said(&shell, cx).starts_with("Press z z again"));
-    press(cx, "z z");
+    press(cx, "z");
+    let_go("z", cx);
+    press(cx, "z");
     assert_eq!(cx.windows().len(), 0);
 }
 

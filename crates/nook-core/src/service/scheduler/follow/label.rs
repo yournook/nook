@@ -14,10 +14,10 @@ use std::collections::{BTreeSet, HashMap};
 
 use nook_protocol::event::{Event, IssueChange, StateChanged};
 
-use super::Round;
 use super::blockers::{Blockers, circles, followed};
 use super::issues::Reading;
 use super::priority::priority_of;
+use super::{Fetches, Round};
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::issue::Issue;
@@ -49,6 +49,7 @@ impl Scheduler {
                 // It keeps the issues, also before the first task.
                 store: this.0.stores.create(&project)?,
                 log_tries: &mut HashMap::new(),
+                fetches: Fetches::default(),
             };
             let mut touched = BTreeSet::new();
             if let Some(mut reading) = round.start_reading(Ok(Some(labels.clone())))? {

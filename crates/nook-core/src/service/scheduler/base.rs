@@ -14,11 +14,12 @@ use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
 
 use super::Scheduler;
+use super::follow::Fetches;
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::gates::Heard;
 use crate::records::github_base::{self, Known};
-use crate::records::pull_request::{FETCH_TIMEOUT, PullRequestStatus, fetch_base};
+use crate::records::pull_request::PullRequestStatus;
 use crate::repository::branch::{commit_at, resolve_branch};
 use crate::repository::project::{ProjectName, Registry};
 use crate::repository::remote::Remote;
@@ -134,8 +135,9 @@ impl Scheduler {
         repository: &str,
         status: &PullRequestStatus,
         at: SystemTime,
+        fetches: &mut Fetches,
     ) {
-        if let Err(error) = self.hear_base(project, repository, status, at) {
+        if let Err(error) = self.hear_base(project, repository, status, at, fetches) {
             let error = describe(&error);
             tracing::warn!(%project, error, "could not get the base branch from GitHub");
         }
@@ -147,6 +149,7 @@ impl Scheduler {
         repository: &str,
         status: &PullRequestStatus,
         at: SystemTime,
+        fetches: &mut Fetches,
     ) -> Result<(), Error> {
         let nook = &self.0.nook;
         let (branch, Some(commit)) = (status.base.as_git(), &status.base_commit) else {
@@ -167,7 +170,7 @@ impl Scheduler {
         let Some(remote) = remote.filter(is_there) else {
             return Ok(());
         };
-        fetch_base(FETCH_TIMEOUT, repo, environment, commit)?;
+        fetches.get_base(repo, environment, commit)?;
         let named = BTreeMap::from([(branch.to_owned(), commit.clone())]);
         github_base::heard(nook, project, &remote.origin, &named, at)?;
         self.0.base_changed.send_replace(());

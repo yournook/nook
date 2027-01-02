@@ -4,7 +4,7 @@ use nook_protocol::requests::AskedBy;
 
 use super::*;
 use crate::records::prompt::NewPrompt;
-use crate::service::scheduler::follow::Round;
+use crate::service::scheduler::follow::{Fetches, Round};
 
 const MINE: &str = r#"echo mine > code
 cp code "$home/said.$$" && mv "$home/said.$$" "$home/said""#;
@@ -86,6 +86,7 @@ async fn what_a_person_writes_while_nook_looks_at_the_issue_stays() {
         repo: fixture.repo.path(),
         store,
         log_tries: &mut HashMap::new(),
+        fetches: Fetches::default(),
     };
     let drop = |round: &mut Round<'_>, seen: &Task| {
         let dropped = round.drop_unstarted(seen, IssueChange::default(), "changed".to_owned());

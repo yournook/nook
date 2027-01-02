@@ -12,6 +12,7 @@
 
 mod answers;
 mod blockers;
+mod fetches;
 mod issues;
 mod label;
 mod merge;
@@ -31,6 +32,7 @@ use tokio::time::sleep;
 
 pub(super) use self::answers::Questions;
 use self::answers::{Answer, Question};
+pub(super) use self::fetches::Fetches;
 use self::issues::Reading;
 pub(crate) use self::not_closed::Unclosed;
 pub(crate) use self::not_merged::Unmerged;
@@ -87,6 +89,7 @@ struct Round<'a> {
     repo: &'a Path,
     store: EventStore,
     log_tries: &'a mut HashMap<u64, u32>,
+    fetches: Fetches,
 }
 
 /// The key is the repository of the pull requests.
@@ -218,6 +221,7 @@ impl Scheduler {
                 repo: &project.git_dir,
                 store,
                 log_tries: &mut memory.log_tries,
+                fetches: Fetches::default(),
             };
             round.ask(&mut memory.pace, labels)?;
             self.merge_what_passed(&project)
@@ -267,7 +271,8 @@ impl Scheduler {
         let Some(status) = github.status_of(asked_about(&task, &pull_request))? else {
             return Ok(None);
         };
-        self.try_hear_base(project, &repository, &status, at);
+        let mut fetches = Fetches::default();
+        self.try_hear_base(project, &repository, &status, at, &mut fetches);
         let answer = Answer { to, status };
         let mut round = Round {
             scheduler: self,
@@ -275,6 +280,7 @@ impl Scheduler {
             repo: &registered.git_dir,
             store,
             log_tries: &mut HashMap::new(),
+            fetches,
         };
         round.observe(id, &pull_request, &answer)?;
         round.complete(&[(github, id, &pull_request)])?;
@@ -530,7 +536,8 @@ impl<'r> Round<'r> {
         let repository = { tasks.first() }.and_then(|(_, it)| pull_request::repository_with(it));
         for status in bases.into_values() {
             let repository = repository.as_deref().unwrap_or_default();
-            { self.scheduler }.try_hear_base(self.project, repository, status, at);
+            let fetches = &mut self.fetches;
+            { self.scheduler }.try_hear_base(self.project, repository, status, at, fetches);
         }
         for (task, pull_request) in tasks {
             if let Some(status) = statuses.remove(&pull_request.number) {
@@ -784,7 +791,8 @@ impl<'r> Round<'r> {
         }
         let environment = &self.scheduler.0.environment;
         let base = &conflict.base_commit;
-        let files = pull_request::fetch(self.repo, environment, base)
+        let files = { &mut self.fetches }
+            .get(self.repo, environment, base)
             .and_then(|()| merge(self.repo, base, head, base));
         match files {
             // They can be of the base branch on GitHub, so of anyone who can write to it.
@@ -812,7 +820,8 @@ impl<'r> Round<'r> {
             return true;
         };
         let environment = &self.scheduler.0.environment;
-        match merge::look(self.repo, environment, &task, status) {
+        let fetches = &mut self.fetches;
+        match merge::look(self.repo, environment, &task, status, fetches) {
             Ok(()) => true,
             Err(error) => {
                 self.scheduler

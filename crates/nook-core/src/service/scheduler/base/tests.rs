@@ -25,6 +25,7 @@ use crate::run::refs::pulled::newest_of;
 use crate::run::start::base::Asked;
 use crate::service::protocol::Response;
 use crate::service::scheduler::fixture::until;
+use crate::service::scheduler::follow::Fetches;
 use crate::service::scheduler::{Scheduler, Work};
 use crate::system::environment::Environment;
 
@@ -476,7 +477,8 @@ async fn a_look_at_a_partial_clone_never_waits_for_github() {
             status.base_commit = Some(theirs.clone());
             let name = project.clone();
             let hears = move |this: &Scheduler| {
-                this.try_hear_base(&name, "yournook/app", &status, SystemTime::now());
+                let (at, mut fetches) = (SystemTime::now(), Fetches::default());
+                this.try_hear_base(&name, "yournook/app", &status, at, &mut fetches);
             };
             scheduler.blocking(hears).await;
         }

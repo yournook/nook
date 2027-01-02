@@ -236,15 +236,12 @@ pub(crate) async fn run(
     let duration = started.elapsed();
     let daemon_stopping = supervisor.is_stopping();
     let stopped = tokio::select! {
-        stopped = supervisor.stop(pgid) => stopped,
+        // If this daemon is killed before a shutdown has ended the group, the task has not ended,
+        // so the next one looks for it.
+        stopped = supervisor.stop_also_in_shutdown(pgid) => stopped,
         // The step cannot finish its exit while nobody reads.
         never = keep_reading(screen.as_mut()) => match never {},
     };
-    // If this daemon is killed before, the task has not ended, so the next one looks for the group.
-    tokio::select! {
-        () = supervisor.left_to_shutdown(pgid) => {}
-        never = keep_reading(screen.as_mut()) => match never {},
-    }
     let recorded = screen.map_or(Ok(()), Screen::finish);
     if let Some(trimmer) = trimmer {
         trimmer.finish().await;

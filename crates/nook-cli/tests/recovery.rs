@@ -15,6 +15,8 @@ use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use common::{LONG, project};
 use nook_core::records::store::EventStore;
@@ -413,12 +415,22 @@ fn what_a_stopping_daemon_had_no_time_to_end_is_ended_by_the_next_one() {
     daemon.pgid = Some(pgid);
 
     terminate(&daemon);
-    wait_for_states(&store, &[TaskState::Error]);
+    // Long enough to record that the task has ended, and not for SIGKILL.
+    thread::sleep(Duration::from_secs(1));
     daemon.process.kill().expect("SIGKILL should be sent");
     daemon.process.wait().expect("the daemon should be reaped");
+    assert_ne!(live_processes_in_group(pgid), Vec::<u32>::new());
+    wait_for_states(&store, &[TaskState::Running]);
     let _daemon = start_daemon(&home);
 
     assert_eq!(live_processes_in_group(pgid), Vec::<u32>::new());
+    let task = store.task(id).expect("the task should be read");
+    assert_eq!(task.state, TaskState::Error);
+    assert!(
+        task.reason.starts_with("the daemon was stopped"),
+        "{}",
+        task.reason
+    );
 }
 
 /// The daemon answers nobody before it has started the queued tasks for the first time.

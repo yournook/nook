@@ -286,6 +286,40 @@ put pull request #1 into the merge queue; task 1 is closed once GitHub has merge
 }
 
 /// Protects `docs/security-model.md#what-nook-protects`, "Nook never merges on its own."
+/// Protects `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`.
+#[test]
+fn a_pull_request_that_is_behind_is_merged_without_a_visit_to_github() {
+    let fixture = GitHubProject::new();
+    fixture.with_checked_pull_request("SUCCESS");
+    let own = fixture.checked();
+    let remote = fixture.github.repository();
+    let commit = ["commit-tree", "main^{tree}", "-p", "main", "-m", "Theirs"];
+    let theirs = git(&remote, &commit);
+    git(&remote, &["update-ref", "refs/heads/main", &theirs]);
+    fixture.github.require_up_to_date();
+    let why = fixture.refused(&["task", "merge", "1", "--pr", "1"]);
+    assert!(why.contains("behind main"), "{why}");
+
+    // It asks GitHub at once when it starts.
+    fixture.kill_daemon();
+    fixture.nook(&["daemon", "start"], 0);
+    let merged = wait_until(LONG, || {
+        let task = fixture.task(1);
+        let pushed = task.pull_request.map(|open| open.commit);
+        pushed.filter(|it| *it != own).ok_or(task.reason)
+    });
+    assert_eq!(merged, fixture.checked());
+    let parents = git(&remote, &["log", "-1", "--format=%P", "nook/1"]);
+    assert_eq!(parents, format!("{own} {theirs}"));
+    let status = fixture.prints(&["status", "1"]);
+    let fact = "\n  base branch   nook brought main in 1 time\n";
+    assert!(status.contains(fact), "{status}");
+
+    fixture.github.set_checks(1, &[("test", Some("SUCCESS"))]);
+    fixture.nook(&["task", "merge", "1", "--pr", "1"], 0);
+    fixture.assert_merged(&merged, "merge");
+}
+
 #[test]
 fn a_failed_check_stops_the_merge_command_and_the_key() {
     let fixture = GitHubProject::new();

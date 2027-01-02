@@ -1,5 +1,6 @@
 use nook_protocol::earlier::Earlier;
 use nook_protocol::event::{BuiltOn, PushFailed, Taken, UpdateConflict};
+use nook_protocol::pull_request::{PullRequestStatus, Rules};
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
@@ -228,4 +229,21 @@ fn an_update_that_is_not_possible_says_why() {
         assert!(app.form.is_none(), "{why}");
         assert_eq!(app.bottom, Bottom::Wrong(why.to_owned()));
     }
+}
+
+/// `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`
+#[test]
+fn an_update_for_the_pull_request_names_its_base_branch() {
+    let status = PullRequestStatus {
+        base: "develop".into(),
+        rules: Rules::Behind,
+        ..github()
+    };
+    let behind = with_status(1, status, 60);
+    let mut app = details_after(Scheme::Plain, (120, 34), behind, Some('U'));
+    let shown = screen(&mut app, (120, 34));
+    assert!(
+        shown.contains("What develop has now is merged into its branch"),
+        "{shown}"
+    );
 }

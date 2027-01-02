@@ -79,7 +79,7 @@ impl Fixture {
         self.home.path().join(name)
     }
 
-    async fn until_there(&self, name: &str) -> String {
+    pub(super) async fn until_there(&self, name: &str) -> String {
         let file = self.in_home_file(name);
         let read = move || wait_until(LONG, || fs::read_to_string(&file));
         spawn_blocking(read).await.unwrap()
@@ -104,7 +104,7 @@ impl Fixture {
     }
 
     /// Git says its process in the file `writes` of the home when it hangs.
-    fn hangs_at(&self, file: &str) {
+    pub(super) fn hangs_at(&self, file: &str) {
         let [slow, part, writes] = ["slow", "part", "writes"].map(|name| self.in_home_file(name));
         let (from, to) = (part.display(), writes.display());
         // A test that fails ends it, because the home is gone then.

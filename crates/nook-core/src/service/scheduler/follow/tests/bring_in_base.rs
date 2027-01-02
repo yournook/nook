@@ -6,6 +6,7 @@ use nook_protocol::cause::CauseKind;
 use nook_protocol::pull_request::BaseTurn;
 
 use super::*;
+use crate::run::recovery::recover;
 
 const MINE: &str = "echo mine > code";
 
@@ -430,5 +431,33 @@ async fn the_base_branch_need_not_be_main() {
     assert_eq!(fixture.github.rule_questions(), ["develop"]);
     let said = fixture.details().await.up_to_date.unwrap().describe();
     assert_eq!(said, "nook brought develop in 1 time");
+    fixture.push_by_itself(1).await;
+}
+
+/// Nobody would do it again otherwise, because the gates would run on the commit without the merge.
+#[tokio::test]
+async fn a_daemon_that_is_killed_before_the_branch_moves_does_it_when_it_is_back() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    let own = fixture.task().commit.unwrap();
+    let main = fixture.others_merge("new");
+    fixture.hangs_at("new");
+    fixture.round().await;
+    fixture.until_there("writes").await;
+
+    fixture.scheduler.close().shutdown().await;
+    fixture.scheduler.supervisor().shutdown().await.unwrap();
+    assert_eq!(fixture.task().state, TaskState::Verifying);
+    assert_eq!(fixture.head_of(1), own);
+    let nook = NookDir::new(fixture.home.nook_dir());
+    let environment = environment(fixture.home.path());
+    fixture.scheduler = Scheduler::new(nook.clone(), Arc::new(Supervisor::new()), environment);
+    let left = recover(&nook).await.unwrap();
+    fixture.scheduler.check_again(left).await;
+
+    let task = fixture.over(1).await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let merged = task.commit.unwrap();
+    assert_eq!(fixture.parents(&merged), format!("{own} {main}"));
+    assert_eq!(fixture.times(1), 1);
     fixture.push_by_itself(1).await;
 }

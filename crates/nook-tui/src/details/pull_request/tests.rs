@@ -1,4 +1,6 @@
-use nook_protocol::pull_request::{PullRequestCheckOutcome, PullRequestState, ReviewVerdict};
+use nook_protocol::pull_request::{
+    PullRequestCheckOutcome, PullRequestState, ReviewVerdict, UpToDate,
+};
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use crate::app::App;
@@ -482,4 +484,21 @@ fn the_buttons_for_a_pull_request_that_needs_the_user_are_large() {
         assert!(!shown.contains("O Open on GitHub"), "{shown}");
         assert!(shown.contains("O GitHub"), "{shown}");
     }
+}
+
+/// `docs/task-model.md#a-pull-request-that-has-to-be-up-to-date`
+#[test]
+fn the_text_of_a_pull_request_says_how_often_its_base_branch_was_brought_in() {
+    let overview = with_status(1, github(), 60);
+    let mut results = results(&overview);
+    results.details.up_to_date = Some(UpToDate {
+        base: "develop".into(),
+        times: 2,
+        turn: None,
+    });
+    let mut app = of_pull_request(overview);
+    give_results(&mut app, results);
+    let shown = screen(&mut app);
+    let text = "Base branch       nook brought develop in 2 times";
+    assert!(shown.contains(text), "{shown}");
 }

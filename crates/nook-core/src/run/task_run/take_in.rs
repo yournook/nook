@@ -105,7 +105,7 @@ impl TaskRun<'_> {
             }
         };
         let config = &loaded.config.worktree;
-        let left_out = LeftOut::new(config, history.placed.as_ref());
+        let left_out = history.left_out(task, config)?;
         let to = (&update, &left_out);
         let moved = self.move_branch(store, task, &before.git, to).await?;
         if let Moved::No(why) = moved {

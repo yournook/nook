@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use super::{Compared, GITLINK, TaskGit, gitlinks, known_path};
 use crate::Error;
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::LeftOut;
 
 #[derive(Debug)]
 pub(crate) struct FilesNow {
@@ -30,10 +30,10 @@ impl TaskGit {
             }
         }
         let others = ["ls-files", "--others", "--exclude-standard", "-z"];
-        let left_out = left_out.paths_in(&self.worktree);
+        let is_left_out = left_out.untracked_in(&self.worktree);
         for path in self.git(others).entries()? {
             let path = known_path(&path)?;
-            if is_below(&left_out, path) || is_from_system(path) {
+            if is_left_out(path) || is_from_system(path) {
                 continue;
             }
             if self.worktree.join(path).is_dir() {

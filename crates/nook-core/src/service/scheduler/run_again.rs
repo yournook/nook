@@ -15,7 +15,6 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::branch::ensure_at;
-use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::repository::task_git::{TaskGit, worktree_gone};
 use crate::run::by_hand::{self, ByHand};
@@ -166,7 +165,7 @@ impl Scheduler {
         // Found again when the run starts.
         ensure_holds(&store, repo, of, &again.runs, &loaded.config, index)?;
 
-        let short = self.measure(registered, &loaded.config);
+        let short = self.look_for_queue(&store, read)?;
         let read = (read, &short);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;
@@ -261,7 +260,7 @@ fn ensure_holds(
 ) -> Result<(), Error> {
     let (id, branch) = (task.id, &task.branch);
     let worktree = history.worktree().unwrap_or(&config.worktree);
-    let left_out = LeftOut::new(worktree, history.placed.as_ref());
+    let left_out = history.left_out(task, worktree)?;
     let done = match runs {
         Runs::Agent(..) | Runs::Conversation(_) => {
             return history.find_worktree(repo, task, index).map(drop);

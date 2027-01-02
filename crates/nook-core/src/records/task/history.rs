@@ -31,6 +31,8 @@ use crate::repository::task_git::sparse::staged::Expected;
 use nook_protocol::by_hand::{ByHand, CommitBy, NewCommit};
 use nook_protocol::fix::Fault;
 
+pub(crate) mod left_out;
+
 #[derive(Debug, Default)]
 pub(crate) struct History {
     /// The last event that is in here.
@@ -114,6 +116,11 @@ pub(crate) struct History {
     pub(crate) placed: Option<WorktreePrepared>,
     /// The work of an agent can be in the worktree then.
     pub(crate) has_run_here: bool,
+    /// How often a teardown began in the worktree, which is still there if the task is not closed.
+    pub(crate) teardowns: u32,
+    /// Where nook notes [what Git ignores](Self::ignored_before). `None` if this is not from the
+    /// database.
+    ignored_at: Option<PathBuf>,
     /// The process group of the last run, unless it is known to have ended. A step that nobody
     /// could stop ends its task with an Error, so it is still known then. The ID of one of an
     /// earlier run can be that of another program by now.
@@ -291,7 +298,10 @@ pub(crate) enum Readiness {
 
 impl EventStore {
     pub(crate) fn history(&self, id: TaskId) -> Result<History, Error> {
-        Ok(History::read(self.events(id)?))
+        Ok(History {
+            ignored_at: Some(self.ignored_at(id)),
+            ..History::read(self.events(id)?)
+        })
     }
 }
 
@@ -332,6 +342,7 @@ impl History {
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
+                self.teardowns = 0;
                 self.bases.add(created.from_github);
                 if self.readiness == Readiness::Removed {
                     self.readiness = Readiness::Unprepared;
@@ -403,7 +414,8 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_) => {}
+            | Event::ResumeDeclined(_)
+            | Event::ChangesKept(_) => {}
         }
     }
 
@@ -498,6 +510,7 @@ impl History {
         if self.state.is_none_or(TaskState::is_active) {
             self.left = None;
         }
+        self.teardowns += u32::from(started.step == Some(task_log::Step::Teardown.id()));
         self.process_group = Some(started);
     }
 
@@ -699,6 +712,7 @@ impl History {
         if change.to == TaskState::Dropped {
             self.placed = None;
             self.has_run_here = false;
+            self.teardowns = 0;
             self.readiness = if self.base_commit.is_some() {
                 Readiness::Removed
             } else {

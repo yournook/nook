@@ -18,6 +18,7 @@ use rustix::io::Errno;
 
 use super::TaskGit;
 use crate::Error;
+use crate::repository::git::Git;
 use crate::system::files::{file_error, read_if_exists, remove};
 
 pub(crate) const PATTERNS: &str = "info/sparse-checkout";
@@ -91,6 +92,35 @@ impl TaskGit {
         Ok(None)
     }
 
+    /// Writes the index of the worktree itself to `copy`, without the bits that make Git pass over a
+    /// file, apart from those of [`mark_left_out`](Self::mark_left_out).
+    pub(super) fn copy_unmarked(&self, copy: &Path) -> Result<(), Error> {
+        // Git reads the patterns too, and would wait if they are a FIFO.
+        self.has_patterns()?;
+        // Left by a crash, and there may be no index now.
+        remove(copy)?;
+        self.copy_own(copy)?;
+        let entries = self.git_in(&self.worktree, copy, ["ls-files", "-v", "-z"]);
+        let entries = entries.bytes()?;
+        let entries = entries.split(|&byte| byte == 0);
+        // A letter and a space are before each path.
+        let files: Vec<_> = entries.filter_map(|it| it.split_at_checked(2)).collect();
+        for (option, is_marked) in [
+            (
+                "--no-assume-unchanged",
+                u8::is_ascii_lowercase as fn(&u8) -> bool,
+            ),
+            ("--no-skip-worktree", |kind| {
+                kind.eq_ignore_ascii_case(&b'S')
+            }),
+        ] {
+            let marked = files.iter().filter(|(kind, _)| is_marked(&kind[0]));
+            let marked: Vec<_> = marked.map(|&(_, path)| path).collect();
+            self.set_bits(copy, option, &marked)?;
+        }
+        self.mark_left_out(copy).map(drop)
+    }
+
     pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
@@ -154,7 +184,12 @@ impl TaskGit {
         }
     }
 
-    fn set_bits(&self, index: &Path, option: &str, paths: &[&[u8]]) -> Result<(), Error> {
+    pub(super) fn set_bits(
+        &self,
+        index: &Path,
+        option: &str,
+        paths: &[&[u8]],
+    ) -> Result<(), Error> {
         if paths.is_empty() {
             return Ok(());
         }
@@ -162,15 +197,25 @@ impl TaskGit {
         self.feed(index, &set, &paths.join(&0))
     }
 
+    pub(super) fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
+        self.fed(index, args, input, Git::run)
+    }
+
     /// `input` can be more than fits into arguments.
-    fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
+    pub(super) fn fed<T>(
+        &self,
+        index: &Path,
+        args: &[&str],
+        input: &[u8],
+        run: impl FnOnce(Git) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let list = index.with_extension("paths");
         let opened = fs::write(&list, input).and_then(|()| File::open(&list));
         let fed = opened
             .map_err(|error| file_error(&list, &error))
             .and_then(|opened| {
                 let git = self.git_in(&self.worktree, index, args);
-                git.input(opened).run()
+                run(git.input(opened))
             });
         remove(&list)?;
         fed

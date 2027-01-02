@@ -239,10 +239,10 @@ fn said(task: &TaskReport) -> String {
         let waits = dependency::describe(&task.held_back_by, &task.blocked_by);
         format!(", which {waits}")
     } else {
-        let hold = task.turn.as_deref().and_then(Turn::same_files_hold);
-        let same_files = hold.map(|hold| format!(", because {hold}"));
+        let hold = task.turn.as_deref().and_then(Turn::own_hold);
+        let own = hold.map(|hold| format!(", because {hold}"));
         let lacks = hold::lacks(&task.reason).map(|lacks| format!(", which waits for {lacks}"));
-        same_files.or(lacks).unwrap_or_default()
+        own.or(lacks).unwrap_or_default()
     };
     format!(
         "{verb} task {} on the branch {}{waits}",

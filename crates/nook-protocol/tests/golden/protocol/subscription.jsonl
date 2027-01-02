@@ -145,7 +145,8 @@
         },
         "same_files": [
           3
-        ]
+        ],
+        "teardown_group": 4242
       },
       "state_since_ms": 1700000000123,
       "state_event": 40,
@@ -541,7 +542,8 @@
         },
         "same_files": [
           3
-        ]
+        ],
+        "teardown_group": 4242
       },
       "state_since_ms": 1700000000123,
       "state_event": 40,
@@ -869,6 +871,15 @@
 {
   "type": "no_room",
   "no_room": null
+}
+{
+  "type": "teardowns_left",
+  "tasks": [
+    {
+      "task": 7,
+      "group": 4242
+    }
+  ]
 }
 {
   "type": "tasks_not_closed",

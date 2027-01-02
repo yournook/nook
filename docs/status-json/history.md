@@ -86,6 +86,7 @@ A longer `reason` or `told` is cut at that length, and a `…` follows.
 | `rejected` | `✗ rejected` |
 | `no_start` | `✗ no start` |
 | `no_resume` | `‖ no resume` |
+| `kept` | `+ kept` |
 | `merged` | `✓ merged` |
 | `dropped` | `✗ dropped` |
 | `cleaned` | `✓ cleaned` |

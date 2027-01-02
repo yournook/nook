@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use nook_protocol::event::MadeBySetup;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Budget, LeftOut, find_within, is_below};
+use super::{Budget, Ignored, LeftOut, find_within};
 
 const ROOM: Budget = Budget {
     files: 3,
@@ -153,6 +153,7 @@ fn what_was_changed_since_is_not_left_out_except_in_a_directory_as_a_whole() {
     let left_out = LeftOut {
         placed: vec![".env".into()],
         made,
+        ignored: Ignored::default(),
     };
 
     repo.write("edited", "y")
@@ -164,17 +165,20 @@ fn what_was_changed_since_is_not_left_out_except_in_a_directory_as_a_whole() {
     fs::remove_dir_all(repo.path().join("tool")).unwrap();
     repo.write("tool", "a file now");
 
-    let expected = [".env", "link", "many", "nested", "same"];
-    let expected: HashSet<PathBuf> = expected.iter().map(PathBuf::from).collect();
-    let paths = left_out.paths_in(repo.path());
-    assert_eq!(paths, expected);
-    for (path, is_left_out) in [
+    let is_left_out = left_out.untracked_in(repo.path());
+    for (path, expected) in [
+        (".env", true),
+        ("link", true),
+        ("nested", true),
+        ("edited", false),
+        ("moved-link", false),
+        ("tool", false),
         ("many/3", true),
         ("many/a/b", true),
         ("same", true),
         ("same-not", false),
         ("src/same", false),
     ] {
-        assert_eq!(is_below(&paths, Path::new(path)), is_left_out, "{path}");
+        assert_eq!(is_left_out(Path::new(path)), expected, "{path}");
     }
 }

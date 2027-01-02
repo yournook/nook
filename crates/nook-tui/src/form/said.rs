@@ -16,13 +16,13 @@ use crate::keys::fill;
 use crate::{no_resume, prompt_form};
 use nook_client::ui_settings::Keys;
 
-/// Why the `task` waits: because of its closed pull request, for the same files as one that runs, or
-/// `for_what`.
+/// Why the `task` waits: because of its closed pull request, for what holds back only this
+/// one, or `for_what`.
 fn why_it_waits(task: &TaskReport, for_what: &str) -> String {
-    let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
+    let hold = task.turn.as_deref().and_then(Turn::own_hold);
     if task.is_left_in_the_queue() {
         say!("because {why}", why = you_decide())
-    } else if let Some(hold) = same_files {
+    } else if let Some(hold) = hold {
         say!("because {why}", why = hold)
     } else {
         say!("for {what}", what = for_what)

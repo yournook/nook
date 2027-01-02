@@ -109,11 +109,13 @@ A task also stays open if nook can't remove its worktree. That is the case for a
 
 - **`nook status <task-id>` says what is in the way,** and so does the [notification](notifications.md). Both say it only once the second try has failed too, because the first one can fail for a reason that goes away by itself.
 - **nook tries again by itself.** The first tries are a minute apart. As long as the same thing is in the way, each wait is twice as long as the one before, up to an hour. If something else is in the way, the waits begin at a minute again.
+- **nook gives up if the [teardown](../task-model.md#what-changes-while-a-task-is-closed) has run** and three tries in a row failed in the same way, because the teardown would run again each time. The reason then says so, and what you can do: change `worktree.teardown`, or delete the directory of the worktree if you need nothing in it. `nook task clean <task-id>` or `nook task drop <task-id>` begins anew, and if that fails too, nook has three more tries. So does a daemon that starts.
 - **To try at once,** run `nook task clean <task-id>`. It closes the task as merged, as nook does by itself, so the tasks that wait for it can continue.
   - It first commits any uncommitted changes to the branch, and removes the worktree. The branch then stays, and the command says which commit has the changes and why it kept the branch.
   - If somebody switched the worktree to another branch, the task is cleaned instead, and the worktree stays as it is.
   - If nook refuses the command too, it says why, and nook tries again within moments and then after the next wait. A daemon that starts also tries at once.
 - **If the worktree has no branch checked out,** as in the middle of a rebase or after `git checkout origin/main`, nothing closes the task, because the worktree can have work that is on no branch. Finish or abort what is in progress there, or switch the worktree back to the branch of the task. Then run `nook task clean <task-id>` again. The command and `nook status <task-id>` say this too.
+- **If a daemon was killed during a teardown of the task,** and something of that [may still run](left-running.md), nook waits until it has ended. `nook task clean <task-id>` doesn't wait.
 - **Once nothing is in the way anymore,** the next try closes the task as merged, and it leaves the board.
 
 ## Merge or close it

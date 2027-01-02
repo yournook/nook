@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::protocol::Request;
 use crate::status::TaskReport;
 use crate::task::Task;
+use crate::worktree::event::ChangesKept;
 
 #[cfg(doc)]
 use crate::worktree::{DropOutcome, Outcome};
@@ -24,6 +25,10 @@ pub struct Ended<O> {
     /// [`TaskDetails::kept_output`](crate::status::TaskDetails::kept_output).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub left: Option<String>,
+    /// What changed in the worktree after everything was committed. The history of the task has it
+    /// too. Usually there is at most one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kept: Vec<ChangesKept>,
 }
 
 /// The worktree is gone all the same.
@@ -31,6 +36,7 @@ pub struct Ended<O> {
 pub struct Problems {
     pub teardown_failure: Option<String>,
     pub left: Option<String>,
+    pub kept: Vec<ChangesKept>,
 }
 
 impl Problems {
@@ -39,6 +45,7 @@ impl Problems {
         self.left = all.reduce(|before, more| format!("{before}; {more}"));
     }
 
+    /// Without what was [`kept`](Self::kept), of which the history has an entry of its own.
     pub fn details(&self) -> impl Iterator<Item = String> {
         [&self.teardown_failure, &self.left]
             .into_iter()
@@ -52,6 +59,7 @@ impl<O> Ended<O> {
         let Problems {
             teardown_failure,
             left,
+            kept,
         } = problems;
         Self {
             worktree: task.worktree.clone(),
@@ -59,7 +67,14 @@ impl<O> Ended<O> {
             outcome,
             teardown_failure,
             left,
+            kept,
         }
+    }
+
+    /// What a person has to hear besides the outcome, each as a part of a sentence.
+    pub fn remarks(&self) -> impl Iterator<Item = String> {
+        let problems = self.teardown_failure.iter().chain(&self.left).cloned();
+        problems.chain(self.kept.iter().map(ChangesKept::describe))
     }
 }
 
@@ -87,6 +102,7 @@ pub mod samples {
             outcome,
             teardown_failure: None,
             left: None,
+            kept: Vec::new(),
         })
     }
 
@@ -101,6 +117,7 @@ pub mod samples {
             outcome,
             teardown_failure: Some("the teardown exited with code 1, see its log".to_owned()),
             left: Some("nook could not delete /w/file: Operation not permitted".to_owned()),
+            kept: vec![event::samples::sample_kept()],
         })
     }
 

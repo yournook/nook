@@ -7,7 +7,7 @@ use nook_test_support::run_until_stopped;
 use rustix::process::{Signal, kill_process, test_kill_process};
 use tokio::time::timeout;
 
-use super::super::fixture::{App, DEADLINE, leaves_alone, that_leaves, until_ended};
+use super::super::fixture::{App, DEADLINE, LeftTeardown, leaves_alone, that_leaves, until_ended};
 use super::*;
 use crate::records::task_log;
 use crate::records::transition::Trigger;
@@ -145,6 +145,22 @@ async fn output_of_an_approved_task_goes_after_an_hour_and_its_commits_stay() {
         [".nook-task"],
         "the output is deleted and not only moved"
     );
+}
+
+#[tokio::test]
+async fn output_stays_while_a_teardown_that_an_earlier_daemon_left_may_still_run() {
+    let app = App::that_builds();
+    let task = app.run("case-pass").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let has = |dir: &str| task.worktree.join(dir).exists();
+    let left = LeftTeardown::of(&mut app.open_store(), task.id).await;
+
+    app.reclaim_all().await;
+    assert!(has("out/built") && has("deps/made"));
+
+    drop(left);
+    app.reclaim_all().await;
+    assert!(!has("out") && !has("deps"));
 }
 
 #[tokio::test]

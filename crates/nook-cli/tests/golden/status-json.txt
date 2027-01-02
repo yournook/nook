@@ -20,7 +20,8 @@ $ nook status --json
         "taken_over": null,
         "stuck_behind": [],
         "conflict": null,
-        "same_files": []
+        "same_files": [],
+        "teardown_group": null
       },
       "activity": null,
       "auto_retries": null,
@@ -859,7 +860,8 @@ $ nook status --json
           }
         ],
         "conflict": null,
-        "same_files": []
+        "same_files": [],
+        "teardown_group": null
       },
       "activity": null,
       "auto_retries": null,
@@ -922,7 +924,8 @@ $ nook status 1 --json
       "taken_over": null,
       "stuck_behind": [],
       "conflict": null,
-      "same_files": []
+      "same_files": [],
+      "teardown_group": null
     },
     "activity": null,
     "auto_retries": null,
@@ -4912,7 +4915,8 @@ $ nook status 22 --json
         }
       ],
       "conflict": null,
-      "same_files": []
+      "same_files": [],
+      "teardown_group": null
     },
     "activity": null,
     "auto_retries": null,

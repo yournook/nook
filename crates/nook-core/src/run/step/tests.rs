@@ -209,3 +209,27 @@ async fn a_step_that_a_shutdown_ends_while_it_waits_says_that_the_daemon_stops()
     let error = describe(&ran.ended.unwrap_err());
     assert_eq!(error, describe(&Error::daemon_stopping()));
 }
+
+/// The daemon can be killed before the shutdown has ended everything. The next one looks only for
+/// what a task left that has not ended.
+#[tokio::test]
+async fn a_step_ends_only_once_a_shutdown_has_ended_all_of_its_group() {
+    let home = TempHome::new();
+    let (leader, is_deaf) = (home.path().join("leader"), home.path().join("is-deaf"));
+    let (deaf, runs) = (is_deaf.display(), run_until_stopped());
+    let script = format!("#!/bin/sh\n(trap '' TERM; touch '{deaf}'; exec {runs}) &\nexec {runs}\n");
+    write_executable(&leader, &script);
+    let supervisor = Supervisor::new();
+    let shutdown = async {
+        while !is_deaf.exists() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        supervisor.shutdown().await.unwrap();
+    };
+    let ran = Ran::of(leader.to_str().unwrap(), true, &supervisor, true, pending());
+
+    // It fails if something of the group runs when the step has ended.
+    let (ran, ()) = tokio::join!(ran, shutdown);
+
+    assert!(ran.ended.unwrap().daemon_stopping);
+}

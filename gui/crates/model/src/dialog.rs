@@ -436,8 +436,7 @@ impl Machine {
             }
             Do::Clean => {
                 let ended = self.clean(key, run)?;
-                let left = ended.teardown_failure.iter().chain(&ended.left);
-                but(say!("Cleaned up task {id}.", id), left)
+                but(say!("Cleaned up task {id}.", id), ended.remarks())
             }
             Do::Drop => {
                 let ended = self.drop_task(key, run, text)?;
@@ -452,7 +451,7 @@ impl Machine {
                     ),
                     _ => say!("Dropped task {id}.", id),
                 };
-                but(said, ended.teardown_failure.iter().chain(&ended.left))
+                but(said, ended.remarks())
             }
             // Each of them has a plan, without which it is not asked.
             Do::Approve
@@ -473,8 +472,7 @@ fn why_it_is_pending(task: &TaskReport) -> Option<String> {
 
 /// A sentence, such as `It waits for a slot.`
 fn why_it_waits(task: &TaskReport) -> String {
-    let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
-    if let Some(hold) = same_files {
+    if let Some(hold) = task.turn.as_deref().and_then(Turn::own_hold) {
         return say!("It waits because {why}.", why = one_line(&hold.to_string()));
     }
     if task.state == TaskState::Waiting {
@@ -511,9 +509,9 @@ pub fn created(task: &TaskReport) -> String {
     }
 }
 
-fn but<'a>(said: String, problems: impl Iterator<Item = &'a String>) -> String {
+fn but(said: String, problems: impl Iterator<Item = String>) -> String {
     problems.fold(said, |said, problem| {
-        let problem = one_line(&said_by_daemon(problem));
+        let problem = one_line(&said_by_daemon(&problem));
         say!("{said} But {problem}.", said, problem)
     })
 }

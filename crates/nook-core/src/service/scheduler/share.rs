@@ -23,7 +23,8 @@ struct Queue {
 }
 
 impl Running {
-    /// `short` is what the machine lacks for the tasks of the project.
+    /// `short` is what the machine lacks for the tasks of the project, and which teardowns of
+    /// queued tasks are over.
     pub(super) fn limits(&self, config: &Config, short: &Short) -> Limits {
         let used = { self.controls.values() }
             .filter(|it| it.takes_slot)
@@ -33,6 +34,7 @@ impl Running {
             max_in_review: config.max_in_review,
             total_reached: config.max_parallel_total.filter(|max| used >= max.get()),
             no_room: short.hold(),
+            teardowns_over: short.teardowns_over.clone(),
         }
     }
 
@@ -140,7 +142,7 @@ impl Scheduler {
             return Ok(None);
         }
         let loaded = load_project(&self.0.nook, project)?;
-        let short = self.measure(&loaded.0, &loaded.1.config);
+        let short = self.look_for_queue(&store, &loaded)?;
         Ok(Some(Queue {
             project: project.clone(),
             store,
@@ -183,9 +185,11 @@ impl Scheduler {
         let limits = running.limits(&loaded.1.config, short);
         let next = store.start_next(&limits)?;
         let starts = next.is_some();
-        match next {
-            Some(task) => running.start(self, project, task, loaded),
-            None => self.note_held(project, store.no_room(&limits)?),
+        if let Some(task) = next {
+            running.start(self, project, task, loaded);
+        } else {
+            self.note_held(project, store.no_room(&limits)?);
+            self.note_teardowns(project, store.held_by_teardown(&limits)?);
         }
         Ok(starts)
     }

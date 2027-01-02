@@ -383,6 +383,22 @@ jobs:
           BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
         run: bash formal/ci.sh "$BASE"
 
+  # The model of a daemon that dies, see formal/tla/README.md.
+  tla:
+    name: TLA+
+    # As for the proofs.
+    if: contains(fromJSON('["push", "pull_request", "merge_group"]'), github.event_name)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the model if it or the code that it is about changed
+        env:
+          BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
+        run: bash formal/tla/ci.sh "$BASE"
+
   # Nobody waits for the nightly run, so its failure becomes an issue. nook makes a task of it
   # only after a person agreed, because the author is no member of the repository.
   nightly-failure:

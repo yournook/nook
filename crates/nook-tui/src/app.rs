@@ -331,7 +331,8 @@ impl App {
                 // What helps can have to wait for the last two.
                 Response::Snapshot { .. }
                 | Response::ProjectStop { .. }
-                | Response::NoRoom { .. } => true,
+                | Response::NoRoom { .. }
+                | Response::TeardownsLeft { .. } => true,
                 // What helps can wait for a task that this one needs.
                 Response::Event(recorded) => with_needed(live, task).contains(&recorded.task),
                 Response::TasksNotClosed { tasks } => {

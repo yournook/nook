@@ -116,6 +116,7 @@ fn what_is_queued_is_in_the_order_in_which_it_starts() {
             stuck_behind: Vec::new(),
             conflict: None,
             same_files: Vec::new(),
+            teardown_group: None,
         };
         Task {
             turn: Some(Box::new(turn)),

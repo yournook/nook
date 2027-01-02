@@ -567,6 +567,12 @@ struct Known {
     is_over: bool,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Stopped {
+    Here,
+    LeftToShutdown,
+}
+
 // The lock stays valid when a holder panics: it guards a plain list.
 fn locked(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -748,6 +754,31 @@ impl Supervisor {
     /// led. A group that [`Supervisor::shutdown`] has taken over is left to it. If this fails,
     /// shutdown tries again.
     pub async fn stop(&self, pgid: u32) -> Result<(), Error> {
+        self.stop_or_leave(pgid).await.map(|_| ())
+    }
+
+    /// Like [`Supervisor::stop`], and also [waits](Self::left_to_shutdown) for a shutdown that has
+    /// taken over the group.
+    ///
+    /// Only for that: a shutdown that has not done so can be waiting for a step that is [not cut
+    /// off](Self::not_cut_off), and neither would end if that step waited for the shutdown.
+    pub(crate) async fn stop_also_in_shutdown(&self, pgid: u32) -> Result<(), Error> {
+        self.stop_also_in_shutdown_with(pgid, groups_and_sessions)
+            .await
+    }
+
+    async fn stop_also_in_shutdown_with(
+        &self,
+        pgid: u32,
+        list: impl Fn() -> io::Result<HashSet<i32>> + Clone + Send + 'static,
+    ) -> Result<(), Error> {
+        if self.stop_or_leave(pgid).await? == Stopped::LeftToShutdown {
+            self.left_to_shutdown_in(pgid, list).await;
+        }
+        Ok(())
+    }
+
+    async fn stop_or_leave(&self, pgid: u32) -> Result<Stopped, Error> {
         let group = match &mut *self.lock() {
             State::Accepting(groups) => {
                 let known = groups.iter_mut().find(|known| known.group.id() == pgid);
@@ -756,17 +787,17 @@ impl Supervisor {
                     known.group.clone()
                 })
             }
-            State::Stopping => None,
+            State::Stopping => return Ok(Stopped::LeftToShutdown),
         };
         let Some(group) = group else {
-            return Ok(());
+            return Ok(Stopped::Here);
         };
         terminate(vec![group], GRACE).await?;
         if let State::Accepting(groups) = &mut *self.lock() {
             groups.retain(|known| known.group.id() != pgid);
         }
         self.lock_agents().retain(|&(id, _)| id != pgid);
-        Ok(())
+        Ok(Stopped::Here)
     }
 
     /// Waits until no process of a group that a shutdown has taken over, or of its session, can do

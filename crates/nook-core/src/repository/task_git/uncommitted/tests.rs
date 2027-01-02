@@ -207,3 +207,39 @@ fn nothing_is_fetched_for_a_submodule_also_if_the_repository_around_it_would() {
     let _ = crate::repository::bases::has_commit(fixture.repo.path(), &missing);
     assert!(fixture.has_run(), "to look for the commit runs it");
 }
+
+#[test]
+fn a_file_that_git_was_told_not_to_look_at_is_a_change_in_every_way() {
+    let fixture = Fixture::new();
+    let set = |options: &[&str]| {
+        let set = [&["update-index"][..], options, &["code"]].concat();
+        fixture.repo.git(&set);
+    };
+    for options in [
+        &["--assume-unchanged"][..],
+        &["--skip-worktree"],
+        &["--assume-unchanged", "--skip-worktree"],
+    ] {
+        for option in options {
+            set(&[option]);
+        }
+        assert_eq!(fixture.changes(), NONE, "{options:?}");
+        fixture.repo.write("code", "changed\n");
+        assert_eq!(fixture.changes(), [" M code"], "{options:?}");
+        fixture.repo.write("code", "x\n");
+        set(&["--no-assume-unchanged"]);
+        set(&["--no-skip-worktree"]);
+    }
+}
+
+#[test]
+fn what_a_crash_left_of_an_earlier_copy_is_not_taken_for_the_index() {
+    let fixture = Fixture::new();
+    let own = fixture.repo.path().join(".git/index");
+    let git = fixture.git();
+    fs::rename(&own, git.index.with_extension("own")).unwrap();
+
+    let changes = git.uncommitted().unwrap().changes;
+
+    assert!(changes.contains(&"D  code".to_owned()), "{changes:?}");
+}

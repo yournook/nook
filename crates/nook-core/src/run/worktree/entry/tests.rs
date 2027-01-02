@@ -39,3 +39,26 @@ fn a_worktree_is_unknown_only_if_every_entry_can_be_read() {
     }
     assert!(is_listed(repo.path(), &first).unwrap());
 }
+
+#[test]
+fn the_files_of_a_worktree_name_it_also_after_they_were_moved() {
+    let home = TempHome::new();
+    let worktree = home.path().join("worktree");
+    let moved = home.path().join("deep/below/moved");
+    let [git_dir, other] = ["a", "b"].map(|name| home.path().join(".git/worktrees").join(name));
+    for dir in [&worktree, &moved, &git_dir, &other] {
+        fs::create_dir_all(dir).unwrap();
+    }
+    let is_it = || names(&moved, &worktree, &git_dir).unwrap();
+    assert!(!is_it());
+    let absolute = git_dir.to_str().unwrap();
+    for (written, expected) in [
+        (format!("gitdir: {absolute}\n"), true),
+        ("gitdir: ../.git/worktrees/a\n".to_owned(), true),
+        ("gitdir: ../.git/worktrees/b\n".to_owned(), false),
+        (absolute.to_owned(), false),
+    ] {
+        fs::write(moved.join(".git"), &written).unwrap();
+        assert_eq!(is_it(), expected, "{written}");
+    }
+}

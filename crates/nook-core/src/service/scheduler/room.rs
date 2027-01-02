@@ -2,7 +2,8 @@
 //! recorded, see [`crate::system::room`].
 //!
 //! Nothing tells Nook that there is room again. So [`Scheduler::wait_for_room`] looks again from
-//! time to time, but only while a task waits for it.
+//! time to time, but only while a task waits for it. It does the same for a teardown that an earlier
+//! daemon left in the worktree of a queued task, whose end nobody tells either.
 
 #[cfg(test)]
 mod tests;
@@ -10,17 +11,20 @@ mod tests;
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
+use nook_protocol::event::ProcessGroupStarted;
 use tokio::sync::watch;
 use tokio::task::spawn_blocking;
 use tokio::time::{Instant, sleep};
 
 use super::{Running, Scheduler};
 use crate::Error;
-use crate::records::config::{Config, load_project};
+use crate::records::config::{Config, LoadedConfig, load_project};
 use crate::records::hold::Hold;
 use crate::records::store::EventStore;
 use crate::records::task::TaskId;
 use crate::repository::project::{Project, ProjectName};
+use crate::run::recovery::ensure_over;
+use crate::service::protocol::TeardownLeft;
 use crate::system::room::{Place, Room, ShortDisk};
 
 /// Nook tries again although no task has ended meanwhile: a person can have closed a program that
@@ -32,6 +36,8 @@ pub(crate) struct Held {
     queued: BTreeMap<ProjectName, Hold>,
     /// The projects with a task to update before a push. Such a task is not queued.
     updates: BTreeMap<ProjectName, Hold>,
+    /// The queued tasks that wait for a [teardown](Hold::Teardown). None is empty.
+    teardowns: BTreeMap<ProjectName, Vec<TeardownLeft>>,
 }
 
 impl Held {
@@ -39,8 +45,12 @@ impl Held {
         self.queued.get(project)
     }
 
+    pub(crate) fn by_teardown(&self, project: &ProjectName) -> &[TeardownLeft] {
+        self.teardowns.get(project).map_or(&[], Vec::as_slice)
+    }
+
     fn is_empty(&self) -> bool {
-        self.queued.is_empty() && self.updates.is_empty()
+        self.queued.is_empty() && self.updates.is_empty() && self.teardowns.is_empty()
     }
 
     fn all(&self) -> impl Iterator<Item = (&ProjectName, &Hold)> {
@@ -51,6 +61,8 @@ impl Held {
 pub(super) struct Short {
     disk: Option<Hold>,
     memory: Option<Room>,
+    /// See [`Limits::teardowns_over`](crate::records::hold::Limits::teardowns_over).
+    pub(super) teardowns_over: Vec<ProcessGroupStarted>,
 }
 
 impl Short {
@@ -96,7 +108,24 @@ impl Scheduler {
                 can_reclaim: !config.reclaim.is_empty(),
             }),
             memory: is_memory_short.then(|| room.clone()),
+            teardowns_over: Vec::new(),
         }
+    }
+
+    /// Like [`measure`](Self::measure), for what starts queued tasks. It also looks for the
+    /// teardowns that an earlier daemon left in their worktrees, which takes the runtime, as
+    /// [`ensure_over`] says.
+    pub(super) fn look_for_queue(
+        &self,
+        store: &EventStore,
+        (project, loaded): &(Project, LoadedConfig),
+    ) -> Result<Short, Error> {
+        let teardowns = store.teardowns()?.into_iter();
+        let over = teardowns.filter(|(task, it)| ensure_over(task, Some(it.clone())).is_ok());
+        Ok(Short {
+            teardowns_over: over.map(|(_, started)| started).collect(),
+            ..self.measure(project, &loaded.config)
+        })
     }
 
     /// The projects that wait for room, for a client that shows why.
@@ -114,6 +143,21 @@ impl Scheduler {
                 Some(hold) => held.queued.insert(project.clone(), hold),
                 None => held.queued.remove(project),
             };
+            true
+        });
+    }
+
+    /// Nothing tells when such a teardown is over, so [`Scheduler::wait_for_room`] looks again.
+    pub(super) fn note_teardowns(&self, project: &ProjectName, left: Vec<TeardownLeft>) {
+        self.0.held.send_if_modified(|held| {
+            if held.by_teardown(project) == left {
+                return false;
+            }
+            if left.is_empty() {
+                held.teardowns.remove(project);
+            } else {
+                held.teardowns.insert(project.clone(), left);
+            }
             true
         });
     }
@@ -181,18 +225,21 @@ impl Scheduler {
     /// The projects in `looked_at` stay, for which it is known. The caller has locked `running`, so
     /// nobody asks for a task meanwhile.
     pub(super) fn forget_held(&self, _: &Running, looked_at: &[ProjectName]) {
-        let held = self.0.held.borrow().queued.clone();
-        for project in held.keys().filter(|name| !looked_at.contains(name)) {
+        let held = self.0.held.borrow().clone();
+        let held: BTreeSet<_> = held.queued.keys().chain(held.teardowns.keys()).collect();
+        for project in held.into_iter().filter(|name| !looked_at.contains(name)) {
             // While the store of a project fails, for example on the full disk, its tasks still
             // wait, and nothing else would look at them again.
             let queued = self.open_store(project).and_then(|it| it.has_queued());
             if !queued.unwrap_or(true) {
                 self.note_held(project, None);
+                self.note_teardowns(project, Vec::new());
             }
         }
     }
 
-    /// Works only while a task waits for room. Never returns.
+    /// Works only while a task waits for room, or for a teardown that an earlier daemon left. Never
+    /// returns.
     pub(crate) async fn wait_for_room(self, interval: Duration) {
         let mut held = self.held();
         let mut ended = self.0.ended.subscribe();

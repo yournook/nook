@@ -38,7 +38,7 @@ pub(super) fn order(tasks: &[TaskReport], next: Option<&Next>, now: SystemTime) 
 
 /// If something holds this task back, others start before it.
 fn held_by(task: &TaskReport) -> Option<String> {
-    Some(task.turn.as_ref()?.same_files_hold()?.to_string())
+    Some(task.turn.as_ref()?.own_hold()?.to_string())
 }
 
 fn priority(task: &TaskReport) -> String {

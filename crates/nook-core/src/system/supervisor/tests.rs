@@ -207,6 +207,61 @@ async fn the_shutdown_stops_no_process_before_the_end_of_what_is_not_cut_off() {
     assert_eq!(live_processes_in_group(group.pgid), Vec::<u32>::new());
 }
 
+/// Neither the step nor the shutdown, which waits for the step, would end.
+#[tokio::test(start_paused = true)]
+async fn a_step_that_is_not_cut_off_waits_for_no_shutdown_if_its_group_cannot_be_ended() {
+    let supervisor = Supervisor::new();
+    // Nobody reaps it, so no signal makes the group go away.
+    let mut stays = std::process::Command::new("true");
+    std::os::unix::process::CommandExt::process_group(&mut stays, 0);
+    let mut stays = crate::system::spawn::spawn_blocking(&mut stays).unwrap();
+    let pgid = stays.id();
+    let group = ProcessGroup {
+        may_lead_session: false,
+        ..ProcessGroup::orphan(pgid).unwrap()
+    };
+    let is_over = false;
+    *supervisor.lock() = State::Accepting(vec![Known { group, is_over }]);
+    let id = i32::try_from(pgid).unwrap();
+
+    let list = move || Ok(HashSet::from([id]));
+    let (stopped, shutdown) = stop_while_not_cut_off(&supervisor, pgid, list).await;
+
+    stays.wait().unwrap();
+    stopped.expect_err("it is still there");
+    shutdown.expect_err("it is still there");
+}
+
+/// The shutdown has nothing to do with this group anymore, so what it cannot find out is no reason
+/// to wait.
+#[tokio::test]
+async fn a_step_that_is_not_cut_off_and_ended_its_group_needs_no_list_of_the_processes() {
+    let supervisor = Supervisor::new();
+    let pgid = supervisor.spawn(endless_command(), None).unwrap().pgid;
+    let _cleanup = KillGroup(pgid);
+
+    let list = || Err(io::Error::other("nobody can list them"));
+    let (stopped, shutdown) = stop_while_not_cut_off(&supervisor, pgid, list).await;
+
+    stopped.unwrap();
+    shutdown.unwrap();
+}
+
+async fn stop_while_not_cut_off(
+    supervisor: &Supervisor,
+    pgid: u32,
+    list: impl Fn() -> io::Result<HashSet<i32>> + Clone + Send + 'static,
+) -> (Result<(), crate::Error>, Result<(), crate::Error>) {
+    let step = async {
+        let _not_cut_off = supervisor.not_cut_off().await;
+        supervisor.stopping().await;
+        supervisor.stop_also_in_shutdown_with(pgid, list).await
+    };
+    let both = async { tokio::join!(step, supervisor.shutdown()) };
+    let ended = tokio::time::timeout(2 * LONGEST_STOP, both).await;
+    ended.expect("the step and the shutdown end")
+}
+
 async fn poll_now<T>(mut future: std::pin::Pin<&mut impl Future<Output = T>>) -> Option<T> {
     std::future::poll_fn(|context| match future.as_mut().poll(context) {
         std::task::Poll::Ready(value) => std::task::Poll::Ready(Some(value)),

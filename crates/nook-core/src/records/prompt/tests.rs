@@ -320,6 +320,7 @@ fn a_text_for_a_lost_conversation_is_asked_once_and_is_for_the_next_agent_of_the
             boot_id: "b007".to_owned(),
             leader_started: None,
             mark: None,
+            step: None,
         })
     };
     let runs = || Event::AgentStarted(AgentStarted { pgid: 7 });

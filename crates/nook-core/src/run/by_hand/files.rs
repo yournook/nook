@@ -56,7 +56,7 @@ impl FilesAt<'_> {
             id,
             repo: self.repo.to_owned(),
             worktree: task.worktree.clone(),
-            left_out: LeftOut::new(config, history.placed.as_ref()),
+            left_out: { history.left_out(task, config) }.map_err(|error| describe(&error)),
             index: nook.files_index(project, id),
             left: nook.files_left(project, id),
         })
@@ -68,7 +68,8 @@ pub(crate) struct Files {
     id: TaskId,
     repo: PathBuf,
     worktree: PathBuf,
-    left_out: LeftOut,
+    /// Or why nobody knows it.
+    left_out: Result<LeftOut, String>,
     index: PathBuf,
     /// Has what the last step left.
     left: PathBuf,
@@ -119,9 +120,10 @@ impl Files {
     fn look(&self, before: &Seen) -> Result<Seen, Error> {
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let at = now.map_or(0, |now| i64::try_from(now.as_secs()).unwrap_or(i64::MAX));
+        let left_out = self.left_out.as_ref().map_err(Error::other)?;
         let index = self.index.clone();
         let git = TaskGit::reopen_as_it_is(self.id, &self.repo, &self.worktree, index)?;
-        let found = git.files_now(&self.left_out);
+        let found = git.files_now(left_out);
         let _ = fs::remove_file(&self.index);
         let found = found?;
         let files = found.files.into_iter().map(|path| {

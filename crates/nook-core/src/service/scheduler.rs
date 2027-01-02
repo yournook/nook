@@ -22,6 +22,7 @@ use tokio::time::sleep;
 
 use crate::Error;
 use crate::records::config::LoadedConfig;
+use crate::records::hold::Hold;
 use crate::records::store::{EventStore, Stores};
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
@@ -32,7 +33,7 @@ use crate::run::account::Accounts;
 use crate::run::interruption::Interruption;
 use crate::run::lead::Leads;
 use crate::run::operation::Hooks;
-use crate::run::recovery::record_kept_end;
+use crate::run::recovery::{ensure_over, record_kept_end};
 use crate::run::task_run::{TaskRun, with_store};
 use crate::run::terminal::{self, Host, Terminal};
 use crate::system::environment::Environment;
@@ -444,6 +445,35 @@ impl Scheduler {
                 .expect("the scheduler keeps the sender");
         }
         Ok(())
+    }
+
+    /// For what nook starts by itself in the worktree of a task that has ended. An earlier daemon
+    /// can have left a teardown there that [may still run](ensure_over), and nobody is there who
+    /// would see the two beside each other. Nook cannot always tell whose the group is, and would
+    /// wait for that of another program until it ends, so the error is a [`Hold`] then, which says
+    /// what a person can do.
+    ///
+    /// The caller must not hold `running`, nor the project lock. Somebody can go on with the task
+    /// after this, so whatever starts looks at the state again.
+    fn ensure_nothing_left(&self, project: &ProjectName, id: TaskId) -> Result<(), Error> {
+        let store = self.open_store(project)?;
+        if !store.task(id)?.state.is_finished() {
+            return Ok(());
+        }
+        self.wait_until_over(project, id)?;
+        let started = store.history(id)?.process_group;
+        ensure_over(&store.task(id)?, started.clone()).or_else(|error| {
+            let teardowns = store.teardowns()?;
+            let of_task = teardowns.into_iter().find(|(task, _)| task.id == id);
+            Err(match of_task {
+                Some((_, teardown)) if Some(&teardown) == started.as_ref() => Error::HeldBack {
+                    hold: Hold::Teardown {
+                        group: teardown.pgid,
+                    },
+                },
+                _ => error,
+            })
+        })
     }
 
     /// Whether no run of task `id` is on, not even one whose end is recorded.

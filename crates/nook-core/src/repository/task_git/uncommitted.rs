@@ -21,21 +21,18 @@ pub(crate) struct Uncommitted {
 impl TaskGit {
     /// What is staged counts too. Ignored files count only in a submodule without a repository,
     /// because nothing says which files it had. A file that a sparse checkout leaves out is no
-    /// change.
+    /// change. One that somebody told Git not to look at is.
     pub(crate) fn uncommitted(&self) -> Result<Uncommitted, Error> {
         let copy = self.index.with_extension("own");
         let found = self
-            .copy_marked(&copy)
-            .and_then(|copied| self.uncommitted_in(copied.map(|_| &*copy)));
+            .copy_unmarked(&copy)
+            .and_then(|()| self.uncommitted_in(&copy));
         remove(&copy)?;
         found
     }
 
-    fn uncommitted_in(&self, copy: Option<&Path>) -> Result<Uncommitted, Error> {
-        let git = |args: &[&str]| match copy {
-            Some(copy) => self.git_in(&self.worktree, copy, args),
-            None => self.git_with_its_index(args),
-        };
+    fn uncommitted_in(&self, copy: &Path) -> Result<Uncommitted, Error> {
+        let git = |args: &[&str]| self.git_in(&self.worktree, copy, args);
         let status = git(&STATUS);
         let mut changes = status.args(["--ignore-submodules=dirty"]).entries()?;
         let entries = git(&["ls-files", "--stage", "-z"]).text()?;

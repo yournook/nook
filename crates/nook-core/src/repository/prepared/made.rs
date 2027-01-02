@@ -15,13 +15,15 @@ use nook_protocol::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, Workt
 use super::{file_hash, paths, still_the_same};
 use crate::Error;
 use crate::repository::git::git;
+use crate::repository::task_git::ignored::Ignored;
 
 #[derive(Debug, Clone, Copy)]
 struct Budget {
     /// Only in directories of which every file is recorded.
     files: usize,
     bytes: u64,
-    /// Limited, because Git gets each path as an argument. The rest is a part of the change.
+    /// Limited, because Git compares each new file with each of them. The rest is a part of the
+    /// change.
     entries: usize,
 }
 
@@ -166,15 +168,45 @@ pub(crate) struct LeftOut {
     /// Copies and links of nook, also if they were edited.
     placed: Vec<PathBuf>,
     made: MadeBySetup,
+    ignored: Ignored,
 }
 
 impl LeftOut {
-    pub(crate) fn new(config: &config::Worktree, recorded: Option<&WorktreePrepared>) -> Self {
+    /// `ignored` is what was noted before a teardown began. Whoever commits gets it from
+    /// [`History::left_out`](crate::records::task::history::History::left_out).
+    pub(crate) fn new(
+        config: &config::Worktree,
+        recorded: Option<&WorktreePrepared>,
+        ignored: Ignored,
+    ) -> Self {
         let made = recorded.and_then(|recorded| recorded.made.clone());
         Self {
             placed: paths(config).collect(),
             made: made.unwrap_or_default(),
+            ignored,
         }
+    }
+
+    /// Without the copies and links of nook that somebody changed since, and with what was
+    /// `ignored` once.
+    pub(crate) fn unchanged(
+        recorded: Option<&WorktreePrepared>,
+        worktree: &Path,
+        ignored: Ignored,
+    ) -> Self {
+        let placed = recorded.map_or_default(|recorded| {
+            still_the_same(&recorded.copied, &recorded.shared, worktree)
+        });
+        let made = recorded.and_then(|recorded| recorded.made.clone());
+        Self {
+            placed: placed.into_iter().collect(),
+            made: made.unwrap_or_default(),
+            ignored,
+        }
+    }
+
+    pub(crate) fn ignored(&self) -> &Ignored {
+        &self.ignored
     }
 
     pub(crate) fn placed(&self) -> &[PathBuf] {
@@ -185,11 +217,11 @@ impl LeftOut {
         unchanged(&self.made, worktree)
     }
 
-    /// What is [below](is_below) one of them is left out too.
-    pub(crate) fn paths_in(&self, worktree: &Path) -> HashSet<PathBuf> {
+    /// Tells whether something untracked in `worktree` is left out.
+    pub(crate) fn untracked_in(&self, worktree: &Path) -> impl Fn(&Path) -> bool {
         let mut paths = self.made_in(worktree);
         paths.extend(self.placed.iter().cloned());
-        paths
+        move |path| is_below(&paths, path) || self.ignored.has(path)
     }
 }
 

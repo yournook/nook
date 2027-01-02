@@ -20,7 +20,7 @@ use crate::records::task::history::{AgentLeft, History};
 use crate::repository::bases::there;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::git;
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand::event::is_known;
 use crate::run::worktree::unfinished;
@@ -275,7 +275,7 @@ pub(crate) fn worktree_now(
     branch: &str,
     left_out: &LeftOut,
 ) -> Result<WorktreeNow, Error> {
-    let left_out = left_out.paths_in(git.worktree());
+    let is_left_out = left_out.untracked_in(git.worktree());
     let (uncommitted, in_the_way) = thread::scope(|scope| {
         let in_the_way = scope.spawn(|| in_the_way(git, branch));
         let uncommitted = git.uncommitted();
@@ -284,7 +284,7 @@ pub(crate) fn worktree_now(
     let mut uncommitted = uncommitted?.changes;
     uncommitted.retain(|change| {
         let untracked = change.strip_prefix("?? ");
-        !untracked.is_some_and(|path| is_below(&left_out, Path::new(path)))
+        !untracked.is_some_and(|path| is_left_out(Path::new(path)))
     });
     let more = uncommitted.len().saturating_sub(MAX_FILES);
     let files = uncommitted.iter().take(MAX_FILES);

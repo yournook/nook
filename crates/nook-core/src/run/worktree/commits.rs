@@ -99,14 +99,19 @@ pub(super) fn put_aside(git_dir: &Path, common_dir: &Path) -> Result<Option<Stri
         return Err(damaged(&file, common_dir, lost));
     }
     for commit in aside.commits {
-        let newest = ["rev-list", "--max-count=1", &commit, "--not"];
-        let newest = git(common_dir, newest).env("GIT_DIR", common_dir);
-        let lost = newest.args(["--single-worktree", "--all"]).line()?;
-        if lost.is_some() {
-            return Ok(lost);
+        if is_only_at(&commit, common_dir)? {
+            return Ok(Some(commit));
         }
     }
     Ok(None)
+}
+
+/// Whether no ref of the repository `common_dir` leads to `commit`, which a worktree names.
+pub(super) fn is_only_at(commit: &str, common_dir: &Path) -> Result<bool, Error> {
+    let newest = ["rev-list", "--max-count=1", commit, "--not"];
+    let newest = git(common_dir, newest).env("GIT_DIR", common_dir);
+    let newest = newest.args(["--single-worktree", "--all"]).line()?;
+    Ok(newest.is_some())
 }
 
 struct Notes {

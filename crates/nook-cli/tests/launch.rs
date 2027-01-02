@@ -171,7 +171,7 @@ fn wait_for_end(pid: Pid) {
     wait_until(LONG, || (!is_alive(pid)).then_some(()).ok_or("alive"));
 }
 
-/// The step of Git that makes the worktree.
+/// The step of Git before those of the task. It makes the worktree, or lists what Git ignores there.
 const OF_GIT: i32 = 1;
 
 /// Kills the daemon while it records the step after `more` other ones of a new task.
@@ -240,7 +240,7 @@ fn an_agent_on_a_terminal_that_is_not_recorded_does_not_run_after_a_crash() {
 fn a_teardown_that_is_not_recorded_does_not_run_after_a_crash() {
     let fixture = CliProject::new();
     fixture.nook(&["run", "do it", "--wait"], 0);
-    let held = Held::new(&fixture.database(), 0, FOR_EVER);
+    let held = Held::new(&fixture.database(), OF_GIT, FOR_EVER);
 
     let clean = fixture.start(&["task", "clean", "1"]);
     let command = "null /bin/sh -c echo teardown";

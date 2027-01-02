@@ -5,16 +5,18 @@ use std::collections::{BTreeSet, HashSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nook_protocol::event::{PullRequest, StateChanged};
 
+use super::away;
 use super::clean::{
     Outcome, branch_commit, cannot_be_read, check_no_changes, delete_branch, forgotten,
     has_worktree, is_detached, not_removed, with_details, worktrees_on,
 };
 use super::protocol::{Ended, Problems};
 use super::rest::LEFT;
-use super::teardown::{Teardown, check_before_commit, tear_down};
+use super::teardown::{Teardown, check_before_commit, or_change_the_teardown, tear_down};
 use super::unsaved::check_nothing_only_staged;
 use crate::Error;
 use crate::records::config::LoadedConfig;
@@ -25,7 +27,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::records::transition::{Trigger, allows};
 use crate::repository::git::{STATUS, listed, untracked_path};
-use crate::repository::prepared::{self, Comparison, made::LeftOut};
+use crate::repository::prepared::{self, Comparison};
 use crate::repository::task_git::TaskGit;
 use crate::run::commit::{commit, undecided};
 use crate::run::retry::Opened;
@@ -214,7 +216,8 @@ fn close_worktree(
     place: &Place<'_>,
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
-    let (outcome, mut problems) = save_and_remove(store, place, task)?;
+    let (outcome, mut problems) = save_and_remove(store, place, task)
+        .map_err(|error| or_change_the_teardown(error, store, task))?;
     problems.add_left(place.teardown.remove_rest(store, task));
     Ok((outcome, problems))
 }
@@ -249,9 +252,10 @@ fn save_and_remove(
     place: &Place<'_>,
     task: &Task,
 ) -> Result<(DropOutcome, Problems), Error> {
+    let keeper = place.teardown.keeper(task);
+    away::forget_if_replaced(place.repo, &task.worktree, keeper)?;
     // Before anything is removed, because a later run needs what this may record.
-    let history =
-        &unrecorded::complete(store, place.repo, task, Some(place.teardown.keeper(task)))?;
+    let history = &unrecorded::complete(store, place.repo, task, Some(keeper))?;
     let teardown = Some(&place.teardown);
     let no_worktree = (DropOutcome::NoWorktree, Problems::default());
     match what_is_there(place.repo, task, history)? {
@@ -275,7 +279,7 @@ fn save_and_remove(
         return Ok(no_worktree);
     };
     let settings = history.settings(place.loaded).config.worktree;
-    let left_out = LeftOut::new(&settings, history.placed.as_ref());
+    let left_out = history.left_out(task, &settings)?;
     let copies = untouched_copies(&git, task, history, left_out.placed())?;
     let merged = history.bases.merged(&git, &base_commit)?;
     git.ensure_on_branch(&task.branch)?;
@@ -288,7 +292,8 @@ fn save_and_remove(
         store.record(task.id, undecided)?;
     }
     let recorded = commit(&git, task, &merged, &left_out, history)?;
-    let untracked = check_no_changes(&git, &not_committed)?;
+    let untracked = check_no_changes(&git, &not_committed, left_out.ignored())?;
+    let git = Arc::new(git);
     let problems = tear_down(store, place.repo, task, Some(&git), &untracked, teardown)?;
     let saved = recorded.created.then_some(recorded.commit);
     Ok((DropOutcome::WorktreeRemoved { saved }, problems))

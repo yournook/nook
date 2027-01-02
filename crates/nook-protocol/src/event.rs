@@ -108,6 +108,7 @@ pub enum Event {
     BranchLeft(BranchLeft),
     CommitsFound(CommitsFound),
     CommitsTaken(Box<ByHand>),
+    ChangesKept(ChangesKept),
 }
 
 /// On the wire it reads

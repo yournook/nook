@@ -28,6 +28,7 @@ pub(crate) fn stuck(id: u64, on: (u64, TaskState)) -> Task {
             stuck_behind: vec![holder((1, TaskState::Dropped))],
             conflict: None,
             same_files: Vec::new(),
+            teardown_group: None,
         })),
         ..waiting
     }
@@ -53,6 +54,7 @@ pub(crate) fn conflicted(id: u64) -> Task {
             stuck_behind: Vec::new(),
             conflict: Some(Box::new(conflict)),
             same_files: Vec::new(),
+            teardown_group: None,
         })),
         ..waiting
     }
@@ -69,6 +71,7 @@ pub(crate) fn same_files(id: u64, other: u64) -> Task {
             stuck_behind: Vec::new(),
             conflict: None,
             same_files: vec![TaskId::new(other).unwrap()],
+            teardown_group: None,
         })),
         ..queued
     }

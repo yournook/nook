@@ -75,6 +75,8 @@ pub enum What {
     Merged,
     Dropped,
     Cleaned,
+    /// Something changed in the worktree while Nook closed the task, and a commit has that.
+    Kept,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +101,7 @@ impl What {
             | Self::Updated
             | Self::BeganAnew => '↻',
             Self::AsBefore => '=',
+            Self::Kept => '+',
             Self::ToReview | Self::NotSolved => '!',
             Self::Solved | Self::GatesPassed | Self::Approved | Self::Merged | Self::Cleaned => '✓',
         }
@@ -130,6 +133,7 @@ impl What {
             Self::Merged => say!("merged", as "of the history"),
             Self::Dropped => say!("dropped", as "of the history"),
             Self::Cleaned => say!("cleaned", as "of the history"),
+            Self::Kept => say!("kept", as "of the history"),
         }
     }
 

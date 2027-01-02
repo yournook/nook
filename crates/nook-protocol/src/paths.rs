@@ -30,6 +30,8 @@
 //! │   ├── nook-before-update.db     # a copy from before the last update that changed it
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── create.lock               # held as well while a worktree is created
+//! │   ├── ignored-<task-id>         # what Git ignored before the teardown began, until
+//! │                                    # the worktree is gone
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start

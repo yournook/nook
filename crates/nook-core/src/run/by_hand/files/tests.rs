@@ -20,7 +20,7 @@ fn looked() -> (Fixture, Files) {
         id: TaskId::new(1).unwrap(),
         repo: fixture.repo.path().join(".git"),
         worktree,
-        left_out: LeftOut::default(),
+        left_out: Ok(LeftOut::default()),
         index,
         left,
     };

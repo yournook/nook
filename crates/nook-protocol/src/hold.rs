@@ -13,6 +13,7 @@ use std::num::NonZeroUsize;
 
 use nook_words::{and, list, say};
 
+use crate::event::ProcessGroupStarted;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::YOU_DECIDE;
@@ -27,6 +28,9 @@ pub struct Limits {
     pub total_reached: Option<NonZeroUsize>,
     /// This is measured before the store is asked.
     pub no_room: Option<Hold>,
+    /// The teardowns of an earlier daemon that were looked for before the store is asked, and that
+    /// are over. Any other one holds its task back.
+    pub teardowns_over: Vec<ProcessGroupStarted>,
 }
 
 impl Limits {
@@ -37,6 +41,7 @@ impl Limits {
             max_in_review: None,
             total_reached: None,
             no_room: None,
+            teardowns_over: Vec::new(),
         }
     }
 }
@@ -67,6 +72,11 @@ pub enum Hold {
     Memory,
     /// These tasks may change the same files.
     SameFiles(Vec<TaskId>),
+    /// An earlier daemon left a teardown of this task, in the process group `group`. It can still
+    /// delete what a run would need.
+    Teardown {
+        group: u32,
+    },
     /// Others that wait come first, or have to be done first.
     Others,
 }
@@ -161,6 +171,11 @@ impl fmt::Display for Hold {
                     say!("{tasks} run and may change the same files", tasks)
                 })
             }
+            Self::Teardown { group } => f.write_str(&say!(
+                "its last teardown may still run, in process group {group}; that group may belong to \
+                 another program by now, and if it does, drop the task and retry it to go on",
+                group
+            )),
             Self::Others => f.write_str(say!("other tasks come first")),
         }
     }

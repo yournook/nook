@@ -108,8 +108,14 @@ impl Scheduler {
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
         let seen = seen.into();
-        self.blocking(move |this| this.drop_now(&project, seen, note))
-            .await
+        self.blocking(move |this| {
+            let dropped = this.drop_now(&project, seen, note);
+            if dropped.is_err() {
+                this.close_soon(&project, seen.task);
+            }
+            dropped
+        })
+        .await
     }
 
     fn drop_now(

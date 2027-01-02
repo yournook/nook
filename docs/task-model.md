@@ -146,7 +146,7 @@ nook opens the pull request once all the tasks that the later task needs are mer
 
 - **You can open it sooner,** with `p`, which says that it is too early, or with `nook task pr --early`. The pull request then shows the changes of the earlier tasks too. nook never opens it against the branch of an earlier task.
 - **After a merge commit,** the default branch has the commits of the earlier task. The pull request opens at once and shows only the later task's own changes.
-- **After a squash or a rebase,** the default branch does not have those commits. nook first merges the commit that GitHub named into the later task and runs the gates again. The pull request opens when the task passes. This run needs a free slot. Until there is one, the task stays Passed.
+- **After a squash or a rebase,** the default branch does not have those commits. nook first merges the commit that GitHub named into the later task and runs the gates again. The pull request opens when the task passes. This run needs a free slot. Until there is one, the task stays Passed. If a daemon was killed during a teardown of the task, and something of that may still be running, the run waits until that has ended. The details of the task [say what may still run](terminal-ui/left-running.md). As [in the queue](#what-else-holds-a-task-back), the ID can belong to another program by now. Then you do not have to end that program: drop the task and retry it.
 - **The signals are judged again too.** A task that you had approved because of a signal can need review again after such an update.
 - **If the update conflicts or fails,** the task stays Passed and moves to Needs you with the reason. nook does not try again on its own.
 
@@ -230,6 +230,30 @@ The gates then run on the commit of the task, or wait in a stopped project, and 
 - **A dropped task** loses its record with its worktree. A retry gets a new worktree, and nook records what the setup makes there.
 - **A task that needs another one** has a worktree and a record of its own. It starts at a commit, which does not contain what the setup made for the earlier task.
 
+## What changes while a task is closed
+
+When nook closes a task, everything in its worktree is committed first. Then `worktree.teardown` runs, and that can take minutes. Somebody can save a file in the worktree meanwhile, and the teardown can change files itself. nook cannot tell one from the other. So it keeps everything that differs from before the teardown in a commit, asks nobody, and then removes the worktree.
+
+- **Where it is:** in a commit that `refs/nook/kept/<task>/<commit>` names. `nook task drop` and `nook task clean` print the name of the commit and the command that shows it, and so does [the history of the task](task-history.md), such as `git show refs/nook/kept/24/3f1c9a27b0de`. To get a file back, use `git checkout <commit> -- <file>`.
+- **It is not on the branch of the task.** You may be about to merge or push that branch, and a retry would start from what the teardown left of the files. Git does not push the commit by itself, only with something like `git push --mirror`.
+- **nook never deletes it.** Once you need it no more, use `git update-ref -d refs/nook/kept/<task>/<commit>`.
+- **The commit has everything that Git does not ignore,** including what the teardown deleted or changed on purpose, and also files that somebody told Git not to look at, with `git update-index --assume-unchanged` or `--skip-worktree`. To get no such commit, let the teardown leave the files alone that Git tracks, or have Git ignore what it writes. A file that nook [copied into the worktree](security-model.md#what-nook-protects) or that [the setup made](#what-the-setup-made) is in the commit only if it is not as it was put there.
+- **What Git ignored before the teardown is not in the commit,** whatever becomes of the rules meanwhile. So an `.env` stays out also if the teardown deletes the `.gitignore` or checks out another commit that does not have the rule. The same holds for everything in an ignored directory that Git does not track, also if it is new, and for an ignored file that is only staged. nook goes by the path: a copy of such a file under a name that Git does not ignore is a new file like any other. If somebody commits such a file in the meantime, nook does not change that commit.
+- **If the commit cannot be made, the worktree and the task stay,** and the error says why. This is so for a change in a submodule, for a new repository in the worktree, for something that is only staged, and if Git does not know your name and email address. If nook cannot find out what Git ignores, the teardown does not even begin.
+- **It stays so if the worktree outlives the teardown,** for example because the daemon was killed meanwhile. nook writes down what Git ignored before the teardown begins, in `~/.nook/projects/<project>/ignored-<task>`, and deletes that only with the worktree. Until then, no commit that nook makes of this worktree has these files: not when you drop, clean, or retry the task, and not when it is merged. If nook cannot read the file, it commits nothing, and the worktree stays with the reason.
+- **If the teardown itself is what is in the way,** because it makes a repository or changes a submodule each time, trying again does not help. Change `worktree.teardown`, or delete the directory of the worktree if you need nothing in it, and then drop or clean the task again. The error names the directory.
+- **If the teardown deleted the whole worktree,** there is nothing to keep.
+
+nook looks twice: right after the teardown, and again right before it moves the worktree away to delete it. What is kept then has a commit of its own. Between that move and the moment when Git forgets the worktree, nook does nothing else. This is what can still be lost:
+
+- a file that Git ignores or ignored before, as always when a task is closed
+- a change in a directory that was [recorded as a whole](#what-the-setup-made)
+- what is written between the second look and the move. That is a moment, not the minutes of the teardown.
+- what a program writes after the move, if it runs in the worktree or has the file open. Every other program finds no worktree anymore.
+- what is written while Git deletes the worktree where it is, which takes seconds if it is large. nook only does this if it cannot move it, for example because the disk is full.
+
+**If a program makes the directory of the worktree again,** such as a watcher or a container that has it mounted, the task is closed all the same. nook makes Git forget the worktree, leaves the new directory as it is, and names it in the reason of the task. This also works if nook or the computer stopped right after the move: the next `nook task drop` or `nook task clean` finds what is left, and goes on.
+
 ## Which task is next
 
 Each time a slot is free, nook starts:
@@ -267,6 +291,7 @@ Even if a slot is free, five more limits can hold the next task back:
 - **The next task that can start goes first.** If a task waits for files, one behind it can start. So a task with a wide scope can wait for a long time while tasks whose scopes are parts of it run one after another.
 - **Only a task that runs holds back others with the same files.** One in Needs review does not, so the two can still conflict when they are merged. `nook run --after` waits until the other task is done. A conversation with a scope holds others back too.
 - **Two patterns count as the same files if any path could match both,** even if no such file exists. `src/**` and `**/*.rs` do. So do `src/**/*.ts` and `src/**/*.css`, because a pattern also covers a directory with that name. Name directories, such as `src/api/**`, to let two tasks run side by side.
+- **A task does not start while an earlier teardown may still run in its worktree.** That happens if a daemon was killed during the teardown and nobody could stop it since, because the two would change the same files. The reason names the process group, and [the details of the task](terminal-ui/left-running.md) say what is in it. After a while, the system can give the same ID to another program, and nook cannot always tell. Then you do not have to end that program: drop the task and retry it. Its branch stays, and the retry gets a new worktree. nook looks again every 10 seconds, and the task starts by itself once the teardown is over. Others start meanwhile. If you ask for a retry and nothing else holds the task back, it starts at once, because you are there.
 - **The projects take turns.** At `max_parallel_total`, a slot that becomes free goes to the project whose last start was the longest ago. Conversations do not count.
 - **A recheck and an update are refused** while a limit holds the task back. They do not wait. The task itself does not count as one in Needs review. An update that nook makes on its own before a push is tried again later. If there is no room for it, nook makes no commit for it, and tries again only when there is.
 

@@ -4,15 +4,17 @@ use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nook_protocol::event::StateChanged;
 
+use super::away;
 use super::entry::git_dir_of;
 use super::protocol::{Ended, Problems};
 use super::remove_listed;
 use super::rest::{Keeper, LEFT};
 use super::submodules;
-use super::teardown::{Teardown, check_removable, tear_down};
+use super::teardown::{Teardown, check_removable, or_change_the_teardown, tear_down};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
@@ -22,6 +24,7 @@ use crate::repository::bases::is_ancestor;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::{git, listed, untracked_path};
 use crate::repository::prepared::{self, made::is_below};
+use crate::repository::task_git::ignored::Ignored;
 use crate::repository::task_git::{TaskGit, dir_of};
 use crate::run::start::unrecorded;
 use crate::system::error::describe;
@@ -69,9 +72,13 @@ pub fn clean(
         (task, trigger) = cleanable(store, seen.task)?;
         seen.ensure_still(&task)?;
         let keeper = teardown.map(|teardown| teardown.keeper(&task));
+        if let Some(keeper) = keeper {
+            away::forget_if_replaced(repo, &task.worktree, keeper)?;
+        }
         let history = unrecorded::complete(store, repo, &task, keeper)?;
         let (outcome, mut problems) =
-            remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)?;
+            remove_worktree_and_branch(store, repo, index, &task, base, &history, teardown)
+                .map_err(|error| or_change_the_teardown(error, store, &task))?;
         if let Some(teardown) = teardown {
             problems.add_left(teardown.remove_rest(store, &task));
         }
@@ -136,26 +143,30 @@ fn remove_worktree_and_branch(
     if !is_gone(&task.worktree).map_err(|why| cannot_be_read(&task.worktree, &why))? {
         // An agent can have put another repository in the place of its `.git`.
         let gone = || not_removed(&task.worktree, NOT_ITS_WORKTREE);
-        let git = git.insert(TaskGit::reopen_or(gone, repo, &task.worktree, index)?);
+        let opened = TaskGit::reopen_or(gone, repo, &task.worktree, index)?;
+        let git = git.insert(Arc::new(opened));
         let prepared = history.placed.as_ref();
         let unchanged =
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
-        untracked_prepared = check_no_changes(git, &unchanged)?;
+        let ignored = history.ignored_before(task)?;
+        untracked_prepared = check_no_changes(git, &unchanged, &ignored)?;
     }
     let base_commit = resolve_branch(repo, base)?;
-    let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
+    let commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
-    let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
+    let merged = is_ancestor(repo, &commit, &base_commit)?;
 
     let git = git.as_ref();
     let problems = tear_down(store, repo, task, git, &untracked_prepared, teardown)?;
-    if !merged {
+    // Somebody can have committed in the worktree during the teardown.
+    let moved = self::branch_commit(repo, &task.branch)?.is_some_and(|now| now != commit);
+    if !merged || moved {
         let base = base.to_owned();
         let outcome = Outcome::BranchKept(KeptBecause::Unmerged { base });
         return Ok((outcome, problems));
     }
-    delete_branch(repo, &task.branch, &branch_commit)?;
+    delete_branch(repo, &task.branch, &commit)?;
     Ok((Outcome::BranchDeleted, problems))
 }
 
@@ -178,10 +189,14 @@ pub(super) fn forgotten(
     if !is_there || is_listed(repo, worktree)? {
         return Ok(None);
     }
-    Ok(Some(format!(
+    Ok(Some(not_known(worktree)))
+}
+
+pub(super) fn not_known(worktree: &Path) -> String {
+    format!(
         "{LEFT}{}: Git no longer knows it as a worktree, so delete it if you need nothing in it",
         worktree.display()
-    )))
+    )
 }
 
 /// The caller holds the [`ProjectLock`]. Returns what could not be deleted, see
@@ -195,7 +210,7 @@ pub(super) fn remove_worktree(
     repo: &Path,
     worktree: &Path,
     git: Option<&TaskGit>,
-    untracked_prepared: &[PathBuf],
+    (untracked_prepared, ignored): (&[PathBuf], &Ignored),
     before: &[String],
     keeper: Option<Keeper<'_>>,
 ) -> Result<Option<String>, Error> {
@@ -207,7 +222,7 @@ pub(super) fn remove_worktree(
         let options: &[&str] = if stuck.is_empty() {
             &[]
         } else {
-            check_removable(git, stuck, before, keeper)?;
+            check_removable(git, (stuck, ignored), before, keeper)?;
             &["--force"]
         };
         left = remove_listed(repo, options, worktree, keeper)?;
@@ -217,41 +232,23 @@ pub(super) fn remove_worktree(
 }
 
 /// Also fails if nobody can tell, as with a damaged submodule. Returns the untracked files at or
-/// below `prepared`, which are no change.
+/// below `prepared` and those that were `ignored` before, which are no change.
 ///
 /// The error is [`Error::Refused`] if a commit of nook does not have one of the changes either,
 /// because it is in a submodule or outside the patterns of a sparse checkout.
 pub(super) fn check_no_changes(
     git: &TaskGit,
     prepared: &HashSet<PathBuf>,
+    ignored: &Ignored,
 ) -> Result<Vec<PathBuf>, Error> {
-    let worktree = git.worktree();
-    let found = git.uncommitted();
-    let found = found.map_err(|error| not_removed(worktree, &describe(&error)))?;
-    let mut ours = Vec::new();
-    let mut changes = Vec::new();
-    for entry in found.changes {
-        match untracked_path(&entry) {
-            Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
-            _ => changes.push(entry),
-        }
+    let found = Found::besides(git, prepared, ignored)?;
+    if found.changes.is_empty() {
+        return Ok(found.ours);
     }
-    if changes.is_empty() {
-        return Ok(ours);
-    }
-    let why = git.why_not_committed(&changes);
-    let is_certain_in_submodule = |change: &String| {
-        // After two letters and a space.
-        let path = Path::new(change.get(3..).unwrap_or_default());
-        { found.submodules.iter() }.any(|submodule| path.starts_with(submodule))
-            && can_be_read(worktree, change)
-    };
-    let needs_a_person = !why.is_empty() || changes.iter().any(is_certain_in_submodule);
-    let text = format!(
-        "the worktree {} has uncommitted changes and was not removed:\n{}{why}",
-        worktree.display(),
-        listed(&changes)
-    );
+    let why = git.why_not_committed(&found.changes);
+    let is_certain = |change: &&String| can_be_read(git.worktree(), change);
+    let needs_a_person = !why.is_empty() || found.in_submodules().any(|it| is_certain(&it));
+    let text = found.not_removed(git, &why);
     Err(if needs_a_person {
         Error::refused(text)
     } else {
@@ -259,10 +256,91 @@ pub(super) fn check_no_changes(
     })
 }
 
+/// What is not committed in a worktree.
+#[derive(Debug)]
+pub(super) struct Found {
+    /// The untracked files that nook or the setup put there, or that were ignored before.
+    pub(super) ours: Vec<PathBuf>,
+    /// Entries of `git status`.
+    pub(super) changes: Vec<String>,
+    submodules: Vec<PathBuf>,
+}
+
+impl Found {
+    /// What is untracked at or below `prepared` is no change, and neither is what was `ignored`
+    /// before and is not in the last commit. Fails if nobody can tell.
+    pub(super) fn besides(
+        git: &TaskGit,
+        prepared: &HashSet<PathBuf>,
+        ignored: &Ignored,
+    ) -> Result<Self, Error> {
+        let found = git.uncommitted();
+        let found = found.map_err(|error| not_removed(git.worktree(), &describe(&error)))?;
+        let mut ours = Vec::new();
+        let mut changes = Vec::new();
+        for entry in found.changes {
+            let was_ignored = ignored.has(path_of(&entry)) && !is_in(&found.submodules, &entry);
+            match untracked_path(&entry) {
+                Some(path) if was_ignored || is_below(prepared, path) => {
+                    ours.push(path.to_path_buf());
+                }
+                _ if was_ignored && is_only_staged_as_new(&entry) => {}
+                _ => changes.push(entry),
+            }
+        }
+        Ok(Self {
+            ours,
+            changes,
+            submodules: found.submodules,
+        })
+    }
+
+    /// What was `ignored` once is no change either, also if the last commit has it, apart from what
+    /// is in a submodule.
+    pub(super) fn leave_out(&mut self, ignored: &Ignored) {
+        let submodules = &self.submodules;
+        self.changes
+            .retain(|change| is_in(submodules, change) || !ignored.has(path_of(change)));
+    }
+
+    /// Also a submodule that has another commit checked out.
+    pub(super) fn in_submodules(&self) -> impl Iterator<Item = &String> {
+        { self.changes.iter() }.filter(|change| is_in(&self.submodules, change))
+    }
+
+    /// Whether `change` is of a submodule as a whole, which a commit around it has.
+    pub(super) fn is_submodule(&self, change: &str) -> bool {
+        { self.submodules.iter() }.any(|submodule| submodule == path_of(change))
+    }
+
+    /// `why` is from [`TaskGit::why_not_committed`].
+    pub(super) fn not_removed(&self, git: &TaskGit, why: &str) -> String {
+        format!(
+            "the worktree {} has uncommitted changes and was not removed:\n{}{why}",
+            git.worktree().display(),
+            listed(&self.changes)
+        )
+    }
+}
+
+fn is_in(submodules: &[PathBuf], change: &str) -> bool {
+    { submodules.iter() }.any(|submodule| path_of(change).starts_with(submodule))
+}
+
+/// Not in the last commit, and not in conflict.
+fn is_only_staged_as_new(change: &str) -> bool {
+    ["A ", "AM", "AD", " A"].contains(&change.get(..2).unwrap_or_default())
+}
+
+/// An entry of `git status` begins with two letters and a space.
+fn path_of(change: &str) -> &Path {
+    Path::new(change.get(3..).unwrap_or_default())
+}
+
 /// A `change` that deletes the file counts as readable. Git takes a file that it cannot read for a
 /// changed one.
 pub(super) fn can_be_read(worktree: &Path, change: &str) -> bool {
-    let path = worktree.join(change.get(3..).unwrap_or_default());
+    let path = worktree.join(path_of(change));
     match fs::symlink_metadata(&path) {
         Ok(found) => !found.is_file() || read_if_exists(&path).is_ok(),
         Err(error) => matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),

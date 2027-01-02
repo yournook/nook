@@ -16,6 +16,7 @@ use crate::records::task::{Task, TaskState};
 use crate::repository::prepared::{file_hash, unchanged};
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::fixture::Fixture;
+use crate::repository::task_git::ignored::Ignored;
 use crate::system::files::canonical;
 
 #[test]
@@ -37,7 +38,7 @@ fn a_copy_in_an_empty_submodule_needs_a_person_only_if_it_was_edited() {
         let git = fixture.git();
         git.read("HEAD").unwrap();
         let same = unchanged(&placed, fixture.repo.path());
-        check_no_changes(&git, &same)
+        check_no_changes(&git, &same, &Ignored::default())
     };
     assert_eq!(look().unwrap(), [PathBuf::from("sub/local")]);
 
@@ -57,7 +58,7 @@ fn a_change_that_nook_can_commit_is_not_for_a_person() {
     let fixture = Fixture::new();
     fs::write(fixture.repo.path().join("new"), "x\n").unwrap();
 
-    let error = check_no_changes(&fixture.git(), &HashSet::new()).unwrap_err();
+    let error = check_no_changes(&fixture.git(), &HashSet::new(), &Ignored::default()).unwrap_err();
 
     assert!(error.to_string().contains("?? new"), "{error}");
     assert!(!matches!(error, Error::Refused { .. }), "{error:?}");
@@ -109,7 +110,8 @@ fn a_prepared_file_in_a_read_only_directory_goes_with_the_worktree_but_not_with_
     fs::set_permissions(&mods, fs::Permissions::from_mode(0o500)).unwrap();
     let git = TaskGit::open(&worktree, home.path().join("index")).unwrap();
     let prepared = [PathBuf::from("mods/file")];
-    let remove = || remove_worktree(repo.path(), &worktree, Some(&git), &prepared, &[], None);
+    let ours = (&prepared[..], &Ignored::default());
+    let remove = || remove_worktree(repo.path(), &worktree, Some(&git), ours, &[], None);
 
     fs::write(worktree.join("code"), "changed").unwrap();
     let error = remove().unwrap_err().to_string();

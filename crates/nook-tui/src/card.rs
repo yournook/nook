@@ -185,7 +185,7 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
             ),
         },
         // Known now, while the reason is from when it was queued.
-        TaskState::Queued => same_files(overview)
+        TaskState::Queued => own_hold(overview)
             .or_else(|| Some(of_daemon(&overview.no_room.as_ref()?.reason)))
             .unwrap_or_else(|| of_daemon(&hold::without_lack(&overview.reason))),
         TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => of_daemon(&overview.reason),
@@ -251,8 +251,8 @@ fn first_and_others(overview: &Task) -> (String, String) {
     (text, others.unwrap_or_default())
 }
 
-fn same_files(overview: &Task) -> Option<String> {
-    let hold = overview.turn.as_deref().and_then(Turn::same_files_hold);
+fn own_hold(overview: &Task) -> Option<String> {
+    let hold = overview.turn.as_deref().and_then(Turn::own_hold);
     hold.map(|hold| hold.to_string())
 }
 

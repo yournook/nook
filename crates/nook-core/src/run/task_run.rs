@@ -247,8 +247,8 @@ impl TaskRun<'_> {
         let task = run.task;
         let talks = host.is_some() && history.talks();
         // The preparation may just have recorded it.
-        let placed = store.history(task.id)?.placed;
-        let left_out = LeftOut::new(&loaded.config.worktree, placed.as_ref());
+        let recorded = store.history(task.id)?;
+        let left_out = recorded.left_out(task, &loaded.config.worktree)?;
         // If such an agent fails, only that nothing changed says that it did not begin.
         let hook = run.agent.kind.and_then(|kind| kind.hook());
         let is_silent = hook.is_some_and(|hook| hook.is_often_silent);
@@ -497,7 +497,7 @@ impl TaskRun<'_> {
         let before = self.look_before(task).await?;
         if let Some(update) = history.update.clone() {
             let config = &loaded.config.worktree;
-            let left_out = LeftOut::new(config, history.placed.as_ref());
+            let left_out = history.left_out(task, config)?;
             let update = (&update, &left_out);
             if self.bring_in(store, task, &before.git, update).await? {
                 let start = history.base_commit.as_deref().unwrap_or_default();
@@ -920,7 +920,6 @@ impl TaskRun<'_> {
             project: self.project,
             place: Some(self.place()),
             config: checked.loaded,
-            prepared: history.placed.as_ref(),
             commit: checked.commit,
             git: &before.git,
             settings: before.refs.settings(),

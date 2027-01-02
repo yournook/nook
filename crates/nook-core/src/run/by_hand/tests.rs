@@ -89,6 +89,7 @@ impl Branch {
             boot_id: "boot".to_owned(),
             leader_started: None,
             mark: None,
+            step: None,
         };
         self.events.push(Event::ProcessGroupStarted(started));
     }

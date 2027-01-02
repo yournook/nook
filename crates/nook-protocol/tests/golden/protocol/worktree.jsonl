@@ -92,7 +92,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -277,7 +278,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -462,7 +464,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -653,7 +656,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -840,7 +844,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1025,7 +1030,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1214,7 +1220,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1320,7 +1327,13 @@
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "cancelled",
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted",
+  "kept": [
+    {
+      "commit": "0123456789abcdef",
+      "reference": "refs/nook/kept/7/0123456789ab"
+    }
+  ]
 }
 {
   "type": "task_dropped",
@@ -1400,7 +1413,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1510,7 +1524,13 @@
     }
   },
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted",
+  "kept": [
+    {
+      "commit": "0123456789abcdef",
+      "reference": "refs/nook/kept/7/0123456789ab"
+    }
+  ]
 }
 {
   "type": "task_dropped",
@@ -1590,7 +1610,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1700,7 +1721,13 @@
     }
   },
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted",
+  "kept": [
+    {
+      "commit": "0123456789abcdef",
+      "reference": "refs/nook/kept/7/0123456789ab"
+    }
+  ]
 }
 {
   "type": "task_dropped",
@@ -1780,7 +1807,8 @@
       },
       "same_files": [
         3
-      ]
+      ],
+      "teardown_group": 4242
     },
     "activity": null,
     "auto_retries": {
@@ -1886,7 +1914,13 @@
   "worktree": "/n/worktrees/app/nook-7",
   "outcome": "no_worktree",
   "teardown_failure": "the teardown exited with code 1, see its log",
-  "left": "nook could not delete /w/file: Operation not permitted"
+  "left": "nook could not delete /w/file: Operation not permitted",
+  "kept": [
+    {
+      "commit": "0123456789abcdef",
+      "reference": "refs/nook/kept/7/0123456789ab"
+    }
+  ]
 }
 {
   "type": "event",
@@ -1901,5 +1935,16 @@
       6
     ],
     "from_github": "ba5e2"
+  }
+}
+{
+  "type": "event",
+  "seq": 77,
+  "task": 7,
+  "recorded_at_ms": 1700000000077,
+  "kind": "changes_kept",
+  "data": {
+    "commit": "0123456789abcdef",
+    "reference": "refs/nook/kept/7/0123456789ab"
   }
 }

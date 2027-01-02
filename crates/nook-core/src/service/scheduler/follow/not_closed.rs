@@ -3,6 +3,9 @@
 //! This is only in memory, so a daemon that starts tries at once. A try can take long and mostly
 //! fails like the one before, so the times between two tries get longer as long as the error stays
 //! the same.
+//!
+//! What the teardown of the project has done to a worktree does not pass by itself, and each try can
+//! run it again. So nook [gives up](GIVES_UP_AFTER) then, until a person cleans or drops the task.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -20,6 +23,9 @@ use crate::system::error::describe;
 
 const LONGEST_WAIT: Duration = Duration::from_hours(1);
 
+/// So many tries in a row that failed alike, in a worktree in which a teardown has run.
+const GIVES_UP_AFTER: u32 = 3;
+
 #[derive(Debug, Default)]
 pub(crate) struct Unclosed(HashMap<(ProjectName, TaskId), Tries>);
 
@@ -34,12 +40,20 @@ struct Tries {
     why: NotClosed,
     /// How many tries in a row found just that.
     alike: u32,
-    next: Instant,
+    /// `None` once nook has given up.
+    next: Option<Instant>,
 }
 
 impl Tries {
     /// `None` if a person is told no more than that the task is merged and open.
     fn told(&self) -> Option<NotClosed> {
+        if let (NotClosed::Fails(why), None) = (&self.why, self.next) {
+            return Some(NotClosed::Fails(format!(
+                "{why}; nook tried it {} times in a row and does not try again by itself, until \
+                 you clean or drop the task",
+                self.alike
+            )));
+        }
         if self.count > 1 {
             return Some(self.why.clone());
         }
@@ -82,7 +96,7 @@ impl Unclosed {
         project: &ProjectName,
         task: &Task,
         since_merge: bool,
-        why: NotClosed,
+        (why, has_torn_down): (NotClosed, bool),
         now: Instant,
     ) -> bool {
         let known = self.0.remove(&(project.clone(), task.id));
@@ -91,16 +105,26 @@ impl Unclosed {
         let alike = known.as_ref().filter(|_| is_alike);
         let alike = alike.map_or(1, |tries| tries.alike.saturating_add(1));
         let wait = INTERVAL.saturating_mul(2_u32.saturating_pow(alike - 1));
+        let gives_up =
+            has_torn_down && alike >= GIVES_UP_AFTER * 1000 && matches!(why, NotClosed::Fails(_));
         let tries = Tries {
             state_event: task.state_event,
             since_merge: { known.as_ref() }.map_or(since_merge, |tries| tries.since_merge),
             count: known.map_or(1, |tries| tries.count.saturating_add(1)),
             why,
             alike,
-            next: now + wait.min(LONGEST_WAIT),
+            next: (!gives_up).then(|| now + wait.min(LONGEST_WAIT)),
         };
         self.0.insert((project.clone(), task.id), tries);
         !is_alike
+    }
+
+    #[cfg(test)]
+    fn pass_time(&mut self, project: &ProjectName, id: TaskId) {
+        let tries = self.0.get_mut(&(project.clone(), id));
+        if let Some(next) = tries.and_then(|tries| tries.next.as_mut()) {
+            *next = Instant::now();
+        }
     }
 
     /// Nobody could try to close `task`, because a person does something with it. That is no try,
@@ -116,7 +140,7 @@ impl Unclosed {
             count: 0,
             why: NotClosed::MayPass,
             alike: 0,
-            next: now,
+            next: Some(now),
         };
         self.0.insert((project.clone(), task.id), tries);
     }
@@ -134,7 +158,9 @@ impl Unclosed {
 
     fn is_due(&self, project: &ProjectName, task: &Task, now: Instant) -> bool {
         let tries = self.0.get(&(project.clone(), task.id));
-        tries.is_none_or(|tries| tries.state_event != task.state_event || tries.next <= now)
+        tries.is_none_or(|tries| {
+            tries.state_event != task.state_event || tries.next.is_some_and(|next| next <= now)
+        })
     }
 }
 
@@ -162,16 +188,18 @@ impl Scheduler {
         { self.0.unclosed.borrow() }.is_due(project, task, Instant::now())
     }
 
-    /// `since_merge` is whether Nook heard of the merge just now.
+    /// `since_merge` is whether Nook heard of the merge just now, and `has_torn_down` whether a
+    /// teardown has run in the worktree.
     pub(super) fn note_not_closed(
         &self,
         project: &ProjectName,
         task: &Task,
         since_merge: bool,
-        why: &Error,
+        (why, has_torn_down): (&Error, bool),
     ) {
         let is_new = self.change_unclosed(project, |unclosed| {
-            unclosed.note(project, task, since_merge, why.into(), Instant::now())
+            let why = (why.into(), has_torn_down);
+            unclosed.note(project, task, since_merge, why, Instant::now())
         });
         if is_new {
             let error = describe(why);
@@ -193,11 +221,22 @@ impl Scheduler {
         self.change_unclosed(project, |unclosed| unclosed.forget(project, ids));
     }
 
-    /// A person may have removed what is in the way, so the next try begins at once.
+    /// As after the wait until the next try, if there is one.
+    #[cfg(test)]
+    pub(super) fn pass_time(&self, project: &ProjectName, id: TaskId) {
+        self.change_unclosed(project, |unclosed| unclosed.pass_time(project, id));
+    }
+
+    /// A person may have removed what is in the way, so the next try begins at once, and nook has
+    /// not given up anymore.
     pub(in crate::service::scheduler) fn close_soon(&self, project: &ProjectName, id: TaskId) {
         let is_known = self.change_unclosed(project, |unclosed| {
             let tries = unclosed.0.get_mut(&(project.clone(), id));
-            tries.map(|tries| tries.next = Instant::now()).is_some()
+            let begin_anew = |tries: &mut Tries| {
+                tries.next = Some(Instant::now());
+                tries.alike = 0;
+            };
+            tries.map(begin_anew).is_some()
         });
         if is_known {
             self.0.pushed.notify_one();

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use nook_core::records::config::{self, Config, ConfigFile, Settings};
 use nook_test_support::git;
 
-const ONLY_IN_CI: [&str; 18] = [
+const ONLY_IN_CI: [&str; 19] = [
     // Starts a daemon for each case, too slow for every task.
     "cargo test -p nook-cli --test all --locked e2e_script -- --ignored --nocapture",
     "scripts/changed-parts.sh \"$BASE\" >> \"$GITHUB_OUTPUT\"",
@@ -31,6 +31,8 @@ const ONLY_IN_CI: [&str; 18] = [
     WITH_THE_OLDEST_GIT,
     // Needs Lean, which nobody has to install to work on Nook.
     "bash formal/ci.sh \"$BASE\"",
+    // Needs Java, and takes minutes.
+    "bash formal/tla/ci.sh \"$BASE\"",
 ];
 
 /// Runs with the oldest Git that Nook supports.

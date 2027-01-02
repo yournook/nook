@@ -262,8 +262,8 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
         },
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => {
-            let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
-            { same_files.map(|hold| hold.to_string()) }
+            let own = task.turn.as_deref().and_then(Turn::own_hold);
+            { own.map(|hold| hold.to_string()) }
                 .or_else(|| Some(of_daemon(&task.no_room.as_ref()?.reason)))
                 .unwrap_or_else(|| of_daemon(&without_lack(&task.reason)))
         }

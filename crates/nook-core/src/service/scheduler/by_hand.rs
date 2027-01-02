@@ -22,7 +22,6 @@ use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
 use crate::repository::bases::has_more_of;
 use crate::repository::git::git;
-use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand::event::is_known;
@@ -446,7 +445,8 @@ impl Scheduler {
         let index = index.with_file_name(format!("look-{id}"));
         let git = TaskGit::reopen_as_it_is(id, &registered.git_dir, &task.worktree, index)?;
         let left_out = history.worktree();
-        let left_out = left_out.map(|config| LeftOut::new(config, history.placed.as_ref()));
+        let left_out = left_out.map(|config| history.left_out(&task, config));
+        let left_out = left_out.transpose()?;
         by_hand::worktree_now(&git, &task.branch, &left_out.unwrap_or_default())
     }
 }

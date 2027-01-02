@@ -234,7 +234,7 @@ impl Hooks {
         }
         let can_be_told = message.can_be_told && answer == Answer::Allow;
         let ending = { run.ending.as_mut() }.filter(|_| can_be_told);
-        let news = ending.and_then(|ending| ending.to_tell(Instant::now()));
+        let news = ending.and_then(|ending| ending.tell(Instant::now()));
         if news.is_some() {
             tracing::info!(%task, "told the agent that its time is nearly over");
         }

@@ -3,11 +3,11 @@
 
 use std::time::{Duration, Instant};
 
-const MINUTE: Duration = Duration::from_secs(60);
+const MINUTE: Duration = Duration::from_mins(1);
 
 /// A longer limit leaves no more time than this, because what an agent has to do at its end does
 /// not grow with what it did before.
-const LONGEST: Duration = Duration::from_secs(15 * 60);
+const LONGEST: Duration = Duration::from_mins(15);
 
 #[derive(Debug)]
 pub(super) struct Ending {
@@ -19,16 +19,15 @@ pub(super) struct Ending {
 
 impl Ending {
     pub(super) fn new(now: Instant, limit: Duration) -> Self {
-        let at = now + limit;
         Self {
-            at,
-            tell_from: at - before_the_end(limit),
+            at: now + limit,
+            tell_from: now + limit.saturating_sub(before_the_end(limit)),
             is_told: false,
         }
     }
 
     /// What to tell the agent now, if so. Whoever gets it has to tell it: this returns it once.
-    pub(super) fn to_tell(&mut self, now: Instant) -> Option<String> {
+    pub(super) fn tell(&mut self, now: Instant) -> Option<String> {
         if self.is_told || now < self.tell_from {
             return None;
         }

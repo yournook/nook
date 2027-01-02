@@ -52,7 +52,7 @@ If you leave out `wait` or `on`, they have these values. The section can be in t
 | --- | --- | --- |
 | A gate failed or timed out | `check` | The name of each such gate and the end of its output |
 | The agent failed, or the daemon [stopped unexpectedly](#after-the-daemon-stopped-unexpectedly) while it ran | `agent` | That the last run failed |
-| The agent ran out of time | `timeout` | That it ran out of time |
+| The agent ran out of time | `timeout` | That it ran out of time, and [what the last one did at the end](terminal-ui/agents.md#the-time-limit) |
 
 nook retries nothing else. There is no automatic retry in these cases:
 

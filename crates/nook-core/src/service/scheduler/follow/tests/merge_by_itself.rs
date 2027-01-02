@@ -706,7 +706,8 @@ async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only
         ));
         fixture.round().await;
         let fetches = fs::read_to_string(&asked).unwrap();
-        assert_eq!(fetches.lines().count(), expected, "{said}");
+        // The first one is for the tasks that start next, and for none of these.
+        assert_eq!(fetches.lines().count(), 1 + expected, "{said}");
         fixture.assert_not_merged(said);
     }
 }

@@ -145,6 +145,12 @@ fn one_stranger_cannot_take_every_place() {
     let fake = Fake::new();
     let host = fake.host();
     let computer = remote(&host);
+    // The connection of the pairing has a place until it is closed.
+    let deadline = soon();
+    while count(&host) > 0 {
+        assert!(Instant::now() < deadline);
+        thread::yield_now();
+    }
     // They are accepted in their order.
     let strangers: Vec<_> = (0..MOST_UNKNOWN_OF_ONE).map(|_| tcp(&host)).collect();
     assert_eq!(tcp(&host).read(&mut [0]).unwrap(), 0);

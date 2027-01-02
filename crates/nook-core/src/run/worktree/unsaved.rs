@@ -23,7 +23,7 @@ pub(super) fn check_nothing_only_staged(
     // A staged deletion holds nothing.
     let staged = |filter| changed(git.git_with_its_index(&["diff-index", "--cached", filter]));
     let mut added = staged("--diff-filter=A")?;
-    added.retain(|path| !is_left_out(ours, Path::new(path)));
+    added.retain(|path| !is_left_out(git.worktree(), ours, Path::new(path)));
     let mut staged = staged("--diff-filter=MT")?;
     staged.retain(|path| !is_below(ours, Path::new(path)));
     staged.extend(added);

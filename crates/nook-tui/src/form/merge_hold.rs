@@ -27,14 +27,14 @@ fn change_of(action: Action) -> HoldChange {
 pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Request {
     let run = form.run;
     if form.purpose == Purpose::Act(Action::LetNookMerge, task) {
-        return form.releases.release(project, Seen { task, run });
+        return Request::release_merge(project, Seen { task, run }, &form.releases);
     }
     Request::HoldMerge {
         project,
         task,
         run,
         held: true,
-        shown: None,
+        shown: Vec::new(),
     }
 }
 
@@ -53,7 +53,7 @@ pub(crate) fn title(action: Action, task: TaskId) -> String {
 /// Opened for one of the two, and a task that the daemon has changed meanwhile is that one still.
 pub(crate) fn says(form: &Form, overview: &Task, keys: &Keys) -> Vec<String> {
     if form.purpose == Purpose::Act(Action::LetNookMerge, overview.id) {
-        says_of_release(&form.releases.holds)
+        says_of_release(&form.releases)
     } else {
         says_of_hold(overview, keys)
     }

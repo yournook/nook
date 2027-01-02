@@ -2,7 +2,7 @@
 //! or lets it go on.
 
 use nook_client::merge_hold;
-use nook_protocol::pull_request::{HoldChange, MergeReport};
+use nook_protocol::pull_request::HoldChange;
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::Task;
 use nook_words::say;
@@ -25,10 +25,10 @@ pub(super) fn hold(task: &Task) -> Question {
 }
 
 pub(super) fn release(task: &Task) -> Question {
-    let shown = MergeReport::of(task);
+    let shown = task.merge_holds();
     let title = merge_hold::title(HoldChange::Release, task.id);
     let mut question = Question::new(task, Do::LetNookMerge, title, say!("Let nook merge it"));
-    let why = merge_hold::says_of_release(&shown.holds);
+    let why = merge_hold::says_of_release(&shown);
     question.says.extend(why.iter().map(|line| one_line(line)));
     question.says.push(merge_hold::after_release().to_owned());
     question.plan = Plan::Release(shown);

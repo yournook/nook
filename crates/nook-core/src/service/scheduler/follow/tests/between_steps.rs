@@ -6,14 +6,11 @@ use std::slice;
 
 use nook_protocol::by_hand::CommitBy;
 use nook_protocol::event::Origin;
-use nook_test_support::wait_until_exists;
+use nook_test_support::{APPLE_DOUBLE, DS_STORE, wait_until_exists};
 
 use super::by_nook::{FAILS, MINE};
 use super::no_answer::until;
 use super::*;
-use crate::service::engine::Engine;
-use crate::service::peer::Peer;
-use crate::service::protocol::Request;
 use crate::system::lock::ProjectLock;
 
 /// The gate "test" passes once the home has this file.
@@ -24,6 +21,11 @@ fn files(names: &[&str]) -> Origin {
         names: names.iter().map(ToString::to_string).collect(),
         more: 0,
     }
+}
+
+fn origins(task: &Task) -> Vec<Origin> {
+    let others = task.others_in_it().iter();
+    others.map(|it| it.origin.clone()).collect()
 }
 
 fn waits_for_its_turn(event: &Event) -> bool {
@@ -82,22 +84,28 @@ impl Fixture {
         assert_eq!(task.state, state, "{}", task.reason);
     }
 
-    async fn release(&self, shown: Option<Vec<Origin>>) {
-        let request = Request::HoldMerge {
-            project: project(),
-            task: id(1),
-            run: None,
-            held: false,
-            shown,
-        };
-        let engine = Engine::new(self.scheduler.clone());
-        engine.handle(request, Peer::own()).await;
+    async fn release_only(&self, shown: u64) {
+        let shown = vec![shown];
+        let released = self.scheduler.hold_merge(project(), id(1), false, shown);
+        released.await.unwrap();
+    }
+
+    /// The number of the reason that came last.
+    fn last_number(&self) -> u64 {
+        self.task().others_in_it().last().unwrap().number
+    }
+
+    async fn fails_again(&self) {
+        let text = Some(FAILS.to_owned());
+        let retried = self.scheduler.retry(project(), id(1), text, None);
+        retried.await.unwrap();
+        self.ends(TaskState::Error).await;
     }
 
     #[track_caller]
     fn assert_from_others(&self, others: &[Origin], what: &str) {
         let task = self.task();
-        assert_eq!(task.others_in_it(), others, "{what}: {}", task.reason);
+        assert_eq!(origins(&task), others, "{what}: {}", task.reason);
     }
 }
 
@@ -185,10 +193,17 @@ async fn an_edit_while_a_gate_waits_is_noticed_before_the_gate_starts_or_at_the_
     }
 }
 
-/// Nobody can tell it from what the gate writes, but it is known once it gets into a commit.
+/// Nobody can tell it from what the gate writes, but it is known once another agent would get it,
+/// whatever that does with it.
 #[tokio::test]
-async fn what_changes_while_a_gate_runs_is_noticed_once_nook_commits_it() {
-    for (by_gate, is_stopped) in [(true, false), (false, false), (false, true)] {
+async fn what_changes_while_a_gate_runs_is_noticed_before_the_next_agent_starts() {
+    for (by_gate, is_stopped, next) in [
+        (true, false, None),
+        (false, false, None),
+        (false, true, None),
+        (false, false, Some("echo more >> new")),
+        (false, false, Some("rm new; echo again > code")),
+    ] {
         let then = if by_gate { "echo x > new" } else { "true" };
         let fixture = Fixture::with_two_gates(then);
         fixture.request(MINE).await;
@@ -206,10 +221,20 @@ async fn what_changes_while_a_gate_runs_is_noticed_once_nook_commits_it() {
         fixture.assert_from_others(&[], "a gate ran");
 
         fixture.make("go");
-        let retried = fixture.scheduler.retry(project(), id(1), None, None);
+        let next = next.map(str::to_owned);
+        let retried = fixture.scheduler.retry(project(), id(1), next, None);
         retried.await.unwrap();
         fixture.ends(TaskState::Passed).await;
-        fixture.assert_from_others(&[files(&["new"])], "the next commit has it");
+        let origin = if is_stopped {
+            Origin::InGates {
+                names: vec!["new".to_owned()],
+                more: 0,
+                is_interrupted: true,
+            }
+        } else {
+            files(&["new"])
+        };
+        fixture.assert_from_others(&[origin], "the next agent got it");
     }
 }
 
@@ -220,7 +245,11 @@ async fn a_change_before_the_setup_of_a_recheck_or_before_an_update_is_noticed()
     const LEAVES: &str =
         "&& { [ ! -e \"$HOME/leaves\" ] || echo x > new; } && [ -e \"$HOME/good\" ]";
     for (is_update, is_changed) in [(false, false), (false, true), (true, false), (true, true)] {
-        let fixture = Fixture::merging_with(|it| it.replace("&& true", LEAVES));
+        let fixture = Fixture::merging_with(|it| {
+            let gate = it.replace("&& true", LEAVES);
+            // Without it, the comparison before the gate would find the same.
+            format!("{gate}[worktree]\nsetup = \"true\"\n")
+        });
         fixture.make(GOOD);
         fixture.request("echo first > code").await;
         fixture.ends(TaskState::Passed).await;
@@ -256,7 +285,7 @@ async fn a_change_before_the_setup_of_a_recheck_or_before_an_update_is_noticed()
         assert_eq!(code == "better\n", is_update);
         let new = [files(&["new"])];
         let others = if is_changed { &new[..] } else { &[] };
-        assert_eq!(task.others_in_it(), others, "{is_update}");
+        assert_eq!(origins(&task), others, "{is_update}");
     }
 }
 
@@ -299,45 +328,69 @@ async fn a_release_is_for_what_the_person_was_shown() {
     let new = files(&["new"]);
     fixture.assert_from_others(&[Origin::Lead, new.clone()], "both");
 
-    fixture.release(Some(vec![Origin::Lead])).await;
+    let by_lead = fixture.task().others_in_it()[0].number;
+    fixture.release_only(by_lead).await;
     fixture.assert_from_others(slice::from_ref(&new), "they did not see the file");
+    let shown = fixture.last_number();
     lead.retry(project(), id(1), text(), None).await.unwrap();
     fixture.ends(TaskState::Error).await;
-    fixture.release(Some(vec![new])).await;
+    fixture.release_only(shown).await;
     fixture.assert_from_others(&[Origin::Lead], "it came later");
-    fixture.release(None).await;
+    fixture.release().await;
     fixture.assert_from_others(&[], "all of them");
+
+    // Another client still shows the first edit, and its person agrees to that.
+    fs::write(fixture.task().worktree.join("new"), "again\n").unwrap();
+    fixture.fails_again().await;
+    fixture.release_only(shown).await;
+    fixture.assert_from_others(&[new], "the same file was changed again");
 }
 
-/// A comparison would say nothing that the person does not have to read already. Their release is
-/// for the files as they are at that moment.
+/// The next agent works with each of them, and a person who releases the task has to hear of it.
 #[tokio::test]
-async fn files_are_compared_only_as_long_as_they_hold_nothing_back() {
+async fn files_are_compared_also_while_others_hold_the_task() {
     let fixture = Fixture::merging_by_itself();
     fixture.request(FAILS).await;
     fixture.ends(TaskState::Error).await;
     fixture.write_by_hand("new");
-    let retry = async || {
-        let text = Some(FAILS.to_owned());
-        let retried = fixture.scheduler.retry(project(), id(1), text, None);
-        retried.await.unwrap();
-        fixture.ends(TaskState::Error).await;
-    };
-    retry().await;
-    let new = [files(&["new"])];
-    fixture.assert_from_others(&new, "an edit");
+    fixture.fails_again().await;
+    fixture.fails_again().await;
+    let [new, newer, code] = ["new", "newer", "code"].map(|name| files(&[name]));
+    fixture.assert_from_others(slice::from_ref(&new), "an edit is named once");
+    let shown = fixture.last_number();
 
-    fs::remove_file(fixture.files_left()).unwrap();
     fixture.write_by_hand("newer");
-    retry().await;
-    fixture.assert_from_others(&new, "nothing was compared");
+    fixture.fails_again().await;
+    fixture.assert_from_others(&[new, newer.clone()], "a second edit");
+    // Nothing has found this one yet.
+    fixture.write_by_hand("code");
+    fixture.release_only(shown).await;
+    fixture.assert_from_others(slice::from_ref(&newer), "they saw the first one");
+    fixture.fails_again().await;
+    fixture.assert_from_others(&[newer, code], "a release accepts only what was shown");
+}
+
+/// Nobody knows then what the files were. Somebody who takes them as they are ends that.
+#[tokio::test]
+async fn after_nook_could_not_look_files_are_compared_only_from_the_release_on() {
+    let fixture = Fixture::merging_by_itself();
+    fixture.request(FAILS).await;
+    fixture.ends(TaskState::Error).await;
+    fs::remove_file(fixture.files_left()).unwrap();
+    fixture.fails_again().await;
+    let why = "nothing says how the last step left them".to_owned();
+    let unseen = [Origin::Unseen { why }];
+    fixture.assert_from_others(&unseen, "nobody knows");
+    fixture.write_by_hand("new");
+    fixture.fails_again().await;
+    fixture.assert_from_others(&unseen, "nothing was compared");
     assert!(!fixture.files_left().exists());
 
-    fixture.release(None).await;
-    retry().await;
+    fixture.release().await;
+    fixture.fails_again().await;
     fixture.assert_from_others(&[], "the person took all of it");
     fixture.write_by_hand("code");
-    retry().await;
+    fixture.fails_again().await;
     fixture.assert_from_others(&[files(&["code"])], "after the release");
 }
 
@@ -347,10 +400,10 @@ async fn the_end_of_a_hold_by_a_person_accepts_no_edit() {
     let fixture = Fixture::merging_by_itself();
     fixture.request(FAILS).await;
     fixture.ends(TaskState::Error).await;
-    let held = fixture.scheduler.hold_merge(project(), id(1), true, None);
+    let held = { &fixture.scheduler }.hold_merge(project(), id(1), true, Vec::new());
     held.await.unwrap();
     fixture.write_by_hand("new");
-    fixture.release(None).await;
+    fixture.release().await;
     fixture.assert_from_others(&[], "nothing was compared");
 
     let retried = fixture.scheduler.retry(project(), id(1), None, None);
@@ -365,8 +418,9 @@ async fn a_file_that_macos_writes_by_itself_changes_nothing() {
     let fixture = Fixture::with_two_gates("true");
     fixture.request(MINE).await;
     fixture.until_event(has_begun).await;
-    fixture.write_by_hand(".DS_Store");
-    fixture.write_by_hand("._code");
+    for (name, text) in [(".DS_Store", DS_STORE), ("._code", APPLE_DOUBLE)] {
+        fs::write(fixture.task().worktree.join(name), text).unwrap();
+    }
     fixture.make("go");
     fixture.ends(TaskState::Passed).await;
     let shown = fixture.details().await;

@@ -138,7 +138,7 @@ async fn only_a_hold_is_about_every_run() {
             task: id,
             run: Some(7),
             held,
-            shown: None,
+            shown: Vec::new(),
         };
         let code = refusal(&app, request).await.map(|(code, _)| code);
         assert_eq!(code, expected, "{held}");

@@ -28,7 +28,9 @@ use crate::Error;
 use crate::repository::git::{
     Git, Hooks, PATCH_OPTIONS, PATCH_SETTINGS, PROTOCOLS, git, listed, untracked_path,
 };
-use crate::repository::prepared::made::{FROM_SYSTEM, LeftOut, is_left_out};
+use crate::repository::prepared::made::{
+    LeftOut, NAMES_OF_SYSTEM, has_only_name_of_system, is_left_out,
+};
 pub(crate) use crate::repository::task_git::blobs::Blobs;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::system::error::describe;
@@ -313,14 +315,16 @@ impl TaskGit {
     /// The index has to hold `HEAD`. What is `left_out` and not in `HEAD` is not added.
     pub(crate) fn add_changes(&self, left_out: &LeftOut) -> Result<(), Error> {
         let made = left_out.made_in(&self.worktree);
-        let mut excluded = BTreeSet::new();
-        if !made.is_empty() {
-            // Git fails if a pathspec, even an excluding one, names an ignored file, and the agent
-            // may have added one to the `.gitignore`.
-            let others = ["ls-files", "--others", "--exclude-standard", "-z"];
-            for file in self.git(others).entries()? {
-                let mut dirs = Path::new(&file).ancestors();
-                excluded.extend(dirs.find_map(|dir| made.get(dir)));
+        let (mut excluded, mut only_named) = (BTreeSet::new(), Vec::new());
+        // Git fails if a pathspec, even an excluding one, names an ignored file, and the agent may
+        // have added one to the `.gitignore`.
+        let others = ["ls-files", "--others", "--exclude-standard", "-z"];
+        for file in self.git(others).entries()? {
+            let path = Path::new(&file);
+            if let Some(made) = path.ancestors().find_map(|dir| made.get(dir)) {
+                excluded.insert(made);
+            } else if has_only_name_of_system(&self.worktree.join(path)) {
+                only_named.push(pathspec("literal", path));
             }
         }
         let submodules = self.hide_submodules()?;
@@ -329,12 +333,18 @@ impl TaskGit {
         self.show_submodules(&submodules)?;
         // Git does not read what is excluded, which can be a lot. The submodules are staged
         // already.
-        let excluded = excluded.into_iter().map(|path| excluding(path));
-        let from_system = FROM_SYSTEM.map(|pattern| format!(":(exclude,top,glob){pattern}"));
+        let excluded = excluded
+            .into_iter()
+            .map(|path| pathspec("exclude,literal", path));
+        // There can be one of these for each file, which is too much to name them.
+        let from_system = NAMES_OF_SYSTEM.map(|name| format!(":(exclude,top,glob){name}"));
         let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
         let all = self.git(["add", "--all", "--", ":/"]);
         let all = all.args(excluded).args(submodules).args(from_system);
         all.run()?;
+        if !only_named.is_empty() {
+            self.git(["add", "--"]).args(only_named).run()?;
+        }
         self.leave_out(left_out.placed())
     }
 
@@ -385,8 +395,7 @@ impl TaskGit {
                 None => self.read("HEAD")?,
             }
             self.add_changes(left_out)?;
-            let tree = self.git(["write-tree"]).text()?;
-            Ok(tree.trim().to_owned())
+            self.write_tree()
         })();
         if kept.is_err()
             && let Some(objects) = self.objects.take()
@@ -394,6 +403,12 @@ impl TaskGit {
             remove_dir(&objects)?;
         }
         kept
+    }
+
+    /// What a commit of the index would have.
+    pub(crate) fn write_tree(&self) -> Result<String, Error> {
+        let tree = self.git(["write-tree"]).text()?;
+        Ok(tree.trim().to_owned())
     }
 
     /// The index has to hold `start`, from which the attributes come. The patch has at most `limit`
@@ -505,7 +520,8 @@ impl TaskGit {
                 self.compare_submodule(path, commit, Compared::Files, &mut changes)?;
             }
             changes.retain(|change| {
-                !untracked_path(change).is_some_and(|path| is_left_out(&left_out, path))
+                !untracked_path(change)
+                    .is_some_and(|path| is_left_out(&self.worktree, &left_out, path))
             });
         } else {
             changes.push(format!("HEAD is {head}"));
@@ -754,8 +770,8 @@ fn known_path(path: &str) -> Result<&Path, Error> {
     Ok(Path::new(path))
 }
 
-fn excluding(path: &Path) -> OsString {
-    let mut pathspec = OsString::from(":(exclude,top,literal)");
+fn pathspec(magic: &str, path: &Path) -> OsString {
+    let mut pathspec = OsString::from(format!(":(top,{magic})"));
     pathspec.push(path);
     pathspec
 }

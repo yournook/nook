@@ -71,7 +71,7 @@ use serde::{Deserialize, Serialize};
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
-use crate::event::{IssueOpened, Origin, PullRequest, RecordedEvent, Verdict};
+use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
 use crate::fix::{Fault, FixPlan};
 use crate::init::Draft;
 use crate::issue::agreement::AgreementPlan;
@@ -84,14 +84,14 @@ use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
-use crate::pull_request::{MergeMethod, MergePlan, MergeTarget, Plan, Target};
+use crate::pull_request::{MergeHold, MergeMethod, MergePlan, MergeTarget, Plan, Target};
 use crate::queue::{Next, Reschedule};
 use crate::scheduler::NewTask;
 use crate::status::{TaskDetails, TaskReport};
 use crate::stop::Stop;
 use crate::subscription::Slots;
 pub use crate::subscription::protocol::*;
-use crate::task::{Task, TaskId};
+use crate::task::{Seen, Task, TaskId};
 use crate::task_text::{TaskText, TextPiece};
 use crate::terminal::TerminalSize;
 pub use crate::terminal::protocol::*;
@@ -443,10 +443,10 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
         held: bool,
-        /// For the end of a hold: the [reasons](crate::task::Task::others_in_it) that the person was
-        /// shown. One that came after that holds the task again. `None` ends all of them.
-        #[serde(default)]
-        shown: Option<Vec<Origin>>,
+        /// For the end of a hold: the [numbers](crate::pull_request::FromOthers::number) of the
+        /// reasons that the person was shown. Every other one stays. See
+        /// [`release_merge`](Self::release_merge).
+        shown: Vec<u64>,
     },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
@@ -659,6 +659,24 @@ impl Request {
     #[must_use]
     pub fn types() -> &'static [&'static str] {
         names_of_variants::<Self>("type")
+    }
+
+    /// Lets Nook merge the task that the person has `seen`. Only the [holds](Task::merge_holds)
+    /// that they were `shown` end, and one that came after that stays.
+    #[must_use]
+    pub fn release_merge(project: ProjectName, seen: Seen, shown: &[MergeHold]) -> Self {
+        let shown = shown.iter().filter_map(|hold| match hold {
+            MergeHold::By(from) => Some(from.number),
+            // Each is there once at most, and ends with any release.
+            MergeHold::ByPerson | MergeHold::Refused(_) => None,
+        });
+        Self::HoldMerge {
+            project,
+            task: seen.task,
+            run: seen.run,
+            held: false,
+            shown: shown.collect(),
+        }
     }
 
     /// Which processes of agents may send this. A person may send everything.

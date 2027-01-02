@@ -62,7 +62,7 @@ pub fn all() -> Samples {
         seen!(StartConversation {}),
         seen!(HoldMerge {
             held: false,
-            shown: None
+            shown: Vec::new(),
         }),
         seen!(ClosePullRequest {
             number: 41,

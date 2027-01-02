@@ -152,12 +152,21 @@ pub struct Merging {
 /// What in the task is not known to be from the person who started it or from its agent, in the order
 /// in which it came. Each of them stays until a person allows the merge.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct Others(Vec<Origin>);
+struct Others(Vec<FromOthers>);
 
 impl Default for Others {
     fn default() -> Self {
-        Self(vec![Origin::default()])
+        Self(vec![FromOthers::default()])
     }
+}
+
+/// One reason for which a person has to read the task before it is merged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FromOthers {
+    /// That of the event that said it last. So a release names what a person has read, and an equal
+    /// reason that came later has another number.
+    pub number: u64,
+    pub origin: Origin,
 }
 
 /// What counts here of the last [`DiffSummary`].
@@ -169,7 +178,8 @@ struct Compared {
 }
 
 impl Merging {
-    pub(crate) fn new(started_by: Option<StartedBy>, by_label: bool) -> Self {
+    /// `number` is that of the event, here and below.
+    pub(crate) fn new(number: u64, started_by: Option<StartedBy>, by_label: bool) -> Self {
         let other = match started_by {
             _ if by_label => Some(Origin::Issue),
             Some(StartedBy::Person) => None,
@@ -177,7 +187,11 @@ impl Merging {
             None => Some(Origin::Unknown),
         };
         Self {
-            others: Others(other.into_iter().collect()),
+            others: Others(
+                { other.into_iter() }
+                    .map(|origin| FromOthers { number, origin })
+                    .collect(),
+            ),
             ..Self::default()
         }
     }
@@ -199,7 +213,7 @@ impl Merging {
         self.is_turned_off = false;
     }
 
-    pub(crate) fn change_hold(&mut self, change: &MergeHeld) {
+    pub(crate) fn change_hold(&mut self, number: u64, change: &MergeHeld) {
         match change.by {
             HoldBy::Settings => {
                 self.is_turned_off = change.held;
@@ -207,10 +221,10 @@ impl Merging {
             }
             HoldBy::Person => self.is_held_by_person = change.held,
             HoldBy::Nobody if change.held => {
-                self.hold_because(change.what.clone().unwrap_or_default());
+                self.hold_because(number, change.what.clone().unwrap_or_default());
             }
-            HoldBy::Nobody => match &change.what {
-                Some(released) => self.others.0.retain(|it| it != released),
+            HoldBy::Nobody => match change.ends {
+                Some(ended) => self.others.0.retain(|it| it.number != ended),
                 None => self.others.0.clear(),
             },
         }
@@ -220,16 +234,16 @@ impl Merging {
     }
 
     /// Without the setting, Nook does not look whether somebody else changed the files before.
-    pub(crate) fn start_agent(&mut self) {
+    pub(crate) fn start_agent(&mut self, number: u64) {
         if !self.is_on {
-            self.hold_because(Origin::Unwatched);
+            self.hold_because(number, Origin::Unwatched);
         }
     }
 
-    pub(crate) fn hold_because(&mut self, origin: Origin) {
-        if !self.others.0.contains(&origin) {
-            self.others.0.push(origin);
-        }
+    /// A reason that comes again is there once, and as new as the last time.
+    pub(crate) fn hold_because(&mut self, number: u64, origin: Origin) {
+        self.others.0.retain(|it| it.origin != origin);
+        self.others.0.push(FromOthers { number, origin });
     }
 
     /// Nothing takes this back, also not a retry, which forgets the decision itself.
@@ -343,60 +357,73 @@ impl Task {
     }
 
     /// What a person has to read before they let Nook merge the task, and then
-    /// [releases](Self::change_merge_holds), in the order in which it came. Empty if all of the task
-    /// is from a person who asked for it and from its agent.
+    /// [release](crate::protocol::Request::release_merge), in the order in which it came. Empty if all of the task is
+    /// from a person who asked for it and from its agent.
     #[must_use]
-    pub fn others_in_it(&self) -> &[Origin] {
+    pub fn others_in_it(&self) -> &[FromOthers] {
         &self.merging.others.0
     }
 
-    /// Whether a person merges the task already because of what was written in it, or because nobody
-    /// looked at that. To compare its files would say nothing new.
+    /// Those of [`others_in_it`](Self::others_in_it) that have one of these numbers.
+    pub fn others_shown(&self, shown: &[u64]) -> impl Iterator<Item = &FromOthers> {
+        { self.others_in_it().iter() }.filter(|it| shown.contains(&it.number))
+    }
+
+    /// Whether nobody knows what the files of the task were after some step of it. So nothing can
+    /// be compared with that until a person takes the files as they are.
     #[must_use]
-    pub fn is_held_for_its_files(&self) -> bool {
-        self.others_in_it().iter().any(|origin| match origin {
+    pub fn has_unseen_files(&self) -> bool {
+        self.unseen().next().is_some()
+    }
+
+    /// Whether a release of what has the numbers `shown` takes the files as they are, because it
+    /// leaves none of the reasons for [`has_unseen_files`](Self::has_unseen_files).
+    #[must_use]
+    pub fn accepts_unseen_files(&self, shown: &[u64]) -> bool {
+        self.has_unseen_files() && self.unseen().all(|it| shown.contains(&it.number))
+    }
+
+    fn unseen(&self) -> impl Iterator<Item = &FromOthers> {
+        self.others_in_it().iter().filter(|it| match it.origin {
             // An older Nook did not note what the files were.
-            Origin::Unknown
+            Origin::Unknown | Origin::Unseen { .. } | Origin::Unwatched => true,
+            Origin::Issue
+            | Origin::Lead
             | Origin::Commit { .. }
             | Origin::Files { .. }
-            | Origin::InGates { .. }
-            | Origin::Unseen { .. }
-            | Origin::Unwatched => true,
-            Origin::Issue | Origin::Lead => false,
+            | Origin::InGates { .. } => false,
         })
     }
 
     /// What is to be recorded if a person holds the merge back, or lets Nook do it from now on. Of
-    /// [what is not from them or the agent](Self::others_in_it), that ends only what they were
-    /// `shown`, or all of it without that. The hold of the settings is theirs alone.
+    /// [what is not from them or the agent](Self::others_in_it), that ends only what has one of the
+    /// numbers that they were `shown`. The hold of the settings is theirs alone.
     #[must_use]
-    pub fn change_merge_holds(&self, held: bool, shown: Option<&[Origin]>) -> Vec<MergeHeld> {
+    pub fn change_merge_holds(&self, held: bool, shown: &[u64]) -> Vec<MergeHeld> {
         let merging = &self.merging;
         let by_person = MergeHeld {
             held,
             by: HoldBy::Person,
             what: None,
+            ends: None,
         };
         if held {
             let is_new = !merging.is_held_by_person;
             return is_new.then_some(by_person).into_iter().collect();
         }
-        let others = self.others_in_it().iter();
-        let read = others.filter(|it| shown.is_none_or(|shown| shown.contains(it)));
-        let mut released: Vec<_> = read.map(|it| because(false, it.clone())).collect();
+        let read = self.others_shown(shown).map(|it| MergeHeld {
+            held: false,
+            by: HoldBy::Nobody,
+            what: Some(it.origin.clone()),
+            ends: Some(it.number),
+        });
+        let mut released: Vec<_> = read.collect();
         // The end of any hold ends a refusal too.
         let is_refused = merging.refused.is_some() && released.is_empty();
         if merging.is_held_by_person || is_refused {
             released.push(by_person);
         }
         released
-    }
-
-    /// What is to be recorded if something in the task is from `origin`, and not from a person who
-    /// asked for it or from its agent.
-    #[must_use]
-    pub fn hold_merge_because(&self, origin: Origin) -> Option<MergeHeld> {
-        (!self.others_in_it().contains(&origin)).then(|| because(true, origin))
     }
 
     /// What GitHub merged is the commit that Nook had begun to merge.
@@ -503,7 +530,7 @@ impl Task {
             (project_is_stopped, Held::ProjectStopped),
         ];
         let holds = holds.into_iter().filter(|(is_so, _)| *is_so);
-        let others = self.others_in_it().iter().map(Held::By);
+        let others = self.others_in_it().iter().map(|it| Held::By(&it.origin));
         others.chain(holds.map(|(_, hold)| hold)).collect()
     }
 
@@ -554,14 +581,6 @@ impl Task {
         let compared = self.merging.compared.as_ref().map(|it| &it.with);
         let is_same = compared.is_some() && compared == base.merge_base.as_ref();
         (!is_same).then_some(Wait::OtherChanges)
-    }
-}
-
-fn because(held: bool, origin: Origin) -> MergeHeld {
-    MergeHeld {
-        held,
-        by: HoldBy::Nobody,
-        what: Some(origin),
     }
 }
 
@@ -681,14 +700,23 @@ pub fn skips_ci(message: &str) -> bool {
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{Compared, Merging, Others};
+    use super::{Compared, FromOthers, Merging, Others};
     use crate::event::Origin;
     use crate::pull_request::event::samples::{sample_merge_failed, sample_merge_started};
 
     #[must_use]
     pub fn sample_merging() -> Merging {
         Merging {
-            others: Others(vec![Origin::Lead, Origin::Unwatched]),
+            others: Others(vec![
+                FromOthers {
+                    number: 3,
+                    origin: Origin::Lead,
+                },
+                FromOthers {
+                    number: 5,
+                    origin: Origin::Unwatched,
+                },
+            ]),
             is_held_by_person: true,
             is_on: true,
             base: Some("main".to_owned()),

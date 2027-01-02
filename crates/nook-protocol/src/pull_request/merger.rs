@@ -6,11 +6,10 @@ use std::fmt;
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
-use super::{ByNook, Never, PullRequestStatus, Wait};
+use super::{ByNook, FromOthers, Never, PullRequestStatus, Wait};
+use crate::by_hand::CommitBy;
 use crate::event::Origin;
-use crate::project::ProjectName;
-use crate::protocol::Request;
-use crate::task::{Need, Seen, Task, TaskId, TaskState};
+use crate::task::{Need, Task, TaskId, TaskState};
 use crate::worktree::drop_task::short;
 
 /// There is one only if the settings ask Nook to merge the task, or if it is merged.
@@ -42,7 +41,7 @@ pub struct MergeReport {
 pub enum MergeHold {
     ByPerson,
     /// Not all of it is from a person who asked for it and an agent of Nook who wrote it.
-    By(Origin),
+    By(FromOthers),
     /// GitHub refused the merge, or said something else than Nook expects.
     Refused(String),
 }
@@ -86,6 +85,7 @@ pub enum WhyKind {
     StartedByIssue,
     ByLead,
     CommitByHand,
+    CommitUnknown,
     FilesByHand,
     /// A gate was interrupted, and nobody can tell whether it left them or somebody else.
     FilesOfGate,
@@ -148,24 +148,6 @@ impl MergeReport {
             holds: task.merge_holds(),
         }
     }
-
-    /// Lets Nook merge the task again. `self` is what the person was shown, and only that ends, if
-    /// the task is still at the run that they have `seen`. So no client makes this request by itself.
-    #[must_use]
-    pub fn release(&self, project: ProjectName, seen: Seen) -> Request {
-        let shown = self.holds.iter().filter_map(|hold| match hold {
-            MergeHold::By(origin) => Some(origin.clone()),
-            // They are the person's own, or what GitHub said, and end with any release.
-            MergeHold::ByPerson | MergeHold::Refused(_) => None,
-        });
-        Request::HoldMerge {
-            project,
-            task: seen.task,
-            run: seen.run,
-            held: false,
-            shown: Some(shown.collect()),
-        }
-    }
 }
 
 pub(crate) fn all_of(reasons: &[Why]) -> String {
@@ -178,7 +160,7 @@ impl MergeHold {
     pub fn why(&self) -> Why {
         match self {
             Self::ByPerson => Why::new(WhyKind::HeldByPerson, None),
-            Self::By(origin) => Why::from(origin),
+            Self::By(from) => Why::from(&from.origin),
             Self::Refused(why) => Why::new(WhyKind::Refused, Some(why.clone())),
         }
     }
@@ -204,15 +186,18 @@ impl WhyKind {
                 say!("it is held back, but the merge queue may still merge it")
             }
             Self::GithubMayMerge => say!("it is held back, but GitHub may still merge it"),
-            Self::UnknownOrigin => say!("an older nook did not record who asked for it"),
-            Self::StartedByIssue => say!("an issue started it, and no person"),
-            Self::ByLead => say!("a lead started it or told it something"),
-            Self::CommitByHand => say!("somebody made a commit by hand"),
-            Self::FilesByHand => say!("somebody edited its files"),
+            Self::UnknownOrigin => say!("an earlier nook did not record who started it"),
+            Self::StartedByIssue => say!("its text is from an issue"),
+            Self::ByLead => say!("a lead started it or wrote something for it"),
+            Self::CommitByHand => say!("you made a commit"),
+            Self::CommitUnknown => say!("nook cannot tell who made a commit"),
+            Self::FilesByHand => say!("nook cannot tell who changed its files"),
             Self::FilesOfGate => say!("a gate was interrupted and left files"),
             Self::FilesInGates => say!("files changed while its gates ran"),
-            Self::FilesUnseen => say!("nook could not see whether somebody edited its files"),
-            Self::FilesUnwatched => say!("its agent ran while nook was not to merge"),
+            Self::FilesUnseen => say!("nook could not look whether somebody changed its files"),
+            Self::FilesUnwatched => {
+                say!("an agent ran before nook looked whether somebody changed its files")
+            }
             Self::NeededPerson => say!("it needed you before"),
             Self::Refused => say!("nook could not merge it"),
             Self::TakenOutOfQueue => say!("somebody took it out of the merge queue"),
@@ -265,7 +250,13 @@ impl From<&Origin> for Why {
             Origin::Unknown => (WhyKind::UnknownOrigin, None),
             Origin::Issue => (WhyKind::StartedByIssue, None),
             Origin::Lead => (WhyKind::ByLead, None),
-            Origin::Commit { hash, .. } => (WhyKind::CommitByHand, Some(short(hash).to_owned())),
+            Origin::Commit { hash, by } => {
+                let kind = match by {
+                    CommitBy::Person => WhyKind::CommitByHand,
+                    CommitBy::Agent | CommitBy::Unknown => WhyKind::CommitUnknown,
+                };
+                (kind, Some(short(hash).to_owned()))
+            }
             Origin::Files { names, more } => (WhyKind::FilesByHand, Some(some_of(names, *more))),
             Origin::InGates {
                 names,
@@ -410,7 +401,7 @@ impl Task {
     /// did themselves comes first, and then the rest as it came.
     #[must_use]
     pub fn merge_holds(&self) -> Vec<MergeHold> {
-        let by_person = self.change_merge_holds(true, None).is_empty();
+        let by_person = self.change_merge_holds(true, &[]).is_empty();
         let by_person = by_person.then_some(MergeHold::ByPerson);
         let others = self.others_in_it().iter();
         let refused = match self.merge_by_nook(false) {

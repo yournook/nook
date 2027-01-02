@@ -143,10 +143,16 @@ If the command fails, for example because the task does not exist, it prints not
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 1,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 2,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -170,7 +176,10 @@ If the command fails, for example because the task does not exist, it prints not
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 16,
+            "origin": "unknown"
+          }
         }
       ]
     }
@@ -367,10 +376,16 @@ If the command fails, for example because the task does not exist, it prints not
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 1,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 2,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
@@ -733,7 +748,10 @@ Each item of `logs`:
     "merger": null,
     "merge_holds": [
       {
-        "by": "unwatched"
+        "by": {
+          "number": 7,
+          "origin": "unwatched"
+        }
       }
     ]
   },

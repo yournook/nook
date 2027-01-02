@@ -22,7 +22,7 @@ In the terminal UI, [`i` `p` and `i` `g` on the board, or `i` in the list of pro
 
 It can use the `nook` commands just as you do, such as `nook status`, `nook run "<prompt>"`, `nook run --issue 52`, or `nook task retry 7`. So you can tell it "make this a task" or "split this into three tasks". nook gives Claude Code a few lines about these commands. For any other kind of agent, mention them yourself, for example in its `AGENTS.md`. The tasks it creates are like any other, with their own agent, worktree, and gates.
 
-**Some decisions stay with you.** These are approving, rejecting, merging, closing, or dropping a task, and agreeing to the text of an issue that someone else wrote:
+**Some decisions stay with you.** These are approving, rejecting, merging, closing, or dropping a task, letting nook [merge it by itself](terminal-ui/pull-requests.md#let-nook-merge) again, and agreeing to the text of an issue that someone else wrote:
 
 | Agent | What happens |
 |---|---|
@@ -30,7 +30,7 @@ It can use the `nook` commands just as you do, such as `nook status`, `nook run 
 | Claude Code with `--permission-mode dontAsk`, that mode in its `--settings`, or `--print` | It would not ask, so nook refuses the command and shows it to you to run yourself |
 | Every other agent | nook knows no way to make it always ask, so it refuses the command and shows it to you to run yourself |
 
-The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`. With `nook --host`, only the questions of Claude Code protect you. The daemon on the other machine [doesn't know that an agent is asking](security-model.md#what-nook-protects), so it refuses nothing. Each of these commands names only the task, so if the task runs again before you answer yes, your answer counts for the new run.
+The commands are `nook task approve`, `reject`, `merge`, `close-pr`, `drop`, and `hold-merge --release`, and `nook issue agree`. The question before `hold-merge --release` shows only the command, so read first with `nook status <task-id>` what holds the task back. With `nook --host`, only the questions of Claude Code protect you. The daemon on the other machine [doesn't know that an agent is asking](security-model.md#what-nook-protects), so it refuses nothing. Each of these commands names only the task, so if the task runs again before you answer yes, your answer counts for the new run.
 
 ## The lead of a group
 

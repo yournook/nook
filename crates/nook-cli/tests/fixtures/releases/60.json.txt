@@ -28,10 +28,16 @@
       },
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 1,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 9,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -55,10 +61,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 34,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 42,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -82,10 +94,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 69,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 85,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -139,10 +157,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 110,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 118,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -190,10 +214,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 139,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 147,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -253,10 +283,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 153,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 161,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -280,10 +316,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 187,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 195,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -335,10 +377,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 222,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 230,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -362,10 +410,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 257,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 265,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -389,10 +443,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 292,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 300,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -416,10 +476,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 327,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 335,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -455,7 +521,10 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 360,
+            "origin": "unknown"
+          }
         }
       ]
     },
@@ -479,7 +548,10 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 361,
+            "origin": "unknown"
+          }
         }
       ]
     },
@@ -503,10 +575,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 365,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 375,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -530,10 +608,16 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 379,
+            "origin": "unknown"
+          }
         },
         {
-          "by": "unwatched"
+          "by": {
+            "number": 388,
+            "origin": "unwatched"
+          }
         }
       ]
     },
@@ -566,7 +650,10 @@
       "merger": null,
       "merge_holds": [
         {
-          "by": "unknown"
+          "by": {
+            "number": 394,
+            "origin": "unknown"
+          }
         }
       ]
     }
@@ -607,10 +694,16 @@
     },
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 1,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 9,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-1",
@@ -794,10 +887,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 34,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 42,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-2",
@@ -977,10 +1076,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 69,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 85,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-3",
@@ -1191,10 +1296,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 110,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 118,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-4",
@@ -1360,10 +1471,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 139,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 147,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-5",
@@ -1509,10 +1626,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 153,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 161,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-6",
@@ -1672,10 +1795,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 187,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 195,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-7",
@@ -1868,10 +1997,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 222,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 230,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-8",
@@ -2036,10 +2171,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 257,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 265,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-9",
@@ -2185,10 +2326,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 292,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 300,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-10",
@@ -2334,10 +2481,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 327,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 335,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/write-the-guide",
@@ -2505,7 +2658,10 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 360,
+          "origin": "unknown"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-12",
@@ -2607,7 +2763,10 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 361,
+          "origin": "unknown"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-13",
@@ -2712,10 +2871,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 365,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 375,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-14",
@@ -2822,10 +2987,16 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 379,
+          "origin": "unknown"
+        }
       },
       {
-        "by": "unwatched"
+        "by": {
+          "number": 388,
+          "origin": "unwatched"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-15",
@@ -2952,7 +3123,10 @@
     "merger": null,
     "merge_holds": [
       {
-        "by": "unknown"
+        "by": {
+          "number": 394,
+          "origin": "unknown"
+        }
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-16",

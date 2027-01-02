@@ -32,7 +32,9 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
-use crate::pull_request::{HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind};
+use crate::pull_request::{
+    FromOthers, HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind,
+};
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
@@ -77,9 +79,12 @@ pub fn sample_task() -> TaskReport {
         needs_you: Some(Box::new(sample_needs_you())),
         merge: Box::new(MergeReport {
             merger: Some(sample_merger()),
-            holds: vec![MergeHold::By(Origin::Commit {
-                hash: "ba5eba11".to_owned(),
-                by: CommitBy::Person,
+            holds: vec![MergeHold::By(FromOthers {
+                number: 5,
+                origin: Origin::Commit {
+                    hash: "ba5eba11".to_owned(),
+                    by: CommitBy::Person,
+                },
             })],
         }),
     }
@@ -91,7 +96,7 @@ fn sample_merger() -> Merger {
         is_merged: false,
         why: vec![Why {
             kind: WhyKind::CommitByHand,
-            text: "somebody made a commit by hand".to_owned(),
+            text: "you made a commit".to_owned(),
             detail: Some("ba5eba11".to_owned()),
         }],
         can: Some(HoldChange::Release),

@@ -103,7 +103,7 @@
   "task": 7,
   "run": 2,
   "held": false,
-  "shown": null
+  "shown": []
 }
 {
   "type": "close_pull_request",

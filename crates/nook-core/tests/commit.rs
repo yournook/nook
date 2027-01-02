@@ -23,7 +23,9 @@ use nook_core::system::supervisor::Supervisor;
 use nook_protocol::event::{
     CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated,
 };
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
+use nook_test_support::{
+    APPLE_DOUBLE, DS_STORE, FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable,
+};
 use tokio::time::timeout;
 
 const LONG: Duration = Duration::from_secs(60);
@@ -112,6 +114,7 @@ impl Fixture {
             has_run: false,
             environment: &environment,
             logs: &logs,
+            place: None,
         };
         let cancel = std::future::pending();
         worktree::prepare(&supervisor, &mut self.store, preparation, cancel)
@@ -260,23 +263,29 @@ async fn an_added_an_edited_and_a_deleted_file_go_into_one_commit() {
 async fn files_that_macos_writes_by_itself_are_committed_only_if_git_tracks_them() {
     let files: [(&str, &[u8]); 2] = [("tracked/.DS_Store", b"old"), (".gitignore", b"ignored\n")];
     let mut fixture = Fixture::new(&files);
-    let mut agent = FakeAgent::new();
-    for name in [
-        "tracked/.DS_Store",
-        ".DS_Store",
-        "ignored/.DS_Store",
-        "dir/._added",
-        "dir/added",
-        "._dir/file",
+    let (task, git) = fixture.run_agent(FakeAgent::new()).await;
+    let worktree = TestRepo::at(fixture.worktree());
+    for (name, text) in [
+        ("tracked/.DS_Store", DS_STORE),
+        (".DS_Store", DS_STORE),
+        ("ignored/.DS_Store", DS_STORE),
+        ("dir/._added", APPLE_DOUBLE),
+        ("dir/added", "new\n"),
+        ("._dir/file", "new\n"),
+        // Somebody else gave it the name.
+        ("dir/._needed", "new\n"),
+        ("other/.DS_Store", "new\n"),
+        ("ignored/._needed", "new\n"),
     ] {
-        agent = agent.write(name, "new\n");
+        worktree.write(name, text);
     }
 
-    fixture.run(agent).await.unwrap();
+    fixture.commit(&task, &git).await.unwrap();
 
     assert_eq!(
         fixture.changes_of_last_commit(),
-        "A\t._dir/file\nA\tdir/added\nM\ttracked/.DS_Store"
+        "A\t._dir/file\nA\tdir/._needed\nA\tdir/added\nA\tother/.DS_Store\n\
+         M\ttracked/.DS_Store"
     );
     assert_eq!(fixture.status(), "?? .DS_Store\n?? dir/._added");
 }

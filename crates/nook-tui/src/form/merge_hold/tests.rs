@@ -117,10 +117,37 @@ fn a_release_sends_only_what_the_dialog_showed() {
     else {
         panic!("{request:?}");
     };
-    let shown = shown.unwrap();
+    let by_gate = to_merge(1, [sample_hold_of_gate()]);
+    assert_eq!(shown, [by_gate.others_in_it()[0].number]);
+    assert!(!held && run.is_some());
+}
+
+/// An agent of a lead ran while the dialog was open.
+#[test]
+fn a_release_that_was_refused_is_asked_anew_with_what_holds_the_task_now() {
+    let by_lead = || sample_hold(HoldBy::Nobody, Some(Origin::Lead));
+    let again = to_merge(1, [by_person(), by_lead()]);
+    let mut app = on_board(Scheme::Plain, (120, 34), to_merge(1, [by_person()]));
+    type_keys(&mut app, "M");
+    assert!(!screen(&mut app, (120, 34)).contains("A lead"));
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, request) = only_request(&mut app);
     assert!(
-        matches!(shown[..], [Origin::InGates { .. }]) && !held && run.is_some(),
-        "{shown:?}"
+        matches!(&request, Request::HoldMerge { shown, .. } if shown.is_empty()),
+        "{request:?}"
+    );
+
+    let project = app.spaces.shown().project.clone();
+    put(&mut app, again.clone());
+    app.answered(answers::ran_again((form, purpose), project, 2));
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("· A lead started it"), "{shown}");
+    press(&mut app, KeyCode::Enter);
+    let (.., request) = only_request(&mut app);
+    let number = again.others_in_it()[0].number;
+    assert!(
+        matches!(&request, Request::HoldMerge { run: Some(2), shown, .. } if *shown == [number]),
+        "{request:?}"
     );
 }
 
@@ -177,7 +204,7 @@ fn the_answer_says_what_happens_now() {
     );
     assert_eq!(
         release(to_merge(1, [by_person()])),
-        "Another reason holds task 1 back by now. You merge it, because you hold it back. m merges it, \
+        "Something new holds task 1 back by now. You merge it, because you hold it back. m merges it, \
          M lets nook do it."
     );
 }

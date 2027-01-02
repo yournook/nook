@@ -67,11 +67,9 @@ pub fn said(change: HoldChange, task: &TaskReport) -> Said {
     let holds_still = !task.merge.holds.is_empty();
     let can_release = merger.is_some_and(|merger| merger.can == Some(HoldChange::Release));
     let text = match change {
-        HoldChange::Release if holds_still => say!(
-            "Another reason holds task {id} back by now. {now}.",
-            id,
-            now
-        ),
+        HoldChange::Release if holds_still => {
+            say!("Something new holds task {id} back by now. {now}.", id, now)
+        }
         HoldChange::Release => say!("Nothing holds task {id} back now. {now}.", id, now),
         HoldChange::Hold if is_too_late => say!("Held task {id} back. {now}.", id, now),
         HoldChange::Hold => say!("nook does not merge task {id} by itself.", id),

@@ -258,7 +258,8 @@ async fn a_file_that_does_not_ask_for_it_anymore_or_cannot_be_read_keeps_nook_fr
             [MergeHeld {
                 held: true,
                 by,
-                what: None
+                what: None,
+                ends: None,
             }],
             "{why}"
         );
@@ -349,7 +350,7 @@ async fn settings_that_only_this_clone_has_leave_the_merge_to_a_person() {
 async fn a_person_can_hold_it_back_or_stop_the_project_until_it_begins() {
     let mut fixture = Fixture::about_to_merge().await;
     let hold = async |it: &Fixture, held| {
-        let held = it.scheduler.hold_merge(project(), id(1), held, None);
+        let held = it.scheduler.hold_merge(project(), id(1), held, Vec::new());
         held.await.unwrap()
     };
     fixture
@@ -481,8 +482,7 @@ async fn what_github_refuses_is_not_tried_again_until_a_person_allows_it() {
     assert_eq!(fixture.readiness(), says);
 
     fixture.github.refuse_merges(None);
-    let released = fixture.scheduler.hold_merge(project(), id(1), false, None);
-    released.await.unwrap();
+    fixture.hold_back(false).await;
     fixture.round().await;
     fixture.assert_merged_once("a person allowed it");
 }
@@ -562,7 +562,9 @@ impl Fixture {
     }
 
     async fn hold_back(&self, held: bool) -> Task {
-        let held = self.scheduler.hold_merge(project(), id(1), held, None);
+        let held = self
+            .scheduler
+            .hold_merge(project(), id(1), held, Vec::new());
         held.await.unwrap()
     }
 }
@@ -609,11 +611,8 @@ async fn every_other_hold_after_a_merge_without_an_answer_says_the_same() {
             stopped.await.unwrap();
             Held::ProjectStopped
         } else {
-            let held = fixture.task().hold_merge_because(Origin::Lead).unwrap();
-            fixture
-                .store()
-                .record(id(1), Event::MergeHeld(held))
-                .unwrap();
+            let held = Event::MergeHeld(MergeHeld::because(Origin::Lead));
+            fixture.store().record(id(1), held).unwrap();
             Held::By(&Origin::Lead)
         };
         let is_held = |fixture: &Fixture, may_be_merged| {

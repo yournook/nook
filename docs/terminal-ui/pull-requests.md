@@ -52,7 +52,7 @@ nook asks GitHub about once a minute, and right after a push. The details show t
 | GitHub has not answered about the last commit yet | `PR #40 ▸ waits for GitHub` |
 | Every check passed or was skipped, and it can be merged | `PR #40 ✓ ready to merge` |
 | It has no checks, and it can be merged | `PR #40 ✓ ready to merge` |
-| The same, and [nook merges by itself](#let-nook-merge) | `PR #40 ✓ ready, nook merges it`, or why you merge it, such as `✓ ready: somebody edited its files, so you merge it` |
+| The same, and [nook merges by itself](#let-nook-merge) | `PR #40 ✓ ready, nook merges it`, or why you merge it, such as `✓ ready: you made a commit, so you merge it` |
 | Every check passed, and a rule stops the merge | `PR #40 ✓ checks passed, draft`, or `needs an approval`, `behind main`, `blocked by a rule` |
 | It has no checks, and a rule stops the merge | `PR #40 draft` |
 | It is in [the merge queue](#a-merge-queue) | `PR #40 ▸ in the merge queue` |
@@ -138,9 +138,9 @@ nook then merges the pull request of a task into its base branch once every gate
 | The card says | What you can do |
 |---|---|
 | `✓ ready: you hold it back, so you merge it` | `m` merges it, or `M` lets nook do it |
-| `✓ ready: somebody edited its files, so you merge it`, or that somebody made a commit by hand | The same. The details name the files or the commit |
+| `✓ ready: you made a commit, so you merge it`, or that nook cannot tell who made a commit or changed the files | The same. The details name the commit or the files |
 | `✓ ready: a gate was interrupted and left files, so you merge it` | The same. nook can't tell whether the gate wrote these files or a person, so look at them first. The details and the dialog of `M` name them |
-| `✓ ready: an issue started it, and no person, so you merge it`, or that a [lead](lead.md) did | The same |
+| `✓ ready: its text is from an issue, so you merge it`, or that a [lead](lead.md) started it or wrote something for it | The same |
 | `✓ ready: nook could not merge it, so you merge it` | The same. The details have the answer of GitHub |
 | `✓ ready: it needed you before, so you merge it` | `m` merges it. What a person had to look at once, nook never merges |
 | `✓ ready: no check ran on GitHub, so you merge it`, or that the change says what GitHub checks | `m` merges it. nook has no proof there |
@@ -154,7 +154,7 @@ If several things hold a task back, the card has the first one and how many more
 
 - **Hold it back at any time,** also before there is a pull request. The task then waits for you. `nook run --no-auto-merge` starts a task that way.
 - **A hold can come too late.** If nook has already asked GitHub for the merge, or if the pull request is in the merge queue, GitHub may still merge it, and nook says so. You can take it out of the queue on GitHub.
-- **Letting nook merge ends everything that holds the task back.** The dialog lists all of it. If something else comes up while you read, that still holds the task back, and nook says so. Look at the changes before you confirm: nook asks nobody again.
+- **Letting nook merge ends everything that holds the task back.** The dialog lists all of it. If something new comes up while you read, that still holds the task back, also if it is the same thing once more, and nook says so. Look at the changes before you confirm: nook asks nobody again.
 
 Without a terminal, `nook task hold-merge <id>` holds a task back, and `nook task hold-merge <id> --release` prints what held it back and lets nook merge it. `nook status <id>` shows who merges the task in its row `merge`, and [`--json`](../status-json/merger.md) has every reason.
 

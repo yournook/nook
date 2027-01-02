@@ -11,7 +11,7 @@ use nook_protocol::hold;
 use nook_protocol::limit::{self, GateLimit};
 use nook_protocol::prompt::{Expected, NewPrompt, PromptEdit};
 use nook_protocol::pull_request::{
-    HoldChange, MergeMethod, MergePlan, MergeReport, Plan as PullRequestPlan, reviews_said,
+    HoldChange, MergeHold, MergeMethod, MergePlan, Plan as PullRequestPlan, reviews_said,
 };
 use nook_protocol::queue::{Priority, Reschedule, Turn};
 use nook_protocol::status::{TaskDetails, TaskReport};
@@ -144,7 +144,7 @@ enum Plan {
     PullRequest(Box<PullRequestPlan>),
     Merge(Box<MergePlan>),
     /// What held the task back when the person was asked.
-    Release(MergeReport),
+    Release(Vec<MergeHold>),
     Close(u64),
     Prompt(Expected),
     Recheck {

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::by_hand::CommitBy;
 
-use super::{BaseBranch, MergeMethod};
+use super::{BaseBranch, MergeMethod, Why};
 
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
 /// once GitHub has told which pull request it is.
@@ -54,10 +54,27 @@ pub struct MergeHeld {
     /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
-    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too. If all of them are over at
-    /// once, this is `None`.
+    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<Origin>,
+    /// The [number](super::FromOthers::number) of the one that is over. An older Nook did not say
+    /// it, and then all of them are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends: Option<u64>,
+}
+
+impl MergeHeld {
+    /// Something in the task is from `origin`, and not from a person who asked for it or from its
+    /// agent.
+    #[must_use]
+    pub fn because(origin: Origin) -> Self {
+        Self {
+            held: true,
+            by: HoldBy::Nobody,
+            what: Some(origin),
+            ends: None,
+        }
+    }
 }
 
 /// Where something in a task came from that is not from a person who asked for it and not from an
@@ -94,6 +111,14 @@ pub enum Origin {
     Unseen { why: String },
     /// An agent ran without the setting, so Nook did not look.
     Unwatched,
+}
+
+impl Origin {
+    /// For a person who decides whether Nook may merge the task.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        Why::from(self).to_string()
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -298,17 +323,23 @@ pub mod samples {
                     held: true,
                     by: HoldBy::Settings,
                     what: None,
+                    ends: None,
                 }),
             ),
             sample_recorded(
                 27,
+                Event::MergeHeld(MergeHeld::because(Origin::Files {
+                    names: vec!["src/lib.rs".to_owned()],
+                    more: 2,
+                })),
+            ),
+            sample_recorded(
+                28,
                 Event::MergeHeld(MergeHeld {
-                    held: true,
+                    held: false,
                     by: HoldBy::Nobody,
-                    what: Some(Origin::Files {
-                        names: vec!["src/lib.rs".to_owned()],
-                        more: 2,
-                    }),
+                    what: Some(Origin::Lead),
+                    ends: Some(3),
                 }),
             ),
             sample_recorded(28, Event::MergeStarted(sample_merge_started())),
@@ -316,3 +347,6 @@ pub mod samples {
         ]
     }
 }
+
+#[cfg(test)]
+mod tests;

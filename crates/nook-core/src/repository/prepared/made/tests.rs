@@ -2,11 +2,13 @@ use std::collections::HashSet;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use nook_protocol::event::MadeBySetup;
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{APPLE_DOUBLE, DS_STORE, TempHome, TestRepo};
 
-use super::{Budget, LeftOut, find_within, is_left_out};
+use super::{Budget, LeftOut, find_within, has_only_name_of_system, is_left_out};
+use crate::system::spawn;
 
 const ROOM: Budget = Budget {
     files: 3,
@@ -174,12 +176,51 @@ fn what_was_changed_since_is_not_left_out_except_in_a_directory_as_a_whole() {
         ("same", true),
         ("same-not", false),
         ("src/same", false),
-        (".DS_Store", true),
-        ("src/.DS_Store", true),
-        ("src/._same", true),
-        ("DS_Store", false),
-        ("._src/same", false),
     ] {
-        assert_eq!(is_left_out(&paths, Path::new(path)), expected, "{path}");
+        let is_out = is_left_out(repo.path(), &paths, Path::new(path));
+        assert_eq!(is_out, expected, "{path}");
+    }
+}
+
+/// docs/task-model.md#what-nook-commits
+#[test]
+fn a_file_is_from_macos_only_with_such_a_name_and_such_a_content() {
+    let home = TempHome::new();
+    let repo = TestRepo::at(home.path().join("repo"));
+    let is_from_macos = |path: &str| {
+        let is_out = is_left_out(repo.path(), &HashSet::new(), Path::new(path));
+        let has_name = is_out || has_only_name_of_system(&repo.path().join(path));
+        (has_name, is_out)
+    };
+    for (path, content, expected) in [
+        (".DS_Store", DS_STORE, (true, true)),
+        ("src/.DS_Store", DS_STORE, (true, true)),
+        ("src/._code", APPLE_DOUBLE, (true, true)),
+        ("other/.DS_Store", APPLE_DOUBLE, (true, false)),
+        ("other/._code", DS_STORE, (true, false)),
+        ("other/._text", "a text", (true, false)),
+        ("other/._short", &APPLE_DOUBLE[..3], (true, false)),
+        ("other/._empty", "", (true, false)),
+        ("DS_Store", DS_STORE, (false, false)),
+        ("._src/code", APPLE_DOUBLE, (false, false)),
+    ] {
+        let full = repo.path().join(path);
+        fs::create_dir_all(full.parent().unwrap()).unwrap();
+        fs::write(full, content).unwrap();
+        assert_eq!(is_from_macos(path), expected, "{path}");
+    }
+    symlink("_code", repo.path().join("src/._link")).unwrap();
+    symlink("._code", repo.path().join("src/._to_one")).unwrap();
+    let pipe = repo.path().join("src/._pipe");
+    let made = spawn::output(Command::new("mkfifo").arg(pipe)).unwrap();
+    assert!(made.status.success());
+    for path in [
+        "._src",
+        "src/._link",
+        "src/._to_one",
+        "src/._pipe",
+        "._gone",
+    ] {
+        assert_eq!(is_from_macos(path), (true, false), "{path}");
     }
 }

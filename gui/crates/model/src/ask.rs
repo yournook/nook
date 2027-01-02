@@ -16,7 +16,7 @@ use nook_protocol::limit::GateLimit;
 use nook_protocol::project::ProjectName;
 use nook_protocol::prompt::NewPrompt;
 use nook_protocol::protocol::{Ended, Request, Response};
-use nook_protocol::pull_request::{MergeMethod, MergePlan, MergeReport, Plan};
+use nook_protocol::pull_request::{MergeHold, MergeMethod, MergePlan, Plan};
 use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
@@ -513,7 +513,7 @@ impl Machine {
                 task: key.task,
                 run: None,
                 held: true,
-                shown: None,
+                shown: Vec::new(),
             },
         )
     }
@@ -523,13 +523,14 @@ impl Machine {
         &self,
         key: &TaskKey,
         run: u32,
-        shown: &MergeReport,
+        shown: &[MergeHold],
     ) -> Answer<TaskReport> {
         let seen = Seen {
             task: key.task,
             run: Some(run),
         };
-        self.ask_task(key, &shown.release(key.project.clone(), seen))
+        let request = Request::release_merge(key.project.clone(), seen, shown);
+        self.ask_task(key, &request)
     }
 
     /// Closes it without a merge. The `reason` becomes a comment.

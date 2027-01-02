@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use nook_protocol::dependency::{Blocker, BlockerStatus, Holder};
 use nook_protocol::event::{
-    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, HoldBy, MergeHeld, Origin,
+    CheckOutcome, CheckResult, CommitRecorded, Decider, Decision, Event, MergeHeld, Origin,
     PushFailed, Retry, Signal, SignalKind, SignalsFound, StateChanged, Subject, Unused, Verdict,
 };
 use nook_protocol::pull_request::closing::samples::left_in_the_queue;
@@ -284,15 +284,11 @@ fn not_merged_by_nook(why: Event) -> Shown {
 }
 
 fn held_for_files() -> Event {
-    Event::MergeHeld(MergeHeld {
-        held: true,
-        by: HoldBy::Nobody,
-        what: Some(Origin::InGates {
-            names: vec!["src/plan.rs".to_owned()],
-            more: 2,
-            is_interrupted: true,
-        }),
-    })
+    Event::MergeHeld(MergeHeld::because(Origin::InGates {
+        names: vec!["src/plan.rs".to_owned()],
+        more: 2,
+        is_interrupted: true,
+    }))
 }
 
 fn nothing_ran() -> Event {

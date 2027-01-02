@@ -1,4 +1,5 @@
-use nook_protocol::event::{Event, HoldBy};
+use nook_protocol::event::{Event, HoldBy, Origin};
+use nook_protocol::protocol::Request;
 use nook_protocol::pull_request::HoldChange;
 use nook_protocol::pull_request::event::samples::sample_merge_started;
 use nook_protocol::pull_request::merger::samples::{
@@ -66,9 +67,8 @@ fn the_answer_says_who_merges_it_now() {
     assert_eq!(
         said(HoldChange::Release, vec![by_person()]),
         Said {
-            text:
-                "Another reason holds task 1 back by now. You merge it, because you hold it back."
-                    .to_owned(),
+            text: "Something new holds task 1 back by now. You merge it, because you hold it back."
+                .to_owned(),
             waits_for_you: true,
         }
     );
@@ -88,7 +88,29 @@ fn the_answer_says_who_merges_it_now() {
     let mut still_held = TaskReport::from(sample_task_to_merge([by_person()]));
     still_held.merge.merger = None;
     let still_held = super::said(HoldChange::Release, &still_held);
-    assert!(still_held.text.starts_with("Another reason") && !still_held.waits_for_you);
+    assert!(still_held.text.starts_with("Something new") && !still_held.waits_for_you);
+}
+
+/// The person has not read what the lead wrote the second time.
+#[test]
+fn the_same_reason_again_is_a_new_one() {
+    let by_lead = || sample_hold(HoldBy::Nobody, Some(Origin::Lead));
+    let asked = sample_task_to_merge([by_lead()]);
+    let app = "app".parse().unwrap();
+    let Request::HoldMerge { held, shown, .. } =
+        Request::release_merge(app, asked.id.into(), &asked.merge_holds())
+    else {
+        unreachable!();
+    };
+    assert_eq!(asked.change_merge_holds(held, &shown).len(), 1);
+
+    let now = sample_task_to_merge([by_lead(), by_lead()]);
+    assert_eq!(now.change_merge_holds(held, &shown), []);
+    assert_eq!(
+        said(HoldChange::Release, &TaskReport::from(now)).text,
+        "Something new holds task 1 back by now. You merge it, because a lead started it or wrote \
+         something for it."
+    );
 }
 
 #[test]

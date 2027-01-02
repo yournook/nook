@@ -1,6 +1,6 @@
 use strum::VariantArray as _;
 
-use super::{HoldChange, MergeHold, MergeReport, MergedBy, Merger, WhyKind, all_of};
+use super::{HoldChange, MergeHold, MergedBy, Merger, WhyKind, all_of};
 use crate::cause::{ActionKind, CauseKind};
 use crate::check::event::samples::sample_result;
 use crate::event::samples::{created, recorded};
@@ -32,6 +32,11 @@ fn ready() -> Task {
     of(created("nook/1"))
 }
 
+fn by(task: &Task, origin: &Origin) -> MergeHold {
+    let held = task.others_in_it().iter().find(|it| it.origin == *origin);
+    MergeHold::By(held.unwrap().clone())
+}
+
 fn told(task: &Task, change: impl FnOnce(&mut PullRequestStatus)) -> Task {
     let mut status = sample_status_to_merge();
     change(&mut status);
@@ -49,7 +54,12 @@ fn in_queue(task: &Task) -> Task {
 
 fn held(by: HoldBy, what: Option<Origin>) -> Event {
     let held = true;
-    Event::MergeHeld(MergeHeld { held, by, what })
+    Event::MergeHeld(MergeHeld {
+        held,
+        by,
+        what,
+        ends: None,
+    })
 }
 
 fn because(origin: Origin) -> Task {
@@ -150,25 +160,25 @@ fn what_holds_a_task_back_is_said_and_ends_with_a_release() {
         ),
         (
             because(Origin::Unknown),
-            "you merge it, because an older nook did not record who asked for it",
+            "you merge it, because an earlier nook did not record who started it",
         ),
         (
             because(Origin::Issue),
-            "you merge it, because an issue started it, and no person",
+            "you merge it, because its text is from an issue",
         ),
         (
             because(Origin::Commit {
                 hash: "ba5eba11ba5eba11".to_owned(),
                 by: crate::by_hand::CommitBy::Person,
             }),
-            "you merge it, because somebody made a commit by hand (ba5eba11ba5e)",
+            "you merge it, because you made a commit (ba5eba11ba5e)",
         ),
         (
             because(Origin::Files {
                 names: many(),
                 more: 3,
             }),
-            "you merge it, because somebody edited its files (a, b and 3 more)",
+            "you merge it, because nook cannot tell who changed its files (a, b and 3 more)",
         ),
         (
             because(Origin::InGates {
@@ -190,7 +200,7 @@ fn what_holds_a_task_back_is_said_and_ends_with_a_release() {
             because(Origin::Unseen {
                 why: "too large".to_owned(),
             }),
-            "you merge it, because nook could not see whether somebody edited its files (too large)",
+            "you merge it, because nook could not look whether somebody changed its files (too large)",
         ),
         (
             with(&ready(), [refused]),
@@ -296,7 +306,7 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     let merger = merger(&task);
     assert_eq!(
         merger.to_string(),
-        "you merge it, because you hold it back; an issue started it, and no person; \
+        "you merge it, because you hold it back; its text is from an issue; \
          nook could not merge it (not allowed)"
     );
     assert_eq!(
@@ -308,7 +318,7 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     let refused = MergeHold::Refused("not allowed".to_owned());
     assert_eq!(
         holds,
-        [MergeHold::ByPerson, MergeHold::By(Origin::Issue), refused]
+        [MergeHold::ByPerson, by(&task, &Origin::Issue), refused]
     );
     let said: Vec<_> = holds.iter().map(MergeHold::why).collect();
     assert_eq!(said, merger.why);
@@ -319,13 +329,13 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     };
     let Request::HoldMerge {
         run, held, shown, ..
-    } = MergeReport::of(&task).release("app".parse().unwrap(), seen)
+    } = Request::release_merge("app".parse().unwrap(), seen, &holds)
     else {
         unreachable!();
     };
     assert_eq!((held, run), (false, Some(3)));
-    assert_eq!(shown.as_deref(), Some(task.others_in_it()));
-    let released = { task.change_merge_holds(held, shown.as_deref()) }.into_iter();
+    assert_eq!(shown, [task.others_in_it()[0].number]);
+    let released = task.change_merge_holds(held, &shown).into_iter();
     let released = with(&task, released.map(Event::MergeHeld));
     assert_eq!(released.merge_holds(), []);
     assert_eq!(readiness(&released), "✓ ready, nook merges it");
@@ -385,7 +395,7 @@ fn files_that_changed_after_a_gate_had_started_are_not_said_to_be_of_somebody() 
         ),
     ] {
         let task = with(&with(&gates, before), [held()]);
-        assert_eq!(task.merge_holds(), [MergeHold::By(origin)]);
+        assert_eq!(task.merge_holds(), [by(&task, &origin)]);
     }
 }
 
@@ -413,7 +423,7 @@ fn whatever_holds_a_task_in_the_merge_queue_says_that_it_can_still_be_merged() {
     let text = "it is held back, but the merge queue may still merge it";
     assert_eq!(
         merger(&queued).to_string(),
-        format!("{text}; a lead started it or told it something")
+        format!("{text}; a lead started it or wrote something for it")
     );
     assert_eq!(
         readiness(&queued),

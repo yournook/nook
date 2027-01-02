@@ -200,7 +200,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -209,9 +209,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -407,7 +410,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -416,9 +419,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -614,7 +620,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -623,9 +629,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -827,7 +836,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -836,9 +845,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -1036,7 +1048,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -1045,9 +1057,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -1243,7 +1258,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -1252,9 +1267,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -1454,7 +1472,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -1463,9 +1481,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -1662,7 +1683,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -1671,9 +1692,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -1874,7 +1898,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -1883,9 +1907,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }
@@ -2086,7 +2113,7 @@
       "why": [
         {
           "kind": "commit_by_hand",
-          "text": "somebody made a commit by hand",
+          "text": "you made a commit",
           "detail": "ba5eba11"
         }
       ],
@@ -2095,9 +2122,12 @@
     "merge_holds": [
       {
         "by": {
-          "commit": {
-            "hash": "ba5eba11",
-            "by": "person"
+          "number": 5,
+          "origin": {
+            "commit": {
+              "hash": "ba5eba11",
+              "by": "person"
+            }
           }
         }
       }

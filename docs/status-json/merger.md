@@ -22,9 +22,10 @@ Each item of `why` has a `kind`, the same as a `text` for people, whose wording 
 | `held_too_late` | The same, but nook had asked GitHub for the merge before, and GitHub may still merge it. |
 | `queue_may_merge` | It comes before the reasons for which the task is held back, if you do not hold it back yourself. The pull request is in the merge queue, which may still merge it. |
 | `github_may_merge` | The same, but nook had asked GitHub for the merge before. |
-| `unknown_origin` | An older nook did not record who asked for the task. |
-| `started_by_issue`, `by_lead` | An issue started the task, or a lead started it or told it something, and no person. |
-| `commit_by_hand`, `files_by_hand` | Somebody made a commit or edited files. The `detail` names them. |
+| `unknown_origin` | An earlier nook did not record who started the task. |
+| `started_by_issue`, `by_lead` | The text of the task is from an issue, or a lead started it or wrote something for it. |
+| `commit_by_hand`, `commit_unknown` | You made a commit, or nook cannot tell who made it. The `detail` names it. |
+| `files_by_hand` | Files changed, and nook cannot tell who did that. The `detail` names them. |
 | `files_of_gate` | A gate was interrupted, and files have changed since it started. The `detail` names them. |
 | `files_in_gates` | The same if the gates could not go on for another reason. |
 | `files_unseen`, `files_unwatched` | nook could not look at the files, or had no reason to, because the setting was off. |
@@ -50,9 +51,14 @@ Each item is something that `nook task hold-merge <id> --release` ends, in this 
 | Item | Meaning |
 | --- | --- |
 | `"by_person"` | `held_by_person` in the table above. |
-| `{"by": …}` | What did not come from a person who asked for it and an agent who wrote it: `"unknown"`, `"issue"`, `"lead"`, `"unwatched"`, or an object with one of the following fields. |
-| `{"by": {"commit": {"hash", "by"}}}` | A commit, and who made it: `person`, `agent`, or `unknown`. |
-| `{"by": {"files": {"names", "more"}}}` | The first names of files that somebody edited, and how many more there are. |
-| `{"by": {"in_gates": {"names", "more", "is_interrupted"}}}` | The same for files that changed while the gates ran. |
-| `{"by": {"unseen": {"why"}}}` | Why nook could not look at the files. |
+| `{"by": {"number", "origin"}}` | What did not come from a person who asked for it and an agent who wrote it. The `number` is higher if the same came again later. |
 | `{"refused": …}` | The answer of GitHub. |
+
+The `origin` is `"unknown"`, `"issue"`, `"lead"`, `"unwatched"`, or one of the following objects:
+
+| `origin` | Meaning |
+| --- | --- |
+| `{"commit": {"hash", "by"}}` | A commit, and who made it: `person`, `agent`, or `unknown`. |
+| `{"files": {"names", "more"}}` | The first names of files that changed, and how many more there are. |
+| `{"in_gates": {"names", "more", "is_interrupted"}}` | The same for files that changed while the gates ran. |
+| `{"unseen": {"why"}}` | Why nook could not look at the files. |

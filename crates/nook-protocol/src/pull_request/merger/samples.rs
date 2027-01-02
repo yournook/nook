@@ -103,6 +103,7 @@ pub fn sample_hold(by: HoldBy, what: Option<Origin>) -> Event {
         held: true,
         by,
         what,
+        ends: None,
     })
 }
 

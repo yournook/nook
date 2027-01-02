@@ -25,8 +25,8 @@ pub struct HoldMergeArgs {
     /// The ID of the task.
     task_id: TaskId,
     /// Let nook merge the task again, and print everything that held it back. Look at the
-    /// changes first: nook asks nobody again. If something else holds the task
-    /// back by the time, that stays, and nook says so.
+    /// changes first: nook asks nobody again. If something new holds the task back by then,
+    /// that stays, and nook says so.
     #[arg(long)]
     release: bool,
 }
@@ -39,7 +39,7 @@ pub fn hold_merge(here: &mut Here, args: &HoldMergeArgs) -> anyhow::Result<()> {
             task,
             run: None,
             held: true,
-            shown: None,
+            shown: Vec::new(),
         })?;
         println!("{}", held(&now));
         return Ok(());
@@ -49,12 +49,10 @@ pub fn hold_merge(here: &mut Here, args: &HoldMergeArgs) -> anyhow::Result<()> {
         task,
         run: Some(now.runs),
     };
-    let shown = now.task.merge;
-    let ended = ends(task, &shown.holds);
-    let now = here
-        .connection
-        .request_task(&shown.release(project, seen))?;
-    println!("{ended}{}", released(&now));
+    let shown = now.task.merge.holds;
+    let request = Request::release_merge(project, seen, &shown);
+    let now = here.connection.request_task(&request)?;
+    println!("{}{}", ends(task, &shown), released(&now));
     Ok(())
 }
 
@@ -79,16 +77,27 @@ fn ends(task: TaskId, holds: &[MergeHold]) -> String {
     if holds.is_empty() {
         return format!("nothing holds task {task} back\n");
     }
-    let whys = holds.iter().map(|hold| hold.why().to_string());
-    let whys = whys.map(|why| format!("  {}\n", one_line(&why)));
-    format!(
-        "task {task} waited for you because\n{}",
-        whys.collect::<String>()
-    )
+    format!("task {task} waited for you because{}\n", lines(holds))
+}
+
+fn lines(holds: &[MergeHold]) -> String {
+    let mut lines = String::new();
+    for hold in holds {
+        lines += "\n  ";
+        lines += &one_line(&hold.why().to_string());
+    }
+    lines
 }
 
 fn released(now: &TaskReport) -> String {
     let id = now.id;
+    let holds = &now.merge.holds;
+    if !holds.is_empty() {
+        let whys = lines(holds);
+        return format!(
+            "something new holds task {id} back by now, so it still waits for you{whys}"
+        );
+    }
     let merger = now.merge.merger.as_ref().map(Merger::to_string);
     let merger = merger.map(|merger| one_line(&merger));
     let merger = merger

@@ -395,7 +395,7 @@ fn letting_nook_merge_names_every_hold_and_ends_only_those() {
     );
     assert!(question.says[3].starts_with("Look at the changes first."));
     assert!(
-        said.starts_with("Another reason holds task 1 back"),
+        said.starts_with("Something new holds task 1 back"),
         "{said}"
     );
     let Request::HoldMerge {
@@ -405,5 +405,5 @@ fn letting_nook_merge_names_every_hold_and_ends_only_those() {
         panic!("{request:?}");
     };
     assert_eq!((held, run), (false, Some(details().runs)));
-    assert_eq!(shown.as_deref(), Some(task.others_in_it()));
+    assert_eq!(shown, [task.others_in_it()[0].number]);
 }

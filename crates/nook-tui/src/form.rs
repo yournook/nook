@@ -3,7 +3,7 @@
 
 use nook_protocol::prompt::Expected;
 use nook_protocol::protocol::Response;
-use nook_protocol::pull_request::MergeReport;
+use nook_protocol::pull_request::MergeHold;
 use nook_protocol::task::{Task, TaskId};
 use nook_words::say;
 
@@ -105,8 +105,9 @@ pub(crate) struct Form {
     pub(crate) pull_request: ForPullRequest,
     pub(crate) merge: ForMerge,
     pub(crate) closes: Option<u64>,
-    /// What held the task back from the merge by Nook when the dialog was opened.
-    pub(crate) releases: MergeReport,
+    /// What held the task back from the merge by Nook when the dialog was opened, or when the last
+    /// refusal came.
+    pub(crate) releases: Vec<MergeHold>,
     /// The run that the user has seen: the one that the screen showed when the dialog was opened,
     /// or the one that the last refusal named.
     pub(crate) run: Option<u32>,
@@ -169,7 +170,7 @@ impl Form {
             pull_request: ForPullRequest::default(),
             merge: ForMerge::default(),
             closes: None,
-            releases: MergeReport::default(),
+            releases: Vec::new(),
             run: None,
             ran_again: None,
             fix: ForFix::default(),
@@ -434,7 +435,7 @@ impl App {
         let expects = prompt_form::seen(overview);
         let number = overview.pull_request.as_ref().map(|open| open.number);
         let schedule = Schedule::of(overview);
-        let releases = MergeReport::of(overview);
+        let releases = overview.merge_holds();
         self.open_form(Purpose::Act(action, id), &first, text);
         if let Some(form) = &mut self.form {
             match action {

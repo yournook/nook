@@ -271,6 +271,7 @@ impl Scheduler {
                 held,
                 by,
                 what: None,
+                ends: None,
             });
             store.record_if(task.id, vec![change], is_new)?;
         }

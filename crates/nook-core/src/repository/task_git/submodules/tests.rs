@@ -116,6 +116,22 @@ fn changes_are_committed_beside_a_submodule_in_an_ignored_directory() {
 }
 
 #[test]
+fn a_file_that_macos_writes_into_a_submodule_is_no_change() {
+    let fixture = Fixture::new();
+    let (repo, left_out) = (&fixture.repo, LeftOut::default());
+    repo.write("sub/.DS_Store", "x\n")
+        .write("sub/inner/._file", "x\n");
+    fixture
+        .git()
+        .ensure_matches(&repo.head(), &left_out)
+        .unwrap();
+    repo.write("sub/new", "x\n");
+    let found = fixture.git().ensure_matches(&repo.head(), &left_out);
+    let found = describe(&found.unwrap_err());
+    assert!(found.ends_with(":\n?? sub/new"), "{found}");
+}
+
+#[test]
 fn a_submodule_outside_a_sparse_checkout_stays_as_it_is() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;

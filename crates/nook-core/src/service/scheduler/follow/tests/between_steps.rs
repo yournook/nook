@@ -212,57 +212,50 @@ async fn what_changes_while_a_gate_runs_is_noticed_once_nook_commits_it() {
     }
 }
 
-/// The setup runs before the gates then, and what it writes is not compared.
+/// Nook refuses both if the worktree has anything else than the commit, and somebody can still
+/// change something before they begin. Here, they remove what a gate left.
 #[tokio::test]
-async fn an_edit_before_the_setup_of_a_recheck_is_noticed() {
-    for is_edited in [false, true] {
-        let fixture = Fixture::with_gate_to_open();
-        fixture.request(MINE).await;
-        fixture.ends(TaskState::Failed).await;
+async fn a_change_before_the_setup_of_a_recheck_or_before_an_update_is_noticed() {
+    const LEAVES: &str =
+        "&& { [ ! -e \"$HOME/leaves\" ] || echo x > new; } && [ -e \"$HOME/good\" ]";
+    for (is_update, is_changed) in [(false, false), (false, true), (true, false), (true, true)] {
+        let fixture = Fixture::merging_with(|it| it.replace("&& true", LEAVES));
         fixture.make(GOOD);
-        let nook = NookDir::new(fixture.home.nook_dir());
-        fs::write(nook.setup_again(&project(), id(1)), "").unwrap();
-        if is_edited {
-            fixture.write_by_hand("new");
-        }
-        let rechecked = { &fixture.scheduler }.recheck_seen(project(), id(1), Vec::new(), None);
-        rechecked.await.unwrap();
-        let (state, others) = if is_edited {
-            (TaskState::Error, vec![files(&["new"])])
-        } else {
-            // It failed before, on the same commit.
-            (TaskState::NeedsReview, Vec::new())
-        };
-        fixture.ends(state).await;
-        fixture.assert_from_others(&others, "a recheck");
-    }
-}
-
-/// The changes of an earlier task come into a worktree where somebody can have worked.
-#[tokio::test]
-async fn an_edit_before_an_update_is_noticed_and_what_the_update_writes_is_not_one() {
-    for is_edited in [false, true] {
-        let fixture = Fixture::merging_by_itself();
         fixture.request("echo first > code").await;
         fixture.ends(TaskState::Passed).await;
-        fixture.pass_after(&[1], "echo two > two").await;
-        fixture.change_the_first("echo better > code").await;
-        let second = || fixture.store().task(id(2)).unwrap();
-        let scheduler = &fixture.scheduler;
-        let stopped = scheduler.stop_project(project(), None, false);
-        stopped.await.unwrap();
-        scheduler.update(project(), id(2)).await.unwrap();
-        if is_edited {
-            fs::write(second().worktree.join("new"), "by hand\n").unwrap();
+        let leaves = fixture.home.path().join("leaves");
+        if is_changed {
+            fs::write(&leaves, "").unwrap();
         }
-        scheduler.start_project(project()).await.unwrap();
-        let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
-        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-        let code = fs::read_to_string(task.worktree.join("code")).unwrap();
-        assert_eq!(code, "better\n");
+        if !is_update {
+            fs::remove_file(fixture.home.path().join(GOOD)).unwrap();
+        }
+        fixture.request_after(&[1], "echo two > two").await;
+        let scheduler = &fixture.scheduler;
+        scheduler.wait(&project(), id(2)).await.unwrap();
+        fixture.make(GOOD);
+        let _ = fs::remove_file(&leaves);
+        if is_update {
+            fixture.change_the_first("echo better > code").await;
+        }
+        let worktree = fixture.store().task(id(2)).unwrap().worktree;
+        if is_changed {
+            fs::remove_file(worktree.join("new")).unwrap();
+        }
+        if is_update {
+            scheduler.update(project(), id(2)).await.unwrap();
+        } else {
+            let nook = NookDir::new(fixture.home.nook_dir());
+            fs::write(nook.setup_again(&project(), id(2)), "").unwrap();
+            let rechecked = scheduler.recheck_seen(project(), id(2), Vec::new(), None);
+            rechecked.await.unwrap();
+        }
+        let task = scheduler.wait(&project(), id(2)).await.unwrap();
+        let code = fs::read_to_string(worktree.join("code")).unwrap();
+        assert_eq!(code == "better\n", is_update);
         let new = [files(&["new"])];
-        let others = if is_edited { &new[..] } else { &[] };
-        assert_eq!(task.others_in_it(), others);
+        let others = if is_changed { &new[..] } else { &[] };
+        assert_eq!(task.others_in_it(), others, "{is_update}");
     }
 }
 
@@ -345,4 +338,24 @@ async fn files_are_compared_only_as_long_as_they_hold_nothing_back() {
     fixture.write_by_hand("code");
     retry().await;
     fixture.assert_from_others(&[files(&["code"])], "after the release");
+}
+
+/// Such a file would keep the worktree, or stop a gate, as often as somebody looks at the files.
+#[tokio::test]
+async fn a_file_that_macos_writes_by_itself_changes_nothing() {
+    let fixture = Fixture::with_two_gates("true");
+    fixture.request(MINE).await;
+    fixture.until_event(has_begun).await;
+    fixture.write_by_hand(".DS_Store");
+    fixture.write_by_hand("._code");
+    fixture.make("go");
+    fixture.ends(TaskState::Passed).await;
+    let shown = fixture.details().await;
+    assert_eq!(shown.worktree_now.unwrap_or_default().uncommitted, [""; 0]);
+
+    let commit = fixture.task().commit.unwrap();
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None);
+    dropped.await.unwrap();
+    assert!(!fixture.task().worktree.exists());
+    assert_eq!(fixture.repo.git(&["rev-parse", "nook/1"]), commit);
 }

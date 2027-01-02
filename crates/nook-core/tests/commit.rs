@@ -254,6 +254,33 @@ async fn an_added_an_edited_and_a_deleted_file_go_into_one_commit() {
     assert_eq!(task.state, TaskState::Verifying);
 }
 
+/// The Finder writes one of them, and macOS the others on a disk that cannot keep what a file has
+/// besides its text.
+#[tokio::test]
+async fn files_that_macos_writes_by_itself_are_committed_only_if_git_tracks_them() {
+    let files: [(&str, &[u8]); 2] = [("tracked/.DS_Store", b"old"), (".gitignore", b"ignored\n")];
+    let mut fixture = Fixture::new(&files);
+    let mut agent = FakeAgent::new();
+    for name in [
+        "tracked/.DS_Store",
+        ".DS_Store",
+        "ignored/.DS_Store",
+        "dir/._added",
+        "dir/added",
+        "._dir/file",
+    ] {
+        agent = agent.write(name, "new\n");
+    }
+
+    fixture.run(agent).await.unwrap();
+
+    assert_eq!(
+        fixture.changes_of_last_commit(),
+        "A\t._dir/file\nA\tdir/added\nM\ttracked/.DS_Store"
+    );
+    assert_eq!(fixture.status(), "?? .DS_Store\n?? dir/._added");
+}
+
 #[tokio::test]
 async fn a_change_left_after_the_agents_own_commit_goes_into_one_commit_on_top() {
     let mut fixture = Fixture::new(&[]);

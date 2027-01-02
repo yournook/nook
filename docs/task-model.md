@@ -90,6 +90,16 @@ The proofs hold only with these details:
 - **Gates run again only so often.** After the third time in the same run, the next stop of the daemon makes the task an Error. The model has no such limit, so what is proved also holds for the fewer cases in which nook gives the trigger.
 - **Cleaning reads the table.** It may touch a closed task, and a task that `clean` can move and that has nothing to approve. A person can still clean a task that needs review.
 
+### What you decide is about the run that you saw
+
+Between what you read and what you press, a task can run again: nook retries it, or you or somebody else does that in another window or on another device. So the terminal UI and the apps send the run that they showed with everything that you decide about a task, such as to drop, clean, retry, or update it. In the terminal UI, that is the run in the details if they are open, and otherwise the one on the board. If the task is at another run by then, nook does nothing and says what the task does now, so that you can look at it and decide again. What you press before the terminal UI has shown that does nothing. A run that waits in the queue is already another one. If the connection is lost before the answer comes, you can confirm the same again: a retry that nook has started already is not started twice.
+
+- **A stop is about the work on the task.** It also ends a later run if nook began every run since the one that you saw by itself: a retry, a resume after a limit, an update before a pull request, or the one in which the agent [solves a conflict](#the-base-branch-before-the-gates). If you, somebody else, or a lead began one of them, the stop is refused like everything else.
+- **A pull request can still be closed although the task runs again.** nook looks at the run once more right before it asks GitHub to close it. If the task runs again after that, while GitHub answers, the pull request is closed all the same. You can open it again on GitHub.
+- **A push and a merge are about a commit.** nook pushes and merges the commit that you confirmed, and no other one.
+- **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it. To end it is about the run that you saw, because nook can then merge what the task has.
+- **On the command line, you name only the task.** That means the task as it is when the command runs.
+
 ## Where a task starts
 
 A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[worktree]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.

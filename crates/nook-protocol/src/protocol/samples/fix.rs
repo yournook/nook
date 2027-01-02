@@ -40,6 +40,7 @@ pub fn all() -> Samples {
             Request::FixTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                run: None,
                 faults: sample_faults(),
                 prompt: "Fix it.".to_owned(),
                 as_of: 30,

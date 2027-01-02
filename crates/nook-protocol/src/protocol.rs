@@ -114,6 +114,17 @@ pub const PROTOCOL_VERSION: u32 = 82;
 pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 
 /// A message from a client to the daemon. Its `type` is the variant in snake case.
+///
+/// # The run of a task
+///
+/// A request that acts on a task has the `run` that the client showed when the person decided, as
+/// in [`Task::runs`]. If the task is at another run by then, the daemon does nothing and answers
+/// [`ErrorCode::TaskRanAgain`]. So a client that sends a request again, because it got no answer,
+/// sends the same `run`. Without a `run`, the request means the task as it is now.
+///
+/// [`Request::StopTask`] and [`Request::Interrupt`] also end a later run if nook began every run
+/// since by itself, see [`Seen::ensure_same_work`](crate::task::Seen::ensure_same_work). A push and
+/// a merge have the commit in their `target` instead, and no other commit is pushed or merged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {
@@ -139,6 +150,8 @@ pub enum Request {
     FinishSession {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Asks what an interactive agent has changed since its session started, with and without a
     /// commit. It answers [`Response::Changes`], and is refused if neither the session nor the
@@ -159,11 +172,15 @@ pub enum Request {
     Interrupt {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Stops an active task. It answers [`Response::Task`] when the task has ended.
     StopTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Lists the tasks of a project. It answers [`Response::Tasks`].
     ListTasks {
@@ -207,6 +224,8 @@ pub enum Request {
     ChangeTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         #[serde(flatten)]
         change: Reschedule,
     },
@@ -215,6 +234,8 @@ pub enum Request {
     EditPrompt {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         #[serde(flatten)]
         new: NewPrompt,
     },
@@ -223,18 +244,24 @@ pub enum Request {
     DeclineResume {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Removes the worktree of a finished task, and its branch if that is merged, or cancels one
     /// that did not start. It answers [`Response::TaskCleaned`].
     CleanTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Removes the worktree of a task that is not active and keeps its branch, with what was not
     /// committed yet. It answers [`Response::TaskDropped`].
     DropTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         note: Option<String>,
     },
@@ -243,8 +270,6 @@ pub enum Request {
     DecideTask {
         project: ProjectName,
         task: TaskId,
-        /// The run whose results the client showed, if any. The decision is refused if the task ran
-        /// again since.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
         verdict: Verdict,
@@ -254,6 +279,8 @@ pub enum Request {
     RecheckTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         /// The new limits of the gates that did not finish in the last run, for this task only. If
         /// there are any, only the checks without a result run again.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -268,12 +295,16 @@ pub enum Request {
     UpdateTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Runs the agent of a task that failed, ended in an error, or was dropped again, in the same
     /// worktree. It answers [`Response::Task`] at once. A refusal changes nothing.
     RetryTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         /// What the user adds to everything that they asked for before. If missing, the agent gets
         /// only what they wrote when they created the task.
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -286,6 +317,8 @@ pub enum Request {
     ResumeTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         /// If missing, the agent is told to go on.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         prompt: Option<String>,
@@ -309,6 +342,8 @@ pub enum Request {
     FixTask {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         /// From [`Response::FixPlan`].
         faults: Vec<Fault>,
         /// The text of the plan, or what the user made of it.
@@ -358,6 +393,8 @@ pub enum Request {
     StartConversation {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
     },
     /// Asks GitHub what [`Request::OpenPullRequest`] would do, and changes nothing. It answers
     /// [`Response::PullRequestPlan`], or with what is missing.
@@ -397,10 +434,13 @@ pub enum Request {
     },
     /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
     /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
+    /// To hold the task back is about every run of it, so the `run` counts only if `held` is false.
     /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
     HoldMerge {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         held: bool,
     },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
@@ -409,6 +449,8 @@ pub enum Request {
     ClosePullRequest {
         project: ProjectName,
         task: TaskId,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<u32>,
         /// The number of the pull request that the user saw.
         number: u64,
         /// It becomes a comment on the pull request, which stays open if that cannot be written.
@@ -1004,6 +1046,12 @@ pub enum ErrorCode {
     LineTooLong,
     /// The request is valid, but the daemon could not do it.
     RequestFailed,
+    /// The request was decided about an earlier run of the task, so nothing was done. The person has
+    /// to look at the task and decide again.
+    TaskRanAgain {
+        /// The run that the task is at, as in [`Task::runs`].
+        last: u32,
+    },
     /// The agent ended a sign-in by itself without a login, and its terminal says why.
     SignInFailed,
     VersionMismatch {

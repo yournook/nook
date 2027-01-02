@@ -10,20 +10,36 @@ use crate::Error;
 use crate::records::config::load_project;
 use crate::records::github_base;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskState};
 use crate::repository::branch::find_branch;
 use crate::repository::project::ProjectName;
 use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
 use crate::run::start::{Start, Starts};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Why {
+    /// By a person, or a lead for them.
+    Asked,
+    AfterMerge,
+}
+
+impl Why {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::Asked => "the user asked for the new changes of the tasks that it needs",
+            Self::AfterMerge => "its pull request would show changes that were merged already",
+        }
+    }
+}
+
 impl Scheduler {
-    pub async fn update(&self, project: ProjectName, id: TaskId) -> Result<Task, Error> {
-        let reason = "the user asked for the new changes of the tasks that it needs";
+    pub async fn update(&self, project: ProjectName, seen: impl Into<Seen>) -> Result<Task, Error> {
+        let seen = seen.into();
         self.blocking(move |this| {
             let (_, loaded) = load_project(&this.0.nook, &project)?;
             this.ensure_git(&loaded.config)?;
-            this.bring_up_to_date(&project, id, reason, |_, _, again| Ok(again))
+            this.bring_up_to_date(&project, seen, Why::Asked, |_, _, again| Ok(again))
         })
         .await
     }
@@ -32,13 +48,16 @@ impl Scheduler {
     pub(super) fn bring_up_to_date(
         &self,
         project: &ProjectName,
-        id: TaskId,
-        reason: &str,
+        seen: impl Into<Seen>,
+        why: Why,
         as_asked: impl Fn(&Task, &History, Again) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let (task, history) = (store.task(id)?, store.history(id)?);
+        seen.ensure_still(&task)?;
         ensure_updatable(&task, &history)?;
         let (commit, changes) = recheck::verified(id, &history)?;
         // The merge makes commits, and Nook tries it again and again.
@@ -82,6 +101,7 @@ impl Scheduler {
             }
         };
         self.run_again_by_itself(project, id, |task, history, _, _| {
+            seen.ensure_still(task)?;
             ensure_updatable(task, history)?;
             let (now, _) = recheck::verified(id, history)?;
             if now != update.commit {
@@ -90,8 +110,8 @@ impl Scheduler {
                 )));
             }
             let again = Again {
-                reason: reason.to_owned(),
-                runs: Runs::Update(update.clone()),
+                reason: why.reason().to_owned(),
+                runs: Runs::Update(update.clone(), why == Why::AfterMerge),
             };
             as_asked(task, history, again)
         })

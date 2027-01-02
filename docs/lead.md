@@ -32,7 +32,7 @@ It can use the `nook` commands just as you do, such as `nook status`, `nook run 
 
 **A project that nook stopped** can only be started by you, because [what the lead did](security-model.md#what-nook-protects) can be the reason. nook refuses `nook project start` to every lead then, and shows it to you.
 
-The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`. With `nook --host`, only the questions of Claude Code protect you. The daemon on the other machine [doesn't know that an agent is asking](security-model.md#what-nook-protects), so it refuses nothing.
+The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`. With `nook --host`, only the questions of Claude Code protect you. The daemon on the other machine [doesn't know that an agent is asking](security-model.md#what-nook-protects), so it refuses nothing. Each of these commands names only the task, so if the task runs again before you answer yes, your answer counts for the new run.
 
 ## The lead of a group
 

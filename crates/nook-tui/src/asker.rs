@@ -8,7 +8,7 @@ use std::thread;
 use std::time::Instant;
 
 use anyhow::anyhow;
-use nook_client::{Connection, unexpected};
+use nook_client::{Connection, Refusal, unexpected};
 use nook_protocol::init::{Draft, Preset};
 use nook_protocol::project::DisplayName;
 use nook_protocol::protocol::{GroupKey, GroupName, Request, Response, ToGroup};
@@ -158,6 +158,12 @@ pub(crate) enum Got {
     Repositories(Vec<PathBuf>),
     Projects(Changed),
     Offer(Offer),
+    /// Nothing was done, because the task ran again since the user looked at it. It is at the run
+    /// `last`, and `says` tells the user.
+    RanAgain {
+        says: String,
+        last: u32,
+    },
     Nothing,
 }
 
@@ -173,6 +179,7 @@ impl Got {
     pub(crate) fn unexpected(self) -> String {
         match self {
             Self::Response(response) => said(unexpected(response)),
+            Self::RanAgain { says, .. } => says,
             other => format!("nook got another answer than it asked for: {other:?}"),
         }
     }
@@ -196,11 +203,18 @@ impl Want {
         let access = &accesses[&machine];
         let _waiting = access.waits.begin(Instant::now());
         let response = { access.connect() }.and_then(|mut daemon| send(&mut daemon, &request));
-        Ok(match response.map_err(said)? {
-            Response::Agents { agents } => Got::Agents(agents),
-            Response::Repositories { folders } => Got::Repositories(folders),
-            other => Got::Response(other),
-        })
+        match response {
+            Ok(Response::Agents { agents }) => Ok(Got::Agents(agents)),
+            Ok(Response::Repositories { folders }) => Ok(Got::Repositories(folders)),
+            Ok(other) => Ok(Got::Response(other)),
+            Err(error) => match Refusal::ran_again(&error) {
+                Some(last) => Ok(Got::RanAgain {
+                    says: said(error),
+                    last,
+                }),
+                None => Err(said(error)),
+            },
+        }
     }
 }
 

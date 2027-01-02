@@ -14,7 +14,7 @@ use std::path::Path;
 use nook_protocol::event::{ChangesKept, Event};
 
 use super::away;
-use super::clean::Found;
+use super::clean::{Found, cannot_be_read};
 use super::commits::is_only_at;
 use super::drop_task::short;
 use super::rest::Keeper;
@@ -25,6 +25,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::prepared::{self, made::LeftOut};
 use crate::repository::task_git::TaskGit;
+use crate::system::files::is_gone;
 
 const KEPT: &str = "refs/nook/kept";
 
@@ -103,8 +104,14 @@ pub(super) fn remove(
     keeper: Keeper<'_>,
     earlier: Option<&ChangesKept>,
 ) -> Result<(Option<String>, Option<ChangesKept>), Error> {
-    let kept = keep(store, task.id, git, history, earlier)?;
-    let left = away::remove(repo, &task.worktree, keeper, &["--force"])?;
+    let worktree = &task.worktree;
+    // The teardown can have deleted it.
+    let kept = if is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
+        None
+    } else {
+        keep(store, task.id, git, history, earlier)?
+    };
+    let left = away::remove(repo, worktree, keeper, &["--force"])?;
     Ok((left, kept))
 }
 

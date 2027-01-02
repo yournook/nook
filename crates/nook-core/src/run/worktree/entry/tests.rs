@@ -46,7 +46,7 @@ fn the_files_of_a_worktree_name_it_also_after_they_were_moved() {
     let worktree = home.path().join("worktree");
     let moved = home.path().join("deep/below/moved");
     let [git_dir, other] = ["a", "b"].map(|name| home.path().join(".git/worktrees").join(name));
-    for dir in [&moved, &git_dir, &other] {
+    for dir in [&worktree, &moved, &git_dir, &other] {
         fs::create_dir_all(dir).unwrap();
     }
     let is_it = || names(&moved, &worktree, &git_dir).unwrap();

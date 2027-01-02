@@ -200,6 +200,7 @@ impl Fixture {
         let run = CheckRun {
             task: &self.task,
             project: &self.project,
+            place: None,
             config: &self.config,
             prepared: None,
             commit: &self.commit,
@@ -1073,6 +1074,7 @@ async fn a_shutdown_during_a_check_moves_the_task_to_error() {
         let run = CheckRun {
             task: &fixture.task,
             project: &fixture.project,
+            place: None,
             config: &fixture.config,
             prepared: None,
             commit: &fixture.commit,

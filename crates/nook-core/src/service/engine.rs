@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use nook_agent::Kind;
-use nook_protocol::event::StartedBy;
 use tokio::sync::watch;
 
 use crate::Error;
@@ -101,7 +100,11 @@ impl Engine {
 
     #[expect(clippy::too_many_lines, reason = "it has one arm for each request")]
     async fn answer(&self, request: Request, is_person: bool) -> Result<Reply, Error> {
-        let s = &self.scheduler;
+        let s = &if is_person {
+            self.scheduler.clone()
+        } else {
+            self.scheduler.for_a_lead()
+        };
         let response = match request {
             Request::Hello { protocol } => hello(self, protocol),
             Request::Ping => Response::Pong,
@@ -144,14 +147,7 @@ impl Engine {
                 account,
                 without_sign_out,
             } => Response::Accounts(s.remove_account(account, without_sign_out).await?),
-            Request::Run(new) => {
-                let who = if is_person {
-                    StartedBy::Person
-                } else {
-                    StartedBy::Lead
-                };
-                s.request_for(who, new).await?.into()
-            }
+            Request::Run(new) => s.request(new).await?.into(),
             Request::FinishSession { project, task } => {
                 s.finish_session(project, task).await?;
                 Response::FinishRequested
@@ -325,6 +321,11 @@ impl Engine {
                 .merge_pull_request(project, task, target, method)
                 .await?
                 .into(),
+            Request::HoldMerge {
+                project,
+                task,
+                held,
+            } => s.hold_merge(project, task, held).await?.into(),
             Request::ClosePullRequest {
                 project,
                 task,

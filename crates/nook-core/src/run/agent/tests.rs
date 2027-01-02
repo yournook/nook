@@ -126,6 +126,7 @@ async fn talks(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        place: None,
         repo: &task.worktree,
         agent: &agent,
         prompt,
@@ -254,6 +255,7 @@ async fn left_after_start(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        place: None,
         repo: &task.worktree,
         agent: &agent,
         prompt: Some("a"),
@@ -357,6 +359,7 @@ async fn an_agent_whose_command_is_known_gets_the_chosen_account_also_without_a_
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            place: None,
             repo: &task.worktree,
             agent: &agent,
             prompt: None,
@@ -432,6 +435,7 @@ async fn a_run_whose_agent_cannot_start_names_the_account_that_it_needed() {
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            place: None,
             repo: &task.worktree,
             agent: &agent,
             prompt: None,
@@ -540,6 +544,7 @@ async fn waits(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        place: None,
         repo: &task.worktree,
         agent: &agent,
         prompt: Some("go on"),
@@ -736,6 +741,7 @@ async fn goes_on_or(
     let run = AgentRun {
         task: &task,
         project: &fixture.project,
+        place: None,
         repo: &task.worktree,
         agent: &agent,
         prompt: if_gone.map(|_| "go on"),
@@ -820,6 +826,7 @@ async fn a_start_can_be_stopped_while_nook_looks_at_what_the_agent_must_not_chan
         let run = AgentRun {
             task: &task,
             project: &fixture.project,
+            place: None,
             repo: &task.worktree,
             agent: &agent,
             prompt: Some("a"),
@@ -903,6 +910,7 @@ impl Told {
         let run = AgentRun {
             task: &self.task,
             project: &self.fixture.project,
+            place: None,
             repo: &self.task.worktree,
             agent: &self.agent,
             prompt: Some("Do it."),

@@ -15,7 +15,8 @@ pub struct DiffSummary {
     pub base_commit: String,
     pub files: Vec<FileChange>,
     /// The message of one of the commits since `base_commit` tells GitHub to run no checks. `None`
-    /// if an older Nook recorded this, because it did not look.
+    /// if nobody can tell what one of them says, or if an older Nook recorded this, because it did
+    /// not look.
     #[serde(default)]
     pub skips_ci: Option<bool>,
 }

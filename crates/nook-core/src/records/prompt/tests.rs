@@ -93,7 +93,7 @@ fn a_changed_task_keeps_its_place_and_what_it_was_asked_stays_in_the_events() {
     let before = store.task(id).unwrap();
     let text = "名前を変える\n\n- 二行目";
 
-    let changed = store.edit_prompt(id, &new(text, None)).unwrap();
+    let changed = store.edit_prompt(id, &new(text, None), false).unwrap();
 
     assert_eq!(changed, store.task(id).unwrap());
     let expected = Task {
@@ -112,10 +112,10 @@ fn a_changed_task_keeps_its_place_and_what_it_was_asked_stays_in_the_events() {
         matches!(&events[0].event, Event::TaskCreated(it) if it.prompt.as_deref() == Some("a\nb"))
     );
 
-    store.edit_prompt(id, &new(text, None)).unwrap();
+    store.edit_prompt(id, &new(text, None), false).unwrap();
     assert_eq!(store.events(id).unwrap().len(), events.len());
     let long = "x".repeat(LONGEST_TEXT + 1);
-    let refused = store.edit_prompt(id, &new(&long, None)).unwrap_err();
+    let refused = store.edit_prompt(id, &new(&long, None), false).unwrap_err();
     assert!(refused.to_string().contains("too long"), "{refused}");
     assert_eq!(store.events(id).unwrap().len(), events.len());
 
@@ -140,7 +140,9 @@ fn a_text_after_the_start_changes_nothing() {
     let events = store.events(id).unwrap();
     let seen = Some(Expected::Unstarted(Some("a\nb".to_owned())));
 
-    let refused = store.edit_prompt(id, &new("late", seen)).unwrap_err();
+    let refused = store
+        .edit_prompt(id, &new("late", seen), false)
+        .unwrap_err();
 
     assert!(
         refused.to_string().contains("has started already"),

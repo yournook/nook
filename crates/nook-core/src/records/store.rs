@@ -42,7 +42,7 @@ use self::convert::{STEPS, Step};
 pub use self::readable::{Newer, ensure_readable, is_too_new, newer};
 use crate::Error;
 use crate::records::hold::{self, Hold, Limits};
-use crate::records::pull_request::PullRequestStatus;
+use crate::records::pull_request::{ByNook, PullRequestStatus};
 use crate::records::queue::{self, PrioritySource, Reschedule};
 use crate::records::stop::{Stop, lets_start};
 use crate::records::store::kept::Kept;
@@ -55,7 +55,8 @@ use crate::system::paths::NookDir;
 use nook_protocol::dependency::{self, Blocker};
 use nook_protocol::earlier::Links;
 use nook_protocol::event::{
-    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
+    BlockersChanged, Event, MergeStarted, RecordedEvent, StateChanged, TaskCreated, from_millis,
+    to_millis,
 };
 use nook_protocol::pattern::PathPattern;
 use nook_protocol::protocol::Snapshot;
@@ -819,11 +820,41 @@ impl EventStore {
         id: TaskId,
         decide: impl FnOnce(&Task) -> Result<Option<Event>, Error>,
     ) -> Result<Task, Error> {
+        self.record_all_checked(id, |task| Ok(decide(task)?.into_iter().collect()))
+    }
+
+    /// The same for several events at once.
+    pub(crate) fn record_all_checked(
+        &mut self,
+        id: TaskId,
+        decide: impl FnOnce(&Task) -> Result<Vec<Event>, Error>,
+    ) -> Result<Task, Error> {
         let changed = self.append(|tasks| {
-            let event = decide(tasks.task(id)?)?;
-            Ok(event.map(|event| (id, vec![event])))
+            let events = decide(tasks.task(id)?)?;
+            Ok((!events.is_empty()).then_some((id, events)))
         })?;
         changed.map_or_else(|| self.task(id), Ok)
+    }
+
+    /// Nook is about to ask GitHub for what `started` says. It may only if the task is as it was
+    /// judged and [`Task::merge_by_nook`] still says so in this moment, in which a person can hold
+    /// it back or stop the project. Returns whether it may.
+    ///
+    /// After an answer that got lost, the same is not recorded again.
+    pub(crate) fn record_merge_started(
+        &mut self,
+        id: TaskId,
+        started: MergeStarted,
+        is_as_judged: impl FnOnce(&Task) -> bool,
+    ) -> Result<bool, Error> {
+        let mut may = false;
+        self.append(|folded| {
+            let task = folded.task(id)?;
+            may = task.merge_by_nook(folded.stop.is_some()) == ByNook::Now && is_as_judged(task);
+            let is_new = may && !task.has_begun_to_merge();
+            Ok(is_new.then(|| (id, vec![Event::MergeStarted(started)])))
+        })?;
+        Ok(may)
     }
 
     pub fn task(&self, id: TaskId) -> Result<Task, Error> {

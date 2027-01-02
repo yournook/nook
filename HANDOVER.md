@@ -1,89 +1,68 @@
-# Handover: refuse an action that was decided about an earlier run (#720)
+# Handover: refuse an action that was decided about an earlier run (#720), corrected after the review
 
-This branch starts from `merge-passed-tasks-by-itself` (#740) at `fe525f53`. It has the commits of the earlier session (`claude/nook-solo-work-aaozg2`), which I read in full, and mine on top.
+This branch has the work of the author (`claude/nook-task-requests-oberkj`), merged with `main` in `e5bc01f3`, and then the corrections for the nine findings in `REVIEW.md` of `claude/review-nook-task-requests-vanjrc`. To see only the corrections: `git diff e5bc01f3..`.
 
-## What changed
+In the merge, `hold_merge.rs` was the only conflict. It has what `main` does, and the run as the author added it.
 
-- **Protocol:** each request that acts on a task has an optional `run`, the one that the person saw (`Task::runs`). Without it, a request works as before. There is one new error code, `task_ran_again`. `PROTOCOL_VERSION` and the `VERSION` of the database are not raised.
-- **The rule** is in one place: `Seen::ensure_still` in `crates/nook-protocol/src/task/seen.rs`. The daemon asks it under the lock that keeps the task from running again, and once more after it had to wait for Git or GitHub.
-- **The refusal** is the same for every request, an approval too, and says what the task does now: "task 7 ran again since you looked at it, so nothing was decided about run 1; run 2 is running now; look at it and decide again". It is translated to ja, es, fr, and de.
-- **Terminal UI:** a dialog sends the run that the task had when the dialog was opened. After this refusal, which the dialog shows, the next `enter` is about the run of now. After any other error, such as a lost connection, it stays with the old run, so nothing is done twice.
-- **Apps:** everything is in `gui/crates/model`. A question sends the run of the details that the person read. After the refusal, the question is asked again about the task as it is now, with what the person wrote, through the `asks_anew` that the apps had already.
-- **Command line:** it sends no run, so nothing changes, except for the new words of the refusal.
-- **Documents:** `docs/task-model.md`, "What you decide is about the run that you saw", and "A request" in `CONTRIBUTING.md`.
+## The findings, one by one
 
-No file in `gui/apps/desktop` or `gui/apps/ios` changed. In `gui/crates/ffi`, only a comment did.
+| Finding | Commit | What it does now | The test that fails without it |
+| --- | --- | --- | --- |
+| 1. A stop is refused although the task never stopped working | `17830a11` | `Seen::ensure_same_work`, beside `ensure_still`, accepts an earlier run if nook began every run since by itself. `stop_task` and `interrupt` ask it. | `a_stop_counts_also_for_the_runs_that_nook_began_by_itself_after_the_one_that_was_seen`, `a_task_counts_the_last_runs_that_nobody_asked_for`, `a_stop_that_was_decided_while_the_agent_still_worked_stops_it_while_it_solves`, `the_pull_request_opens_after_the_merge_with_only_its_own_changes` |
+| 2. The dialog sends the run of the board | `c73ae9cf` | `App::run_on_screen`: the run of the results in the details if they are open, otherwise that of the board. A conversation uses it too. | `a_dialog_over_the_details_is_about_the_run_that_they_show` |
+| 3. The next `enter` can act on the new run although nobody could read the refusal | `70726eef`, `a259fefe` | The refusal is kept apart from other errors (`Form::ran_again`). Until it was drawn, `enter` does nothing, and neither a key nor a new plan removes it. | `what_is_pressed_before_the_refusal_was_drawn_does_nothing_and_does_not_hide_it`, `a_retry_in_place_of_a_resume_still_says_that_the_task_ran_again`, `that_the_task_ran_again_goes_away_once_the_user_goes_on` |
+| 4. A pull request can be closed although the task runs again | `052b59e9` | The daemon looks at the run once more after the comment, right before it closes. `docs/task-model.md` names the gap that stays. | `a_pull_request_stays_open_if_the_task_runs_again_while_github_is_asked` |
+| 5. The new run comes from the board | `70726eef`, `f245b7ba` | `ErrorCode::TaskRanAgain` has `last`, and the dialog moves to that run. | `each_action_names_the_run_that_was_shown_until_the_user_hears_of_another` |
+| 6. What a lead is allowed to do names no run | `19c16dfe` | One sentence in `docs/lead.md`. | Only a document |
+| 7. The refusal can say what is not so | `0291b792` | "so nothing was done now", in all languages. | `only_what_was_decided_about_the_run_of_now_counts`, and the tests of `nook-words` |
+| 8. One check has no test | `70f3afc2` | Something can come between the two, so the check under the lock stays. The one before it is gone, because no test could notice it. | `a_task_that_ran_again_since_it_was_seen_is_not_cleaned` |
+| 9. A page is out of date | `491a050a`, `ce211039` | `docs/terminal-ui/actions.md` is about everything that is confirmed, with the exceptions. `docs/security-model.md` names the apps too. I searched the other pages and found no more. | Only documents |
 
-## Every request that acts on a task
+## What I decided
 
-| Request | Bound to | Why |
-| --- | --- | --- |
-| `finish_session` | run | It ends the conversation that the person sees, not a later one. |
-| `interrupt`, `stop_task` | run | They would stop a run that the person does not know of. |
-| `change_task` | run | A queued retry is another run than the one before it. |
-| `edit_prompt` | run, and the text that it replaces (`expects`, as before) | The text goes into the next run, so it has to be known which one that is. |
-| `decline_resume` | run | It is about the resume after this run. |
-| `clean_task`, `drop_task` | run | They remove the worktree, which the new run needs. |
-| `decide_task` | run (as before) | An approval also needs the branch at the recorded commit. |
-| `recheck_task` | run, and the commit of the branch (`seen`, as before) | |
-| `update_task` | run | Asked again after Git has merged, because that takes time. |
-| `retry_task`, `resume_task` | run | Sent again after a lost answer, they start no second run. |
-| `fix_task` | run, and the faults of the plan (`as_of`, as before) | |
-| `start_conversation` | run | As a retry. |
-| `close_pull_request` | run, and the number of the pull request (as before) | Asked before and after GitHub answers. |
-| `hold_merge` with `held: false` | run | nook can merge what the task has right after it. |
-| `hold_merge` with `held: true` | nothing | It only keeps nook from something, and it lasts for every later run. To refuse it would be the more dangerous answer. |
-| `open_pull_request`, `merge_pull_request` | commit, in `target` | No other commit is pushed or merged, which is stricter than the run. |
-| `open_issue` | the run whose note it is, in `confirmed` | A later run does not change that note. |
-| `attach` | nothing | It shows the terminal, and the person sees what they type into. |
-| `delete_logs` | nothing | Only the command line sends it, and only the logs of closed tasks go. |
+- **The event of an update says whether nook began it** (`StateChanged::auto_update`). Nothing else told an update before a pull request from one that a person asked for. An older event does not have it, so that update counts as asked for, and the stop is refused: the safe side.
+- **A task counts the runs that nobody asked for** (`Task::unasked_runs`), so the rule needs only the task and not its history. Both fields are additive. All of `ways.jsonl` changed for it, and I compared the file: the new field is the only difference.
+- **`TaskRanAgain` with data** is not additive to the branch of the author, but it is to `main`, where no message has this code yet.
+- **A run that a lead began** refuses a stop, as decided.
+- **A dialog that is open keeps the run that it began with,** even if the details below it move on. An approval still takes its run from the results whose reasons were shown.
+- **The apps** need no correction for 2, 3, and 5: they take the run from the details, and ask the whole question again after the refusal. Only the call of `Refusal` changed.
+- **The old words of the refusal** moved to `daemon-earlier.txt` with their translations, because daemons of `main` say them.
 
-`stop_project`, `remove_project`, and the requests about issues act on tasks too, but what the person decides there is about the project or the text of an issue, so they have no run.
+## What is still true from the author
 
-`a_request_that_acts_on_a_task_can_name_the_run_that_was_seen` in `crates/nook-protocol/src/protocol/tests.rs` fails if a new request about a task has no `run` and is not listed there as an exception.
-
-## Between the press and the daemon
-
-- **nook retries or resumes by itself, or another window or device does:** each of these raises `Task::runs`, so the request is refused.
-- **A queued run that has not started:** a retry that waits in the queue counts as the next run already, so what was decided about the run before it is refused. The first run has the number 1 from the time when the task is created. If it starts before the request arrives, the run is the same, and the table of states decides as before.
-- **Sent again after a lost connection:** a retry, resume, recheck, update, or conversation that was done already is refused. A second drop or clean is refused because the task is closed.
-- **The daemon restarts and checks the same run again:** the number stays, so the request counts.
-- **The agent is asked to solve a conflict before the gates:** nook counts that as a run of its own. So a stop that was pressed just before it is refused and has to be pressed again.
-
-## What I did in this session
-
-- Wrote the two tests that were missing. To find them, I switched off each of the 20 places in the daemon that ask for the run, one at a time, in a throwaway copy. 18 had a test that failed. `scheduler/clean.rs` (the task has a merged pull request) and the first check in `scheduler/end.rs` (the pull request is closed already) had none. Both have one now, which I saw fail without the check.
-- Corrected the documents: to end a hold is about the run, although to hold is not.
-- Wrapped two lines that `cargo fmt` leaves alone, and renamed a parameter.
+- Each request that acts on a task has an optional `run`. Without it, the request works as before, and the command line sends none. `PROTOCOL_VERSION` and the `VERSION` of the database are not raised.
+- Every other request asks `Seen::ensure_still` under the lock that keeps the task from running again, or once more after it waited for Git or GitHub. Closing a pull request has no such lock, see finding 4.
+- Not bound to a run: `hold_merge` with `held: true` (it only keeps nook from something), `open_pull_request` and `merge_pull_request` (they name the commit), `open_issue` (it names the note), `attach`, and `delete_logs`. `a_request_that_acts_on_a_task_can_name_the_run_that_was_seen` fails if a new request about a task is neither bound nor listed.
+- No file in `gui/apps` changed.
 
 ## What I ran
 
-On Linux x86-64 with Git 2.43.0. The tests of the workspace ran as a normal user, not as root.
+On Linux x86-64 with Git 2.43.0. The tests ran as a normal user (`tester`), because this container works as root. The container caused some failures, and those tests passed once the cause was gone:
 
 | What | Result |
 | --- | --- |
 | `cargo fmt --all --check`, in the root and in `gui` | clean |
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | clean |
 | The same in `gui`, with `--exclude nook-app` | clean |
-| `cargo test -p nook-core` | 2738 passed |
-| `cargo test` of every other crate but `nook-cli` | 2300 passed |
-| `cargo test -p nook-cli` | 791 passed, and 21 failed because the container had no `ssh` |
-| These 21 again, with OpenSSH installed: `host::` and `e2e_script` | all passed |
-| The end-to-end cases, with `--include-ignored` | all 30 cases as expected |
-| `cargo test` in `gui`, with `--exclude nook-app` | 121 passed, and 2 tests of `nook-app-link` failed as root. All 37 of that crate passed as a normal user. |
+| `cargo test -p nook-core` | 2762 passed, 4 failed. One was `ways.jsonl`, which lacked the new field and has it now. Two in `repository_config.rs` failed because Git refuses a repository of another user, and passed as root. `an_enter_goes_only_some_time_after_the_program_has_read_the_text` failed while other builds kept the machine busy, and passed alone. This change does not touch it. |
+| `cargo test` of every other crate but `nook-cli` | 2308 passed |
+| `cargo test -p nook-cli` | 779 passed, 33 failed: 32 in `update` and `hook` because Linux lets nobody link a file of root, and 1 in `init` because the user has no `cargo`. With the file given to the user, all of `update` and `hook` passed (86). The one in `init` passed as root. |
+| The end-to-end cases, `e2e_script -- --include-ignored` | every case ended as expected |
+| `cargo test` in `gui`, with `--exclude nook-app` | 159 passed |
 | `cargo test -p nook-words` with the texts of the apps, as in CI | passed |
 
-After the last two tests were added, I ran again: formatting, clippy, the tests that are about this rule, and `decisions.rs`. The whole run above is from before that, and only tests changed since.
+After the whole runs, only the golden file and one assertion in `form/tests.rs` changed, and I ran both again.
+
+**I took each correction out by hand** in a copy, 22 changes one at a time: both places that ask for a stop, each of the three kinds of runs that nook begins, the recorded `auto_update` both ways, the rule itself, each look at the run in `close_pull_request` after the first, the one in `clean.rs`, `last` in the daemon and in the client, and each part of the dialog. A test failed for every one. For one of them, that took a new assertion (`a259fefe`).
 
 ## What is missing
 
-- **Not built or run:** `nook-app` (the app for the Mac) and the app for iOS. I searched both for calls of the methods that changed, and found none: they go through `Machine::perform`, `approve`, and `finish_conversation`, whose parameters are as before.
-- **Not run:** the tests with the real `cargo-mutants` and the proofs in Lean. Neither tool is installed here, and `formal/` is not changed.
-- **Nothing sends `hold_merge`:** on this branch, neither the command line nor the terminal UI nor the apps do, although `Request::allowed` names `nook task hold-merge`. That comes from #740. Whoever adds it to a client sends the `run` that it showed.
+- **Not built or run:** `nook-app` (the Mac) and the app for iOS. Neither calls anything whose parameters changed.
+- **Not run:** the proofs in Lean. `formal/` is not changed.
+- The translations in de, es, fr, and ja were not read by a native speaker.
 
 ## What a reviewer should look at first
 
-1. The decision that a hold is not refused, in `crates/nook-core/src/service/scheduler/hold_merge.rs`.
-2. `crates/nook-core/src/service/scheduler/seen_tests.rs`, which sends every request through the daemon.
-3. `was_answered` in `crates/nook-tui/src/form/answers.rs`: only this refusal moves a dialog to the run of now.
-4. `finish_conversation` in `gui/crates/model/src/ask.rs` and `Talk::run` in `crates/nook-tui/src/talk.rs`: they send no run as long as the client has not heard of the conversation from the daemon.
+1. `Seen::ensure_same_work` and `StateChanged::is_unasked` in `nook-protocol`: which runs count as begun by nook.
+2. `RanAgain`, `what_went_wrong`, and `was_drawn` in `crates/nook-tui/src/form.rs`, and its one call in `form_view.rs`.
+3. The third look in `close_pull_request`, `crates/nook-core/src/service/scheduler/end.rs`.

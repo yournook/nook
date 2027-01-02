@@ -13,8 +13,8 @@ use super::drop;
 use crate::action::Action;
 use crate::app::Bottom;
 use crate::keys::fill;
-use crate::ui_settings::Keys;
 use crate::{no_resume, prompt_form};
+use nook_client::ui_settings::Keys;
 
 /// Why the `task` waits: because of its closed pull request, for the same files as one that runs, or
 /// `for_what`.

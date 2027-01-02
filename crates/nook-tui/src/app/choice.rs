@@ -11,7 +11,7 @@ use crate::machine::ProjectKey;
 use crate::project_group::Entry;
 use crate::reader::Reading;
 use crate::text::fold;
-use crate::ui_settings::{KeyAction, Screen, Window};
+use nook_client::ui_settings::{KeyAction, Screen, Window};
 
 impl App {
     pub(crate) fn open_details(&mut self) {

@@ -25,8 +25,8 @@ use crate::text::{fit, fit_end, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::then::Then;
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::{KeyAction, Keys, Window};
 use crate::view::more;
+use nook_client::ui_settings::{KeyAction, Keys, Window};
 
 use ratatui::layout::Rect;
 use ratatui::style::Style;

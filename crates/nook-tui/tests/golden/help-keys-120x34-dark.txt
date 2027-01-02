@@ -1,0 +1,99 @@
+ app  ? Help                                                                                 6 need you  4 of 4 running
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4╭─ Help ─────────────────────────────────────────────────────────────────────────────────────── ✕ ─╮in the… │
+          │                        │                                                                         │        │
+          │ The columns            │ space       Lists what you can do here.                                 │·PR ────╯
+          │ The projects           │ ?           Explains the words and marks.                               │
+          │ Groups of projects     │ enter       Opens what is chosen.                                       │─── 1d ─╮
+          │ The line of a task     │ u V         Shows your usage, or updates nook.                          │eature… │
+          │ Gates                  │ ,           Changes the settings and the keys.                          │        │
+          │ Approve, reject, drop  │ q esc       Goes one step back.                                         │·PR ────╯
+          │ Talking to the agent   │ ctrl+c x2   Leaves nook. On the board, q q too.                         │
+          │ Talking to the lead    │                                                                         │
+          │ GitHub                 │ h j k l     Move, like the arrows.                                      │
+          │ Issues                 │ gg G        Go to the first, and to the last.                           │
+          │ Agents                 │ ctrl+d/u    Moves further down, or up.                                  │
+          │ Keys                   │ 0-9         On the board: 1 8 goes to task 18.                          │
+          │                        │ / n N       Finds. Then goes on, or back.                               │
+          │                        │ :           Takes a command, such as :new.                              │
+          │                        │ ✕           Closes. You can click the rest too.                         │
+          │                        │                                                                         │
+          │                        │ https://github.com/yournook/nook/blob/main/docs/terminal-ui.md          │
+          │                        │ #keys-outside-a-text-field                                              │
+          │                        │                                                                         │
+          │  enter Read more   esc Close   j k  Topic                                                        │
+          ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+                     │                                         ↓ 1 more
+                     │
+                     │
+                     │
+  + Add a project    │
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+tuuutvCvvvvvvtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttxoxooooxoooxtjtjjtjtjjjjjjjt
+.....................p..................................................................................................
+..rrrrrrrr...........p.iiiiii.........i...bbbbbbb.........b...zzzzz.zzz...............z...mmmmm......................m..
+.....................p.hhhhhhhhhhhhhhhh...aaaaaaaaaaaaaaaaa...yyyyyyyyyyyyyyyyyyyyyyyyy...llllllllllllllllllllllllllll..
+kvkvwwwvvvvvvvvvvvvvvppp.i.hh.pppp.hh.pp.pp.b.hh.ppppp.hh.pp.BBvCvkkvBvkkkvBBBBBBvkkkvBB.pp.m.hh.pppppppppppppppp.hh.pp.
+kvvxooxvffcctddddtcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccvwvcc........p.
+..........cttttttttttttttttttttttttqtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc........p.
+..........cttttttttttttttttttttttttqtAAAAAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttchhh.ppppp.
+..........cttttttttttttttttttttttttqtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAAAAAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttcppp.hh.pp.
+..........cttttttttttttttttttttttttqtAtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc........p.
+..........cttttttttttttttttttttttttqtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc........p.
+..........cttttttttttttttttttttttttqtAtAAAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttchhh.ppppp.
+..........cttttttttttttttttttttttttqtAAAAAAtAAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAtAtAtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAAtAttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAAAAAAAAttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cvggggvvvvvvvvvvvvvvvvvvtqtAAAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAtAtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtAtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqteeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeettttttttttc..........
+..........cttttttttttttttttttttttttqteeeeeeeeeeeeeeeeeeeeeeeeeettttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cttttttttttttttttttttttttqtttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........ctsnnnnnsnnnnsnnnnstvCCCvvvvvvvttjtjttjjjjjttttttttttttttttttttttttttttttttttttttttttttttttttttttttc..........
+..........cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc..........
+.....................p.........................................h.h.hhhh.................................................
+.....................p..................................................................................................
+.....................p..................................................................................................
+.....................p..................................................................................................
+..h.hhh.h.hhhhhhh....p..................................................................................................
+tvCCCCCvvvvvvtvCCCCCvvvvvvtvCvvvvvvvvvtvCvvvvvvvvtvCvvvvvvvtvCvvvvvttttttttttttttttttttttttttttttttttttttttttttttttttttt
+
+a blue
+b blue bold
+c blue on panel
+d blue on panel bold
+e blue on panel underlined
+f blue on surface
+g blue on surface bold
+h dim
+i dim bold
+j dim on panel
+k dim on surface
+l green
+m green bold
+n ink on blue bold
+o ink on yellow bold
+p line
+q line on panel
+r mauve bold
+s on blue
+t on panel
+u on panel bold
+v on surface
+w on surface bold
+x on yellow
+y yellow
+z yellow bold
+A yellow on panel bold
+B yellow on surface
+C yellow on surface bold

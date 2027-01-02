@@ -163,6 +163,7 @@ The mark is then `▸`. This is a personal setting, so the `nook.toml` of a repo
 | `S` | Reads the issues now, as `nook issue sync` does |
 | `u` | Shows [how much of your plan is used](usage.md) |
 | `v` | Lists [the closed tasks](closed-tasks.md) |
+| `,` | Opens [the settings and the keys](settings.md#change-them-on-a-screen), in which you change them |
 | `space` | Lists what you can do here, with the keys |
 | `?` | Opens [the help](../terminal-ui.md#help) |
 | `:` | Takes [a command](../terminal-ui.md#commands) |

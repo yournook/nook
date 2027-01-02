@@ -13,7 +13,7 @@ use crate::project_form::Change;
 use crate::project_group::{Card, Digits};
 use crate::select::Place;
 use crate::ui::Does;
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
@@ -36,6 +36,7 @@ pub(crate) enum Top {
     Help(Topic),
     Usage,
     NewVersion,
+    Settings,
     Agree,
     Form,
     ProjectForm,
@@ -109,6 +110,7 @@ impl App {
         match self.bottom {
             _ if self.shows_usage.is_some() => Top::Usage,
             _ if self.new_version.dialog.is_open() => Top::NewVersion,
+            _ if self.settings_window.open.is_some() => Top::Settings,
             _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
             _ if self.project_form.is_some() => Top::ProjectForm,
@@ -130,6 +132,7 @@ impl App {
         let digits = self.take_digits(control);
         let has_field = self.has_dialog()
             || self.account_dialog.question.is_some()
+            || self.types_in_settings()
             || matches!(self.bottom, Bottom::Find(_) | Bottom::Command(_));
         let types = has_field && self.new_project.is_none();
         if !types {
@@ -192,6 +195,7 @@ impl App {
             Top::Help(topic) => self.help_key(topic, key),
             Top::Usage => self.usage_key(key),
             Top::NewVersion => self.new_version_key(key),
+            Top::Settings => self.settings_key(key),
             Top::Agree => self.agree_key(key),
             Top::Form => self.form_key(key),
             Top::ProjectForm => self.project_form_key(key),
@@ -413,6 +417,8 @@ impl App {
         }
         if self.shows_usage.is_some() {
             self.paste_into_question(pasted);
+        } else if self.settings_window.open.is_some() {
+            self.paste_into_settings(pasted);
         } else if self.form.is_some() {
             self.paste_into_form(pasted);
         } else if self.project_form.is_some() {
@@ -517,6 +523,8 @@ impl App {
             Does::Pick(at) if self.top() == Top::NewProject => self.pick_kind(at),
             Does::Pick(at) if self.top() == Top::Agree => self.open_waiting_issue(at),
             Does::Pick(at) if self.top() == Top::Usage => self.pick_account(at),
+            Does::Pick(at) if self.top() == Top::Settings => self.pick_setting(at),
+            Does::Part(part) => self.show_settings_part(part),
             does @ (Does::Row(_)
             | Does::InProject(_)
             | Does::Agent(_)
@@ -538,6 +546,7 @@ impl App {
             Top::Help(_) => self.help = None,
             Top::Usage => self.leave_usage(),
             Top::NewVersion => self.new_version.dialog.close(),
+            Top::Settings => self.settings_window.open = None,
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
             Top::Form => self.close_form(),
@@ -570,6 +579,7 @@ impl App {
         match self.top() {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
             Top::NewVersion => return self.scroll_new_version(steps),
+            Top::Settings => return self.scroll_settings(steps),
             Top::Agree => return self.scroll_agreement(steps),
             // The row stays while a question is about it or a sign-in covers it.
             Top::Usage if self.account_dialog.question.is_some() || self.sign_in.is_some() => {

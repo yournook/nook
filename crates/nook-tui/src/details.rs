@@ -12,7 +12,7 @@ use crate::machine::{Machine, ProjectKey};
 use crate::motion::Mark;
 use crate::reader::{Reading, Results, Wanted};
 use crate::text::sentence;
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 use std::fmt::Display;
 
 mod asked;

@@ -1,0 +1,71 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ N╭─ Settings ─────────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ These settings hold for the app and the terminal.                        │m
+  │                                                                          │m
+  │  General   Notifications   Copying   Keys                                │h
+  │                                                                          │h
+  │ Language                 Follow the system                               │m
+  │ Appearance               As the terminal                                 │h
+ W│ Moving marks             On                                              │
+  │ The row of keys          On                                              │s
+  │                                                                          │m
+  │ Take over from the app…                                                  │m
+  │                                                                          │m
+ Q│                                                                          │
+  │                                                                          │m
+ R│                                                                          │
+  │                                                                          │h
+  │                                                                          │d
+  │ ~/.nook/ui.toml cannot be written: Permission denied (os error 13).      │
+  │                                                                          │
+  │  esc Close                                                 tab Next part │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+
+  space More   enter Open   i Talk…   n New
+--- looks
+mnnnmouoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmqkqkkkkqkkkqmfmffmfmfffffffm
+.sbbmccccccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobb..
+otbmfffffmffffffffmffffmfffmfffmfffmfffmfffmfffffffffmmmmmmmmmmmmmmmmmmmmmmmmbgo
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmljjjjjjjlmooooooooooooooomooooooooomoooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bohhhhhhhhhhooooooooooooooohhohhhohhhhhhhhooooooooooooooooooooooooooooooooobd.
+.abmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmbbbbmbbbbmbbbbmbbbmbbbbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+.ebmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+.ibmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbd.
+..bmrrrrrrrrrrrrrrrmrrrrrrmrrmrrrrrrrrmrrrrrrrrrrmrrrrrrmrrrmrrrrrmrrrrmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmouuuooooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmfffmffffmffffmb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
+................................................................................
+mouuuuuoooooomouuuuuoooooomouooooooomouooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h dim on surface bold
+i green bold
+j ink on blue bold
+k ink on yellow bold
+l on blue
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r red on panel bold
+s yellow bold
+t yellow on surface
+u yellow on surface bold

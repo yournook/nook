@@ -9,7 +9,7 @@ use crate::keys::{self, Press};
 use crate::motion::Motion;
 use crate::text::{width, wrap};
 use crate::theme::{Hue, Theme};
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::{Position, Rect};

@@ -13,7 +13,7 @@ use crate::card::{reason, standing};
 use crate::keys::name;
 use crate::motion::Mark;
 use crate::text::sentence;
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum LeadsTo {

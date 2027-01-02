@@ -20,7 +20,7 @@ use crate::form::said::what_it_waits_for;
 use crate::keys::fill;
 use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
-use crate::ui_settings::Keys;
+use nook_client::ui_settings::Keys;
 
 use ratatui::style::Style;
 

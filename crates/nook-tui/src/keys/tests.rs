@@ -18,7 +18,7 @@ use crate::talk_to::TalkTo;
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::{InUse, Look};
+use nook_client::ui_settings::{InUse, Interface, Look};
 
 use ratatui::crossterm::event::{Event, MediaKeyCode};
 use ratatui::layout::Position;
@@ -32,7 +32,7 @@ const LARGE: (u16, u16) = (300, 50);
 /// The `lines` are about all windows, and maybe tables come after them. None of them is wrong.
 fn with_lines(lines: &str) -> InUse {
     let file = Look::Text(format!("[keys.board]\n{lines}\n"));
-    let (settings, wrong) = InUse::begin(&file);
+    let (settings, wrong) = InUse::begin(&file, Interface::Terminal);
     assert_eq!(wrong, [""; 0], "{lines}");
     settings
 }
@@ -58,7 +58,7 @@ fn all_other() -> String {
         .chain('0'..='9')
         .map(|char| format!("alt+{char}"));
     let others = alt.chain((1..=12).map(|number| format!("f{number}")));
-    let others = others.chain("!#$%&()*+,-;=@[]^_{|}~".chars().map(String::from));
+    let others = others.chain("!#$%&()*+-;=@[]^_{|}~".chars().map(String::from));
     let all = KeyAction::ALL.iter().zip(others);
     let lines: Vec<_> = all
         .map(|(action, key)| format!("{} = \"{key}\"", action.verb()))

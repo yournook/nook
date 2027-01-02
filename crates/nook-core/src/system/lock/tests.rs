@@ -22,6 +22,20 @@ fn the_lock_file_and_its_directory_are_private_and_the_file_is_never_emptied() {
     assert_eq!(fs::read_to_string(&path).unwrap(), "kept");
 }
 
+#[test]
+fn a_child_that_starts_at_that_moment_does_not_keep_the_lock() {
+    let home = TempHome::new();
+    let path = home.path().join("git.lock");
+    let lock = ProjectLock::acquire(&path).unwrap();
+    // What a child has until its program starts.
+    let copy = lock.0.try_clone().unwrap();
+
+    drop(lock);
+
+    assert!(ProjectLock::try_acquire(&path).unwrap().is_some());
+    drop(copy);
+}
+
 /// A second lock would wait for ever if it could not be shared.
 #[test]
 fn several_can_compare_while_a_worktree_is_created_and_nobody_else_has_the_lock() {

@@ -6,7 +6,7 @@ use crate::input::letter_hint;
 use crate::keys::has;
 use crate::terminal::Keyboard;
 use crate::theme::Hue;
-use crate::ui_settings::{KeyAction, Keys};
+use nook_client::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -503,8 +503,8 @@ fn keys() -> Groups {
             says("<help>", say!("Explains the words and marks.")),
             says("<open>", say!("Opens what is chosen.")),
             says(
-                "<usage> <update_nook>",
-                say!("Shows your usage, or updates nook."),
+                "<usage> <update_nook> <settings>",
+                say!("Your usage, updates, and settings."),
             ),
             says("<back> esc", say!("Goes one step back.")),
             says(

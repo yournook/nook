@@ -18,8 +18,8 @@ use crate::space::Spaces;
 use crate::text::width;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
-use crate::ui_settings::KeyAction;
 use crate::{notice, talk};
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 

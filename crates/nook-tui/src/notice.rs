@@ -11,7 +11,7 @@ use crate::space::Space;
 use crate::text::{fit, width};
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
 

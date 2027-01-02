@@ -264,3 +264,29 @@ could not copy the app: {why}
 could not find the app {path}: {why}
 could not run {program}: {why}
 nothing was changed, because this is a build for developers, which does not replace itself. Build it again from newer code, or install a release from {url}.
+every task that it needs is done
+a task that it needs is not done
+its issue is blocked
+a slot became free
+a slot was free
+a conversation needs no slot
+waiting for one of {slots} slots
+waiting for its turn
+waiting for memory
+waiting for space on the disk
+waiting because {why}
+nothing changed in the conversation: {reason}
+no gate failed, but {why}
+usage limit
+nook stopped the agent and what it still ran
+nook retried the task by itself
+nook resumed the task by itself after the usage limit
+nook retried the task by itself in a new conversation after the usage limit, because {why}
+the daemon was stopped
+daemon stopped unexpectedly
+removed the worktree and deleted the merged branch
+removed the worktree and kept the branch because it has commits not merged into {base}
+cancelled before it started
+kept the branch because the task's worktree was not found
+found no worktree or branch to remove
+closed as merged

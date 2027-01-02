@@ -13,7 +13,7 @@ use crate::fixtures::{self, *};
 use crate::text::fit;
 use crate::theme::Scheme;
 use crate::ui::Does;
-use crate::ui_settings::KeyAction;
+use nook_client::ui_settings::KeyAction;
 
 use ratatui::crossterm::event::{KeyCode, MouseButton, MouseEventKind};
 

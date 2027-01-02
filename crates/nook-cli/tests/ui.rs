@@ -65,12 +65,14 @@ impl Fixture {
 fn the_settings_are_listed_with_where_each_comes_from() {
     let fixture = Fixture::new();
     let defaults = "\
-        notify.desktop = true       the default\n\
-        notify.sound = true         the default\n\
-        clipboard.copy = true       the default\n\
-        screen.motion = true        the default\n\
-        screen.hints = true         the default\n\
-        screen.language = \"system\"  the default\n";
+        notify.desktop = true         the default\n\
+        notify.sound = true           the default\n\
+        clipboard.copy = true         the default\n\
+        screen.motion = true          the default\n\
+        screen.hints = true           the default\n\
+        screen.language = \"system\"    the default\n\
+        screen.appearance = \"system\"  the default\n\
+        menu_bar.keep = true          the default\n";
     // The keys come after the settings.
     let ui = |args: &[&str]| {
         let (is_fine, says, wrong) = fixture.nook(args);
@@ -96,12 +98,14 @@ fn the_settings_are_listed_with_where_each_comes_from() {
          [gui.screen]\nmotion = false\n[tui.keys.board]\ntalk = \"w\"\n",
     );
     let used = "\
-        notify.desktop = true       the default\n\
-        notify.sound = false        ~/.nook/ui.toml, line 2\n\
-        clipboard.copy = true       the default\n\
-        screen.motion = true        the default\n\
-        screen.hints = false        ~/.nook/ui.toml, line 11\n\
-        screen.language = \"system\"  the default\n";
+        notify.desktop = true         the default\n\
+        notify.sound = false          ~/.nook/ui.toml, line 2\n\
+        clipboard.copy = true         the default\n\
+        screen.motion = true          the default\n\
+        screen.hints = false          ~/.nook/ui.toml, line 11\n\
+        screen.language = \"system\"    the default\n\
+        screen.appearance = \"system\"  the default\n\
+        menu_bar.keep = true          the default\n";
     let wrong = "\
         ~/.nook/ui.toml, line 4: screen.motion: expected a boolean, found integer\n\
         ~/.nook/ui.toml, line 6: keys.board.approve: it has r now, so keys.board.reject has no key\n";
@@ -144,7 +148,7 @@ fn a_check_fails_only_if_something_in_the_file_is_wrong() {
 
     fixture.write("ui.toml", "[screen]\nhint = false\nmotion = 1\n");
     let wrong = "\
-        ~/.nook/ui.toml, line 2: screen.hint: unknown name, expected one of: motion, hints, language\n\
+        ~/.nook/ui.toml, line 2: screen.hint: unknown name, expected one of: motion, hints, language, appearance\n\
         ~/.nook/ui.toml, line 3: screen.motion: expected a boolean, found integer\n";
     assert_eq!(check(), (false, String::new(), wrong.to_owned()));
     fs::write(fixture.file("ui.toml"), b"\xff").unwrap();
@@ -171,4 +175,22 @@ fn a_change_of_the_file_applies_while_the_terminal_ui_is_open() {
     says("~/.nook/ui.toml, line 2: ", false);
     fs::remove_file(fixture.file("ui.toml")).unwrap();
     says("~/.nook/ui.toml is gone. The settings in use stay.", false);
+}
+
+/// `docs/terminal-ui/settings.md#change-them-on-a-screen`
+#[test]
+fn a_change_in_the_window_holds_at_once_and_is_in_the_file() {
+    let fixture = Fixture::new();
+    let _stop = fixture.daemon();
+    let terminal = fixture.terminal();
+    let says = |text: &str| terminal.wait_for_text(LONG, text);
+    says("space Keys");
+    terminal.send(b",");
+    says("These settings hold for the app and the terminal.");
+    terminal.send(b"\r");
+    says("Deutsch");
+    terminal.send(b"G\r");
+    says("Wie das Terminal");
+    let written = fs::read_to_string(fixture.file("ui.toml")).unwrap();
+    assert_eq!(written, "[screen]\nlanguage = \"de\"\n");
 }

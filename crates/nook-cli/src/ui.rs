@@ -4,7 +4,7 @@ use std::process::ExitCode;
 use anyhow::Context;
 use nook_client::data_dir;
 use nook_client::text::lines;
-use nook_tui::ui_settings::{InUse, Look, UI_FILE, check, look};
+use nook_client::ui_settings::{InUse, Interface, Look, UI_FILE, check, look};
 
 use crate::status::table;
 
@@ -26,7 +26,7 @@ pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
     if args.check {
         return checked(&look);
     }
-    let (settings, wrong) = InUse::begin(&look);
+    let (settings, wrong) = InUse::begin(&look, Interface::Terminal);
     let of_settings = settings.all().map(|(setting, used)| {
         let value = format!("{setting} = {}", used.value);
         [value, used.source.to_string()]

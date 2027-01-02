@@ -2360,7 +2360,7 @@
 "{branch} to {repository}, {count} commits" = { one = "{branch} a {repository}, {count} commit", many = "{branch} a {repository}, {count} commits" }
 "{branch} was not updated, because Git refused it: {said}" = "{branch} no se actualizó, porque Git lo rechazó: {said}"
 "{branch} was not updated, because GitHub did not answer: {detail}. Try it again when you are online." = "{branch} no se actualizó, porque GitHub no respondió: {detail}. Inténtalo de nuevo cuando tengas conexión."
-"{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {branch}." = "{branch} no se actualizó, porque GitHub no tiene esa rama. Súbela con git push -u origin {branch}."
+"{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {word}." = "{branch} no se actualizó, porque GitHub no tiene esa rama. Súbela con git push -u origin {word}."
 "{branch} was not updated, because it has {count} commits that GitHub does not have. Push them, or take in what GitHub has with git pull --rebase." = { one = "{branch} no se actualizó, porque tiene {count} commit que GitHub no tiene. Súbelo, o incorpora lo de GitHub con git pull --rebase.", many = "{branch} no se actualizó, porque tiene {count} commits que GitHub no tiene. Súbelos, o incorpora lo de GitHub con git pull --rebase." }
 "{branch} was not updated, because origin is not a repository on GitHub. Update it with git pull." = "{branch} no se actualizó, porque origin no es un repositorio de GitHub. Actualízala con git pull."
 "{branch} was not updated, because task {task} has it checked out in its worktree. Check out another branch there." = "{branch} no se actualizó, porque la tarea {task} la tiene activa en su worktree. Cambia allí a otra rama."

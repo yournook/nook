@@ -96,7 +96,7 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because origin is not a repository on GitHub. Update it with \
              git pull.",
             "main was not updated, because GitHub has no such branch. Push it with git push -u \
-             origin main.",
+             origin 'main'.",
             "main was not updated, because GitHub did not answer: no answer after 30 seconds. Try \
              it again when you are online.",
             "main was not updated, because it has 2 commits that GitHub does not have. Push them, \
@@ -116,5 +116,19 @@ fn a_refusal_says_what_to_do() {
     assert!(
         many.to_string()
             .contains("in the way: a, b, c, and 2 more.")
+    );
+}
+
+/// Git allows `;` and `$()` in the name of a branch.
+#[test]
+fn a_command_to_copy_runs_nothing_that_the_name_of_a_branch_says() {
+    let refusal = BaseRefusal {
+        branch: "x;$(id)'".to_owned(),
+        why: WhyNotUpdated::NoBranch,
+    };
+    let says = refusal.to_string();
+    assert!(
+        says.ends_with(r"git push -u origin 'x;$(id)'\'''."),
+        "{says}"
     );
 }

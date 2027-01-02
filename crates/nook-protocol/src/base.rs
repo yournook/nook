@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
 use crate::task::TaskId;
+use crate::text::shell_word;
 
 /// The base branch of the next task, as far as nook knows. It asks nobody for this.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -281,8 +282,9 @@ impl fmt::Display for BaseRefusal {
             ),
             WhyNotUpdated::NoBranch => say!(
                 "{branch} was not updated, because GitHub has no such branch. \
-                 Push it with git push -u origin {branch}.",
-                branch
+                 Push it with git push -u origin {word}.",
+                branch,
+                word = shell_word(branch)
             ),
             WhyNotUpdated::NoAnswer { detail } => say!(
                 "{branch} was not updated, because GitHub did not answer: {detail}. \

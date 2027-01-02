@@ -2360,7 +2360,7 @@
 "{branch} to {repository}, {count} commits" = "{branch}を{repository}へ(コミット{count}件)"
 "{branch} was not updated, because Git refused it: {said}" = "Gitが受け付けなかったため、{branch}を更新していません: {said}"
 "{branch} was not updated, because GitHub did not answer: {detail}. Try it again when you are online." = "GitHubから応答がなかったため、{branch}を更新していません: {detail}。オンラインになったら、もう一度試してください。"
-"{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {branch}." = "GitHubに{branch}がないため、更新していません。git push -u origin {branch}でpushしてください。"
+"{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {word}." = "GitHubに{branch}がないため、更新していません。git push -u origin {word}でpushしてください。"
 "{branch} was not updated, because it has {count} commits that GitHub does not have. Push them, or take in what GitHub has with git pull --rebase." = "{branch}にGitHubにないコミットが{count}件あるため、更新していません。それらをpushするか、git pull --rebaseでGitHubの変更を取り込んでください。"
 "{branch} was not updated, because origin is not a repository on GitHub. Update it with git pull." = "originがGitHubのリポジトリではないため、{branch}を更新していません。git pullで更新してください。"
 "{branch} was not updated, because task {task} has it checked out in its worktree. Check out another branch there." = "タスク{task}のworktreeで{branch}をチェックアウトしているため、更新していません。そこで別のブランチをチェックアウトしてください。"

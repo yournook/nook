@@ -1,39 +1,21 @@
 //! Whole runs are in `service/scheduler/follow/tests/take_in.rs` and
 //! `service/scheduler/take_in_tests.rs`. See `docs/task-model.md#the-base-branch-before-the-gates`.
 
-use nook_protocol::event::FileChange;
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, write_executable};
 
 use super::*;
 use crate::run::earlier::event::{Taken, UpdateConflict};
 use crate::system::logging::logged;
 
-fn changes(files: &[&str]) -> DiffSummary {
-    let files = files.iter().map(|path| FileChange {
-        path: (*path).to_owned(),
-        is_new: false,
-        added: Some(1),
-        deleted: Some(0),
-    });
-    DiffSummary {
-        base_commit: "ba5e".to_owned(),
-        files: files.collect(),
-    }
-}
-
 #[test]
-fn a_run_takes_the_base_branch_in_if_it_changed_something_that_goes_there() {
-    let (some, none) = (changes(&["code"]), changes(&[]));
-    for (is_on, changes, goes_into, expected) in [
-        (true, &some, Target::NotYet, true),
-        (true, &some, Target::Branch("main"), true),
-        (true, &some, Target::Branch("release"), false),
-        (true, &some, Target::Unknown, false),
-        (true, &none, Target::NotYet, false),
-        (false, &some, Target::NotYet, false),
+fn a_run_takes_in_the_base_branch_that_its_changes_go_into() {
+    for (goes_into, expected) in [
+        (Target::NotYet, true),
+        (Target::Branch("main"), true),
+        (Target::Branch("release"), false),
+        (Target::Unknown, false),
     ] {
-        let is_wanted = is_wanted(is_on, changes, goes_into, "main");
-        assert_eq!(is_wanted, expected, "{is_on} {changes:?} {goes_into:?}");
+        assert_eq!(goes_into.is("main"), expected, "{goes_into:?}");
     }
 }
 
@@ -113,6 +95,7 @@ impl Fixture {
                 of: Vec::new(),
                 from_github: None,
             },
+            takes_in: true,
         }
     }
 

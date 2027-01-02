@@ -55,6 +55,8 @@ After the whole runs, only the golden file and one assertion in `form/tests.rs` 
 
 **I took each correction out by hand** in a copy, 22 changes one at a time: both places that ask for a stop, each of the three kinds of runs that nook begins, the recorded `auto_update` both ways, the rule itself, each look at the run in `close_pull_request` after the first, the one in `clean.rs`, `last` in the daemon and in the client, and each part of the dialog. A test failed for every one. For one of them, that took a new assertion (`a259fefe`).
 
+**`scripts/mutants.py e5bc01f3`**, as in CI but with all steps in one run: 40 mutants in the corrections, 20 caught, 0 missed, 14 that do not compile, and 6 left out in samples. Four tests in `update::app` failed there without a mutant, because that shell made files with the mode 775 and they expect 755. The script does not try `crates/nook-tui`, so what I took out by hand is the only check there. It also says nothing about the lines that the author changed.
+
 ## What is missing
 
 - **Not built or run:** `nook-app` (the Mac) and the app for iOS. Neither calls anything whose parameters changed.

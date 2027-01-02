@@ -118,7 +118,8 @@ fn what_was_typed_before_a_detach_still_arrives() {
     };
     assert_eq!(input, typed);
     assert_eq!(fake.next(), Got::End);
-    assert!(session.next().is_err());
+    // What the agent printed before that can still come.
+    while session.next().is_ok() {}
     fake.until(|| count(&host) == 0);
     assert!(!host.is_in_conversation());
 }

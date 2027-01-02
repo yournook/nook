@@ -134,6 +134,22 @@ impl Fixture {
         }
     }
 
+    /// Up to the gates.
+    fn runs_again_until_told(&mut self) {
+        for trigger in [
+            Trigger::CheckNotStarted,
+            Trigger::Retry,
+            Trigger::PreparationSucceeded,
+            Trigger::AgentSucceeded,
+        ] {
+            if trigger == Trigger::AgentSucceeded {
+                self.store.record_end_announced(self.task.id).unwrap();
+            }
+            let change = StateChanged::new(self.task.state, trigger, "test".to_owned()).unwrap();
+            self.task = self.store.change_state(self.task.id, change).unwrap();
+        }
+    }
+
     async fn run(&mut self, checks: &[config::Gate]) -> Task {
         self.run_after(checks, &[], false).await
     }
@@ -409,6 +425,28 @@ async fn a_task_that_changed_nothing_needs_review_only_if_every_check_passes() {
     ] {
         let mut fixture = Fixture::new();
         fixture.changes.files.clear();
+
+        let task = fixture.run(&[check("test", command)]).await;
+
+        assert_eq!(task.state, state, "{}", task.reason);
+        let found: Vec<SignalKind> = fixture.signals().iter().map(|s| s.kind).collect();
+        assert_eq!(found, kinds, "{command}");
+    }
+}
+
+/// The agent ended because its time was nearly over. Nothing retries the task.
+#[tokio::test]
+async fn work_that_may_be_unfinished_needs_review_only_if_every_check_passes() {
+    for (command, state, kinds) in [
+        (
+            "true",
+            TaskState::NeedsReview,
+            vec![SignalKind::WorkUnfinished],
+        ),
+        ("exit 1", TaskState::Failed, vec![]),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.runs_again_until_told();
 
         let task = fixture.run(&[check("test", command)]).await;
 

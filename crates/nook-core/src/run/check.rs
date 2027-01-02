@@ -567,3 +567,6 @@ fn command(
     task_log::create_check_dir(&dir)?;
     Ok(command)
 }
+
+#[cfg(test)]
+mod tests;

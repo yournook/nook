@@ -243,6 +243,38 @@ fn an_agent_hears_once_for_each_end_that_its_time_is_nearly_over() {
         assert!(is_told(true, "ls"));
         assert!(!is_told(true, "ls"), "it knows");
     }
+    let events = store.events(task.id).unwrap().into_iter();
+    let recorded = events.filter(|it| matches!(it.event, Event::EndAnnounced(_)));
+    assert_eq!(recorded.count(), 2, "only what it was told");
+}
+
+/// Without the record, its work would pass as if it had ended because it was done.
+#[test]
+fn an_agent_is_not_told_that_its_time_is_nearly_over_if_that_cannot_be_recorded() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let unknown = Task {
+        id: TaskId::new(9).unwrap(),
+        ..task.clone()
+    };
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    for (task, is_recorded) in [(task, true), (unknown, false)] {
+        let asking = begin(&hooks, &fixture, &task, &Watch::default());
+        asking.ends_in(Duration::ZERO);
+        let message = Message {
+            session: None,
+            transcript: None,
+            can_be_told: true,
+            said: Said::Asks {
+                call: None,
+                operation: command("ls"),
+            },
+        };
+        let answered = hooks.hear(&asking.variables()[SECRET], message).unwrap();
+        assert_eq!(answered.answer, Answer::Allow);
+        assert_eq!(answered.news.is_some(), is_recorded);
+    }
 }
 
 #[test]

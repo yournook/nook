@@ -23,6 +23,19 @@ If the agent has something that needs a person, it can leave a **note** in that 
 
 You can't turn off or change the text, because nook reads exactly this format.
 
+## When everything is done
+
+An agent that was told that [its time was nearly over](agents.md#the-time-limit) ends because nook asked it to. nook then asks it, and each one after it, to end its last message with this line once everything is done:
+
+```text
+<nook-done/>
+```
+
+- **It counts only as the last line, alone.** It can follow a note about something else. In a sentence, or with something after it, it says nothing.
+- **Without it, the work counts as unfinished.** nook goes on with the task or asks you to look at it, as [the time limit](agents.md#the-time-limit) describes. An agent can put what is missing in a note, so that you and the next agent see it.
+- **It never makes a task pass.** The gates and everything else that nook looks at still decide. A note still needs you, also if it is from a run before the work was done.
+- **Nobody else is asked for it.** In a run whose agent was not told, and where no work is unfinished, the line has no meaning.
+
 ## An issue from a note
 
 A note is often about something that needs its own issue. `I` opens one on GitHub from the note that is chosen in the details, or else from the last note of the task that has no issue yet. `:issue` does the same.

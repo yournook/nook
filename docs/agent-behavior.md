@@ -89,7 +89,9 @@ a hook sees only the command line.
 
 nook uses this to say that the time of a run is nearly over. It names the time of day at
 which the run ends. Only Claude Code also hears how many minutes are left, because the
-others can read it much later.
+others can read it much later. It also asks for a line in the last message that says that
+everything is done, which nook looks for in what the agent printed, and for Codex with
+`--json` in the last `agent_message`.
 
 | | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 | OpenCode 1.19.6 |
 | --- | --- | --- | --- | --- |

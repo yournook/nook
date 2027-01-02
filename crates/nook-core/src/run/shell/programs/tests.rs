@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::PathBuf;
 
-use nook_test_support::{TempHome, run_until_stopped, system_path};
+use nook_test_support::{
+    TempHome, run_until_stopped, system_path, test_is_there, wait_until_exists,
+};
 use rustix::process::{Signal, kill_process};
 use tokio::sync::oneshot;
 use tokio::task::JoinSet;
@@ -129,6 +131,12 @@ fn name_of(program: &str) -> String {
     program.rsplit('/').next().unwrap().to_owned()
 }
 
+/// The shell does this without another program.
+fn loops() -> String {
+    let test_is_there = test_is_there();
+    format!("while {test_is_there}; do echo > loops; done\n")
+}
+
 /// Protects `docs/terminal-ui/terminal.md#when-it-is-in-use`.
 #[tokio::test]
 async fn a_shell_that_works_itself_is_a_program_until_it_waits_for_a_command_again() {
@@ -139,7 +147,7 @@ async fn a_shell_that_works_itself_is_a_program_until_it_waits_for_a_command_aga
         runs.is_there("began").await;
         assert_eq!(runs.is_used_by(0).await, [""; 0]);
 
-        runs.types("while :; do echo > loops; done\n").await;
+        runs.types(&loops()).await;
         runs.is_there("loops").await;
         for _ in 0..5 {
             assert_eq!(runs.programs().await, [name_of(program)]);
@@ -181,9 +189,9 @@ async fn a_program_counts_in_front_and_in_the_background_and_the_oldest_is_first
 
 #[tokio::test]
 async fn what_the_profile_starts_is_no_program_of_the_person_also_if_they_type_before_that() {
-    let waits = "until [ -e ~/gate ]; do sleep 0.01; done; sh ~/helper &\n";
+    let waits = format!("{}\nsh ~/helper &\n", wait_until_exists("~/gate"));
     for program in SHELLS {
-        let runs = Runs::new(program, waits).await;
+        let runs = Runs::new(program, &waits).await;
         runs.types("echo > done; sh ~/program &\n").await;
         assert_eq!(runs.programs().await, [name_of(program)], "it is typed");
         assert!(!runs.path("done").exists());
@@ -229,7 +237,7 @@ async fn a_shell_that_the_profile_starts_in_the_first_one_waits_and_works_like_t
     runs.is_used_by(0).await;
     assert_eq!(runs.of_profile().len(), 1);
 
-    runs.types("while :; do echo > loops; done\n").await;
+    runs.types(&loops()).await;
     runs.is_there("loops").await;
     assert_eq!(runs.programs().await, ["bash"]);
     runs.types("\x03").await;

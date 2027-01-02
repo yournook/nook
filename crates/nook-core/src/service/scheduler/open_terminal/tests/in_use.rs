@@ -1,5 +1,6 @@
 //! What ends a terminal, and what waits for one.
 
+use nook_test_support::test_is_there;
 use rustix::process::{Pid, Signal, kill_process};
 use tokio::sync::Notify;
 
@@ -23,8 +24,9 @@ async fn the_worktree_stays_while_the_shell_works_in_it() {
     terminals.try_open(&of).await.unwrap();
     drop(terminals.types(&of, "true").await);
     let client = terminals.attach(&of).await;
-    let loops = b"while :; do echo > \"$HOME/loops\"; done\n";
-    client.keyboard.send(loops.to_vec()).await;
+    let test_is_there = test_is_there();
+    let loops = format!("while {test_is_there}; do echo > \"$HOME/loops\"; done\n");
+    client.keyboard.send(loops.into_bytes()).await;
     drop(client);
     let loops = terminals.app.home.path().join("loops");
     until("it loops", || loops.exists()).await;

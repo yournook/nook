@@ -2,82 +2,81 @@
 
 ## Verdict
 
-**After corrections.** Both faults are real and both corrections do what they say. But the first one can now keep a daemon from ever stopping (finding 1). The second rule is missing in another place that nook starts by itself (finding 2).
+**After corrections.** Both faults are real, and both corrections work. But the first can now keep a daemon from ever stopping (finding 1), and the rule of the second is missing in another place where nook starts something by itself (finding 2).
 
 ## Findings
 
-### 1. A daemon that stops can wait for ever (new with this change)
+### 1. A daemon that stops can wait for ever (new)
 
-`run/step.rs:244`, with `run/task_run/move_branch.rs:97`. **Ran it.**
+`run/step.rs:244` with `run/task_run/move_branch.rs:97`. **Ran it.**
 
-`move_branch` holds `not_cut_off()` while Git writes a merge with the base branch. `shutdown_after` waits for that guard without a limit, before it signals anything.
+`move_branch` holds `not_cut_off()` while Git writes a merge with the base branch. The shutdown waits for that guard without a limit before it signals anything.
 
-1. Git moves the branch. A process of the step cannot be killed: it hangs on a dead network disk, or belongs to another user.
-2. The daemon gets SIGTERM, so `is_stopping()` is true.
-3. Git's leader ends, or the 10 minutes are over. `Supervisor::stop` fails after its 10 seconds.
-4. Before, the step returned `GoesOn`, the guard went, and the shutdown went on. Now the step waits in `left_to_shutdown`, which "never completes" in this case. The guard stays, and the shutdown waits for the step.
+1. A process of that step cannot be killed, because it hangs on a dead network disk or belongs to another user.
+2. The daemon gets SIGTERM.
+3. Git ends, or its 10 minutes are over. `Supervisor::stop` fails after 10 seconds.
+4. Before, the step returned `GoesOn` and the guard went. Now the step waits in `left_to_shutdown`, which never completes here, and the shutdown waits for the step.
 
-No other agent or gate gets a signal, and the daemon keeps its lock. The same follows from reading if the processes cannot be listed (on macOS, `ps` that fails or hangs).
+No other agent or gate gets a signal, and the daemon keeps its lock. From reading, the same happens if the processes cannot be listed, such as when `ps` hangs on macOS.
 
-My test ran a step under the guard with a process that nook may not signal. With the change, the shutdown had not ended after 45 seconds. Without it, the step ended after 11.5 seconds and the shutdown after 21.5. HANDOVER.md says that the daemon "gives up after its 5 seconds as before"; that limit comes only after the shutdown.
+My test ran a step under the guard with a process that nook may not signal. The shutdown had not ended after 45 seconds. Without the correction, it ended after 21.5. The 5 seconds after which the daemon gives up (HANDOVER.md) begin only after the shutdown.
 
-Proposal: wait only if `stopped.is_ok()`. A group that `stop` left to the shutdown returns `Ok`, so the correction keeps its effect. Add a test with the guard.
+Proposal: let `stop` say whether it left the group to the shutdown, and wait only then. While the guard is held, `stop` always ends the group itself.
 
 ### 2. nook still starts a teardown by itself beside an old one
 
-`service/scheduler/follow.rs:266` (`close_merged`, called by each round). **Ran it.** The fault is older than the change, but it is the one that the change says it corrects.
+`service/scheduler/follow.rs:266` (`close_merged`). **Ran it.** Older than this change, but the same fault.
 
-1. A person cleans a passed task with a pull request. The daemon is killed during the teardown.
-2. The next daemon gets no answer in time and records that the teardown may still run.
-3. The pull request is merged. nook closes the task by itself and runs the teardown again beside the first.
+1. A person cleans a passed task with a pull request, and the daemon is killed during the teardown.
+2. The next daemon gets no answer in time, and records that the teardown may still run.
+3. The pull request is merged. nook closes the task and runs the teardown again beside the first.
 
-My test recorded a live group for the task, as the author's does, and merged. The new teardown ran while the old one was alive, and the task became Merged. `wait_until_over` knows only the runs of this daemon.
+My test recorded a live group, as the author's does, and merged. The new teardown ran while the old one was alive. `wait_until_over` knows only the runs of this daemon.
 
-Proposal: ask `ensure_over` there for a close that nobody asked for, and try again later, as for other closes that fail.
+Proposal: ask `ensure_over` if nobody asked for the close, and try again later.
 
 ### 3. An update refused for a moment is refused for good
 
 `service/scheduler/push.rs:210`. **Ran it.**
 
-The next daemon goes on looking at such a teardown for up to 5 minutes and stops it if it can (`unsaid.others`). If the merge is seen in that time, `leave_to_user` records a failure with `tries_again: false`. In my test the old group ended right after that, and five further rounds did not update the task. The card goes on saying that the group "may still run". The documents admit that a person has to act, but the cause is often gone in seconds.
+The daemon goes on looking at such a teardown for up to 5 minutes, and stops it if it can. But `leave_to_user` records the refusal at once, with `tries_again: false`. In my test, the old group ended right after that, and five more rounds did not update the task. The documents say that a person has to act, but the cause is often gone in seconds.
 
-Proposal: leave the task alone while the group may run, and look again in the next round.
+Proposal: record nothing while the group may run, and look again in the next round.
 
-### 4. The daemon test does not test the next daemon
+### 4. The daemon test never reaches the next daemon's part
 
 `nook-cli/tests/recovery.rs:389`. **Ran it.**
 
-It waits for the Error and then kills the daemon. With the correction, the Error comes only once the group is gone, so the second daemon finds nothing to end. The test does fail without the correction, but its name and comment describe something that never happens in it.
+It waits for the Error before it kills the daemon. With the correction, the Error comes only once the group is gone, so the second daemon has nothing to end. It does fail without the correction, but its name and comment are wrong.
 
-I killed the daemon one second after SIGTERM instead. The task was still Running, and the next daemon ended the group and recorded "the daemon was stopped". So the code is right. Proposal: use that order.
+I killed the daemon one second after SIGTERM instead. The task was still Running, and the next daemon ended the group and recorded "the daemon was stopped". So the code is right. Use that order.
 
 ### 5. Where Restart.tla is not the code
 
-From reading, except where it says otherwise.
+From reading, except where noted.
 
-- **Closing by itself is missing.** `Close` is only a person's step, and `Beside` leaves teardowns out, so no rule can see finding 2. I added such a step and a rule: TLC breaks it after 42 states. README.md says "nook starts nothing by itself beside it", which is too much.
-- **`StopGroup` cannot fail, and the guard of `not_cut_off` is missing.** So it cannot see finding 1. The README leaves out processes that survive SIGKILL, but does not say that the shutdown can hang.
-- **`SettleTask`, line 560:** a kept stop always prevents a retry. In `left.rs:232`, an agent that had failed by itself before the *daemon* stopped is retried, and a test there says so. With that corrected, the rules still held (1 task, 2 runs, 2 crashes).
-- **`Settle` always passes `FALSE` for `stillRuns`.** In the code, a group that is there but cannot be proven is settled at the start, with "may still run".
-- **`RecordLeft` gives up teardowns.** The code goes on looking and stops them, see finding 3.
-- **`RemoveWorktree` ends everything of the task.** `stop_left` ends only what is recorded and proven.
-- **`Look` stops groups in one step.** A second crash between SIGTERM and SIGKILL of the recovery is not there.
+- **nook closing a task by itself** is missing, and `Beside` ignores teardowns. So the README's "nook starts nothing by itself beside it" is too much. I added the step and a rule: TLC breaks it after 42 states.
+- **`StopGroup`** cannot fail, and `not_cut_off` is missing, so finding 1 is invisible.
+- **`SettleTask` (line 560):** a stop of the daemon prevents every retry. `left.rs` retries an agent that had failed before it. With that corrected, the rules still held (1 task, 2 runs, 2 crashes).
+- **`Settle`** never has a group that may still run but cannot be proven. The code does.
+- **`RecordLeft`** gives up teardowns that the code goes on looking at.
+- **`RemoveWorktree`** ends everything of the task. `stop_left` ends only what is recorded and proven.
+- **`Look`** stops groups in one step, so no crash comes between its SIGTERM and SIGKILL.
 
-### 6. ci.sh does not name all of the modelled code
+### 6. ci.sh does not name all modelled code
 
-`formal/tla/ci.sh:8`. **Ran it.** Changes of `run/git_step.rs`, `run/task_run/move_branch.rs`, `records/task_left/remove.rs`, and `scheduler/clean.rs`, `follow.rs`, `check_again.rs` start nothing, so nobody is told to compare. Add them.
+`formal/tla/ci.sh:8`. **Ran it.** Changes of `run/git_step.rs`, `run/task_run/move_branch.rs`, `records/task_left/remove.rs`, and `clean.rs`, `follow.rs`, `check_again.rs` in `scheduler/` start nothing. Add them.
 
 ## Checked and found right
 
-- Without the corrections, the three new tests fail. With them, they pass.
-- `check.sh` finds all four faults again (5, 9, 12, and 40 states), and the state counts are those of HANDOVER.md. It took 4:40 on 4 cores, beside a build.
-- A stop by a person or the time limit at the same moment as a shutdown: no deadlock outside of finding 1 (read). The terminal is still read during the new wait. A blocked teardown does not hold up the exit, because the runtime is shut down in the background.
-- `update_unasked` runs where it may block, and holds no lock while it asks. Automatic retries and resumes ask `ensure_over` already.
-- The job: push to main, pull requests, and the merge queue. It is not required: GitHub names only "Check (ubuntu-latest)", "Lean", and "Mutants". The download is checked before use, and my download has the same SHA-256. An unknown base commit runs the check. "Lean" skips changes in `formal/tla` only.
+- The three new tests pass, and fail without the corrections.
+- `check.sh` finds all four faults, with the state counts of HANDOVER.md, in 4:40 on 4 cores beside a build.
+- A stop by a person or the time limit during a shutdown: no other deadlock (read).
+- `update_unasked` may block and holds no lock. Automatic retries ask `ensure_over` already.
+- The job runs for main, pull requests, and the merge queue, and is not required on GitHub. Its download is checked before use, and mine has the same SHA-256.
+- The tests of nook-core and nook-cli pass on Linux, except the 21 that need `ssh`, which was missing here.
 
 ## Not looked at
 
-- macOS, except by reading.
-- The job on GitHub.
-- The SHA-256 against one that TLA+ publishes: I had no access.
-- Whether the complete test suites pass: they were still running at this version.
+- macOS, except by reading, and the job on GitHub.
+- A SHA-256 published by TLA+: no access.

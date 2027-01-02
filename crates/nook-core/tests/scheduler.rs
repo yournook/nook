@@ -621,6 +621,10 @@ async fn a_queued_task_whose_agent_was_removed_ends_in_an_error_that_names_it() 
     let fixture = Fixture::new(1);
     fixture.request().await;
     let queued = fixture.request().await;
+    // What changes before the first one works counts at once.
+    fixture
+        .wait_for(&[TaskState::Running, TaskState::Queued])
+        .await;
     let path = fixture.repo.path().join("nook.toml");
     let config = std::fs::read_to_string(&path).unwrap();
     let renamed = config.replace("name = \"fake\"", "name = \"renamed\"");

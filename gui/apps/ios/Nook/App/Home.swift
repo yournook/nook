@@ -86,6 +86,7 @@ final class Home {
     /// written is kept.
     private func closeAll() async {
         pending = nil
+        open?.talk = nil
         open?.task = nil
         closings += 1
         let end = ContinuousClock.now + .seconds(3)

@@ -22,6 +22,10 @@ final class Acting {
 
     func begin(_ action: Action, of task: TaskModel, in computer: OpenComputer) {
         guard busy == nil, question == nil else { return }
+        if action == .talk, let view = task.view, view.hasOpenTalk {
+            computer.openTalk(view.card.project, view.card.number)
+            return
+        }
         busy = action
         let core = task.core
         Task {
@@ -89,6 +93,10 @@ final class Acting {
                 }
             } else if question == nil || question?.id == asked.id {
                 question = nil
+                if isShown, asked.action == .talk, let card = task.view?.card {
+                    computer.toast = nil
+                    computer.openTalk(card.project, card.number)
+                }
                 if isShown, asked.view.endsTurn { leave(task, in: computer, opensNext: opensNext) }
             }
             computer.refresh()

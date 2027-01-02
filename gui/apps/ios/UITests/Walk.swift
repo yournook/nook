@@ -8,14 +8,15 @@ import XCTest
 /// `NOOK_HOST` names the pipe that the example `host` reads, and `NOOK_PICTURES` a directory for
 /// pictures of the screens. `NOOK_LANDSCAPE` turns the device. `NOOK_TASKS` names a pipe whose reader
 /// does what another app would: after the line `retry TITLE`, it runs that task again, and writes the
-/// file with `.done` behind the name of the pipe once the run has ended.
+/// file with `.done` behind the name of the pipe once the run has ended. `beside TITLE` opens the conversation
+/// about that task on another screen and types there, and `alone TITLE` closes it.
 ///
 /// `NOOK_LANGUAGE` is the tag of a language, and `NOOK_WORDS` a JSON file with its texts by the English
 /// ones. Then the app speaks it, and the names in these tests are looked up there.
 @MainActor
 final class Walk: XCTestCase {
-    private let app = XCUIApplication()
-    private let environment = ProcessInfo.processInfo.environment
+    let app = XCUIApplication()
+    let environment = ProcessInfo.processInfo.environment
 
     private var words: [String: String] = [:]
 
@@ -435,7 +436,7 @@ final class Walk: XCTestCase {
 
     /// What the app says instead of an English text. What is none of its texts stays as it is, such
     /// as the title of a task.
-    private func said(_ english: String) -> String {
+    func said(_ english: String) -> String {
         if let same = words[english] { return same }
         guard english.contains(where: \.isNumber) else { return english }
         // With a number in the place of a value.
@@ -450,10 +451,10 @@ final class Walk: XCTestCase {
         return english
     }
 
-    private func button(_ name: String) -> XCUIElement { app.buttons[said(name)] }
+    func button(_ name: String) -> XCUIElement { app.buttons[said(name)] }
 
     /// Opens the app with a computer. It pairs it first if it knows none yet.
-    private func begin() throws {
+    func begin() throws {
         guard let link = environment["NOOK_LINK"], let url = URL(string: link) else {
             throw XCTSkip("NOOK_LINK is not set")
         }
@@ -475,7 +476,7 @@ final class Walk: XCTestCase {
     }
 
     /// Sends a line to the program that lets the app reach the daemon.
-    private func say(_ line: String) throws {
+    func say(_ line: String) throws {
         let host = try XCTUnwrap(environment["NOOK_HOST"])
         let pipe = try FileHandle(forWritingTo: URL(filePath: host))
         try pipe.write(contentsOf: Data("\(line)\n".utf8))
@@ -483,31 +484,33 @@ final class Walk: XCTestCase {
     }
 
     /// As a person does in another app. It waits until that run has ended.
-    private func retryElsewhere(_ title: String) throws {
+    func retryElsewhere(_ title: String) throws { try elsewhere("retry \(title)") }
+
+    func elsewhere(_ line: String) throws {
         let pipe = try XCTUnwrap(environment["NOOK_TASKS"])
         let done = "\(pipe).done"
         try? FileManager.default.removeItem(atPath: done)
         let file = try FileHandle(forWritingTo: URL(filePath: pipe))
-        try file.write(contentsOf: Data("retry \(title)\n".utf8))
+        try file.write(contentsOf: Data("\(line)\n".utf8))
         try file.close()
         let isDone = NSPredicate { _, _ in FileManager.default.fileExists(atPath: done) }
         wait(for: [XCTNSPredicateExpectation(predicate: isDone, object: nil)], timeout: 60)
     }
 
     /// With room for it, what is in there is on the screen already.
-    private func openMore() {
+    func openMore() {
         XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
         if button("More").exists { button("More").tap() }
     }
 
-    private func press(_ label: String) {
+    func press(_ label: String) {
         let button = card(label)
         XCTAssert(find(button), "no button \(label)")
         button.tap()
     }
 
     /// The button is there before the task is read.
-    private func pressOnceReady(_ name: String) {
+    func pressOnceReady(_ name: String) {
         let button = button(name)
         let isReady = NSPredicate(format: "exists == true AND isEnabled == true")
         wait(for: [XCTNSPredicateExpectation(predicate: isReady, object: button)], timeout: 60)
@@ -515,14 +518,14 @@ final class Walk: XCTestCase {
     }
 
     /// Does what is at the bottom of a task, or behind the button for the rest.
-    private func choose(_ name: String) {
+    func choose(_ name: String) {
         XCTAssert(moreOfTask.waitForExistence(timeout: 10))
         if !card(name).exists { pressOnceReady("More that you can do") }
         press(name)
     }
 
     /// The button of the question, which is over that of the task.
-    private func answer(_ name: String) -> XCUIElement {
+    func answer(_ name: String) -> XCUIElement {
         let cancel = button("Cancel")
         XCTAssert(cancel.waitForExistence(timeout: 20))
         let all = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", said(name)))
@@ -545,9 +548,9 @@ final class Walk: XCTestCase {
     }
 
     /// It is there as long as a task is open.
-    private var moreOfTask: XCUIElement { button("More that you can do") }
+    var moreOfTask: XCUIElement { button("More that you can do") }
 
-    private var field: XCUIElement {
+    var field: XCUIElement {
         let isField = NSPredicate(
             format: "elementType IN %@",
             [XCUIElement.ElementType.textView.rawValue, XCUIElement.ElementType.textField.rawValue]
@@ -555,7 +558,7 @@ final class Walk: XCTestCase {
         return app.descendants(matching: .any).matching(isField).firstMatch
     }
 
-    private func write(_ text: String) {
+    func write(_ text: String) {
         let field = self.field
         XCTAssert(field.waitForExistence(timeout: 10))
         field.tap()
@@ -563,7 +566,7 @@ final class Walk: XCTestCase {
     }
 
     /// An empty field has its prompt as the value.
-    private func erase() {
+    func erase() {
         let field = self.field
         XCTAssert(field.waitForExistence(timeout: 10))
         guard let text = field.value as? String, text != said("Describe the task") else { return }
@@ -572,12 +575,12 @@ final class Walk: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: text.count))
     }
 
-    private func wait(for label: String, timeout: TimeInterval = 15) {
+    func wait(for label: String, timeout: TimeInterval = 15) {
         XCTAssert(find(text(label), timeout: timeout), "no text \(label)")
     }
 
     /// With large text, it can be further down, where nothing is made before it is seen.
-    private func find(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
+    func find(_ element: XCUIElement, timeout: TimeInterval = 15) -> Bool {
         if element.waitForExistence(timeout: timeout) { return true }
         for _ in 0..<5 {
             app.swipeUp()
@@ -586,7 +589,7 @@ final class Walk: XCTestCase {
         return false
     }
 
-    private func text(_ label: String) -> XCUIElement {
+    func text(_ label: String) -> XCUIElement {
         // With `{id}` in it, the value can be any.
         let parts = said(label).split(separator: /\{\w+\}/)
             .map { NSRegularExpression.escapedPattern(for: String($0)) }
@@ -594,11 +597,11 @@ final class Walk: XCTestCase {
         return app.descendants(matching: .any).matching(isIt).firstMatch
     }
 
-    private func card(_ title: String) -> XCUIElement {
+    func card(_ title: String) -> XCUIElement {
         app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", said(title))).firstMatch
     }
 
-    private func picture(_ name: String) {
+    func picture(_ name: String) {
         guard let folder = environment["NOOK_PICTURES"] else { return }
         // Until what moves has come to rest.
         Thread.sleep(forTimeInterval: 1)

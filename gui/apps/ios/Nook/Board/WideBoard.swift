@@ -94,6 +94,10 @@ struct WideBoard: View {
                 }
                 .buttonStyle(.plain)
             }
+            if hasRail, let lead = board.lead {
+                Button(lead) { computer.openLead() }
+                    .buttonStyle(WideButton(fills: false))
+            }
             Button(say("New task")) { extra = .newTask }
                 .buttonStyle(WideButton(fills: false))
             if !hasRail { MoreMenu(computer: computer, extra: $extra) }

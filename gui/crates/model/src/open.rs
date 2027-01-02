@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 
+use nook_client::at_login::AtLogin;
 use nook_protocol::paths::NookDir;
 use nook_words::say;
 
@@ -43,6 +44,10 @@ pub enum NoWay {
     Refused(String),
 }
 
+fn not_installed() -> String {
+    say!("nook is not installed; install it, and try again").to_owned()
+}
+
 /// The daemon of the person on this computer.
 #[derive(Debug, Clone)]
 pub struct LocalDaemon {
@@ -77,6 +82,15 @@ impl LocalDaemon {
         programs.find(|it| it.is_file()).map(PathBuf::as_path)
     }
 
+    /// The service that starts the installed `nook` when the person logs in. An error says why there
+    /// is none, in a sentence without its end.
+    pub fn at_login(&self) -> Result<AtLogin, String> {
+        // As the program itself says where it is.
+        let program = self.program().and_then(|it| it.canonicalize().ok());
+        let program = program.ok_or_else(not_installed)?;
+        Ok(AtLogin::of(&program, &self.home, &self.nook))
+    }
+
     #[must_use]
     pub fn nook(&self) -> &NookDir {
         &self.nook
@@ -93,8 +107,7 @@ impl Open for LocalDaemon {
 
     fn start(&self) -> Result<(), NoWay> {
         let Some(program) = self.program() else {
-            let why = say!("nook is not installed; install it, and try again");
-            return Err(NoWay::Failed(why.to_owned()));
+            return Err(NoWay::Failed(not_installed()));
         };
         let failed =
             |why: String| NoWay::Failed(say!("could not start the nook daemon: {why}", why));

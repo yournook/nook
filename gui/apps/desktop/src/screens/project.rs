@@ -1,6 +1,6 @@
 //! What can be done about a whole project: to add one, to stop it, and to start it again.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use gpui::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, PathPromptOptions, Pixels,
@@ -23,6 +23,7 @@ use super::issues;
 use super::menu::{Item, Menu};
 use super::sending::{Sending, Sends};
 use crate::keys;
+use crate::machines;
 use crate::nook::{Nook, ask, order, said};
 use crate::shell::{self, Shell, close_then, close_view, warn};
 use crate::told::Told;
@@ -226,7 +227,14 @@ impl Render for StopProject {
 }
 
 /// Lets the person choose a repository, and asks about its `nook.toml` if it has none.
+///
+/// What is on another machine cannot be shown to choose from, so its path is written.
 pub fn add(window: &mut Window, cx: &mut App) {
+    if !machines::is_here(cx) {
+        let view = cx.new(|cx| WrittenPath::new(window, cx));
+        let has_text = |view: &WrittenPath, cx: &App| !view.path.read(cx).text().is_empty();
+        return shell::open_to_write(view, has_text, window, cx);
+    }
     shell::with(window, cx, |_, window, cx| {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: false,
@@ -251,45 +259,139 @@ pub fn add(window: &mut Window, cx: &mut App) {
 fn propose(dir: PathBuf, window: &Window, cx: &Context<Shell>) {
     let of = dir.clone();
     ask(
-        move |machine| match machine.request(&Request::ProposeProject {
-            dir: of,
-            presets: None,
-        })? {
-            Response::ProjectProposed { file } => Ok(file),
-            other => Err(unexpected(other).into()),
-        },
+        move |machine| proposal(machine, of),
         move |shell, answer, window, cx| match answer {
-            Ok(Some(_)) if !shell.is_board_in_front() => {
-                let why =
-                    say!("You went on to something else. Close it, and add the project again.");
-                Told::wrong(not_added(), why).tell(Some(window), cx);
-            }
-            Ok(Some(file)) => {
-                let view = cx.new(|cx| NewProject::new(dir, file, cx));
-                shell::open(view, window, cx);
-            }
-            Ok(None) => order(
-                move |machine| add_project(machine, dir, None),
-                |_, answer, mut window, cx| {
-                    let told = match &answer {
-                        Ok(added) => arrived(added),
-                        Err(failure) => Told::failed(not_added(), failure),
-                    };
-                    told.tell(window.as_deref_mut(), cx);
-                    if let (Ok(added), Some(window)) = (answer, window) {
-                        shell::with(window, cx, move |shell, window, cx| {
-                            show(added, shell, window, cx);
-                        });
-                    }
-                },
-                window,
-                cx,
-            ),
+            Ok(file) => go_on(dir, file, shell, window, cx),
             Err(failure) => warn(said(&failure), window, cx),
         },
         window,
         cx,
     );
+}
+
+/// The `nook.toml` that the repository would get. `None` if it has one.
+fn proposal(machine: &Machine, dir: PathBuf) -> Result<Option<ProposedFile>, Failure> {
+    match machine.request(&Request::ProposeProject { dir, presets: None })? {
+        Response::ProjectProposed { file } => Ok(file),
+        other => Err(unexpected(other).into()),
+    }
+}
+
+fn go_on(
+    dir: PathBuf,
+    file: Option<ProposedFile>,
+    shell: &Shell,
+    window: &mut Window,
+    cx: &mut Context<Shell>,
+) {
+    match file {
+        Some(_) if !shell.is_board_in_front() => {
+            let why = say!("You went on to something else. Close it, and add the project again.");
+            Told::wrong(not_added(), why).tell(Some(window), cx);
+        }
+        Some(file) => {
+            let view = cx.new(|cx| NewProject::new(dir, file, cx));
+            shell::open(view, window, cx);
+        }
+        None => order(
+            move |machine| add_project(machine, dir, None),
+            |_, answer, mut window, cx| {
+                let told = match &answer {
+                    Ok(added) => arrived(added),
+                    Err(failure) => Told::failed(not_added(), failure),
+                };
+                told.tell(window.as_deref_mut(), cx);
+                if let (Ok(added), Some(window)) = (answer, window) {
+                    shell::with(window, cx, move |shell, window, cx| {
+                        show(added, shell, window, cx);
+                    });
+                }
+            },
+            window,
+            cx,
+        ),
+    }
+}
+
+/// Asks for the repository on a machine that is not this one.
+struct WrittenPath {
+    path: Entity<Field>,
+    sending: Sending,
+}
+
+impl WrittenPath {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let path = cx.new(|cx| Field::new(|| "~/project/app", cx).mono());
+        cx.subscribe_in(&path, window, |view, _, event, window, cx| {
+            if matches!(event, FieldEvent::Submitted) {
+                view.ask(window, cx);
+            }
+        })
+        .detach();
+        Self {
+            path,
+            sending: Sending::default(),
+        }
+    }
+
+    fn ask(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let written = self.path.read(cx).text().trim().to_owned();
+        if written.is_empty() || !self.sending.begin() {
+            return;
+        }
+        let dir = in_home(&written, Nook::read(cx).snapshot().home.as_deref());
+        let of = dir.clone();
+        ask(
+            move |machine| proposal(machine, of),
+            move |view: &mut Self, answer, window, cx| {
+                view.sending.end();
+                match answer {
+                    Ok(file) => {
+                        let view = cx.weak_entity();
+                        close_then(&view, window, cx, move |_, shell, window, cx| {
+                            go_on(dir, file, shell, window, cx);
+                        });
+                    }
+                    Err(failure) => view.sending.problem = Some(said(&failure).into()),
+                }
+                cx.notify();
+            },
+            window,
+            cx,
+        );
+        cx.notify();
+    }
+}
+
+/// As a new shell reads it there.
+fn in_home(written: &str, home: Option<&Path>) -> PathBuf {
+    let path = written.strip_prefix("~/").unwrap_or(written);
+    home.map_or_else(|| written.into(), |home| home.join(path))
+}
+
+impl Focusable for WrittenPath {
+    fn focus_handle(&self, cx: &App) -> FocusHandle {
+        self.path.focus_handle(cx)
+    }
+}
+
+impl Render for WrittenPath {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let name = machines::name_of(&Nook::read(cx).snapshot().machine, cx);
+        let mut dialog = Dialog::new(say!("Add a project"))
+            .child(label(
+                say!("The path of the repository on {name}", name),
+                cx,
+            ))
+            .child(well(self.path.clone(), cx));
+        dialog.problem.clone_from(&self.sending.problem);
+        let next = button("next", say!("Next"))
+            .main(true)
+            .disabled(self.sending.is_sent());
+        let next = next.on_click(cx.listener(|view, _, window, cx| view.ask(window, cx)));
+        dialog.buttons = vec![cancel(), next];
+        div().key_context("Dialog").child(dialog.build(cx))
+    }
 }
 
 fn add_project(
@@ -451,3 +553,6 @@ impl Render for NewProject {
             .child(dialog.build(cx))
     }
 }
+
+#[cfg(test)]
+mod tests;

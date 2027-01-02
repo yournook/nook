@@ -15,6 +15,7 @@ pub mod home;
 pub mod keys;
 pub mod language;
 mod mac;
+pub mod machines;
 pub mod menu_bar;
 pub mod nook;
 pub mod notices;

@@ -7,10 +7,11 @@ use std::process::{Command, Stdio};
 use gpui::{App, Global};
 use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::project::group::GroupId;
-use nook_app_model::{Scope, TaskKey};
+use nook_app_model::{MachineId, Scope, TaskKey};
 use serde::{Deserialize, Serialize};
 
 use crate::mac;
+use crate::nook::Nook;
 use crate::shell::Shell;
 
 const OPTION: &str = "--open-at";
@@ -23,6 +24,8 @@ const AFTER: &str = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; exec 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct OpenAt {
+    /// `None` for the one that the app runs on.
+    machine: Option<MachineId>,
     project: Option<ProjectName>,
     group: Option<GroupId>,
     task: Option<TaskKey>,
@@ -42,7 +45,9 @@ impl OpenAt {
             let is_away = window.update(cx, |_, window, _| mac::is_away(window));
             is_away.unwrap_or(true)
         });
+        let machine = Nook::read(cx).machine().id();
         let at = Self {
+            machine: Some(machine).filter(|it| *it != MachineId::this_computer()),
             is_hidden: is_away,
             is_behind: cx.active_window().is_none(),
             ..Self::default()
@@ -70,6 +75,20 @@ impl OpenAt {
     pub fn read(mut args: impl Iterator<Item = String>) -> Option<Self> {
         args.find(|arg| arg == OPTION)?;
         serde_json::from_str(&args.next()?).ok()
+    }
+
+    /// To this task on its board.
+    pub(crate) fn of(key: TaskKey) -> Self {
+        Self {
+            project: Some(key.project.clone()),
+            task: Some(key),
+            ..Self::default()
+        }
+    }
+
+    #[must_use]
+    pub fn machine(&self) -> Option<&MachineId> {
+        self.machine.as_ref()
     }
 
     #[must_use]

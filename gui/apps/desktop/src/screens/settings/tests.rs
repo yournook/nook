@@ -84,7 +84,7 @@ fn a_switch_turns_and_what_has_choices_opens_them(cx: &mut TestAppContext) {
     assert_eq!(super::tests::view(&shell, cx), view);
 
     later(cx);
-    press("G k k", cx);
+    press("G k k k", cx);
     press("enter", cx);
     until(cx, |cx| {
         cx.update(|_, cx| !settings::is_on(Setting::Motion, cx))
@@ -98,7 +98,7 @@ fn a_switch_turns_and_what_has_choices_opens_them(cx: &mut TestAppContext) {
 #[gpui::test]
 fn nook_merges_by_itself_once_the_person_turns_it_on(cx: &mut TestAppContext) {
     let (_shell, _view, [home, _files], cx) = opened("# mine\n", cx);
-    let now = |cx: &mut VisualTestContext| cx.update(|_, cx| settings::auto_merge(cx).cloned());
+    let now = |cx: &mut VisualTestContext| cx.update(|_, cx| merges(cx));
     until(cx, |cx| now(cx) == Some(Ok(false)));
     later(cx);
     press("G k", cx);
@@ -124,19 +124,43 @@ fn nook_merges_by_itself_once_the_person_turns_it_on(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_switch_that_cannot_be_written_says_why(cx: &mut TestAppContext) {
     let (_shell, _view, [home, _files], cx) = opened("", cx);
-    until(cx, |cx| {
-        cx.update(|_, cx| settings::auto_merge(cx).is_some())
-    });
+    until(cx, |cx| cx.update(|_, cx| merges(cx).is_some()));
     std::fs::write(own_settings(&home), "[pull_request\n").unwrap();
     later(cx);
     press("G k enter", cx);
     until(cx, |cx| cx.update(|_, cx| settings::problem(cx).is_some()));
     let why = cx.update(|_, cx| settings::problem(cx).unwrap().to_owned());
     assert!(why.starts_with("~/.nook/nook.toml has a mistake."), "{why}");
-    assert_eq!(
-        cx.update(|_, cx| settings::auto_merge(cx).cloned()),
-        Some(Ok(false))
-    );
+    assert_eq!(cx.update(|_, cx| merges(cx)), Some(Ok(false)));
+}
+
+fn merges(cx: &App) -> Option<Result<bool, String>> {
+    let now = settings::switch(Switch::AutoMerge, cx)?;
+    Some(now.as_ref().map(|now| now.is_on).map_err(Clone::clone))
+}
+
+/// Of the nook that is installed in this home, and not of the app.
+#[gpui::test]
+fn the_daemon_starts_at_login_once_the_person_turns_it_on(cx: &mut TestAppContext) {
+    let (_shell, _view, [home, _files], cx) = opened("", cx);
+    let now = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| settings::switch(Switch::AtLogin, cx).cloned())
+    };
+    until(cx, |cx| now(cx).is_some());
+    let why = now(cx).unwrap().unwrap_err();
+    assert_eq!(why, "nook is not installed; install it, and try again");
+    let program = home.path().join("nook");
+    std::fs::write(&program, "").unwrap();
+    press("q cmd-,", cx);
+    until(cx, |cx| now(cx).is_some_and(|now| now.is_ok()));
+    for is_on in [true, false] {
+        later(cx);
+        press("G k k enter", cx);
+        until(cx, |cx| now(cx).unwrap().unwrap().is_on == is_on);
+        let agents = home.path().join("Library/LaunchAgents");
+        let file = agents.join("dev.yournook.nook.daemon.plist");
+        assert_eq!(file.exists(), is_on);
+    }
 }
 
 fn own_settings(home: &TempDir) -> std::path::PathBuf {

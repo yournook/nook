@@ -155,7 +155,7 @@ fn of_merged(merged: &[TaskKey], snapshot: &Snapshot) -> Option<Notice> {
         [key] => {
             let project = snapshot.project(&key.project)?;
             let title = say!("nook merged task {id}", id = key.task);
-            let task = one_line(&project.task(key.task)?.title());
+            let task = one_line(&snapshot.task(key)?.title());
             let body = format!("{} · {task}", one_line(&project.label));
             let tag = format!("{MERGED}/{}/{}", key.project, key.task);
             Some((notice(tag, title, body), Some(key.clone())))

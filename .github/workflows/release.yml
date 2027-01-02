@@ -154,7 +154,12 @@ jobs:
       - name: Check that it says its version
         run: bash scripts/release.sh check app/nook.app/Contents/MacOS/nook
       - name: Package
-        run: bash scripts/release.sh package-app app/nook.app files
+        run: |
+          bash scripts/release.sh package-app app/nook.app files
+          bash scripts/release.sh package-image app/nook.app files
+      - name: Check the disk image
+        run: |
+          bash scripts/release.sh check-image files
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: nook-app

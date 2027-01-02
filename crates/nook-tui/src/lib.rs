@@ -99,6 +99,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
+use nook_client::at_login::AtLogin;
 use nook_client::clock::TimeZone;
 use nook_client::update::{News, Program, Told, Watch, Work};
 use nook_client::{Address, Connection};
@@ -125,7 +126,7 @@ use crate::session::{Line, Sessions};
 use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
-use nook_client::ui_settings::{self, Look, Settings};
+use nook_client::ui_settings::{self, Look, Settings, Switches};
 
 pub use crate::new_version::Again;
 
@@ -261,12 +262,13 @@ pub fn run(
         app.clipboard = Clipboard::new(in_tmux);
         app.speaks = nook_words::choose;
         app.begin_with_settings(&look);
+        let own = Own::new(nook, to_worker);
         event_loop(
             terminal,
             app,
             long,
             &receiver,
-            (&readers, &todo, &Own { nook, to_worker }),
+            (&readers, &todo, &own),
             &on_machines,
         )
     })?;
@@ -326,9 +328,22 @@ impl Long {
 }
 
 /// What is on the machine of the person, also if the daemon is on another one.
-struct Own<'a> {
-    nook: &'a NookDir,
+struct Own {
+    switches: Switches,
     to_worker: Sender<Work>,
+}
+
+impl Own {
+    fn new(nook: &NookDir, to_worker: Sender<Work>) -> Self {
+        let switches = Switches {
+            nook: nook.clone(),
+            at_login: AtLogin::own(nook),
+        };
+        Self {
+            switches,
+            to_worker,
+        }
+    }
 }
 
 struct OnMachines {
@@ -509,9 +524,9 @@ fn event_loop(
             app.go_on_updating();
         }
         for change in std::mem::take(&mut app.settings_window.changes) {
-            app.settings_saved(Settings::save(own.nook, &app.settings, &change));
+            app.settings_saved(Settings::save(&own.switches.nook, &app.settings, &change));
         }
-        app.settle_auto_merge(own.nook);
+        app.settle_switches(&own.switches);
         for work in app.new_version.to_worker.drain(..) {
             // A thread that has ended is reported as a message.
             let _ = own.to_worker.send(work);

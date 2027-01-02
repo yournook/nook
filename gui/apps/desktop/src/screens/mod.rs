@@ -3,6 +3,7 @@
 pub mod board;
 pub mod card;
 pub mod closed;
+pub mod connect;
 pub mod decide;
 pub mod devices;
 pub mod help;

@@ -1,4 +1,5 @@
-//! The files of the computer: its private key and the devices.
+//! The files of a computer: its private key with the devices that may use it, and its key as a
+//! device with the computers that it uses.
 
 use std::fs::{self, DirBuilder, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, Write as _};
@@ -7,13 +8,12 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_words::say;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::{Error, PrivateKey, PublicKey, Result};
 
-const KEY_FILE: &str = "computer.key";
-const DEVICES_FILE: &str = "devices.json";
 const LOCK_FILE: &str = "lock";
 
 #[derive(Default, Serialize, Deserialize)]
@@ -36,12 +36,24 @@ pub(crate) struct KeptDevice {
 
 pub(crate) struct Store {
     dir: PathBuf,
-    /// No second app may listen with the same key, or write over the devices of this one.
+    names: Names,
+    /// No second app may listen with the same key, or write over the list of this one.
     lock: File,
 }
 
+/// What the files in the directory are called.
+#[derive(Clone, Copy)]
+pub(crate) struct Names {
+    pub(crate) key: &'static str,
+    /// Of whom this one knows.
+    pub(crate) list: &'static str,
+}
+
 impl Store {
-    pub(crate) fn open(dir: &Path) -> Result<(Self, PrivateKey, Kept)> {
+    pub(crate) fn open<T: Default + DeserializeOwned>(
+        dir: &Path,
+        names: Names,
+    ) -> Result<(Self, PrivateKey, T)> {
         let failed = || {
             Error::io(say!(
                 "could not use the directory {path}",
@@ -69,20 +81,21 @@ impl Store {
         })?;
         let store = Self {
             dir: dir.to_owned(),
+            names,
             lock,
         };
-        let key = if let Some(bytes) = store.read(KEY_FILE)? {
-            PrivateKey::from_bytes(&bytes).map_err(|_| store.is_broken(KEY_FILE))?
+        let key = if let Some(bytes) = store.read(names.key)? {
+            PrivateKey::from_bytes(&bytes).map_err(|_| store.is_broken(names.key))?
         } else {
             let key = PrivateKey::generate()?;
-            store.write(KEY_FILE, key.as_bytes())?;
+            store.write(names.key, key.as_bytes())?;
             key
         };
-        let kept = match store.read(DEVICES_FILE)? {
+        let kept = match store.read(names.list)? {
             Some(bytes) => {
-                serde_json::from_slice(&bytes).map_err(|_| store.is_broken(DEVICES_FILE))?
+                serde_json::from_slice(&bytes).map_err(|_| store.is_broken(names.list))?
             }
-            None => Kept::default(),
+            None => T::default(),
         };
         Ok((store, key, kept))
     }
@@ -94,10 +107,10 @@ impl Store {
         let _ = self.lock.unlock();
     }
 
-    pub(crate) fn save(&self, kept: &Kept) -> Result<()> {
+    pub(crate) fn save(&self, kept: &impl Serialize) -> Result<()> {
         let bytes = serde_json::to_vec_pretty(kept).map_err(io::Error::other);
         let bytes = bytes.map_err(Error::io(say!("could not keep the devices")))?;
-        self.write(DEVICES_FILE, &bytes)
+        self.write(self.names.list, &bytes)
     }
 
     fn read(&self, name: &str) -> Result<Option<Zeroizing<Vec<u8>>>> {

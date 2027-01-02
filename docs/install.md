@@ -20,6 +20,40 @@ curl -fsSL https://github.com/yournook/nook/releases/latest/download/install.sh 
 
 The checksum comes from the same release as the program. It catches a damaged or incomplete download, but not a release that someone has tampered with.
 
+## The app for the Mac
+
+Download `nook-app-aarch64-apple-darwin.dmg` from [the latest release](https://github.com/yournook/nook/releases/latest), open it, and drag `nook` into `Applications`. The app uses the program `nook`, so install that first with the script above.
+
+The app isn't notarized by Apple, so macOS refuses to open it the first time. Open System Settings, then `Privacy & Security`, and press `Open Anyway` beside `nook`.
+
+Each release also has the same app as `nook-app-aarch64-apple-darwin.tar.gz`, which `nook self update` uses.
+
+## Start it when you log in
+
+The first command that needs the daemon starts it, and so does the app. So after a restart of your machine, a task that waits for its usage limit, for its time, or for a slot goes on only once you use nook. To start the daemon each time that you log in:
+
+```sh
+nook daemon install
+```
+
+`nook daemon uninstall` takes that back. You can also turn `Start the daemon at login` on and off in `General` of [the settings](terminal-ui/settings.md#change-them-on-a-screen), in the terminal UI and in the app for the Mac. nook never turns it on by itself.
+
+- **It counts from the next login.** Neither command starts or stops a daemon.
+- **There is still only one daemon.** The system runs `nook daemon start` when you log in, which does nothing if a daemon runs already. `nook daemon stop` works as before, and nothing starts the daemon again until you log in or use nook.
+- **It is always the `nook` that you have installed.** `nook self update` and `nook self rollback` replace the program where it is, so the next login starts the new one. If you move the program, run `nook daemon install` once more from its new place.
+- **Agents and gates get the same environment** as from a daemon that you started in a terminal, because nook always reads it from your login shell.
+
+`nook daemon status` says whether the daemon runs, with how many active tasks and leads, and whether it starts when you log in. It starts nothing. If another `nook` starts, or the same one with the data of another directory, it names the file that says so, and `nook daemon install` replaces that.
+
+| System | What starts the daemon | The file |
+| --- | --- | --- |
+| macOS | launchd | `~/Library/LaunchAgents/dev.yournook.nook.daemon.plist` |
+| Linux | `systemd --user`. Without systemd, `nook daemon install` says so and changes nothing. | `~/.config/systemd/user/nook.service` |
+
+On macOS, the daemon is also under `Login Items & Extensions` in System Settings. If you turn it off there, macOS doesn't start it, and nook doesn't know that.
+
+On Linux, systemd ends the daemon and its active tasks once you have logged out everywhere. Run `loginctl enable-linger` if they should go on. Then the daemon also starts with the machine, before you log in.
+
 ## Update it
 
 ```sh
@@ -105,13 +139,14 @@ With an older Git, `nook init` changes nothing, and `nook run`, `nook task retry
 
 nook checks two versions: the Git that the daemon found when it started, and the one that the tasks find. Tasks use the `PATH` of your login shell, which can differ from the one in your terminal, or the `PATH` under `[env]` in a `nook.toml`. The message tells you which of the two is too old. If there is a newer Git in another directory, run `nook daemon stop` once no task is active. The next command starts the daemon again.
 
-The macOS program is not notarized by Apple. That makes no difference if you install it with the script. If you download the archive in a browser instead, macOS refuses to open the program.
+The macOS program is not notarized by Apple. That makes no difference if you install it with the script. If you download the archive in a browser instead, macOS refuses to open the program. The same applies to [the app](#the-app-for-the-mac).
 
 ## Remove it
 
-Stop the daemon and delete the program:
+Stop the daemon and delete the program. The first line is only needed if the daemon [starts when you log in](#start-it-when-you-log-in):
 
 ```sh
+nook daemon uninstall
 nook daemon stop
 rm ~/.local/bin/nook
 ```

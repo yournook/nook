@@ -5,6 +5,8 @@
 #     scripts/release.sh check PROGRAM
 #     scripts/release.sh package PROGRAM TARGET DIRECTORY LICENSES
 #     scripts/release.sh package-app APP DIRECTORY
+#     scripts/release.sh package-image APP DIRECTORY
+#     scripts/release.sh check-image DIRECTORY
 #     scripts/release.sh assemble DIRECTORY
 #     scripts/release.sh notes TAG
 #     scripts/release.sh draft TAG DIRECTORY
@@ -22,6 +24,10 @@
 # `package-app` does the same for APP, a nook.app that gui/apps/desktop/bundle.sh made for a
 # release, which has the licenses in it.
 #
+# `package-image` makes a disk image of the same app, for a person to drag it into the
+# directory for applications, and `check-image` opens the one in DIRECTORY and fails if the
+# app in it is not nook in this version. Both need macOS.
+#
 # `assemble` adds what else a release has to the archives in DIRECTORY: install.sh, the
 # formula for Homebrew, and the checksums of all files.
 #
@@ -38,6 +44,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
 targets=(aarch64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl)
 app=nook-app-aarch64-apple-darwin.tar.gz
+image=nook-app-aarch64-apple-darwin.dmg
 
 fail() {
     echo "error: $1" >&2
@@ -73,14 +80,41 @@ package() {
     COPYFILE_DISABLE=1 tar -czf "$3/nook-$2.tar.gz" -C "$stage" nook LICENSE THIRD-PARTY-LICENSES.txt
 }
 
-package-app() {
+# Fails if APP is not the one of this release with its licenses.
+check-app() {
     local about="$1/Contents/Info.plist"
     grep -q '<key>NookRelease</key>' "$about" || fail "$1 was not built for a release"
     grep -qF "<string>$version</string>" "$about" || fail "$1 is not nook $version"
     [ -s "$1/Contents/Resources/THIRD-PARTY-LICENSES.txt" ] ||
         fail "there are no licenses of the libraries in $1"
+}
+
+package-app() {
+    check-app "$1"
     mkdir -p "$2"
     COPYFILE_DISABLE=1 tar -czf "$2/$app" -C "$(dirname "$1")" nook.app
+}
+
+package-image() {
+    check-app "$1"
+    # Not local, because the trap runs after this function.
+    stage="$(mktemp -d)"
+    trap 'rm -rf "$stage"' EXIT
+    # Keeps what the signature is about.
+    ditto "$1" "$stage/nook.app"
+    ln -s /Applications "$stage/Applications"
+    mkdir -p "$2"
+    hdiutil create -quiet -ov -volname nook -fs HFS+ -format UDZO -srcfolder "$stage" "$2/$image"
+}
+
+check-image() {
+    mounted="$(mktemp -d)"
+    trap 'hdiutil detach -quiet "$mounted" || true; rmdir "$mounted"' EXIT
+    hdiutil attach -quiet -readonly -nobrowse -noautoopen -mountpoint "$mounted" "$1/$image"
+    check "$mounted/nook.app/Contents/MacOS/nook"
+    codesign --verify --strict "$mounted/nook.app"
+    [ "$(readlink "$mounted/Applications")" = /Applications ] ||
+        fail "$image does not lead to the directory for applications"
 }
 
 # Prints the checksums of the files in the current directory that are given.
@@ -103,10 +137,11 @@ assemble() {
         formula="${formula//@$target@/${sum%% *}}"
     done
     [ -f "$app" ] || fail "there is no $app"
+    [ -f "$image" ] || fail "there is no $image"
     # Without the comment about the template.
     sed '/^#/d' <<<"$formula" >nook.rb
     cp "$root/scripts/install.sh" install.sh
-    sums install.sh nook.rb nook-*.tar.gz >SHA256SUMS
+    sums install.sh nook.rb nook-*.tar.gz "$image" >SHA256SUMS
 }
 
 notes() {
@@ -136,9 +171,9 @@ draft() {
 }
 
 case "$#:${1:-}" in
-    3:tag | 2:check | 5:package | 3:package-app | 2:assemble | 2:notes | 3:draft) "$@" ;;
+    3:tag | 2:check | 5:package | 3:package-app | 3:package-image | 2:check-image | 2:assemble | 2:notes | 3:draft) "$@" ;;
     *)
-        echo "usage: scripts/release.sh tag REF RUN | check PROGRAM | package PROGRAM TARGET DIRECTORY LICENSES | package-app APP DIRECTORY | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
+        echo "usage: scripts/release.sh tag REF RUN | check PROGRAM | package PROGRAM TARGET DIRECTORY LICENSES | package-app APP DIRECTORY | package-image APP DIRECTORY | check-image DIRECTORY | assemble DIRECTORY | notes TAG | draft TAG DIRECTORY" >&2
         exit 64
         ;;
 esac

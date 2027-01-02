@@ -5,11 +5,13 @@
 //! the daemon. It reads every line of a device and passes on what it has understood, without what
 //! only the computer itself does. On the device, [`pair`] uses a code once, and a
 //! [`RemoteComputer`] then opens streams that behave like connections to the socket of the daemon.
+//! A computer that is such a device keeps what it is paired with in [`Computers`].
 //!
 //! Every call blocks, and each has a limit.
 
 mod carried;
 mod code;
+mod computers;
 mod device;
 mod error;
 mod gate;
@@ -22,6 +24,7 @@ mod store;
 mod words;
 
 pub use code::{Invitation, PairingCode, Qr};
+pub use computers::Computers;
 pub use device::{ComputerRecord, RemoteComputer, pair};
 pub use error::{Error, Result};
 pub use here::computer_name;

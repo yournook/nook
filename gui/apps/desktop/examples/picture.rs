@@ -51,8 +51,9 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
-        settings::start(LocalDaemon::new(&home).nook(), &own_files(&home), cx);
+        settings::start(&LocalDaemon::new(&home), &own_files(&home), cx);
         Nook::start(&home, cx);
+        nook_app::machines::start(&home, cx);
         nook_app::devices::start(&home, cx);
         updates::start_with(installed(&home), cx);
         cx.on_action(|_: &keys::Quit, cx| quit(cx));

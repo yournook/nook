@@ -20,6 +20,7 @@ use tempfile::TempDir;
 use crate::host::lock;
 use crate::*;
 
+mod computers;
 mod devices;
 mod lines;
 mod link;

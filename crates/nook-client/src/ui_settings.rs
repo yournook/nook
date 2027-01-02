@@ -1,12 +1,13 @@
 //! What a person chooses for the terminal UI and the app, from `~/.nook/ui.toml` on the machine
 //! where they are open. The daemon uses none of it. `docs/terminal-ui/settings.md` has the format.
 
-pub mod auto_merge;
+mod auto_merge;
 mod change;
 mod edit;
 mod file;
 mod keys;
 mod rows;
+mod switch;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -19,6 +20,7 @@ pub use file::{look, watch};
 use keys::Found;
 pub use keys::{Code, Key, KeyAction, KeyName, Keys, Screen, Sequence, Window, keys_of_the_app};
 pub use rows::{Part, Pressed, Row, Settings};
+pub use switch::{Switch, Switches, Turned};
 
 pub const UI_FILE: &str = "~/.nook/ui.toml";
 

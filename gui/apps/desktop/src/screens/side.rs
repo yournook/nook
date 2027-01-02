@@ -9,8 +9,9 @@ use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
 use nook_words::say;
 
-use super::{project, usage};
+use super::{connect, project, usage};
 use crate::keys;
+use crate::machines;
 use crate::nook::Nook;
 use crate::shell::places::Listed;
 use crate::shell::{self, Shell};
@@ -120,6 +121,7 @@ impl Shell {
                     .gap(px(2.))
                     .children(rows),
             )
+            .children(machine_rows(cx))
             .child(
                 side_row("more", say!("More"), cx)
                     .relative()
@@ -278,6 +280,55 @@ fn side_row(id: &'static str, name: &'static str, cx: &Context<Shell>) -> Statef
         .cursor_pointer()
         .hover(move |style| style.bg(hovered).text_color(ink))
         .child(words(name, 13.5, theme.body))
+}
+
+/// This Mac and those that it is paired with. None without another one.
+fn machine_rows(cx: &Context<Shell>) -> Option<Div> {
+    let all = machines::all(cx);
+    if all.len() < 2 {
+        return None;
+    }
+    let theme = cx.theme();
+    let shown = Nook::read(cx).snapshot().machine.clone();
+    let rows = all.into_iter().enumerate().map(|(at, machine)| {
+        let is_shown = machine.id == shown;
+        let (to, menu_of) = (machine.id.clone(), machine.clone());
+        let name = SharedString::from(machine.name);
+        let hovered = theme.pick.opacity(0.55);
+        div()
+            .id(("machine", at))
+            .role(gpui::Role::Button)
+            .aria_label(name.clone())
+            .flex_none()
+            .pl(px(26.))
+            .pr(px(12.))
+            .py(px(7.))
+            .rounded(px(8.))
+            .cursor_pointer()
+            .when(is_shown, |it| it.bg(theme.pick))
+            .when(!is_shown, |it| it.hover(move |style| style.bg(hovered)))
+            .child(medium(name, 14., theme.ink).truncate())
+            .on_click(cx.listener(move |shell, _, window, cx| {
+                shell.turn_to_machine(&to, window, cx);
+            }))
+            .when(menu_of.computer.is_some(), |it| {
+                it.on_mouse_down(gpui::MouseButton::Right, move |event, window, cx| {
+                    connect::open_menu(&menu_of, event.position, window, cx);
+                })
+            })
+    });
+    let title = medium(say!("Machines"), 12.5, theme.muted);
+    let title = title.font(fonts::sans(FontWeight::SEMIBOLD));
+    Some(
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .gap(px(2.))
+            .my(px(10.))
+            .child(div().pl(px(12.)).mb(px(4.)).child(title))
+            .children(rows),
+    )
 }
 
 /// That there is a newer version, in one quiet line.

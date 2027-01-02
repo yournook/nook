@@ -20,7 +20,12 @@ pub fn own() -> Result<NookDir, Error> {
 /// Whether a nook that does not know [`DATA_DIR`] would use another directory.
 #[must_use]
 pub fn is_elsewhere(nook: &NookDir) -> bool {
-    std::env::home_dir().is_none_or(|home| !is_same(nook.root(), &in_home(&home)))
+    std::env::home_dir().is_none_or(|home| is_not_in(&home, nook))
+}
+
+/// Whether the nook of a person with this `home` uses another directory by itself.
+pub(crate) fn is_not_in(home: &Path, nook: &NookDir) -> bool {
+    !is_same(nook.root(), &in_home(home))
 }
 
 fn find(
@@ -66,8 +71,8 @@ fn is_same(one: &Path, other: &Path) -> bool {
 }
 
 fn real(dir: &Path) -> PathBuf {
-    let in_real_home = || Some(in_home(&dir.parent()?.canonicalize().ok()?));
-    { dir.canonicalize().ok().or_else(in_real_home) }.unwrap_or_else(|| dir.to_owned())
+    let in_real_parent = || Some(dir.parent()?.canonicalize().ok()?.join(dir.file_name()?));
+    { dir.canonicalize().ok().or_else(in_real_parent) }.unwrap_or_else(|| dir.to_owned())
 }
 
 /// Not from `HOME`, which can be another directory for a try. `None` if the system does not know

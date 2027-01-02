@@ -20,7 +20,21 @@ nook runs `ssh` with your settings and keys. The daemon on the other machine ope
 - **When nook suggests a command, it is for the same machine.** `nook --host build-server status` says `nook --host build-server task drop 3`, so you can paste it. If a command works only on the machine itself, such as `nook init` or `gh auth login`, nook names that machine with it. It does the same for `~/.nook/nook.toml` if it means the one there. What a person or an agent wrote stays as it is.
 - **If an answer takes long, the screen says so**, with the seconds since the oldest request. A request that has no answer after its limit fails. The limit is 1 minute for most requests, and 30 minutes for one that takes longer, such as a push. Waiting for a task has no limit. Neither does removing a worktree, whose teardown can take as long as you allow.
 
-Some Linux machines end the processes of a user who logs out (`KillUserProcesses=yes` of systemd). On such a machine, run `loginctl enable-linger` once. Otherwise the daemon ends with your last connection.
+Some Linux machines end the processes of a user who logs out (`KillUserProcesses=yes` of systemd). On such a machine, run `loginctl enable-linger` once. Otherwise the daemon ends with your last connection. The same applies to a machine where [the daemon starts when you log in](../install.md#start-it-when-you-log-in).
+
+## In the app for the Mac
+
+The app can show the nook of another Mac on which the app runs too. It doesn't use `ssh`, but connects as [a paired phone](../../gui/crates/link/README.md) does.
+
+1. On the other Mac, choose `Devices` under `More`, turn devices on, and press `Copy the link`. The link works once, for 5 minutes.
+2. On this Mac, choose `Connect to another Mac` under `More`, and paste the link. You can also open the link, if you have sent it to yourself. The app asks before it connects.
+
+Both Macs are then under `Machines` in the sidebar. Click one to show it. The app shows one machine at a time, and its name is beside the title of the board. Notifications, the number in the menu bar, and the list of projects are those of that machine. What you wrote about a task of the other one and didn't send is still there when you go back.
+
+- **It works while the app is open on the other Mac** and both can reach each other, in the same network or over a VPN. If the connection breaks, the app says so and connects again by itself.
+- **The project that you add is on the other Mac,** so you write its path instead of choosing a folder.
+- **To remove a machine,** click its name with the right button. Remove this Mac under `Devices` on the other one too, because its key stays valid there until then.
+- **The settings and updates in the app** are always about the Mac in front of you.
 
 ## What comes from which machine
 

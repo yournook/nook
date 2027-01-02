@@ -48,6 +48,7 @@ To draw what an update says, set `NOOK_PICTURE_UPDATE` to a script that answers 
 | --- | --- |
 | `~/.nook/ui.toml` | The settings and the keys |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
+| `~/.nook/computers` | The other Macs that this app can show, and the key with which it connects to them |
 | `~/Library/Application Support/nook` | What you have looked at |
 
 ## Where the code is
@@ -57,6 +58,7 @@ To draw what an update says, set `NOOK_PICTURE_UPDATE` to a script that answers 
 | `src/ui` | Parts that know nothing of nook: fields, lines of a diff, the terminal, buttons |
 | `src/screens` | The board, a task, a conversation, and the dialogs |
 | `src/nook.rs`, `src/devices.rs` | What the whole app follows: the daemon and the paired devices |
+| `src/machines.rs` | The machines that the app can show, one at a time |
 | `src/updates.rs`, `src/open_at.rs` | The update, and where the new app opens |
 | `src/settings.rs`, `src/keys.rs` | What the person has chosen in `ui.toml`, and what each key does |
 | `src/menu_bar.rs`, `src/notices.rs` | What it says outside of its window |

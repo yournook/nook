@@ -1,6 +1,7 @@
 //! What the person has chosen in `~/.nook/ui.toml`, as it counts in the app. How the file is read
 //! and written is in [`ui_settings`], for the terminal UI too.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -8,8 +9,10 @@ use std::thread;
 
 use async_channel::Sender;
 use gpui::{App, Global, QuitMode, Task, Window};
+use nook_app_model::LocalDaemon;
 use nook_app_model::nook_client::ui_settings::{
-    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, UI_FILE, Value, auto_merge,
+    self, Appearance, Change, InUse, Interface, Look, Setting, Settings, Switch, Switches, Turned,
+    UI_FILE, Value,
 };
 use nook_app_model::nook_protocol::paths::NookDir;
 use nook_words::{Language, say};
@@ -22,11 +25,10 @@ pub struct Chosen {
     /// The file, since the last change of it.
     look: Look,
     in_use: InUse,
-    /// Whether `~/.nook/nook.toml` lets nook merge by itself, or what is wrong with that file.
-    /// `None` until it was read.
-    auto_merge: Option<Result<bool, String>>,
-    /// Where both files are. `None` before the app has started.
-    nook: Option<NookDir>,
+    /// What each is now, or why that cannot be read. Empty until they were read.
+    switches: BTreeMap<Switch, Result<Turned, String>>,
+    /// Whose settings these are. `None` before the app has started.
+    daemon: Option<LocalDaemon>,
     /// Why the last change was not written.
     problem: Option<String>,
     /// What a person changes here, until it is written.
@@ -41,8 +43,8 @@ pub fn begin(cx: &mut App) {
     cx.set_global(Chosen {
         look: Look::Missing,
         in_use: InUse::new(Interface::App),
-        auto_merge: None,
-        nook: None,
+        switches: BTreeMap::new(),
+        daemon: None,
         problem: None,
         changes: None,
         _follows: Vec::new(),
@@ -52,7 +54,8 @@ pub fn begin(cx: &mut App) {
 
 /// Before the first window. `files` are the own files of the app, in which older ones kept what the
 /// person had chosen.
-pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
+pub fn start(daemon: &LocalDaemon, files: &Path, cx: &mut App) {
+    let nook = daemon.nook();
     let look = take_over(nook, files, ui_settings::look(nook));
     let (in_use, _) = InUse::begin(&look, Interface::App);
     let (to_file, changes) = async_channel::unbounded();
@@ -66,7 +69,6 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
             cx.update(|cx| take(look, cx));
         }
     });
-    let own = Some(nook.clone());
     let nook = nook.clone();
     let writes = cx.spawn(async move |cx| {
         while let Ok(change) = changes.recv().await {
@@ -82,8 +84,8 @@ pub fn start(nook: &NookDir, files: &Path, cx: &mut App) {
     cx.set_global(Chosen {
         look,
         in_use,
-        auto_merge: None,
-        nook: own,
+        switches: BTreeMap::new(),
+        daemon: Some(daemon.clone()),
         problem: None,
         changes: Some(to_file),
         _follows: vec![hears, writes],
@@ -155,36 +157,52 @@ pub fn is_on(setting: Setting, cx: &App) -> bool {
     in_use(cx).is_on(setting)
 }
 
+/// `None` until it was read.
 #[must_use]
-pub fn auto_merge(cx: &App) -> Option<&Result<bool, String>> {
-    cx.global::<Chosen>().auto_merge.as_ref()
+pub fn switch(switch: Switch, cx: &App) -> Option<&Result<Turned, String>> {
+    cx.global::<Chosen>().switches.get(&switch)
 }
 
-/// Somebody else can have changed it since the last time.
-pub fn read_auto_merge(cx: &mut App) {
-    with_auto_merge(|nook| Ok(auto_merge::look(nook)), cx);
+/// Somebody else can have changed them since the last time.
+pub fn read_switches(cx: &mut App) {
+    with_switches(
+        |switches| {
+            let all = Switch::ALL.into_iter();
+            Ok(all.map(|it| (it, switches.look(it))).collect())
+        },
+        cx,
+    );
 }
 
-/// For `~/.nook/nook.toml`, which every project on this computer reads.
-pub fn turn_auto_merge(on: bool, cx: &mut App) {
-    with_auto_merge(move |nook| auto_merge::turn(nook, on).map(Ok), cx);
+pub fn turn(switch: Switch, on: bool, cx: &mut App) {
+    with_switches(
+        move |switches| Ok(vec![(switch, Ok(switches.turn(switch, on)?))]),
+        cx,
+    );
 }
 
-/// An error is about the change, and what the file says stays as it was known.
-fn with_auto_merge(
-    does: impl FnOnce(&NookDir) -> Result<Result<bool, String>, String> + Send + 'static,
+type Looks = Vec<(Switch, Result<Turned, String>)>;
+
+/// An error is about the change, and what was there stays as it was known.
+fn with_switches(
+    does: impl FnOnce(&Switches) -> Result<Looks, String> + Send + 'static,
     cx: &mut App,
 ) {
-    let Some(nook) = cx.global::<Chosen>().nook.clone() else {
+    let Some(daemon) = cx.global::<Chosen>().daemon.clone() else {
         return;
     };
-    let now = { cx.background_executor() }.spawn(async move { does(&nook) });
+    let now = cx.background_executor().spawn(async move {
+        does(&Switches {
+            nook: daemon.nook().clone(),
+            at_login: daemon.at_login(),
+        })
+    });
     let takes = cx.spawn(async move |cx| {
         let now = now.await;
         cx.update(|cx| {
             let chosen = cx.global_mut::<Chosen>();
             match now {
-                Ok(now) => chosen.auto_merge = Some(now),
+                Ok(now) => chosen.switches.extend(now),
                 Err(why) => chosen.problem = Some(format!("{why}.")),
             }
         });
@@ -214,10 +232,10 @@ pub fn forget_problem(cx: &mut App) {
 
 /// In the editor that the person has for text. macOS knows none for the ending of this file.
 pub fn open_file(window: &mut Window, cx: &mut App) {
-    let Some(nook) = &cx.global::<Chosen>().nook else {
+    let Some(daemon) = &cx.global::<Chosen>().daemon else {
         return;
     };
-    let file = nook.ui_file();
+    let file = daemon.nook().ui_file();
     let opens = cx.background_executor().spawn(async move {
         let mut open = Command::new("/usr/bin/open");
         open.arg("-t").arg(file).status()

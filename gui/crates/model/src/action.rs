@@ -5,6 +5,7 @@ use nook_protocol::cause::{self, ActionKind, NeedsYou};
 use nook_protocol::prompt::PromptEdit;
 use nook_protocol::pull_request::PullRequestState;
 use nook_protocol::task::Task;
+use nook_words::{said_by_daemon, say};
 
 use crate::clean::{one_line, sentence};
 
@@ -129,54 +130,70 @@ impl Do {
             _ => None,
         };
         if let Some(missing) = missing {
-            return Some(sentence(&one_line(&missing)));
+            return Some(sentence(&one_line(&said_by_daemon(&missing))));
         }
-        let be = match self {
+        let is_rejected = task.rejection().is_some();
+        Some(match self {
             Self::Fix => {
-                return Some(format!(
-                    "Nothing is wrong with task {id} that its agent could fix."
-                ));
+                say!(
+                    "Nothing is wrong with task {id} that its agent could fix.",
+                    id
+                )
             }
             Self::EditPrompt if task.state.is_active() => {
-                return Some(format!(
-                    "Task {id} has started already, so what it is asked stays."
-                ));
+                say!(
+                    "Task {id} has started already, so what it is asked stays.",
+                    id
+                )
             }
-            Self::EditPrompt => {
-                return Some(format!("nook does not start task {id} again by itself."));
-            }
+            Self::EditPrompt => say!("nook does not start task {id} again by itself.", id),
             Self::DeclineResume => {
-                return Some(format!("nook does not plan to resume task {id} by itself."));
+                say!("nook does not plan to resume task {id} by itself.", id)
             }
             Self::Update if !task.may_need_update() => {
-                return Some(format!(
-                    "Task {id} has the last changes of the tasks that it needs."
-                ));
+                say!(
+                    "Task {id} has the last changes of the tasks that it needs.",
+                    id
+                )
             }
-            Self::Talk => {
-                return Some(format!(
-                    "Task {id} is {state}, so you cannot talk about it with its agent."
-                ));
+            Self::Update if is_rejected => {
+                say!("You rejected task {id}, so it cannot be updated.", id)
             }
-            Self::Approve => "approved",
-            Self::Reject => "rejected",
-            Self::Stop => "stopped",
-            Self::Change => "changed",
-            Self::Resume => "resumed",
-            Self::Retry => "run again",
-            Self::Update => "updated",
-            Self::Recheck => "checked again",
-            Self::OpenPullRequest => "put into a pull request",
-            Self::Merge => "merged",
-            Self::ClosePullRequest => "closed",
-            Self::Clean => "cleaned",
-            Self::Drop => "dropped",
-        };
-        let is_about_the_verdict = matches!(self, Self::Recheck | Self::Update);
-        Some(if is_about_the_verdict && task.rejection().is_some() {
-            format!("You rejected task {id}, so it cannot be {be}.")
-        } else {
-            format!("Task {id} is {state}, so it cannot be {be}.")
+            Self::Recheck if is_rejected => {
+                say!("You rejected task {id}, so it cannot be checked again.", id)
+            }
+            Self::Talk => say!(
+                "Task {id} is {state}, so you cannot talk about it with its agent.",
+                id,
+                state
+            ),
+            Self::Approve => say!("Task {id} is {state}, so it cannot be approved.", id, state),
+            Self::Reject => say!("Task {id} is {state}, so it cannot be rejected.", id, state),
+            Self::Stop => say!("Task {id} is {state}, so it cannot be stopped.", id, state),
+            Self::Change => say!("Task {id} is {state}, so it cannot be changed.", id, state),
+            Self::Resume => say!("Task {id} is {state}, so it cannot be resumed.", id, state),
+            Self::Retry => say!(
+                "Task {id} is {state}, so it cannot be run again.",
+                id,
+                state
+            ),
+            Self::Update => say!("Task {id} is {state}, so it cannot be updated.", id, state),
+            Self::Recheck => say!(
+                "Task {id} is {state}, so it cannot be checked again.",
+                id,
+                state
+            ),
+            Self::OpenPullRequest => say!(
+                "Task {id} is {state}, so it cannot be put into a pull request.",
+                id,
+                state
+            ),
+            Self::Merge => say!("Task {id} is {state}, so it cannot be merged.", id, state),
+            Self::ClosePullRequest => {
+                say!("Task {id} is {state}, so it cannot be closed.", id, state)
+            }
+            Self::Clean => say!("Task {id} is {state}, so it cannot be cleaned.", id, state),
+            Self::Drop => say!("Task {id} is {state}, so it cannot be dropped.", id, state),
         })
     }
 
@@ -186,29 +203,31 @@ impl Do {
         let status = task.pull_request_status.as_ref();
         let is_open = status.is_none_or(|status| status.state == PullRequestState::Open);
         let name = match self {
-            Self::Talk if task.has_open_talk() => "Go on talking",
-            Self::Talk => "Talk to the agent",
-            Self::Approve if reasons > 1 => return format!("Approve all {reasons}"),
-            Self::Approve => "Approve",
-            Self::Reject => "Reject",
-            Self::Stop => "Stop",
-            Self::Change => "Change",
-            Self::Fix => "Fix",
-            Self::Resume => "Resume",
-            Self::Retry => "Retry",
-            Self::EditPrompt if task.prompt_edit() == Some(PromptEdit::Add) => "Add to the prompt",
-            Self::EditPrompt => "Edit the prompt",
-            Self::DeclineResume => "Do not resume",
-            Self::Update => "Update",
-            Self::Recheck => "Check again",
-            Self::OpenPullRequest if task.pull_request.is_some() && is_open => {
-                "Push to the pull request"
+            Self::Talk if task.has_open_talk() => say!("Go on talking"),
+            Self::Talk => say!("Talk to the agent"),
+            Self::Approve if reasons > 1 => return say!("Approve all {reasons}", reasons),
+            Self::Approve => say!("Approve"),
+            Self::Reject => say!("Reject"),
+            Self::Stop => say!("Stop"),
+            Self::Change => say!("Change"),
+            Self::Fix => say!("Fix"),
+            Self::Resume => say!("Resume"),
+            Self::Retry => say!("Retry"),
+            Self::EditPrompt if task.prompt_edit() == Some(PromptEdit::Add) => {
+                say!("Add to the prompt")
             }
-            Self::OpenPullRequest => "Open a pull request",
-            Self::Merge => "Merge",
-            Self::ClosePullRequest => "Close the pull request",
-            Self::Clean => "Clean up",
-            Self::Drop => "Drop",
+            Self::EditPrompt => say!("Edit the prompt"),
+            Self::DeclineResume => say!("Do not resume"),
+            Self::Update => say!("Update"),
+            Self::Recheck => say!("Check again"),
+            Self::OpenPullRequest if task.pull_request.is_some() && is_open => {
+                say!("Push to the pull request")
+            }
+            Self::OpenPullRequest => say!("Open a pull request"),
+            Self::Merge => say!("Merge"),
+            Self::ClosePullRequest => say!("Close the pull request"),
+            Self::Clean => say!("Clean up"),
+            Self::Drop => say!("Drop"),
         };
         name.to_owned()
     }
@@ -216,23 +235,23 @@ impl Do {
     /// What the core does not say, because it helps for no cause.
     fn does(self) -> &'static str {
         match self {
-            Self::Talk => "Lets you talk with the agent about it",
-            Self::Approve => "Accepts the changes",
-            Self::Reject => "Sends your reason back to the agent",
-            Self::Stop => "Stops the agent or the gate that runs",
-            Self::Change => "Changes the priority, the agent, or what it waits for",
-            Self::Fix => "Lets the agent fix what is wrong",
-            Self::Resume => "Lets the agent go on in its conversation",
-            Self::Retry => "Starts the agent anew",
-            Self::EditPrompt => "Changes what the agent is asked",
-            Self::DeclineResume => "Keeps nook from resuming it by itself",
-            Self::Update => "Brings in the last changes of the earlier tasks",
-            Self::Recheck => "Runs the gates again",
-            Self::OpenPullRequest => "Pushes the branch to GitHub",
-            Self::Merge => "Merges the pull request on GitHub",
-            Self::ClosePullRequest => "Closes it on GitHub without a merge",
-            Self::Clean => "Removes the worktree",
-            Self::Drop => "Gives the task up and keeps its branch",
+            Self::Talk => say!("Lets you talk with the agent about it"),
+            Self::Approve => say!("Accepts the changes"),
+            Self::Reject => say!("Sends your reason back to the agent"),
+            Self::Stop => say!("Stops the agent or the gate that runs"),
+            Self::Change => say!("Changes the priority, the agent, or what it waits for"),
+            Self::Fix => say!("Lets the agent fix what is wrong"),
+            Self::Resume => say!("Lets the agent go on in its conversation"),
+            Self::Retry => say!("Starts the agent anew"),
+            Self::EditPrompt => say!("Changes what the agent is asked"),
+            Self::DeclineResume => say!("Keeps nook from resuming it by itself"),
+            Self::Update => say!("Brings in the last changes of the earlier tasks"),
+            Self::Recheck => say!("Runs the gates again"),
+            Self::OpenPullRequest => say!("Pushes the branch to GitHub"),
+            Self::Merge => say!("Merges the pull request on GitHub"),
+            Self::ClosePullRequest => say!("Closes it on GitHub without a merge"),
+            Self::Clean => say!("Removes the worktree"),
+            Self::Drop => say!("Gives the task up and keeps its branch"),
         }
     }
 
@@ -346,7 +365,10 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
         // Both are one button.
         match steps.iter_mut().find(same) {
             Some(step) if step.does == does => {}
-            Some(step) => step.does = format!("{}, or {}", step.does, one_line(&action.does)),
+            Some(step) => {
+                let (first, second) = (&step.does, one_line(&said_by_daemon(&action.does)));
+                step.does = say!("{first}, or {second}", first, second);
+            }
             None => steps.push(Step {
                 by,
                 name: by.map_or_else(String::new, |by| by.name(task, reasons)),
@@ -376,7 +398,7 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
         let nothing = Step {
             by: None,
             name: String::new(),
-            does: "nook does not know what helps".to_owned(),
+            does: say!("nook does not know what helps").to_owned(),
             goes_on: true,
             is_small: false,
         };
@@ -387,9 +409,11 @@ pub fn that_help(task: &Task, needs_you: &NeedsYou, reasons: usize) -> Vec<Step>
 
 /// What a person does elsewhere names the command, if there is one.
 fn said(action: &cause::Action, by: Option<Do>) -> String {
-    let does = one_line(&action.does);
+    let does = one_line(&said_by_daemon(&action.does));
     match &action.command {
-        Some(command) if by.is_none() => format!("`{}` {does}", one_line(command)),
+        Some(command) if by.is_none() => {
+            say!("`{command}` {does}", command = one_line(command), does)
+        }
         _ => sentence(&does),
     }
 }
@@ -399,7 +423,7 @@ fn said(action: &cause::Action, by: Option<Do>) -> String {
 pub fn why_no_merge(task: &Task) -> Option<String> {
     task.pull_request_to_close().ok()?;
     let refused = task.pull_request_to_merge().err()?;
-    Some(sentence(&one_line(&refused.to_string())))
+    Some(sentence(&one_line(&said_by_daemon(&refused.to_string()))))
 }
 
 #[cfg(test)]

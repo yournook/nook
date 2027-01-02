@@ -10,15 +10,22 @@ use nook_protocol::event::{LeftProcess, MadeEntry};
 use nook_protocol::next_start::{NextStart, StartReason};
 use nook_protocol::task::{Task, Tried};
 use nook_protocol::text::is_invisible;
+use nook_words::{said_by_daemon, say};
 
 use crate::clock::Now;
 
 pub use nook_protocol::text::{lines, one_line};
 
-pub const WAITS_FOR_YOU: &str = "waits for you";
+#[must_use]
+pub fn waits_for_you() -> &'static str {
+    say!("waits for you")
+}
 
 /// What is said of a step that left something running, if its processes are not known.
-pub const NOT_FOUND: &str = "something that nook could not find";
+#[must_use]
+pub fn not_found() -> &'static str {
+    say!("something that nook could not find")
+}
 
 /// Without the start of the process, nobody can tell it from a later one with its ID, and it was
 /// maybe never of the step, so the text says that.
@@ -28,23 +35,33 @@ pub fn left_command(process: &LeftProcess) -> String {
     if process.started.is_some() {
         command
     } else {
-        format!("{command} (may be another program)")
+        say!("{command} (may be another program)", command)
     }
 }
 
-pub const MADE_ADVICE: &str = "Git does not ignore this. To make it, add these lines to the \
-                               .gitignore in the root of the repository.";
+#[must_use]
+pub fn made_advice() -> &'static str {
+    say!(
+        "Git does not ignore this. To make it, add these lines to the .gitignore in the root of \
+         the repository."
+    )
+}
 
-pub const KEPT_ADVICE: &str = "nook moved this out of the worktree and cannot tell whether you \
-                               need it, for example because a Git repository was made in it. Move \
-                               what you need to another place, and delete the rest. nook never does.";
+#[must_use]
+pub fn kept_advice() -> &'static str {
+    say!(
+        "nook moved this out of the worktree and cannot tell whether you need it, for example \
+         because a Git repository was made in it. Move what you need to another place, and delete \
+         the rest. nook never does."
+    )
+}
 
 #[must_use]
 pub fn made_rule(made: &MadeEntry) -> &'static str {
     if made.as_a_whole {
-        "left out, with everything that changes in it"
+        say!("left out, with everything that changes in it")
     } else {
-        "left out, except for files that change later"
+        say!("left out, except for files that change later")
     }
 }
 
@@ -53,10 +70,10 @@ pub fn made_rule(made: &MadeEntry) -> &'static str {
 pub fn age(since: SystemTime, now: SystemTime) -> String {
     let seconds = now.duration_since(since).map_or(0, |ago| ago.as_secs());
     match seconds {
-        0..60 => format!("{seconds}s"),
-        60..3600 => format!("{}m", seconds / 60),
-        3600..86400 => format!("{}h", seconds / 3600),
-        _ => format!("{}d", seconds / 86400),
+        0..60 => say!("{seconds}s", seconds),
+        60..3600 => say!("{minutes}m", minutes = seconds / 60),
+        3600..86400 => say!("{hours}h", hours = seconds / 3600),
+        _ => say!("{days}d", days = seconds / 86400),
     }
 }
 
@@ -64,7 +81,7 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
 #[must_use]
 pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
     let quiet = activity?.quiet_for(now)?;
-    Some(format!("quiet {}", age(now - quiet, now)))
+    Some(say!("quiet {time}", time = age(now - quiet, now)))
 }
 
 /// Why a task is Failed or in Error. If its last run was to help with that and did not, this says so
@@ -72,24 +89,27 @@ pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
 /// looks as if nothing had happened.
 #[must_use]
 pub fn why_it_stopped(task: &Task, now: SystemTime) -> String {
-    let reason = &task.reason;
-    match did_not_help(task, now) {
-        // It already says so.
-        Some(tried) if tried.starts_with(reason) => tried,
-        Some(tried) => format!("{tried} · {reason}"),
-        None => reason.clone(),
-    }
-}
-
-fn did_not_help(task: &Task, now: SystemTime) -> Option<String> {
-    let what = match task.did_not_help()? {
-        Tried::Fix => "still fails after the fix",
-        Tried::Agent => "still fails after another try of the agent",
-        Tried::Conversation => "still fails after the conversation",
-        Tried::Gates => "still fails after the gates ran again",
-        Tried::NothingChanged => "the agent changed nothing",
+    let reason = match task.rejection() {
+        // Otherwise, it was rejected before its conversation was lost.
+        Some(written) if written == task.reason => written.to_owned(),
+        _ => said_by_daemon(&task.reason).into_owned(),
     };
-    Some(format!("{what}, {} ago", age(task.state_since, now)))
+    let time = age(task.state_since, now);
+    let tried = match task.did_not_help() {
+        None => return reason,
+        // That is the reason too.
+        Some(Tried::NothingChanged) => {
+            return say!("the agent changed nothing, {time} ago", time);
+        }
+        Some(Tried::Fix) => say!("still fails after the fix, {time} ago", time),
+        Some(Tried::Agent) => say!(
+            "still fails after another try of the agent, {time} ago",
+            time
+        ),
+        Some(Tried::Conversation) => say!("still fails after the conversation, {time} ago", time),
+        Some(Tried::Gates) => say!("still fails after the gates ran again, {time} ago", time),
+    };
+    format!("{tried} · {reason}")
 }
 
 /// Such as `retry in 40s`, or `retry due` once that is over, for example while the project is
@@ -98,12 +118,16 @@ fn did_not_help(task: &Task, now: SystemTime) -> Option<String> {
 pub fn next_start(next: NextStart, now: Now<'_>) -> String {
     let is_over = next.at <= now.at;
     match next.why {
-        StartReason::AutoRetry if is_over => "retry due".to_owned(),
-        StartReason::AutoRetry => format!("retry in {}", age(now.at, next.at)),
-        StartReason::LimitOver => {
-            let what = if is_over { "resume due" } else { "resumes" };
-            format!("{what}{}", at(next.at, now))
-        }
+        StartReason::AutoRetry if is_over => say!("retry due").to_owned(),
+        StartReason::AutoRetry => say!("retry in {time}", time = age(now.at, next.at)),
+        StartReason::LimitOver => match now.clock(next.at) {
+            Some(time) if !now.is_today(next.at) && is_over => say!("resume due {time}", time),
+            Some(time) if !now.is_today(next.at) => say!("resumes {time}", time),
+            Some(time) if is_over => say!("resume due at {time}", time),
+            Some(time) => say!("resumes at {time}", time),
+            None if is_over => say!("resume due").to_owned(),
+            None => say!("resumes").to_owned(),
+        },
     }
 }
 
@@ -113,8 +137,8 @@ pub fn next_start(next: NextStart, now: Now<'_>) -> String {
 pub fn next_start_within(next: NextStart, now: Now<'_>, room: usize) -> String {
     let whole = next_start(next, now);
     let shorter = match (next.why, now.clock(next.at)) {
-        (StartReason::LimitOver, _) if next.at <= now.at => vec!["resume due".to_owned()],
-        (StartReason::LimitOver, Some(time)) => vec![format!("resumes {time}"), time],
+        (StartReason::LimitOver, _) if next.at <= now.at => vec![say!("resume due").to_owned()],
+        (StartReason::LimitOver, Some(time)) => vec![say!("resumes {time}", time), time],
         _ => vec![],
     };
     let mut all = iter::once(whole.clone()).chain(shorter);
@@ -126,7 +150,7 @@ pub fn next_start_within(next: NextStart, now: Now<'_>, room: usize) -> String {
 #[must_use]
 pub fn at(time: SystemTime, now: Now<'_>) -> String {
     match now.clock(time) {
-        Some(with_day) if with_day.contains(' ') => format!(" {with_day}"),
+        Some(with_day) if !now.is_today(time) => format!(" {with_day}"),
         Some(time) => format!(" at {time}"),
         None => String::new(),
     }

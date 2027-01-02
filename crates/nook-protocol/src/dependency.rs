@@ -8,6 +8,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
+use nook_words::{list, say};
 use serde::{Deserialize, Serialize};
 
 use crate::issue::known::IssueRef;
@@ -68,10 +69,10 @@ impl Blocker {
 impl fmt::Display for Blocker {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let status = match &self.status {
-            BlockerStatus::Task { task } => &format!("task {task}"),
-            BlockerStatus::Open => "open",
-            BlockerStatus::Completed { .. } => "closed",
-            BlockerStatus::NotPlanned => "closed as not planned",
+            BlockerStatus::Task { task } => &say!("task {id}", id = task),
+            BlockerStatus::Open => say!("open"),
+            BlockerStatus::Completed { .. } => say!("closed"),
+            BlockerStatus::NotPlanned => say!("closed as not planned"),
             BlockerStatus::Unreadable { why } => &one_line(why),
         };
         write!(f, "{} ({status})", self.issue)
@@ -126,16 +127,18 @@ pub struct Holder {
 
 impl Holder {
     fn describe(&self, blocked_by: &[Blocker]) -> String {
-        let state = self.state.words();
+        let (id, state) = (self.task, self.state.words());
         // Every other state can still lead to Passed.
-        let never = if self.state == TaskState::Cleaned {
-            ", so it never passes"
-        } else {
-            ""
-        };
-        let from = issue_of(self.task, blocked_by)
-            .map_or_else(String::new, |issue| format!(", {issue} on GitHub"));
-        format!("task {} ({state}{never}{from})", self.task)
+        let never = self.state == TaskState::Cleaned;
+        let never = never.then(|| say!("so it never passes").to_owned());
+        let issue = issue_of(self.task, blocked_by);
+        let from = issue.map(|issue| say!("{issue} on GitHub", issue));
+        let about = [Some(state.to_owned()), never, from];
+        format!(
+            "{} ({})",
+            say!("task {id}", id),
+            list(about.into_iter().flatten())
+        )
     }
 }
 
@@ -175,8 +178,8 @@ pub fn holders(
 pub fn describe(holders: &[Holder], blocked_by: &[Blocker]) -> String {
     let tasks = holders.iter().map(|holder| holder.describe(blocked_by));
     let issues = { blocked_by.iter() }.filter(|blocker| blocker.holds());
-    let all: Vec<String> = tasks.chain(issues.map(ToString::to_string)).collect();
-    format!("waits for {}", all.join(", "))
+    let all = tasks.chain(issues.map(ToString::to_string));
+    say!("waits for {tasks}", tasks = list(all))
 }
 
 /// The user gave up the tasks in `stuck_behind`: `waits for task 2 (waiting), stuck behind task 1
@@ -193,7 +196,7 @@ pub fn describe_stuck(
     if others.is_empty() {
         return text;
     }
-    format!("{text}, stuck behind {}", others.join(", "))
+    say!("{text}, stuck behind {tasks}", text, tasks = list(others))
 }
 
 /// The circle begins with `id`, and each one is before one that it needs. `needs_of` gives what

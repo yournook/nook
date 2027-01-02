@@ -11,6 +11,7 @@ publish = false
 [dependencies]
 nook-client.workspace = true
 nook-protocol.workspace = true
+nook-words.workspace = true
 anyhow.workspace = true
 serde.workspace = true
 serde_json.workspace = true

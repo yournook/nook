@@ -1,3 +1,5 @@
+use nook_words::say;
+
 use crate::subscription::LiveTasks;
 use crate::task::{Task, TaskId, TaskState};
 
@@ -19,10 +21,10 @@ impl Group {
     #[must_use]
     pub fn title(self) -> &'static str {
         match self {
-            Self::Queued => "Queued",
-            Self::Working => "Working",
-            Self::NeedsYou => "Needs you",
-            Self::Ready => "Ready",
+            Self::Queued => say!("Queued"),
+            Self::Working => say!("Working"),
+            Self::NeedsYou => say!("Needs you"),
+            Self::Ready => say!("Ready"),
         }
     }
 

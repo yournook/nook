@@ -8,6 +8,7 @@ use gpui::{
 use nook_app_link::{Device, Host, PairingCode, PublicKey, Qr, State};
 use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_client::text::age;
+use nook_words::say;
 
 use super::decide::cancel;
 use super::sending::Sending;
@@ -24,8 +25,9 @@ use crate::ui::words::{line, medium, words};
 /// The square with the code, with its border.
 const CODE: f32 = 200.;
 /// What somebody has to know before they let a device in.
-const MAY: &str =
-    "A paired device can do what you can do with nook, and so run anything on this computer.";
+fn may() -> &'static str {
+    say!("A paired device can do what you can do with nook, and so run anything on this computer.")
+}
 /// How many modules the white border needs.
 const BORDER: usize = 4;
 
@@ -127,7 +129,7 @@ impl DevicesDialog {
             .items_center()
             .gap(px(8.));
         let Some((code, qr)) = code else {
-            let again = button("again", "Make a new code")
+            let again = button("again", say!("Make a new code"))
                 .on_click(cx.listener(|dialog, _, _, cx| dialog.make_code(cx)));
             return column.child(
                 square
@@ -141,18 +143,24 @@ impl DevicesDialog {
                     } else {
                         theme.card
                     })
-                    .child(words("The code is used or too old.", 12.5, theme.muted))
+                    .child(words(
+                        say!("The code is used or too old."),
+                        12.5,
+                        theme.muted,
+                    ))
                     .child(again),
             );
         };
         let link = code.link().to_owned();
-        let copy = button("copy", "Copy the link").quiet().height(px(22.));
+        let copy = button("copy", say!("Copy the link"))
+            .quiet()
+            .height(px(22.));
         column
             .child(square.bg(white()).child(drawn(qr.clone())))
             .child(copy.on_click(move |_, window, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(link.clone()));
                 say(
-                    "The link is copied. It works once, like the code.",
+                    say!("The link is copied. It works once, like the code."),
                     window,
                     cx,
                 );
@@ -163,26 +171,25 @@ impl DevicesDialog {
         let theme = cx.theme().clone();
         let now = Nook::read(cx).now().at;
         let seen = match device.last_seen {
-            _ if device.is_connected => "connected".to_owned(),
-            Some(seen) => format!("seen {} ago", age(seen, now)),
-            None => format!("paired {} ago", age(device.paired_at, now)),
+            _ if device.is_connected => say!("connected").to_owned(),
+            Some(seen) => say!("seen {age} ago", age = age(seen, now)),
+            None => say!("paired {age} ago", age = age(device.paired_at, now)),
         };
         let (key, name) = (device.id, device.name.clone());
         let view = cx.entity();
-        let remove =
-            button(("remove", at), "Remove")
-                .height(px(30.))
-                .on_click(move |_, window, cx| {
-                    let (name, view) = (name.clone(), view.clone());
-                    let asks = cx.new(|cx| Remove {
-                        key,
-                        name,
-                        view,
-                        focus: cx.focus_handle(),
-                        sending: Sending::default(),
-                    });
-                    shell::open(asks, window, cx);
+        let remove = button(("remove", at), say!("Remove"))
+            .height(px(30.))
+            .on_click(move |_, window, cx| {
+                let (name, view) = (name.clone(), view.clone());
+                let asks = cx.new(|cx| Remove {
+                    key,
+                    name,
+                    view,
+                    focus: cx.focus_handle(),
+                    sending: Sending::default(),
                 });
+                shell::open(asks, window, cx);
+            });
         div()
             .flex()
             .items_center()
@@ -238,7 +245,7 @@ impl Render for DevicesDialog {
             .host()
             .map(|host| (host.state(), host.devices(), host.unsaved()));
         let found = found.map_err(|why| sentence(&one_line(why)));
-        let mut dialog = Dialog::new("Devices");
+        let mut dialog = Dialog::new(say!("Devices"));
         (dialog.width, dialog.has_cross) = (760., true);
         // That it was not saved is said below.
         if !matches!(&found, Ok((_, _, Some(_)))) {
@@ -251,7 +258,7 @@ impl Render for DevicesDialog {
                 let view = cx.entity().downgrade();
                 let switch = toggle(
                     "devices-on",
-                    "Let paired devices use nook on this Mac",
+                    say!("Let paired devices use nook on this Mac"),
                     is_on,
                     move |is_on, _, cx| {
                         let _ = view.update(cx, |dialog, cx| dialog.turn(is_on, cx));
@@ -260,16 +267,17 @@ impl Render for DevicesDialog {
                 dialog = dialog.child(switch);
                 match state {
                     State::Off => {
-                        let when = "It works as long as this app is open and the device reaches \
-                                    this Mac.";
-                        dialog = dialog.child(words(MAY, 14., theme.muted)).child(words(
+                        let when = say!(
+                            "It works as long as this app is open and the device reaches this Mac."
+                        );
+                        dialog = dialog.child(words(may(), 14., theme.muted)).child(words(
                             when,
                             14.,
                             theme.muted,
                         ));
                     }
                     State::Failed { why } if self.problem.is_none() => {
-                        let again = button("try", "Try again")
+                        let again = button("try", say!("Try again"))
                             .on_click(cx.listener(|dialog, _, _, cx| dialog.turn(true, cx)));
                         let why = sentence(&one_line(&why));
                         dialog = dialog
@@ -278,13 +286,16 @@ impl Render for DevicesDialog {
                     }
                     State::Failed { .. } => {}
                     State::On { .. } if only_this_computer => {
-                        let says = "This build accepts devices only from this Mac. Start it with \
-                                    NOOK_APP_NETWORK=1 to let a phone in.";
+                        let says = say!(
+                            "This build accepts devices only from this Mac. Start it with \
+                             NOOK_APP_NETWORK=1 to let a phone in."
+                        );
                         dialog = dialog.child(words(says, 14., theme.body));
                     }
                     State::On { .. } => {
-                        let says = "Scan this with the nook app on a phone. It works once, for 5 \
-                                    minutes.";
+                        let says = say!(
+                            "Scan this with the nook app on a phone. It works once, for 5 minutes."
+                        );
                         dialog = dialog.child(words(says, 14., theme.body)).child(
                             div()
                                 .flex()
@@ -293,7 +304,7 @@ impl Render for DevicesDialog {
                                 .py(px(8.))
                                 .child(self.code(cx))
                                 .child(div().flex_1().min_w_0().child(words(
-                                    MAY,
+                                    may(),
                                     14.,
                                     theme.muted,
                                 ))),
@@ -302,12 +313,13 @@ impl Render for DevicesDialog {
                 }
                 if let Some(why) = unsaved {
                     let why = sentence(&one_line(&why));
-                    let says = format!(
+                    let says = say!(
                         "The last change could not be saved, so it holds only until the app is \
-                         closed. {why}"
+                         closed. {why}",
+                        why
                     );
                     let again = self.unsaved.map(|key| {
-                        button("save", "Save it again")
+                        button("save", say!("Save it again"))
                             .on_click(cx.listener(move |dialog, _, _, cx| dialog.remove(key, cx)))
                     });
                     dialog = dialog
@@ -315,7 +327,7 @@ impl Render for DevicesDialog {
                         .children(again.map(|again| div().flex().child(again)));
                 }
                 if !paired.is_empty() {
-                    dialog = dialog.child(label("Paired", cx).pt(px(8.)));
+                    dialog = dialog.child(label(say!("Paired"), cx).pt(px(8.)));
                     let rows = paired.iter().enumerate();
                     dialog = dialog.children(
                         rows.map(|(at, it)| Self::device(at, it, cx))
@@ -324,7 +336,7 @@ impl Render for DevicesDialog {
                 }
             }
         }
-        let done = button("done", "Done")
+        let done = button("done", say!("Done"))
             .main(true)
             .on_click(|_, window, cx| close(window, cx));
         dialog.buttons = vec![done];
@@ -365,10 +377,13 @@ impl Render for Remove {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sending.draw(cx);
         let theme = cx.theme().clone();
-        let says = "It is disconnected at once, and can come back only with a new code.";
-        let mut dialog =
-            Dialog::new(format!("Remove {}?", self.name)).child(words(says, 14., theme.muted));
-        let remove = button("do", "Remove").harsh(true);
+        let says = say!("It is disconnected at once, and can come back only with a new code.");
+        let mut dialog = Dialog::new(say!("Remove {name}?", name = self.name)).child(words(
+            says,
+            14.,
+            theme.muted,
+        ));
+        let remove = button("do", say!("Remove")).harsh(true);
         let remove = remove.on_click(cx.listener(|view, _, window, cx| view.remove(window, cx)));
         dialog.buttons = vec![cancel(), remove];
         div()

@@ -24,6 +24,7 @@ use nook_protocol::stop::Stop;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
+use nook_words::{said_by_daemon, say};
 
 use crate::Machine;
 use crate::clean::{one_line, sentence};
@@ -41,7 +42,7 @@ pub struct Failure {
 impl Failure {
     pub(crate) fn new(says: impl AsRef<str>) -> Self {
         Self {
-            says: sentence(&one_line(says.as_ref())),
+            says: sentence(&one_line(&said_by_daemon(says.as_ref()))),
             is_refusal: false,
             asks_anew: false,
         }
@@ -50,7 +51,7 @@ impl Failure {
     pub(crate) fn gone_on() -> Self {
         Self {
             asks_anew: true,
-            ..Self::new("The task has gone on since you opened this.")
+            ..Self::new(say!("The task has gone on since you opened this."))
         }
     }
 
@@ -116,7 +117,7 @@ impl Machine {
     /// that has the same number.
     fn connect_for(&self, machine: &MachineId) -> Answer<Connection> {
         if self.id() != *machine {
-            return Err(Failure::new("this is a task of another computer"));
+            return Err(Failure::new(say!("this is a task of another computer")));
         }
         self.connect()
     }
@@ -225,9 +226,9 @@ impl Machine {
     /// The `run` is as for [`Machine::approve`].
     pub fn reject(&self, key: &TaskKey, run: u32, reason: &str) -> Answer<Decided> {
         let Some(reason) = some(reason) else {
-            return Err(Failure::new(
-                "Say why, so that the next attempt can do better.",
-            ));
+            return Err(Failure::new(say!(
+                "Say why, so that the next attempt can do better."
+            )));
         };
         self.decide(key, run, Verdict::Rejected { reason })
     }
@@ -277,7 +278,7 @@ impl Machine {
         agent: Option<String>,
     ) -> Answer<TaskReport> {
         if prompt.trim().is_empty() {
-            return Err(Failure::new("The prompt is empty."));
+            return Err(Failure::new(say!("The prompt is empty.")));
         }
         self.ask_task(
             key,
@@ -452,7 +453,7 @@ impl Machine {
         method: Option<MergeMethod>,
     ) -> Answer<TaskReport> {
         if method.is_none() && !plan.target.into_queue {
-            return Err(Failure::new("The repository allows no merge."));
+            return Err(Failure::new(say!("The repository allows no merge.")));
         }
         self.ask_task(
             key,

@@ -1,5 +1,6 @@
 //! What a person confirms before a pull request is merged, or closed without a merge.
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use super::readiness::if_open;
@@ -66,9 +67,10 @@ impl MergePlan {
     #[must_use]
     pub fn checks_said(&self) -> String {
         match self.checks {
-            0 => "none".to_owned(),
-            1 => "✓ 1 check passed".to_owned(),
-            count => format!("✓ {count} checks passed"),
+            0 => say!("none").to_owned(),
+            count => {
+                say!(one "✓ {count} check passed", many "✓ {count} checks passed", count = count)
+            }
         }
     }
 }

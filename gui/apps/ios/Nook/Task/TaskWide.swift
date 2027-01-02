@@ -43,17 +43,17 @@ struct TaskWide: View {
                 .foregroundStyle(Palette.ink)
                 .lineLimit(2)
                 .accessibilityAddTraits(.isHeader)
-            Text(verbatim: "Task \(view.card.number) · \(view.card.age)")
+            Text(verbatim: "\(say("Task {id}", ["id": "\(view.card.number)"])) · \(view.card.age)")
                 .face(.mono, 13)
                 .foregroundStyle(Palette.dim)
             Spacer()
             if let place = view.place, let next = view.nextWaiting {
-                Button("\(place), next task ›") { computer.openTask(next.project, next.number) }
+                Button(say("{place}, next task", ["place": place]) + " ›") { computer.openTask(next.project, next.number) }
                     .face(.regular, 14)
                     .foregroundStyle(Palette.muted)
                     .frame(minHeight: 40)
             }
-            SquareButton(symbol: "xmark", label: "Close") { computer.task = nil }
+            SquareButton(symbol: "xmark", label: say("Close")) { computer.task = nil }
         }
         .padding(.leading, 20)
         .padding(.trailing, 8)
@@ -88,7 +88,7 @@ struct TaskWide: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityValue(reason.isSeen ? "Looked at" : "Not looked at")
+                .accessibilityValue(reason.isSeen ? say("Looked at") : say("Not looked at"))
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
             }
             ForEach(Array(view.sections.enumerated()), id: \.offset) { _, section in
@@ -97,7 +97,7 @@ struct TaskWide: View {
                 }
             }
             if !showsSeldom, view.sections.contains(where: \.isSeldom) {
-                Button("Show all details") { showsSeldom = true }
+                Button(say("Show all details")) { showsSeldom = true }
                     .buttonStyle(WideButton())
                     .padding(.top, 12)
             }
@@ -110,7 +110,7 @@ struct TaskWide: View {
             if let notice = computer.board.notice { Notice(text: notice) }
             if let problem = view.problem {
                 Notice(text: problem, tone: .stopped)
-                Button("Try again") { task.read() }.buttonStyle(WideButton(fills: false))
+                Button(say("Try again")) { task.read() }.buttonStyle(WideButton(fills: false))
             }
             if let item {
                 Text(item.title).face(.semibold, 20).foregroundStyle(Palette.ink)

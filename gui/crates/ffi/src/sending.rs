@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use nook_app_model::TaskKey;
+use nook_words::say;
 
 use crate::Problem;
 
@@ -28,9 +29,9 @@ impl Sending {
     pub(crate) fn begin(&self, about: Option<&TaskKey>) -> Result<OnItsWay<'_>, Problem> {
         let about = about.cloned();
         if !self.all().insert(about.clone()) {
-            return Err(Problem::new(
-                "The last request is still on its way. Wait for its answer.",
-            ));
+            return Err(Problem::new(say!(
+                "The last request is still on its way. Wait for its answer."
+            )));
         }
         Ok(OnItsWay { all: self, about })
     }

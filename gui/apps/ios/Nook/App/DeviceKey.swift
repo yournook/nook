@@ -8,7 +8,10 @@ enum DeviceKey {
         let status: OSStatus
         var errorDescription: String? {
             let why = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
-            return "The Keychain of this device did not answer: \(why) Unlock the device and try again."
+            return say(
+                "The Keychain of this device did not answer: {why} Unlock the device and try again.",
+                ["why": why]
+            )
         }
     }
 

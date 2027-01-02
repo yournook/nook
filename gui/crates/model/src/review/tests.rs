@@ -9,6 +9,7 @@ use nook_protocol::protocol::samples::status::{all, sample_task};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState, Tried};
+use nook_words::{Language, with_language};
 
 use super::{Evidence, Lead, Reading, Review, Seen, has_news, is_current};
 use crate::action::Do;
@@ -232,6 +233,8 @@ fn why_it_stopped_says_what_did_not_help() {
     );
     let says = |at: usize| reasons[at].says_now(&task, now);
     assert_eq!(says(0).unwrap(), "The agent changed nothing, 2m ago");
+    let in_german = with_language(Language::German, || says(0).unwrap());
+    assert_eq!(in_german, "Der Agent hat nichts geändert, vor 2 Min.");
     let other = Task {
         reason: "another one".to_owned(),
         ..task.clone()

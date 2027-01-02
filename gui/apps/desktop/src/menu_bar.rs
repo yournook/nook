@@ -10,9 +10,10 @@ use gpui::{App, AppContext as _, Context, Entity, Global, QuitMode, Window};
 use nook_app_model::TaskKey;
 use nook_app_model::card::Card;
 use nook_app_model::clean::one_line;
+use nook_words::say;
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use crate::home::remember;
+use crate::home;
 use crate::mac::{Item, Row};
 use crate::nook::Nook;
 use crate::screens::new_task::NewTaskDialog;
@@ -55,7 +56,7 @@ pub fn keep(keeps: bool, cx: &mut App) -> io::Result<()> {
     cx.global_mut::<Kept>().keeps = keeps;
     let_end(cx);
     let word = if keeps { KEEPS } else { KEEPS_NOT };
-    remember(&cx.global::<Kept>().file, word)
+    home::keep(&cx.global::<Kept>().file, word)
 }
 
 /// Nobody finds an app that has neither a window nor an item.
@@ -170,9 +171,9 @@ fn list(cx: &mut App) -> Vec<(Entry, Row)> {
         begins_part,
     };
     rows.extend([
-        (Entry::NewTask, row("New task", has_tasks)),
-        (Entry::Window, row("Open nook", false)),
-        (Entry::Quit, row("Quit nook", true)),
+        (Entry::NewTask, row(say!("New task"), has_tasks)),
+        (Entry::Window, row(say!("Open nook"), false)),
+        (Entry::Quit, row(say!("Quit nook"), true)),
     ]);
     rows
 }

@@ -1,6 +1,7 @@
 //! The end of the app.
 
 use gpui::{App, AppContext as _, Context, FocusHandle, Focusable, Render, Window, prelude::*};
+use nook_words::say;
 
 use crate::keys;
 use crate::nook::Nook;
@@ -53,10 +54,10 @@ impl Focusable for Quit {
 impl Render for Quit {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.drawn.draw(cx);
-        let says = "You wrote something that is not sent. It is lost when nook quits.";
-        let mut dialog = Dialog::new("Quit nook?").child(words(says, 14., cx.theme().muted));
-        let stay = button("stay", "Keep open").on_click(|_, window, cx| close(window, cx));
-        let quit = button("quit", "Quit").harsh(true);
+        let says = say!("You wrote something that is not sent. It is lost when nook quits.");
+        let mut dialog = Dialog::new(say!("Quit nook?")).child(words(says, 14., cx.theme().muted));
+        let stay = button("stay", say!("Keep open")).on_click(|_, window, cx| close(window, cx));
+        let quit = button("quit", say!("Quit")).harsh(true);
         dialog.buttons = vec![stay, quit.on_click(|_, _, cx| cx.quit())];
         gpui::div()
             .track_focus(&self.focus)

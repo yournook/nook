@@ -66,7 +66,7 @@ pub fn pair(
     let name = device_name.to_owned();
     let answer = reached.say(&FromDevice::Pair { name });
     match answer.and_then(|()| reached.hear()) {
-        Ok(FromComputer::Paired { name, .. }) => Ok(ComputerRecord {
+        Ok(FromComputer::Paired { name }) => Ok(ComputerRecord {
             key: invitation.computer,
             name: clean_name(&name, "Computer"),
             hosts: first_of(&invitation.hosts, &reached.host),
@@ -136,7 +136,7 @@ impl RemoteComputer {
             reached
         };
         match reached.hear().map_err(lost)? {
-            FromComputer::Opened { name, hosts, .. } => {
+            FromComputer::Opened { name, hosts } => {
                 self.heard(&reached.host, &name, &hosts);
             }
             FromComputer::Refused(why) => return Err(refusal(&why, self.record().name)),

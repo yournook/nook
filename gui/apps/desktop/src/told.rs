@@ -3,6 +3,7 @@
 
 use gpui::{App, SystemNotification, Window};
 use nook_app_model::Failure;
+use nook_words::say;
 
 use crate::nook::said;
 use crate::shell::{say, warn};
@@ -41,7 +42,7 @@ impl Told {
         let Self { what, why } = self;
         match (window.filter(|window| window.is_visible()), why) {
             (Some(window), None) => say(what, window, cx),
-            (Some(window), Some(why)) => warn(format!("{what} {why}"), window, cx),
+            (Some(window), Some(why)) => warn(say!("{what} {why}", what, why), window, cx),
             (None, why) => cx.show_system_notification(SystemNotification {
                 // So that it takes the place of no other one.
                 tag: what.clone().into(),

@@ -159,7 +159,7 @@ struct LookedAt: View {
         case .look(let look):
             await task.show(look) { if !Task.isCancelled { loaded = $0 } }
         case .evidence(let key):
-            let gone = Loaded.failed("The task has gone on since. Close this to see it.")
+            let gone = Loaded.failed(say("The task has gone on since. Close this to see it."))
             guard key.edition == task.view?.edition else { return loaded = gone }
             await task.load(key)
             loaded = task.evidence[key] ?? gone
@@ -203,7 +203,7 @@ struct LoadedView: View {
         case .failed(let why):
             VStack(alignment: .leading, spacing: 10) {
                 Text(why).face(.regular, 15).foregroundStyle(Palette.red)
-                Button("Try again", action: retry).buttonStyle(WideButton(fills: false))
+                Button(say("Try again"), action: retry).buttonStyle(WideButton(fills: false))
             }
             .padding(16)
         case .ready(.text(let text)):
@@ -239,7 +239,7 @@ struct PageLink: View {
         if let link = URL(string: url), link.scheme == "https" {
             VStack(alignment: .leading, spacing: 8) {
                 Text(url).face(.mono, 13).foregroundStyle(Palette.dim)
-                Link("Open on GitHub", destination: link).buttonStyle(WideButton(fills: false))
+                Link(say("Open on GitHub"), destination: link).buttonStyle(WideButton(fills: false))
             }
         }
     }
@@ -262,12 +262,15 @@ private struct LogView: View {
                 }
                 let first = isExcerpt ? Int(part.excerptFrom) : 0
                 if first > 0 {
-                    Button("Show \(first) lines before", action: showAll)
+                    Button(say(one: "Show {count} line before", many: "Show {count} lines before", count: first), action: showAll)
                         .face(.medium, 14)
                         .foregroundStyle(Palette.ink)
                         .frame(minHeight: 40)
                 } else if part.leftOut > 0 {
-                    Text("\(part.leftOut) lines before these are only on the computer")
+                    Text(say(
+                    one: "{count} line before these is only on the computer",
+                    many: "{count} lines before these are only on the computer", count: Int(part.leftOut)
+                ))
                         .face(.regular, 13)
                         .foregroundStyle(Palette.dim)
                         .padding(.vertical, 6)
@@ -303,7 +306,10 @@ private struct ChangesView: View {
                 FileHead(file: file).tells(reason == nil && number == 0 ? onSight : nil)
                 let rows = shown(of: file)
                 if rows.lowerBound > 0 {
-                    more("Show \(rows.lowerBound) lines before")
+                    more(say(
+                        one: "Show {count} line before", many: "Show {count} lines before",
+                        count: rows.lowerBound
+                    ))
                 }
                 ForEach(rows.map { RowPlace(file: number, row: $0) }, id: \.self) { place in
                     let at = place.row
@@ -311,13 +317,16 @@ private struct ChangesView: View {
                         .tells(place == reason ? onSight : nil)
                         .onTapGesture { write(file.path, file.rows[at]) }
                         .accessibilityAddTraits(notes == nil ? [] : .isButton)
-                        .accessibilityHint(notes == nil ? "" : "Writes a note")
+                        .accessibilityHint(notes == nil ? "" : say("Writes a note"))
                     if let note = notes?.note(file.path, file.rows[at]) {
                         NoteLine(note: note) { write(file.path, file.rows[at]) }
                     }
                 }
                 if rows.upperBound < file.rows.count {
-                    more("Show \(file.rows.count - rows.upperBound) more lines")
+                    more(say(
+                        one: "Show {count} more line", many: "Show {count} more lines",
+                        count: file.rows.count - rows.upperBound
+                    ))
                 }
             }
         }
@@ -415,7 +424,7 @@ private struct DiffRow: View {
             all += text
         }
         if row.lacksNewline {
-            var text = AttributedString("  No line break at the end")
+            var text = AttributedString("  " + say("No line break at the end"))
             text.foregroundColor = Palette.dim
             all += text
         }
@@ -442,9 +451,9 @@ private struct DiffRow: View {
 
     private var spoken: String {
         let kind = switch row.kind {
-        case .added: "Added line"
-        case .removed: "Removed line"
-        case .same, .place: "Line"
+        case .added: say("Added line")
+        case .removed: say("Removed line")
+        case .same, .place: say("Line")
         }
         let text = row.parts.map(\.text).joined()
         return "\(kind) \(row.place.map { "\($0.1)" } ?? ""): \(text)"
@@ -471,7 +480,7 @@ private struct NoteLine: View {
                 .padding(.vertical, 6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Your note: \(note.text)")
+        .accessibilityLabel(say("Your note: {note}", ["note": note.text]))
     }
 }
 
@@ -496,22 +505,22 @@ struct NoteSheet: View {
     var body: some View {
         FittedSheet(problem: problem) {
             VStack(alignment: .leading, spacing: 14) {
-                SheetHead(title: "Note on line \(target.line)") { dismiss() }
+                SheetHead(title: say("Note on line {line}", ["line": "\(target.line)"])) { dismiss() }
                 Text(target.code)
                     .face(.mono, 13)
                     .foregroundStyle(Palette.body)
                     .lineLimit(3)
-                WritingField(prompt: "What should change here?", text: $text, lines: 3)
+                WritingField(prompt: say("What should change here?"), text: $text, lines: 3)
                     .focused($isWriting)
-                Text("The notes are sent when you reject the task.")
+                Text(say("The notes are sent when you reject the task."))
                     .face(.regular, 14)
                     .foregroundStyle(Palette.dim)
             }
         } buttons: {
             if !target.before.isEmpty {
-                Button("Remove") { write("") }.buttonStyle(WideButton())
+                Button(say("Remove")) { write("") }.buttonStyle(WideButton())
             }
-            Button("Keep the note") { write(text) }
+            Button(say("Keep the note")) { write(text) }
                 .buttonStyle(WideButton(weight: .strong))
                 .disabled(text.allSatisfy(\.isWhitespace))
         }

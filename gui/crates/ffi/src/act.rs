@@ -6,6 +6,7 @@ use nook_app_model::action::{Do, Step};
 use nook_app_model::dialog::{Choice, Given, Picked, Question};
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Lead, Review};
+use nook_words::say;
 
 use crate::Problem;
 use crate::board::count;
@@ -155,7 +156,7 @@ impl TaskScreen {
     pub fn ask(self: Arc<Self>, action: Action) -> Result<Arc<Asked>, Problem> {
         // What is asked is about the task as it is now.
         self.read();
-        let reading = || Problem::new("The task is still being read. Try again in a moment.");
+        let reading = || Problem::new(say!("The task is still being read. Try again in a moment."));
         let (task, details) = self.known().ok_or_else(reading)?;
         if let Some(why) = Do::from(action).why_not(&task) {
             return Err(Problem::new(why));
@@ -177,7 +178,7 @@ impl Asked {
             field.text = self.text();
             let kept = self.screen.computer.kept();
             let is_old = kept.is_of_earlier_run(&self.about(), self.run);
-            field.remark = is_old.then(|| "Written about an earlier run.".to_owned());
+            field.remark = is_old.then(|| say!("Written about an earlier run.").to_owned());
         }
         view
     }

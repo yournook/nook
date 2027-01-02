@@ -1,5 +1,6 @@
 //! What an agent that nobody talks to tells the user.
 
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::AgentNote;
@@ -43,14 +44,16 @@ impl AgentNote {
     /// This is there if it is not the whole note or may be something else.
     #[must_use]
     pub fn caveat(&self) -> Option<String> {
-        const GUESS: &str = "its beginning or end is not marked, so this is a guess";
-        const CUT: &str = "cut here, the last message has more";
-        match (self.is_complete, self.is_cut) {
-            (true, false) => None,
-            (true, true) => Some(CUT.to_owned()),
-            (false, false) => Some(GUESS.to_owned()),
-            (false, true) => Some(format!("{GUESS}, and it is {CUT}")),
-        }
+        let caveat = match (self.is_complete, self.is_cut) {
+            (true, false) => return None,
+            (true, true) => say!("cut here, the last message has more"),
+            (false, false) => say!("its beginning or end is not marked, so this is a guess"),
+            (false, true) => say!(
+                "its beginning or end is not marked, so this is a guess, and it is cut here, the \
+                 last message has more"
+            ),
+        };
+        Some(caveat.to_owned())
     }
 }
 

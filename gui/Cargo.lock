@@ -3436,6 +3436,7 @@ dependencies = [
  "nook-app-link",
  "nook-app-model",
  "nook-protocol",
+ "nook-words",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
@@ -3454,6 +3455,7 @@ dependencies = [
  "nook-app-link",
  "nook-app-model",
  "nook-protocol",
+ "nook-words",
  "serde",
  "serde_json",
  "tempfile",
@@ -3471,13 +3473,13 @@ dependencies = [
  "nook-app-model",
  "nook-client",
  "nook-protocol",
+ "nook-words",
  "qrcode",
  "rustix",
  "serde",
  "serde_json",
  "snow",
  "tempfile",
- "thiserror 2.0.30",
  "zeroize",
 ]
 
@@ -3488,6 +3490,7 @@ dependencies = [
  "anyhow",
  "nook-client",
  "nook-protocol",
+ "nook-words",
  "serde",
  "serde_json",
  "tempfile",
@@ -3501,6 +3504,7 @@ dependencies = [
  "jiff",
  "nix",
  "nook-protocol",
+ "nook-words",
  "rustix",
  "serde_json",
  "unicode-width",
@@ -3524,6 +3528,7 @@ dependencies = [
  "nook-agent",
  "nook-presets",
  "nook-shell",
+ "nook-words",
  "serde",
  "serde_json",
  "strum",
@@ -3536,6 +3541,14 @@ name = "nook-shell"
 version = "0.1.1"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "nook-words"
+version = "0.1.1"
+dependencies = [
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
 ]
 
 [[package]]

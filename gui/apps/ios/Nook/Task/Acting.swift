@@ -194,12 +194,12 @@ private struct QuestionSheet: View {
                     }
                 }
                 if question.endsTurn {
-                    Toggle("Open the next task", isOn: $home.opensNextTask)
+                    Toggle(say("Open the next task"), isOn: $home.opensNextTask)
                         .toggleStyle(SwitchStyle())
                 }
             }
         } buttons: {
-            Button(isWaiting ? "Close" : "Cancel") { dismiss() }.buttonStyle(WideButton())
+            Button(isWaiting ? say("Close") : say("Cancel")) { dismiss() }.buttonStyle(WideButton())
             Button(question.button) { onAnswer(text) }
                 .buttonStyle(WideButton(weight: question.isHarsh ? .harsh : .strong))
                 .disabled(isWaiting || lacksText)
@@ -228,11 +228,11 @@ private struct QuestionSheet: View {
                     Text(choice.options[Int(choice.chosen)])
                         .face(.medium, 15)
                         .foregroundStyle(Palette.ink)
-                    Button("Change") { task.acting.change(at) }
+                    Button(say("Change")) { task.acting.change(at) }
                         .face(.regular, 14)
                         .foregroundStyle(Palette.muted)
                         .frame(minHeight: 44)
-                        .accessibilityHint("Shows the other ways")
+                        .accessibilityHint(say("Shows the other ways"))
                 }
             }
         }
@@ -284,7 +284,7 @@ struct TaskButtons: View {
         if !all.isEmpty || view.then != nil || next != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if let then = view.then {
-                    Text("\(Text("Then").foregroundStyle(Palette.yellow))  \(Text(then.text).foregroundStyle(then.isEarly ? Palette.yellow : Palette.dim))")
+                    Text("\(Text(say("Then")).foregroundStyle(Palette.yellow))  \(Text(then.text).foregroundStyle(then.isEarly ? Palette.yellow : Palette.dim))")
                         .face(.medium, 14)
                         .lineLimit(3)
                 }
@@ -299,6 +299,7 @@ struct TaskButtons: View {
                         Spacer(minLength: 0)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 12)
             .padding(.top, 10)
@@ -314,11 +315,11 @@ struct TaskButtons: View {
         let left = view.reasons.count { !$0.isSeen }
         return Button { onNext?(next) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("Next to look at")
-                Text("\(left) left").face(.mono, 13).opacity(0.75)
+                Text(say("Next to look at"))
+                Text(say("{count} left", ["count": "\(left)"])).face(.mono, 13).opacity(0.75)
             }
         }
-        .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal))
+        .buttonStyle(WideButton(weight: isOnlyOne ? .strong : .normal, isInRow: true))
         .accessibilityHint(view.reasons[Int(next)].title)
     }
 
@@ -326,7 +327,9 @@ struct TaskButtons: View {
         Button { begin(choice.action) } label: {
             if acting.busy == choice.action { ProgressView() } else { Text(choice.step.name) }
         }
-        .buttonStyle(WideButton(weight: choice.step.weight == .standsOut ? .strong : .normal))
+        .buttonStyle(
+            WideButton(weight: choice.step.weight == .standsOut ? .strong : .normal, isInRow: true)
+        )
         .disabled(acting.busy != nil || view.isSending || !view.isRead)
         .accessibilityLabel(choice.step.name)
         .accessibilityHint(choice.step.does)
@@ -360,7 +363,7 @@ private struct StepMenu: View, Equatable {
                 }
             }
             if let page, let link = URL(string: page) {
-                Link("Open on GitHub", destination: link)
+                Link(say("Open on GitHub"), destination: link)
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -369,6 +372,6 @@ private struct StepMenu: View, Equatable {
                 .frame(width: 48, height: 46)
                 .background(Palette.button, in: .rect(cornerRadius: 9))
         }
-        .accessibilityLabel("More that you can do")
+        .accessibilityLabel(say("More that you can do"))
     }
 }

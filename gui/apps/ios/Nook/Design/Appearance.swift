@@ -9,9 +9,9 @@ enum Appearance: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .system: "As the system"
-        case .light: "Light"
-        case .dark: "Dark"
+        case .system: say("As the system")
+        case .light: say("Light")
+        case .dark: say("Dark")
         }
     }
 
@@ -36,7 +36,7 @@ struct AppearancePicker: View {
     @AppStorage(Appearance.key) private var appearance = Appearance.system
 
     var body: some View {
-        Picker("Appearance", selection: $appearance) {
+        Picker(say("Appearance"), selection: $appearance) {
             ForEach(Appearance.allCases, id: \.self) { Text($0.name) }
         }
     }

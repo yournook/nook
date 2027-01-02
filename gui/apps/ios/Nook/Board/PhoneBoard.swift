@@ -20,7 +20,7 @@ struct PhoneBoard: View {
             }
             if board.isConnecting {
                 Spacer()
-                ProgressView("Connecting")
+                ProgressView(say("Connecting"))
                 Spacer()
             } else if isAll {
                 ColumnPage(computer: computer, column: board.columns[2], isNeedsYou: true)
@@ -56,7 +56,7 @@ struct PhoneBoard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens the list of projects")
+            .accessibilityHint(say("Opens the list of projects"))
             Spacer()
             MoreMenu(computer: computer, extra: $extra)
         }

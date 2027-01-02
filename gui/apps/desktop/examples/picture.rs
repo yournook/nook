@@ -13,11 +13,12 @@ use gpui::{
     PlatformInput, Point, point, px, size,
 };
 use nook_app::devices::Devices;
-use nook_app::home::home;
+use nook_app::home::{home, own_files};
 use nook_app::nook::Nook;
-use nook_app::set_up;
+use nook_app::screens::quit::quit;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
+use nook_app::{keys, language, set_up};
 use nook_app_link::{PrivateKey, RemoteComputer};
 
 /// A daemon of the same computer has answered by then.
@@ -45,8 +46,10 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
+        language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
+        cx.on_action(|_: &keys::Quit, cx| quit(cx));
     });
     let window = cx.open_window(size(px(width), px(height)), |window, cx| {
         cx.new(|cx| Shell::new(window, cx))

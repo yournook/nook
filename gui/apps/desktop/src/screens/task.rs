@@ -15,6 +15,7 @@ use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::notes::Notes;
 use nook_app_model::review::{Attempt, Lead, Reason, Review, has_news};
 use nook_app_model::{Scope, Snapshot, TaskKey};
+use nook_words::say;
 
 use super::sending::Drawn;
 use super::{decide, issues};
@@ -156,9 +157,14 @@ impl Turn {
 /// What happens to the window after a decision, the same for every task until the app quits.
 pub(super) fn next_task_switch(cx: &App) -> Toggle {
     let is_on = Nook::read(cx).opens_next_task();
-    toggle("next-task", "Open the next task", is_on, |is_on, _, cx| {
-        Nook::of(cx).update(cx, |nook, cx| nook.open_next_task(is_on, cx));
-    })
+    toggle(
+        "next-task",
+        say!("Open the next task"),
+        is_on,
+        |is_on, _, cx| {
+            Nook::of(cx).update(cx, |nook, cx| nook.open_next_task(is_on, cx));
+        },
+    )
 }
 
 /// Everything that was read of the task, and what follows from it.
@@ -240,7 +246,7 @@ impl TaskWindow {
         let viewer = cx.new(|cx| Viewer::new(key.clone(), window, cx));
         let draft = Nook::read(cx).draft(&key).to_owned();
         let field = cx.new(|cx| {
-            let mut field = Field::new("Say what should change", cx).rows(1, 6);
+            let mut field = Field::new(|| say!("Say what should change"), cx).rows(1, 6);
             field.set_text(draft.as_str(), cx);
             field
         });
@@ -485,7 +491,7 @@ impl TaskWindow {
             },
             Look::Log { step, grows } => Shown::Log {
                 step: step.clone(),
-                title: format!("Log of {}", item.name),
+                title: say!("Log of {name}", name = item.name),
                 has_failed,
                 grows: *grows,
             },
@@ -548,7 +554,7 @@ impl TaskWindow {
     fn next_task(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
         match next_waiting(Some(&self.key), by, cx) {
             Some(key) if key != self.key => self.go_to(key, window, cx),
-            _ => shell::say("Nothing else needs you.", window, cx),
+            _ => shell::say(say!("Nothing else needs you."), window, cx),
         }
     }
 
@@ -671,12 +677,11 @@ impl TaskWindow {
         let title = task.map_or_else(String::new, |task| one_line(&task.title()));
         let about = task.map(|task| {
             let project = snapshot.project(&self.key.project);
-            let mut parts = vec![match project.filter(|_| self.names_project) {
-                Some(project) => format!("{} · Task {}", project.label, task.id),
-                None => format!("Task {}", task.id),
-            }];
+            let mut parts = { project.filter(|_| self.names_project) }
+                .map_or_else(Vec::new, |project| vec![project.label.clone()]);
+            parts.push(say!("Task {id}", id = task.id));
             if task.runs > 1 {
-                parts.push(format!("run {}", task.runs));
+                parts.push(say!("run {number}", number = task.runs));
             }
             parts.push(nook_app_model::card::Card::of(task, nook.now()).age);
             let diff = self
@@ -685,8 +690,9 @@ impl TaskWindow {
                 .and_then(|read| read.details.diff.as_ref());
             match diff.map_or(0, |diff| diff.files.len()) {
                 0 => {}
-                1 => parts.push("1 file".to_owned()),
-                files => parts.push(format!("{files} files")),
+                files => {
+                    parts.push(say!(one "{count} file", many "{count} files", count = files));
+                }
             }
             parts.join(" · ")
         });
@@ -694,15 +700,23 @@ impl TaskWindow {
         let place = waiting.iter().position(|key| *key == self.key);
         let next = match (place, waiting.len()) {
             (_, 0) | (Some(_), 1) => None,
-            (Some(at), count) => Some(format!("{} of {count}, next task ›", at + 1)),
-            (None, count) => Some(format!("{count} need you, next task ›")),
+            (Some(at), count) => Some(say!(
+                "{place} of {total}, next task ›",
+                place = at + 1,
+                total = count
+            )),
+            (None, count) => Some(say!(
+                one "{count} needs you, next task ›",
+                many "{count} need you, next task ›",
+                count = count
+            )),
         };
         let view = cx.entity().downgrade();
         let views = (!self.reasons().is_empty()).then(|| {
             let shown = usize::from(!self.is_review(cx));
             switch(
                 "view",
-                ["Review", "All details"],
+                [say!("Review"), say!("All details")],
                 shown,
                 move |to, _, cx| {
                     let _ = view.update(cx, |view, cx| {
@@ -754,14 +768,14 @@ impl Render for TaskWindow {
         let body = match (&self.failure, &self.read) {
             (Some(failed), None) => says(&failed.why, theme.red).into_any_element(),
             (None, None) if self.task(cx).is_none() => {
-                says("The task is not there anymore.", theme.muted).into_any_element()
+                says(say!("The task is not there anymore."), theme.muted).into_any_element()
             }
-            (None, None) => says("Reading…", theme.dim).into_any_element(),
+            (None, None) => says(say!("Reading…"), theme.dim).into_any_element(),
             _ if self.is_review(cx) => self.review(cx).into_any_element(),
             _ => self.everything(cx).into_any_element(),
         };
         let old = self.failure.as_ref().filter(|_| self.read.is_some());
-        let old = old.map(|failed| format!("What is below is from before. {}", failed.why));
+        let old = old.map(|failed| say!("What is below is from before. {why}", why = failed.why));
         let key = self.key.clone();
         let on_github = self.key.clone();
         sheet(cx)

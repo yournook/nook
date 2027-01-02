@@ -2,6 +2,7 @@
 
 use gpui::{Action, App, KeyBinding, Menu, MenuItem, OsAction, actions};
 use nook_app_model::action::Do;
+use nook_words::say;
 
 use crate::ui::{field, lines, terminal};
 
@@ -68,73 +69,83 @@ pub struct Number(pub char);
 /// What stands under one heading in the help.
 pub struct Keys {
     pub about: &'static str,
-    pub rows: &'static [(&'static str, &'static str)],
+    /// The keys, and what they do.
+    pub rows: Vec<(&'static str, &'static str)>,
 }
 
-pub const HELP: [Keys; 5] = [
-    Keys {
-        about: "Go around",
-        rows: &[
-            ("h j k l, arrows", "Move between tasks"),
-            ("g, G", "First and last task of a column"),
-            ("enter", "Open the task"),
-            ("tab, shift+tab", "Next and previous task that needs you"),
-            ("ctrl+f, /", "Find a task by its title"),
-            ("esc, q", "Close what is in front"),
-        ],
-    },
-    Keys {
-        about: "Go to a project",
-        rows: &[
-            ("cmd+1 to cmd+9", "The one with this number, also with ctrl"),
-            ("cmd+0", "Needs you"),
-            ("hold cmd or ctrl", "Show the numbers"),
-            ("ctrl+j, ctrl+k", "Next and previous project"),
-            ("ctrl+p", "Choose in the sidebar, or go back"),
-            ("j k, 1 to 9", "Choose one there"),
-            ("enter, l", "Go from there to its board"),
-            ("esc, h", "Go back to the one from before"),
-        ],
-    },
-    Keys {
-        about: "Decide about a task",
-        rows: &[
-            ("a", "Approve"),
-            ("r", "Reject"),
-            ("f", "Fix"),
-            ("t", "Resume"),
-            ("T", "Retry"),
-            ("c", "Check again"),
-            ("s", "Stop"),
-            ("D", "Drop"),
-            ("i, i p", "Talk to the agent, or to the lead"),
-            ("p", "Pull request"),
-            ("m", "Merge"),
-            ("C", "Change"),
-        ],
-    },
-    Keys {
-        about: "In a task",
-        rows: &[
-            ("n, N", "Next and previous reason"),
-            ("w", "Review or all details"),
-            ("W", "Lines or side by side"),
-            ("o", "Read the issue"),
-            ("O", "Open on GitHub"),
-        ],
-    },
-    Keys {
-        about: "Open",
-        rows: &[
-            ("n", "New task"),
-            ("S", "Issues"),
-            ("v", "Closed tasks"),
-            ("u", "Usage"),
-            ("space", "Menu"),
-            ("?", "This help"),
-        ],
-    },
-];
+#[must_use]
+pub fn help() -> [Keys; 5] {
+    [
+        Keys {
+            about: say!("Go around"),
+            rows: vec![
+                (say!("h j k l, arrows"), say!("Move between tasks")),
+                ("g, G", say!("First and last task of a column")),
+                ("enter", say!("Open the task")),
+                (
+                    "tab, shift+tab",
+                    say!("Next and previous task that needs you"),
+                ),
+                ("ctrl+f, /", say!("Find a task by its title")),
+                ("esc, q", say!("Close what is in front")),
+            ],
+        },
+        Keys {
+            about: say!("Go to a project"),
+            rows: vec![
+                (
+                    say!("cmd+1 to cmd+9"),
+                    say!("The one with this number, also with ctrl"),
+                ),
+                ("cmd+0", say!("Needs you")),
+                (say!("hold cmd or ctrl"), say!("Show the numbers")),
+                ("ctrl+j, ctrl+k", say!("Next and previous project")),
+                ("ctrl+p", say!("Choose in the sidebar, or go back")),
+                (say!("j k, 1 to 9"), say!("Choose one there")),
+                ("enter, l", say!("Go from there to its board")),
+                ("esc, h", say!("Go back to the one from before")),
+            ],
+        },
+        Keys {
+            about: say!("Decide about a task"),
+            rows: vec![
+                ("a", say!("Approve")),
+                ("r", say!("Reject")),
+                ("f", say!("Fix")),
+                ("t", say!("Resume")),
+                ("T", say!("Retry")),
+                ("c", say!("Check again")),
+                ("s", say!("Stop")),
+                ("D", say!("Drop")),
+                ("i, i p", say!("Talk to the agent, or to the lead")),
+                ("p", say!("Pull request")),
+                ("m", say!("Merge")),
+                ("C", say!("Change")),
+            ],
+        },
+        Keys {
+            about: say!("In a task"),
+            rows: vec![
+                ("n, N", say!("Next and previous reason")),
+                ("w", say!("Review or all details")),
+                ("W", say!("Lines or side by side")),
+                ("o", say!("Read the issue")),
+                ("O", say!("Open on GitHub")),
+            ],
+        },
+        Keys {
+            about: say!("Open"),
+            rows: vec![
+                ("n", say!("New task")),
+                ("S", say!("Issues")),
+                ("v", say!("Closed tasks")),
+                ("u", say!("Usage")),
+                ("space", say!("Menu")),
+                ("?", say!("This help")),
+            ],
+        },
+    ]
+}
 
 /// Alone, they are for the sidebar.
 const DIGITS: [(char, [&str; 3]); 10] = [
@@ -284,40 +295,42 @@ pub fn bind(cx: &mut App) {
     cx.bind_keys(terminal::bindings());
 }
 
+/// In the language of now.
 pub fn set_menus(cx: &App) {
     cx.set_menus([
         Menu::new("nook").items([
-            MenuItem::action("Devices", ShowDevices),
-            MenuItem::action("Usage", ShowUsage),
+            MenuItem::action(say!("Devices"), ShowDevices),
+            MenuItem::action(say!("Usage"), ShowUsage),
             MenuItem::separator(),
-            MenuItem::action("Hide nook", Hide),
-            MenuItem::action("Hide Others", HideOthers),
+            MenuItem::action(say!("Hide nook"), Hide),
+            MenuItem::action(say!("Hide Others"), HideOthers),
             MenuItem::separator(),
-            MenuItem::action("Quit nook", Quit),
+            MenuItem::action(say!("Quit nook"), Quit),
         ]),
-        Menu::new("Task").items([
-            MenuItem::action("New Task", NewTask),
-            MenuItem::action("Issues", ShowIssues),
-            MenuItem::action("Closed Tasks", ShowClosed),
+        Menu::new(say!("Task")).items([
+            MenuItem::action(say!("New Task"), NewTask),
+            MenuItem::action(say!("Issues"), ShowIssues),
+            MenuItem::action(say!("Closed Tasks"), ShowClosed),
             MenuItem::separator(),
-            MenuItem::action("Next That Needs You", NextWaiting),
-            MenuItem::action("Previous That Needs You", PreviousWaiting),
+            MenuItem::action(say!("Next That Needs You"), NextWaiting),
+            MenuItem::action(say!("Previous That Needs You"), PreviousWaiting),
             MenuItem::separator(),
-            MenuItem::action("Close Window", CloseWindow),
+            MenuItem::action(say!("Close Window"), CloseWindow),
         ]),
-        Menu::new("Edit").items([
-            MenuItem::os_action("Undo", field::Undo, OsAction::Undo),
-            MenuItem::os_action("Redo", field::Redo, OsAction::Redo),
+        Menu::new(say!("Edit")).items([
+            MenuItem::os_action(say!("Undo"), field::Undo, OsAction::Undo),
+            MenuItem::os_action(say!("Redo"), field::Redo, OsAction::Redo),
             MenuItem::separator(),
-            MenuItem::os_action("Cut", field::Cut, OsAction::Cut),
-            MenuItem::os_action("Copy", field::Copy, OsAction::Copy),
-            MenuItem::os_action("Paste", field::Paste, OsAction::Paste),
-            MenuItem::os_action("Select All", field::SelectAll, OsAction::SelectAll),
+            MenuItem::os_action(say!("Cut"), field::Cut, OsAction::Cut),
+            MenuItem::os_action(say!("Copy"), field::Copy, OsAction::Copy),
+            MenuItem::os_action(say!("Paste"), field::Paste, OsAction::Paste),
+            MenuItem::os_action(say!("Select All"), field::SelectAll, OsAction::SelectAll),
         ]),
-        Menu::new("Window").items([
-            MenuItem::action("Minimize", Minimize),
-            MenuItem::action("Enter Full Screen", ToggleFullScreen),
+        Menu::new(say!("Window")).items([
+            MenuItem::action(say!("Minimize"), Minimize),
+            MenuItem::action(say!("Enter Full Screen"), ToggleFullScreen),
         ]),
-        Menu::new("Help").items([MenuItem::action("Words, Marks, and Keys", ShowHelp)]),
+        Menu::new(say!("Help")).items([MenuItem::action(say!("Words, Marks, and Keys"), ShowHelp)]),
     ]);
+    cx.set_dock_menu(vec![MenuItem::action(say!("New Task"), NewTask)]);
 }

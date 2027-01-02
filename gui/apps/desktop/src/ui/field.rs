@@ -140,7 +140,7 @@ struct Shown {
 pub struct Field {
     buffer: Buffer,
     focus: FocusHandle,
-    placeholder: SharedString,
+    placeholder: fn() -> &'static str,
     /// The smallest and the largest height. With one row there are no new lines.
     rows: (usize, usize),
     mono: bool,
@@ -158,11 +158,12 @@ impl EventEmitter<FieldEvent> for Field {}
 
 impl Field {
     #[must_use]
-    pub fn new(placeholder: impl Into<SharedString>, cx: &mut Context<Self>) -> Self {
+    /// The `placeholder` is asked for each time that it is drawn, because the language can change.
+    pub fn new(placeholder: fn() -> &'static str, cx: &mut Context<Self>) -> Self {
         Self {
             buffer: Buffer::default(),
             focus: cx.focus_handle(),
-            placeholder: placeholder.into(),
+            placeholder,
             rows: (1, 1),
             mono: false,
             size: px(14.),
@@ -526,7 +527,7 @@ impl Render for Field {
             } else {
                 gpui::Role::MultilineTextInput
             })
-            .aria_label(self.placeholder.clone())
+            .aria_label((self.placeholder)())
             .w_full()
             .key_context(CONTEXT)
             .track_focus(&self.focus)
@@ -568,7 +569,7 @@ impl Field {
             strikethrough: None,
         };
         let (text, runs) = if self.buffer.text().is_empty() {
-            let text = self.placeholder.clone();
+            let text = SharedString::from((self.placeholder)());
             let runs = vec![run(text.len(), dim, None)];
             (text, runs)
         } else {
@@ -760,7 +761,7 @@ mod tests {
             cx.set_global(Theme::light());
             cx.bind_keys(bindings());
         });
-        let (field, cx) = cx.add_window_view(|_, cx| build(Field::new("Say it", cx)));
+        let (field, cx) = cx.add_window_view(|_, cx| build(Field::new(|| "Say it", cx)));
         let heard = Heard::default();
         let tell = Rc::clone(&heard);
         cx.update(|window, cx| {

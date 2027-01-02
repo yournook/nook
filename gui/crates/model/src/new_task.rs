@@ -3,6 +3,7 @@
 use nook_protocol::scheduler::{NewTask, Work};
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::Machine;
@@ -32,7 +33,7 @@ impl Made {
     #[must_use]
     pub fn says(&self) -> String {
         if self.was_there {
-            format!("Task {} was made already.", self.task.id)
+            say!("Task {id} was made already.", id = self.task.id)
         } else {
             created(&self.task)
         }
@@ -87,8 +88,9 @@ impl Machine {
             return made(task, true);
         }
         let says = failure.says().trim_end_matches('.');
-        Err(Failure::new(format!(
-            "{says}. Start it again. If the task is there already, nook opens it."
+        Err(Failure::new(say!(
+            "{says}. Start it again. If the task is there already, nook opens it.",
+            says
         )))
     }
 

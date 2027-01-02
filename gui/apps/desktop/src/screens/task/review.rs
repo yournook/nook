@@ -3,6 +3,7 @@
 use gpui::{Context, Div, FontWeight, SharedString, Stateful, div, prelude::*, px};
 use nook_app_model::card::{Tone, standing};
 use nook_app_model::review::{Evidence, Reason};
+use nook_words::say;
 
 use super::TaskWindow;
 use super::evidence::Shown;
@@ -57,9 +58,9 @@ impl TaskWindow {
                         .justify_between()
                         .px(px(10.))
                         .pb(px(8.))
-                        .child(words("Look at", 12.5, theme.muted))
+                        .child(words(say!("Look at"), 12.5, theme.muted))
                         .child(words(
-                            format!("{seen} of {}", review.reasons.len()),
+                            say!("{seen} of {total}", seen, total = review.reasons.len()),
                             12.5,
                             theme.muted,
                         )),
@@ -212,11 +213,11 @@ impl TaskWindow {
             .flat_map(|reason| &reason.evidence)
             .map(|evidence| {
                 let name = match evidence {
-                    Evidence::File { .. } => "Code",
-                    Evidence::Changes => "Changes",
-                    Evidence::Log { .. } => "Log",
-                    Evidence::Text { .. } => "What was said",
-                    Evidence::Page { .. } => "On GitHub",
+                    Evidence::File { .. } => say!("Code"),
+                    Evidence::Changes => say!("Changes"),
+                    Evidence::Log { .. } => say!("Log"),
+                    Evidence::Text { .. } => say!("What was said"),
+                    Evidence::Page { .. } => say!("On GitHub"),
                 };
                 (name, evidence.title(), Shown::from(evidence))
             });
@@ -227,8 +228,8 @@ impl TaskWindow {
         let asked = asked.map(|asked| {
             let text = nook_app_model::clean::everything(&asked.text);
             let first = nook_app_model::clean::one_line(text.lines().next().unwrap_or_default());
-            let title = "What was asked".to_owned();
-            ("What was asked", first, Shown::Text { title, text })
+            let title = say!("What was asked").to_owned();
+            (say!("What was asked"), first, Shown::Text { title, text })
         });
         let all: Vec<_> = evidence.chain(asked).collect();
         let rows = all

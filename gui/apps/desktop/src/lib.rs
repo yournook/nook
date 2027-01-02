@@ -13,6 +13,7 @@ pub mod devices;
 mod fake;
 pub mod home;
 pub mod keys;
+pub mod language;
 mod mac;
 pub mod menu_bar;
 pub mod nook;

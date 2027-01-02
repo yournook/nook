@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 
 use nook_client::{Attempt, Connection, START_TIMEOUT, attempt_over};
 use nook_protocol::protocol::PROTOCOL_VERSION;
+use nook_words::say;
 
 use crate::ask::Failure;
 use crate::clean::one_line;
@@ -105,7 +106,7 @@ impl Machine {
         };
         let way = &*self.shared.way;
         let stream = way.open().map_err(|no_way| match no_way {
-            NoWay::NotRunning => Failure::new("the nook daemon does not run"),
+            NoWay::NotRunning => Failure::new(say!("the nook daemon does not run")),
             NoWay::Failed(why) | NoWay::Refused(why) => Failure::new(why),
         })?;
         match attempt_over(stream, START_TIMEOUT) {
@@ -114,7 +115,7 @@ impl Machine {
                 daemon_protocol, ..
             }) => Err(Failure::new(other_version(&id, &name, daemon_protocol))),
             Ok(Attempt::NotRunning | Attempt::Stopping) => {
-                Err(Failure::new("the nook daemon is stopping; try again"))
+                Err(Failure::new(say!("the nook daemon is stopping; try again")))
             }
             Err(error) => Err(Failure::from(error)),
         }
@@ -134,14 +135,20 @@ impl Drop for Machine {
 
 fn other_version(id: &MachineId, name: &str, daemon: u32) -> String {
     let place = if *id == MachineId::this_computer() {
-        "this computer".to_owned()
+        say!("this computer").to_owned()
     } else {
         name.to_owned()
     };
     if daemon > PROTOCOL_VERSION {
-        format!("nook on {place} is newer than this app. Update the app.")
+        say!(
+            "nook on {place} is newer than this app. Update the app.",
+            place
+        )
     } else {
-        format!("nook on {place} is older than this app. Run `nook self update` there.")
+        say!(
+            "nook on {place} is older than this app. Run `nook self update` there.",
+            place
+        )
     }
 }
 
@@ -258,14 +265,14 @@ impl Shared {
         {
             let mut state = self.state();
             if state.is_closed {
-                return Err(offline("the app closed it".to_owned()));
+                return Err(offline(say!("the app closed it").to_owned()));
             }
             state.streams.push(handle);
         }
         match attempt_over(stream, START_TIMEOUT) {
             Ok(Attempt::Ready(connection)) => Ok(connection),
             Ok(Attempt::NotRunning | Attempt::Stopping) => {
-                Err(offline("the daemon closed the connection".to_owned()))
+                Err(offline(say!("the daemon closed the connection").to_owned()))
             }
             Ok(Attempt::OtherVersion {
                 daemon_protocol, ..
@@ -325,7 +332,7 @@ impl Shared {
                     }
                 }
                 Err(error) if error.kind() == std::io::ErrorKind::UnexpectedEof => {
-                    break "the connection ended".to_owned();
+                    break say!("the connection ended").to_owned();
                 }
                 Err(error) => break one_line(&error.to_string()),
             }

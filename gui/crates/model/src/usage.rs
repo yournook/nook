@@ -3,6 +3,7 @@
 use std::time::SystemTime;
 
 use nook_protocol::usage::{Finding, Limit, LimitKind, Usage};
+use nook_words::{said_by_daemon, say};
 
 use crate::clean::{one_line, sentence};
 
@@ -61,8 +62,10 @@ pub fn whole(usage: &Usage, now: SystemTime) -> Option<Whole> {
     let limits = report.iter().flat_map(|report| &report.limits);
     let limits = limits.filter(|limit| !limit.is_over(now));
     let says = match usage.answer.as_ref().map(|answer| &answer.finding) {
-        None => Some("The agent is being asked.".to_owned()),
-        Some(Finding::Unavailable { reason, .. }) => Some(sentence(&one_line(reason))),
+        None => Some(say!("The agent is being asked.").to_owned()),
+        Some(Finding::Unavailable { reason, .. }) => {
+            Some(sentence(&one_line(&said_by_daemon(reason))))
+        }
         Some(Finding::Reported(_) | Finding::NotUsed) => None,
     };
     Some(Whole {
@@ -74,7 +77,11 @@ pub fn whole(usage: &Usage, now: SystemTime) -> Option<Whole> {
 
 fn share(limit: &Limit, now: SystemTime) -> Share {
     Share {
-        name: sentence(&one_line(&limit.name)),
+        name: match limit.kind {
+            LimitKind::FiveHours => say!("5 hours").to_owned(),
+            LimitKind::Week => say!("Week").to_owned(),
+            LimitKind::Other => sentence(&one_line(&limit.name)),
+        },
         percent: limit.percent,
         left: limit.resets_at.map(|at| left(at, now)),
         is_near: limit.is_near,
@@ -86,10 +93,10 @@ fn left(at: SystemTime, now: SystemTime) -> String {
     let minutes = at.duration_since(now).map_or(0, |left| left.as_secs() / 60);
     let (hours, days) = (minutes / 60, minutes / (60 * 24));
     match minutes {
-        0 => "<1m".to_owned(),
-        _ if days > 0 => format!("{days}d{}h", hours % 24),
-        _ if hours > 0 => format!("{hours}h{}m", minutes % 60),
-        _ => format!("{minutes}m"),
+        0 => say!("<1m").to_owned(),
+        _ if days > 0 => say!("{days}d{hours}h", days, hours = hours % 24),
+        _ if hours > 0 => say!("{hours}h{minutes}m", hours, minutes = minutes % 60),
+        _ => say!("{minutes}m", minutes),
     }
 }
 

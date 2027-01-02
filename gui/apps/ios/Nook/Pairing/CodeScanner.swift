@@ -15,11 +15,11 @@ struct ScanView: View {
                 CodeScanner(onCode: onCode).ignoresSafeArea()
             case false?:
                 VStack(spacing: 16) {
-                    Text("nook may not use the camera. Allow it in Settings, or paste the link.")
+                    Text(say("nook may not use the camera. Allow it in Settings, or paste the link."))
                         .face(.regular, 16)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                    Button("Open Settings") {
+                    Button(say("Open Settings")) {
                         openURL(URL(string: UIApplication.openSettingsURLString)!)
                     }
                     .buttonStyle(WideButton(fills: false))
@@ -29,7 +29,7 @@ struct ScanView: View {
             case nil:
                 EmptyView()
             }
-            SquareButton(symbol: "xmark", label: "Close") { dismiss() }
+            SquareButton(symbol: "xmark", label: say("Close")) { dismiss() }
                 .padding(12)
         }
         .task { isAllowed = await AVCaptureDevice.requestAccess(for: .video) }

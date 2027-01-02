@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use nook_protocol::paths::NookDir;
+use nook_words::say;
 
 /// A new connection to the same daemon each time, before any handshake. It may block for some
 /// seconds.
@@ -70,17 +71,18 @@ impl Open for LocalDaemon {
     fn open(&self) -> Result<UnixStream, NoWay> {
         UnixStream::connect(self.nook.socket()).map_err(|error| match error.kind() {
             io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => NoWay::NotRunning,
-            _ => NoWay::Failed(format!("could not connect to the nook daemon: {error}")),
+            _ => NoWay::Failed(say!("could not connect to the nook daemon: {error}", error)),
         })
     }
 
     fn start(&self) -> Result<(), NoWay> {
         let program = { self.programs.iter() }.find(|it| it.is_file());
         let Some(program) = program else {
-            let why = "nook is not installed; install it, and try again";
+            let why = say!("nook is not installed; install it, and try again");
             return Err(NoWay::Failed(why.to_owned()));
         };
-        let failed = |why: String| NoWay::Failed(format!("could not start the nook daemon: {why}"));
+        let failed =
+            |why: String| NoWay::Failed(say!("could not start the nook daemon: {why}", why));
         let mut child = Command::new(program)
             .args(["daemon", "start"])
             .env("HOME", &self.home)

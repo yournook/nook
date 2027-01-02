@@ -6,6 +6,7 @@ use gpui::SharedString;
 use nook_app_model::clean::one_line;
 use nook_app_model::diff::{self, Patch};
 use nook_app_model::nook_protocol::changes::{Change, ChangesSoFar, Content, FileSoFar, MAX_FILE};
+use nook_words::say;
 
 use crate::screens::task::sources::Diff;
 
@@ -43,16 +44,16 @@ fn read(file: &FileSoFar) -> (diff::FileDiff, Option<SharedString>) {
             bytes.extend(patch);
             None
         }
-        Content::Binary => Some(format!(
-            "Not shown: binary, or larger than {} MB.",
-            MAX_FILE / MB
+        Content::Binary => Some(say!(
+            "Not shown: binary, or larger than {size} MB.",
+            size = MAX_FILE / MB
         )),
-        Content::TooLarge { bytes } => Some(format!(
-            "Not shown: too large with {} MB.",
-            bytes.div_ceil(MB)
+        Content::TooLarge { bytes } => Some(say!(
+            "Not shown: too large with {size} MB.",
+            size = bytes.div_ceil(MB)
         )),
-        Content::Repository => Some("Not shown: a Git repository of its own.".to_owned()),
-        Content::Unreadable => Some("Not shown: it cannot be read.".to_owned()),
+        Content::Repository => Some(say!("Not shown: a Git repository of its own.").to_owned()),
+        Content::Unreadable => Some(say!("Not shown: it cannot be read.").to_owned()),
     };
     let mut read = Patch::parse(&bytes).files.remove(0);
     read.path.clone_from(&file.path);

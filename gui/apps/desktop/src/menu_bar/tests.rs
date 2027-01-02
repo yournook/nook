@@ -1,5 +1,6 @@
 use gpui::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 use nook_app_model::Scope;
+use nook_words::{Language, with_language};
 
 use super::*;
 use crate::fake::{Fake, key_in, until, window as window_of};
@@ -46,6 +47,9 @@ fn the_menu_lists_what_needs_the_person(cx: &mut TestAppContext) {
     let cut = "A title of more than sixty letters is cut, so the menu stays…";
     assert!(titles[..4].contains(&cut));
     assert_eq!(titles[4..], ["New task", "Open nook", "Quit nook"]);
+    // It is asked for anew each time it opens.
+    let in_german = with_language(Language::German, || self::rows(cx));
+    assert_eq!(in_german[6].1.title, "nook beenden");
     let Entry::Task(key) = entries[0].clone() else {
         panic!("no task is first");
     };

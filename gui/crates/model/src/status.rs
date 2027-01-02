@@ -1,10 +1,11 @@
 //! The line at the top of an open task, in the words of the terminal UI.
 
-use nook_client::text::{WAITS_FOR_YOU, quiet};
+use nook_client::text::{quiet, waits_for_you};
 use nook_protocol::event::Verdict;
 use nook_protocol::pull_request::Readiness;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskState};
+use nook_words::say;
 
 use crate::card::{Mark, Now, Tone, reason, standing, with_capital};
 use crate::clean::one_line;
@@ -68,13 +69,17 @@ fn more(task: &Task, read: Option<(&TaskDetails, &Review)>, left: usize, now: No
         }
         TaskState::NeedsReview => match read.map_or(0, |(_, review)| review.reasons.len()) {
             0 => String::new(),
-            total => {
-                let plural = if total == 1 { "" } else { "s" };
-                match left {
-                    0 => format!("{total} reason{plural}, all looked at"),
-                    _ => format!("{total} reason{plural}, {left} not looked at"),
-                }
-            }
+            total if left == 0 => say!(
+                one "{count} reason, all looked at",
+                many "{count} reasons, all looked at",
+                count = total
+            ),
+            total => say!(
+                one "{count} reason, {left} not looked at",
+                many "{count} reasons, {left} not looked at",
+                count = total,
+                left
+            ),
         },
         TaskState::Passed
             if is_approved && task.pull_request.is_none() && task.push_failed.is_none() =>
@@ -82,16 +87,17 @@ fn more(task: &Task, read: Option<(&TaskDetails, &Review)>, left: usize, now: No
             match verdict {
                 Some(Verdict::Approved {
                     reason: Some(reason),
-                }) => format!("Approved by you: {reason}"),
-                _ => "Approved by you".to_owned(),
+                }) => say!("Approved by you: {reason}", reason),
+                _ => say!("Approved by you").to_owned(),
             }
         }
         _ => reason(task, now, true),
     };
     // It can have changed after the results were read.
-    let about = task.about_earlier().filter(|about| !more.contains(about));
+    let is_new = |text: &String| !more.to_lowercase().contains(&text.to_lowercase());
+    let about = task.about_earlier().filter(is_new);
     let new = task.by_hand.as_ref().and_then(|found| found.note());
-    let new = new.filter(|new| !more.to_lowercase().contains(&new.to_lowercase()));
+    let new = new.filter(is_new);
     let by_itself = read.map_or_default(|(details, _)| details.began_again.clone());
     let more = Some(more).filter(|more| !more.is_empty());
     let said = new.into_iter().chain(more).chain(about);
@@ -104,46 +110,52 @@ fn retries(task: &Task) -> Option<String> {
     let has_stopped = matches!(task.state, TaskState::Failed | TaskState::Error);
     let report = { task.retries.report() }.filter(|_| has_stopped)?;
     let is_new = report.had == 0 && report.same_gate.is_none();
-    (!is_new).then(|| format!("retries: {}", report.describe()))
+    (!is_new).then(|| say!("retries: {count}", count = report.describe()))
 }
 
 fn name_and_next(task: &Task) -> (&'static str, &'static str) {
     let again = if task.next_start().is_some() {
-        "Next: the agent, by itself"
+        say!("Next: the agent, by itself")
     } else {
         ""
     };
     match task.state {
-        _ if task.is_left_in_the_queue() => ("Stuck", ""),
-        TaskState::Waiting if task.needs_person() => ("Stuck", ""),
-        TaskState::Waiting => ("Waiting", "Next: the agent, once they are done"),
-        TaskState::Queued => ("Queued", "Next: the agent"),
-        TaskState::Running if task.waits_for_user() => (WAITS_FOR_YOU, ""),
-        TaskState::Running if task.interactive => ("Talking with you", "Next: the gates"),
-        TaskState::Preparing | TaskState::Running => ("Working", "Next: the gates"),
-        TaskState::Verifying if task.waiting_check.is_some() => {
-            ("The gates wait", "Next: you, if anything is found")
+        _ if task.is_left_in_the_queue() => (say!("Stuck"), ""),
+        TaskState::Waiting if task.needs_person() => (say!("Stuck"), ""),
+        TaskState::Waiting => (say!("Waiting"), say!("Next: the agent, once they are done")),
+        TaskState::Queued => (say!("Queued"), say!("Next: the agent")),
+        TaskState::Running if task.waits_for_user() => (waits_for_you(), ""),
+        TaskState::Running if task.interactive => {
+            (say!("Talking with you"), say!("Next: the gates"))
         }
-        TaskState::Verifying => ("The gates run", "Next: you, if anything is found"),
-        TaskState::NeedsReview => ("Undecided", ""),
-        TaskState::Passed if task.needs_person() => ("Undecided", ""),
-        TaskState::Passed => ("Ready", next_of_ready(task)),
-        TaskState::Failed if task.rejection().is_some() => ("Rejected by you", again),
-        TaskState::Failed => ("Failed", again),
-        TaskState::Error => ("Stopped", again),
-        TaskState::Cleaned => ("Cleaned", ""),
-        TaskState::Dropped => ("Dropped", "Resume and retry use its branch"),
-        TaskState::Merged => ("Merged", ""),
+        TaskState::Preparing | TaskState::Running => (say!("Working"), say!("Next: the gates")),
+        TaskState::Verifying if task.waiting_check.is_some() => (
+            say!("The gates wait"),
+            say!("Next: you, if anything is found"),
+        ),
+        TaskState::Verifying => (
+            say!("The gates run"),
+            say!("Next: you, if anything is found"),
+        ),
+        TaskState::NeedsReview => (say!("Undecided"), ""),
+        TaskState::Passed if task.needs_person() => (say!("Undecided"), ""),
+        TaskState::Passed => (say!("Ready"), next_of_ready(task)),
+        TaskState::Failed if task.rejection().is_some() => (say!("Rejected by you"), again),
+        TaskState::Failed => (say!("Failed"), again),
+        TaskState::Error => (say!("Stopped"), again),
+        TaskState::Cleaned => (say!("Cleaned"), ""),
+        TaskState::Dropped => (say!("Dropped"), say!("Resume and retry use its branch")),
+        TaskState::Merged => (say!("Merged"), ""),
     }
 }
 
 fn next_of_ready(task: &Task) -> &'static str {
     // It was merged, and closing the task failed once.
     if task.not_closed.is_some() {
-        return "Next: nook tries again to close it";
+        return say!("Next: nook tries again to close it");
     }
     if task.about_earlier().is_some() {
-        return "Next: a pull request, after the merge";
+        return say!("Next: a pull request, after the merge");
     }
     let can_push = task.commit_to_push().is_ok();
     // It has commits that nook did not push and does not merge, and nothing else is wrong.
@@ -152,11 +164,11 @@ fn next_of_ready(task: &Task) -> &'static str {
         Readiness::Open(open) if open.has_other_commits
     );
     match task.pull_request {
-        Some(_) if can_push => "Next: a push to the pull request",
-        None if can_push => "Next: a pull request",
-        Some(_) if task.pull_request_to_merge().is_ok() => "Next: the merge",
-        Some(_) if has_others => "Merge it on GitHub",
-        Some(_) => "It cannot be merged yet",
+        Some(_) if can_push => say!("Next: a push to the pull request"),
+        None if can_push => say!("Next: a pull request"),
+        Some(_) if task.pull_request_to_merge().is_ok() => say!("Next: the merge"),
+        Some(_) if has_others => say!("Merge it on GitHub"),
+        Some(_) => say!("It cannot be merged yet"),
         None => "",
     }
 }

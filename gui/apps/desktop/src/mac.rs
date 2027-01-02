@@ -150,7 +150,7 @@ impl Item {
         let menu = NSMenu::new(main);
         menu.setDelegate(Some(ProtocolObject::from_ref(&*calls)));
         item.setMenu(Some(&menu));
-        let why = NSString::from_str("Says which tasks need you");
+        let why = NSString::from_str("says which tasks need the person");
         let options = NSActivityOptions::UserInitiatedAllowingIdleSystemSleep;
         let awake = NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, &why);
         Some(Self {

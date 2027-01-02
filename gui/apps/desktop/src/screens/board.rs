@@ -10,13 +10,14 @@ use gpui::{
 use nook_app_model::card::{Card, Mark};
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::{Link, Scope, Snapshot, Spot};
+use nook_words::say;
 
 use super::card::CardFace;
 use super::{issues, new_task, project, talk};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{Shell, name_of};
-use crate::ui::button::button;
+use crate::ui::button::{button, width_of};
 use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::scrollbar::scrollbar;
@@ -36,15 +37,19 @@ const FIND_NARROWEST: f32 = 150.;
 
 /// Between the parts of the head.
 const GAP: f32 = 12.;
-/// How much room `Closed tasks` takes, with its gap. If it took more than is counted here, it would
-/// come and go without an end.
-const CLOSED_WIDTH: f32 = 112.;
+
+/// How wide `Closed tasks` is in the chosen language. If it took more than is counted here, it
+/// would come and go without an end.
+fn closed_width(window: &Window) -> Pixels {
+    width_of(say!("Closed tasks"), window).ceil() + px(4.)
+}
 
 /// Whether the head has room for `Closed tasks` too, without taking any from the search. The `room`
 /// is what the search has, next to it if `is_there`.
-fn has_room_for_closed(room: Pixels, is_there: bool) -> bool {
-    let taken = if is_there { CLOSED_WIDTH } else { 0. };
-    room + px(taken) >= px(FIND_WIDTH + CLOSED_WIDTH)
+fn has_room_for_closed(room: Pixels, closed: Pixels, is_there: bool) -> bool {
+    let closed = closed + px(GAP);
+    let taken = if is_there { closed } else { px(0.) };
+    room + taken >= px(FIND_WIDTH) + closed
 }
 
 /// `None` if there is only room for an icon. While it `is_used`, other things make room.
@@ -84,7 +89,7 @@ impl Shell {
             let empty = div()
                 .id("empty-find")
                 .role(gpui::Role::Button)
-                .aria_label("Show every task")
+                .aria_label(say!("Show every task"))
                 .flex_none()
                 .px(px(4.))
                 .text_size(px(13.))
@@ -128,7 +133,7 @@ impl Shell {
             div()
                 .id("open-find")
                 .role(gpui::Role::Button)
-                .aria_label("Find a task")
+                .aria_label(say!("Find a task"))
                 .flex()
                 .flex_none()
                 .items_center()
@@ -142,15 +147,17 @@ impl Shell {
                 .on_click(cx.listener(|shell, _, window, cx| shell.open_find(window, cx)))
         };
         let shell = cx.entity().downgrade();
-        let note = move |bounds: Bounds<Pixels>, _: &mut Window, cx: &mut App| {
+        let note = move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
             let shell = shell.clone();
+            let closed = closed_width(window);
             // Not while it is drawn.
             cx.defer(move |cx| {
                 let _ = shell.update(cx, |shell, cx| {
-                    if shell.find_room != bounds.size.width {
-                        shell.find_room = bounds.size.width;
-                        shell.shows_closed =
-                            has_room_for_closed(shell.find_room, shell.shows_closed);
+                    let room = bounds.size.width;
+                    let shows = has_room_for_closed(room, closed, shell.shows_closed);
+                    // Another language changes only the second one.
+                    if (shell.find_room, shell.shows_closed) != (room, shows) {
+                        (shell.find_room, shell.shows_closed) = (room, shows);
                         cx.notify();
                     }
                 });
@@ -178,33 +185,32 @@ impl Shell {
         let about = match self.scope() {
             Scope::All | Scope::Project(_) => None,
             Scope::Group(id) => { snapshot.groups.iter().find(|group| group.id == *id) }
-                .map(|group| format!("group of {}", group.projects.len())),
+                .map(|group| say!("group of {number}", number = group.projects.len())),
         };
         let needs_you = (*self.scope() == Scope::All).then(|| snapshot.needs_you());
         let lead = self.leads(&snapshot).map(|of| {
             button(
                 "lead",
-                format!("Lead of {}", name_of(self.scope(), &snapshot)),
+                say!("Lead of {name}", name = name_of(self.scope(), &snapshot)),
             )
             .height(px(30.))
             .quiet()
             .on_click(move |_, window, cx| talk::open_lead(of.clone(), window, cx))
         });
         let closed = self.shows_closed.then(|| {
-            let closed = button("closed", "Closed tasks")
+            let closed = button("closed", say!("Closed tasks"))
                 .height(px(30.))
                 .quiet()
                 .on_click(|_, window, cx| {
                     window.dispatch_action(Box::new(keys::ShowClosed), cx);
                 });
-            let width = px(CLOSED_WIDTH - GAP);
             { div().flex().flex_none().justify_center() }
-                .w(width)
+                .w(closed_width(window))
                 .child(closed)
         });
         let new = self.project(&snapshot).map(|project| {
             let key = project.key.clone();
-            button("new", "New task")
+            button("new", say!("New task"))
                 .height(px(30.))
                 .on_click(move |_, window, cx| new_task::open(key.clone(), window, cx))
         });
@@ -239,7 +245,7 @@ impl Shell {
             Self::without_projects(&snapshot, cx).into_any_element()
         } else if *self.scope() == Scope::All {
             if board.column(Group::NeedsYou).is_empty() {
-                nothing("Nothing needs you.", cx).into_any_element()
+                nothing(say!("Nothing needs you."), cx).into_any_element()
             } else {
                 let cards = self.cards(Group::NeedsYou, &board, &snapshot, window, cx);
                 let cards = div()
@@ -260,14 +266,14 @@ impl Shell {
         } else if board.is_empty() {
             let has_closed = board.closed > 0;
             let says = if has_closed {
-                "No open tasks."
+                say!("No open tasks.")
             } else {
-                "No tasks yet."
+                say!("No tasks yet.")
             };
             let key = self.project(&snapshot).map(|project| project.key.clone());
             nothing(says, cx)
                 .children(key.map(|key| {
-                    button("first", "New task")
+                    button("first", say!("New task"))
                         .main(true)
                         .on_click(move |_, window, cx| new_task::open(key.clone(), window, cx))
                 }))
@@ -335,13 +341,13 @@ impl Shell {
     /// Before the first project.
     fn without_projects(snapshot: &Snapshot, cx: &mut Context<Self>) -> Div {
         match snapshot.link {
-            Link::Online => nothing("No projects yet.", cx).child(
-                button("add-first", "Add a project")
+            Link::Online => nothing(say!("No projects yet."), cx).child(
+                button("add-first", say!("Add a project"))
                     .main(true)
                     .on_click(|_, window, cx| project::add(window, cx)),
             ),
             Link::Connecting => nothing("", cx),
-            _ => nothing("No connection to nook.", cx),
+            _ => nothing(say!("No connection to nook."), cx),
         }
     }
 
@@ -384,7 +390,11 @@ impl Shell {
                     .child(
                         mono(number.to_string(), 12.5, color).font(fonts::mono(FontWeight::BOLD)),
                     )
-                    .children(slots.map(|slots| mono(format!("of {slots}"), 12.5, theme.muted))),
+                    .children(
+                        slots.map(|slots| {
+                            mono(say!("of {total}", total = slots), 12.5, theme.muted)
+                        }),
+                    ),
             )
     }
 
@@ -424,8 +434,13 @@ impl Shell {
                 } else {
                     (theme.card, theme.card_hover)
                 };
-                let name: SharedString =
-                    format!("Task {}: {}. {}", card.task, card.title, card.reason).into();
+                let name: SharedString = say!(
+                    "Task {id}: {title}. {reason}",
+                    id = card.task,
+                    title = card.title,
+                    reason = card.reason
+                )
+                .into();
                 Some(
                     div()
                         .id(SharedString::from(format!("{}/{}", key.project, key.task)))
@@ -527,9 +542,9 @@ impl Shell {
             let again = button(
                 "again",
                 if snapshot.link == Link::NotRunning {
-                    "Start it"
+                    say!("Start it")
                 } else {
-                    "Try now"
+                    say!("Try now")
                 },
             )
             .height(px(28.))
@@ -537,7 +552,7 @@ impl Shell {
             let text = if snapshot.projects.is_empty() {
                 says
             } else {
-                format!("{says} What you see can be old.")
+                say!("{says} What you see can be old.", says)
             };
             rows.push(row(Mark::Broken, theme.red, text).child(again));
         }
@@ -553,7 +568,7 @@ impl Shell {
         if let Some(stop) = project.stop() {
             let key = project.key.clone();
             let text = project::stopped(&project.label, stop, Nook::read(cx).now());
-            let start = button("start", "Start")
+            let start = button("start", say!("Start"))
                 .height(px(28.))
                 .on_click(cx.listener(move |_, _, window, cx| {
                     project::start(key.clone(), window, cx);
@@ -562,7 +577,7 @@ impl Shell {
         }
         if let Some(text) = issues::waiting(project) {
             let key = project.key.clone();
-            let look = button("waiting-issues", "Look")
+            let look = button("waiting-issues", say!("Look"))
                 .height(px(28.))
                 .on_click(move |_, window, cx| issues::open(key.clone(), window, cx));
             rows.push(row(Mark::Asks, theme.yellow, text).child(look));
@@ -593,7 +608,8 @@ mod tests {
 
     #[test]
     fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
-        let all = FIND_WIDTH + CLOSED_WIDTH;
+        let closed = 100.;
+        let all = FIND_WIDTH + closed + GAP;
         // It stays where it is although it changes the room itself.
         for (room, is_there, has_room) in [
             (all, false, true),
@@ -601,7 +617,11 @@ mod tests {
             (all - 1., false, false),
             (FIND_WIDTH - 1., true, false),
         ] {
-            assert_eq!(has_room_for_closed(px(room), is_there), has_room, "{room}");
+            assert_eq!(
+                has_room_for_closed(px(room), px(closed), is_there),
+                has_room,
+                "{room}"
+            );
         }
     }
 

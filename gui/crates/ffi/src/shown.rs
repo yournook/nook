@@ -9,6 +9,7 @@ use nook_app_model::log::GrowingLog;
 use nook_app_model::nook_protocol::task_text::Stream;
 use nook_app_model::notes::Side as NoteSide;
 use nook_app_model::{Machine, TaskKey};
+use nook_words::say;
 
 use crate::Problem;
 use crate::board::count;
@@ -133,7 +134,7 @@ fn says(text: &str) -> Shown {
 
 pub(crate) fn changes(patch: &Patch, line: Option<u32>) -> Shown {
     if patch.files.is_empty() {
-        return says("Nothing is changed here.");
+        return says(say!("Nothing is changed here."));
     }
     let mut left = MOST_ROWS;
     let files = patch.files.iter().map(|file| {
@@ -168,8 +169,12 @@ fn keep_rows(file: &mut FileView, most: usize) {
     let about = { file.about }.and_then(|about| about.checked_sub(count(first)));
     file.about = about.filter(|&about| (about as usize) < file.rows.len());
     file.says = Some(match file.rows.len() {
-        0 => "This is too much to show here. Look at it on the computer.".to_owned(),
-        shown => format!("These are {shown} of {all} lines. The others are on the computer."),
+        0 => say!("This is too much to show here. Look at it on the computer.").to_owned(),
+        shown => say!(
+            "These are {shown} of {all} lines. The others are on the computer.",
+            shown,
+            all
+        ),
     });
 }
 
@@ -197,7 +202,7 @@ fn log_view(log: &GrowingLog) -> Shown {
         only.name = None;
     }
     if parts.is_empty() {
-        return says("It printed nothing.");
+        return says(say!("It printed nothing."));
     }
     Shown::Log { parts }
 }
@@ -232,20 +237,20 @@ impl LogReader {
 
 fn file_view(file: &FileDiff, line: Option<u32>) -> FileView {
     let change = match file.change {
-        Change::Added => Some("New"),
-        Change::Deleted => Some("Deleted"),
-        Change::Renamed => Some("Renamed"),
-        Change::Copied => Some("Copied"),
+        Change::Added => Some(say!("New")),
+        Change::Deleted => Some(say!("Deleted")),
+        Change::Renamed => Some(say!("Renamed")),
+        Change::Copied => Some(say!("Copied")),
         Change::Modified => None,
     };
     let says = match &file.modes {
-        _ if file.is_binary => Some("This is a binary file.".to_owned()),
-        Some((old, new)) if file.hunks.is_empty() => Some(format!(
-            "Only its mode changed, from {} to {}.",
-            one_line(old),
-            one_line(new)
+        _ if file.is_binary => Some(say!("This is a binary file.").to_owned()),
+        Some((old, new)) if file.hunks.is_empty() => Some(say!(
+            "Only its mode changed, from {old} to {new}.",
+            old = one_line(old),
+            new = one_line(new)
         )),
-        _ if file.hunks.is_empty() => Some("No line changed.".to_owned()),
+        _ if file.hunks.is_empty() => Some(say!("No line changed.").to_owned()),
         _ => None,
     };
     let about = line.and_then(|line| file.find(line)).map(|(hunk, line)| {
@@ -274,7 +279,7 @@ fn rows(hunk: &Hunk) -> Vec<RowView> {
     } else {
         hunk.new_start
     };
-    let text = format!("Line {first}  {}", hunk.heading);
+    let text = format!("{}  {}", say!("Line {first}", first), hunk.heading);
     let place = RowView {
         kind: RowKind::Place,
         old: None,

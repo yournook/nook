@@ -3,6 +3,8 @@
 //! that nook or the agent takes in meanwhile.
 
 use super::{PullRequestState, PullRequestStatus};
+use nook_words::say;
+
 use crate::cause::CauseKind;
 use crate::earlier::event::Update;
 use crate::event::StateChanged;
@@ -10,7 +12,13 @@ use crate::status::TaskReport;
 use crate::task::Task;
 
 /// Why a task that waits for its start does not start once its pull request was closed.
+/// Recorded, so it is in English. [`you_decide`] is for a person.
 pub const YOU_DECIDE: &str = "its pull request was closed, so you decide";
+
+#[must_use]
+pub fn you_decide() -> &'static str {
+    say!("its pull request was closed, so you decide")
+}
 
 impl Task {
     /// Whether Nook let the task wait, and does not start it anymore because its pull request was

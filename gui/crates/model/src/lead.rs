@@ -2,6 +2,7 @@
 
 use nook_protocol::lead::LeadOf;
 use nook_protocol::project::ProjectName;
+use nook_words::{list, say};
 
 use crate::clean::one_line;
 use crate::snapshot::Snapshot;
@@ -28,15 +29,18 @@ impl Snapshot {
         if !self.link.is_online() || self.name_of_lead(of).is_some() {
             return None;
         }
-        let why = match of {
-            LeadOf::Project(_) => format!("The project {name} is no longer in nook."),
-            LeadOf::Group(_) => {
-                format!("The group {name} was removed, or its last project left it.")
-            }
-        };
-        Some(format!(
-            "{why} The conversation with its lead has ended with it."
-        ))
+        Some(match of {
+            LeadOf::Project(_) => say!(
+                "The project {name} is no longer in nook. The conversation with its lead has ended \
+                 with it.",
+                name
+            ),
+            LeadOf::Group(_) => say!(
+                "The group {name} was removed, or its last project left it. The conversation with \
+                 its lead has ended with it.",
+                name
+            ),
+        })
     }
 
     /// Names the projects that the lead `started_with`, if they are no longer those of its group.
@@ -53,10 +57,10 @@ impl Snapshot {
             let label = self.project(name).map(|project| project.label.as_str());
             one_line(label.unwrap_or(name.as_str()))
         });
-        let names = names.collect::<Vec<_>>().join(", ");
-        Some(format!(
-            "The lead was started with {names}. The group has changed since, and that counts from \
-             the next start of the lead."
+        Some(say!(
+            "The lead was started with {projects}. The group has changed since, and that counts \
+             from the next start of the lead.",
+            projects = list(names)
         ))
     }
 }

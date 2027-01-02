@@ -101,6 +101,11 @@ fn the_lead_of_a_group_that_is_gone_ends_and_says_why_with_its_name(cx: &mut Tes
         assert!(why.starts_with("The group Shop was removed"), "{why}");
         assert!(talk.session.is_none() && talk.can_clear().is_none());
     });
+
+    // The daemon ends the program of the lead only after that.
+    let lost = Shown::Lost("the lead is gone".to_owned());
+    cx.update(|window, cx| talk.update(cx, |talk, cx| talk.hear(lost, window, cx)));
+    assert!(talk.read_with(cx, |talk, _| !talk.is_lost));
 }
 
 #[gpui::test]

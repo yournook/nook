@@ -15,17 +15,13 @@ use crate::words::clean_name;
 use crate::{Error, Result};
 
 const PREFIX: &str = "nook://pair?c=";
-const VERSION: u8 = 1;
+const VERSION: u8 = 2;
 pub(crate) const MOST_HOSTS: usize = 12;
 const LONGEST_HOST: usize = 253;
 
 const NAME: u8 = 0;
 const IPV4: u8 = 4;
 const IPV6: u8 = 6;
-
-/// What the device may do, for an app that still asks for it. Nothing reads it here, and it goes
-/// with #718.
-const EVERYTHING: u8 = 2;
 
 /// What a code contains. Whoever has it can pair a device while it is valid.
 #[derive(Clone)]
@@ -46,7 +42,7 @@ impl Invitation {
     }
 
     pub(crate) fn link(&self) -> Zeroizing<String> {
-        let mut bytes = Zeroizing::new(vec![VERSION, EVERYTHING]);
+        let mut bytes = Zeroizing::new(vec![VERSION]);
         bytes.extend(self.port.to_be_bytes());
         bytes.extend(self.computer.0);
         bytes.extend(*self.token);
@@ -106,7 +102,6 @@ impl FromStr for Invitation {
 }
 
 fn parse(mut rest: &[u8]) -> Option<Invitation> {
-    let [_] = take(&mut rest)?;
     let port = u16::from_be_bytes(take(&mut rest)?);
     let computer = PublicKey(take(&mut rest)?);
     let token = Zeroizing::new(take(&mut rest)?);

@@ -15,6 +15,7 @@ use nook_app_model::notes::Notes;
 use nook_app_model::review::{Attempt, Reason, Review, Seen};
 use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
+use nook_words::say;
 
 use crate::home::own_files;
 use crate::screens::project::stopped;
@@ -100,7 +101,7 @@ impl Nook {
         };
         let machine = Machine::follow(
             MachineId::this_computer(),
-            "This Mac",
+            say!("This Mac"),
             way,
             Follow { usage: true },
             changed,

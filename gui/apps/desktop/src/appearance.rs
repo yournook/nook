@@ -5,8 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use gpui::{App, Global, WindowAppearance};
+use nook_words::say;
 
-use crate::home::remember;
+use crate::home::keep;
 use crate::ui::theme::Theme;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -30,9 +31,9 @@ impl Appearance {
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
-            Self::System => "As the system",
-            Self::Light => "Light",
-            Self::Dark => "Dark",
+            Self::System => say!("As the system"),
+            Self::Light => say!("Light"),
+            Self::Dark => say!("Dark"),
         }
     }
 
@@ -60,7 +61,7 @@ impl Appearance {
     pub fn choose(self, cx: &mut App) -> io::Result<()> {
         cx.global_mut::<Chosen>().appearance = self;
         show(cx);
-        remember(&cx.global::<Chosen>().file, self.word())
+        keep(&cx.global::<Chosen>().file, self.word())
     }
 }
 

@@ -7,8 +7,11 @@ use nook_protocol::retry::auto::samples::sample_retries;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState, Tried};
 
+use nook_words::{Language, with_language};
+
 use super::{
-    age, everything, left_command, next_start, next_start_within, one_line, quiet, why_it_stopped,
+    age, at, everything, left_command, next_start, next_start_within, one_line, quiet,
+    why_it_stopped,
 };
 use crate::clock::tests::friday;
 
@@ -46,6 +49,18 @@ fn why_a_task_stopped_says_what_did_not_help_and_when() {
     let nothing = said(Some(Tried::NothingChanged), "the agent changed nothing");
     assert_eq!(nothing, "the agent changed nothing, 2m ago");
     assert_eq!(said(None, "checks failed"), "checks failed");
+
+    with_language(Language::German, || {
+        let fixed = said(
+            Some(Tried::Fix),
+            "checks failed: \"test\" exited with code 1",
+        );
+        assert_eq!(
+            fixed,
+            "trotz Korrektur nicht bestanden, vor 2 Min. · \
+             Prüfungen fehlgeschlagen: \"test\" endete mit Code 1"
+        );
+    });
 }
 
 #[test]
@@ -78,6 +93,17 @@ fn a_resume_after_a_limit_says_at_what_time_it_is() {
     // No calendar has that year.
     let never = now.at + Duration::from_hours(24 * 4_000_000);
     assert_eq!(said(never), "resumes");
+    let long_ago = now.at - Duration::from_hours(24 * 5_000_000);
+    assert_eq!(said(long_ago), "resume due");
+}
+
+#[test]
+fn a_time_behind_a_verb_has_its_day_unless_that_is_today() {
+    let now = friday();
+    let after = |hours| at(now.at + Duration::from_hours(hours), now);
+    assert_eq!(after(1), " at 09:00");
+    assert_eq!(after(24), " Sat 08:00");
+    assert_eq!(after(24 * 4_000_000), "");
 }
 
 #[test]

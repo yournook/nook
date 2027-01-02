@@ -340,7 +340,8 @@
         "taken_over": null,
         "stuck_behind": [],
         "conflict": null,
-        "same_files": []
+        "same_files": [],
+        "teardown_group": null
       },
       "activity": null,
       "auto_retries": null,
@@ -421,7 +422,8 @@
         "conflict": null,
         "same_files": [
           14
-        ]
+        ],
+        "teardown_group": null
       },
       "activity": null,
       "auto_retries": null,
@@ -2248,7 +2250,8 @@
       "taken_over": null,
       "stuck_behind": [],
       "conflict": null,
-      "same_files": []
+      "same_files": [],
+      "teardown_group": null
     },
     "activity": null,
     "auto_retries": null,
@@ -2665,7 +2668,8 @@
       "conflict": null,
       "same_files": [
         14
-      ]
+      ],
+      "teardown_group": null
     },
     "activity": null,
     "auto_retries": null,

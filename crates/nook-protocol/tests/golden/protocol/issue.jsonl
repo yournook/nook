@@ -146,7 +146,8 @@
         },
         "same_files": [
           3
-        ]
+        ],
+        "teardown_group": 4242
       },
       "activity": null,
       "auto_retries": {

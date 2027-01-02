@@ -33,6 +33,8 @@ pub struct LiveTasks {
     stop: Option<Stop>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
+    /// Each with its process group.
+    teardowns: BTreeMap<TaskId, u32>,
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
 }
@@ -54,6 +56,9 @@ impl LiveTasks {
                 }
             }
             Response::NoRoom { no_room } => self.no_room = no_room.map(Box::new),
+            Response::TeardownsLeft { tasks } => {
+                self.teardowns = tasks.into_iter().map(|it| (it.task, it.group)).collect();
+            }
             Response::TasksNotClosed { tasks } => {
                 let tasks = tasks.into_iter();
                 let tasks = tasks.map(|it| (it.task, (it.state_event, NotClosed::from(it))));
@@ -67,6 +72,9 @@ impl LiveTasks {
             let waits = task.state == TaskState::Queued && !task.talks;
             task.no_room = self.no_room.clone().filter(|_| waits);
             task.queue_hold = hold.clone().filter(|_| waits);
+            if let Some(turn) = &mut task.turn {
+                turn.teardown_group = { self.teardowns.get(&task.id) }.copied().filter(|_| waits);
+            }
             // The task may have gone on since.
             let not_closed = self.not_closed.get(&task.id);
             let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);

@@ -55,10 +55,11 @@ use crate::system::paths::NookDir;
 use nook_protocol::dependency::{self, Blocker};
 use nook_protocol::earlier::Links;
 use nook_protocol::event::{
-    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
+    BlockersChanged, Event, ProcessGroupStarted, RecordedEvent, StateChanged, TaskCreated,
+    from_millis, to_millis,
 };
 use nook_protocol::pattern::PathPattern;
-use nook_protocol::protocol::Snapshot;
+use nook_protocol::protocol::{Snapshot, TeardownLeft};
 
 /// How long to wait for another connection to release the database.
 const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
@@ -238,6 +239,8 @@ struct Folded {
     last_task: Option<TaskId>,
     tasks: BTreeMap<TaskId, Task>,
     links: Links,
+    /// The last one of each task that is not closed. It was started while no run was on.
+    teardowns: BTreeMap<TaskId, ProcessGroupStarted>,
     stop: Option<Stop>,
     /// Who stopped these tasks since this daemon runs, also if the database could not
     /// [keep](EventStore::keep_stop) that, until their runs have ended.
@@ -305,12 +308,31 @@ impl Folded {
         self.last = Some((stored.seq, stored.recorded_at));
         self.last_task = self.last_task.max(Some(stored.task));
         match stored.read(path) {
-            Ok(recorded) => fold_unarranged(&mut self.tasks, &mut self.links, &recorded),
+            Ok(recorded) => {
+                self.note_teardown(&recorded);
+                fold_unarranged(&mut self.tasks, &mut self.links, &recorded)
+            }
             Err(error) => {
                 tracing::error!(task = %stored.task, error = describe(&error), "left out an event");
                 let (tasks, links) = (&mut self.tasks, &mut self.links);
                 miss(tasks, links, stored.task, &stored.kind, error.to_string())
             }
+        }
+    }
+
+    fn note_teardown(&mut self, recorded: &RecordedEvent) {
+        let id = recorded.task;
+        match &recorded.event {
+            Event::ProcessGroupStarted(started) => {
+                if self.tasks.get(&id).is_some_and(|it| !it.state.is_active()) {
+                    self.teardowns.insert(id, started.clone());
+                }
+            }
+            // A task is closed only once its teardown is over.
+            Event::StateChanged(change) if change.to.is_closed() => {
+                self.teardowns.remove(&id);
+            }
+            _ => {}
         }
     }
 
@@ -356,13 +378,27 @@ impl Folded {
         tasks.filter(|task| task.state == TaskState::Queued)
     }
 
+    /// A teardown that began after somebody looked for them holds the task back too.
+    fn hold_of_teardown(&self, limits: &Limits, id: TaskId) -> Option<Hold> {
+        let started = self.teardowns.get(&id)?;
+        let is_over = limits.teardowns_over.contains(started);
+        let group = started.pgid;
+        (!is_over).then_some(Hold::Teardown { group })
+    }
+
     fn next_to_start(&self, limits: &Limits) -> Option<&Task> {
         if self.stop.is_some() {
             return None;
         }
         let is_free = hold::by_limits(limits, &self.tasks, None).is_none();
         self.queued()
-            .filter(|task| task.talks || (is_free && task.same_files().is_empty()))
+            .filter(|task| {
+                let may_start = || {
+                    let teardown = self.hold_of_teardown(limits, task.id);
+                    is_free && task.same_files().is_empty() && teardown.is_none()
+                };
+                task.talks || may_start()
+            })
             .filter(|task| self.is_met(&task.after, &task.blocked_by))
             .filter(|task| !task.is_left_in_the_queue())
             .min_by_key(|task| queue::rank(task))
@@ -846,6 +882,32 @@ impl EventStore {
         Ok(hold.filter(Hold::is_no_room))
     }
 
+    /// The teardowns to look for before queued tasks [start](EventStore::start_next). Any task that
+    /// does not run can be queued by then.
+    pub(crate) fn teardowns(&self) -> Result<Vec<(Task, ProcessGroupStarted)>, Error> {
+        let folded = self.folded()?;
+        let of_task = |(id, started): (&TaskId, &ProcessGroupStarted)| {
+            let task = folded.tasks.get(id).filter(|it| !it.state.is_active())?;
+            Some((task.clone(), started.clone()))
+        };
+        Ok(folded.teardowns.iter().filter_map(of_task).collect())
+    }
+
+    /// The queued tasks that wait for their teardown.
+    pub(crate) fn held_by_teardown(&self, limits: &Limits) -> Result<Vec<TeardownLeft>, Error> {
+        let folded = self.folded()?;
+        let left = { folded.queued() }
+            .filter(|task| !task.talks)
+            .filter_map(|task| match folded.hold_of_teardown(limits, task.id)? {
+                Hold::Teardown { group } => Some(TeardownLeft {
+                    task: task.id,
+                    group,
+                }),
+                _ => None,
+            });
+        Ok(left.collect())
+    }
+
     pub fn tasks(&self) -> Result<Vec<Task>, Error> {
         Ok(self.folded()?.tasks.values().cloned().collect())
     }
@@ -909,6 +971,7 @@ impl EventStore {
         let folded = self.folded()?;
         let task = folded.task(id)?;
         let hold = folded.hold(limits, Some(id), &task.scope);
+        let hold = hold.or_else(|| folded.hold_of_teardown(limits, id));
         // A stop is all that holds back a conversation.
         Ok(hold.filter(|hold| !task.talks || *hold == Hold::Stopped))
     }

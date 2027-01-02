@@ -163,7 +163,7 @@ impl Scheduler {
         // Found again when the run starts.
         ensure_holds(&store, repo, of, &again.runs, &loaded.config, index)?;
 
-        let short = self.measure(registered, &loaded.config);
+        let short = self.look_for_queue(&store, read)?;
         let read = (read, &short);
         let mut running = self.running();
         let running = running.as_mut().ok_or_else(Error::daemon_stopping)?;

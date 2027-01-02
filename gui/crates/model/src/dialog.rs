@@ -472,8 +472,7 @@ fn why_it_is_pending(task: &TaskReport) -> Option<String> {
 
 /// A sentence, such as `It waits for a slot.`
 fn why_it_waits(task: &TaskReport) -> String {
-    let same_files = task.turn.as_deref().and_then(Turn::same_files_hold);
-    if let Some(hold) = same_files {
+    if let Some(hold) = task.turn.as_deref().and_then(Turn::own_hold) {
         return say!("It waits because {why}.", why = one_line(&hold.to_string()));
     }
     if task.state == TaskState::Waiting {

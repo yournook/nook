@@ -27,6 +27,13 @@ pub struct NoRoom {
     pub short: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeardownLeft {
+    pub task: TaskId,
+    /// The ID of its process group.
+    pub group: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskNotClosed {
     pub task: TaskId,
@@ -42,7 +49,7 @@ pub struct TaskNotClosed {
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{NoRoom, Snapshot, TaskActivity, TaskNotClosed};
+    use super::{NoRoom, Snapshot, TaskActivity, TaskNotClosed, TeardownLeft};
     use crate::account::event::samples::sample_account;
     use crate::activity::Activity;
     use crate::check::event::samples::sample_waiting;
@@ -209,6 +216,12 @@ pub mod samples {
                 }),
             },
             Response::NoRoom { no_room: None },
+            Response::TeardownsLeft {
+                tasks: vec![TeardownLeft {
+                    task: TaskId::new(7).unwrap(),
+                    group: 4242,
+                }],
+            },
             Response::TasksNotClosed {
                 tasks: vec![
                     TaskNotClosed {

@@ -26,6 +26,7 @@ pub(crate) fn waits_for(id: u64, on: &[(u64, TaskState)], place: Option<u32>) ->
             stuck_behind: Vec::new(),
             conflict: None,
             same_files: Vec::new(),
+            teardown_group: None,
         })),
         ..waiting
     }

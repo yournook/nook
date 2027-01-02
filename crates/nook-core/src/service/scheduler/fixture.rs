@@ -1,11 +1,14 @@
 use std::fs;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::CommandExt as _;
+use std::process::{Child, Command, Stdio};
 use std::sync::Arc;
 use std::time::Duration;
 
-use nook_protocol::event::TaskCreated;
+use nook_protocol::event::{ProcessGroupStarted, TaskCreated};
 use nook_test_support::{
-    TempHome, TestRepo, stay_after, system_path, wait_until, wait_until_exists, wait_until_written,
+    TempHome, TestRepo, kill_process_group, run_until_stopped, stay_after, system_path, wait_until,
+    wait_until_exists, wait_until_written,
 };
 use rustix::process::{Pid, test_kill_process};
 use tokio::time::{advance, pause, resume, sleep, timeout};
@@ -20,13 +23,17 @@ use crate::repository::changes;
 use crate::repository::project::ProjectName;
 use crate::run::check::with_daemon::MOMENT;
 use crate::run::interruption::Interruption;
+use crate::run::recovery::event::Leader;
 use crate::run::terminal;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
 use crate::service::protocol::{Reply, Request, Response};
 use crate::service::scheduler::{Controls, NewTask, Scheduler, Work};
+use crate::system::boot::boot_id;
+use crate::system::left::group;
 use crate::system::logging::logged;
 use crate::system::paths::NookDir;
+use crate::system::spawn::spawn_blocking;
 use crate::system::supervisor::Supervisor;
 
 mod copied;
@@ -300,5 +307,38 @@ pub(super) async fn listed(
     match asked(scheduler, Request::ListTasks { project }).await {
         Response::Tasks { tasks, next, .. } => (tasks, next),
         other => panic!("expected the tasks, got {other:?}"),
+    }
+}
+
+/// As after a clean that was cut short because its daemon was killed, on a system that was too slow
+/// to say what runs when the next one started. It runs until this is dropped.
+pub(super) struct LeftTeardown(Child);
+
+impl LeftTeardown {
+    pub(super) async fn of(store: &mut EventStore, id: TaskId) -> Self {
+        let mut teardown = Command::new("sh");
+        teardown.args(["-c", &format!("exec {}", run_until_stopped())]);
+        teardown.process_group(0).stdin(Stdio::null());
+        let teardown = Self(spawn_blocking(&mut teardown).unwrap());
+        let pgid = teardown.group();
+        let leader = Leader {
+            pgid,
+            started: group::started(pgid).await,
+            mark: None,
+        };
+        let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
+        store.record_process_group(id, started).unwrap();
+        teardown
+    }
+
+    pub(super) fn group(&self) -> u32 {
+        self.0.id()
+    }
+}
+
+impl Drop for LeftTeardown {
+    fn drop(&mut self) {
+        kill_process_group(self.0.id());
+        self.0.wait().unwrap();
     }
 }

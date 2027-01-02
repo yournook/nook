@@ -1,17 +1,9 @@
-use std::os::unix::process::CommandExt as _;
-use std::process::{Child, Stdio};
-
-use nook_protocol::event::ProcessGroupStarted;
 use nook_protocol::timeline::What;
-use nook_test_support::{kill_process_group, run_until_stopped, stay_after, wait_until_written};
+use nook_test_support::{stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
 use super::*;
-use crate::run::recovery::event::Leader;
-use crate::service::scheduler::fixture::{until, was_woken};
-use crate::system::boot::boot_id;
-use crate::system::left::group;
-use crate::system::spawn;
+use crate::service::scheduler::fixture::{LeftTeardown, until, was_woken};
 
 impl Fixture {
     /// `HOME` in `teardown` is the directory of the test. The variable `DATABASE` names the task.
@@ -25,24 +17,8 @@ impl Fixture {
         self.repo.commit("add a teardown");
     }
 
-    /// As after a clean that was cut short because its daemon was killed, on a system that was too
-    /// slow to say what runs when the next one started. It runs until the result is dropped.
     pub(super) async fn leave_teardown(&self, number: u64) -> LeftTeardown {
-        let mut teardown = std::process::Command::new("sh");
-        teardown.args(["-c", &format!("exec {}", run_until_stopped())]);
-        teardown.process_group(0).stdin(Stdio::null());
-        let teardown = LeftTeardown(spawn::spawn_blocking(&mut teardown).unwrap());
-        let pgid = teardown.0.id();
-        let leader = Leader {
-            pgid,
-            started: group::started(pgid).await,
-            mark: None,
-        };
-        let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
-        self.store()
-            .record_process_group(id(number), started)
-            .unwrap();
-        teardown
+        LeftTeardown::of(&mut self.store(), id(number)).await
     }
 
     fn torn_down(&self) -> String {
@@ -53,15 +29,6 @@ impl Fixture {
         self.github.merge(1, Merge::Squash);
         self.round().await;
         self.task()
-    }
-}
-
-pub(super) struct LeftTeardown(Child);
-
-impl Drop for LeftTeardown {
-    fn drop(&mut self) {
-        kill_process_group(self.0.id());
-        self.0.wait().unwrap();
     }
 }
 

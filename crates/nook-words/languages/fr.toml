@@ -744,6 +744,7 @@
 "its clone {path} is not there" = "son clone {path} n’est pas là"
 "its code is nested too deeply" = "son code est trop imbriqué"
 "its issue is blocked" = "son issue est bloquée"
+"its last teardown may still run, in process group {group}" = "son dernier démontage est peut-être encore en cours, dans le groupe de processus {group}"
 "Its login may stay valid if nook cannot sign out of it." = "Sa connexion peut rester valide si nook ne peut pas s’en déconnecter."
 "Its name and its group" = "Son nom et son groupe"
 "Its priority and earlier tasks." = "Sa priorité, les tâches d’avant."

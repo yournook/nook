@@ -49,6 +49,7 @@ fn the_name_of_a_file_in_a_conflict_cannot_change_what_the_terminal_shows() {
             stuck_behind: Vec::new(),
             conflict: Some(Box::new(conflict)),
             same_files: Vec::new(),
+            teardown_group: None,
         })),
         ..report(TaskState::Waiting, String::new())
     };

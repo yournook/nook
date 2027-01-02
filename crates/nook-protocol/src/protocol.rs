@@ -886,6 +886,12 @@ pub enum Response {
         /// `None` if they do not.
         no_room: Option<NoRoom>,
     },
+    /// The queued tasks that wait for a [teardown](crate::hold::Hold::Teardown), in a
+    /// subscription.
+    TeardownsLeft {
+        /// Ordered by ID.
+        tasks: Vec<TeardownLeft>,
+    },
     /// The merged tasks that Nook could not close. It tries again.
     TasksNotClosed {
         /// Ordered by ID.

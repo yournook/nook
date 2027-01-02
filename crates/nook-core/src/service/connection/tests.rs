@@ -267,6 +267,7 @@ fn all_of(project: &str) -> [String; 6] {
         "project_stop",
         "issue_sync",
         "no_room",
+        "teardowns_left",
         "tasks_not_closed",
     ]
     .map(|news| format!("{project} {news}"))

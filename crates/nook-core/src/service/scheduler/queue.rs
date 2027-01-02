@@ -68,7 +68,7 @@ impl Scheduler {
     ) -> Result<Option<Next>, Error> {
         let in_order = |task: &TaskReport| {
             let turn = task.turn.as_ref()?;
-            Some((!turn.same_files.is_empty(), turn.place?))
+            Some((turn.own_hold().is_some(), turn.place?))
         };
         let next = { tasks.iter() }.filter_map(|task| Some((in_order(task)?, task)));
         let Some((_, next)) = next.min_by_key(|(order, _)| *order) else {
@@ -104,19 +104,20 @@ impl Scheduler {
         })
     }
 
-    /// `None` if the settings cannot be read. It must be called where it may block.
+    /// `None` if the settings or the tasks cannot be read. It must be called where it may block.
     fn limits_now(&self, project: &ProjectName) -> Option<Limits> {
-        let (registered, loaded) = load_project(&self.0.nook, project).ok()?;
-        let short = self.measure(&registered, &loaded.config);
+        let read = load_project(&self.0.nook, project).ok()?;
+        let store = self.open_store(project).ok()?;
+        let short = self.look_for_queue(&store, &read).ok()?;
         let (running, closed) = (self.running(), Running::default());
         let running = running.as_ref().unwrap_or(&closed);
-        Some(running.limits(&loaded.config, &short))
+        Some(running.limits(&read.1.config, &short))
     }
 
     /// Corrects the recorded reason of each task that [is left](Task::is_left_in_the_queue) because
     /// its pull request was closed, or that names a lack of the machine, so nobody is told of a
     /// lack that is over. It must be called where it may block, and measures nothing if there is no
-    /// such reason.
+    /// such reason. It also names the teardown that the last look found for a task.
     pub(crate) fn tell_why_now<'a>(
         &self,
         project: &ProjectName,
@@ -126,6 +127,13 @@ impl Scheduler {
         let mut tasks: Vec<_> = tasks.filter(|task| task.state.is_pending()).collect();
         if tasks.is_empty() {
             return;
+        }
+        let teardowns = self.0.held.borrow().by_teardown(project).to_vec();
+        for task in &mut tasks {
+            let left = teardowns.iter().find(|left| left.task == task.id);
+            if let Some(turn) = &mut task.turn {
+                turn.teardown_group = left.map(|left| left.group);
+            }
         }
         // Without the store, the recorded reason is all that is known.
         let store = self.open_store(project).ok();

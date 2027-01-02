@@ -197,6 +197,7 @@ impl Received {
             Response::IssueSync { .. }
             | Response::Activity { .. }
             | Response::NoRoom { .. }
+            | Response::TeardownsLeft { .. }
             | Response::TasksNotClosed { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }

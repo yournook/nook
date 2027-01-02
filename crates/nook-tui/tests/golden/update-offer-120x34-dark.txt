@@ -3,14 +3,15 @@
   Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
                      │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
 ▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
-▌   ?6  ▸4  ·1  ✓2   ││ Update the ch… │ │ Show unread me… │ ┃ Add rate limiting to t… ┃ │ Use the new logger in the… │
-                     │╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮heck passed         │
-                     ││ nook 0.2.0 is there. This is nook 0.1.0.                                 │✓Gates -You ·PR ────╯
-                     ││                                                                          │
-                     ││ 3 tasks or leads are active on this computer. They go on with nook       │─────────────── 1d ─╮
-                     ││ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │the unused feature… │
-                     ││ anymore.                                                                 │heck passed         │
+▌   ?6  ▸4  ·1  ✓2   │╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮ new logger in the… │
+                     ││ nook 0.2.0 is there. This is nook 0.1.0.                                 │heck passed         │
                      ││                                                                          │✓Gates -You ·PR ────╯
+                     ││ 3 tasks or leads are active on this computer. They go on with nook       │
+                     ││ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │─────────────── 1d ─╮
+                     ││ anymore.                                                                 │the unused feature… │
+                     ││                                                                          │heck passed         │
+                     ││ Each lead that is open ends then, with what is typed in it and not sent. │✓Gates -You ·PR ────╯
+                     ││                                                                          │
                      ││ What is new in nook 0.2.0:                                               │
                      ││                                                                          │
                      ││ ## The terminal UI updates nook                                          │
@@ -26,7 +27,6 @@
                      ││                                                                          │
                      ││  enter Update   l Later   O On GitHub   esc Close                        │
                      │╰──────────────────────────────────────────────────────────────────────────╯
-                     │                                         ↓ 1 more
                      │
                      │
                      │
@@ -38,14 +38,15 @@ stttsuAuuuuuusssssssssssssssssssssssssssssssssssssssssssssssssssssssssssccccsccc
 ..qqqqqqqq...........p.hhhhhh.........h...bbbbbbb.........b...yyyyy.yyy...............y...lllll......................l..
 .....................p.gggggggggggggggg...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..
 jujuvvvuuuuuuuuuuuuuuppp.h.gg.pppp.gg.pp.pp.b.gg.ppppp.gg.pp.zzuAujjuzujjjuzzzzzzujjjuzz.pp.l.gg.pppppppppppppppp.gg.pp.
-juuwoowuffuujjuummuuupp................p.p.................p.zuvvvuvvvvuvvvvvvvvuvvuvvuz.p............................p.
-.....................pccsddddddsddddsccccccccccccccccccccccccccccccccccccccccccccccccccccccccuvuccgggg.gggggg.........p.
+juuwoowuffuujjuummuuupccsddddddsddddsccccccccccccccccccccccccccccccccccccccccccccccccccccccccuvucc....................p.
+.....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscgggg.gggggg.........p.
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssckkkkkk.gggg.ggg.ppppp.
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
 .....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscppppppppppppppp.gg.pp.
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc....................p.
 .....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscgggg.gggggg.........p.
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssckkkkkk.gggg.ggg.ppppp.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
 .....................pcsiiiisiisiiisiisiiiisiiiiiisssssssssssssssssssssssssssssssssssssssssssssssc......................
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
@@ -61,7 +62,6 @@ juuwoowuffuujjuummuuupp................p.p.................p.zuvvvuvvvvuvvvvvvvv
 .....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
 .....................pcsrnnnnnrnnnnnnrsuAuuuuuuusuAuuuuuuuuuuusuAAAuuuuuuusssssssssssssssssssssssc......................
 .....................pcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc......................
-.....................p.........................................g.g.gggg.................................................
 .....................p..................................................................................................
 .....................p..................................................................................................
 .....................p..................................................................................................

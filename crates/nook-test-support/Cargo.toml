@@ -3,7 +3,6 @@ name = "nook-test-support"
 description = "Test helpers for nook: temporary homes, Git repositories, fake agents, golden files and a pseudo-terminal."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish = false

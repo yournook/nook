@@ -1,6 +1,6 @@
 //! Draws the app to a file, without a window: `picture OUT.png [dark] [WIDTHxHEIGHT] [KEY…]`.
 //! It follows the daemon in `NOOK_APP_HOME`. `text:WORDS` types words, `click:X,Y`
-//! clicks there, `wait` waits for answers, and `pair:NAME` is a phone that scans a new code and then
+//! clicks there, `hold:cmd` holds that key, `wait` waits for answers, and `pair:NAME` is a phone that scans a new code and then
 //! connects.
 
 use std::os::unix::net::UnixStream;
@@ -8,16 +8,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use gpui::{
-    AnyWindowHandle, AppContext as _, HeadlessAppContext, KeyUpEvent, Keystroke, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, point, px, size,
+    AnyWindowHandle, AppContext as _, HeadlessAppContext, KeyUpEvent, Keystroke, Modifiers,
+    ModifiersChangedEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    PlatformInput, Point, point, px, size,
 };
 use nook_app::devices::Devices;
 use nook_app::home::{home, own_files};
-use nook_app::language;
 use nook_app::nook::Nook;
-use nook_app::set_up;
+use nook_app::screens::quit::quit;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
+use nook_app::{keys, language, set_up};
 use nook_app_link::{PrivateKey, RemoteComputer};
 
 /// A daemon of the same computer has answered by then.
@@ -48,6 +49,7 @@ fn main() -> anyhow::Result<()> {
         language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
+        cx.on_action(|_: &keys::Quit, cx| quit(cx));
     });
     let window = cx.open_window(size(px(width), px(height)), |window, cx| {
         cx.new(|cx| Shell::new(window, cx))
@@ -72,6 +74,8 @@ fn main() -> anyhow::Result<()> {
                 };
                 press(key, window, &mut cx)?;
             }
+        } else if word == "hold:cmd" {
+            hold(Modifiers::command(), window, &mut cx)?;
         } else if let Some((x, y)) =
             { word.strip_prefix("click:") }.and_then(|at| at.split_once(','))
         {
@@ -110,6 +114,20 @@ fn press(
     cx.update_window(window, |_, window, cx| {
         window.dispatch_keystroke(key, cx);
         window.dispatch_event(released, cx);
+    })
+}
+
+fn hold(
+    modifiers: Modifiers,
+    window: AnyWindowHandle,
+    cx: &mut HeadlessAppContext,
+) -> anyhow::Result<()> {
+    let event = PlatformInput::ModifiersChanged(ModifiersChangedEvent {
+        modifiers,
+        ..ModifiersChangedEvent::default()
+    });
+    cx.update_window(window, |_, window, cx| {
+        window.dispatch_event(event, cx);
     })
 }
 

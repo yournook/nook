@@ -64,7 +64,7 @@ pub mod samples {
     use crate::retry::auto::samples::sample_retries;
     use crate::subscription::Slots;
     use crate::task::event::samples::sample_limit;
-    use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState};
+    use crate::task::{BeforeResume, LimitStop, StoppedBy, Task, TaskId, TaskState, Tried};
     use std::num::NonZeroUsize;
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -138,6 +138,7 @@ pub mod samples {
                 is_last_end: true,
             }),
             retries: sample_retries(),
+            tried: Some(Tried::Fix),
             limit_wait: sample_limit_wait(),
             start_failed: Some(sample_start_failed()),
             activity: None,

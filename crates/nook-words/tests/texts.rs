@@ -470,6 +470,7 @@ fn swift_says_every_text() {
 }
 
 /// The same for the app for the Mac, as far as a text has more than one word.
+/// What goes to the terminal is for who starts the program from one.
 #[test]
 fn the_app_for_the_mac_says_every_text() {
     // For who starts the program, names of fonts, and the daemon of the tests.
@@ -530,7 +531,8 @@ fn find_unsaid(tokens: TokenStream, file: &str, unsaid: &mut Vec<String>) {
                     && matches!(&trees[at - 1], TokenTree::Punct(mark) if "#!".contains(mark.as_char()))
                     && inside.starts_with(char::is_lowercase)
                     && !matches!(&*name(2), "format" | "vec");
-                if name(2) != "say" && name(1) != "tests" && !is_attribute {
+                let is_said = matches!(&*name(2), "say" | "eprintln");
+                if !is_said && name(1) != "tests" && !is_attribute {
                     find_unsaid(group.stream(), file, unsaid);
                 }
             }

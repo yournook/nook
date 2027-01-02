@@ -15,7 +15,6 @@ mod version;
 
 use std::env;
 use std::fs;
-use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::paths::NookDir;
@@ -23,12 +22,12 @@ use nook_words::say;
 use toml::Table;
 
 use crate::LockHolder;
-use crate::text::everything;
+use crate::text::{everything, one_line};
 
 pub use dialog::{Choice, Dialog, Next, Part, Progress, Stage, Told, Work};
 pub use fits::ensure_fits;
-pub use program::{Step, other_command, output_of, own_program, version_of};
-pub use state::{Found, keep_answer, keep_waiting, look};
+pub use program::{Program, Step, output_of, own_program, version_of};
+pub use state::{Found, keep_answer, keep_failure, keep_newest, keep_waiting, look};
 pub use version::Version;
 
 /// Turns the question and the line off, if it is not empty.
@@ -43,11 +42,12 @@ pub fn is_in_task() -> bool {
     env::var_os("NOOK_TASK_ID").is_some()
 }
 
-/// Whether the person wants to hear of a newer version by themselves.
+/// Whether the person wants to hear of a newer version by themselves. With a build for developers,
+/// they make the next one.
 #[must_use]
-pub fn is_wanted(nook: &NookDir) -> bool {
+pub fn is_wanted(nook: &NookDir, program: &Program) -> bool {
     let is_off = env::var_os(NO_UPDATE_CHECK).is_some_and(|value| !value.is_empty());
-    !is_off && !is_in_task() && is_checked(nook)
+    program.can_be_replaced && !is_off && !is_in_task() && is_checked(nook)
 }
 
 /// What `[update]` in `~/.nook/nook.toml` says. The daemon and the commands say what is wrong in
@@ -121,24 +121,21 @@ impl News {
 #[derive(Debug)]
 pub struct Watch {
     nook: NookDir,
-    program: PathBuf,
-    own: Version,
-    /// The file in the place of the program, and its version if that is not `own`.
+    program: Program,
+    /// The file in the place of the program, and its version if that is a newer one.
     in_place: Option<(u64, u64)>,
     installed: Option<Version>,
     news: News,
 }
 
 impl Watch {
-    /// `program` has the version `own` now, which is that of the screen, or of the nook that an app
-    /// works with.
+    /// `program` is that of the screen, or the nook that an app works with.
     #[must_use]
-    pub fn new(nook: NookDir, program: PathBuf, own: Version) -> Self {
+    pub fn new(nook: NookDir, program: Program) -> Self {
         Self {
-            in_place: program::file_id(&program).ok(),
+            in_place: program::file_id(&program.path).ok(),
             nook,
             program,
-            own,
             installed: None,
             news: News::default(),
         }
@@ -150,9 +147,10 @@ impl Watch {
         let Ok(state) = state::read(&self.nook) else {
             return self.news;
         };
-        let known = self.installed.max(Some(self.own));
+        let known = self.installed.max(Some(self.program.version));
         let newer = state.newest.filter(|&newest| Some(newest) > known);
-        let newer = newer.filter(|&newest| !state.is_hidden(newest) && is_wanted(&self.nook));
+        let is_shown = |newest| !state.is_hidden(newest) && is_wanted(&self.nook, &self.program);
+        let newer = newer.filter(|&newest| is_shown(newest));
         self.news = News {
             newer,
             installed: self.installed,
@@ -163,24 +161,26 @@ impl Watch {
 
     fn look_at_the_program(&mut self) {
         // Nobody replaces it with nothing, so it is there again the next time.
-        let Ok(id) = program::file_id(&self.program) else {
+        let Ok(id) = program::file_id(&self.program.path) else {
             return;
         };
         if self.in_place != Some(id) {
             self.in_place = Some(id);
-            let version = version_of(&self.program).ok();
-            self.installed = version.filter(|&version| version > self.own);
+            let version = version_of(&self.program.path).ok();
+            self.installed = version.filter(|&version| version > self.program.version);
         }
     }
 
     /// Lets the program ask for the newest version if that is due and the person wants it. It takes
     /// as long as the answer.
     pub fn ask_if_due(&self) {
-        let is_due = is_wanted(&self.nook)
+        // The question is that of all commands and screens, so nobody takes it who cannot ask.
+        let is_due = program::file_id(&self.program.path).is_ok()
+            && is_wanted(&self.nook, &self.program)
             && state::take_question(&self.nook, SystemTime::now()).unwrap_or(false);
-        if is_due {
-            // Without a network, somebody asks again tomorrow.
-            let _ = program::ask(&self.program);
+        if is_due && program::ask(&self.program.path).is_err() {
+            // The program can have failed before it could keep that.
+            let _ = keep_failure(&self.nook, SystemTime::now());
         }
     }
 }
@@ -215,14 +215,14 @@ fn safe(notes: &str) -> String {
 #[derive(Debug, Clone)]
 pub struct Worker {
     nook: NookDir,
-    program: PathBuf,
+    program: Program,
     host: Option<String>,
 }
 
 impl Worker {
     /// `host` is the machine of the daemon that the screen works with, if it is another one.
     #[must_use]
-    pub fn new(nook: NookDir, program: PathBuf, host: Option<String>) -> Self {
+    pub fn new(nook: NookDir, program: Program, host: Option<String>) -> Self {
         Self {
             nook,
             program,
@@ -233,24 +233,41 @@ impl Worker {
     /// Takes as long as the work does, and can tell several things.
     pub fn perform(&self, work: Work, mut tell: impl FnMut(Told)) {
         match work {
-            // The count comes first, because it is part of what the person reads before they press.
-            Work::Read { than } => {
+            Work::Ask => {
+                let asked = program::ask(&self.program.path);
+                // The count comes first, because it is part of what the person reads before they
+                // press.
                 tell(Told::Active(self.active()));
-                tell(Told::Newer(Ok(newer_than(&self.nook, than))));
-            }
-            Work::Ask { than } => {
-                let asked = program::ask(&self.program);
-                tell(Told::Active(self.active()));
-                tell(Told::Newer(asked.map(|()| newer_than(&self.nook, than))));
+                tell(Told::Newer(
+                    match (asked, newer_than(&self.nook, self.program.version)) {
+                        (Err(why), None) => Err(why),
+                        (_, newer) => Ok(newer),
+                    },
+                ));
             }
             // If that fails, the line is there again, which is all.
             Work::Hide(version) => drop(state::hide(&self.nook, version)),
-            Work::Update => program::update(&self.program, |step| tell(Told::Step(step))),
-            Work::TryToOpen => {
-                let can_open = program::can_open(&self.program, self.host.as_deref());
-                tell(Told::CanOpen(can_open));
-            }
+            Work::Update => match version_of(&self.program.path) {
+                Ok(version) if self.is_too_old(version) => tell(Told::Older(version)),
+                _ => program::update(&self.program, |step| tell(Told::Step(step))),
+            },
+            Work::TryToOpen => tell(self.try_to_open()),
         }
+    }
+
+    /// An older program does not know what a screen asks of it, such as after
+    /// `nook self rollback`.
+    fn is_too_old(&self, version: Version) -> bool {
+        version < self.program.version
+    }
+
+    fn try_to_open(&self) -> Told {
+        let program = &self.program.path;
+        Told::CanOpen(match version_of(program) {
+            Ok(version) if self.is_too_old(version) => return Told::Older(version),
+            Ok(version) => program::can_open(program, self.host.as_deref()).map(|()| version),
+            Err(error) => Err(one_line(&format!("{error:#}"))),
+        })
     }
 
     /// `None` if the daemon does not say it.

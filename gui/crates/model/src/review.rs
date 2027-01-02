@@ -1,6 +1,7 @@
 //! What to show first of a task, and the one button that stands out. The reasons, their order, and
 //! what helps are those of [`TaskReport::needs_you`](nook_protocol::status::TaskReport::needs_you).
 
+use nook_client::text::why_it_stopped;
 use nook_protocol::cause::{Cause, CauseKind, NeedsYou, Place};
 use nook_protocol::event::{Signal, Subject};
 use nook_protocol::note::NOTE_LEFT;
@@ -11,6 +12,7 @@ use nook_words::{Language, said_by_daemon, say, with_language};
 use serde::{Deserialize, Serialize};
 
 use crate::action::{Do, Step, possible, that_help};
+use crate::card::Now;
 use crate::clean::{everything, one_line, sentence};
 use crate::details::{name_of_step, of_run};
 use crate::notes::Notes;
@@ -40,6 +42,21 @@ pub struct Reason {
     pub says: Option<String>,
     /// What shows it best is first. An app shows that one large.
     pub evidence: Vec<Evidence>,
+    /// As the daemon has it.
+    detail: Option<String>,
+}
+
+impl Reason {
+    /// As [`says`](Self::says). If that is why the task stopped, also whether it was tried to help
+    /// with it since, and when.
+    #[must_use]
+    pub fn says_now(&self, task: &Task, now: Now<'_>) -> Option<String> {
+        if self.detail.as_ref() == Some(&task.reason) {
+            let why = sentence(&why_it_stopped(task, now.at));
+            return Some(one_line(&everything(&why)));
+        }
+        self.says.clone()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -293,6 +310,7 @@ fn of_cause(details: &TaskDetails, cause: &Cause, mut evidence: Vec<Evidence>) -
         about: None,
         says: detail.map(|(_, whole)| one_line(&whole)),
         evidence,
+        detail: cause.detail.clone(),
     }
 }
 
@@ -456,6 +474,7 @@ fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
         about,
         says: Some(note.unwrap_or_else(|| sentence(&detail))),
         evidence: vec![evidence],
+        detail: None,
     }
 }
 

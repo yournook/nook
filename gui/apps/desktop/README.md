@@ -12,6 +12,8 @@ This makes `nook.app` in that directory, in place of one that is there. Quit the
 
 The app starts the daemon when it opens, as `nook ui` does, and it never stops one. If the daemon stops while the app is open, `Start it` starts it again. It looks for `nook` in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`.
 
+After you close the window, nook stays in the menu bar. It shows there how many tasks need you, goes on sending notifications, and paired devices can still connect. `Quit nook` ends it, and asks before if you wrote something that is not sent. With `More`, `Keep nook in the menu bar` turned off, it ends with its window.
+
 ## Try a change
 
 A build without the feature `installed` never opens `~/.nook`. It needs the home directory of another nook:
@@ -35,7 +37,7 @@ NOOK_APP_HOME=/tmp/nook-dev cargo run --manifest-path gui/Cargo.toml -p nook-app
 | Path | What it is |
 | --- | --- |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
-| `~/Library/Application Support/nook` | What you have looked at, and the appearance and the language that you chose |
+| `~/Library/Application Support/nook` | What you have looked at, the appearance and the language that you chose, and whether nook stays in the menu bar |
 
 ## Where the code is
 
@@ -44,5 +46,7 @@ NOOK_APP_HOME=/tmp/nook-dev cargo run --manifest-path gui/Cargo.toml -p nook-app
 | `src/ui` | Parts that know nothing of nook: fields, lines of a diff, the terminal, buttons |
 | `src/screens` | The board, a task, a conversation, and the dialogs |
 | `src/nook.rs`, `src/devices.rs` | What the whole app follows: the daemon and the paired devices |
+| `src/menu_bar.rs`, `src/notices.rs` | What it says outside of its window |
+| `src/mac.rs` | What macOS has and GPUI does not |
 
 What a state means, which actions a task has, and what a question says is decided in `gui/crates/model`, so that every app of nook says the same.

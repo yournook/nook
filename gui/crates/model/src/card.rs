@@ -3,7 +3,7 @@
 use std::time::SystemTime;
 
 pub use nook_client::clock::{Now, TimeZone};
-use nook_client::text::{age, next_start, quiet, waits_for_you};
+use nook_client::text::{age, next_start, quiet, waits_for_you, why_it_stopped};
 use nook_protocol::dependency::describe_stuck;
 use nook_protocol::hold::without_lack;
 use nook_protocol::judgment::first_cause;
@@ -251,11 +251,7 @@ fn reason_of_state(task: &Task, now: Now<'_>, names_pull_request: bool) -> Strin
                 task.note.as_ref().map(|_| say!("note").to_owned()),
                 task.start_failed.as_ref().map(ToString::to_string),
                 task.no_resume().map(|why| why.to_string()),
-                Some(match task.rejection() {
-                    // Otherwise, it was rejected before its conversation was lost.
-                    Some(written) if written == task.reason => written.to_owned(),
-                    _ => of_daemon(&task.reason),
-                }),
+                Some(why_it_stopped(task, now.at)),
                 task.next_start().map(|next| next_start(next, now)),
             ];
             parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")

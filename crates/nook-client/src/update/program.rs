@@ -5,28 +5,48 @@ use std::io::{self, BufRead as _, BufReader, Read as _};
 use std::os::unix::fs::MetadataExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output, Stdio};
+use std::process::{Command, ExitStatus, Output, Stdio};
 use std::{env, fs};
 
 use anyhow::{Context, anyhow};
 use serde::{Deserialize, Serialize};
 
 use super::Version;
+use super::version::as_text;
 use crate::text::one_line;
+
+/// Lets a build for developers replace itself, if it is the path of that build. Only the tests of
+/// nook set it. It names one file, so a shell that still has it changes nothing for another build.
+const REPLACES_BUILD: &str = "NOOK_TEST_REPLACES_BUILD";
+
+/// The nook that a command or a screen works with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Program {
+    /// After an update, a newer one is there.
+    pub path: PathBuf,
+    pub version: Version,
+    /// Not so for a build for developers, in whose place a release would be a surprise.
+    pub can_be_replaced: bool,
+}
+
+impl Program {
+    /// The one that runs.
+    pub fn own() -> anyhow::Result<Self> {
+        let path = own_program()?;
+        let is_named = env::var_os(REPLACES_BUILD).is_some_and(|build| path == *build);
+        Ok(Self {
+            path,
+            version: Version::own(),
+            can_be_replaced: nook_protocol::is_release() || is_named,
+        })
+    }
+}
 
 /// The path of this program. After an update, a newer one is there.
 pub fn own_program() -> anyhow::Result<PathBuf> {
     env::current_exe()
         .and_then(fs::canonicalize)
         .context("could not find the nook executable")
-}
-
-/// What a person runs instead of `nook self update` if another program has installed `program`.
-/// Homebrew links to the program, which is in a directory `Cellar`.
-#[must_use]
-pub fn other_command(program: &Path) -> Option<&'static str> {
-    let is_from_homebrew = program.iter().any(|part| part == "Cellar");
-    is_from_homebrew.then_some("brew upgrade nook")
 }
 
 /// Runs `program` without a terminal.
@@ -66,12 +86,14 @@ pub(super) fn file_id(program: &Path) -> io::Result<(u64, u64)> {
 #[serde(tag = "step", rename_all = "snake_case")]
 pub enum Step {
     Downloading {
+        #[serde(with = "as_text")]
         version: Version,
     },
     /// Its checksum, and whether it runs here.
     Checking,
     Replacing,
     Updated {
+        #[serde(with = "as_text")]
         version: Version,
         /// The daemon goes on with the version before until they have ended.
         active_tasks: u32,
@@ -80,7 +102,9 @@ pub enum Step {
     },
     /// The installed `version` was not replaced, because the `newest` is no newer one.
     UpToDate {
+        #[serde(with = "as_text")]
         version: Version,
+        #[serde(with = "as_text")]
         newest: Version,
     },
     Failed {
@@ -129,20 +153,36 @@ fn said_in(stderr: &[u8]) -> String {
 
 /// Runs `nook self update` of `program`, which goes on if this process ends. The last step is how
 /// it ended.
-pub(super) fn update(program: &Path, mut tell: impl FnMut(Step)) {
+pub(super) fn update(program: &Program, mut tell: impl FnMut(Step)) {
     let mut has_ended = false;
-    let ended = run_update(program, |step| {
+    let ended = run_update(&program.path, |step| {
         has_ended |= step.is_the_end();
         tell(step);
     });
-    if !has_ended {
-        let why = ended.unwrap_or_else(|error| one_line(&format!("{error:#}")));
-        tell(Step::Failed { why });
+    if has_ended {
+        return;
     }
+    tell(match ended {
+        Ok((status, why)) => {
+            // It can have said its end in a way that this version does not know.
+            let in_place = version_of(&program.path).ok().filter(|_| status.success());
+            match in_place.filter(|&version| version > program.version) {
+                Some(version) => Step::Updated {
+                    version,
+                    active_tasks: 0,
+                    problem: None,
+                },
+                None => Step::Failed { why },
+            }
+        }
+        Err(error) => Step::Failed {
+            why: one_line(&format!("{error:#}")),
+        },
+    });
 }
 
-/// Returns what it has said about an error.
-fn run_update(program: &Path, mut tell: impl FnMut(Step)) -> anyhow::Result<String> {
+/// Returns how it has ended, and what it has said about an error.
+fn run_update(program: &Path, mut tell: impl FnMut(Step)) -> anyhow::Result<(ExitStatus, String)> {
     let mut nook = Command::new(program)
         .args(["self", "update", "--steps"])
         // Ctrl-C in the terminal of the screen does not reach it.
@@ -167,11 +207,9 @@ fn run_update(program: &Path, mut tell: impl FnMut(Step)) -> anyhow::Result<Stri
         stderr.read_to_end(&mut said)?;
     }
     let status = nook.wait()?;
-    Ok(match said_in(&said) {
+    let why = match said_in(&said) {
         said if said.is_empty() => format!("`nook self update` ended with {status}"),
         said => said,
-    })
+    };
+    Ok((status, why))
 }
-
-#[cfg(test)]
-mod tests;

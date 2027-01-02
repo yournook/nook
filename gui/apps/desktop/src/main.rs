@@ -1,13 +1,9 @@
 use std::process::ExitCode;
 
-use gpui::{
-    AnyWindowHandle, App, AppContext as _, Bounds, Task, TitlebarOptions, WindowBounds,
-    WindowOptions, point, px, size,
-};
 use nook_app::home::{home, own_files};
 use nook_app::nook::Nook;
-use nook_app::shell::Shell;
-use nook_app::{devices, keys, language, notices, set_up};
+use nook_app::screens::quit::quit;
+use nook_app::{devices, keys, language, menu_bar, notices, set_up, window};
 
 fn main() -> ExitCode {
     let home = match home() {
@@ -18,46 +14,22 @@ fn main() -> ExitCode {
         }
     };
     let app = gpui_platform::application();
-    app.on_reopen(|cx| {
-        if cx.windows().is_empty() {
-            open(cx).detach();
-        }
-    });
+    app.on_reopen(|cx| window::bring(cx).detach());
     app.run(move |cx| {
         set_up(cx);
         language::start(&own_files(&home), cx);
         Nook::start(&home, cx);
         devices::start(&home, cx);
-        cx.on_action(|_: &keys::Quit, cx| cx.quit());
+        cx.on_action(|_: &keys::Quit, cx| quit(cx));
         cx.on_action(|_: &keys::Hide, cx| cx.hide());
         cx.on_action(|_: &keys::HideOthers, cx| cx.hide_other_apps());
-        notices::follow(open, cx);
-        open(cx).detach();
+        // For the Dock and the menus, if there is no window that hears of it.
+        cx.on_action(|_: &keys::NewTask, cx| menu_bar::new_task(cx));
+        notices::follow(cx);
+        menu_bar::follow(cx);
+        window::open(cx).detach();
         // Somebody can have gone on in another app while this one started.
         cx.activate(false);
     });
     ExitCode::SUCCESS
-}
-
-fn open(cx: &mut App) -> Task<Option<AnyWindowHandle>> {
-    let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        window_min_size: Some(size(px(900.), px(560.))),
-        titlebar: Some(TitlebarOptions {
-            title: Some("nook".into()),
-            appears_transparent: true,
-            traffic_light_position: Some(point(px(20.), px(20.))),
-        }),
-        ..WindowOptions::default()
-    };
-    let opened = cx.open_window(options, |window, cx| cx.new(|cx| Shell::new(window, cx)));
-    cx.spawn(async move |cx| match opened.await {
-        Ok(window) => Some(window.into()),
-        Err(error) => {
-            eprintln!("The window does not open: {error:#}");
-            cx.update(|cx| cx.quit());
-            None
-        }
-    })
 }

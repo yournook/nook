@@ -478,10 +478,14 @@ impl App {
         match does {
             Does::Close => self.close_window(),
             Does::Key(key) => self.key(key),
-            // It is also in view where its key does nothing, such as below the details.
+            // These two are also in view where their keys do nothing, such as with the details.
             Does::Action(KeyAction::Usage) => {
                 self.bottom = Bottom::Keys;
                 self.open_usage();
+            }
+            Does::Action(KeyAction::UpdateNook) => {
+                self.bottom = Bottom::Keys;
+                self.open_new_version();
             }
             Does::Action(action) => self.press(Press::Do(action)),
             Does::OpenProjects => self.give_the_list_the_keys(),

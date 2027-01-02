@@ -3,19 +3,19 @@
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
   ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
   ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
-  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
-  ╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮m
-  │ nook 0.2.0 is there. This is nook 0.1.0.                                 │h
- W│                                                                          │
-  │ Nothing is active, so everything runs with the new version at once.      │s
+  ╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮h
+  │ nook 0.2.0 is there. This is nook 0.1.0.                                 │m
+  │                                                                          │h
+ W│ Nothing is active, so everything runs with the new version at once.      │
+  │                                                                          │s
+  │ A lead that is open ends, with what is typed in it and not sent.         │m
   │                                                                          │m
   │ The page of nook 0.2.0 says what is new.                                 │m
-  │                                                                          │m
- Q│ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
-  │                                                                          │m
- R│  enter Update   l Later   O On GitHub   esc Close                        │
-  ╰──────────────────────────────────────────────────────────────────────────╯h
-  ✓ 10  Remove the unused feature flags   Every check passed                 1d
+ Q│                                                                          │
+  │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │m
+ R│                                                                          │
+  │  enter Update   l Later   O On GitHub   esc Close                        │h
+  ╰──────────────────────────────────────────────────────────────────────────╯d
 
 
 
@@ -28,19 +28,19 @@ pqqqprxrrrrrrpppppppppppppppppppbbbbpbbbbbpbbpbbbbbptltlllltllltphphhphphhhhhhhp
 rwxriirnriiirsssrssssrssssssssrssrsssrsssrwwwwwrwwwrwwwwwwwwrwwrwwwwwwrwwrrriiir
 ..v.ff..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.uuuuu.uuuuuu.uuuuuuu.uuuu.uuuu.uu.fff.
 ..v.ff.m.fff.eee.eee.eeeee.eeee.eee.eeeee.uuu.uuuu.uuuuuuu.uuuuuuu...........ff.
-..v.ff.m.fff.eeeeee.eeeeeeee.eeeee.eeeeee.uuuu.uuuuu.uuuuuuu.uuuu............ff.
 ..bbpccccccpccccpbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbrsrbbf.
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 .abppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bphhhphhhhphhphhhhphhhhhphhhhphhhhphhphhhhpppppppppppppppppppppppppppppppppbf.
-..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
-.gbpddddddddddddddddddddddddddddddddddddddddddddddddddddpppppppppppppppppppppb..
-..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
-.jbpokkkkkokkkkkkoprxrrrrrrrprxrrrrrrrrrrrprxxxrrrrrrrpppppppppppppppppppppppb..
+.gbppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bpddddddddddddddddddddddddddddddddddddddddddddddddddddpppppppppppppppppppppbf.
+.jbppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bpokkkkkokkkkkkoprxrrrrrrrprxrrrrrrrrrrrprxxxrrrrrrrpppppppppppppppppppppppbf.
 ..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbf.
-..j.ff....................................fffff.fffff.ffffff.................ff.
 ................................................................................
 ................................................................................
 ................................................................................

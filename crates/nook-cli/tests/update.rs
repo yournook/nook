@@ -38,10 +38,9 @@ const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
 /// The file in the data directory about newer versions.
 const KNOWN: &str = "update-check.json";
-const TARGETS: [&str; 4] = [
+const TARGETS: [&str; 3] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",
-    "x86_64-apple-darwin",
     "x86_64-unknown-linux-musl",
 ];
 /// The script of [`RELEASE`] and what it reads.
@@ -52,6 +51,8 @@ const READ: [&str; 5] = [
     "scripts/nook.rb",
     "scripts/release.sh",
 ];
+/// Names the one build for developers that replaces itself.
+const REPLACES_BUILD: &str = "NOOK_TEST_REPLACES_BUILD";
 const LICENSES: &str = "The licenses\n";
 
 fn succeeded(output: &Output) -> String {
@@ -219,6 +220,11 @@ impl Machine {
         self.path(".local/bin/nook")
     }
 
+    /// Without the links.
+    fn build(&self) -> PathBuf {
+        fs::canonicalize(self.installed()).unwrap_or_default()
+    }
+
     fn kept(&self) -> PathBuf {
         self.home.nook_dir().join("replaced-nook")
     }
@@ -234,6 +240,7 @@ impl Machine {
                 "NOOK_DOWNLOAD_URL",
                 format!("file://{}", self.path("files").display()),
             )
+            .env(REPLACES_BUILD, self.build())
             // The tests may run in a task of nook.
             .env_remove("NOOK_TASK_ID")
             .current_dir(self.home.path())
@@ -446,6 +453,7 @@ fn after_a_failed_update_the_old_version_still_runs() {
     let set_mode = |mode| fs::set_permissions(&bin, Permissions::from_mode(mode));
     set_mode(0o555).expect("the mode should be set");
     machine.assert_refused("update", "nothing can be written to");
+    machine.assert_refused("update", "install nook in a directory of your own");
     set_mode(0o755).expect("the mode should be set");
 
     fs::write(files.join("nook.rb"), "class Nook").expect("the formula should be written");
@@ -496,19 +504,23 @@ fn neither_a_task_nor_an_address_without_encryption_updates_nook() {
 }
 
 #[test]
-fn a_nook_from_homebrew_is_left_to_homebrew() {
+fn a_build_for_developers_says_what_to_do_instead_of_an_update() {
     let machine = Machine::new();
     machine.keep_an_old_one();
     machine.publish_new();
-    let cellar = machine.path("Cellar/nook/0.1.0/bin");
-    fs::create_dir_all(&cellar).expect("the directory should be created");
-    fs::rename(machine.installed(), cellar.join("nook")).expect("nook should be moved");
-    symlink(cellar.join("nook"), machine.installed()).expect("the link should be made");
-
     for action in ["update", "rollback"] {
-        machine.assert_refused(action, "Run `brew upgrade nook`");
-        assert!(machine.installed().is_symlink());
-        assert_eq!(names_in(&cellar), ["nook"]);
+        for named in [None, Some("/another/build")] {
+            let mut nook = machine.command(machine.installed());
+            nook.args(["self", action]).env_remove(REPLACES_BUILD);
+            nook.envs(named.map(|build| (REPLACES_BUILD, build)));
+
+            let output = nook.output().expect("nook should run");
+
+            let error = stderr_of(&output);
+            assert!(!output.status.success(), "{action}: {error}");
+            assert!(error.contains("Build it again from newer code"), "{error}");
+            assert_eq!(machine.version(), SAYS);
+        }
     }
 }
 
@@ -877,8 +889,13 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
 
     machine.place_nook(&machine.installed());
     other_daemon(&machine.home, 0);
+    let mut lock = File::create(machine.home.nook_dir().join("daemon.lock")).unwrap();
+    lock.lock().expect("nobody else has the lock");
+    write!(lock, "4711").expect("the number should be written");
     let said = succeeded(&machine.nook(&["self", "update"]));
     assert!(said.contains("The daemon starts again"), "{said}");
+    // It has nothing to wait for.
+    assert_eq!(machine.known()["waits"], Value::Null);
 }
 
 #[test]
@@ -1057,6 +1074,35 @@ fn a_command_does_not_wait_for_the_answer() {
 }
 
 #[test]
+fn without_an_answer_somebody_asks_again_after_an_hour() {
+    let person = Person::new("exit 7");
+    person.knows_since(25 * 60 * 60);
+    let mut ask = person.0.command(person.0.installed());
+
+    let output = ask.args(["self", "ask"]).output();
+
+    let output = output.expect("nook should run");
+    assert!(!output.status.success());
+    let asked_at = person.state()["asked_at"].as_u64();
+    let age = now() - asked_at.expect("it is a time");
+    let hour = 60 * 60;
+    assert!((23 * hour..24 * hour).contains(&age), "{age}");
+}
+
+#[test]
+fn a_build_for_developers_neither_tells_nor_asks() {
+    let person = Person::new("");
+    let known = person.knows_since(25 * 60 * 60);
+    let mut nook = person.status();
+    nook.env_remove(REPLACES_BUILD);
+
+    let said = Person::types(nook);
+
+    assert!(!said.contains("available"), "{said}");
+    assert_eq!(person.state(), known);
+}
+
+#[test]
 fn no_setting_no_variable_and_no_script_sees_the_line_or_asks() {
     let person = Person::new("");
     // Each of these would ask, and would tell what is known.
@@ -1108,24 +1154,6 @@ fn no_setting_no_variable_and_no_script_sees_the_line_or_asks() {
 }
 
 #[test]
-fn the_line_names_the_command_of_homebrew_for_its_nook() {
-    // Where the file itself is decides.
-    let person = Person::at(Machine::new(), "");
-    person.knows_since(0);
-    let cellar = person.0.path("Cellar");
-    fs::create_dir(&cellar).expect("the directory should be created");
-    fs::rename(person.0.installed(), cellar.join("nook")).expect("nook should be moved");
-    symlink(cellar.join("nook"), person.0.installed()).expect("the link should be made");
-
-    let said = Person::types(person.status());
-
-    assert!(
-        said.contains("Run `brew upgrade nook` to get it."),
-        "{said}"
-    );
-}
-
-#[test]
 fn the_words_of_a_release_come_from_its_page_on_github() {
     let person = Person::new("");
     let machine = &person.0;
@@ -1148,6 +1176,16 @@ fn the_words_of_a_release_come_from_its_page_on_github() {
     let page = "https://api.github.com/repos/yournook/nook/releases/tags/v99.0.0";
     assert!(requests[1].ends_with(page), "{requests:?}");
     assert!(requests[1].contains("--max-filesize"), "{requests:?}");
+
+    machine.publish(VERSION, &Machine::fake_nook(VERSION));
+    let output = machine
+        .command(machine.installed())
+        .args(["self", "ask"])
+        .env_remove("NOOK_DOWNLOAD_URL")
+        .output();
+    succeeded(&output.expect("nook should run"));
+    // It is here already, so nobody has to read what is new in it.
+    assert_eq!(person.requests().len(), requests.len() + 1);
 }
 
 fn steps_of(output: &Output) -> Vec<Value> {
@@ -1172,22 +1210,24 @@ fn a_screen_reads_the_steps_of_an_update() {
     let steps = steps_of(&machine.nook(&["self", "update", "--steps"]));
 
     let expected = [
-        json!({ "step": "downloading", "version": [99, 0, 0] }),
+        json!({ "step": "downloading", "version": NEW }),
         json!({ "step": "checking" }),
         json!({ "step": "replacing" }),
         json!({
-            "step": "updated", "version": [99, 0, 0], "active_tasks": 0, "problem": null,
+            "step": "updated", "version": NEW, "active_tasks": 0, "problem": null,
         }),
     ];
     assert_eq!(steps, expected);
+    // The next screen offers no other one, and older versions read this file too.
+    assert_eq!(machine.known()["newest"], json!([99, 0, 0]));
 }
 
 #[test]
 fn a_second_update_at_the_same_time_keeps_the_version_to_go_back_to() {
     let machine = Machine::new();
     machine.publish_new();
-    let wait = wait_until_exists("\"$HOME/go\"");
-    machine.before_curl(&format!("touch \"$HOME/asked\"; {wait}"));
+    let waits = wait_until_exists("\"$HOME/go\"");
+    machine.before_curl(&format!("touch \"$HOME/asked\"; {waits}"));
     let update = || {
         let mut nook = machine.command(machine.installed());
         nook.args(["self", "update"]).stdout(Stdio::piped());

@@ -3,7 +3,6 @@ name = "nook-tui"
 description = "The terminal UI of nook: a live board of the tasks of a project."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

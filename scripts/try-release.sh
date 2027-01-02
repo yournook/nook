@@ -106,7 +106,9 @@ says "hello world" "$output"
 
 if [ -n "$newer" ]; then
     step "Update and go back"
-    as_user NOOK_DOWNLOAD_URL="file://$newer" nook self update
+    # The tests of this script have no release, which would not replace itself.
+    as_user NOOK_DOWNLOAD_URL="file://$newer" \
+        NOOK_TEST_REPLACES_BUILD="$home/.local/bin/nook" nook self update
     is_version "$(version "$newer")"
     output="$(as_user nook status 1)"
     says "Greet the world" "$output"

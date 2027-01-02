@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use gpui::{TestAppContext, VisualTestContext};
+use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::group::ProjectGroup;
 use nook_app_model::{LeadKey, MachineId, Scope};
 
@@ -13,15 +14,33 @@ fn lead_of(of: LeadOf) -> LeadKey {
     LeadKey { machine, of }
 }
 
+fn shop(projects: &[&str]) -> ProjectGroup {
+    ProjectGroup {
+        id: "shop".parse().unwrap(),
+        name: "Shop".parse().unwrap(),
+        projects: projects.iter().map(|it| it.parse().unwrap()).collect(),
+    }
+}
+
+/// With the lead of the group in front, which answers.
+fn with_lead_of_shop(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Talk> {
+    let shop = lead_of(LeadOf::Group("shop".parse().unwrap()));
+    cx.update(|window, cx| open_lead(shop, window, cx));
+    let open = |cx: &mut VisualTestContext| {
+        shell.read_with(cx, |shell, cx| {
+            let talk = shell.front::<Talk>();
+            talk.filter(|talk| talk.read(cx).phase == Phase::Open)
+        })
+    };
+    until(cx, |cx| open(cx).is_some());
+    open(cx).unwrap()
+}
+
 #[gpui::test]
 fn the_lead_is_that_of_the_project_or_the_group_that_is_shown(cx: &mut TestAppContext) {
     let (shell, _files, cx) = window(&Fake::new(), cx);
     let mut snapshot = cx.update(|_, cx| (**Nook::read(cx).snapshot()).clone());
-    snapshot.groups.push(ProjectGroup {
-        id: "shop".parse().unwrap(),
-        name: "shop".parse().unwrap(),
-        projects: vec!["app".parse().unwrap()],
-    });
+    snapshot.groups.push(shop(&["app"]));
     let mut leads = |scope: Scope| {
         cx.update(|window, cx| {
             shell.update(cx, |shell: &mut Shell, cx| {
@@ -41,6 +60,7 @@ fn the_lead_is_that_of_the_project_or_the_group_that_is_shown(cx: &mut TestAppCo
 #[gpui::test]
 fn the_lead_of_a_group_is_started_and_cleared_as_that_of_the_group(cx: &mut TestAppContext) {
     let fake = Fake::new();
+    fake.state().groups = vec![shop(&["app"])];
     let (shell, _files, cx) = window(&fake, cx);
     let shop = lead_of(LeadOf::Group("shop".parse().unwrap()));
     cx.update(|window, cx| open_lead(shop, window, cx));
@@ -62,4 +82,46 @@ fn the_lead_of_a_group_is_started_and_cleared_as_that_of_the_group(cx: &mut Test
         cx.simulate_keystrokes("cmd-enter");
         fake.count(r#"clear lead {"group":"shop"}"#) > 0
     });
+}
+
+#[gpui::test]
+fn the_lead_of_a_group_that_is_gone_ends_and_says_why_with_its_name(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().groups = vec![shop(&["app", "web"])];
+    let (shell, _files, cx) = window(&fake, cx);
+    let talk = with_lead_of_shop(&shell, cx);
+
+    fake.regroup(Vec::new());
+    until(cx, |cx| {
+        talk.read_with(cx, |talk, _| talk.phase == Phase::Ended)
+    });
+    talk.read_with(cx, |talk, cx| {
+        assert_eq!(talk.name, "Shop");
+        let (why, _) = talk.why_it_ended(cx).unwrap();
+        assert!(why.starts_with("The group Shop was removed"), "{why}");
+        assert!(talk.session.is_none() && talk.can_clear().is_none());
+    });
+
+    // The daemon ends the program of the lead only after that.
+    let lost = Shown::Lost("the lead is gone".to_owned());
+    cx.update(|window, cx| talk.update(cx, |talk, cx| talk.hear(lost, window, cx)));
+    assert!(talk.read_with(cx, |talk, _| !talk.is_lost));
+}
+
+#[gpui::test]
+fn a_lead_says_that_it_does_not_know_a_change_of_its_group(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().groups = vec![shop(&["app"])];
+    let (shell, _files, cx) = window(&fake, cx);
+    let talk = with_lead_of_shop(&shell, cx);
+    let behind = |cx: &mut VisualTestContext| talk.read_with(cx, Talk::lead_is_behind);
+    assert_eq!(behind(cx), None);
+
+    fake.regroup(vec![shop(&["app", "web"])]);
+    until(cx, |cx| behind(cx).is_some());
+    let says = behind(cx).unwrap();
+    assert!(says.starts_with("The lead was started with App."), "{says}");
+
+    cx.update(|window, cx| talk.update(cx, |talk, cx| talk.end(window, cx)));
+    assert_eq!(behind(cx), None);
 }

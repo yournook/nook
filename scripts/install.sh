@@ -41,9 +41,9 @@ main() {
         Darwin)
             system=apple-darwin
             # A shell that runs under Rosetta says x86_64 on Apple silicon.
-            if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
-                machine=arm64
-            fi
+            [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ] ||
+                fail "nook needs a Mac with Apple silicon, and this one has a processor from Intel"
+            machine=arm64
             ;;
         Linux) system=unknown-linux-musl ;;
         *) fail "nook runs only on macOS and Linux, not on $system" ;;

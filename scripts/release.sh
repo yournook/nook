@@ -18,7 +18,7 @@
 # `package` puts PROGRAM, which was built for TARGET, into an archive in DIRECTORY, with the
 # license of Nook and with LICENSES, the file that scripts/licenses.py wrote.
 #
-# `assemble` adds what else a release has to the four archives in DIRECTORY: install.sh,
+# `assemble` adds what else a release has to the three archives in DIRECTORY: install.sh,
 # the formula for Homebrew, and the checksums of all files.
 #
 # `notes` prints the notes of a release: the subjects of the commits since the last one.
@@ -32,7 +32,7 @@ export LC_ALL=C
 root="$(cd "$(dirname "$0")/.." && pwd)"
 # Only the version of the workspace is at the beginning of a line.
 version="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$root/Cargo.toml")"
-targets=(aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl)
+targets=(aarch64-apple-darwin aarch64-unknown-linux-musl x86_64-unknown-linux-musl)
 
 fail() {
     echo "error: $1" >&2

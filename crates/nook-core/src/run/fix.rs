@@ -24,7 +24,7 @@ use crate::records::pull_request::{
     Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestStatus,
 };
-use crate::records::status::{CheckReport, TaskDetails, TaskReport};
+use crate::records::status::{CheckReport, StepLog, TaskDetails, TaskReport};
 use crate::records::task::{TaskId, TaskState};
 use crate::records::task_log::reports_failure;
 use crate::run::earlier::event::UpdateConflict;
@@ -341,7 +341,8 @@ impl<'a> Evidence<'a> {
         let (heading, body, lines) = match fault {
             Fault::GateNotPassed { name } => {
                 let gate = failed_gates(self.details).find(|gate| gate.result.name == *name);
-                let about = gate.map_or_default(|gate| gate_log(self.details, gate, self.limit));
+                let about =
+                    gate.map_or_default(|gate| gate_log(&self.details.logs, gate, self.limit));
                 let heading = format!("Fix the gate that did not pass: {name}");
                 return Ok(About { heading, ..about });
             }
@@ -524,10 +525,10 @@ impl<'a> Said<'a> {
     }
 }
 
-fn gate_log(details: &TaskDetails, check: &CheckReport, limit: usize) -> About {
+fn gate_log(logs_of_task: &[StepLog], check: &CheckReport, limit: usize) -> About {
     let mut body = format!("How it ended: {}.", how_it_ended(&check.result));
     let (mut logs, mut lines) = (Vec::new(), Vec::new());
-    let log = details.logs.iter().find(|log| log.step == check.step);
+    let log = logs_of_task.iter().find(|log| log.step == check.step);
     for (name, path) in log.iter().flat_map(|log| {
         [
             ("standard output", &log.stdout),

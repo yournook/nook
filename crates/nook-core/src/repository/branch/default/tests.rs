@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{default_branch, default_branch_at};
+use super::{Content, default_branch, default_branch_at};
 use crate::Error;
 
 const TO_DEVELOP: [&str; 3] = [
@@ -216,4 +216,14 @@ fn a_file_that_only_git_can_name_is_not_kept() {
         assert_eq!(fixture.find(), "main", "{path}");
         assert_eq!(fixture.known().is_some(), is_kept, "{path}");
     }
+}
+
+#[test]
+fn a_file_that_cannot_be_looked_at_is_not_taken_for_one_that_is_missing() {
+    let home = TempHome::new();
+    let file = home.path().join("file");
+    assert!(Content::read(&file).unwrap().is_none());
+    fs::write(&file, "x").unwrap();
+    assert!(Content::read(&file).unwrap().is_some());
+    assert!(Content::read(&file.join("below")).is_err());
 }

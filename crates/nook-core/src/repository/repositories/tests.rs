@@ -225,3 +225,16 @@ fn a_missing_home_offers_nothing() {
 
     assert_eq!(find(&fixture.home.join("gone"), &[]), Vec::<PathBuf>::new());
 }
+
+#[test]
+fn a_registered_repository_is_not_offered_if_its_folder_was_moved_behind_a_link() {
+    let fixture = Fixture::new();
+    let outside = fixture.temp.path().join("outside");
+    let registered = outside.join("app/.git");
+    let moved = fixture.temp.path().join("moved");
+    fs::create_dir_all(moved.join("app/.git")).unwrap();
+    fs::create_dir_all(moved.join("other/.git")).unwrap();
+    symlink(&moved, &outside).unwrap();
+
+    assert_eq!(find(&fixture.home, &[registered]), [outside.join("other")]);
+}

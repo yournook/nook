@@ -12,6 +12,7 @@ use super::*;
 use crate::records::task_log;
 use crate::records::transition::Trigger;
 use crate::run::worktree::reclaim::tests::{IN_THE_WAY, once_out_is_gone};
+use crate::system::logging::logged;
 
 #[test]
 fn nothing_is_removed_for_a_project_whose_disk_is_away() {
@@ -714,4 +715,21 @@ async fn nothing_is_left_either_if_the_worktree_was_gone_before() {
         dropped.await.unwrap();
     })
     .await;
+}
+
+#[tokio::test]
+async fn the_log_names_the_output_that_went_and_nothing_if_there_was_none() {
+    let app = App::that_builds();
+    let task = app.run("pass").await;
+    let reclaim = async || {
+        let now = task.state_since + AFTER_OTHERS;
+        let reclaim = move |this: &Scheduler| logged(|| this.reclaim_unused_at(now)).1;
+        app.scheduler.blocking(reclaim).await
+    };
+
+    let log = reclaim().await;
+    assert!(log.contains("removed unused output"), "{log}");
+    assert!(log.contains("\"out\""), "{log}");
+    let log = reclaim().await;
+    assert!(!log.contains("unused output"), "{log}");
 }

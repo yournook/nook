@@ -166,6 +166,26 @@ async fn a_retry_goes_on_although_two_closed_issues_have_no_commit_in_common() {
 }
 
 #[tokio::test]
+async fn a_task_starts_at_the_commit_that_has_what_closed_its_blocker() {
+    let fixture = Fixture::new();
+    let stop = fixture.scheduler.stop_project(project(), None, false);
+    stop.await.unwrap();
+    fixture.request_after(&[], MORE).await;
+    let on_github = fixture.commit_on_github(|clone| {
+        clone.write("theirs", "x\n");
+    });
+    fixture.record_closed_blockers(1, &[&on_github]);
+    fixture.scheduler.start_project(project()).await.unwrap();
+
+    let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let details = fixture.details_of(1).await;
+    assert_eq!(start(&details), (&*on_github, vec![]));
+    assert_eq!(changed(&details), ["added"]);
+}
+
+#[tokio::test]
 async fn a_task_that_was_cut_off_before_it_had_a_branch_starts_again() {
     let fixture = Fixture::with_first().await;
     let first = fixture.task();

@@ -725,3 +725,17 @@ mod locked {
         }
     }
 }
+
+#[tokio::test]
+async fn a_process_of_a_closed_task_ends_although_no_file_of_the_task_is_left() {
+    let (app, task, process) = that_leaves("").await;
+    let mut store = app.open_store();
+    let dropped = StateChanged::new(task.state, Trigger::Drop, "test".to_owned()).unwrap();
+    store.change_state(task.id, dropped).unwrap();
+    fs::remove_dir_all(app.nook.task_tmp(&app.project, task.id)).unwrap();
+    let _ = fs::remove_file(app.nook.git_config_of_agent(&app.project, task.id));
+
+    look(&app).await;
+
+    until_ended(process).await;
+}

@@ -45,8 +45,8 @@ fn a_signal_does_not_end_a_copy_and_another_error_does() {
             out: &mut out,
             escaper,
         };
-        let copied = copier.copy(Answers(answers.into()));
-        (copied.is_ok(), String::from_utf8(out).unwrap())
+        let result = copier.copy(Answers(answers.into()));
+        (result.is_ok(), String::from_utf8(out).unwrap())
     };
     let signal = Err(ErrorKind::Interrupted);
     let after_signals = copy(vec![signal, Ok(b"one "), signal, Ok(b"two")]);

@@ -55,7 +55,7 @@ Only a `resume` becomes a `retry` when another agent takes it over in the queue.
 - `an_agent_whose_conversation_is_gone_has_used_what_it_told`: the record in the branch `lost`.
 - `the_agent_that_started_last_is_counted_once_and_with_its_own_conversations`, the end of it: `sessions.clear()`.
 
-I also took out other corrections by hand, about 55 in the code that reads the agents, in `run/agent.rs`, `run/tokens.rs`, `run/recovery.rs`, and `records/task/history.rs`. Those that no test noticed have one now (`e3f4a00d`, `973c2596`, `6700c0bf`): among them sums of Claude Code from before the last answer, two conversations in one run, a second agent in a run whose first one was counted, and a step of OpenCode without a price.
+I also took out other corrections by hand, 51 in the code that reads the agents, in `run/agent.rs`, `run/tokens.rs`, `run/recovery.rs`, and `records/task/history.rs`. Those that no test noticed have one now (`e3f4a00d`, `973c2596`, `6700c0bf`): among them sums of Claude Code from before the last answer, two conversations in one run, a second agent in a run whose first one was counted, and a step of OpenCode without a price.
 
 `Adapter::tokens` has no default any more. Only two adapters in tests used it, and no test could notice a change of it.
 

@@ -30,6 +30,9 @@ Paths without a crate are in `crates/nook-core/src`; `sched/` is `service/schedu
   ever, even at its prompt. It now counts like the first one.
 - Tests for what the daemon says about a task without a worktree, which had none.
 - Two errors of clippy.
+- The tests in `run/shell/programs/tests.rs` ended each process that the list of a session names. With
+  a mutant in that list, that is every process of the user: here it ended the whole run of
+  cargo-mutants, and it would have ended a runner of CI or a Mac. They now ask about each one first.
 - The documents say what can still end a terminal for a lead, and that `ctrl+c` waits behind what was
   typed before it while the profile runs.
 
@@ -93,4 +96,6 @@ On Linux x86-64 with Git 2.43, in a container with 4 cores. "As a user" means a 
 - `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only` fails
   here every time, also at `a6dfef9a`, before all corrections (4 of 4 runs). I did not look for
   the cause.
-- **Not finished yet:** all tests again at the last commit, the end-to-end cases, and cargo-mutants.
+- `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`, as a user: all 5
+  tests passed, with 30 of 30 cases.
+- **Not finished yet:** all tests again at the last commit, and cargo-mutants.

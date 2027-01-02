@@ -128,8 +128,9 @@ On e6a19d8a, which has every correction and main, as a normal user:
 - `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, with `ssh` and
   `sshd`.
 - `gui/` without `nook-app`: format and clippy clean, 160 tests passed.
-- `scripts/mutants.py 67a8cc11` (the changed lines of the corrections): still running
-  as I write this, so there is no result yet.
+- `scripts/mutants.py 67a8cc11` (the changed lines of the corrections): all 5974 tests
+  passed in its build, here with the umask 022. Of 59 mutants, 10 do not compile, 46 were caught, and 3
+  were missed. Those 3 are in `run/terminal.rs`, in f807af1c of main, and not in this branch's change.
 
 On b2ddf6d8, which changes only one test and its fake agent:
 

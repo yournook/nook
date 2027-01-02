@@ -1,10 +1,12 @@
 use super::{ByNook, Held, Never, Wait, is_about_ci, skips_ci};
+use crate::by_hand::CommitBy;
+use crate::by_hand::samples::sample_by_hand;
 use crate::config::event::samples::sample_config;
 use crate::event::samples::{change, created, recorded};
 use crate::event::{
-    BuiltOn, CommitRecorded, ConfigRecorded, Decider, Decision, DiffSummary, Event, FileChange,
-    HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, StartedBy, StateChanged, Taken,
-    TaskCreated, Verdict,
+    BuiltOn, CommitRecorded, CommitsFound, ConfigRecorded, Decider, Decision, DiffSummary, Event,
+    FileChange, HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, StartedBy, StateChanged,
+    Taken, TaskCreated, Verdict,
 };
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_unreachable};
@@ -481,6 +483,48 @@ fn a_task_that_no_person_started_waits_for_one() {
     let allowed = with(&after(run(by_label(), true)), [hold(false, HoldBy::Nobody)]);
     let changed = with(&allowed, [Event::IssueUpdated(sample_issue())]);
     assert_eq!(why_held(&changed), [Held::NobodyStarted]);
+}
+
+/// Nook cannot tell who wrote it. The hold stays if the branch is as it was again, because nobody
+/// knows then what an agent took from it.
+#[test]
+fn what_no_agent_wrote_is_held_until_a_person_releases_it() {
+    let found = |by: CommitBy, after_run| {
+        let mut by_hand = sample_by_hand();
+        by_hand.lost.clear();
+        (by_hand.from_base, by_hand.after_run) = (false, after_run);
+        by_hand.commits.truncate(1);
+        by_hand.count = 1;
+        by_hand.commits[0].by = by;
+        Event::CommitsFound(CommitsFound {
+            by_hand: Some(Box::new(by_hand)),
+            kept: Vec::new(),
+            without_base: false,
+        })
+    };
+    let back = || {
+        Event::CommitsFound(CommitsFound {
+            by_hand: None,
+            kept: Vec::new(),
+            without_base: false,
+        })
+    };
+    assert_eq!(why_held(&with(&ready(), [back()])), []);
+    // It committed in a run that did not get as far as its gates.
+    let by_agent = with(&ready(), [found(CommitBy::Agent, false)]);
+    assert_eq!(why_held(&by_agent), []);
+    for by in [CommitBy::Person, CommitBy::Unknown, CommitBy::Agent] {
+        let task = with(&ready(), [found(by, true), back()]);
+        assert_eq!(why_held(&task), [Held::NobodyStarted], "{by:?}");
+        assert_eq!(why_held(&with(&task, [hold(false, HoldBy::Nobody)])), []);
+    }
+}
+
+#[test]
+fn an_agent_that_ran_while_the_setting_was_off_leaves_the_merge_to_a_person() {
+    let mut events = run(created("nook/1"), false);
+    events.push(Event::ConfigRecorded(config(true)));
+    assert_eq!(why_held(&after(events)), [Held::NobodyStarted]);
 }
 
 #[test]

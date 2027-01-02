@@ -3,22 +3,17 @@ use serde_json::{Value, json};
 use super::{Ended, ended};
 use crate::records::pull_request::NotPassed;
 
-/// Of `app`, for the workflow `of` with an ID, a name, an event, and the number of the run.
-fn suite(app: &str, ended: Option<&str>, of: Option<(u64, &str, &str, u64)>) -> Value {
-    let run = of.map(|(id, name, event, number)| {
-        let workflow = json!({ "databaseId": id, "name": name });
-        json!({ "event": event, "runNumber": number, "workflow": workflow })
-    });
+fn suite(app: &str, ended: Option<&str>, workflow: Option<&str>) -> Value {
     json!({
         "status": if ended.is_some() { "COMPLETED" } else { "QUEUED" },
         "conclusion": ended,
         "app": { "slug": app },
-        "workflowRun": run,
+        "workflowRun": workflow.map(|name| json!({ "workflow": { "name": name } })),
     })
 }
 
-fn run(ended: Option<&str>, of: (u64, &str, &str, u64)) -> Value {
-    suite("github-actions", ended, Some(of))
+fn run(ended: Option<&str>, workflow: &str) -> Value {
+    suite("github-actions", ended, Some(workflow))
 }
 
 fn of(suites: &[Value], is_cut: bool) -> Ended {
@@ -38,7 +33,7 @@ fn not_passed(workflow: &str, ended: &str) -> Ended {
     }
 }
 
-const TESTS: (u64, &str, &str, u64) = (1, "Tests", "pull_request", 5);
+const TESTS: &str = "Tests";
 
 #[test]
 fn only_three_ends_of_a_run_are_good_and_every_other_one_is_named() {
@@ -54,7 +49,7 @@ fn only_three_ends_of_a_run_are_good_and_every_other_one_is_named() {
         ("STALE", "stale"),
         ("WHAT_COMES_NEXT", "what comes next"),
     ] {
-        let lint = run(Some("SUCCESS"), (2, "Lint", "pull_request", 5));
+        let lint = run(Some("SUCCESS"), "Lint");
         let runs = [lint, run(Some(bad), TESTS)];
         assert_eq!(of(&runs, false), not_passed("Tests", said));
     }
@@ -87,31 +82,15 @@ fn a_run_of_another_app_says_nothing() {
     assert_eq!(of(&runs, false), Ended::default());
 }
 
+/// The later one can have left out the tests, for example because somebody only added a label.
 #[test]
-fn the_last_run_of_a_workflow_for_the_same_event_counts() {
-    let cancelled = || run(Some("CANCELLED"), TESTS);
-    let later = |id, event, ended| run(Some(ended), (id, "Tests", event, 6));
-    let passed = later(1, "pull_request", "SUCCESS");
-    // In any order.
-    assert_eq!(of(&[cancelled(), passed.clone()], false), Ended::default());
-    assert_eq!(of(&[passed, cancelled()], false), Ended::default());
-
+fn a_later_run_of_the_same_workflow_does_not_replace_one_that_ended_badly() {
     let bad = not_passed("Tests", "cancelled");
-    for other in [
-        later(2, "pull_request", "SUCCESS"),
-        later(1, "push", "SUCCESS"),
-        run(Some("SUCCESS"), (1, "Tests", "pull_request", 4)),
-    ] {
-        assert_eq!(of(&[cancelled(), other], false), bad);
+    for later in ["SUCCESS", "SKIPPED"] {
+        let runs = [run(Some("CANCELLED"), TESTS), run(Some(later), TESTS)];
+        assert_eq!(of(&runs, false), bad);
+        // In any order.
+        let [first, second] = runs;
+        assert_eq!(of(&[second, first], false), bad);
     }
-    let failed = later(1, "pull_request", "FAILURE");
-    let again = of(&[cancelled(), failed], false);
-    assert_eq!(again, not_passed("Tests", "failure"));
-    // Nobody can tell which workflow it was.
-    let mut unknown = cancelled();
-    unknown["workflowRun"]["workflow"]["databaseId"] = Value::Null;
-    assert_eq!(
-        of(&[unknown, later(1, "pull_request", "SUCCESS")], false),
-        bad
-    );
 }

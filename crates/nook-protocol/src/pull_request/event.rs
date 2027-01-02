@@ -59,8 +59,8 @@ pub struct MergeHeld {
 pub enum HoldBy {
     Person,
     /// What the task is asked came from elsewhere, such as from an issue with a label or from a
-    /// lead, and no person started it. Or a lead started a run on commits by hand, which can be its
-    /// own. That is over only if a person allows the merge.
+    /// lead, and no person started it. Or somebody wrote something in it by hand, which Nook cannot
+    /// tell apart. That is over only if a person allows the merge.
     Nobody,
     /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
     /// another branch now.

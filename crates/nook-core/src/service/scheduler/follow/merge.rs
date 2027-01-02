@@ -64,7 +64,7 @@ impl Scheduler {
             tasks.filter(move |task| is_it(&task.merge_by_nook(is_stopped)))
         };
         let tried = of(|it| matches!(it, ByNook::Now | ByNook::NotYet(Wait::BaseUnknown)));
-        self.keep_unmerged(name, &tried.map(|task| task.id).collect::<Vec<_>>());
+        self.keep_unmerged(name, &tasks, &tried.map(|task| task.id).collect::<Vec<_>>());
 
         let now = Instant::now();
         let mut tasks =

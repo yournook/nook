@@ -4,7 +4,7 @@
 
 use std::process::Stdio;
 
-use nook_protocol::event::{HoldBy, MergeHeld, StartedBy};
+use nook_protocol::event::{BranchLeft, HoldBy, MergeHeld, StartedBy};
 use nook_protocol::pull_request::{ByNook, Held, Wait};
 use nook_test_support::run_until_stopped;
 use tokio::process::Command;
@@ -94,10 +94,10 @@ async fn a_task_says_whether_a_person_or_a_lead_started_it() {
     assert_eq!(waits, ByNook::NotYet(Wait::Readiness));
 }
 
-/// Nobody has read such a text. What gives no text leaves the one that a person wrote.
+/// Nobody has read what it asks for, and it can have written something in the worktree before.
 #[tokio::test]
-async fn a_text_that_a_lead_gives_to_a_task_of_a_person_keeps_nook_from_merging_it() {
-    let fixture = Fixture::new();
+async fn an_agent_that_a_lead_starts_in_a_task_of_a_person_keeps_nook_from_merging_it() {
+    let fixture = Fixture::merging_by_itself();
     fixture.run(FAILS).await;
     let person = &fixture.scheduler;
     let lead = person.for_a_lead();
@@ -110,12 +110,11 @@ async fn a_text_that_a_lead_gives_to_a_task_of_a_person_keeps_nook_from_merging_
     let by = HoldBy::Nobody;
     let (held, released) = (MergeHeld { held: true, by }, MergeHeld { held: false, by });
 
-    over(lead.retry(project(), id(1), None, None).await).await;
     over(person.retry(project(), id(1), text(), None).await).await;
     assert_eq!(fixture.changed_holds(), []);
 
     assert_eq!(
-        over(lead.retry(project(), id(1), text(), None).await).await,
+        over(lead.retry(project(), id(1), None, None).await).await,
         1
     );
     // It is held already, and a text of a person is no release.
@@ -148,34 +147,211 @@ async fn a_text_that_a_lead_gives_to_a_task_of_a_person_keeps_nook_from_merging_
     person.wait(&project(), id(1)).await.unwrap();
 }
 
-/// Nobody can tell whether the commits are of the person or of the lead.
+/// It leaves something that is not committed, and passes the next time.
+const LEAVES_SOMETHING: &str = "[ -e tried ] && exit 0; echo mine > code; echo x > tried; exit 1";
+
+impl Fixture {
+    /// A person retries the task, without a text.
+    async fn passes_after_a_retry(&self) -> Task {
+        let retried = self.scheduler.retry(project(), id(1), None, None);
+        retried.await.unwrap();
+        self.passes().await
+    }
+
+    async fn passes(&self) -> Task {
+        let task = self.scheduler.wait(&project(), id(1)).await.unwrap();
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        task
+    }
+
+    fn files_left(&self) -> PathBuf {
+        NookDir::new(self.home.nook_dir()).files_left(&project(), id(1))
+    }
+}
+
+/// The agent of the next run commits it as its own. Git does not say who wrote it: the person, a
+/// lead, or anybody else.
 #[tokio::test]
-async fn a_run_that_a_lead_starts_on_commits_by_hand_keeps_nook_from_merging_them() {
-    let held = MergeHeld {
-        held: true,
-        by: HoldBy::Nobody,
+async fn what_no_agent_wrote_is_merged_by_a_person() {
+    type Change = fn(&Fixture);
+    let cases: [(&str, bool, Change); 8] = [
+        ("nothing", false, |_| ()),
+        ("an ignored file", false, |it| {
+            fs::write(it.task().worktree.join(".git-ignored"), "x").unwrap();
+        }),
+        ("an edit", true, |it| {
+            fs::write(it.task().worktree.join("code"), "by hand\n").unwrap();
+        }),
+        ("a new file", true, |it| {
+            fs::write(it.task().worktree.join("new"), "by hand\n").unwrap();
+        }),
+        ("a commit", true, |it| {
+            it.commit_by_hand("more");
+        }),
+        ("a commit without a change", true, |it| {
+            let empty = ["commit", "--quiet", "--allow-empty", "-m", "by hand"];
+            nook_test_support::git(&it.task().worktree, &empty);
+        }),
+        ("a commit that Git cannot compare", true, |it| {
+            let empty = ["commit", "--quiet", "--allow-empty", "-m", "by hand"];
+            nook_test_support::git(&it.task().worktree, &empty);
+            let left = BranchLeft {
+                commit: "0".repeat(40),
+                is_quiet: true,
+            };
+            it.store().record(id(1), Event::BranchLeft(left)).unwrap();
+        }),
+        ("nobody knows how the agent left it", true, |it| {
+            fs::remove_file(it.files_left()).unwrap();
+        }),
+    ];
+    for (what, is_held, change) in cases {
+        let fixture = Fixture::merging_by_itself();
+        fixture.repo.write(".gitignore", ".git-ignored\n");
+        fixture.repo.commit("ignore a file");
+        assert_eq!(fixture.run(LEAVES_SOMETHING).await.state, TaskState::Error);
+        change(&fixture);
+        let task = fixture.passes_after_a_retry().await;
+        let expected = if is_held {
+            ByNook::Held(vec![Held::NobodyStarted])
+        } else {
+            ByNook::NotYet(Wait::Readiness)
+        };
+        assert_eq!(task.merge_by_nook(false), expected, "{what}");
+
+        // The person has read it.
+        { &fixture.scheduler }
+            .hold_merge(project(), id(1), false)
+            .await
+            .unwrap();
+        let waits = ByNook::NotYet(Wait::Readiness);
+        assert_eq!(fixture.task().merge_by_nook(false), waits, "{what}");
+    }
+}
+
+/// The run is there already, and only its agent has not started.
+#[tokio::test]
+async fn what_somebody_writes_while_a_run_waits_is_merged_by_a_person() {
+    for is_committed in [false, true] {
+        let fixture = Fixture::merging_by_itself();
+        assert_eq!(fixture.run(LEAVES_SOMETHING).await.state, TaskState::Error);
+        let scheduler = &fixture.scheduler;
+        let stopped = scheduler.stop_project(project(), None, false);
+        stopped.await.unwrap();
+        let waits = scheduler.retry(project(), id(1), None, None).await.unwrap();
+        assert_eq!(waits.state, TaskState::Queued);
+        if is_committed {
+            fixture.commit_by_hand("more");
+        } else {
+            fs::write(waits.worktree.join("code"), "by hand\n").unwrap();
+        }
+        scheduler.start_project(project()).await.unwrap();
+        let held = ByNook::Held(vec![Held::NobodyStarted]);
+        let task = fixture.passes().await;
+        assert_eq!(task.merge_by_nook(false), held, "{is_committed}");
+    }
+}
+
+/// Its worktree is gone, and the branch stays.
+#[tokio::test]
+async fn a_commit_on_the_branch_of_a_dropped_task_is_merged_by_a_person() {
+    for is_by_hand in [false, true] {
+        let fixture = Fixture::merging_by_itself();
+        let passed = fixture.run(MINE).await;
+        assert_eq!(passed.state, TaskState::Passed, "{}", passed.reason);
+        let dropped = fixture.scheduler.drop_task(project(), id(1), None);
+        dropped.await.unwrap();
+        if is_by_hand {
+            let repo = &fixture.repo;
+            repo.git(&["switch", "--quiet", "nook/1"]);
+            repo.write("more", "by hand\n");
+            repo.commit("by hand");
+            repo.git(&["switch", "--quiet", "main"]);
+        }
+        let retried =
+            fixture
+                .scheduler
+                .retry(project(), id(1), Some("echo again > code".to_owned()), None);
+        retried.await.unwrap();
+        let task = fixture.passes().await;
+        let expected = if is_by_hand {
+            ByNook::Held(vec![Held::NobodyStarted])
+        } else {
+            ByNook::NotYet(Wait::Readiness)
+        };
+        assert_eq!(task.merge_by_nook(false), expected, "{is_by_hand}");
+    }
+}
+
+/// Nothing was compared then, because that reads every file.
+#[tokio::test]
+async fn a_task_whose_agent_ran_while_the_setting_was_off_is_merged_by_a_person() {
+    let fixture = Fixture::merging_by_itself();
+    let settings = fixture.home.nook_dir().join("nook.toml");
+    let on = fs::read_to_string(&settings).unwrap();
+    fs::write(&settings, "").unwrap();
+    assert_eq!(fixture.run(LEAVES_SOMETHING).await.state, TaskState::Error);
+    assert!(!fixture.files_left().exists());
+
+    fs::write(&settings, on).unwrap();
+    let held = ByNook::Held(vec![Held::NobodyStarted]);
+    assert_eq!(
+        fixture.passes_after_a_retry().await.merge_by_nook(false),
+        held
+    );
+}
+
+/// A person who corrects something by hand merges it. A recheck of what the agent made adds
+/// nothing, whoever asks for it.
+#[tokio::test]
+async fn a_recheck_keeps_nook_from_the_merge_only_if_it_takes_commits_over() {
+    let fixture = Fixture::merging_by_itself();
+    fixture.repo.write_nook_toml(
+        &fs::read_to_string(fixture.repo.path().join("nook.toml"))
+            .unwrap()
+            .replace("&& true", "&& [ -e \"$HOME/good\" ]"),
+    );
+    fixture.repo.commit("a gate that a person can open");
+    assert_eq!(fixture.run(MINE).await.state, TaskState::Failed);
+    fs::write(fixture.home.path().join("good"), "").unwrap();
+    let is_held_after = async |scheduler: &Scheduler, seen| {
+        let started = scheduler.recheck_seen(project(), id(1), Vec::new(), seen);
+        started.await.unwrap();
+        let task = scheduler.wait(&project(), id(1)).await.unwrap();
+        task.hold_merge_for_nobody().is_none()
     };
-    for (script, by_lead) in [(MINE, true), (MINE, false), (FAILS, true), (FAILS, false)] {
-        let fixture = Fixture::new();
-        fixture.run(script).await;
-        let commit = fixture.commit_by_hand("more");
+    assert!(!is_held_after(&fixture.scheduler.for_a_lead(), None).await);
+    let commit = fixture.commit_by_hand("more");
+    assert!(is_held_after(&fixture.scheduler, Some(commit)).await);
+}
+
+/// The title gets into the message of the merge.
+#[tokio::test]
+async fn a_title_that_a_lead_gives_a_pull_request_keeps_nook_from_merging_it() {
+    let given = Some("Fixes another thing");
+    for (by_lead, title, is_held) in [
+        (true, given, true),
+        (true, None, false),
+        (false, given, false),
+    ] {
+        let fixture = Fixture::merging_by_itself();
+        fixture.run(MINE).await;
         let person = &fixture.scheduler;
         let scheduler = if by_lead {
             person.for_a_lead()
         } else {
             person.clone()
         };
-        // No text comes with either of them.
-        let started = if script == MINE {
-            let seen = Some(commit);
-            { scheduler.recheck_seen(project(), id(1), Vec::new(), seen) }.await
-        } else {
-            scheduler.retry(project(), id(1), None, None).await
+        let plan = scheduler.plan_pull_request(project(), id(1)).await.unwrap();
+        let title = title.map_or(plan.title, str::to_owned);
+        let opened = scheduler.open_pull_request(project(), id(1), plan.target, title, false);
+        opened.await.unwrap();
+        let held = MergeHeld {
+            held: true,
+            by: HoldBy::Nobody,
         };
-        started.unwrap();
-        person.wait(&project(), id(1)).await.unwrap();
-        let expected: &[MergeHeld] = if by_lead { &[held] } else { &[] };
-        assert_eq!(fixture.changed_holds(), expected, "{script} {by_lead}");
+        let expected: &[MergeHeld] = if is_held { &[held] } else { &[] };
+        assert_eq!(fixture.changed_holds(), expected);
     }
 }
 
@@ -210,7 +386,7 @@ async fn a_text_of_a_lead_for_a_task_that_waits_keeps_nook_from_merging_it() {
 /// So the events say what the person decided about.
 #[tokio::test]
 async fn a_release_is_recorded_for_each_hold_and_only_a_person_can_ask_for_it() {
-    let fixture = Fixture::new();
+    let fixture = Fixture::merging_by_itself();
     fixture.run(FAILS).await;
     let hold = async |scheduler: &Scheduler, held| {
         let held = scheduler.hold_merge(project(), id(1), held);

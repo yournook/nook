@@ -42,20 +42,13 @@ pub struct Suite {
     pub app: &'static str,
     /// In the words of GitHub, such as `CANCELLED`, or `None` while it is queued.
     pub ended: Option<&'static str>,
-    /// The name of the workflow and the number of the run, if the app is GitHub Actions.
-    pub run: Option<(&'static str, u64)>,
+    /// The name of the workflow, if the app is GitHub Actions.
+    pub workflow: Option<&'static str>,
 }
 
 impl Suite {
     fn json(&self) -> Value {
-        let run = self.run.map(|(workflow, number)| {
-            let id: u64 = workflow.bytes().map(u64::from).sum();
-            json!({
-                "event": "pull_request",
-                "runNumber": number,
-                "workflow": { "databaseId": id, "name": workflow },
-            })
-        });
+        let run = { self.workflow }.map(|name| json!({ "workflow": { "name": name } }));
         json!({
             "status": if self.ended.is_some() { "COMPLETED" } else { "QUEUED" },
             "conclusion": self.ended,

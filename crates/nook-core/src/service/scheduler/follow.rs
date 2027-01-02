@@ -240,7 +240,7 @@ impl Scheduler {
 
     /// The same. Returns the answer as GitHub gave it, without what is known from before, or `None`
     /// if there is nothing to ask for or to see.
-    fn ask_anew(
+    pub(super) fn ask_anew(
         &self,
         project: &ProjectName,
         id: TaskId,

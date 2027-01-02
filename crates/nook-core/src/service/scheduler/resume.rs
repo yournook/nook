@@ -4,7 +4,7 @@ use nook_protocol::event::Retry;
 
 use super::Scheduler;
 use super::retry::retry_by_the_user;
-use super::run_again::{Again, GoesOn, Runs, Text};
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::records::config::Config;
 use crate::records::task::history::History;
@@ -39,35 +39,30 @@ impl Scheduler {
         or_retry: bool,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
-            this.run_again(
-                &project,
-                id,
-                Text::of(prompt.as_deref()),
-                |task, history, _, config| {
-                    let or_retry = or_retry && ensure_retryable(task).is_ok();
-                    let goes_on = if or_retry {
-                        GoesOn::OrAnew
-                    } else {
-                        GoesOn::Yes
-                    };
-                    let told = prompt.as_deref().or(history.last_asked());
-                    if or_retry && let Some(new) = told {
-                        history.ensure_all_fits(new)?;
+            this.run_again(&project, id, |task, history, _, config| {
+                let or_retry = or_retry && ensure_retryable(task).is_ok();
+                let goes_on = if or_retry {
+                    GoesOn::OrAnew
+                } else {
+                    GoesOn::Yes
+                };
+                let told = prompt.as_deref().or(history.last_asked());
+                if or_retry && let Some(new) = told {
+                    history.ensure_all_fits(new)?;
+                }
+                let accounts = &this.0.accounts;
+                let resumed =
+                    by_the_user(task, history, accounts, config, prompt.clone(), goes_on)?;
+                let talks = history.was_created_to_talk();
+                let is_lost = || can_never_go_on(history, accounts, config, talks);
+                match resumed {
+                    Err(_) if or_retry && is_lost() => {
+                        let prompt = prompt.as_deref();
+                        retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
                     }
-                    let accounts = &this.0.accounts;
-                    let resumed =
-                        by_the_user(task, history, accounts, config, prompt.clone(), goes_on)?;
-                    let talks = history.was_created_to_talk();
-                    let is_lost = || can_never_go_on(history, accounts, config, talks);
-                    match resumed {
-                        Err(_) if or_retry && is_lost() => {
-                            let prompt = prompt.as_deref();
-                            retry_by_the_user(task, history, config, prompt, None, GoesOn::Anew)
-                        }
-                        resumed => resumed,
-                    }
-                },
-            )
+                    resumed => resumed,
+                }
+            })
         })
         .await
     }

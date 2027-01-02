@@ -1,7 +1,5 @@
 //! How the runs of GitHub Actions ended that a commit has, with or without a job.
 
-use std::collections::HashMap;
-
 use serde::Deserialize;
 
 use super::{App, List, Nodes, in_words, is_of_actions};
@@ -34,19 +32,12 @@ struct Suite {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct WorkflowRun {
-    event: String,
-    /// The later one of a workflow has the higher one.
-    run_number: u64,
     workflow: Workflow,
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Workflow {
-    #[serde(deserialize_with = "nullable")]
-    database_id: Option<u64>,
     #[serde(deserialize_with = "name")]
     name: String,
 }
@@ -73,19 +64,9 @@ pub(super) fn ended(suites: Nodes<SuitesNode>, head: &str) -> Ended {
     suites.retain(|suite| is_of_actions(suite.app.as_ref()));
     let has_open = is_cut || suites.iter().any(|suite| suite.status != "COMPLETED");
 
-    let mut last = HashMap::new();
-    for suite in &suites {
-        if let Some((of, number)) = suite.workflow() {
-            let last = last.entry(of).or_insert(number);
-            *last = number.max(*last);
-        }
-    }
-    let counts = |suite: &Suite| {
-        let run = suite.workflow();
-        run.is_none_or(|(of, number)| last.get(&of) == Some(&number))
-    };
-    let mut suites = suites.iter();
-    let not_passed = suites.find(|suite| counts(suite) && !suite.has_passed());
+    // A later run of the same workflow is no proof, because it can have left out what this one was
+    // to do. If a person runs this one again, it gets another end.
+    let not_passed = suites.iter().find(|suite| !suite.has_passed());
     Ended {
         has_open,
         not_passed: not_passed.map(Suite::not_passed),
@@ -93,13 +74,6 @@ pub(super) fn ended(suites: Nodes<SuitesNode>, head: &str) -> Ended {
 }
 
 impl Suite {
-    /// What it ran for and the number of the run. The same workflow can do something else for
-    /// another event, so a later run for that one says nothing about this one.
-    fn workflow(&self) -> Option<((u64, &str), u64)> {
-        let run = self.workflow_run.as_ref()?;
-        Some(((run.workflow.database_id?, &run.event), run.run_number))
-    }
-
     /// Also if it has not ended.
     fn has_passed(&self) -> bool {
         self.status != "COMPLETED"

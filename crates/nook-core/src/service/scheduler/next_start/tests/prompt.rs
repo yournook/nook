@@ -9,7 +9,7 @@ use crate::records::store::EventStore;
 use crate::run::fix::FixPlan;
 use crate::service::scheduler::fix::{Confirmed, by_the_user as fix_by_the_user};
 use crate::service::scheduler::retry::retry_by_the_user;
-use crate::service::scheduler::run_again::{Again, Text};
+use crate::service::scheduler::run_again::Again;
 
 /// An agent that is told to hold waits until [`App::let_go`], if the project has
 /// [`App::write_hold`].
@@ -265,22 +265,17 @@ impl App {
         let (project, text) = (self.project.clone(), text.to_owned());
         let run_again = move |this: &Scheduler| {
             let is_written = Cell::new(false);
-            this.run_again(
-                &project,
-                id,
-                Text::AsBefore,
-                |task, history, store, config| {
-                    let again = asks(task, history, store, config);
-                    if !is_written.replace(true) {
-                        let new = NewPrompt {
-                            text: text.clone(),
-                            expects: None,
-                        };
-                        this.open_store(&project)?.edit_prompt(id, &new, false)?;
-                    }
-                    again
-                },
-            )
+            this.run_again(&project, id, |task, history, store, config| {
+                let again = asks(task, history, store, config);
+                if !is_written.replace(true) {
+                    let new = NewPrompt {
+                        text: text.clone(),
+                        expects: None,
+                    };
+                    this.open_store(&project)?.edit_prompt(id, &new, false)?;
+                }
+                again
+            })
         };
         self.scheduler.blocking(run_again).await
     }

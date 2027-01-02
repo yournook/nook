@@ -8,6 +8,7 @@ use std::path::Path;
 use nook_protocol::event::{Event, StateChanged};
 use tokio::task::spawn_blocking;
 
+use super::files::FilesAt;
 use super::{ByHand, find};
 use crate::Error;
 use crate::records::store::EventStore;
@@ -17,11 +18,15 @@ use crate::system::error::describe;
 
 /// Records what the branch has besides the recorded commit, because nobody could tell later whose
 /// that is. If this fails, the task is where it was before the run.
+///
+/// For a task that Nook may merge by itself, the files have to be as the last step left them, or a
+/// person merges it. `place` is `None` if that step was Nook itself, which made the worktree.
 pub(crate) async fn ensure_may_start(
     store: &mut EventStore,
     repo: &Path,
     base: &str,
     id: TaskId,
+    place: Option<&FilesAt<'_>>,
 ) -> Result<(), Error> {
     let (task, history) = (store.task(id)?, store.history(id)?);
     if !task.state.is_active() {
@@ -32,18 +37,26 @@ pub(crate) async fn ensure_may_start(
     let looked = {
         let (repo, base) = (repo.to_owned(), base.to_owned());
         let branch = task.branch.clone();
+        let files = place.and_then(|place| place.files(&task, &history));
         spawn_blocking(move || {
-            let found = find(&repo, Some(&base), &branch, &history)?;
-            let is_known = is_known(&found, &history);
-            Ok::<_, Error>((found, is_known))
+            let found = find(&repo, Some(&base), &branch, &history).map(|found| {
+                let is_known = is_known(&found, &history);
+                (found, is_known)
+            });
+            (found, files.is_none_or(|files| files.are_as_left()))
         })
     };
-    let looked = looked.await.expect("reading the branch does not panic");
+    let (looked, are_as_left) = looked.await.expect("reading the branch does not panic");
     if let Some(stop) = stop
         && let Some(why) = why_not(looked.as_ref().map(|(found, _)| found.by_hand.as_deref()))
     {
         give_back(store, &task, stop.change, &why)?;
         return Err(Error::other(why));
+    }
+    if !are_as_left || looked.is_err() {
+        store.record_checked(id, |task| {
+            Ok(task.hold_merge_for_nobody().map(Event::MergeHeld))
+        })?;
     }
     match looked {
         Ok((_, true)) => Ok(()),

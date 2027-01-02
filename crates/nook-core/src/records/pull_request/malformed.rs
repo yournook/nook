@@ -100,9 +100,7 @@ fn pull_request() -> Value {
     });
     let suite = json!({
         "status": "COMPLETED", "conclusion": "FAILURE", "app": { "slug": "github-actions" },
-        "workflowRun": {
-            "event": "push", "runNumber": 1, "workflow": { "databaseId": 2, "name": "Tests" },
-        },
+        "workflowRun": { "workflow": { "name": "Tests" } },
     });
     let suites = page(false, false, &json!([suite]));
     let suites = json!({ "nodes": [{ "commit": { "oid": "c1", "checkSuites": suites } }] });
@@ -211,10 +209,6 @@ const OF_A_STATUS: &[Allow] = &[
     Allow::null(
         "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].workflowRun",
         "`workflowRun` is null for the checks of other apps",
-    ),
-    Allow::null(
-        "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].workflowRun.workflow.databaseId",
-        "`databaseId` is nullable. The run then counts for itself",
     ),
     Allow::null(
         "data.repository.p7.project.defaultBranchRef",

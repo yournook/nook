@@ -3,11 +3,12 @@
 
 use nook_protocol::event::Event;
 
-use super::Scheduler;
+use super::{Pushing, Scheduler};
 use crate::Error;
-use crate::records::pull_request::PullRequestStatus;
+use crate::records::pull_request::{PullRequestState, PullRequestStatus};
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::{ProjectName, Registry};
+use crate::system::error::describe;
 
 impl Scheduler {
     /// A hold counts from when this returns. Once Nook has asked GitHub for the merge, or is about
@@ -21,11 +22,18 @@ impl Scheduler {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
             let mut store = this.open_store(&project)?;
+            // Nook begins no merge meanwhile.
+            let alone = if held && store.task(id)?.has_begun_to_merge() {
+                Some(this.ensure_not_merged(&project, id)?)
+            } else {
+                None
+            };
             let task = {
                 // A merge begins only after it has taken its place in there.
                 let running = this.running();
                 let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-                let is_merging = running.pushing.contains(&(project.clone(), id));
+                let is_merging =
+                    alone.is_none() && running.pushing.contains(&(project.clone(), id));
                 store.record_all_checked(id, |task| {
                     ensure_may_change(task, held, is_merging)?;
                     let changes = task.change_merge_holds(held).into_iter();
@@ -40,6 +48,33 @@ impl Scheduler {
         })
         .await
     }
+
+    /// Nook has asked GitHub for the merge. If that had no answer, only GitHub knows what became of
+    /// it, so a hold counts only if GitHub says that the pull request is open.
+    fn ensure_not_merged(&self, project: &ProjectName, id: TaskId) -> Result<Pushing<'_>, Error> {
+        let may_be = |why: &str| {
+            Error::other(format!(
+                "nook has asked GitHub to merge task {id}, so the merge may be under way already, \
+                 and the task is not held back: {why}"
+            ))
+        };
+        let pushing = Pushing::new(self, project, id).map_err(|error| match error {
+            Error::PushInProgress { .. } => is_merging_now(id),
+            error => error,
+        })?;
+        match self.ask_anew(project, id) {
+            Ok(Some(status)) if status.state == PullRequestState::Open => Ok(pushing),
+            Ok(Some(_)) => Err(may_be("the pull request is not open anymore")),
+            Ok(None) => Err(may_be("GitHub does not show the pull request")),
+            Err(error) => Err(may_be(&describe(&error))),
+        }
+    }
+}
+
+fn is_merging_now(id: TaskId) -> Error {
+    Error::other(format!(
+        "nook is merging task {id} now, so it cannot be held back anymore"
+    ))
 }
 
 fn ensure_may_change(task: &Task, held: bool, is_merging: bool) -> Result<(), Error> {
@@ -51,8 +86,7 @@ fn ensure_may_change(task: &Task, held: bool, is_merging: bool) -> Result<(), Er
         return Ok(());
     }
     if is_merging && task.has_begun_to_merge() {
-        let now = format!("nook is merging task {id} now, so it cannot be held back anymore");
-        return Err(Error::other(now));
+        return Err(is_merging_now(id));
     }
     let status = task.pull_request_status.as_ref();
     if status.is_some_and(PullRequestStatus::is_in_merge_queue) {

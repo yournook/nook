@@ -234,6 +234,25 @@ impl NookDir {
             .join(format!("changes-{id}.objects"))
     }
 
+    /// With this, and with the objects next to it, nook finds out whether somebody else has changed
+    /// the files of the task.
+    #[must_use]
+    pub fn files_index(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("files-{id}"))
+    }
+
+    #[must_use]
+    pub fn files_objects(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project)
+            .join(format!("files-{id}.objects"))
+    }
+
+    /// The tree that the last step of the task left. It goes with the worktree.
+    #[must_use]
+    pub fn files_left(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("files-{id}.left"))
+    }
+
     /// It is there only while Git merges something into the branch of the task. Each `run` has one
     /// of its own, because Git of an earlier one may still use the other.
     #[must_use]

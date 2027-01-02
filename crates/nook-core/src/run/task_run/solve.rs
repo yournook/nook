@@ -159,6 +159,7 @@ impl TaskRun<'_> {
             task,
             project: self.project,
             repo: &self.git_dir,
+            place: Some(self.place()),
             agent: loaded.config.agent(history.agent())?,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),

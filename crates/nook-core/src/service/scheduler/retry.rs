@@ -3,7 +3,7 @@
 use nook_protocol::event::Retry;
 
 use super::Scheduler;
-use super::run_again::{Again, GoesOn, Runs, Text};
+use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::records::config::{Agent, Config};
 use crate::records::task::history::History;
@@ -36,14 +36,9 @@ impl Scheduler {
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
             let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
-            this.run_again(
-                &project,
-                id,
-                Text::of(prompt),
-                |task, history, _, config| {
-                    retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
-                },
-            )
+            this.run_again(&project, id, |task, history, _, config| {
+                retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
+            })
         })
         .await
     }

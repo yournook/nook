@@ -71,7 +71,7 @@ const IF_NOOK_MERGES: &str = "suites: commits(last: 1) { nodes { commit { oid \
                               checkSuites(first: 100) { \
                               pageInfo { hasNextPage hasPreviousPage } \
                               nodes { status conclusion app { slug } \
-                              workflowRun { event runNumber workflow { databaseId name } } \
+                              workflowRun { workflow { name } } \
                               } } } } } \
                               project: baseRepository { \
                               defaultBranchRef { name target { oid } } }";

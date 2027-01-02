@@ -513,6 +513,66 @@ async fn a_merge_that_a_person_takes_over_is_theirs() {
     assert!(!fixture.task().was_merged_by_nook());
 }
 
+/// Otherwise GitHub would get the same request again right after each such moment.
+#[tokio::test]
+async fn the_wait_goes_on_if_something_else_keeps_nook_from_the_merge_for_a_moment() {
+    let mut fixture = Fixture::about_to_merge().await;
+    let why = "Bad Gateway (HTTP 502)";
+    fixture.github.lose_merges(Some(&format!("gh: {why}")));
+    fixture.round().await;
+    fixture.github.fail(Some("gh: Bad Gateway (HTTP 502)"));
+    fixture.round().await;
+    let waits = fixture.task();
+    assert!(waits.pull_request_unreachable.is_some());
+    assert_eq!(fixture.reasons(), [], "something else is in the way");
+    fixture.github.fail(None);
+    // The first one asks GitHub nothing.
+    for _ in 0..3 {
+        fixture.round().await;
+        assert_eq!(fixture.github.merge_tries(), 1);
+    }
+    assert_eq!(fixture.reasons(), [(1, why.to_owned())]);
+}
+
+/// Otherwise a person relies on it, and the pull request is merged all the same.
+#[tokio::test]
+async fn a_hold_after_a_merge_without_an_answer_counts_only_if_github_says_that_it_is_open() {
+    let hold = async |it: &Fixture| it.scheduler.hold_merge(project(), id(1), true).await;
+    let may_be_merged = |held: Result<Task, crate::Error>| {
+        let refused = held.unwrap_err().to_string();
+        assert!(
+            refused.contains("the merge may be under way already"),
+            "{refused}"
+        );
+    };
+    let mut fixture = Fixture::about_to_merge().await;
+    let lost = Some("gh: Bad Gateway (HTTP 502)");
+    fixture.github.lose_merges(lost);
+    fixture.round().await;
+    fixture.github.fail(lost);
+    may_be_merged(hold(&fixture).await);
+    assert!(fixture.task().has_begun_to_merge());
+    assert_eq!(fixture.changed_holds(), []);
+
+    fixture.github.fail(None);
+    hold(&fixture).await.unwrap();
+    assert!(!fixture.task().has_begun_to_merge());
+    fixture.assert_held(Held::ByPerson, "it is open");
+    fixture.github.lose_merges(None);
+    fixture.round().await;
+    assert_eq!(fixture.github.merges().len(), 0);
+
+    let mut fixture = Fixture::about_to_merge().await;
+    fixture.github.lose_answers(true);
+    fixture.round().await;
+    fixture.github.lose_answers(false);
+    assert!(!fixture.task().state.is_closed());
+    may_be_merged(hold(&fixture).await);
+    assert_eq!(fixture.changed_holds(), []);
+    fixture.round().await;
+    fixture.assert_merged_once("only the answer was lost");
+}
+
 /// The clock stands still while GitHub is asked, and moves on when nothing else is left to do.
 #[tokio::test]
 async fn one_that_github_cannot_merge_is_tried_ever_less_often_and_keeps_no_other_one() {
@@ -677,18 +737,18 @@ async fn a_commit_that_had_a_conflict_is_left_to_a_person() {
 #[tokio::test]
 async fn every_run_of_github_actions_has_to_end_well_also_without_a_job() {
     let mut fixture = Fixture::about_to_merge().await;
-    let run = |number, ended| Suite {
+    let run = |ended| Suite {
         app: "github-actions",
         ended,
-        run: Some(("Tests", number)),
+        workflow: Some("Tests"),
     };
     // It is there on every commit, queued for ever, and never has a check.
     let claude = Suite {
         app: "claude",
         ended: None,
-        run: None,
+        workflow: None,
     };
-    fixture.github.set_suites(1, &[claude, run(1, None)]);
+    fixture.github.set_suites(1, &[claude, run(None)]);
     fixture.round().await;
     fixture.assert_not_merged("a run waits");
     let waits = ByNook::NotYet(Wait::Checks);
@@ -700,7 +760,7 @@ async fn every_run_of_github_actions_has_to_end_well_also_without_a_job() {
         ("CANCELLED", "cancelled"),
         ("STARTUP_FAILURE", "startup failure"),
     ] {
-        fixture.github.set_suites(1, &[claude, run(1, Some(ended))]);
+        fixture.github.set_suites(1, &[claude, run(Some(ended))]);
         fixture.round().await;
         fixture.assert_not_merged(ended);
         let not_passed = NotPassed {
@@ -712,10 +772,16 @@ async fn every_run_of_github_actions_has_to_end_well_also_without_a_job() {
         assert_eq!(fixture.readiness(), "✓ ready to merge");
     }
 
-    let again = [claude, run(1, Some("CANCELLED")), run(2, Some("SUCCESS"))];
+    // Such as one for a label, which skips the tests.
+    let later = [claude, run(Some("CANCELLED")), run(Some("SKIPPED"))];
+    fixture.github.set_suites(1, &later);
+    fixture.round().await;
+    fixture.assert_not_merged("the tests never ran");
+
+    let again = [claude, run(Some("SUCCESS")), run(Some("SKIPPED"))];
     fixture.github.set_suites(1, &again);
     fixture.round().await;
-    fixture.assert_merged_once("it ran again");
+    fixture.assert_merged_once("a person ran the same one again");
 }
 
 #[tokio::test]

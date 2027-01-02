@@ -260,6 +260,10 @@ impl Task {
     fn find_commits(&mut self, found: &CommitsFound) {
         // A run that prepares goes on with them, so there is nothing to take over.
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
+        // What the agent committed has no note.
+        if { found.by_hand.as_ref() }.is_some_and(|it| it.note().is_some()) {
+            self.merging.hold_for_nobody();
+        }
     }
 
     fn has_no_changes(&mut self) {
@@ -347,6 +351,9 @@ impl Task {
             self.turn = Some(Box::new(Turn::new(at)));
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
+        }
+        if change.to == TaskState::Running {
+            self.merging.start_agent();
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

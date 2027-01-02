@@ -274,16 +274,24 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 
 ## What nook merges by itself
 
-These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more. It still records who held a task back, as in rule 2, because you can turn the setting on later.
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more. It still records when a person or a [lead](terminal-ui/lead.md) holds a task back, as in rule 2, because you can turn the setting on later.
 
 1. Only the gates lead to such a merge. nook merges the commit on which the gates of the task passed last, and only if the task was never in Needs review. What a person had to look at once is merged by a person, whether they approved it, asked for a fix, or let the gates run again.
-2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it, and one of a person once a lead gives it another text, types into its terminal, or starts the agent or the gates again on [commits by hand](terminal-ui/by-hand.md). nook cannot tell whether such commits are from the person or from the lead. These are two holds, and the end of one leaves the other.
+2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task is also held back if not all of it is known to be what a person asked for and an agent wrote in a run of nook, see below. These are two holds, and the end of one leaves the other.
 3. Nothing is merged while the project is stopped or the setting is off.
+
+The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or releases it.
+
+- **No person asked for it.** The task is from an issue with a label or from a lead, or from an older nook, which did not record who started it. Or a lead changed the text of a task that waits, started its agent again, typed into its terminal, or opened its pull request with a title of its own. A recheck of the recorded commit by a lead holds nothing.
+- **Something in it was written by hand.** nook looks at each start of an agent whether the branch and the files are as the last step of the task left them, also if the run waited before. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too. nook cannot tell who wrote them: you, a lead, or anybody else.
+- **nook could not look.** Git failed, or the daemon was killed while a step ran, or the agent ran while the setting was off. Comparing the files reads all of them, so nook does it only with the setting.
+
+What is written while the setup, the agent, or the gates run [cannot be told apart](security-model.md#the-lead-of-a-project-or-a-group) from their work.
 
 The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. A person merges in these cases:
 
 - The task changes the files that say what CI does, or the message of a commit tells GitHub to run no checks.
-- A run of GitHub Actions for the commit ended in another way than with a success, neutral, or skipped, for example because it was cancelled before it had a job. If the same workflow ran again later for the same event, only the last run counts. The same is true if GitHub says of all checks together that they did not pass.
+- A run of GitHub Actions for the commit ended in another way than with a success, neutral, or skipped, for example because it was cancelled before it had a job. A later run of the same workflow does not replace it, because it can have left out the tests. Run the same one again on GitHub, and its new end counts. The same is true if GitHub says of all checks together that they did not pass.
 - The base branch has checks, and none of them ran.
 - GitHub once said that the commit conflicts with the base branch. It starts no workflow for a pull request while there is a conflict, and the end of the conflict starts none either. A new commit begins anew.
 - The last run used a `nook.toml` from a commit that the default branch on GitHub does not have. So nobody else may have seen the gates that passed.
@@ -298,9 +306,9 @@ And nook waits if GitHub would merge more than the changes that the gates and th
 4. It records that it begins, if all of this still holds in that moment. Until then, a person can hold the task back or stop the project.
 5. It sends the merge with the hash of the commit, and with a message of its own. A merge queue takes no message. So nook looks at the one that GitHub would write, and leaves the merge to a person if it tells GitHub to run no checks.
 
-If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. An [update of nook](install.md) waits until the merge is over.
+If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. Until GitHub has said then that the pull request is open, nobody can hold the task back, because the merge may be under way. An [update of nook](install.md) waits until the merge is over.
 
-If GitHub refuses, nook does not try it again with this commit, unless a person releases the task. Only a clear answer is a refusal. After any other one, such as a fault of GitHub or a limit on the number of requests, nook tries again after 1, 2, 4, and more minutes, at most an hour, and goes on with the other tasks meanwhile. A limit or a missing connection ends the round for all of them. If the base branch moved at just that moment, the next round tries again. Until it works, the clients of nook hear why, and not only the log has it.
+If GitHub refuses, nook does not try it again with this commit, unless a person releases the task. Only a clear answer is a refusal. After any other one, such as a fault of GitHub or a limit on the number of requests, nook tries again after 1, 2, 4, and more minutes, at most an hour, and goes on with the other tasks meanwhile. This wait goes on for the same commit, whatever else keeps nook from the merge in between. A limit or a missing connection ends the round for all of them. If the base branch moved at just that moment, the next round tries again. Until it works, the clients of nook hear why, and not only the log has it.
 
 Three things are not seen: the base branch of the pull request being changed on GitHub within the second between the last question and the merge, a check that a service has not announced within two minutes after the push, and what a script does that the workflows call. Use a [`[[protect]]` rule](security-model.md#what-nook-protects) for such a script.
 

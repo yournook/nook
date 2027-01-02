@@ -28,6 +28,7 @@ use crate::run::worktree::unfinished;
 pub use nook_protocol::by_hand::*;
 
 pub mod event;
+pub mod files;
 pub(crate) mod left;
 pub(crate) mod start;
 

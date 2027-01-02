@@ -245,6 +245,8 @@ fn remove_git_files(nook: &NookDir, project: &ProjectName, id: TaskId) {
     let _ = std::fs::remove_file(nook.task_index(project, id));
     let _ = std::fs::remove_file(nook.changes_index(project, id));
     let _ = std::fs::remove_dir_all(nook.changes_objects(project, id));
+    let _ = std::fs::remove_file(nook.files_index(project, id));
+    let _ = std::fs::remove_dir_all(nook.files_objects(project, id));
 }
 
 /// For a step whose end this daemon could not record because the event store failed. The settings

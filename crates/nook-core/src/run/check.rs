@@ -45,6 +45,7 @@ use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
+use crate::run::by_hand::files::FilesAt;
 use crate::run::interruption::lasting;
 use crate::run::judgment::{self, EndedCheck, Facts};
 use crate::run::refs::{self, GitSettings};
@@ -66,6 +67,8 @@ pub(crate) mod with_daemon;
 pub struct CheckRun<'a> {
     pub task: &'a Task,
     pub project: &'a ProjectName,
+    /// For the files that the gates leave. `None` if nobody asks for them.
+    pub place: Option<FilesAt<'a>>,
     /// Its `worktree` is the one that the worktree was prepared with, which a recheck takes from
     /// the events and not from the files.
     pub config: &'a LoadedConfig,
@@ -166,7 +169,7 @@ pub async fn run(
     let mut cancel = pin!(lasting(cancel));
     let ran = run_all(supervisor, store, &run, &gates, cancel.as_mut()).await;
     // It is recorded before anybody can see that the task ends.
-    let left = by_hand::left::look(store, run.git.common_dir(), id);
+    let left = by_hand::left::look(store, run.git.common_dir(), id, run.place.as_ref());
     let checks = match ran {
         Ok(ended) => {
             left.record(store).await;

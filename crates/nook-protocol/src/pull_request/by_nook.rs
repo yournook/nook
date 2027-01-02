@@ -72,9 +72,10 @@ pub enum Never<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Held {
     ByPerson,
-    /// No person started the task in Nook, or gave it what it was asked last, or a lead started a
-    /// run on commits by hand. It is also so if an older Nook made it, which did not record who
-    /// asked for that.
+    /// Not all of it is from a person who asked for it and an agent of Nook who wrote it: no person
+    /// started the task in Nook, or gave it what it was asked last, or the branch or the worktree
+    /// had something by hand when an agent or the gates started. It is also so if Nook could not
+    /// look, or an older Nook made the task.
     NobodyStarted,
     /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
     /// another branch now.
@@ -126,7 +127,8 @@ pub enum Wait<'a> {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Merging {
-    /// What the task is asked is from a person, or a person has allowed the merge since.
+    /// A person asked for all of it, and only an agent of Nook wrote it, as far as Nook knows. Or a
+    /// person has allowed the merge since.
     is_from_person: bool,
     is_held_by_person: bool,
     /// When the last run started.
@@ -200,7 +202,14 @@ impl Merging {
         }
     }
 
-    /// What the task is asked now is from nobody who started it.
+    /// Without the setting, Nook does not look whether somebody else changed the files before.
+    pub(crate) fn start_agent(&mut self) {
+        if !self.is_on {
+            self.hold_for_nobody();
+        }
+    }
+
+    /// Something in the task is not known to be from the person who started it or from its agent.
     pub(crate) fn hold_for_nobody(&mut self) {
         self.is_from_person = false;
     }

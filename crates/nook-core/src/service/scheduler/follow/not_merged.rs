@@ -30,11 +30,14 @@ struct Tries {
     count: u32,
     why: String,
     next: Instant,
+    /// Whether nothing but this keeps the task from the merge.
+    is_shown: bool,
 }
 
 impl Unmerged {
     pub(crate) fn of(&self, project: &ProjectName) -> Vec<TaskNotMerged> {
-        let of_project = self.0.iter().filter(|((name, _), _)| name == project);
+        let of_project = self.0.iter();
+        let of_project = of_project.filter(|((name, _), it)| name == project && it.is_shown);
         let told = of_project.map(|((_, task), tries)| TaskNotMerged {
             task: *task,
             commit: tries.commit.clone(),
@@ -72,6 +75,7 @@ impl Unmerged {
             count,
             why,
             next,
+            is_shown: true,
         };
         self.0.insert((project.clone(), id), tries);
         is_new
@@ -141,12 +145,23 @@ impl Scheduler {
         }
     }
 
-    /// The other tasks of `project` are merged, or something else keeps them from it now.
-    pub(super) fn keep_unmerged(&self, project: &ProjectName, of: &[TaskId]) {
+    /// The next try of an open task stays when it was to be, also if something else keeps the task
+    /// from the merge meanwhile, such as one question to GitHub without an answer. Then only the
+    /// reason is hidden: `tried` are the others.
+    pub(super) fn keep_unmerged(&self, project: &ProjectName, tasks: &[Task], tried: &[TaskId]) {
+        let commit_of = |id: &TaskId| {
+            let task = tasks.iter().find(|task| task.id == *id)?;
+            let pull_request = task.pull_request.as_ref()?;
+            (!task.state.is_closed()).then_some(&pull_request.commit)
+        };
         self.change_unmerged(project, |unmerged| {
-            unmerged
-                .0
-                .retain(|(name, id), _| name != project || of.contains(id));
+            unmerged.0.retain(|(name, id), tries| {
+                if name != project {
+                    return true;
+                }
+                tries.is_shown = tried.contains(id);
+                commit_of(id) == Some(&tries.commit)
+            });
         });
     }
 

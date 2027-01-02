@@ -214,7 +214,7 @@ When the agent has ended, nook commits everything in the worktree that is not co
 
 - the files of `worktree.copy` and the links of `worktree.shared`,
 - [what the setup made](#what-the-setup-made) and nobody has changed since,
-- files that macOS writes by itself: `.DS_Store`, and those whose name begins with `._`.
+- files that macOS writes by itself: `.DS_Store`, and those whose name begins with `._`. nook looks at how such a file begins, so one that somebody else wrote is committed like any other.
 
 Such a file does not stop a gate either, and goes away with the worktree. If Git tracks a file, or the agent commits it itself, it counts like any other.
 
@@ -308,7 +308,7 @@ The second hold of rule 2 is for the following tasks. What a person corrected by
 - **Something in it was written by hand.** What no agent wrote is merged by a person. So nook [compares the files](#how-nook-notices-what-somebody-else-wrote) between its steps. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too, and so does a commit that nook makes when it drops a task with files that are not committed, once the task runs again. nook cannot tell who wrote them: you, a lead, or anybody else.
 - **nook could not look.** Git failed, or reading the files took more than a minute, or the agent ran while the setting was off. If the daemon was killed while a step ran, nobody has recorded what the step did, so it can look like something that somebody else did.
 
-nook records each of these reasons once, with the commit or the names of the files, and keeps them in the order in which they came. A release ends the reasons that the person was shown. One that came after that holds the task back again.
+nook records each of these reasons with the commit or the names of the files, and keeps them in the order in which they came. Each has a number, and a release names the numbers that the person was shown. A reason that came later stays, also if it says the same as an earlier one.
 
 Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, what nook itself changes, such as when it takes the base branch in, and [files that macOS writes by itself](#what-nook-commits). nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
 
@@ -316,16 +316,18 @@ Some things do not hold a task back: a commit that the setup makes before an age
 
 nook records what the files of the task are after each step: after the setup, the agent, and each gate, and after it has committed or moved the branch itself. It compares them with that at these moments:
 
-- before the setup and the agent, also if the run waited,
+- right before each setup and each start of an agent, after everything that the run waited for,
 - when it has staged what it is about to commit, so that nothing gets into the commit after the comparison,
 - right after it brought in the changes of an earlier task,
 - before each gate, also if the gate waited for its turn or for the start of the project.
 
 The files that Git tracks count, those that it would add, those in submodules, which commit each submodule has checked out, and a merge that somebody began and did not finish. If the files of nook's own commit or merge are not what it wrote, somebody changed them meanwhile, and that counts too.
 
-What is merged is the commit that the gates ran on, because no gate starts if the files differ from it. nook cannot tell a file that changes while a gate runs [from what the gate writes](security-model.md#what-nook-does-not-protect-against). It remembers such a file. If a later commit of nook has it just as it was then, a person merges the task, also if the gate wrote it: no agent did.
+What is merged is the commit that the gates ran on, because no gate starts if the files differ from it. nook cannot tell a file that changes while a gate runs [from what the gate writes](security-model.md#what-nook-does-not-protect-against). It remembers such a file. If it is still there when a setup, an agent, or a commit of nook comes next, and Git would commit it, a person merges the task, also if the gate wrote it: no agent did.
 
-Once one of these comparisons holds the task back, nook compares nothing more until a person releases the task, because the person has to read the whole change anyway. The release is for the files as they are at that moment, and nook records them anew.
+So if a gate leaves files that Git does not ignore, such as a report or a snapshot, every task of the project that runs a second time is left to a person. To change that, add these files to the `.gitignore`.
+
+nook goes on comparing while the task is held back, and each further change is a reason of its own. Only after it could not look at the files does it compare nothing more, because nobody knows then what they were. The release of that reason is for the files as they are at that moment, and nook records them anew. Any other release is only for what the person was shown, so an edit that nook has not found yet still counts.
 
 Without the setting, nook compares nothing. With it, nook reads all files once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, each comparison and each new record takes about 25 milliseconds, and about half a second in one with 100,000. There is one of both for each gate. A commit by nook costs about three times as much as a comparison on top, and the record of 100,000 files takes 21 MB for each task until it is cleaned.
 

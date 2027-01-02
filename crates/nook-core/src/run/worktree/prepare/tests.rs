@@ -4,11 +4,12 @@ use std::process::ExitStatus;
 use std::task::Context;
 use std::task::Poll::{Pending, Ready};
 
-use nook_protocol::event::TaskCreated;
+use nook_protocol::event::{ConfigRecorded, Event, Origin, TaskCreated};
 use nook_test_support::{TempHome, TestRepo, system_path};
 use tokio::time::{sleep, timeout};
 
 use super::*;
+use crate::records::config::event::samples::sample_config;
 use crate::records::stop::StoppedBy;
 use crate::records::store::Stores;
 use crate::records::store::fixture::created;
@@ -70,6 +71,8 @@ struct Fixture {
     store: EventStore,
     task: Task,
     project: ProjectName,
+    nook: NookDir,
+    git_dir: PathBuf,
     logs: PathBuf,
     // The last one, because it removes the files of all others.
     home: TempHome,
@@ -80,12 +83,15 @@ impl Fixture {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("repo"));
         repo.write("tracked", "x\n").commit("initial commit");
+        let worktree = home.path().join("worktree");
+        let add = ["worktree", "add", "-q", "-b", "nook/1"];
+        repo.git(&[&add[..], &[worktree.to_str().unwrap()]].concat());
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
         let stores = Stores::new(nook.clone());
         let mut store = stores.create(&project).unwrap();
         let task = store.create_task(|_| TaskCreated {
-            worktree: repo.path().to_path_buf(),
+            worktree,
             ..created("nook/1")
         });
         let task = task.unwrap();
@@ -96,8 +102,72 @@ impl Fixture {
             store,
             task,
             project,
+            nook,
+            git_dir: repo.path().join(".git"),
             home,
         }
+    }
+
+    /// Nook may merge the task by itself, and the worktree is as it left it.
+    async fn merging_by_itself() -> Self {
+        let mut fixture = Self::new();
+        let config = ConfigRecorded {
+            auto_merge: true,
+            ..sample_config()
+        };
+        let config = Event::ConfigRecorded(config);
+        fixture.store.record(fixture.task.id, config).unwrap();
+        let (place, id) = (fixture.place(), fixture.task.id);
+        let mut store = fixture.stores.open(&fixture.project).unwrap();
+        files::keep(&mut store, id, Some(&place)).await.unwrap();
+        fixture
+    }
+
+    fn place(&self) -> FilesAt<'_> {
+        FilesAt {
+            nook: &self.nook,
+            project: &self.project,
+            repo: &self.git_dir,
+            in_gates: false,
+        }
+    }
+
+    fn write(&self, name: &str) {
+        fs::write(self.task.worktree.join(name), "by hand\n").unwrap();
+    }
+
+    /// What a comparison after everything else finds is among it.
+    async fn origins(&self) -> Vec<Origin> {
+        let (place, id) = (self.place(), self.task.id);
+        let mut store = self.stores.open(&self.project).unwrap();
+        files::hold_if_changed(&mut store, id, Some(&place)).await;
+        let others = store.task(id).unwrap().others_in_it().to_vec();
+        others.into_iter().map(|it| it.origin).collect()
+    }
+
+    async fn prepare(&mut self, setup: &str) -> Result<(), String> {
+        let config = setup_of(setup);
+        let environment = [("PATH", system_path())].into_iter().collect();
+        let preparation = Preparation {
+            nook: &self.nook,
+            task: &self.task,
+            project: &self.project,
+            repo: &self.task.worktree,
+            config: &config,
+            earlier: None,
+            has_run: false,
+            environment: &environment,
+            logs: &self.logs,
+            place: Some(FilesAt {
+                nook: &self.nook,
+                project: &self.project,
+                repo: &self.git_dir,
+                in_gates: false,
+            }),
+        };
+        let ends = prepare(&self.supervisor, &mut self.store, preparation, pending());
+        let ended = timeout(DEADLINE, ends).await.expect("it ends");
+        ended.map_err(|error| describe(&error))
     }
 
     /// The setup of now succeeds if there is a file `started` beside the worktree.
@@ -106,26 +176,25 @@ impl Fixture {
         first: &str,
         cancel: impl Future<Output = ()>,
     ) -> Result<(), String> {
-        let setup = |command: &str| config::Worktree {
-            base: None,
-            setup: Some(command.to_owned()),
-            setup_timeout: DEADLINE,
-            copy: Vec::new(),
-            shared: Vec::new(),
-        };
         let environment = [("PATH", system_path())].into_iter().collect();
         let preparation = Preparation {
-            nook: &NookDir::new(self.home.nook_dir()),
+            nook: &self.nook,
             task: &self.task,
             project: &self.project,
             repo: &self.task.worktree,
-            config: &setup(first),
+            config: &setup_of(first),
             earlier: None,
             has_run: true,
             environment: &environment,
             logs: &self.logs,
+            place: Some(FilesAt {
+                nook: &self.nook,
+                project: &self.project,
+                repo: &self.git_dir,
+                in_gates: false,
+            }),
         };
-        let now = setup("test -e ../started");
+        let now = setup_of("test -e ../started");
         let git = TaskGit::open(&self.task.worktree, self.home.path().join("index")).unwrap();
         let git = Arc::new(git);
         let (supervisor, store) = (&self.supervisor, &mut self.store);
@@ -145,6 +214,23 @@ impl Fixture {
         let id = self.task.id;
         move || store.history(id).unwrap().placed.is_some()
     }
+}
+
+fn setup_of(command: &str) -> config::Worktree {
+    config::Worktree {
+        base: None,
+        setup: Some(command.to_owned()),
+        setup_timeout: DEADLINE,
+        copy: Vec::new(),
+        shared: Vec::new(),
+    }
+}
+
+fn new_files(names: &[&str]) -> Vec<Origin> {
+    vec![Origin::Files {
+        names: names.iter().map(ToString::to_string).collect(),
+        more: 0,
+    }]
 }
 
 const FAILS: &str = "echo > made; exit 1";
@@ -230,4 +316,58 @@ async fn the_other_setup_waits_until_a_stopped_project_is_started() {
 
     assert_eq!(ended, Ok(()));
     assert!(fixture.second_started());
+}
+
+/// Nook waited for the lock of the project until then, and the setup changes files itself.
+#[tokio::test]
+async fn what_somebody_writes_before_the_first_setup_holds_the_task_and_what_a_setup_does_not() {
+    for (is_edited, ends) in [(false, true), (true, true), (true, false)] {
+        let mut fixture = Fixture::merging_by_itself().await;
+        if is_edited {
+            fixture.write("new");
+        }
+        let setup = format!("echo y > tracked; echo > made; {ends}");
+        assert_eq!(fixture.prepare(&setup).await.is_ok(), ends);
+        let expected = if is_edited {
+            new_files(&["new"])
+        } else {
+            Vec::new()
+        };
+        assert_eq!(fixture.origins().await, expected, "{is_edited} {ends}");
+    }
+}
+
+/// The project can be stopped for hours before the second one starts.
+#[tokio::test]
+async fn what_somebody_writes_between_two_setups_holds_the_task() {
+    for is_edited in [false, true] {
+        let mut fixture = Fixture::merging_by_itself().await;
+        let id = fixture.task.id;
+        let left = fixture.nook.files_left(&fixture.project, id);
+        fixture.store.stop_project(StoppedBy::User, None).unwrap();
+        let mut store = fixture.stores.open(&fixture.project).unwrap();
+        let started = fixture.home.path().join("started");
+        let worktree = fixture.task.worktree.clone();
+        let first = format!("rm '{}'; {FAILS}", left.display());
+        let start = async {
+            // What the first one left is known then.
+            let history = || store.history(id).unwrap();
+            while history().placed.is_none() || !left.exists() {
+                sleep(Duration::from_millis(10)).await;
+            }
+            if is_edited {
+                fs::write(worktree.join("new"), "by hand\n").unwrap();
+            }
+            fs::write(started, "").unwrap();
+            store.start_project().unwrap();
+        };
+        let (ended, ()) = tokio::join!(fixture.set_up_again(&first, pending()), start);
+        assert_eq!(ended, Ok(()));
+        let expected = if is_edited {
+            new_files(&["new"])
+        } else {
+            Vec::new()
+        };
+        assert_eq!(fixture.origins().await, expected, "{is_edited}");
+    }
 }

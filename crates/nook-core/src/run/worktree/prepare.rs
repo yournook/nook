@@ -23,6 +23,7 @@ use crate::records::transition::Trigger;
 use crate::repository::prepared::{self, made};
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
+use crate::run::by_hand::files::{self, FilesAt};
 use crate::run::step::{self, End, Ended, Surroundings};
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
@@ -45,6 +46,9 @@ pub struct Preparation<'a> {
     /// With the `[env]` of the project applied.
     pub environment: &'a Environment,
     pub logs: &'a Path,
+    /// Where the files are compared, so that what somebody else changes until the setup starts
+    /// holds the task back. `None` if nobody has to know it.
+    pub place: Option<FilesAt<'a>>,
 }
 
 /// The copies and links are recorded for [`clean`](super::clean()) before setup runs, and again
@@ -183,6 +187,7 @@ async fn run_steps(
     let Preparation {
         task, repo, config, ..
     } = *preparation;
+    files::hold_if_changed(store, task.id, preparation.place.as_ref()).await;
     let kept = preparation
         .earlier
         .map_or_default(|earlier| prepared::kept(earlier, &task.worktree, config));
@@ -192,6 +197,7 @@ async fn run_steps(
     if !(before.copied.is_empty() && before.shared.is_empty()) {
         store.record_prepared(task.id, before.clone())?;
     }
+    files::keep(store, task.id, preparation.place.as_ref()).await?;
     placed?;
     let there = (&kept, before);
     match set_up(supervisor, store, preparation, there, None, cancel).await? {
@@ -225,6 +231,8 @@ async fn set_up(
     };
     let others = made_by_others(preparation, &before).await?;
     let there = see_submodules(preparation).await;
+    // Last, because everything before can take its time.
+    files::hold_if_changed(store, task.id, preparation.place.as_ref()).await;
     let run = run_setup(supervisor, store, preparation, (setup, line), cancel);
     // It is large, and everything that waits for this would have it in its own future.
     let ended = Box::pin(run).await;
@@ -245,8 +253,10 @@ async fn set_up(
     } else {
         store.record_prepared(task.id, after)
     };
+    // Only now, because what the setup made is known by this record.
+    let noted = files::keep(store, task.id, preparation.place.as_ref()).await;
     // The end of the setup says more than what failed after it.
-    match (ended?, recorded.and(found)) {
+    match (ended?, recorded.and(found).and(noted)) {
         (SetupEnd::Failed(why), Err(error)) => {
             Err(Error::other(format!("{why}; {}", describe(&error))))
         }
@@ -272,7 +282,7 @@ async fn made_by_others(
             let there = made::untracked(&worktree)?.into_iter().map(PathBuf::from);
             Ok::<Vec<_>, Error>(
                 there
-                    .filter(|path| !made::is_left_out(&ours, path))
+                    .filter(|path| !made::is_left_out(&worktree, &ours, path))
                     .collect(),
             )
         };

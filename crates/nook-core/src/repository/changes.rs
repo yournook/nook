@@ -143,7 +143,7 @@ impl Changes {
         let mut differing = self.git.paths_that_differ(start)?;
         let left_out = self.left_out.paths_in(self.git.worktree());
         let new = &mut differing.new;
-        new.retain(|path| !is_left_out(&left_out, Path::new(path)));
+        new.retain(|path| !is_left_out(self.git.worktree(), &left_out, Path::new(path)));
         Ok(differing)
     }
 

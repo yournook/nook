@@ -305,7 +305,16 @@
       },
       "closed_undecided": true,
       "merging": {
-        "from": "person",
+        "others": [
+          {
+            "number": 3,
+            "origin": "lead"
+          },
+          {
+            "number": 5,
+            "origin": "unwatched"
+          }
+        ],
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",
@@ -327,7 +336,8 @@
         },
         "refused": {
           "commit": "c0ffee",
-          "detail": "pull request #40 was not merged: a rule does not allow it"
+          "detail": "pull request #40 was not merged: a rule does not allow it",
+          "was_held": false
         }
       },
       "issue": {
@@ -705,7 +715,16 @@
       },
       "closed_undecided": true,
       "merging": {
-        "from": "person",
+        "others": [
+          {
+            "number": 3,
+            "origin": "lead"
+          },
+          {
+            "number": 5,
+            "origin": "unwatched"
+          }
+        ],
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",
@@ -727,7 +746,8 @@
         },
         "refused": {
           "commit": "c0ffee",
-          "detail": "pull request #40 was not merged: a rule does not allow it"
+          "detail": "pull request #40 was not merged: a rule does not allow it",
+          "was_held": false
         }
       },
       "issue": {

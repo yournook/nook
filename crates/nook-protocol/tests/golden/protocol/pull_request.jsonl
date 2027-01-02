@@ -39,13 +39,18 @@
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": true
+  "held": true,
+  "shown": []
 }
 {
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": false
+  "held": false,
+  "shown": [
+    3,
+    5
+  ]
 }
 {
   "type": "close_pull_request",
@@ -460,6 +465,19 @@
   "seq": 28,
   "task": 7,
   "recorded_at_ms": 1700000000028,
+  "kind": "merge_held",
+  "data": {
+    "held": false,
+    "by": "nobody",
+    "what": "lead",
+    "ends": 3
+  }
+}
+{
+  "type": "event",
+  "seq": 28,
+  "task": 7,
+  "recorded_at_ms": 1700000000028,
   "kind": "merge_started",
   "data": {
     "number": 40,
@@ -476,6 +494,7 @@
   "kind": "merge_failed",
   "data": {
     "commit": "c0ffee",
-    "detail": "pull request #40 was not merged: a rule does not allow it"
+    "detail": "pull request #40 was not merged: a rule does not allow it",
+    "was_held": false
   }
 }

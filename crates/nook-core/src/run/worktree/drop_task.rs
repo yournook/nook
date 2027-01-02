@@ -287,7 +287,8 @@ fn save_and_remove(
     if let (_, Some(undecided)) = undecided(&git, task, history, &left_out)? {
         store.record(task.id, undecided)?;
     }
-    let recorded = commit(&git, task, &merged, &left_out, history)?;
+    // Nobody records this commit, so a later run finds it, and then a person merges the task.
+    let (recorded, _) = commit(&git, task, &merged, &left_out, history, None)?;
     let untracked = check_no_changes(&git, &not_committed)?;
     let problems = tear_down(store, place.repo, task, Some(&git), &untracked, teardown)?;
     let saved = recorded.created.then_some(recorded.commit);

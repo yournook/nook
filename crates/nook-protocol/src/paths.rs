@@ -256,6 +256,12 @@ impl NookDir {
         self.project_dir(project).join(format!("files-{id}"))
     }
 
+    /// Like [`files_index`](Self::files_index), for when a person releases the task.
+    #[must_use]
+    pub fn files_index_of_release(&self, project: &ProjectName, id: TaskId) -> PathBuf {
+        self.project_dir(project).join(format!("release-{id}"))
+    }
+
     /// What the files of the task were after its last step. It goes with the worktree.
     #[must_use]
     pub fn files_left(&self, project: &ProjectName, id: TaskId) -> PathBuf {

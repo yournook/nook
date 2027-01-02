@@ -22,7 +22,7 @@ use crate::records::transition::Trigger;
 use crate::repository::bases::is_ancestor;
 use crate::repository::branch::{find_branch, resolve_branch};
 use crate::repository::git::{git, listed, untracked_path};
-use crate::repository::prepared::{self, made::is_below};
+use crate::repository::prepared::{self, made::is_left_out};
 use crate::repository::task_git::{TaskGit, dir_of};
 use crate::run::start::unrecorded;
 use crate::system::error::describe;
@@ -250,7 +250,7 @@ pub(super) fn check_no_changes(
     let mut changes = Vec::new();
     for entry in found.changes {
         match untracked_path(&entry) {
-            Some(path) if is_below(prepared, path) => ours.push(path.to_path_buf()),
+            Some(path) if is_left_out(worktree, prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }

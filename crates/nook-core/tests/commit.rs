@@ -23,7 +23,9 @@ use nook_core::system::supervisor::Supervisor;
 use nook_protocol::event::{
     CommitRecorded, DiffSummary, Event, FileChange, RefsChanged, TaskCreated,
 };
-use nook_test_support::{FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable};
+use nook_test_support::{
+    APPLE_DOUBLE, DS_STORE, FakeAgent, Step, TempHome, TestRepo, git, waiter, write_executable,
+};
 use tokio::time::timeout;
 
 const LONG: Duration = Duration::from_secs(60);
@@ -93,7 +95,7 @@ impl Fixture {
     async fn commit(&mut self, task: &Task, git: &Arc<TaskGit>) -> Result<CommitRecorded, Error> {
         let diff = self.diff_path();
         let (store, base, config) = (&mut self.store, &self.base, &self.config);
-        let (recorded, _) = commit::run(store, task, base, config, git, &diff).await?;
+        let (recorded, _) = commit::run(store, task, base, config, git, &diff, None).await?;
         Ok(recorded)
     }
 
@@ -112,6 +114,7 @@ impl Fixture {
             has_run: false,
             environment: &environment,
             logs: &logs,
+            place: None,
         };
         let cancel = std::future::pending();
         worktree::prepare(&supervisor, &mut self.store, preparation, cancel)
@@ -252,6 +255,39 @@ async fn an_added_an_edited_and_a_deleted_file_go_into_one_commit() {
     assert_eq!(fixture.recorded_commits(), [expected]);
     let task = fixture.store.task(fixture.task.id).unwrap();
     assert_eq!(task.state, TaskState::Verifying);
+}
+
+/// The Finder writes one of them, and macOS the others on a disk that cannot keep what a file has
+/// besides its text.
+#[tokio::test]
+async fn files_that_macos_writes_by_itself_are_committed_only_if_git_tracks_them() {
+    let files: [(&str, &[u8]); 2] = [("tracked/.DS_Store", b"old"), (".gitignore", b"ignored\n")];
+    let mut fixture = Fixture::new(&files);
+    let (task, git) = fixture.run_agent(FakeAgent::new()).await;
+    let worktree = TestRepo::at(fixture.worktree());
+    for (name, text) in [
+        ("tracked/.DS_Store", DS_STORE),
+        (".DS_Store", DS_STORE),
+        ("ignored/.DS_Store", DS_STORE),
+        ("dir/._added", APPLE_DOUBLE),
+        ("dir/added", "new\n"),
+        ("._dir/file", "new\n"),
+        // Somebody else gave it the name.
+        ("dir/._needed", "new\n"),
+        ("other/.DS_Store", "new\n"),
+        ("ignored/._needed", "new\n"),
+    ] {
+        worktree.write(name, text);
+    }
+
+    fixture.commit(&task, &git).await.unwrap();
+
+    assert_eq!(
+        fixture.changes_of_last_commit(),
+        "A\t._dir/file\nA\tdir/._needed\nA\tdir/added\nA\tother/.DS_Store\n\
+         M\ttracked/.DS_Store"
+    );
+    assert_eq!(fixture.status(), "?? .DS_Store\n?? dir/._added");
 }
 
 #[tokio::test]

@@ -97,6 +97,7 @@ impl Scheduler {
         let failed = MergeFailed {
             commit: target.commit.clone(),
             detail: "a person merges it now".to_owned(),
+            was_held: false,
         };
         store.record_merge_failed(id, failed)
     }

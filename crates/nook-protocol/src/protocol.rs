@@ -435,13 +435,19 @@ pub enum Request {
     /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
     /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
     /// To hold the task back is about every run of it, so the `run` counts only if `held` is false.
-    /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
+    /// If Nook has asked GitHub for the merge already, the merge can still come, see
+    /// [`Task::is_held_too_late`](crate::task::Task::is_held_too_late). It answers
+    /// [`Response::Task`].
     HoldMerge {
         project: ProjectName,
         task: TaskId,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         run: Option<u32>,
         held: bool,
+        /// For the end of a hold: the [numbers](crate::pull_request::FromOthers::number) of the
+        /// reasons that the person was shown. Every other one stays. See
+        /// [`release_merge`](Self::release_merge).
+        shown: Vec<u64>,
     },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
@@ -659,6 +665,20 @@ impl Request {
     #[must_use]
     pub fn types() -> &'static [&'static str] {
         names_of_variants::<Self>("type")
+    }
+
+    /// Lets Nook merge the `task` as the person was shown it, with [what is in
+    /// it](Task::others_in_it).
+    #[must_use]
+    pub fn release_merge(project: ProjectName, task: &Task) -> Self {
+        let shown = task.others_in_it().iter().map(|it| it.number);
+        Self::HoldMerge {
+            project,
+            task: task.id,
+            run: Some(task.runs),
+            held: false,
+            shown: shown.collect(),
+        }
     }
 
     /// Which processes of agents may send this. A person may send everything.

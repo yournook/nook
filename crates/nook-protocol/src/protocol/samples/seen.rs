@@ -60,7 +60,10 @@ pub fn all() -> Samples {
             agent: None,
         }),
         seen!(StartConversation {}),
-        seen!(HoldMerge { held: false }),
+        seen!(HoldMerge {
+            held: false,
+            shown: Vec::new(),
+        }),
         seen!(ClosePullRequest {
             number: 41,
             reason: None,

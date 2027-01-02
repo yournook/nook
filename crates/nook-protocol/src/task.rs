@@ -22,7 +22,9 @@ use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
-use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::pull_request::{
+    self, Merging, Problem, PullRequestStatus, PullRequestUnreachable, Readiness,
+};
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
 
@@ -362,6 +364,9 @@ pub struct Task {
     /// Its pull request was closed without a merge, and no person has decided yet.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed_undecided: bool,
+    /// [`Task::merge_by_nook`] says what follows from it.
+    #[serde(default, skip_serializing_if = "Merging::is_empty")]
+    pub merging: Box<Merging>,
     /// As the agent gets it.
     pub issue: Option<Issue>,
     pub by_label: bool,
@@ -569,6 +574,7 @@ pub mod samples {
             pull_request_unreachable: None,
             push_failed: None,
             closed_undecided: false,
+            merging: Box::default(),
             interactive: false,
             talks: false,
             scope: Vec::new(),

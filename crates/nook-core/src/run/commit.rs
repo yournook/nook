@@ -13,6 +13,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use nook_protocol::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
+use nook_protocol::pull_request::skips_ci;
 use tokio::task::spawn_blocking;
 
 pub(crate) use self::unsolved::undecided;
@@ -37,6 +38,9 @@ mod unsolved;
 /// Without it, Git leaves out a submodule that has `ignore = all` in `.gitmodules`, which the agent
 /// can write.
 pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
+
+/// 16 MiB.
+const MAX_MESSAGES: usize = 16_777_216;
 
 /// Only the owner can read the file `diff`. If the run takes over commits, or if nook has just
 /// merged the base branch, the worktree must hold exactly that, and nothing is committed.
@@ -284,6 +288,32 @@ fn message(task: &Task, solves: bool) -> String {
     format!("{title}{later}\n\nNook-Task: {id}")
 }
 
+/// Looks at every commit that the pull request brings, because a squash can have all of their
+/// messages in its own. `most` bytes of them, or more, are not read, and count as if one said so.
+fn tells_to_skip_ci(
+    git: &TaskGit,
+    base_commit: &str,
+    commit: &str,
+    most: usize,
+) -> Result<bool, Error> {
+    let range = format!("{base_commit}..{commit}");
+    let messages = git.git([
+        "-c",
+        "log.showSignature=false",
+        "log",
+        "-z",
+        "--encoding=UTF-8",
+        "--format=%B",
+        &range,
+    ]);
+    let messages = messages.bytes_up_to(most)?;
+    if messages.len() >= most {
+        return Ok(true);
+    }
+    let messages = String::from_utf8_lossy(&messages);
+    Ok(messages.split('\0').any(skips_ci))
+}
+
 fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<DiffSummary, Error> {
     let output = git.git([
         "diff-tree",
@@ -298,7 +328,12 @@ fn diff_summary(git: &TaskGit, base_commit: String, commit: &str) -> Result<Diff
     ]);
     let files = parse_changes(&output.entries()?)
         .ok_or_else(|| Error::git("diff-tree", "unexpected output"))?;
-    Ok(DiffSummary { base_commit, files })
+    let skips_ci = tells_to_skip_ci(git, &base_commit, commit, MAX_MESSAGES)?;
+    Ok(DiffSummary {
+        base_commit,
+        files,
+        skips_ci: Some(skips_ci),
+    })
 }
 
 /// Parses `:<modes and objects> <status>` and `<path>` of every file, and then what
@@ -340,3 +375,6 @@ fn parse_numstat(entry: &str, new: &HashSet<&str>) -> Option<FileChange> {
         deleted: count(deleted)?,
     })
 }
+
+#[cfg(test)]
+mod tests;

@@ -83,6 +83,8 @@ fn config(command: &str, copy: &str) -> Event {
         retry: crate::records::config::RetryRule::default(),
         worktree: worktree(copy),
         env: Vec::new(),
+        auto_merge: false,
+        base_branch: None,
     })
 }
 
@@ -95,6 +97,7 @@ fn ended() -> Vec<Event> {
         Event::DiffSummaryRecorded(DiffSummary {
             base_commit: "ba5e".to_owned(),
             files: Vec::new(),
+            skips_ci: Some(false),
         }),
     ]
 }

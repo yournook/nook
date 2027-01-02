@@ -8,6 +8,7 @@ fn only_a_task_without_a_changed_file_has_changed_nothing() {
     let mut changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let expected = Signal {
         kind: SignalKind::NothingChanged,

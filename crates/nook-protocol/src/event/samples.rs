@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
-use super::{AgentNote, Event, RecordedEvent, StateChanged, TaskCreated};
+use super::{AgentNote, Event, RecordedEvent, StartedBy, StateChanged, TaskCreated};
 use crate::queue::Priority;
 use crate::task::{TaskId, TaskState};
 
@@ -22,6 +22,7 @@ pub fn created(branch: &str) -> TaskCreated {
         after: Vec::new(),
         blocked_by: Vec::new(),
         priority: Priority::Normal,
+        started_by: Some(StartedBy::Person),
     }
 }
 

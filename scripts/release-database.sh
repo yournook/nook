@@ -122,7 +122,7 @@ jq -n -c '{ state: "SUCCESS", contexts: {
     nodes: [{
         __typename: "CheckRun", name: "test", status: "COMPLETED", conclusion: "SUCCESS",
         databaseId: 1, detailsUrl: "https://github.com/yournook/app/actions/runs/1/job/1",
-        checkSuite: { app: { slug: "github-actions" },
+        checkSuite: { status: "COMPLETED", app: { slug: "github-actions" },
             workflowRun: { event: "push", workflow: { name: "CI" } } },
     }],
 } }' >"$checks.part"

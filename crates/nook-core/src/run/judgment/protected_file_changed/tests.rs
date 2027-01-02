@@ -31,6 +31,7 @@ fn a_new_file_has_the_reasons_of_the_rules_that_do_not_ignore_it() {
             file("tests/changed", false),
             file("tests/new", true),
         ],
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         let mut config = facts.config.clone();
@@ -74,6 +75,7 @@ fn each_protected_file_has_one_signal_with_the_reason_of_every_rule() {
         ]
         .map(file)
         .to_vec(),
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         let mut config = facts.config.clone();

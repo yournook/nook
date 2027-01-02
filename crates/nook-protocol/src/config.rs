@@ -77,6 +77,8 @@ pub struct Config {
     /// The rules of `~/.nook/nook.toml` come first.
     pub risk: Vec<RiskRule>,
     pub auto_pull_request: bool,
+    /// Whether Nook merges what passed by itself. Without `auto_pull_request`, it does nothing.
+    pub auto_merge: bool,
     pub issue_labels: IssueLabels,
     /// This is `None` for the default agent. There may be no agent of this name, see
     /// [`Config::agent_for_issues`].

@@ -72,6 +72,8 @@
       }
     ],
     "auto_pull_request": true,
+    "auto_merge": true,
+    "base_branch": "main",
     "retry": {
       "max": 2,
       "wait_ms": 60000,

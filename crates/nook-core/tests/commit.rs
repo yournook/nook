@@ -272,7 +272,7 @@ async fn a_change_left_after_the_agents_own_commit_goes_into_one_commit_on_top()
         fixture.recorded_commits(),
         [CommitRecorded {
             commit,
-            created: true
+            created: true,
         }]
     );
 }
@@ -294,9 +294,27 @@ async fn the_agents_own_commit_is_recorded_when_nothing_is_left() {
         fixture.recorded_commits(),
         [CommitRecorded {
             commit,
-            created: false
+            created: false,
         }]
     );
+}
+
+#[tokio::test]
+async fn a_message_that_keeps_github_from_checking_is_noticed_in_every_commit() {
+    let mut fixture = Fixture::new(&[]);
+    let agent = FakeAgent::new()
+        .write("first", "1\n")
+        .commit("Add it [skip ci]")
+        .write("second", "2\n")
+        .commit("Add the other one");
+    fixture.run(agent).await.unwrap();
+    assert_eq!(fixture.commits_on_top(), "2");
+    assert_eq!(fixture.recorded_summaries()[0].skips_ci, Some(true));
+
+    let mut fixture = Fixture::new(&[]);
+    let agent = FakeAgent::new().write("first", "1\n").commit("Add it");
+    fixture.run(agent).await.unwrap();
+    assert_eq!(fixture.recorded_summaries()[0].skips_ci, Some(false));
 }
 
 #[tokio::test]
@@ -311,14 +329,15 @@ async fn the_base_commit_is_recorded_when_the_agent_changes_nothing() {
         fixture.recorded_commits(),
         [CommitRecorded {
             commit: base_commit.clone(),
-            created: false
+            created: false,
         }]
     );
     assert_eq!(
         fixture.recorded_summaries(),
         [DiffSummary {
             base_commit,
-            files: Vec::new()
+            files: Vec::new(),
+            skips_ci: Some(false),
         }]
     );
 }
@@ -370,6 +389,7 @@ async fn the_diff_summary_counts_the_lines_of_every_file_against_the_base() {
                 file("image", false, None, None),
                 file("with space \u{e9}", true, Some(1), Some(0)),
             ],
+            skips_ci: Some(false),
         }]
     );
 }

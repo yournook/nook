@@ -15,6 +15,7 @@ fn found(changed: &[RefsChanged]) -> Vec<(Subject, String)> {
     let diff = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let signals = facts(&diff, |facts| {
         super::detect(&Facts {

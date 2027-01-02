@@ -9,7 +9,7 @@ one that no other file imports.
 open Lean
 
 /-- The theorems of the four rules of a task, of the five rules of a project, of the order in which
-its tasks start, of tasks that run again, and of cleaning. -/
+its tasks start, of tasks that run again, of cleaning, and of what Nook merges by itself. -/
 def rules : List Name :=
   [`Nook.passed_in_three_ways, `Nook.not_created_passed,
     `Nook.began_passed_by_talk_fix_update_or_recheck,
@@ -34,7 +34,11 @@ def rules : List Name :=
     `Nook.no_retry_while_stopped, `Nook.queued_retry_gives_way,
     `Nook.resumed_needs_verdict, `Nook.resumes_from, `Nook.resumed_can_pass,
     `Nook.gone_conversation_asks, `Nook.gone_conversation_can_be_retried,
-    `Nook.removed_belongs_to_nobody, `Nook.removable_states]
+    `Nook.removed_belongs_to_nobody, `Nook.removable_states,
+    `Nook.nook_merges_only_what_the_gates_passed,
+    `Nook.nook_merges_nothing_that_needed_a_person,
+    `Nook.held_until_person, `Nook.nobody_started_is_held,
+    `Nook.no_merge_while_stopped_or_off, `Nook.nook_merges_what_passed]
 
 /-- The axioms of Lean itself. -/
 def standard : List Name := [``propext, ``Classical.choice, ``Quot.sound]

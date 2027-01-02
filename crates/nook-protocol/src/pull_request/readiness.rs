@@ -119,7 +119,8 @@ pub fn readiness<'a>(
 /// How far it is if nothing is wrong with it.
 pub(super) fn if_open(pull_request: &PullRequest, status: &PullRequestStatus) -> Open {
     let mut checks = status.checks.iter();
-    let runs = checks.any(|check| check.outcome == PullRequestCheckOutcome::Running);
+    let runs = status.has_checks_to_come
+        || checks.any(|check| check.outcome == PullRequestCheckOutcome::Running);
     let is_decided = status.checks_registered
         && status.mergeability != Mergeability::Unknown
         && status.rules != Rules::Unknown;

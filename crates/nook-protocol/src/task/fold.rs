@@ -11,7 +11,7 @@ use crate::event::{
     Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
-use crate::pull_request::PullRequestStatus;
+use crate::pull_request::{Merging, PullRequestStatus};
 use crate::queue::{PrioritySource, Turn, arrange};
 use crate::refs;
 use crate::retry::auto::AutoRetries;
@@ -132,6 +132,7 @@ impl Task {
             pull_request_unreachable: None,
             push_failed: None,
             closed_undecided: false,
+            merging: Box::new(Merging::new(created.started_by, created.by_label)),
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -179,7 +180,12 @@ impl Task {
             Event::ChangesTaken(built_on) => self.take_changes(built_on),
             Event::UpdatePrepared(update) => self.note_update(update),
             Event::UpdateConflicted(conflict) => self.update_conflict = Some(conflict.clone()),
-            Event::DiffSummaryRecorded(diff) if diff.files.is_empty() => self.has_no_changes(),
+            Event::DiffSummaryRecorded(diff) => {
+                if diff.files.is_empty() {
+                    self.has_no_changes();
+                }
+                self.merging.note_changes(diff);
+            }
             Event::NoteLeft(note) => self.note = Some(note.first_line()),
             Event::PullRequestRecorded(pull_request) => self.record_pull_request(pull_request),
             Event::PullRequestObserved(status) => self.observe_pull_request(status),
@@ -187,7 +193,13 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
-            Event::ConfigRecorded(config) => self.retries.keep_rule(&config.retry),
+            Event::MergeHeld(change) => self.merging.change_hold(*change),
+            Event::MergeStarted(started) => self.merging.start(started),
+            Event::MergeFailed(failed) => self.merging.fail(failed),
+            Event::ConfigRecorded(config) => {
+                self.retries.keep_rule(&config.retry);
+                self.merging.take_config(config);
+            }
             Event::StartFailed(failed) => self.start_failed = Some(failed.clone()),
             Event::ResumeDeclined(_) => self.keep_from_resuming(),
             Event::RefsChanged(changed) => {
@@ -207,6 +219,7 @@ impl Task {
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
+                self.merging.hold_for_nobody();
             }
             Event::PromptChanged(changed) => {
                 self.prompt.clone_from(&changed.prompt);
@@ -218,7 +231,6 @@ impl Task {
             Event::CommitsFound(found) => self.find_commits(found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
             Event::TaskCreated(_)
-            | Event::DiffSummaryRecorded(_)
             | Event::ProcessGroupStarted(_)
             | Event::ProcessesLeft(_)
             | Event::StartFound(_)
@@ -262,6 +274,8 @@ impl Task {
     }
 
     fn record_pull_request(&mut self, pull_request: &PullRequest) {
+        self.merging
+            .note_push(self.pull_request.as_ref(), pull_request);
         self.pull_request = Some(pull_request.clone());
         self.pull_request_status = None;
         self.pull_request_unreachable = None;
@@ -271,6 +285,7 @@ impl Task {
 
     fn observe_pull_request(&mut self, status: &PullRequestStatus) {
         self.note_closing(status);
+        self.merging.note_queue(status);
         self.pull_request_status = Some(status.clone());
         self.pull_request_unreachable = None;
     }
@@ -305,6 +320,8 @@ impl Task {
         self.reason = reason;
         self.stopped_by = None;
         self.retries.lose_state();
+        // Whether it was that the task needs a person is not known.
+        self.merging.note_need();
         self.limit_wait.lose_state();
     }
 
@@ -360,6 +377,9 @@ impl Task {
         }
         if change.to == TaskState::Running {
             self.account = None;
+        }
+        if change.to == TaskState::NeedsReview || change.decision.is_some() {
+            self.merging.note_need();
         }
         if let Some(decision) = &change.decision {
             self.note = None;

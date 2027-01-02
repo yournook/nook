@@ -16,6 +16,10 @@ use crate::task::TaskState;
 /// A pull request as GitHub told it last. The text in it can be from anyone who can write to the
 /// pull request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each one is a fact of its own about the pull request"
+)]
 pub struct PullRequestStatus {
     pub state: PullRequestState,
     pub commit: String,
@@ -38,7 +42,45 @@ pub struct PullRequestStatus {
     /// GitHub lists a check of `commit`, or had [`CHECKS_REGISTERED_WITHIN`] to do so. Until then,
     /// a commit without checks may only not have them yet.
     pub checks_registered: bool,
+    /// GitHub had [`CHECKS_REGISTERED_WITHIN`] for the checks of `commit`. One that only an app
+    /// makes can appear after the others have passed.
+    #[serde(default)]
+    pub had_time_for_checks: bool,
+    /// A check in the list belongs to a run of GitHub Actions that has not ended. Jobs that wait for
+    /// others are in the list only once those have ended, so all that are in it can have passed
+    /// before.
+    #[serde(default)]
+    pub has_checks_to_come: bool,
+    /// The same for the checks of any app. Some never say that they have ended, so a person does
+    /// not have to wait for it.
+    #[serde(default)]
+    pub has_open_suite: bool,
+    /// What `mergeability` and `rules` say is from before the base branch moved to `base_commit`.
+    #[serde(default)]
+    pub is_before_base_moved: bool,
+    /// What the base branch has at `base_commit`, once Nook has looked.
+    #[serde(default)]
+    pub base_now: Option<BaseNow>,
     pub merge_queue: MergeQueue,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BaseNow {
+    pub checks: BaseChecks,
+    /// The newest commit that it has in common with the last commit of the pull request. GitHub
+    /// merges what was changed since that one. `None` if there is none, or more than one.
+    pub merge_base: Option<String>,
+}
+
+/// Which files that let checks run on GitHub a branch has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BaseChecks {
+    None,
+    /// Workflows of GitHub Actions, and maybe others.
+    Workflows,
+    /// Only those of other services.
+    Others,
 }
 
 /// How long GitHub may take after a push to register the checks. A commit that has none by then has
@@ -96,6 +138,9 @@ pub struct PullRequestCheck {
     pub url: Option<String>,
     /// The number of the job on GitHub Actions, if it is one.
     pub job: Option<u64>,
+    /// It was skipped, or ended without saying whether anything is right.
+    #[serde(default)]
+    pub proves_nothing: bool,
     /// The log of a job that did not succeed, once Nook has it.
     pub log: Option<PathBuf>,
 }
@@ -194,13 +239,20 @@ impl PullRequestStatus {
         if self.commit != before.commit {
             return self;
         }
+        let has_moved = self.base_commit != before.base_commit || before.is_before_base_moved;
         if self.mergeability == Mergeability::Unknown {
             self.mergeability = before.mergeability.clone();
+            self.is_before_base_moved |= has_moved;
         }
         if self.rules == Rules::Unknown {
             self.rules = before.rules;
+            self.is_before_base_moved |= has_moved;
         }
         self.checks_registered |= before.checks_registered;
+        self.had_time_for_checks |= before.had_time_for_checks;
+        if self.base_commit == before.base_commit {
+            self.base_now = self.base_now.or_else(|| before.base_now.clone());
+        }
         self
     }
 
@@ -226,6 +278,11 @@ impl PullRequestStatus {
             checks: Vec::new(),
             rules: Rules::Unknown,
             checks_registered: false,
+            had_time_for_checks: false,
+            has_checks_to_come: false,
+            has_open_suite: false,
+            is_before_base_moved: false,
+            base_now: None,
             ..self
         }
     }
@@ -235,6 +292,7 @@ impl PullRequestStatus {
         let waited = now.duration_since(since).unwrap_or_default();
         if waited >= CHECKS_REGISTERED_WITHIN {
             self.checks_registered = true;
+            self.had_time_for_checks = true;
         }
     }
 }

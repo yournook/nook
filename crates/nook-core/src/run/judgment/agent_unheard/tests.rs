@@ -17,6 +17,7 @@ fn every_run_whose_agent_was_not_heard_is_a_signal_that_says_what_this_means() {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         detect(&Facts {

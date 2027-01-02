@@ -12,7 +12,7 @@ use nook_protocol::paths::DATA_DIR;
 use nook_shell::{DefaultRule, Rule, Rules};
 use toml::{Table, Value};
 
-use super::settings::{IssueSettings, Settings, WorktreeSettings};
+use super::settings::{IssueSettings, PullRequestSettings, Settings, WorktreeSettings};
 use super::{
     Agent, ConfigFile, Gate, Kind, OnFail, PROMPT, Protect, RiskLevel, RiskRule, Sandbox, TASK,
 };
@@ -133,7 +133,7 @@ impl Reader {
             protect: self.protect(root),
             forbid: self.forbid(root),
             risk: self.risk(root),
-            auto_pull_request: self.auto_pull_request(root),
+            pull_request: self.pull_request(root),
             github_issues: self.github_issues(root),
             retry: self.retry(root),
             worktree: self.worktree(root),
@@ -460,10 +460,14 @@ impl Reader {
         RiskLevel::Low
     }
 
-    fn auto_pull_request(&mut self, root: &Table) -> Option<bool> {
-        let table = self.table(Some(root), "", "pull_request");
-        self.unknown_keys(table, "pull_request", &["auto"]);
-        self.get(table, "pull_request", "auto", "a boolean", Value::as_bool)
+    fn pull_request(&mut self, root: &Table) -> PullRequestSettings {
+        let path = "pull_request";
+        let table = self.table(Some(root), "", path);
+        self.unknown_keys(table, path, &["auto", "auto_merge"]);
+        PullRequestSettings {
+            auto: self.get(table, path, "auto", "a boolean", Value::as_bool),
+            auto_merge: self.get(table, path, "auto_merge", "a boolean", Value::as_bool),
+        }
     }
 
     fn github_issues(&mut self, root: &Table) -> IssueSettings {

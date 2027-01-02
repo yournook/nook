@@ -12,7 +12,6 @@ use super::{PullRequestState, PullRequestStatus};
 pub enum MergeQueue {
     /// The base branch has none.
     NoQueue,
-    /// Also if a person took it out.
     NotQueued,
     /// This stays once it was merged from the queue.
     Queued {
@@ -28,6 +27,12 @@ pub enum MergeQueue {
         commit: String,
         /// In the words of GitHub, on one line.
         reason: Option<String>,
+    },
+    /// By a person, or by a program with the login of one.
+    TakenOutByPerson {
+        id: String,
+        /// The one that was queued. For another one, this is over.
+        commit: String,
     },
 }
 
@@ -46,7 +51,7 @@ impl PullRequestStatus {
     /// GitHub names only the last commit of the branch, and somebody can have pushed since. So
     /// `before` says which commit was queued.
     pub(super) fn remember_queued(&mut self, before: &Self) {
-        use MergeQueue::{Queued, TakenOut};
+        use MergeQueue::{Queued, TakenOut, TakenOutByPerson};
 
         match (&before.merge_queue, &mut self.merge_queue) {
             (Queued { commit: queued, .. }, _) if self.state == PullRequestState::Merged => {
@@ -67,10 +72,20 @@ impl PullRequestStatus {
                     ..
                 },
                 TakenOut { id, commit, .. },
+            )
+            | (
+                TakenOutByPerson {
+                    id: known,
+                    commit: queued,
+                },
+                TakenOutByPerson { id, commit },
             ) if known == id => {
                 commit.clone_from(queued);
             }
-            (Queued { commit: queued, .. }, TakenOut { commit, .. }) => commit.clone_from(queued),
+            (
+                Queued { commit: queued, .. },
+                TakenOut { commit, .. } | TakenOutByPerson { commit, .. },
+            ) => commit.clone_from(queued),
             _ => {}
         }
     }

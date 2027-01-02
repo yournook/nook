@@ -22,6 +22,7 @@ fn every_earlier_task_with_another_commit_is_a_signal_that_names_both() {
     let changes = DiffSummary {
         base_commit: "ba5e".to_owned(),
         files: Vec::new(),
+        skips_ci: Some(false),
     };
     let found = facts(&changes, |facts| {
         detect(&Facts {

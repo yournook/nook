@@ -595,7 +595,7 @@ impl<'r> Round<'r> {
         if let Some(known) = known {
             status = status.after(known);
         }
-        if !status.checks_registered {
+        if !status.had_time_for_checks {
             let now = SystemTime::now();
             let since = if status.commit == pull_request.commit {
                 self.last_recorded(task, |event| matches!(event, Event::PullRequestRecorded(_)))?

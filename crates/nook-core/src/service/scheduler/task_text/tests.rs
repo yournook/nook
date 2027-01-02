@@ -34,6 +34,7 @@ impl Fixture {
         let summary = DiffSummary {
             base_commit: base.to_owned(),
             files: Vec::new(),
+            skips_ci: Some(false),
         };
         store.record_diff_summary(self.id, summary).unwrap();
     }

@@ -73,6 +73,7 @@ impl Told {
             Event::DiffSummaryRecorded(DiffSummary {
                 base_commit: "ba5e".to_owned(),
                 files: crate::run::commit::event::samples::sample_diff().files,
+                skips_ci: Some(false),
             }),
             Event::CheckResult(CheckResult {
                 outcome: if end == End::GateFailed {

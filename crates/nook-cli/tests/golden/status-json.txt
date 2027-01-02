@@ -1332,7 +1332,8 @@ $ nook status 4 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -1483,7 +1484,8 @@ $ nook status 5 --json
     "decision": null,
     "diff": {
       "base_commit": "ba5e",
-      "files": []
+      "files": [],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -1745,7 +1747,8 @@ $ nook status 6 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -2046,7 +2049,8 @@ $ nook status 8 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -2308,7 +2312,8 @@ $ nook status 9 --json
     "decision": null,
     "diff": {
       "base_commit": "ba5e",
-      "files": []
+      "files": [],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -2526,7 +2531,8 @@ $ nook status 10 --json
     },
     "diff": {
       "base_commit": "ba5e",
-      "files": []
+      "files": [],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -2778,7 +2784,8 @@ $ nook status 11 --json
     },
     "diff": {
       "base_commit": "ba5e",
-      "files": []
+      "files": [],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -2993,7 +3000,8 @@ $ nook status 12 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -3218,7 +3226,8 @@ $ nook status 13 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -3412,7 +3421,8 @@ $ nook status 14 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": {
       "number": 40,
@@ -3438,6 +3448,7 @@ $ nook status 14 --json
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -3445,6 +3456,7 @@ $ nook status 14 --json
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -3469,6 +3481,11 @@ $ nook status 14 --json
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "has_open_suite": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -3583,7 +3600,8 @@ $ nook status 15 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": {
       "number": 40,
@@ -3609,6 +3627,7 @@ $ nook status 15 --json
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -3616,6 +3635,7 @@ $ nook status 15 --json
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -3640,6 +3660,11 @@ $ nook status 15 --json
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "has_open_suite": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -3786,7 +3811,8 @@ $ nook status 16 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -3949,7 +3975,8 @@ $ nook status 17 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -4117,7 +4144,8 @@ $ nook status 18 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -4352,7 +4380,8 @@ $ nook status 19 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -4600,7 +4629,8 @@ $ nook status 20 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,
@@ -4776,7 +4806,8 @@ $ nook status 21 --json
           "added": null,
           "deleted": null
         }
-      ]
+      ],
+      "skips_ci": false
     },
     "pull_request": null,
     "pull_request_status": null,

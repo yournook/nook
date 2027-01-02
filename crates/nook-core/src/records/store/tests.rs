@@ -332,6 +332,7 @@ fn events_are_read_back_in_order() {
                 deleted: None,
             },
         ],
+        skips_ci: Some(false),
     };
     store.record_commit(id, commit.clone()).unwrap();
     store.record_diff_summary(id, diff.clone()).unwrap();
@@ -426,61 +427,61 @@ fn events_are_stored_with_stable_kinds_and_fields() {
         .unwrap()
         .collect::<Result<_, _>>()
         .unwrap();
-    let data =
-        |index: usize| -> serde_json::Value { serde_json::from_str(&rows[index].1).unwrap() };
-    assert_eq!(rows[0].0, "task_created");
-    assert_eq!(
-        data(0),
-        serde_json::json!({
-            "branch": "nook/1",
-            "worktree": "/n/worktrees/app/nook-1",
-            "state": "preparing",
-            "reason": "started",
-            "agent": "fake",
-        })
-    );
-    assert_eq!(rows[1].0, "check_result");
-    assert_eq!(
-        data(1),
-        serde_json::json!({
-            "name": "test",
-            "on_fail": "fail",
-            "outcome": "timed_out",
-            "exit_code": null,
-            "duration_ms": 1234,
-            "commit": "c0ffee",
-            "config_commit": "ba5e",
-            "env_hash": "e1",
-            "timeout_ms": 60000,
-        })
-    );
-    assert_eq!(rows[2].0, "worktree_prepared");
-    assert_eq!(
-        data(2),
-        serde_json::json!({
-            "copied": [{ "path": ".env", "sha256": "5ec2e7" }],
-            "shared": [{ "path": "target", "target": "/repo/target" }],
-        })
-    );
-    assert_eq!(rows[3].0, "refs_changed");
-    assert_eq!(
-        data(3),
-        serde_json::json!({
-            "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
-            "pulled": [],
-            "heard": "no_change",
-        })
-    );
-    assert_eq!(rows[4].0, "agent_prompted");
-    assert_eq!(
-        data(4),
-        serde_json::json!({ "agent": "claude", "prompt": "/skill fix it" })
-    );
-    assert_eq!(rows[5].0, "check_started");
-    assert_eq!(
-        data(5),
-        serde_json::json!({ "name": "test", "number": 1, "total": 2 })
-    );
+    let stored: Vec<(&str, serde_json::Value)> = rows
+        .iter()
+        .map(|(kind, data)| (kind.as_str(), serde_json::from_str(data).unwrap()))
+        .collect();
+    let expected = [
+        (
+            "task_created",
+            serde_json::json!({
+                "branch": "nook/1",
+                "worktree": "/n/worktrees/app/nook-1",
+                "state": "preparing",
+                "reason": "started",
+                "agent": "fake",
+                "started_by": "person",
+            }),
+        ),
+        (
+            "check_result",
+            serde_json::json!({
+                "name": "test",
+                "on_fail": "fail",
+                "outcome": "timed_out",
+                "exit_code": null,
+                "duration_ms": 1234,
+                "commit": "c0ffee",
+                "config_commit": "ba5e",
+                "env_hash": "e1",
+                "timeout_ms": 60000,
+            }),
+        ),
+        (
+            "worktree_prepared",
+            serde_json::json!({
+                "copied": [{ "path": ".env", "sha256": "5ec2e7" }],
+                "shared": [{ "path": "target", "target": "/repo/target" }],
+            }),
+        ),
+        (
+            "refs_changed",
+            serde_json::json!({
+                "changes": [{ "name": "refs/heads/main", "old": "ba5e", "new": null }],
+                "pulled": [],
+                "heard": "no_change",
+            }),
+        ),
+        (
+            "agent_prompted",
+            serde_json::json!({ "agent": "claude", "prompt": "/skill fix it" }),
+        ),
+        (
+            "check_started",
+            serde_json::json!({ "name": "test", "number": 1, "total": 2 }),
+        ),
+    ];
+    assert_eq!(stored, expected);
 }
 
 #[test]

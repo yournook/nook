@@ -450,6 +450,24 @@ fn each_file_can_turn_off_the_pull_requests_of_nook_and_neither_can_turn_them_on
 }
 
 #[test]
+fn nook_merges_by_itself_only_if_both_files_ask_for_it() {
+    let (off, on) = (
+        "[pull_request]\nauto_merge = false",
+        "[pull_request]\nauto_merge = true",
+    );
+    let print = |config: &Config| config.auto_merge.to_string();
+    assert_merged(&[
+        (on, on, print, ["false", "false", "false", "true"]),
+        (on, off, print, ["false"; 4]),
+        (off, on, print, ["false"; 4]),
+    ]);
+    assert_eq!(
+        issue_paths("[pull_request]\nauto_merge = \"yes\""),
+        ["pull_request.auto_merge"]
+    );
+}
+
+#[test]
 fn the_lower_limit_of_the_tasks_in_review_counts_and_only_home_limits_all_projects() {
     let print = |config: &Config| format!("{:?}", config.max_in_review);
     let (low, high) = ("max_in_review = 2", "max_in_review = 5");

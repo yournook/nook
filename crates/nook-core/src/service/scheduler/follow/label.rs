@@ -30,7 +30,7 @@ use crate::records::task::{Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::github::GitHub;
 use crate::repository::project::ProjectName;
-use crate::service::scheduler::request::{ByLabel, last_task_of};
+use crate::service::scheduler::request::{ByLabel, Source, last_task_of};
 use crate::service::scheduler::{NewTask, Scheduler, Work};
 use crate::system::error::describe;
 
@@ -71,7 +71,7 @@ impl Scheduler {
         project: &ProjectName,
         issue: Issue,
         priority: Priority,
-        by_label: &ByLabel,
+        by_label: ByLabel,
     ) -> Result<Task, Error> {
         let work = Work::Prompt(issue.text());
         let new = NewTask {
@@ -79,7 +79,7 @@ impl Scheduler {
             priority,
             ..NewTask::new(project.clone(), work)
         };
-        self.request_now(new, Some(by_label))
+        self.request_now(new, &Source::Label(by_label))
     }
 }
 
@@ -200,7 +200,7 @@ impl Round<'_> {
                 blocked_by,
             };
             let priority = priority_of(issue, labels);
-            let made = { self.scheduler }.request_from(self.project, current, priority, &by_label);
+            let made = { self.scheduler }.request_from(self.project, current, priority, by_label);
             match made {
                 Ok(task) => touched.push(task.id),
                 Err(error) => {

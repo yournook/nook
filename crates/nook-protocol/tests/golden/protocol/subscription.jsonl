@@ -209,6 +209,7 @@
             "outcome": "passed",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": null,
+            "proves_nothing": true,
             "log": null
           },
           {
@@ -216,6 +217,7 @@
             "outcome": "failed",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": 2,
+            "proves_nothing": false,
             "log": "/n/projects/app/logs/7/pull-request/2.log"
           },
           {
@@ -223,6 +225,7 @@
             "outcome": "running",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": null,
+            "proves_nothing": true,
             "log": null
           }
         ],
@@ -260,6 +263,14 @@
         "is_draft": true,
         "rules": "needs_approval",
         "checks_registered": true,
+        "had_time_for_checks": true,
+        "has_checks_to_come": false,
+        "has_open_suite": true,
+        "is_before_base_moved": true,
+        "base_now": {
+          "checks": "workflows",
+          "merge_base": "ba5e"
+        },
         "merge_queue": {
           "state": "taken_out",
           "id": "RFMQE_1",
@@ -277,6 +288,30 @@
         "in_update": false
       },
       "closed_undecided": true,
+      "merging": {
+        "is_from_person": true,
+        "is_held_by_person": true,
+        "is_on": true,
+        "base": "main",
+        "is_turned_off": true,
+        "has_needed_person": true,
+        "compared": {
+          "with": "ba5e",
+          "ci_file": ".github/workflows/ci.yml",
+          "skips_ci": true
+        },
+        "queued": "c0ffee",
+        "started": {
+          "number": 40,
+          "commit": "c0ffee",
+          "base": "main",
+          "method": "squash"
+        },
+        "refused": {
+          "commit": "c0ffee",
+          "detail": "pull request #40 was not merged: a rule does not allow it"
+        }
+      },
       "issue": {
         "number": 52,
         "url": "https://github.com/yournook/app/issues/52",
@@ -556,6 +591,7 @@
             "outcome": "passed",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": null,
+            "proves_nothing": true,
             "log": null
           },
           {
@@ -563,6 +599,7 @@
             "outcome": "failed",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": 2,
+            "proves_nothing": false,
             "log": "/n/projects/app/logs/7/pull-request/2.log"
           },
           {
@@ -570,6 +607,7 @@
             "outcome": "running",
             "url": "https://github.com/yournook/app/actions/runs/1/job/2",
             "job": null,
+            "proves_nothing": true,
             "log": null
           }
         ],
@@ -607,6 +645,14 @@
         "is_draft": true,
         "rules": "needs_approval",
         "checks_registered": true,
+        "had_time_for_checks": true,
+        "has_checks_to_come": false,
+        "has_open_suite": true,
+        "is_before_base_moved": true,
+        "base_now": {
+          "checks": "workflows",
+          "merge_base": "ba5e"
+        },
         "merge_queue": {
           "state": "taken_out",
           "id": "RFMQE_1",
@@ -624,6 +670,30 @@
         "in_update": false
       },
       "closed_undecided": true,
+      "merging": {
+        "is_from_person": true,
+        "is_held_by_person": true,
+        "is_on": true,
+        "base": "main",
+        "is_turned_off": true,
+        "has_needed_person": true,
+        "compared": {
+          "with": "ba5e",
+          "ci_file": ".github/workflows/ci.yml",
+          "skips_ci": true
+        },
+        "queued": "c0ffee",
+        "started": {
+          "number": 40,
+          "commit": "c0ffee",
+          "base": "main",
+          "method": "squash"
+        },
+        "refused": {
+          "commit": "c0ffee",
+          "detail": "pull request #40 was not merged: a rule does not allow it"
+        }
+      },
       "issue": {
         "number": 52,
         "url": "https://github.com/yournook/app/issues/52",

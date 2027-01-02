@@ -179,6 +179,7 @@ impl Engine {
                     issues: issues.map(Box::new),
                     stop: stop.map(Box::new),
                     hints: s.kind_hints(&project).await,
+                    base: s.base_status(&project).await.map(Box::new),
                 }
             }
             Request::ChangeTask {
@@ -392,6 +393,10 @@ impl Engine {
                 s.start_project(project).await?;
                 Response::ProjectStop { stop: None }
             }
+            Request::UpdateBase { project } => match s.update_base(project).await? {
+                Ok(updated) => Response::BaseUpdated(updated),
+                Err(refusal) => Response::BaseNotUpdated(refusal),
+            },
             Request::StartLead { of } => Response::LeadStarted {
                 projects: s.start_lead(of).await?,
             },

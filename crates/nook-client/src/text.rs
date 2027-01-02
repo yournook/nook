@@ -6,6 +6,7 @@ use std::iter;
 use std::time::SystemTime;
 
 use nook_protocol::activity::Activity;
+use nook_protocol::base::BaseStatus;
 use nook_protocol::event::{LeftProcess, MadeEntry};
 use nook_protocol::next_start::{NextStart, StartReason};
 use nook_protocol::task::{Task, Tried};
@@ -75,6 +76,14 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
         3600..86400 => say!("{hours}h", hours = seconds / 3600),
         _ => say!("{days}d", days = seconds / 86400),
     }
+}
+
+/// How far the base branch here is behind GitHub, and how old that is. `None` if it is not.
+#[must_use]
+pub fn behind(base: &BaseStatus, now: SystemTime) -> Option<String> {
+    let (behind, on_github) = (base.behind()?, base.on_github.as_ref()?);
+    let age = age(on_github.asked_at, now);
+    Some(say!("{behind}, as of {age} ago", behind, age))
 }
 
 /// Such as `quiet 4m`, once that is long enough to say so.

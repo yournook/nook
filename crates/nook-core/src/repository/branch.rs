@@ -10,7 +10,7 @@ use nook_protocol::task::TaskId;
 pub use nook_protocol::branch::*;
 
 pub use default::default_branch;
-pub(crate) use default::default_branch_at;
+pub(crate) use default::{commit_at, default_branch_at};
 
 mod default;
 
@@ -62,6 +62,14 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     } else {
         not_found()
     })
+}
+
+/// `None` if there is certainly no such branch.
+pub(crate) fn find_branch(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+    match resolve_branch(repo, branch) {
+        Err(Error::BranchNotFound { .. }) => Ok(None),
+        resolved => resolved.map(Some),
+    }
 }
 
 /// Also true for a ref that names no commit.

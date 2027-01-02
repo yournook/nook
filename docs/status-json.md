@@ -162,7 +162,13 @@ If the command fails, for example because the task does not exist, it prints not
   ],
   "next": null,
   "issues": null,
-  "stop": null
+  "stop": null,
+  "base": {
+    "branch": "main",
+    "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
+    "on_github": null,
+    "settings": null
+  }
 }
 ```
 
@@ -193,6 +199,16 @@ If the command fails, for example because the task does not exist, it prints not
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`: the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`: how far nook has read the issues of the project, or null if it does not read them or has not tried yet. |
 | `stop` | object or null | Next to `tasks`: who [stopped](terminal-ui/projects.md#stopping) the project, why, and when, or null if it is not stopped. |
+| `base` | object or null | Next to `tasks`: the base branch here and on GitHub, as far as nook knows. Null if nook cannot read the branch. |
+
+`base`:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `branch` | string | The name of the branch. |
+| `here` | string | Its last commit here. |
+| `on_github` | object or null | Its last `commit` that GitHub named, when nook asked (`asked_at_ms`), how many commits the branch here has that GitHub did not have then (`ahead`), and how many it lacks (`behind`). Null if GitHub has named none yet, or if `take_in_base` is off. |
+| `settings` | object or null | Which `nook.toml` counts for [the next task](task-model.md#where-a-task-starts), if the one here does not say the same as the one on GitHub. `from` is `github`, and `newer` says how many commits the `branch` here lacks, or `from` is `here`, and `own` says how many GitHub lacks. |
 
 `stop`:
 
@@ -606,6 +622,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`agent_runs`](status-json/agent-runs.md) | array | Every run of the agent, in order. A recheck has no item. `agent`, `prompt`, and `agent_prompt` above are those of the last item. |
 | [`asked`](status-json/asked.md) | array | Each part of what a person asked for, in the order in which it was added, with who wrote it and for which run. |
 | `start` | object or null | Where the branch of the task started, or null before nook has created it. |
+| `settings_from` | object | Which `nook.toml` of the repository the last run has, in the form of `settings` in `base`. Left out if the one here says the same as the one on GitHub. |
 | `commit` | string or null | The commit that the checks verify, or null before it is recorded. Null again when `nook task retry`, `nook task resume`, or a fix starts or queues a new run, when a conversation starts, or when nook asks the agent [to solve a conflict](task-model.md#a-conflict-with-the-base-branch). If a conversation about a passed task or a fix of it ends without changes, the previous commit is back, and so are `risk`, `signals`, `decision`, and `diff`. The same holds for every task if `back_in_run` is not null. |
 | [`commits_by_hand`](status-json/by-hand.md) | array | The commits of the task that are not from the agent, or whose origin nook cannot tell. Empty if there are none. |
 | [`has_base_commits`](status-json/by-hand.md) | boolean | Whether the task can also have commits of the base branch, because a run continued on a branch that was rebased or that caught up with it. |
@@ -637,8 +654,10 @@ If the command fails, for example because the task does not exist, it prints not
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `commit` | string | The commit that the branch started at. |
+| `commit` | string | The commit that the branch started at, or the last one that the task has taken in since. |
+| `first` | string | The commit that the branch started at, if the task has taken in newer ones of the base branch since. `base` is about this one then. Left out otherwise. |
 | `contains` | array | The IDs of the tasks whose changes are in that commit, because [this task needs them](task-model.md#where-a-task-starts). Empty if it needs none. |
+| `base` | object | Why it started there, if `commit` is one of the base branch: the `branch`, and `from`. With `from` `github`, `newer` is how many commits the branch here lacked, and `is_from_now` says whether GitHub answered for this start. With `from` `only_on_github`, there is no such branch here, and `is_from_now` says the same. With `from` `here`, `why` is `no_answer`, `own_commits` (with their `count`), `not_on_github`, `no_branch`, or `turned_off`. Left out otherwise. |
 
 `diff`:
 

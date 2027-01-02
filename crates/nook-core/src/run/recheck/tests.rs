@@ -85,6 +85,7 @@ fn config(command: &str, copy: &str) -> Event {
         env: Vec::new(),
         auto_merge: false,
         base_branch: None,
+        settings_from: None,
     })
 }
 

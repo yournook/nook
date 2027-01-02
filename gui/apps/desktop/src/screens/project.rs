@@ -10,6 +10,7 @@ use nook_app_model::card::Now;
 use nook_app_model::clean::{everything, one_line, sentence};
 use nook_app_model::nook_client::text::age;
 use nook_app_model::nook_client::unexpected;
+use nook_app_model::nook_protocol::base::BaseStatus;
 use nook_app_model::nook_protocol::init::{Draft, NO_GATE, NookToml};
 use nook_app_model::nook_protocol::project::protocol::{AddedProject, HowAdded, ProposedFile};
 use nook_app_model::nook_protocol::protocol::{Request, Response};
@@ -62,7 +63,7 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
     let change = Item::new(name, about, move |window, cx| {
         stop_or_start(&to_change, window, cx);
     });
-    let items = vec![
+    let mut items = vec![
         Item::new(
             say!("Show"),
             say!("The board of this project"),
@@ -82,6 +83,14 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
         ),
         change,
     ];
+    if let Some(base) = project.base() {
+        let to_update = key.clone();
+        items.push(Item::new(
+            one_line(&base.update()),
+            say!("Brings it here to what GitHub has"),
+            move |window, cx| update_base(&to_update, window, cx),
+        ));
+    }
     let menu = cx.new(|cx| Menu::at(place, project.label.clone(), items, cx));
     shell::open_menu(menu, window, cx);
 }
@@ -99,6 +108,35 @@ pub fn stop_or_start(key: &ProjectKey, window: &mut Window, cx: &mut App) {
     let view = cx.new(|cx| StopProject::new(key, window, cx));
     let has_text = |view: &StopProject, cx: &App| !view.why.read(cx).text().is_empty();
     shell::open_to_write(view, has_text, window, cx);
+}
+
+/// Brings the base branch here to what GitHub has. It can take a while, so the person hears that it
+/// has begun.
+pub fn update_base(key: &ProjectKey, window: &mut Window, cx: &mut App) {
+    let project = { Nook::read(cx).snapshot().project(&key.project) };
+    let name = project.and_then(|it| it.base()).map_or_else(
+        || say!("Update the base branch").to_owned(),
+        BaseStatus::update,
+    );
+    let key = key.clone();
+    shell::say(format!("{}…", one_line(&name)), window, cx);
+    shell::with(window, cx, move |_, window, cx| {
+        order(
+            move |machine| machine.update_base(&key),
+            |_, answer, window, cx| {
+                let told = match answer {
+                    Ok(Ok(updated)) => Told::done(one_line(&updated.to_string())),
+                    Ok(Err(refusal)) => Told::refused(one_line(&refusal.to_string())),
+                    Err(failure) => {
+                        Told::failed(say!("The base branch was not updated."), &failure)
+                    }
+                };
+                told.tell(window, cx);
+            },
+            window,
+            cx,
+        );
+    });
 }
 
 /// Lets agents and gates of the project start again.

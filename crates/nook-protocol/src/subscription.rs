@@ -3,6 +3,7 @@ use std::num::NonZeroUsize;
 
 use serde::{Deserialize, Serialize};
 
+use crate::base::BaseStatus;
 use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::issue::known::IssueSync;
@@ -31,6 +32,7 @@ pub struct LiveTasks {
     tasks: BTreeMap<TaskId, Task>,
     slots: Option<Slots>,
     stop: Option<Stop>,
+    base: Option<BaseStatus>,
     issues: Option<IssueSync>,
     no_room: Option<Box<NoRoom>>,
     /// Each with the event of the state that the task had.
@@ -49,6 +51,7 @@ impl LiveTasks {
             Response::Event(recorded) => fold(&mut self.tasks, &recorded),
             Response::Slots(slots) => self.slots = Some(slots),
             Response::ProjectStop { stop } => self.stop = stop,
+            Response::ProjectBase { base } => self.base = base,
             Response::IssueSync { issues } => self.issues = issues,
             Response::Activity(TaskActivity { task, activity }) => {
                 if let Some(task) = self.tasks.get_mut(&task) {
@@ -121,6 +124,11 @@ impl LiveTasks {
     #[must_use]
     pub fn stop(&self) -> Option<&Stop> {
         self.stop.as_ref()
+    }
+
+    #[must_use]
+    pub fn base(&self) -> Option<&BaseStatus> {
+        self.base.as_ref()
     }
 
     #[must_use]

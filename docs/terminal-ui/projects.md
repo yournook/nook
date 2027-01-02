@@ -24,6 +24,7 @@ Either the board or the list has the keys. The other one is toned down: the boar
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen |
 | `z` | Hides the projects of a group, or lists them again |
+| `B` | [Updates the base branch](../task-model.md#updating-the-base-branch-here) in your clone to what GitHub has |
 | `s` | [Stops](#stopping) the project on the screen, or starts it again |
 | `D` | Removes the project from nook |
 | `b` | Hides the list |
@@ -80,9 +81,11 @@ In a stopped project, no agent and no gate starts until you start the project ag
 - **The queue stays as it is.** A new task, a retry, and a fix are queued. After the start, everything continues in [the usual order](../task-model.md#which-task-is-next). A recheck, an update, and a conversation never wait in the queue, so nook refuses them.
 - **The last reason counts.** If you stop a project again with another reason, the new reason and its time replace the old ones. With the same reason, nothing changes. After the start, nook doesn't keep the reason for the stop.
 - **You can still decide.** You can read, approve, reject, drop, and change tasks as before.
-- **Only a person can stop or start a project.** nook refuses both to an agent.
+- **Only a person can stop or start a project.** nook refuses both to the agent of a task. [The lead](../lead.md) can do both for you, but it can't start a project that nook stopped.
 
-**nook stops a project by itself in one case.** If [the Git settings, a hook, or the default branch](../security-model.md#what-nook-protects) change while a task runs, the task ends in an Error. Every later task would run with the change, so nook also stops the project, and the reason names what changed. Look at the change, undo it if you didn't want it, and start the project. Until then, the reason stays, even if you stop the project yourself. A setting of only the worktree of the task doesn't stop the project.
+**nook stops a project by itself in two cases.** If [the Git settings, a hook, or the default branch](../security-model.md#what-nook-protects) change while a task runs, the task ends in an Error. Every later task would run with the change, so nook also stops the project, and the reason names what changed. Look at the change, undo it if you didn't want it, and start the project. Until then, the reason stays, even if you stop the project yourself. A setting of only the worktree of the task doesn't stop the project.
+
+The other case is a `nook.toml` that [changed in your clone](../security-model.md#what-nook-protects) while an agent or a lead worked there, and that GitHub doesn't have. No task starts with it before you have looked at it and started the project.
 
 If you change such a setting yourself while a task waits before a gate, nook can't tell that from a change by the gate before it. The task ends in an Error.
 

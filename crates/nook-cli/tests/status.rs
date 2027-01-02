@@ -620,6 +620,7 @@ fn worktree() -> WorktreeCreated {
         base_commit: "ba5e".to_owned(),
         contains: Vec::new(),
         from_github: None,
+        base: None,
     }
 }
 

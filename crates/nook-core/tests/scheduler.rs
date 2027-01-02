@@ -180,6 +180,27 @@ impl Fixture {
         );
     }
 
+    async fn until(&self, what: &str, is_so: impl Fn() -> bool) {
+        let wait = async {
+            while !is_so() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        assert!(tokio::time::timeout(LONG, wait).await.is_ok(), "{what}");
+    }
+
+    /// The state of a task changes before its run is over, and until then a change of `nook.toml`
+    /// can be from the task.
+    async fn until_nobody_works(&self) {
+        let known = NookDir::new(self.home.nook_dir()).github_base(&self.project);
+        let is_watched = || {
+            std::fs::read_to_string(&known)
+                .unwrap()
+                .contains("\"is_watched\":true")
+        };
+        self.until("nobody works", || !is_watched()).await;
+    }
+
     fn history(&self) -> (Vec<u64>, usize) {
         let mut events: Vec<RecordedEvent> = Vec::new();
         for task in self.store.tasks().unwrap() {
@@ -610,6 +631,14 @@ async fn a_queued_task_whose_agent_was_removed_ends_in_an_error_that_names_it() 
         .commit("rename the agent");
 
     fixture.open_gate();
+    // The person changed it while a task worked, so they are asked first.
+    fixture
+        .until("the project is stopped", || {
+            fixture.store.stop().unwrap().is_some()
+        })
+        .await;
+    let started = fixture.scheduler.start_project(fixture.project.clone());
+    started.await.unwrap();
     let ended = fixture
         .scheduler
         .wait(&fixture.project, queued.id)
@@ -861,6 +890,7 @@ async fn a_retry_keeps_the_settings_that_the_worktree_was_prepared_with() {
     let task = fixture.request().await;
     fixture.wait_for(&[TaskState::Failed]).await;
     assert!(task.worktree.join(".env").exists());
+    fixture.until_nobody_works().await;
     fixture.repo.write_nook_toml(&text);
     fixture
         .repo

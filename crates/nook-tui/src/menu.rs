@@ -12,11 +12,13 @@ use crate::no_resume;
 use crate::parts::control;
 use crate::prompt_form;
 use crate::settings_window::title;
+use crate::space::Space;
 use crate::talk::{Part, end, place_among};
 use crate::terminal::Keyboard;
 use crate::text::{fit, sentence};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
+use crate::update_base::name;
 use nook_client::ui_settings::{KeyAction, Keys};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -59,6 +61,12 @@ fn acts(keys: &Keys, action: KeyAction, name: impl Into<String>) -> Entry {
         name: name.into(),
         key: Some(Press::Do(action)),
     }
+}
+
+/// `None` if nook does not know the base branch.
+fn updates_base(keys: &Keys, space: &Space) -> Option<Entry> {
+    let base = space.live.base()?;
+    Some(acts(keys, KeyAction::UpdateBase, name(Some(base))))
 }
 
 fn explains(keys: &Keys) -> Entry {
@@ -198,6 +206,7 @@ impl App {
                     acts(keys, KeyAction::EditProject, say!("Its name and its group")),
                     acts(keys, KeyAction::StopProject, stops),
                 ]);
+                entries.extend(updates_base(keys, self.spaces.shown()));
                 entries.push(acts(
                     keys,
                     KeyAction::RemoveProject,
@@ -474,12 +483,10 @@ impl App {
             if self.space_with_issues().live.issues().is_some() {
                 let waiting = say!("Issues waiting for you");
                 all.push(acts(keys, KeyAction::WaitingIssues, waiting));
-                all.push(acts(
-                    keys,
-                    KeyAction::ReadIssues,
-                    say!("Read the issues now"),
-                ));
+                let reads = say!("Read the issues now");
+                all.push(acts(keys, KeyAction::ReadIssues, reads));
             }
+            all.extend(updates_base(keys, self.space_to_update()));
             all.push(acts(keys, KeyAction::Projects, say!("Projects")));
             if self.layout == Layout::List || self.chosen().is_none() {
                 all.push(acts(keys, KeyAction::Left, say!("Projects too")));

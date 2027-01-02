@@ -71,6 +71,16 @@ const LONG: Duration = Duration::from_secs(60);
 const PUSHED: &str = "pull_request_recorded";
 const NAMED: &str = "pull_request_observed";
 
+/// Each agent of these tests begins with this. What others do on GitHub before the first task, see
+/// [`Fixture::commit_on_github`], gets there now.
+const WORKS: &str = r#"
+: > "$home/works"
+if theirs=$(git --git-dir="$home/github/app.git" rev-parse -q --verify refs/heads/soon); then
+    git --git-dir="$home/github/app.git" update-ref refs/heads/main "$theirs"
+    git --git-dir="$home/github/app.git" update-ref -d refs/heads/soon
+fi
+"#;
+
 /// Alone, it runs its prompt as a shell script, without what Nook adds to it. In a conversation, it
 /// records what it was told and runs the line that the user types. For a comment on GitHub, which
 /// nobody writes as a script, it records what it was told and makes a change.
@@ -113,7 +123,7 @@ impl Fixture {
         let dir = home.path().display();
         write_executable(
             &agent(&home),
-            &format!("#!/bin/sh\nset -eu\nhome='{dir}'\n{AGENT}"),
+            &format!("#!/bin/sh\nset -eu\nhome='{dir}'\n{WORKS}{AGENT}"),
         );
         let repo = TestRepo::init(home.path().join("repo"));
         repo.set_user();
@@ -283,14 +293,19 @@ impl Fixture {
         self.scheduler.wait(&project(), id(1)).await.unwrap()
     }
 
+    /// If a task takes in the base branch, the first one starts without this, which gets to GitHub
+    /// only while its agent works.
     fn commit_on_github(&self, change: impl FnOnce(&TestRepo)) -> String {
+        let takes_in = !self.home.nook_dir().join("nook.toml").exists();
+        let is_soon = takes_in && self.store().tasks().unwrap().is_empty();
+        let to = if is_soon { "HEAD:soon" } else { "HEAD:main" };
         let remote = self.github.repository();
         let remote = remote.to_str().unwrap();
         let clone = TestRepo::init(self.home.path().join("clone"));
         clone.git(&["pull", "-q", remote, "main"]);
         change(&clone);
         let commit = clone.commit("what others did");
-        clone.git(&["push", "-q", remote, "HEAD:main"]);
+        clone.git(&["push", "-q", remote, to]);
         commit
     }
 

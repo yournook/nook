@@ -97,6 +97,8 @@ pub(crate) fn results_of(app: &App, id: TaskId) -> Results {
         found.details.start = Some(StartedAt {
             commit: "1f3c5a7d9b".to_owned(),
             contains: vec![TaskId::new(1).unwrap()],
+            base: None,
+            first: None,
         });
     }
     if found.details.task.state.is_pending() {

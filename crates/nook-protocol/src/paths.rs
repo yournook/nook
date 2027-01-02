@@ -210,6 +210,12 @@ impl NookDir {
         self.project_dir(project).join("nook.db")
     }
 
+    /// What GitHub named as the last commits of the base branch.
+    #[must_use]
+    pub fn github_base(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("github-base.json")
+    }
+
     #[must_use]
     pub fn project_lock(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("git.lock")

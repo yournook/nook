@@ -862,18 +862,21 @@ fn work_stays_unfinished_if_the_agent_that_was_told_fails() {
 #[test]
 fn the_agent_is_asked_to_solve_a_conflict_before_the_gates() {
     let (fixture, claude) = with_claude_code(9);
-    claude.will_call(&[bash(
-        "if [ -e code ]; then git merge -q theirs; echo both > code; git commit -qam Merge; \
-         else echo mine > code; fi",
-    )]);
     let github = FakeGitHub::new(fixture.home.path());
     github.be_origin_of(&fixture.repo);
+    let remote = github.repository();
+    // Others change it while the agent works, or the task would start with that.
+    claude.will_call(&[bash(&format!(
+        "if [ -e code ]; then git merge -q theirs; echo both > code; git commit -qam Merge; \
+         else echo mine > code; \
+         git --git-dir='{}' update-ref refs/heads/main refs/heads/theirs; fi",
+        remote.display()
+    ))]);
     fixture.repo.git(&["switch", "-q", "-c", "theirs"]);
     fixture.repo.write("code", "theirs\n");
     let theirs = fixture.repo.commit("what others did");
-    let remote = github.repository();
-    let remote = remote.to_str().expect("the path is UTF-8");
-    fixture.repo.git(&["push", "-q", remote, "theirs:main"]);
+    let to = remote.to_str().expect("the path is UTF-8");
+    fixture.repo.git(&["push", "-q", to, "theirs"]);
     fixture.repo.git(&["switch", "-q", "main"]);
     let mut start = fixture.piped(&["daemon", "start"]);
     start.env("SHELL", "/bin/sh");
@@ -881,6 +884,10 @@ fn the_agent_is_asked_to_solve_a_conflict_before_the_gates() {
 
     fixture.nook(&["run", "a prompt", "--wait"], 0);
     claude.will_forget();
+    git(
+        &remote,
+        &["update-ref", "refs/heads/main", "refs/heads/theirs~1"],
+    );
     fixture.nook(&["run", "a prompt", "--wait"], 4);
 
     let has_theirs = |id: u64| {

@@ -324,6 +324,7 @@ fn the_start_and_the_tasks_that_it_has_change_together() {
         base_commit: "ba5e".to_owned(),
         contains: vec![TaskId::new(5).unwrap()],
         from_github: None,
+        base: None,
     });
     let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
     assert_eq!(taken.base_commit, Some(sample_built_on().start));
@@ -600,6 +601,7 @@ fn a_conversation_that_is_gone_leaves_the_worktree_as_ready_as_it_was() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         }),
         not_prepared.clone(),
     ];
@@ -1199,6 +1201,7 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         })
     };
     let events = [

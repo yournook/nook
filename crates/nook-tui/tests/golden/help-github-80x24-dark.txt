@@ -10,9 +10,9 @@
   │ Talking to the lead    │ c           Runs its failed checks there again. │s
   │ GitHub                 │ m           Merges it, once you confirm.        │m
   │ Issues                 │ X           Only closes it. The task stays.     │m
-  │ Agents                 │ #40         A number of GitHub. Task 18 is one  │m
- Q│ Keys                   │             of nook.                            │
-  │                        │                                                 │m
+  │ Agents                 │ B           Updates the base branch here.       │m
+ Q│ Keys                   │ #40         A number of GitHub. Task 18 is one  │
+  │                        │             of nook.                            │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d
@@ -35,8 +35,8 @@ qvboooooooooooooooooooooooomouuoooooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..bqeeeeeeqqqqqqqqqqqqqqqqomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooobf.
-.gboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
+..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
+.gboooooooooooooooooooooooomouuuooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.
 .jboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..
 ..boooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooobf.

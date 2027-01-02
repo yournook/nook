@@ -7,5 +7,6 @@ pub(crate) mod github;
 pub(crate) mod no_push;
 pub(crate) mod prepared;
 pub mod project;
+pub(crate) mod remote;
 pub mod repositories;
 pub mod task_git;

@@ -7,6 +7,7 @@
 use std::fmt;
 
 use nook_client::{Connection, Refusal, unexpected};
+use nook_protocol::base::{BaseRefusal, BaseUpdated};
 use nook_protocol::changes::ChangesSoFar;
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::event::{PullRequest, Verdict};
@@ -526,6 +527,18 @@ impl Machine {
             project: key.project.clone(),
         };
         expect!(self.ask(&key.machine, &request), Response::ProjectStop { .. } => ())
+    }
+
+    /// Brings the base branch here to what GitHub has. Nothing has changed if it is refused.
+    pub fn update_base(&self, key: &ProjectKey) -> Answer<Result<BaseUpdated, BaseRefusal>> {
+        let request = Request::UpdateBase {
+            project: key.project.clone(),
+        };
+        match self.ask(&key.machine, &request)? {
+            Response::BaseUpdated(updated) => Ok(Ok(updated)),
+            Response::BaseNotUpdated(refusal) => Ok(Err(refusal)),
+            other => Err(unexpected(other).into()),
+        }
     }
 
     /// Starts a conversation about a task that has stopped. [`Machine::attach`] then shows it.

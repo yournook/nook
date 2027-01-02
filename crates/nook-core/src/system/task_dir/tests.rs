@@ -276,7 +276,7 @@ fn what_is_taken_in_gets_a_place_of_its_own_and_goes_with_the_directory() {
     let take_in = || take_in(&fixture.nook, &fixture.project, fixture.id, &worktree);
     take_in().expect_err("there is nothing yet");
     let taken_in_of = || taken_in(&fixture.nook, &fixture.project, fixture.id);
-    assert!(taken_in_of().is_empty());
+    assert_eq!(taken_in_of(), [] as [PathBuf; 0]);
     for number in ["1", "2"] {
         fs::create_dir(&worktree).unwrap();
         fs::write(worktree.join("file"), number).unwrap();

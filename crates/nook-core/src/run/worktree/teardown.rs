@@ -91,13 +91,24 @@ pub(super) fn tear_down(
             ..Problems::default()
         });
     };
+    let ignored = git.ignored().map_err(|error| {
+        let why = format!(
+            "nobody can tell what Git ignores in it: {}",
+            describe(&error)
+        );
+        not_removed(worktree, &why)
+    })?;
+    let known = late::Before {
+        history: &history,
+        ignored: &ignored,
+    };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
     let Some(config) = &teardown.config else {
         teardown.empty(store, task);
         // Somebody can have worked in it meanwhile.
         check_removable(git, untracked_prepared, before, keeper)?;
         let keeper = teardown.keeper(task);
-        let (left, kept) = late::remove(store, repo, task, git, &history, keeper, None)?;
+        let (left, kept) = late::remove(store, repo, task, git, known, keeper, None)?;
         return Ok(Problems {
             teardown_failure: None,
             left,
@@ -133,7 +144,7 @@ pub(super) fn tear_down(
         if is_gone {
             return Ok(None);
         }
-        late::keep(store, task.id, git, &history, None)
+        late::keep(store, task.id, git, known, None)
     };
     let first = check_again().map_err(|error| {
         with_failure(Error::refused(format!(
@@ -144,7 +155,7 @@ pub(super) fn tear_down(
         )))
     })?;
     let keeper = teardown.keeper(task);
-    let (left, last) = late::remove(store, repo, task, git, &history, keeper, first.as_ref())
+    let (left, last) = late::remove(store, repo, task, git, known, keeper, first.as_ref())
         .map_err(|error| with_failure(has_begun(error)))?;
     Ok(Problems {
         teardown_failure,

@@ -8,6 +8,7 @@
 mod blobs;
 #[cfg(test)]
 pub(crate) mod fixture;
+pub(crate) mod ignored;
 mod moved;
 mod now;
 pub(crate) mod sparse;
@@ -30,6 +31,7 @@ use crate::repository::git::{
 };
 use crate::repository::prepared::made::{LeftOut, is_below};
 pub(crate) use crate::repository::task_git::blobs::Blobs;
+use crate::repository::task_git::ignored::Ignored;
 use crate::repository::task_git::sparse::staged::Expected;
 use crate::system::error::describe;
 use crate::system::files::{file_error, is_gone, read_if_exists, remove, remove_dir};
@@ -310,17 +312,19 @@ impl TaskGit {
 
     /// The index has to hold `HEAD`. What is `left_out` and not in `HEAD` is not added.
     pub(crate) fn add_changes(&self, left_out: &LeftOut) -> Result<(), Error> {
-        let made = left_out.made_in(&self.worktree);
+        let mut not_added = left_out.made_in(&self.worktree);
+        not_added.extend(left_out.ignored().paths().iter().cloned());
         let mut excluded = BTreeSet::new();
-        if !made.is_empty() {
+        if !not_added.is_empty() {
             // Git fails if a pathspec, even an excluding one, names an ignored file, and the agent
             // may have added one to the `.gitignore`.
             let others = ["ls-files", "--others", "--exclude-standard", "-z"];
-            for file in self.git(others).entries()? {
-                let mut dirs = Path::new(&file).ancestors();
-                excluded.extend(dirs.find_map(|dir| made.get(dir)));
+            for file in paths(&self.git(others).bytes()?) {
+                let mut dirs = file.ancestors();
+                excluded.extend(dirs.find_map(|dir| not_added.get(dir)));
             }
         }
+        self.hide_ignored(left_out.ignored())?;
         let submodules = self.hide_submodules()?;
         // What is tracked counts also in a directory that is left out.
         self.git(["add", "--update", "--", ":/"]).run()?;
@@ -329,9 +333,28 @@ impl TaskGit {
         // already.
         let excluded = excluded.into_iter().map(|path| excluding(path));
         let submodules = submodules.iter().map(|it| excluding_submodule(&it.path));
-        let all = self.git(["add", "--all", "--", ":/"]);
-        all.args(excluded).args(submodules).run()?;
+        let mut all = vec![OsString::from(":/")];
+        all.extend(excluded.chain(submodules));
+        let add = [
+            "add",
+            "--all",
+            "--pathspec-from-file=-",
+            "--pathspec-file-nul",
+        ];
+        self.feed(&self.index, &add, all.join(OsStr::new("\0")).as_bytes())?;
         self.leave_out(left_out.placed())
+    }
+
+    /// Another commit can have one of these files. Git then takes the file in the worktree for the
+    /// same, and does not read it.
+    fn hide_ignored(&self, ignored: &Ignored) -> Result<(), Error> {
+        if ignored.paths().is_empty() {
+            return Ok(());
+        }
+        let mut tracked = paths(&self.git(["ls-files", "-z"]).bytes()?);
+        tracked.retain(|path| ignored.has(path));
+        let tracked: Vec<_> = tracked.iter().map(|it| it.as_os_str().as_bytes()).collect();
+        self.set_bits(&self.index, "--assume-unchanged", &tracked)
     }
 
     /// For after `git add`, which fails if a pathspec names an ignored file. This also covers a

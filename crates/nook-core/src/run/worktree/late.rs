@@ -6,8 +6,8 @@
 //! what a teardown has left of the files, and a person may push or merge the branch. It is below
 //! [`KEPT`], which Git does not push by itself, and where nook deletes nothing.
 //!
-//! The commit has everything that Git does not ignore. So unlike a commit of a task, it has a file
-//! that nook copied into the worktree, if somebody changed that since.
+//! The commit has everything that Git does not ignore, and did not ignore before. So unlike a commit
+//! of a task, it has a file that nook copied into the worktree, if somebody changed that since.
 
 use std::path::Path;
 
@@ -25,23 +25,31 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::prepared::{self, made::LeftOut};
 use crate::repository::task_git::TaskGit;
+use crate::repository::task_git::ignored::Ignored;
 use crate::system::files::is_gone;
 
 const KEPT: &str = "refs/nook/kept";
 
+/// What is known about the worktree from before something could change it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Before<'a> {
+    pub(super) history: &'a History,
+    pub(super) ignored: &'a Ignored,
+}
+
 /// Returns what it kept and recorded, if anything changed. `git` is that of a worktree in which
-/// everything was committed before, apart from what nook and the setup put there, as `history` has
-/// it. What is still as in `earlier` is not kept twice.
+/// everything was committed `before`, apart from what nook and the setup put there. What is still
+/// as in `earlier` is not kept twice.
 ///
 /// Fails if a commit cannot have all of it. Then the worktree has to stay.
 pub(super) fn keep(
     store: &mut EventStore,
     id: TaskId,
     git: &TaskGit,
-    history: &History,
+    before: Before<'_>,
     earlier: Option<&ChangesKept>,
 ) -> Result<Option<ChangesKept>, Error> {
-    let Some(commit) = commit_of_changes(git, id, history, earlier)? else {
+    let Some(commit) = commit_of_changes(git, id, before, earlier)? else {
         return Ok(None);
     };
     // Each one has its own name, because a task can be closed, run again, and be closed again.
@@ -57,12 +65,14 @@ pub(super) fn keep(
 fn commit_of_changes(
     git: &TaskGit,
     id: TaskId,
-    history: &History,
+    before: Before<'_>,
     earlier: Option<&ChangesKept>,
 ) -> Result<Option<String>, Error> {
+    let Before { history, ignored } = before;
     let placed = history.placed.as_ref();
     let unchanged = placed.map_or_default(|it| prepared::unchanged(it, git.worktree()));
-    let found = Found::besides(git, &unchanged)?;
+    let mut found = Found::besides(git, &unchanged)?;
+    found.leave_out(ignored);
     let head = git.head()?;
     let only_there = |commit: String| {
         let is_only_there = is_only_at(&commit, git.common_dir())?;
@@ -75,7 +85,7 @@ fn commit_of_changes(
     if !why.is_empty() || { found.in_submodules() }.any(|it| !found.is_submodule(it)) {
         return Err(Error::refused(found.not_removed(git, &why)));
     }
-    let left_out = LeftOut::unchanged(placed, git.worktree());
+    let left_out = LeftOut::unchanged(placed, git.worktree(), ignored.clone());
     let expected = history.expected();
     check_nothing_only_staged(git, &expected, &left_out, &unchanged)?;
     git.read_to_replace(&expected)?;
@@ -111,7 +121,7 @@ pub(super) fn remove(
     repo: &Path,
     task: &Task,
     git: &TaskGit,
-    history: &History,
+    before: Before<'_>,
     keeper: Keeper<'_>,
     earlier: Option<&ChangesKept>,
 ) -> Result<(Option<String>, Option<ChangesKept>), Error> {
@@ -120,7 +130,7 @@ pub(super) fn remove(
     let kept = if is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
         None
     } else {
-        keep(store, task.id, git, history, earlier)?
+        keep(store, task.id, git, before, earlier)?
     };
     let left = away::remove(repo, worktree, keeper, &["--force"])?;
     Ok((left, kept))

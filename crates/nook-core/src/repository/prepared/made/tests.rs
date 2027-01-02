@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use nook_protocol::event::MadeBySetup;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Budget, LeftOut, find_within, is_below};
+use super::{Budget, Ignored, LeftOut, find_within, is_below};
 
 const ROOM: Budget = Budget {
     files: 3,
@@ -153,6 +153,7 @@ fn what_was_changed_since_is_not_left_out_except_in_a_directory_as_a_whole() {
     let left_out = LeftOut {
         placed: vec![".env".into()],
         made,
+        ignored: Ignored::default(),
     };
 
     repo.write("edited", "y")

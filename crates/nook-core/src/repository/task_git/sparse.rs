@@ -18,6 +18,7 @@ use rustix::io::Errno;
 
 use super::TaskGit;
 use crate::Error;
+use crate::repository::git::Git;
 use crate::system::files::{file_error, read_if_exists, remove};
 
 pub(crate) const PATTERNS: &str = "info/sparse-checkout";
@@ -91,7 +92,6 @@ impl TaskGit {
         Ok(None)
     }
 
-    pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
     /// Writes the index of the worktree itself to `copy`, without the bits that make Git pass over a
     /// file, apart from those of [`mark_left_out`](Self::mark_left_out).
     pub(super) fn copy_unmarked(&self, copy: &Path) -> Result<(), Error> {
@@ -121,6 +121,7 @@ impl TaskGit {
         self.mark_left_out(copy).map(drop)
     }
 
+    pub(super) fn copy_own(&self, copy: &Path) -> Result<bool, Error> {
         let own = self.git_dir.join("index");
         // Before the content, so that it is never too new.
         let modified = fs::metadata(&own).and_then(|found| found.modified());
@@ -183,7 +184,12 @@ impl TaskGit {
         }
     }
 
-    fn set_bits(&self, index: &Path, option: &str, paths: &[&[u8]]) -> Result<(), Error> {
+    pub(super) fn set_bits(
+        &self,
+        index: &Path,
+        option: &str,
+        paths: &[&[u8]],
+    ) -> Result<(), Error> {
         if paths.is_empty() {
             return Ok(());
         }
@@ -191,15 +197,25 @@ impl TaskGit {
         self.feed(index, &set, &paths.join(&0))
     }
 
+    pub(super) fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
+        self.fed(index, args, input, Git::run)
+    }
+
     /// `input` can be more than fits into arguments.
-    fn feed(&self, index: &Path, args: &[&str], input: &[u8]) -> Result<(), Error> {
+    pub(super) fn fed<T>(
+        &self,
+        index: &Path,
+        args: &[&str],
+        input: &[u8],
+        run: impl FnOnce(Git) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let list = index.with_extension("paths");
         let opened = fs::write(&list, input).and_then(|()| File::open(&list));
         let fed = opened
             .map_err(|error| file_error(&list, &error))
             .and_then(|opened| {
                 let git = self.git_in(&self.worktree, index, args);
-                git.input(opened).run()
+                run(git.input(opened))
             });
         remove(&list)?;
         fed

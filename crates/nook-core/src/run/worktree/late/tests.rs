@@ -16,6 +16,7 @@ struct Fixture {
     store: EventStore,
     task: Task,
     git: TaskGit,
+    ignored: Ignored,
 }
 
 impl Fixture {
@@ -38,6 +39,7 @@ impl Fixture {
             repo,
             store,
             git,
+            ignored: Ignored::default(),
         }
     }
 
@@ -45,6 +47,11 @@ impl Fixture {
     fn remove(&mut self, earlier: Option<&ChangesKept>) -> Result<Option<ChangesKept>, Error> {
         let project: ProjectName = "app".parse().unwrap();
         let history = self.store.history(self.task.id).unwrap();
+        let ignored = &self.ignored;
+        let before = Before {
+            history: &history,
+            ignored,
+        };
         let keeper = Keeper {
             nook: &NookDir::new(self.home.nook_dir()),
             project: &project,
@@ -58,7 +65,7 @@ impl Fixture {
             repo,
             task,
             &self.git,
-            &history,
+            before,
             keeper,
             earlier,
         )?;
@@ -89,7 +96,11 @@ async fn what_changes_right_before_the_worktree_goes_is_kept_too() {
             fs::write(fixture.file("new"), "mine").unwrap();
             let history = fixture.store.history(fixture.task.id).unwrap();
             let id = fixture.task.id;
-            let first = keep(&mut fixture.store, id, &fixture.git, &history, None).unwrap();
+            let before = Before {
+                history: &history,
+                ignored: &fixture.ignored,
+            };
+            let first = keep(&mut fixture.store, id, &fixture.git, before, None).unwrap();
             fs::write(fixture.file("new"), meanwhile).unwrap();
 
             let last = fixture.remove(first.as_ref()).unwrap();
@@ -137,23 +148,24 @@ async fn a_worktree_stays_where_it_is_if_its_last_change_cannot_be_kept() {
     spawn_blocking(remove).await.unwrap();
 }
 
+impl Fixture {
+    fn add_submodule(&self, path: &str) {
+        let library = TestRepo::init(self.home.path().join("library"));
+        library.write("file", "x\n").commit("one");
+        let url = library.path().to_str().unwrap();
+        let worktree = TestRepo::at(&self.task.worktree);
+        let allow = ["-c", "protocol.file.allow=always"];
+        let add = ["submodule", "--quiet", "add", "--force", url, path];
+        worktree.git(&[&allow[..], &add].concat());
+        worktree.git(&["commit", "--quiet", "--message", "add a submodule"]);
+    }
+}
+
 #[tokio::test]
 async fn a_worktree_with_a_submodule_is_looked_at_right_before_it_goes_too() {
     let remove = || {
         let mut fixture = Fixture::new();
-        let library = TestRepo::init(fixture.home.path().join("library"));
-        library.write("file", "x\n").commit("one");
-        let worktree = TestRepo::at(&fixture.task.worktree);
-        worktree.git(&[
-            "-c",
-            "protocol.file.allow=always",
-            "submodule",
-            "--quiet",
-            "add",
-            library.path().to_str().unwrap(),
-            "library",
-        ]);
-        worktree.commit("add a submodule");
+        fixture.add_submodule("library");
         fs::write(fixture.file("code"), "mine\n").unwrap();
 
         let kept = fixture.remove(None).unwrap().unwrap();
@@ -161,6 +173,25 @@ async fn a_worktree_with_a_submodule_is_looked_at_right_before_it_goes_too() {
         let code = format!("{}:code", kept.reference);
         assert_eq!(fixture.repo.git(&["show", &code]), "mine");
         assert!(!fixture.task.worktree.exists());
+    };
+    spawn_blocking(remove).await.unwrap();
+}
+
+/// The rules around a submodule do not count in it.
+#[tokio::test]
+async fn a_change_in_a_submodule_in_an_ignored_directory_keeps_the_worktree() {
+    let remove = || {
+        let mut fixture = Fixture::new();
+        fs::write(fixture.file(".gitignore"), "vendor/\n").unwrap();
+        TestRepo::at(&fixture.task.worktree).git(&["add", ".gitignore"]);
+        fixture.add_submodule("vendor/library");
+        fixture.ignored = fixture.git.ignored().unwrap();
+        fs::write(fixture.file("vendor/library/file"), "mine\n").unwrap();
+
+        let error = fixture.remove(None).unwrap_err().to_string();
+
+        assert!(error.contains("vendor/library/file"), "{error}");
+        assert!(fixture.task.worktree.exists());
     };
     spawn_blocking(remove).await.unwrap();
 }

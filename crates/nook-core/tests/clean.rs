@@ -814,6 +814,67 @@ fn a_teardown_that_changes_nothing_or_deletes_the_worktree_leaves_no_commit() {
 
 /// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
 #[test]
+fn what_git_ignored_before_the_teardown_is_in_no_commit() {
+    const SECRET: &str = "TOKEN=do-not-keep-this";
+
+    let without_rule = "git rm -q --cached .gitignore; rm .gitignore";
+    for command in [
+        "git checkout -q --detach main".to_owned(),
+        without_rule.to_owned(),
+        "echo '!*' > .gitignore".to_owned(),
+        format!("{without_rule}; echo {SECRET} > private/new"),
+        // Git has a commit with another file of that name.
+        "git checkout -q --detach; git reset -q tracked; rm .gitignore".to_owned(),
+    ] {
+        let mut fixture = Fixture::new();
+        fixture.repo.git(&["checkout", "-q", "-b", "tracked"]);
+        fixture.repo.write("own.env", "TOKEN=example");
+        fixture.repo.commit("add an example");
+        fixture.repo.git(&["checkout", "-q", "main"]);
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+        let worktree = TestRepo::at(&task.worktree);
+        worktree.write(".gitignore", "own.env\nprivate/\n");
+        worktree.commit("ignore what is private");
+        worktree.write("own.env", SECRET);
+        worktree.write("private/key", SECRET);
+
+        let command = format!("{command}; echo mine > new");
+        let cleaned = fixture.tear_down(&task, &command).unwrap();
+
+        let [kept] = &cleaned.kept[..] else {
+            panic!("{command}: {:?}", cleaned.kept);
+        };
+        assert_eq!(fixture.in_commit(kept, "new"), "mine", "{command}");
+        let files = ["ls-tree", "-r", "--name-only", &kept.commit];
+        let files = fixture.repo.git(&files);
+        assert!(!files.contains("private"), "{command}: {files}");
+        let all = ["cat-file", "--batch-all-objects", "--batch"];
+        let all = fixture.repo.git(&all);
+        assert!(!all.contains(SECRET), "{command}");
+        assert!(!task.worktree.exists());
+    }
+}
+
+/// It is only the teardown that gives the secret to Git then.
+#[test]
+fn what_git_ignored_before_is_in_no_commit_also_if_the_teardown_adds_it() {
+    for command in ["true", "echo more > own.env", "rm own.env"] {
+        let mut fixture = Fixture::new();
+        fixture.repo.write(".gitignore", "own.env\n");
+        fixture.repo.commit("ignore a file");
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+        TestRepo::at(&task.worktree).write("own.env", "TOKEN=1");
+
+        let command = format!("git add --force own.env; {command}");
+        let cleaned = fixture.tear_down(&task, &command).unwrap();
+
+        assert_eq!(cleaned.kept, [], "{command}");
+        assert_eq!(cleaned.outcome, Outcome::BranchDeleted, "{command}");
+    }
+}
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
 fn a_change_that_git_was_told_not_to_look_at_is_kept_too() {
     for option in ["--assume-unchanged", "--skip-worktree"] {
         let mut fixture = Fixture::new();

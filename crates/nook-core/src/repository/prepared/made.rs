@@ -15,13 +15,15 @@ use nook_protocol::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, Workt
 use super::{file_hash, paths, still_the_same};
 use crate::Error;
 use crate::repository::git::git;
+use crate::repository::task_git::ignored::Ignored;
 
 #[derive(Debug, Clone, Copy)]
 struct Budget {
     /// Only in directories of which every file is recorded.
     files: usize,
     bytes: u64,
-    /// Limited, because Git gets each path as an argument. The rest is a part of the change.
+    /// Limited, because Git compares each new file with each of them. The rest is a part of the
+    /// change.
     entries: usize,
 }
 
@@ -166,6 +168,7 @@ pub(crate) struct LeftOut {
     /// Copies and links of nook, also if they were edited.
     placed: Vec<PathBuf>,
     made: MadeBySetup,
+    ignored: Ignored,
 }
 
 impl LeftOut {
@@ -174,19 +177,30 @@ impl LeftOut {
         Self {
             placed: paths(config).collect(),
             made: made.unwrap_or_default(),
+            ignored: Ignored::default(),
         }
     }
 
-    /// Without the copies and links of nook that somebody changed since.
-    pub(crate) fn unchanged(recorded: Option<&WorktreePrepared>, worktree: &Path) -> Self {
-        let Some(recorded) = recorded else {
-            return Self::default();
-        };
-        let placed = still_the_same(&recorded.copied, &recorded.shared, worktree);
+    /// Without the copies and links of nook that somebody changed since, and with what was
+    /// `ignored` once.
+    pub(crate) fn unchanged(
+        recorded: Option<&WorktreePrepared>,
+        worktree: &Path,
+        ignored: Ignored,
+    ) -> Self {
+        let placed = recorded.map_or_default(|recorded| {
+            still_the_same(&recorded.copied, &recorded.shared, worktree)
+        });
+        let made = recorded.and_then(|recorded| recorded.made.clone());
         Self {
             placed: placed.into_iter().collect(),
-            made: recorded.made.clone().unwrap_or_default(),
+            made: made.unwrap_or_default(),
+            ignored,
         }
+    }
+
+    pub(crate) fn ignored(&self) -> &Ignored {
+        &self.ignored
     }
 
     pub(crate) fn placed(&self) -> &[PathBuf] {

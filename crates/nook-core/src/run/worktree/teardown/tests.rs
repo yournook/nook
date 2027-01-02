@@ -57,3 +57,39 @@ fn a_worktree_with_an_uncommitted_change_cannot_be_removed() {
     assert!(error.contains("?? new"), "{error}");
     assert!(!error.contains(".env"), "{error}");
 }
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
+fn a_worktree_stays_if_nobody_can_tell_what_git_ignores() {
+    let fixture = Fixture::new();
+    let (nook, project) = (&fixture.nook, &fixture.project);
+    let mut store = EventStore::create(nook, project).unwrap();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let home = TempHome::new();
+    let repo = TestRepo::init(home.path().join("repo"));
+    repo.write("code", "x\n").commit("one");
+    let git = TaskGit::open(repo.path(), home.path().join("index")).unwrap();
+    fs::write(repo.path().join(".git/index"), "damaged").unwrap();
+    let teardown = Teardown {
+        nook,
+        supervisor: &Supervisor::new(),
+        project,
+        config: None,
+        environment: Environment::default(),
+        logs: nook.task_logs(project, task.id),
+        is_empty: false.into(),
+    };
+
+    let ended = tear_down(
+        &mut store,
+        repo.path(),
+        &task,
+        Some(&git),
+        &[],
+        Some(&teardown),
+    );
+
+    let error = ended.unwrap_err().to_string();
+    let why = "was not removed, because nobody can tell what Git ignores in it: ";
+    assert!(error.contains(why), "{error}");
+}

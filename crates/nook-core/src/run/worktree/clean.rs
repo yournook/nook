@@ -23,6 +23,7 @@ use crate::repository::bases::is_ancestor;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::{git, listed, untracked_path};
 use crate::repository::prepared::{self, made::is_below};
+use crate::repository::task_git::ignored::Ignored;
 use crate::repository::task_git::{TaskGit, dir_of};
 use crate::run::start::unrecorded;
 use crate::system::error::describe;
@@ -276,19 +277,21 @@ impl Found {
         })
     }
 
+    /// What was `ignored` once is no change either, apart from what is in a submodule.
+    pub(super) fn leave_out(&mut self, ignored: &Ignored) {
+        let submodules = &self.submodules;
+        self.changes
+            .retain(|change| is_in(submodules, change) || !ignored.has(path_of(change)));
+    }
+
     /// Also a submodule that has another commit checked out.
     pub(super) fn in_submodules(&self) -> impl Iterator<Item = &String> {
-        self.changes.iter().filter(|change| {
-            // After two letters and a space.
-            let path = Path::new(change.get(3..).unwrap_or_default());
-            { self.submodules.iter() }.any(|submodule| path.starts_with(submodule))
-        })
+        { self.changes.iter() }.filter(|change| is_in(&self.submodules, change))
     }
 
     /// Whether `change` is of a submodule as a whole, which a commit around it has.
     pub(super) fn is_submodule(&self, change: &str) -> bool {
-        let path = Path::new(change.get(3..).unwrap_or_default());
-        self.submodules.iter().any(|submodule| submodule == path)
+        { self.submodules.iter() }.any(|submodule| submodule == path_of(change))
     }
 
     /// `why` is from [`TaskGit::why_not_committed`].
@@ -301,10 +304,19 @@ impl Found {
     }
 }
 
+fn is_in(submodules: &[PathBuf], change: &str) -> bool {
+    { submodules.iter() }.any(|submodule| path_of(change).starts_with(submodule))
+}
+
+/// An entry of `git status` begins with two letters and a space.
+fn path_of(change: &str) -> &Path {
+    Path::new(change.get(3..).unwrap_or_default())
+}
+
 /// A `change` that deletes the file counts as readable. Git takes a file that it cannot read for a
 /// changed one.
 pub(super) fn can_be_read(worktree: &Path, change: &str) -> bool {
-    let path = worktree.join(change.get(3..).unwrap_or_default());
+    let path = worktree.join(path_of(change));
     match fs::symlink_metadata(&path) {
         Ok(found) => !found.is_file() || read_if_exists(&path).is_ok(),
         Err(error) => matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory),

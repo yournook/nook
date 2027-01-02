@@ -44,11 +44,10 @@ fn an_agent_hears_it_until_it_is_told() {
 }
 
 #[test]
-fn an_agent_hears_how_it_says_what_is_missing_and_that_everything_is_done() {
+fn an_agent_hears_how_to_say_that_everything_is_done_and_that_what_is_missing_is_no_note() {
     let told = text(&"2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap(), None);
     for form in [
-        "a line with <nook-note>",
-        "a line with </nook-note>",
+        "say there what is missing. That needs no note.",
         "a line that has only <nook-done/>",
     ] {
         assert!(told.contains(form), "{form}: {told}");

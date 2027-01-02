@@ -48,6 +48,9 @@ fn before_the_end(limit: Duration) -> Duration {
 
 /// It says what is so and why, because an agent can take a bare order that does not come from its
 /// user for an attack. Without `left`, the agent has to look at its clock.
+///
+/// It does not ask for a note about what is missing: a note stays until a person decides, so it
+/// would hold the task back even after another run has finished the work.
 fn text(end: &Zoned, left: Option<Duration>) -> String {
     let left = left.map_or_else(String::new, |left| match left.as_secs() / 60 {
         0 => ", in less than a minute".to_owned(),
@@ -60,10 +63,9 @@ fn text(end: &Zoned, left: Option<Duration>) -> String {
          over, also in the middle of an edit or a command. The worktree then stays as it is. So \
          please bring it into a state that can stay now: finish or take back what is half done, \
          and repair what you broke on purpose, such as for a test. Then end your work with your \
-         last message. If anything of your task is not done, say what in a note at its end: a line \
-         with <nook-note>, then what is missing, then a line with </nook-note>. If all of it is \
-         done, end the message with a line that has only {DONE} instead, also after a note about \
-         something else. Without that line, nook takes the work as unfinished. Your work is \
+         last message. If anything of your task is not done, say there what is missing. That needs \
+         no note. If all of it is done, end the message with a line that has only {DONE}, after a \
+         note if you leave one. Without that line, nook takes the work as unfinished. Your work is \
          checked after you end by yourself."
     )
 }

@@ -318,7 +318,12 @@ fn an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look(cli: Cl
                   saying that everything is done";
     let subject = json!({ "type": "agent", "run": 1 });
     let signal = json!({ "kind": "work_unfinished", "subject": subject, "detail": detail });
-    assert_eq!(fixture.details(1)["signals"], json!([signal]));
+    let details = fixture.details(1);
+    assert_eq!(details["signals"], json!([signal]));
+    // The agent is asked to say there what is missing.
+    let message = json!({ "type": "message", "run": 1 });
+    let look_at = &details["needs_you"]["causes"][0]["look_at"];
+    assert_eq!(look_at, &json!([message]));
 }
 
 /// The agent works on until it is told, so without that, its limit ends it and the task fails.

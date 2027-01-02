@@ -141,7 +141,7 @@ fn without_what_was_there_the_app_begins_as_always(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn the_app_comes_back_as_visible_as_it_was(cx: &mut TestAppContext) {
+fn the_window_comes_back_also_if_another_one_covers_it(cx: &mut TestAppContext) {
     let (_shell, _files, cx) = window(&Fake::new(), cx);
     let how = |cx: &mut VisualTestContext| {
         cx.run_until_parked();
@@ -153,6 +153,7 @@ fn the_app_comes_back_as_visible_as_it_was(cx: &mut TestAppContext) {
     assert_eq!(how(cx), (false, false));
     cx.deactivate_window();
     assert_eq!(how(cx), (false, true));
+    // Another window covers it. Only one that `mac::hide` took away stays away.
     cx.simulate_visibility_change(WindowVisibility::Hidden);
-    assert_eq!(how(cx), (true, true));
+    assert_eq!(how(cx), (false, true));
 }

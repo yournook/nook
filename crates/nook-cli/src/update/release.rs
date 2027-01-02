@@ -14,6 +14,12 @@ use tempfile::TempDir;
 
 const RELEASES: &str = "https://github.com/yournook/nook/releases";
 
+const SYSTEM: &str = if cfg!(target_os = "macos") {
+    "apple-darwin"
+} else {
+    "unknown-linux-musl"
+};
+
 /// What is written in the notes of a release is only here, because the files of a release are made
 /// before them.
 const API: &str = "https://api.github.com/repos/yournook/nook/releases/tags";
@@ -125,8 +131,7 @@ impl Files {
 
     pub fn download(&self, target: Target) -> anyhow::Result<Archive> {
         let name = match target {
-            Target::Nook if cfg!(target_os = "macos") => format!("nook-{ARCH}-apple-darwin.tar.gz"),
-            Target::Nook => format!("nook-{ARCH}-unknown-linux-musl.tar.gz"),
+            Target::Nook => format!("nook-{ARCH}-{SYSTEM}.tar.gz"),
             Target::App => "nook-app-aarch64-apple-darwin.tar.gz".to_owned(),
         };
         let lines = self.sums.lines();

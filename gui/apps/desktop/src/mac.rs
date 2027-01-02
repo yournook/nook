@@ -253,6 +253,13 @@ pub fn hide(window: &Window, cx: &mut App) {
     );
 }
 
+/// Whether it is nowhere, as after [`hide`]. [`Window::is_visible`] says something else: it is false
+/// too while another window covers this one.
+#[must_use]
+pub fn is_away(window: &Window) -> bool {
+    native(window).is_some_and(|native| !native.isVisible() && !native.isMiniaturized())
+}
+
 /// After a full screen has `ended`, if there is one. If that does not happen, the window stays.
 fn go(ended: Option<Receiver<()>>, away: impl FnOnce() + 'static, cx: &mut App) {
     // Not at once, because GPUI hears of it while it goes.

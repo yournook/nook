@@ -485,6 +485,7 @@ fn the_command_says_what_it_does_for_the_base_branch() {
     assert!(says(&base(0, 3)).contains("ago, `nook project update-base` gets them\n"));
     let unfinished = BaseStatus {
         unfinished: Some(left()),
+        settings: None,
         ..base(0, 3)
     };
     assert_eq!(

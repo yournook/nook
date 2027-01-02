@@ -4,6 +4,8 @@
 //! question. What it answers is [kept](github_base), and the settings and the start of every run
 //! are read from there.
 
+mod look;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -11,7 +13,10 @@ use std::time::{Duration, SystemTime};
 
 use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
 use tokio::sync::watch;
-use tokio::time::{sleep, timeout};
+use tokio::time::timeout;
+
+pub(crate) use self::look::FoundBase;
+pub(super) use self::look::Looks;
 
 use super::Scheduler;
 use crate::Error;
@@ -30,9 +35,6 @@ use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
 const LIMIT: Duration = Duration::from_secs(10);
-
-/// How often nook looks whether a person has moved the branch. That reads a few files.
-const LOOKS: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub(super) enum Answer {
@@ -204,20 +206,6 @@ impl Scheduler {
             settings: loaded.settings_from,
             unfinished: left_in(&nook.base_update(project))?,
         })
-    }
-
-    /// Ends once the status is another one than `last`. Nobody tells nook of a `git pull`.
-    pub(crate) async fn until_base_moves(&self, project: &ProjectName, last: Option<&BaseStatus>) {
-        loop {
-            sleep(LOOKS).await;
-            if self.base_status(project).await.as_ref() != last {
-                return;
-            }
-        }
-    }
-
-    pub(crate) fn base_changes(&self) -> watch::Receiver<()> {
-        self.0.base_changed.subscribe()
     }
 
     /// Moves the base branch here to what GitHub has now, or changes nothing at all.

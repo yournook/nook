@@ -6,16 +6,17 @@
 //! ref that is an alias, and with a Git before 2.42, which cannot say where the configuration of
 //! the user is.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, OnceLock};
 
 use super::{find_branch, resolve_branch};
 use crate::Error;
 use crate::repository::git::git;
+use crate::repository::kept::Kept;
 use crate::system::files::{file_error, read_if_exists};
 
 const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
@@ -28,58 +29,55 @@ pub fn default_branch(repo: &Path) -> Result<String, Error> {
 }
 
 pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> {
-    static LAST: Mutex<BTreeMap<PathBuf, Arc<Kept>>> = Mutex::new(BTreeMap::new());
-    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
+    static LAST: Kept<(), Arc<Answer<Found>>> = Kept::new();
     // Not compared under the lock, so that a slow disk holds up only its own project.
-    let kept = last().get(repo).cloned();
-    if let Some(kept) = kept
+    let kept = LAST.get(repo, &());
+    let found = if let Some(kept) = kept
         && kept.files.are_unchanged()
     {
-        return Ok(kept.found.clone());
-    }
-    let (found, files) = find(repo)?;
-    if let Some(files) = files {
-        let found = found.clone();
-        last().insert(repo.to_owned(), Arc::new(Kept { found, files }));
-    }
-    Ok(found)
+        kept.says.clone()
+    } else {
+        let (says, files) = find(repo)?;
+        if let Some(files) = files {
+            let says = says.clone();
+            LAST.keep(repo, (), Arc::new(Answer { says, files }));
+        }
+        says
+    };
+    found.ok_or(Error::DefaultBranchNotFound)
 }
 
 /// As [`find_branch`], kept in the same way.
 pub(crate) fn commit_at(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
-    type Last = BTreeMap<(PathBuf, String), Arc<(Option<String>, Files)>>;
-    const LAST: usize = 64;
-    static COMMITS: Mutex<Last> = Mutex::new(BTreeMap::new());
-    let last = || COMMITS.lock().unwrap_or_else(PoisonError::into_inner);
-    let key = (repo.to_owned(), branch.to_owned());
-    let kept = last().get(&key).cloned();
-    if let Some(kept) = kept
-        && kept.1.are_unchanged()
+    static COMMITS: Kept<String, Arc<Answer<Option<String>>>> = Kept::new();
+    let key = branch.to_owned();
+    if let Some(kept) = COMMITS.get(repo, &key)
+        && kept.files.are_unchanged()
     {
-        return Ok(kept.0.clone());
+        return Ok(kept.says.clone());
     }
-    let commit = find_branch(repo, branch)?;
+    let says = find_branch(repo, branch)?;
     let name = format!("refs/heads/{branch}");
     let files = Files::read([&*name, PACKED_REFS].map(|name| repo.join(name)));
     if let Ok(files) = files
-        && files.commit_of(repo, &name) == commit
+        && files.commit_of(repo, &name) == says
     {
-        let mut last = last();
-        if last.len() == LAST {
-            last.clear();
-        }
-        last.insert(key, Arc::new((commit.clone(), files)));
+        let says = says.clone();
+        COMMITS.keep(repo, key, Arc::new(Answer { says, files }));
     }
-    Ok(commit)
+    Ok(says)
 }
 
-struct Kept {
-    found: (String, String),
+/// The default branch and its last commit. `None` if there is none.
+type Found = Option<(String, String)>;
+
+struct Answer<T> {
+    says: T,
     files: Files,
 }
 
 /// The files are `None` if they do not explain the answer.
-fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
+fn find(repo: &Path) -> Result<(Found, Option<Files>), Error> {
     let target = git(repo, ["symbolic-ref", "--quiet", ORIGIN_HEAD]).line()?;
     let origin_head = target
         .as_deref()
@@ -91,15 +89,15 @@ fn find(repo: &Path) -> Result<((String, String), Option<Files>), Error> {
         commit.map(|commit| (name, commit))
     };
     let of_origin = origin_head.and_then(|name| look_for(name.to_owned()));
-    let (found, configuration) = if let Some(found) = of_origin {
-        (found, Some(Files::default()))
+    let (found, configuration) = if of_origin.is_some() {
+        (of_origin, Some(Files::default()))
     } else {
         let (configured, files) = configured(repo)?;
         let fallbacks = ["main", "master"].map(str::to_owned);
         let found = configured.into_iter().chain(fallbacks).find_map(look_for);
-        (found.ok_or(Error::DefaultBranchNotFound)?, files)
+        (found, files)
     };
-    let refs = refs_that_explain(repo, target.as_deref(), &tried, &found.1);
+    let refs = refs_that_explain(repo, target.as_deref(), &tried, found.as_ref());
     let files = configuration.zip(refs).map(|(mut files, refs)| {
         files.0.extend(refs.0);
         files
@@ -113,7 +111,7 @@ fn refs_that_explain(
     repo: &Path,
     target: Option<&str>,
     tried: &[String],
-    commit: &str,
+    found: Option<&(String, String)>,
 ) -> Option<Files> {
     let names = [ORIGIN_HEAD].into_iter().chain(target);
     let names = names.chain(tried.iter().map(String::as_str));
@@ -127,9 +125,10 @@ fn refs_that_explain(
         Some(target.trim())
     });
     let commit_of = |name: &String| files.commit_of(repo, name);
+    // Only the last one can have been found.
     let (last, earlier) = tried.split_last()?;
     let is_explained = points_to == target
-        && commit_of(last).as_deref() == Some(commit)
+        && commit_of(last).as_ref() == found.map(|(_, commit)| commit)
         && earlier.iter().all(|name| commit_of(name).is_none());
     is_explained.then_some(files)
 }

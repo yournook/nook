@@ -5,16 +5,17 @@
 //! the base branch, only the hashes that GitHub named, so a change of the agent is always counted.
 //! The exception is the commits of earlier tasks that the task needs, which nook recorded itself.
 
-use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 
 use crate::Error;
 use crate::repository::git::{Git, PROTOCOLS, git, merge_tree};
+use crate::repository::kept::Kept;
 use crate::repository::task_git::TaskGit;
-use crate::system::paths::is_there;
+use crate::system::files::read_if_exists;
 
 /// The commits that GitHub named while the task had a pull request.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -133,45 +134,72 @@ pub(crate) fn has_commit(repo: &Path, commit: &str) -> Result<bool, Error> {
 /// As [`has_commit`], for who asks again and again. It takes no Git as long as nothing was deleted
 /// from where the commit can be.
 pub(crate) fn has_commit_still(repo: &Path, commit: &str) -> Result<bool, Error> {
-    type Seen = BTreeMap<(PathBuf, String), Places>;
-    const LAST: usize = 64;
-    static SEEN: Mutex<Seen> = Mutex::new(BTreeMap::new());
-    let seen = || SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+    static SEEN: Kept<String, Places> = Kept::new();
     let Some(places) = places_of(repo, commit)? else {
         return has_commit(repo, commit);
     };
-    let key = (repo.to_owned(), commit.to_owned());
-    if seen().get(&key) == Some(&places) {
+    let key = commit.to_owned();
+    if SEEN.get(repo, &key).as_ref() == Some(&places) {
         return Ok(true);
     }
     let is_there = has_commit(repo, commit)?;
     if is_there {
-        let mut seen = seen();
-        if seen.len() == LAST {
-            seen.clear();
-        }
-        seen.insert(key, places);
+        SEEN.keep(repo, key, places);
     }
     Ok(is_there)
 }
 
-/// When the two directories that can have the commit changed last.
-type Places = [Option<(u64, i64, i64)>; 2];
+/// Each directory that can have the commit, and when it changed last.
+type Places = Vec<(PathBuf, Option<(u64, i64, i64)>)>;
 
-/// `None` if the commit can also be in another repository.
+/// `None` if only Git knows them all.
 fn places_of(repo: &Path, commit: &str) -> Result<Option<Places>, Error> {
-    let objects = repo.join("objects");
-    if is_there(&objects.join("info/alternates"))? {
+    let Some(stores) = stores_of(repo.join("objects"))? else {
         return Ok(None);
-    }
-    let changed = |dir: &str| {
-        let dir = fs::metadata(objects.join(dir)).ok()?;
-        Some((dir.ino(), dir.ctime(), dir.ctime_nsec()))
     };
-    let of_commit = commit.get(..2).and_then(changed);
-    Ok(Some([changed("pack"), of_commit]))
+    let parts = ["pack", commit.get(..2).unwrap_or_default()];
+    let places = { stores.iter() }.flat_map(|store| parts.map(|part| store.join(part)));
+    let places = places.map(|place| {
+        let changed = fs::metadata(&place).ok();
+        let changed = changed.map(|it| (it.ino(), it.ctime(), it.ctime_nsec()));
+        (place, changed)
+    });
+    Ok(Some(places.collect()))
 }
+
+/// The directory `objects`, and those that it borrows from, as after `git clone --shared`.
+fn stores_of(objects: PathBuf) -> Result<Option<Vec<PathBuf>>, Error> {
+    let mut stores = vec![objects];
+    let mut next = 0;
+    while let Some(store) = stores.get(next) {
+        let store = store.clone();
+        let borrows = read_if_exists(&store.join("info/alternates"))?.unwrap_or_default();
+        for line in borrows.split(|byte| *byte == b'\n') {
+            match line.first() {
+                None | Some(b'#') => continue,
+                // With quotes, as around a name with a line break.
+                Some(b'"') => return Ok(None),
+                Some(_) => {}
+            }
+            let borrowed = store.join(OsStr::from_bytes(line));
+            if !stores.contains(&borrowed) {
+                stores.push(borrowed);
+            }
+        }
+        // Git follows them only so far, also if they go round in a circle.
+        if stores.len() > MANY {
+            return Ok(None);
+        }
+        next += 1;
+    }
+    Ok(Some(stores))
+}
+
+const MANY: usize = 20;
 
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {
     git(repo, ["merge-base", "--is-ancestor", ancestor, commit]).succeeds()
 }
+
+#[cfg(test)]
+mod tests;

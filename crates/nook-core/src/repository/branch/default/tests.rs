@@ -5,6 +5,7 @@ use nook_test_support::{TempHome, TestRepo};
 
 use super::{Content, commit_at, default_branch, default_branch_at};
 use crate::Error;
+use crate::repository::git::STARTS;
 
 const TO_DEVELOP: [&str; 3] = [
     "symbolic-ref",
@@ -247,4 +248,18 @@ fn a_file_that_cannot_be_looked_at_is_not_taken_for_one_that_is_missing() {
     fs::write(&file, "x").unwrap();
     assert!(Content::read(&file).unwrap().is_some());
     assert!(Content::read(&file.join("below")).is_err());
+}
+
+#[test]
+fn that_there_is_no_default_branch_is_kept_until_there_is_one() {
+    let fixture = Fixture::new(&[]);
+    let find = || {
+        let before = STARTS.get();
+        let found = default_branch(&fixture.git_dir);
+        (found.ok(), STARTS.get() - before)
+    };
+    assert_eq!(find().0, None);
+    assert_eq!(find(), (None, 0));
+    fixture.repo.git(&["branch", "main"]);
+    assert_eq!(find().0.as_deref(), Some("main"));
 }

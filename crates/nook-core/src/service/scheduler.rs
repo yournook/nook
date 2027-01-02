@@ -47,6 +47,7 @@ use crate::system::task_dir;
 
 pub use nook_protocol::scheduler::*;
 
+pub(crate) use base::FoundBase;
 pub(crate) use follow::{INTERVAL as FOLLOW_INTERVAL, Unclosed, Unmerged};
 pub use groups::ProjectsWatcher;
 use pull_request::Pushing;
@@ -146,6 +147,7 @@ struct Inner {
     /// The turn of each project to move its base branch.
     updating: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
     base_changed: watch::Sender<()>,
+    base_looks: Mutex<base::Looks>,
     unclosed: watch::Sender<Unclosed>,
     unmerged: watch::Sender<Unmerged>,
     /// Why nobody can tell whether a project has tasks, see `unclear.rs`.
@@ -271,6 +273,7 @@ impl Scheduler {
             issues: Mutex::default(),
             questions: Mutex::default(),
             asking: Mutex::default(),
+            base_looks: Mutex::default(),
             updating: Mutex::default(),
             base_changed: watch::Sender::default(),
             unclosed: watch::Sender::default(),

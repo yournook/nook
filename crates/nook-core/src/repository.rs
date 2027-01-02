@@ -4,6 +4,7 @@ pub mod changes;
 pub mod commits;
 pub(crate) mod git;
 pub(crate) mod github;
+pub(crate) mod kept;
 pub(crate) mod no_push;
 pub(crate) mod prepared;
 pub mod project;

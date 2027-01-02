@@ -1,16 +1,15 @@
 //! The `nook.toml` of a repository is always read from a commit, never from a working tree, so an
 //! agent cannot weaken the checks by editing it in its own worktree.
 
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
 
 use crate::Error;
 use crate::records::github_base::Known;
 use crate::repository::branch::{default_branch_at, resolve_branch};
 use crate::repository::git::git;
+use crate::repository::kept::Kept;
 use crate::repository::project::{Project, ProjectName, Registry};
 use crate::system::paths::NookDir;
 
@@ -162,29 +161,37 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     parse_bytes(ConfigFile::Home, bytes)
 }
 
-/// The daemon asks again and again, so the settings of the last two commits of each repository are
-/// kept, which takes no git to read again. There are two because the branch here and the one on
-/// GitHub can have different ones.
+/// Also fails again without asking Git, because the daemon asks again and again.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
-    static LAST: Mutex<BTreeMap<PathBuf, Vec<(String, Settings)>>> = Mutex::new(BTreeMap::new());
-    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(kept) = last().get(repo)
-        && let Some((_, settings)) = kept.iter().find(|(of, _)| of == commit)
-    {
-        return Ok(settings.clone());
+    static LAST: Kept<String, ProjectFile> = Kept::new();
+    let key = commit.to_owned();
+    let file = if let Some(kept) = LAST.get(repo, &key) {
+        kept
+    } else {
+        let file = project_file(repo, commit)?;
+        LAST.keep(repo, key, file.clone());
+        file
+    };
+    match file {
+        ProjectFile::Missing => Ok(Settings::default()),
+        ProjectFile::Is(bytes) => parse_bytes(ConfigFile::Project, bytes),
+        ProjectFile::IsNot(message) => Err(file_issue(ConfigFile::Project, &message)),
     }
-    let settings = read_project_settings(repo, commit)?;
-    let mut last = last();
-    let kept = last.entry(repo.to_owned()).or_default();
-    kept.insert(0, (commit.to_owned(), settings.clone()));
-    kept.truncate(2);
-    Ok(settings)
 }
 
-fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
+/// What a commit has in the place of `nook.toml`.
+#[derive(Clone)]
+enum ProjectFile {
+    Missing,
+    Is(Vec<u8>),
+    /// Says what it is instead of a file.
+    IsNot(String),
+}
+
+fn project_file(repo: &Path, commit: &str) -> Result<ProjectFile, Error> {
     let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
-        return Ok(Settings::default());
+        return Ok(ProjectFile::Missing);
     };
     let mode = entry.split_whitespace().next().unwrap_or_default();
     if !matches!(mode, "100644" | "100755") {
@@ -195,13 +202,13 @@ fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
             _ => format!("an entry of mode {mode}"),
         };
         let message = format!("must be a regular file, found {found}");
-        return Err(file_issue(ConfigFile::Project, &message));
+        return Ok(ProjectFile::IsNot(message));
     }
     let spec = format!("{commit}:{CONFIG_FILE}");
     let bytes = git(repo, ["cat-file", "blob", &spec])
         .find()?
         .unwrap_or_default();
-    parse_bytes(ConfigFile::Project, bytes)
+    Ok(ProjectFile::Is(bytes))
 }
 
 fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {

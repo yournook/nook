@@ -435,7 +435,7 @@ async fn a_client_hears_of_an_update_at_once() {
     assert_eq!(told, since.unwrap());
 }
 
-/// Every client has it read every second while a task runs.
+/// It is read every two seconds as long as a client is there.
 #[tokio::test]
 async fn to_read_the_base_branch_again_starts_no_git() {
     let on = OnGitHub::new();
@@ -450,6 +450,32 @@ async fn to_read_the_base_branch_again_starts_no_git() {
     let (first, _) = read();
     assert!(first.can_update());
     assert_eq!(read(), (first, 0));
+}
+
+#[tokio::test]
+async fn a_look_that_finds_no_base_branch_starts_no_git_either() {
+    type Change = fn(&OnGitHub);
+    let changes: [Change; 3] = [
+        |on| drop(on.app.repo.git(&["branch", "-q", "-m", "elsewhere"])),
+        |on| drop(on.app.repo.write("nook.toml", "no toml").commit("broken")),
+        |on| {
+            let repo = on.app.repo.path();
+            fs::remove_file(repo.join("nook.toml")).unwrap();
+            fs::create_dir(repo.join("nook.toml")).unwrap();
+            on.app.repo.write("nook.toml/file", "").commit("broken");
+        },
+    ];
+    for change in changes {
+        let on = OnGitHub::new();
+        change(&on);
+        let read = || {
+            let before = STARTS.get();
+            let error = on.app.scheduler.read_base_status(&on.app.project);
+            (error.unwrap_err().to_string(), STARTS.get() - before)
+        };
+        let (error, _) = read();
+        assert_eq!(read(), (error, 0));
+    }
 }
 
 /// There, Git gets what is missing as soon as something asks for it.

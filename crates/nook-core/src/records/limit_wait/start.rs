@@ -7,7 +7,7 @@
 //! missing, because an agent goes on if it cannot be recorded. So the end that was kept of the
 //! agent counts too, and what the caller knows itself.
 
-use nook_protocol::event::StateChanged;
+use nook_protocol::event::{AgentStarted, StateChanged};
 
 use crate::Error;
 use crate::records::limit_wait::LimitStep;
@@ -21,11 +21,6 @@ fn still_waiting(end: StateChanged) -> StateChanged {
         limit_step: Some(LimitStep::StillWaits),
         ..end
     }
-}
-
-/// Only an agent that ran succeeds, fails by itself, or stops at a limit.
-fn says_agent_ran(end: &StateChanged) -> bool {
-    end.to == TaskState::Verifying || end.failure.is_some() || end.usage_limit.is_some()
 }
 
 impl EventStore {
@@ -50,13 +45,26 @@ impl EventStore {
             return Ok(end);
         }
         let kept = self.kept(id).map(|kept| kept.ended);
-        let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| says_agent_ran(&it));
+        let says_so = |ended: Option<StateChanged>| ended.is_some_and(|it| it.says_agent_ran());
         let history = self.history(id)?;
         // An agent that is to solve a conflict comes after the one that was resumed.
         if kept.is_ok_and(says_so) || history.agent_started() || history.solves() {
             return Ok(end);
         }
         Ok(still_waiting(end))
+    }
+
+    /// For a task whose run ends with an error that does not say that its agent ran, after the store
+    /// failed for a while. Without that, the sum of its tokens would pass for all
+    /// of them.
+    pub(crate) fn record_missed_start(&mut self, id: TaskId) -> Result<(), Error> {
+        let has_run = self.kept(id)?.ended.is_some_and(|it| it.says_agent_ran());
+        let history = self.history(id)?;
+        let group = history.process_group.as_ref().map(|group| group.pgid);
+        if let Some(pgid) = group.filter(|_| has_run && !history.agent_started()) {
+            self.record_agent_started(id, AgentStarted { pgid })?;
+        }
+        Ok(())
     }
 }
 

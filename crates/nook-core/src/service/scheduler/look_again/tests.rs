@@ -46,7 +46,9 @@ async fn killed_while_agent_runs() -> (App, TaskId) {
 async fn restart_without_an_answer(app: &mut App) -> impl Future<Output = ()> + Send + use<> {
     let environment = [("PATH", system_path())].into_iter().collect();
     app.scheduler = Scheduler::new(app.nook.clone(), Arc::new(Supervisor::new()), environment);
-    let Recovered { to_check, unsaid } = recover_without_an_answer(&app.nook).await;
+    let Recovered {
+        to_check, unsaid, ..
+    } = recover_without_an_answer(&app.nook).await;
     assert_eq!(to_check, []);
     assert_eq!(unsaid.tasks().count(), 1);
     app.scheduler.look_again(unsaid)

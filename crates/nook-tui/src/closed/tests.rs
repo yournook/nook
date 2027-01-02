@@ -198,7 +198,7 @@ fn a_run_from_the_list_goes_back_to_the_board_with_the_task_chosen() {
         assert_eq!(is_resume, resumes);
         let running = task(3, TaskState::Preparing, "a slot became free", 0);
         let report = running.clone().into();
-        let result = Ok(Box::new(Response::Task(report)));
+        let result = Ok(Box::new(Response::Task(Box::new(report))));
         app.answered(answers::done(
             form,
             app.spaces.shown().project.clone(),

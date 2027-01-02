@@ -150,6 +150,8 @@ mod task_stop;
 mod tell;
 #[path = "../test_script.rs"]
 mod test_script;
+#[path = "../tokens.rs"]
+mod tokens;
 #[path = "../transitions.rs"]
 mod transitions;
 #[path = "../ui.rs"]

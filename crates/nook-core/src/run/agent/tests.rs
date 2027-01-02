@@ -7,10 +7,10 @@ use std::pin::pin;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-use nook_agent::Kind;
+use nook_agent::{Amount, Kind};
 use nook_protocol::event::{
-    AccountUsed, AgentPrompted, Event, ProcessGroupStarted, RefChange, RefsChanged, StateChanged,
-    TaskCreated,
+    AccountUsed, AgentPrompted, ConfigRecorded, Event, ProcessGroupStarted, RefChange, RefsChanged,
+    StateChanged, TaskCreated,
 };
 use nook_shell::Rules;
 use nook_test_support::{FakeAgent, OTHER_AGENT, SilentFile, Step, TempHome, TestRepo};
@@ -18,11 +18,12 @@ use tokio::sync::Notify;
 use tokio::time::timeout;
 
 use super::{
-    AgentRun, Cause, LOOK, Left, Ran, Ready, converse, failure, get_ready, guard, leave,
-    record_account, take_account,
+    AgentRun, Cause, LOOK, Left, Ran, Ready, converse, ended_by_itself, failure, get_ready, guard,
+    leave, record_account, take_account,
 };
 use crate::Error;
 use crate::records::activity::Watch;
+use crate::records::config::event::samples::sample_config;
 use crate::records::config::{Agent, ConfigFile, Failure};
 use crate::records::note::FORM;
 use crate::records::stop::StoppedBy;
@@ -38,6 +39,7 @@ use crate::run::account::{AccountId, Accounts};
 use crate::run::operation::{Hooks, RefWatch};
 use crate::run::step::{End, Ended};
 use crate::run::terminal::{Host, channel};
+use crate::run::tokens::tests::{ANSWER, SUMS};
 use crate::system::environment::Environment;
 use crate::system::supervisor::Supervisor;
 
@@ -709,6 +711,7 @@ async fn goes_on_or(
     }
     let created = TaskCreated {
         worktree: repo.path().to_owned(),
+        agent: Some("fake".to_owned()),
         interactive: talks,
         ..created("nook/1")
     };
@@ -730,6 +733,13 @@ async fn goes_on_or(
         timeout: Duration::from_secs(60),
         file: ConfigFile::Project,
     };
+    let config = ConfigRecorded {
+        agents: vec![agent.clone()],
+        ..sample_config()
+    };
+    store
+        .record(task.id, Event::ConfigRecorded(config))
+        .unwrap();
     let conversation = Conversation {
         agent: agent.name.clone(),
         kind,
@@ -1321,6 +1331,58 @@ fn only_what_the_agent_did_itself_is_a_failure_of_it() {
         ..ended(exits())
     };
     assert!(waits(stopping, Some(sample_limit())));
+}
+
+/// Otherwise its tokens count as exact.
+#[test]
+fn an_agent_that_a_signal_or_nook_ended_did_not_end_by_itself() {
+    let is = |end, daemon_stopping| {
+        ended_by_itself(&Ok(Ended {
+            end: Ok(end),
+            duration: Duration::ZERO,
+            daemon_stopping,
+            stopped: Ok(()),
+        }))
+    };
+    let exits = |code| End::Exited(ExitStatus::from_raw(code << 8));
+    for (code, expected) in [
+        (0, true),
+        (1, true),
+        (128, true),
+        (129, false),
+        (143, false),
+    ] {
+        assert_eq!(is(exits(code), false), expected, "{code}");
+        assert!(!is(exits(code), true), "{code}");
+    }
+    assert!(!is(End::Exited(ExitStatus::from_raw(15)), false));
+    assert!(!is(End::TimedOut, false));
+    assert!(!is(End::Interrupted, false));
+    assert!(!ended_by_itself(&Err(Error::other("no program"))));
+}
+
+#[tokio::test]
+async fn an_agent_whose_conversation_is_gone_has_used_what_it_told() {
+    for (code, used) in [
+        (1, Amount::exactly(12)),
+        // As after a signal, so it can have used more than it says.
+        (143, Amount::at_least(12)),
+    ] {
+        let unknown = format!("No conversation found with session ID: {SESSION}\n");
+        let steps = [
+            Step::Write {
+                path: "record".to_owned(),
+                contents: format!("{ANSWER}\n{SUMS}\n"),
+            },
+            Step::Stderr(unknown),
+            Step::Exit(code),
+        ];
+        for talks in [false, true] {
+            let (task, _) = goes_on_or(None, &steps, Some(SAID), talks).await;
+            assert_eq!(task.state, TaskState::Failed);
+            assert_eq!(task.tokens.sum().unwrap().total, used, "{code} {talks}");
+        }
+    }
 }
 
 #[tokio::test]

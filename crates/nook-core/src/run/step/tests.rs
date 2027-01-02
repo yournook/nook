@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use nook_protocol::event::{Event, ProcessGroupStarted};
 use nook_test_support::{
-    TempHome, live_processes_in_group, run_until_stopped, wait_until, waiter, write_executable,
+    TempHome, live_processes_in_group, run_until_stopped, wait_until, wait_until_exists, waiter,
+    write_executable,
 };
 use tokio::process::Command;
 use tokio::sync::oneshot;
@@ -121,6 +122,39 @@ async fn it_is_recorded_that_an_agent_runs_but_not_that_another_step_does() {
         let expected: Vec<u32> = groups.filter(|_| is_agent).collect();
         assert_eq!(ran.agents, expected, "{is_agent}");
     }
+}
+
+#[tokio::test]
+async fn that_an_agent_ran_is_recorded_at_its_end_if_the_store_failed_before() {
+    let (fixture, home) = (Fixture::new(), TempHome::new());
+    let (mut store, other) = (fixture.open(), fixture.open());
+    let id = store.create_task(|_| created("nook/1")).unwrap().id;
+    let refuses = "CREATE TRIGGER refusal BEFORE INSERT ON events WHEN NEW.kind = 'agent_started'
+                   BEGIN SELECT RAISE(ABORT, 'refused by the test'); END";
+    other.conn().execute_batch(refuses).unwrap();
+    let mut waits = Command::new("sh");
+    waits.args(["-c", &wait_until_exists("go")]);
+    waits.current_dir(home.path()).env_clear();
+    waits.env("PATH", "/usr/bin:/bin");
+    let output = [Stdio::null(), Stdio::null()];
+    let mut command = StepCommand::without_logs("test", waits, output);
+    let (tell, told) = oneshot::channel();
+    (command.started, command.agent) = (Some(tell), Some(Role::Task));
+    let supervisor = Supervisor::new();
+    let runs = run(&supervisor, &mut store, id, command, LONG, pending());
+    let works_again = async {
+        told.await.unwrap();
+        let works = other.conn().execute_batch("DROP TRIGGER refusal");
+        works.unwrap();
+        std::fs::write(home.path().join("go"), "").unwrap();
+    };
+
+    let (ended, ()) = tokio::join!(runs, works_again);
+
+    ended.unwrap();
+    let events = store.events(id).unwrap().into_iter();
+    let started = events.filter(|it| matches!(it.event, Event::AgentStarted(_)));
+    assert_eq!(started.count(), 1);
 }
 
 #[tokio::test]

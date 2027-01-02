@@ -1,10 +1,11 @@
 //! A kind of agent that exists only in the tests.
 
 use std::ffi::OsStr;
+use std::io;
 
 use nook_agent::{
-    Adapter, Arg, Hook, Limit, LimitKind, Message, Report, Said, Sandbox, Start, StartContext,
-    Told, UsageQuery,
+    Adapter, Arg, Hook, Limit, LimitKind, Message, Report, RunRecords, Said, Sandbox, Start,
+    StartContext, Tokens, Told, UsageQuery,
 };
 
 /// It takes only the last `--settings`, one of the settings from a file, and one from a variable.
@@ -36,6 +37,10 @@ impl Adapter for OtherAgent {
             "[[agent]]\nname = \"other\"\nkind = \"other-agent\"\ncommand = \"other\"\n\
              args = {commands:?}\n"
         )
+    }
+
+    fn tokens(&self, _: &RunRecords<'_>) -> io::Result<Tokens> {
+        Ok(Tokens::UNKNOWN)
     }
 
     /// The `--settings` of the user go into those of Nook, before all other arguments. A

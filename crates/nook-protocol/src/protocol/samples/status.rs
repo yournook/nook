@@ -36,6 +36,7 @@ use crate::pull_request::event::samples::{
 use crate::pull_request::{
     HeldFor, HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind,
 };
+use crate::purpose::Purpose;
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
@@ -44,6 +45,7 @@ use crate::status::{
     StartedAt, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
+use crate::tokens::event::samples::sample_tokens;
 
 #[must_use]
 pub fn sample_task() -> TaskReport {
@@ -78,6 +80,7 @@ pub fn sample_task() -> TaskReport {
         }),
         by_hand: Some(Box::new(sample_by_hand())),
         needs_you: Some(Box::new(sample_needs_you())),
+        tokens: Some(Box::new(sample_tokens())),
         merge: Box::new(MergeReport {
             merger: Some(sample_merger()),
             holds: vec![MergeHold {
@@ -115,6 +118,7 @@ pub(crate) fn sample_details() -> TaskDetails {
         agent_prompt: Some("/skill fix it".to_owned()),
         agent_runs: vec![AgentReport {
             run: 1,
+            purpose: Purpose::FixReview,
             agent: "plain".to_owned(),
             account: Some(sample_account()),
             has_account: true,
@@ -140,6 +144,7 @@ pub(crate) fn sample_details() -> TaskDetails {
                     file: "/n/projects/app/logs/7/agent.operations".into(),
                 }),
             },
+            tokens: Some(sample_tokens()),
         }],
         asked: vec![
             AskedPart {

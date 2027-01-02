@@ -2,14 +2,16 @@
 
 mod hook;
 mod login;
+mod tokens;
 
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
+use std::io;
 use std::path::Path;
 
 use serde_json::{Map, Value};
 
-use crate::{Adapter, Hook, Login, Sandbox, Start, StartContext};
+use crate::{Adapter, Hook, Login, RunRecords, Sandbox, Start, StartContext, Tokens};
 
 const TEMPLATE: &str = include_str!("opencode/template.toml");
 
@@ -58,14 +60,18 @@ impl Adapter for OpenCode {
         let plugin = PLUGIN
             .replace("{nook}", &quoted(context.nook)?)
             .replace("{worktree}", &quoted(context.worktree)?)
-            .replace("{database}", &database(context)?);
+            .replace("{database}", &database(context)?)
+            .replace("{tokens}", &quoted(&context.files.join(tokens::FILE))?);
         let mut env = BTreeMap::from([(SETTINGS.to_owned(), settings(context)?)]);
         if !context.environment.contains_key(OsStr::new(NO_FREE_MODELS)) {
             env.insert(NO_FREE_MODELS.to_owned(), "1".to_owned());
         }
         Ok(Start {
             env,
-            files: vec![(PLUGIN_FILE.to_owned(), plugin)],
+            files: vec![
+                (PLUGIN_FILE.to_owned(), plugin),
+                (tokens::FILE.to_owned(), tokens::beginning(context.args)),
+            ],
             if_unheard: Some(IF_UNHEARD.to_owned()),
             ..Start::unchanged(context.args)
         })
@@ -77,6 +83,10 @@ impl Adapter for OpenCode {
 
     fn hook(&self) -> Option<Hook> {
         Some(hook::HOOK)
+    }
+
+    fn tokens(&self, run: &RunRecords<'_>) -> io::Result<Tokens> {
+        tokens::tokens(run)
     }
 }
 

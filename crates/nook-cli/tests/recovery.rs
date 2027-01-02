@@ -27,6 +27,7 @@ use nook_core::system::boot::boot_id;
 use nook_core::system::lock::ProjectLock;
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::{Event, ProcessGroupStarted, StateChanged, TaskCreated};
+use nook_protocol::tokens::Tokens;
 use nook_test_support::{
     FakeAgent, Step, TempHome, TestRepo, end_with_the_parent, git, kill_process_group,
     live_processes_in_group, wait_until, wait_until_exists,
@@ -173,8 +174,12 @@ fn only_tasks_left_active_become_error_if_nothing_was_committed() {
                 // Only a Running task had an agent, whose failure `[retry]` applies to.
                 let failed = task.state == TaskState::Running;
                 assert_eq!(found.retries != task.retries, failed, "{:?}", task.state);
+                // Nobody knows what that one used.
+                let unknown = failed.then_some(Tokens::UNKNOWN);
+                assert_eq!(found.tokens.sum(), unknown.or(task.tokens.sum()));
                 Task {
                     retries: found.retries.clone(),
+                    tokens: found.tokens.clone(),
                     state: TaskState::Error,
                     reason,
                     state_since: found.state_since,

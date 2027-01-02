@@ -1,15 +1,28 @@
 use std::path::Path;
 
+use nook_protocol::event::ProcessGroupStarted;
 use nook_test_support::{Original, TempHome};
 use rusqlite::Connection;
 
 use crate::records::store::{EventStore, Step, Stores};
 use crate::repository::project::ProjectName;
 use crate::run::account::Accounts;
+use crate::run::recovery::event::Leader;
+use crate::system::boot::boot_id;
 use crate::system::environment::Environment;
 use crate::system::paths::NookDir;
 
 pub(crate) use nook_protocol::event::samples::{change, created, note, recorded};
+
+/// As if nook had started a program for the task.
+pub(crate) fn group(pgid: u32, started: Option<String>) -> ProcessGroupStarted {
+    let leader = Leader {
+        pgid,
+        started,
+        mark: None,
+    };
+    ProcessGroupStarted::new(leader, boot_id().unwrap())
+}
 
 pub(crate) struct Fixture {
     _temp: TempHome,

@@ -13,6 +13,7 @@ fn id(id: u64) -> TaskId {
 
 fn report(state: TaskState, reason: String) -> TaskReport {
     TaskReport {
+        tokens: None,
         id: id(3),
         branch: "nook/3".to_owned(),
         state,

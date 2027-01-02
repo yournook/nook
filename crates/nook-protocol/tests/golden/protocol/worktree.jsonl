@@ -194,6 +194,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -404,6 +432,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -613,6 +669,34 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     },
     "merger": {
       "by": "person",
@@ -830,6 +914,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -1042,6 +1154,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -1251,6 +1391,34 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     },
     "merger": {
       "by": "person",
@@ -1466,6 +1634,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -1676,6 +1872,34 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     },
     "merger": {
       "by": "person",
@@ -1892,6 +2116,34 @@
         }
       ]
     },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
+    },
     "merger": {
       "by": "person",
       "is_merged": false,
@@ -2106,6 +2358,34 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "input_has_cache": true,
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     },
     "merger": {
       "by": "person",

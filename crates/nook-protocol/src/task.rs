@@ -27,6 +27,7 @@ use crate::pull_request::{
 };
 use crate::queue::{Priority, PrioritySource, Turn};
 use crate::retry::auto::AutoRetries;
+use crate::tokens::TokensSoFar;
 
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
@@ -407,6 +408,9 @@ pub struct Task {
     /// If Nook tried to start it by itself and failed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub start_failed: Option<StartFailed>,
+    /// Those of all its agents so far.
+    #[serde(default, skip_serializing_if = "TokensSoFar::is_empty")]
+    pub tokens: Box<TokensSoFar>,
     /// No event says it: only the daemon that runs the agent or the check knows.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub activity: Option<Activity>,
@@ -618,6 +622,7 @@ pub mod samples {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            tokens: Box::default(),
             not_merged: None,
             project_is_stopped: false,
         }

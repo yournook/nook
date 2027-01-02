@@ -22,6 +22,7 @@ use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
+use crate::run::tokens::Uncounted;
 use crate::system::environment::Environment;
 use crate::system::paths::NookDir;
 use crate::system::start_time::ToStop;
@@ -140,7 +141,8 @@ impl OpenTask {
     }
 
     /// If the returned task is still Verifying, its checks are to run again. If this fails, the
-    /// task is as it was, and this can be done again.
+    /// task is as it was, and this can be done again. Returns also what its agent used if nobody
+    /// has read that.
     ///
     /// The remote is asked with `environment` whether a branch that moved was only pulled. That can
     /// take a while, so no lock may be held.
@@ -149,7 +151,7 @@ impl OpenTask {
         nook: &NookDir,
         store: &mut EventStore,
         environment: &Environment,
-    ) -> Result<Task, Error> {
+    ) -> Result<(Task, Option<Uncounted>), Error> {
         settle(nook, self, store, Some(environment))
     }
 }

@@ -856,7 +856,7 @@ pub enum Response {
     },
     Pong,
     /// The task as it is after the request.
-    Task(TaskReport),
+    Task(Box<TaskReport>),
     InterruptRequested,
     FinishRequested,
     Changes {
@@ -1026,7 +1026,7 @@ pub enum Response {
 
 impl From<Task> for Response {
     fn from(task: Task) -> Self {
-        Self::Task(task.into())
+        Self::Task(Box::new(task.into()))
     }
 }
 

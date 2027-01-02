@@ -1118,7 +1118,7 @@ fn a_message_after_an_action_names_a_key_only_if_it_acts_on_that_task() {
                 task: Box::new(now.clone()),
                 is_pushed,
             });
-            decided.into_iter().chain([Response::Task(now)])
+            decided.into_iter().chain([Response::Task(Box::new(now))])
         });
         let is_pull_request = purpose == Purpose::Act(Action::PullRequest, id(1));
         let pushed = is_pull_request.then(|| Response::PullRequest {

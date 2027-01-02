@@ -20,6 +20,7 @@ use nook_core::run::retry::auto::AutoRetryReport;
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::StartFailed;
 use nook_protocol::event::{AgentExtended, AgentNote, NoteIssue};
+use nook_protocol::purpose::Purpose;
 use nook_protocol::requests::{AskedBy, AskedPart};
 use serde_json::{Value, json};
 
@@ -33,6 +34,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
     let printed = UNIX_EPOCH + Duration::from_hours(1);
     let now = printed + Duration::from_mins(4);
     let task = |last_output, waits_for_user| TaskReport {
+        tokens: None,
         id: TaskId::new(1).expect("the ID is valid"),
         branch: "nook/1".to_owned(),
         state: TaskState::Running,
@@ -202,6 +204,7 @@ fn an_hour() -> Now<'static> {
 
 pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> TaskReport {
     TaskReport {
+        tokens: None,
         id: TaskId::new(1).expect("the ID is valid"),
         branch: "nook/1".to_owned(),
         state,
@@ -273,6 +276,8 @@ fn the_text_about_the_issues_says_when_they_were_read_and_which_have_no_task() {
 #[test]
 fn a_note_says_which_run_left_it_if_there_are_several() {
     let left = |run, is_cut| AgentReport {
+        purpose: Purpose::First,
+        tokens: None,
         run,
         agent: "claude".to_owned(),
         account: None,
@@ -355,6 +360,8 @@ fn the_account_of_each_run_that_has_started_is_named_if_one_is_not_the_default()
 #[test]
 fn what_nook_added_to_the_start_of_an_agent_is_shown_without_control_characters() {
     let run = AgentReport {
+        purpose: Purpose::First,
+        tokens: None,
         run: 1,
         agent: "claude".to_owned(),
         account: None,

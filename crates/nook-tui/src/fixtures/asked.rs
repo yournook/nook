@@ -2,6 +2,7 @@ use nook_protocol::config::OnFail;
 use nook_protocol::event::AgentExtended;
 use nook_protocol::fix::Fault;
 use nook_protocol::note::FORM;
+use nook_protocol::purpose::Purpose;
 use nook_protocol::requests::{AskedBy, AskedPart, Requests};
 use nook_protocol::status::{AgentReport, Operations};
 use nook_protocol::task::TaskId;
@@ -13,6 +14,8 @@ use crate::theme::Scheme;
 
 pub(crate) fn agent_run(run: u32, agent: &str, prompt: &str, whole: &str) -> AgentReport {
     AgentReport {
+        purpose: Purpose::First,
+        tokens: None,
         run,
         agent: agent.to_owned(),
         account: None,

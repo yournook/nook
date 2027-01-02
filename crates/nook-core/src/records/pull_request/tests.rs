@@ -211,6 +211,7 @@ fn body(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> String
 fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> TaskDetails {
     TaskDetails {
         task: TaskReport {
+            tokens: None,
             id: TaskId::new(7).unwrap(),
             branch: "nook/7".to_owned(),
             state: TaskState::Passed,

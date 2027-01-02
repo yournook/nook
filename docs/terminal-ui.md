@@ -33,6 +33,7 @@ Each feature has its own page:
 - [Groups of projects](terminal-ui/groups.md): the tasks of several projects on one board
 - [The details of a task](terminal-ui/details.md): everything you can look at, and what was asked
 - [Every stop and start of a task](terminal-ui/history.md): when and why it stopped and continued
+- [The tokens of a task](terminal-ui/tokens.md): how many each run used, and what it was started for
 - [What the agent tells you](terminal-ui/notes.md): its last message, its notes, and an issue from a note
 - [The closed tasks](terminal-ui/closed-tasks.md): the ones that were merged, cleaned, or dropped
 - [What you can do with a task](terminal-ui/actions.md): the keys and the dialogs, from starting a task to dropping it

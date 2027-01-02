@@ -1,14 +1,19 @@
+use std::io;
 use std::path::PathBuf;
 
-use nook_agent::{Adapter, Kind, Sandbox, Start, StartContext};
+use nook_agent::{Adapter, Kind, RunRecords, Sandbox, Start, StartContext};
 use nook_protocol::base::SettingsFrom;
 use nook_protocol::config::event::ConfigRecorded;
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
-    CopiedFile, Decider, Decision, DoneSaid, EndAnnounced, Event, OperationRefused,
-    ProcessGroupStarted, PromptAdded, PullRequest, Rescheduled, Retry, SessionReported,
-    StateChanged, TaskCreated, Unused, Verdict, WorktreeCreated, WorktreePrepared,
+    ConversationLeft, CopiedFile, Decider, Decision, DoneSaid, EndAnnounced, Event,
+    OperationRefused, ProcessGroupStarted, PromptAdded, PullRequest, Rescheduled, Retry,
+    SessionReported, StateChanged, TaskCreated, TokensUsed, Unused, Verdict, WorktreeCreated,
+    WorktreePrepared,
 };
+use nook_protocol::purpose::Purpose;
+use nook_protocol::status::AgentReport;
+use nook_protocol::tokens::{Amount, Tokens};
 use nook_shell::{Rule, Rules};
 
 use super::{History, OperationsSource, Readiness};
@@ -535,6 +540,7 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
         let waits = history(events(agent));
         assert_eq!(waits.goes_on_in().is_some(), goes_on, "{agent:?}");
         assert_eq!(waits.agent_runs[1].resumed, goes_on, "{agent:?}");
+        assert_eq!(waits.agent_runs[1].purpose, Purpose::AutoRetry, "{agent:?}");
         assert_eq!(waits.agent(), Some(agent.unwrap_or("plain")));
         let began = [
             events(agent),
@@ -547,6 +553,38 @@ fn a_run_that_waits_goes_on_in_the_conversation_only_with_the_agent_that_knows_i
 
     let by_itself = history(events(None)).began_again();
     assert_eq!(by_itself, ["nook resumed the task by itself after: test"]);
+}
+
+/// #608 compares the tokens of runs with the same purpose, and a new conversation reads everything
+/// again.
+#[test]
+fn a_resume_that_waits_is_a_retry_once_another_agent_is_to_do_it() {
+    let purpose = |agent: Option<&str>, begins: Event| {
+        let rescheduled = Rescheduled {
+            priority: Priority::Normal,
+            after: Vec::new(),
+            sets_priority: false,
+            agent: agent.map(str::to_owned),
+        };
+        let history = history(vec![
+            Event::TaskCreated(TaskCreated {
+                agent: Some("plain".to_owned()),
+                ..created("nook/1")
+            }),
+            Event::StateChanged(changed(TaskState::Preparing, Trigger::PreparationSucceeded)),
+            said("a"),
+            Event::StateChanged(changed(TaskState::Running, Trigger::AgentFailed)),
+            begins,
+            Event::Rescheduled(rescheduled),
+        ]);
+        history.agent_runs[1].purpose
+    };
+    let resume = || again(TaskState::Error, Trigger::Resume, None);
+    assert_eq!(purpose(None, resume()), Purpose::Resume);
+    assert_eq!(purpose(Some("plain"), resume()), Purpose::Resume);
+    assert_eq!(purpose(Some("other"), resume()), Purpose::Retry);
+    let talk = again(TaskState::Error, Trigger::Talk, None);
+    assert_eq!(purpose(Some("other"), talk), Purpose::Talk);
 }
 
 #[test]
@@ -753,6 +791,10 @@ impl Adapter for Mute {
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
         Ok(Start::unchanged(context.args))
+    }
+
+    fn tokens(&self, _: &RunRecords<'_>) -> io::Result<Tokens> {
+        Ok(Tokens::UNKNOWN)
     }
 }
 
@@ -1225,6 +1267,110 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
         assert_eq!(history.has_recorded_worktree(), has_one);
         assert_eq!(history.base_commit.is_some(), has_base);
     }
+}
+
+/// #607: "tokens of each run and of the task", with what it was started for.
+#[test]
+fn each_run_has_the_tokens_of_every_agent_that_started_in_it() {
+    let started = || Event::AgentStarted(AgentStarted { pgid: 7 });
+    let told = |count| {
+        let total = Amount::exactly(count);
+        let tokens = Tokens {
+            total,
+            ..Tokens::UNKNOWN
+        };
+        Event::TokensUsed(TokensUsed { tokens })
+    };
+    let totals = |events: &[Event]| -> Vec<_> {
+        let runs = history(events.to_vec()).agent_runs;
+        let total = |run: AgentReport| (run.purpose, run.tokens.map(|tokens| tokens.total));
+        runs.into_iter().map(total).collect()
+    };
+    let mut events = vec![Event::TaskCreated(created("nook/1"))];
+    assert_eq!(totals(&events), [(Purpose::First, None)]);
+    events.push(started());
+    let unknown = Some(Amount::UNKNOWN);
+    assert_eq!(totals(&events), [(Purpose::First, unknown)]);
+    events.push(told(5));
+    assert_eq!(
+        totals(&events),
+        [(Purpose::First, Some(Amount::exactly(5)))]
+    );
+    // Its conversation was gone, so another agent started in the same run.
+    events.push(started());
+    assert_eq!(
+        totals(&events),
+        [(Purpose::First, Some(Amount::at_least(5)))]
+    );
+    events.push(told(7));
+    events.push(again(TaskState::Failed, Trigger::Retry, None));
+    let first = (Purpose::First, Some(Amount::exactly(12)));
+    assert_eq!(totals(&events), [first, (Purpose::Retry, None)]);
+}
+
+/// #607: what a run was started for stands next to its tokens, and a new conversation costs others
+/// than one that goes on.
+#[test]
+fn a_resumed_run_that_had_to_begin_a_new_conversation_says_so() {
+    let prompted = |anew_because: Option<&str>| {
+        Event::AgentPrompted(AgentPrompted {
+            agent: "plain".to_owned(),
+            prompt: "go on".to_owned(),
+            anew_because: anew_because.map(str::to_owned),
+        })
+    };
+    let resumed = again(TaskState::Failed, Trigger::Resume, None);
+    let Event::StateChanged(resumed) = resumed else {
+        panic!("{resumed:?}");
+    };
+    let mut events = vec![
+        Event::TaskCreated(created("nook/1")),
+        Event::StateChanged(resumed.resuming(true, true)),
+        prompted(None),
+    ];
+    let last = |events: &[Event]| {
+        let last = history(events.to_vec()).agent_runs.pop().unwrap();
+        (last.purpose, last.resumed)
+    };
+    assert_eq!(last(&events), (Purpose::Resume, true));
+    let left = ConversationLeft {
+        reason: "it is gone".to_owned(),
+    };
+    events.push(Event::ConversationLeft(left));
+    events.push(prompted(Some("it is gone")));
+    assert_eq!(last(&events), (Purpose::Retry, false));
+}
+
+/// Otherwise the next daemon counts them a second time.
+#[test]
+fn the_agent_that_started_last_is_counted_once_and_with_its_own_conversations() {
+    let sessions = |events: &[Event]| {
+        let history = history(events.to_vec());
+        let to_count = history.to_count()?.iter();
+        Some(to_count.map(|it| it.session.clone()).collect::<Vec<_>>())
+    };
+    let mut events = vec![Event::TaskCreated(created("nook/1")), said("one")];
+    assert_eq!(sessions(&events), None);
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    // It names the same one again once it knows the file.
+    events.extend([said("one"), said("two")]);
+    assert_eq!(sessions(&events).unwrap(), ["one", "two"]);
+    let tokens = Tokens::UNKNOWN;
+    events.push(Event::TokensUsed(TokensUsed { tokens }));
+    assert_eq!(sessions(&events), None);
+    events.push(again(TaskState::Failed, Trigger::Retry, None));
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    assert_eq!(sessions(&events).unwrap(), [""; 0]);
+
+    // The next agent of the same run has nothing to do with the conversation that is gone.
+    events.push(said("gone"));
+    events.push(Event::TokensUsed(TokensUsed { tokens }));
+    events.push(Event::ConversationLeft(ConversationLeft {
+        reason: "test".to_owned(),
+    }));
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    events.push(said("new"));
+    assert_eq!(sessions(&events).unwrap(), ["new"]);
 }
 
 #[test]

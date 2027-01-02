@@ -15,6 +15,7 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
     let said = |priority: Priority, taken_over: Option<Priority>| {
         let id = |id| TaskId::new(id).expect("the ID is valid");
         let task = TaskReport {
+            tokens: None,
             id: id(2),
             branch: "nook/2".to_owned(),
             state: TaskState::Queued,
@@ -56,6 +57,7 @@ fn a_task_whose_pull_request_was_closed_has_no_place_and_leaves_the_rest_to_its_
     let id = |id| TaskId::new(id).expect("the ID is valid");
     for state in [TaskState::Queued, TaskState::Waiting] {
         let task = TaskReport {
+            tokens: None,
             id: id(3),
             branch: "nook/3".to_owned(),
             state,
@@ -116,6 +118,7 @@ fn a_task_says_whether_it_waits_for_what_nobody_does() {
         status,
     };
     let waiting = |on: &[u64], blocked_by| TaskReport {
+        tokens: None,
         id: id(9),
         branch: "nook/9".to_owned(),
         state: TaskState::Waiting,

@@ -231,7 +231,7 @@ fn the_whole_name_that_a_task_got_is_said_on_a_narrow_screen() {
         form,
         project,
         purpose,
-        Ok(Box::new(Response::Task(created.into()))),
+        Ok(Box::new(Response::Task(Box::new(created.into())))),
     ));
     let screen = text(&render(&mut app, 80, 24));
     let said = format!("Created task 100 on {name}.");

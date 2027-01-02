@@ -169,6 +169,7 @@ impl Reader {
             | Event::IssueOpened(_)
             | Event::ProcessesLeft(_)
             | Event::AgentExtended(_)
+            | Event::TokensUsed(_)
             | Event::IssueChanged(_)
             | Event::IssueUpdated(_)
             | Event::BlockersChanged(_)

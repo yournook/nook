@@ -28,6 +28,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -55,6 +56,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -82,6 +84,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -109,6 +112,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -136,6 +140,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -233,6 +238,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -294,6 +300,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -321,6 +328,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -405,6 +413,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -432,6 +441,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -487,6 +497,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -560,6 +571,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -629,6 +641,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -717,6 +730,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -744,6 +758,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": {
         "by": "person",
         "is_merged": true,
@@ -784,6 +799,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -819,6 +835,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -846,6 +863,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -913,6 +931,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -986,6 +1005,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -1013,6 +1033,7 @@ $ nook status --json
       "start_failed": null,
       "by_hand": null,
       "needs_you": null,
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -1085,6 +1106,7 @@ $ nook status --json
           }
         ]
       },
+      "tokens": null,
       "merger": null,
       "merge_holds": [
         {
@@ -1139,6 +1161,7 @@ $ nook status 1 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1163,6 +1186,7 @@ $ nook status 1 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -1184,7 +1208,8 @@ $ nook status 1 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1246,6 +1271,7 @@ $ nook status 2 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1270,6 +1296,7 @@ $ nook status 2 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1291,7 +1318,8 @@ $ nook status 2 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -1356,6 +1384,7 @@ $ nook status 3 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1380,6 +1409,7 @@ $ nook status 3 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -1401,7 +1431,8 @@ $ nook status 3 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1480,6 +1511,7 @@ $ nook status 4 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1504,6 +1536,7 @@ $ nook status 4 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1525,7 +1558,8 @@ $ nook status 4 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -1640,6 +1674,7 @@ $ nook status 5 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1664,6 +1699,7 @@ $ nook status 5 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1685,7 +1721,8 @@ $ nook status 5 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1863,6 +1900,7 @@ $ nook status 6 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -1887,6 +1925,7 @@ $ nook status 6 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1908,7 +1947,8 @@ $ nook status 6 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2131,6 +2171,7 @@ $ nook status 7 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2155,6 +2196,7 @@ $ nook status 7 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2176,7 +2218,8 @@ $ nook status 7 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2247,6 +2290,7 @@ $ nook status 8 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2271,6 +2315,7 @@ $ nook status 8 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2292,7 +2337,8 @@ $ nook status 8 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2434,6 +2480,7 @@ $ nook status 9 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2458,6 +2505,7 @@ $ nook status 9 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2479,7 +2527,8 @@ $ nook status 9 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2657,6 +2706,7 @@ $ nook status 10 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2681,6 +2731,7 @@ $ nook status 10 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2702,7 +2753,8 @@ $ nook status 10 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2913,6 +2965,7 @@ $ nook status 11 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -2937,6 +2990,7 @@ $ nook status 11 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2958,7 +3012,8 @@ $ nook status 11 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -3193,6 +3248,7 @@ $ nook status 12 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -3217,6 +3273,7 @@ $ nook status 12 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3238,7 +3295,8 @@ $ nook status 12 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3422,6 +3480,7 @@ $ nook status 13 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -3446,6 +3505,7 @@ $ nook status 13 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3467,7 +3527,8 @@ $ nook status 13 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3668,6 +3729,7 @@ $ nook status 14 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -3692,6 +3754,7 @@ $ nook status 14 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3713,7 +3776,8 @@ $ nook status 14 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3862,6 +3926,7 @@ $ nook status 15 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": {
       "by": "person",
       "is_merged": true,
@@ -3891,6 +3956,7 @@ $ nook status 15 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3912,7 +3978,8 @@ $ nook status 15 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4061,6 +4128,7 @@ $ nook status 16 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -4085,6 +4153,7 @@ $ nook status 16 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4106,7 +4175,8 @@ $ nook status 16 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4234,6 +4304,7 @@ $ nook status 17 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -4258,6 +4329,7 @@ $ nook status 17 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4279,7 +4351,8 @@ $ nook status 17 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4399,6 +4472,7 @@ $ nook status 18 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -4423,6 +4497,7 @@ $ nook status 18 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4444,7 +4519,8 @@ $ nook status 18 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4633,6 +4709,7 @@ $ nook status 19 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -4657,6 +4734,7 @@ $ nook status 19 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4678,7 +4756,8 @@ $ nook status 19 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -4884,6 +4963,7 @@ $ nook status 20 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -4908,6 +4988,7 @@ $ nook status 20 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4929,7 +5010,8 @@ $ nook status 20 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -5096,6 +5178,7 @@ $ nook status 21 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -5120,6 +5203,7 @@ $ nook status 21 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -5141,7 +5225,8 @@ $ nook status 21 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -5347,6 +5432,7 @@ $ nook status 22 --json
         }
       ]
     },
+    "tokens": null,
     "merger": null,
     "merge_holds": [
       {
@@ -5371,6 +5457,7 @@ $ nook status 22 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -5392,7 +5479,8 @@ $ nook status 22 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],

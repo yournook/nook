@@ -125,7 +125,7 @@ impl Client {
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };
-        task
+        *task
     }
 
     fn interrupt(&mut self, project: &ProjectName, task: TaskId) {
@@ -145,7 +145,7 @@ impl Client {
         let Response::Task(task) = response else {
             panic!("expected a task, got {response:?}");
         };
-        task
+        *task
     }
 
     fn send_subscribe(&mut self, project: &ProjectName, after: Option<u64>) {

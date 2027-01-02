@@ -2,6 +2,7 @@
 //! "A commit that is only in a submodule keeps the worktree, too."
 
 use std::env;
+use std::ffi::OsStr;
 use std::os::unix::fs::symlink;
 use std::process::Command;
 

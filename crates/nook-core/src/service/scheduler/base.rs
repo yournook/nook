@@ -30,11 +30,10 @@ use crate::system::error::describe;
 /// A run waits no longer for GitHub. The question goes on for the next one.
 const LIMIT: Duration = Duration::from_secs(10);
 
-/// How often nook looks whether a person has moved the branch. That reads a few files.
-const LOOKS: Duration = Duration::from_secs(2);
-
 /// How often a new daemon looks whether Git of an update has ended that an earlier one began.
 const LOOKS_FOR_GIT: Duration = Duration::from_millis(500);
+
+pub(crate) mod look;
 
 #[derive(Debug, Clone)]
 pub(super) enum Answer {
@@ -253,20 +252,6 @@ impl Scheduler {
         let dir = self.0.nook.base_update(project);
         let finished = self.blocking(move |this| update_base::finish(&dir, &this.0.environment));
         finished.await
-    }
-
-    /// Ends once the status is another one than `last`. Nobody tells nook of a `git pull`.
-    pub(crate) async fn until_base_moves(&self, project: &ProjectName, last: Option<&BaseStatus>) {
-        loop {
-            sleep(LOOKS).await;
-            if self.base_status(project).await.as_ref() != last {
-                return;
-            }
-        }
-    }
-
-    pub(crate) fn base_changes(&self) -> watch::Receiver<()> {
-        self.0.base_changed.subscribe()
     }
 
     /// Moves the base branch here to what GitHub has now, or changes nothing at all.

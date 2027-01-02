@@ -7,7 +7,7 @@
 //! then it is not known until GitHub names it again.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 use std::time::SystemTime;
 
@@ -21,6 +21,7 @@ use crate::records::gates::Counted;
 use crate::repository::bases::{has_commit, has_commit_still};
 use crate::repository::git::git;
 use crate::repository::project::ProjectName;
+use crate::repository::recent::Recent;
 use crate::repository::remote::{Origin, Remote};
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -239,16 +240,13 @@ pub(crate) fn change(
 /// How many commits `here` has that `there` lacks, and the other way round. The daemon asks again
 /// and again, so the last answers are kept.
 fn apart(repo: &Path, here: &str, there: &str) -> Result<(u32, u32), Error> {
-    type Pair = (PathBuf, String, String);
-    const LAST: usize = 64;
-    static COUNTED: Mutex<BTreeMap<Pair, (u32, u32)>> = Mutex::new(BTreeMap::new());
+    static COUNTED: Recent<[String; 2], (u32, u32)> = Recent::new();
     if here == there {
         return Ok((0, 0));
     }
-    let counted = || COUNTED.lock().unwrap_or_else(PoisonError::into_inner);
-    let pair = (repo.to_owned(), here.to_owned(), there.to_owned());
-    if let Some(known) = counted().get(&pair) {
-        return Ok(*known);
+    let pair = [here, there].map(str::to_owned);
+    if let Some(known) = COUNTED.get(repo, &pair) {
+        return Ok(known);
     }
     let range = format!("{here}...{there}");
     let args = ["rev-list", "--left-right", "--count", &range];
@@ -257,10 +255,6 @@ fn apart(repo: &Path, here: &str, there: &str) -> Result<(u32, u32), Error> {
     let (Some(Ok(ahead)), Some(Ok(behind))) = (numbers.next(), numbers.next()) else {
         return Err(Error::git(&args.join(" "), "unexpected output"));
     };
-    let mut counted = counted();
-    if counted.len() == LAST {
-        counted.clear();
-    }
-    counted.insert(pair, (ahead, behind));
+    COUNTED.keep(repo, pair, (ahead, behind));
     Ok((ahead, behind))
 }

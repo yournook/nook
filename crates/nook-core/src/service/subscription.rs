@@ -31,7 +31,7 @@ use crate::records::store::EventStore;
 use crate::records::task::TaskId;
 use crate::repository::project::ProjectName;
 use crate::service::protocol::{Response, TaskActivity};
-use crate::service::scheduler::{Held, Scheduler, Unclosed, Unmerged};
+use crate::service::scheduler::{Held, Look, Scheduler, Unclosed, Unmerged};
 
 pub use nook_protocol::subscription::*;
 
@@ -47,7 +47,7 @@ pub struct Subscription {
     slots: Option<Slots>,
     stop: Option<Box<Response>>,
     base: Option<Box<Response>>,
-    base_changes: watch::Receiver<()>,
+    base_now: Look,
     issues: Option<Box<Response>>,
     held: watch::Receiver<Held>,
     no_room: Option<Box<Response>>,
@@ -68,7 +68,7 @@ impl Subscription {
         Self {
             held: scheduler.held(),
             unclosed: scheduler.unclosed(),
-            base_changes: scheduler.base_changes(),
+            base_now: scheduler.look_at_base(&project),
             unmerged: scheduler.unmerged(),
             scheduler,
             project,
@@ -145,8 +145,7 @@ impl Subscription {
                     Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
-            self.base_changes.borrow_and_update();
-            let base = self.scheduler.base_status(&self.project).await;
+            let base = self.base_now.now().await;
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
@@ -187,7 +186,7 @@ impl Subscription {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
                 tried = self.unclosed.changed() => tried,
-                moved = self.base_changes.changed() => moved,
+                moved = self.base_now.changed() => moved,
                 tried = self.unmerged.changed() => tried,
             };
             changed.expect("the scheduler keeps the senders");
@@ -196,14 +195,7 @@ impl Subscription {
             // Looks again then, also if nothing was recorded.
             let _ = timeout(INTERVAL, news).await;
         } else {
-            let base = match self.base.as_deref() {
-                Some(Response::ProjectBase { base }) => base.as_ref(),
-                _ => None,
-            };
-            tokio::select! {
-                () = news => {}
-                () = self.scheduler.until_base_moves(&self.project, base) => {}
-            }
+            news.await;
         }
     }
 

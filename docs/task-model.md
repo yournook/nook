@@ -138,7 +138,7 @@ If the changes conflict, the task does not start. It goes back to Waiting and sa
 
 ### Updating the base branch here
 
-The base branch in your clone never moves by itself. If it is behind GitHub, the first row of the board says so, such as `main is 3 commits behind GitHub, as of 2m ago`, and so does `nook status`. Press `B`, click that line, or run `nook project update-base` to bring it to what GitHub has. You need this only for your own work in the clone.
+The base branch in your clone never moves by itself. If it is behind GitHub, the first row of the board says so, such as `main is 3 commits behind GitHub, as of 2m ago`, and so does `nook status`. Press `B`, click that line, or run `nook project update-base` to bring it to what GitHub has. You need this only for your own work in the clone. While a board is open, nook looks every 2 seconds whether you moved the branch yourself, for example with `git pull`. If it cannot read the branch, it waits longer each time, up to a minute.
 
 nook moves the branch only forward, and never overwrites, stashes, or merges anything of yours. If one of these is so, nothing changes, and nook says what to do:
 

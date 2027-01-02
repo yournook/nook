@@ -1,17 +1,16 @@
 //! The `nook.toml` of a repository is always read from a commit, never from a working tree, so an
 //! agent cannot weaken the checks by editing it in its own worktree.
 
-use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::path::Path;
 
 use crate::Error;
 use crate::records::github_base::Known;
 use crate::repository::branch::{default_branch_at, resolve_branch};
 use crate::repository::git::git;
 use crate::repository::project::{Project, ProjectName, Registry};
+use crate::repository::recent::Recent;
 use crate::system::paths::NookDir;
 
 pub use nook_protocol::config::*;
@@ -162,29 +161,26 @@ pub fn home_settings(nook: &NookDir) -> Result<Settings, Error> {
     parse_bytes(ConfigFile::Home, bytes)
 }
 
-/// The daemon asks again and again, so the settings of the last two commits of each repository are
-/// kept, which takes no git to read again. There are two because the branch here and the one on
-/// GitHub can have different ones.
+/// The daemon asks again and again, so the last settings of each repository are kept, which takes no
+/// git to read again. So is why one is not valid.
 fn project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
-    static LAST: Mutex<BTreeMap<PathBuf, Vec<(String, Settings)>>> = Mutex::new(BTreeMap::new());
-    let last = || LAST.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some(kept) = last().get(repo)
-        && let Some((_, settings)) = kept.iter().find(|(of, _)| of == commit)
-    {
-        return Ok(settings.clone());
-    }
-    let settings = read_project_settings(repo, commit)?;
-    let mut last = last();
-    let kept = last.entry(repo.to_owned()).or_default();
-    kept.insert(0, (commit.to_owned(), settings.clone()));
-    kept.truncate(2);
-    Ok(settings)
+    static LAST: Recent<String, Result<Settings, String>> = Recent::new();
+    let key = commit.to_owned();
+    let settings = if let Some(kept) = LAST.get(repo, &key) {
+        kept
+    } else {
+        let read = read_project_settings(repo, commit)?;
+        LAST.keep(repo, key, read.clone());
+        read
+    };
+    settings.map_err(Error::other)
 }
 
-fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
+/// The inner error says why the `nook.toml` of the commit is not valid, which stays so.
+fn read_project_settings(repo: &Path, commit: &str) -> Result<Result<Settings, String>, Error> {
     let Some(entry) = git(repo, ["ls-tree", "--full-tree", commit, "--", CONFIG_FILE]).line()?
     else {
-        return Ok(Settings::default());
+        return Ok(Ok(Settings::default()));
     };
     let mode = entry.split_whitespace().next().unwrap_or_default();
     if !matches!(mode, "100644" | "100755") {
@@ -195,13 +191,13 @@ fn read_project_settings(repo: &Path, commit: &str) -> Result<Settings, Error> {
             _ => format!("an entry of mode {mode}"),
         };
         let message = format!("must be a regular file, found {found}");
-        return Err(file_issue(ConfigFile::Project, &message));
+        return Ok(Err(file_issue(ConfigFile::Project, &message).to_string()));
     }
     let spec = format!("{commit}:{CONFIG_FILE}");
     let bytes = git(repo, ["cat-file", "blob", &spec])
         .find()?
         .unwrap_or_default();
-    parse_bytes(ConfigFile::Project, bytes)
+    Ok(parse_bytes(ConfigFile::Project, bytes).map_err(|error| error.to_string()))
 }
 
 fn parse_bytes(file: ConfigFile, bytes: Vec<u8>) -> Result<Settings, Error> {

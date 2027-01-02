@@ -8,6 +8,7 @@ use gpui::{
     prelude::*, px, size,
 };
 use nook_app_model::card::{Card, Mark};
+use nook_app_model::nook_client::ui_settings::KeyAction;
 use nook_app_model::nook_client::update::Version;
 use nook_app_model::nook_protocol::board::{Board, Group};
 use nook_app_model::{Link, Older, Scope, Snapshot, Spot};
@@ -17,6 +18,7 @@ use super::card::CardFace;
 use super::{issues, new_task, new_version, project, talk};
 use crate::keys;
 use crate::nook::Nook;
+use crate::settings::in_use;
 use crate::shell::{Shell, name_of};
 use crate::ui::button::{Button, button, width_of};
 use crate::ui::fonts;
@@ -80,6 +82,14 @@ fn lens(color: Hsla) -> impl IntoElement {
     canvas(|_, _, _| {}, paint).size(px(13.))
 }
 
+/// One with ctrl is known from other programs. Nobody can change the last one.
+fn key_to_find(cx: &App) -> String {
+    let keys = in_use(cx).keys().of(KeyAction::Find);
+    let with_ctrl = keys.iter().find(|keys| keys.first.ctrl);
+    let key = with_ctrl.or_else(|| keys.first());
+    key.map_or_else(|| "cmd+f".to_owned(), ToString::to_string)
+}
+
 impl Shell {
     /// Takes the room that the head has left: as a field, and if that is too narrow as an icon.
     fn find(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -103,7 +113,7 @@ impl Shell {
                     cx.stop_propagation();
                     shell.empty_find(cx);
                 }));
-            let key = mono("ctrl+f", 11., theme.dim).flex_none();
+            let key = mono(key_to_find(cx), 11., theme.dim).flex_none();
             div()
                 .id("find")
                 .key_context("Find")
@@ -223,7 +233,8 @@ impl Shell {
             .items_center()
             .gap(px(GAP))
             .h(px(44.))
-            .pl(px(34.))
+            // Without the sidebar, the buttons of the window are there.
+            .pl(px(if self.hides_sidebar { 86. } else { 34. }))
             .pr(px(12.))
             .child(strong(name_of(self.scope(), &snapshot), 18., theme.ink).truncate())
             .children(needs_you.filter(|count| *count > 0).map(|count| {

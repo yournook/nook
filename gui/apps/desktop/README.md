@@ -12,7 +12,9 @@ This makes `nook.app` in that directory, in place of one that is there. Quit the
 
 The app starts the daemon when it opens, as `nook ui` does, and it never stops one. If the daemon stops while the app is open, `Start it` starts it again. It looks for `nook` in `~/.local/bin` and `/usr/local/bin`.
 
-After you close the window, nook stays in the menu bar. It shows there how many tasks need you, goes on sending notifications, and paired devices can still connect. `Quit nook` ends it, and asks before if you wrote something that is not sent. With `More`, `Keep nook in the menu bar` turned off, it ends with its window.
+After you close the window, nook stays in the menu bar. It shows there how many tasks need you, goes on sending notifications, and paired devices can still connect. `Quit nook` ends it, and asks before if you wrote something that is not sent. With `Stay in the menu bar` turned off in the settings, it ends with its window.
+
+The settings and the keys are in `~/.nook/ui.toml`, which the terminal UI reads too. [Settings](../../../docs/terminal-ui/settings.md#in-the-app) says what a person sees.
 
 ## Update the app
 
@@ -44,8 +46,9 @@ To draw what an update says, set `NOOK_PICTURE_UPDATE` to a script that answers 
 
 | Path | What it is |
 | --- | --- |
+| `~/.nook/ui.toml` | The settings and the keys |
 | `~/.nook/devices` | The paired phones and computers, and the key of this Mac |
-| `~/Library/Application Support/nook` | What you have looked at, the appearance and the language that you chose, and whether nook stays in the menu bar |
+| `~/Library/Application Support/nook` | What you have looked at |
 
 ## Where the code is
 
@@ -55,6 +58,7 @@ To draw what an update says, set `NOOK_PICTURE_UPDATE` to a script that answers 
 | `src/screens` | The board, a task, a conversation, and the dialogs |
 | `src/nook.rs`, `src/devices.rs` | What the whole app follows: the daemon and the paired devices |
 | `src/updates.rs`, `src/open_at.rs` | The update, and where the new app opens |
+| `src/settings.rs`, `src/keys.rs` | What the person has chosen in `ui.toml`, and what each key does |
 | `src/menu_bar.rs`, `src/notices.rs` | What it says outside of its window |
 | `src/mac.rs` | What macOS has and GPUI does not |
 

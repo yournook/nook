@@ -99,7 +99,7 @@ fn in_the_sidebar_the_keys_choose_a_place_and_never_decide(cx: &mut TestAppConte
         assert_eq!(shown(&shell, cx), expected, "{keys}");
         assert!(is_choosing(&shell, cx), "{keys}");
     }
-    for letter in ["a", "r", "s", "shift-d", "tab", "space"] {
+    for letter in ["a", "r", "shift-d", "tab", "x"] {
         press(letter, cx);
         assert!(shell.read_with(cx, |shell, _| shell.is_board_in_front()));
     }

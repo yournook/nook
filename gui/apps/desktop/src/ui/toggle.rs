@@ -1,8 +1,8 @@
 //! On or off, with what it means beside it.
 
-use gpui::{App, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px};
+use gpui::{App, Div, IntoElement, RenderOnce, SharedString, Window, div, prelude::*, px};
 
-use super::theme::ActiveTheme as _;
+use super::theme::{ActiveTheme as _, Theme};
 use super::words::words;
 
 type OnChange = Box<dyn Fn(bool, &mut Window, &mut App)>;
@@ -30,12 +30,28 @@ pub fn toggle(
     }
 }
 
+/// The switch itself, which does nothing alone.
+#[must_use]
+pub fn knob(is_on: bool, theme: &Theme) -> Div {
+    let knob = if is_on { theme.panel } else { theme.muted };
+    let ground = if is_on { theme.ink } else { theme.card_hover };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .w(px(30.))
+        .h(px(17.))
+        .px(px(2.5))
+        .rounded(px(8.5))
+        .bg(ground)
+        .when(is_on, Styled::justify_end)
+        .child(div().size(px(12.)).rounded(px(6.)).bg(knob))
+}
+
 impl RenderOnce for Toggle {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let (is_on, on_change) = (self.is_on, self.on_change);
-        let knob = if is_on { theme.panel } else { theme.muted };
-        let ground = if is_on { theme.ink } else { theme.card_hover };
         div()
             .id(self.id)
             .role(gpui::Role::Switch)
@@ -45,19 +61,7 @@ impl RenderOnce for Toggle {
             .items_center()
             .gap(px(10.))
             .cursor_pointer()
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .w(px(30.))
-                    .h(px(17.))
-                    .px(px(2.5))
-                    .rounded(px(8.5))
-                    .bg(ground)
-                    .when(is_on, Styled::justify_end)
-                    .child(div().size(px(12.)).rounded(px(6.)).bg(knob)),
-            )
+            .child(knob(is_on, theme))
             .child(words(self.label, 13., theme.body))
             .on_click(move |_, window, cx| on_change(!is_on, window, cx))
     }

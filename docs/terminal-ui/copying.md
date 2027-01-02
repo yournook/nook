@@ -18,6 +18,8 @@ copy = false
 
 Then nook selects nothing and never writes the clipboard, not even for an agent. Like the notifications, this is a personal setting, so the `nook.toml` of a repository can't have it.
 
+In the app, `cmd+c` copies what you have selected, whatever this setting is. With `copy = false`, an agent there can't write the clipboard either.
+
 nook asks your terminal to write the clipboard (`OSC 52`), so it also works over SSH. No terminal answers, so [the message](board.md#messages) says that the text was sent, not that it arrived. If it didn't arrive, the clipboard has what it had before.
 
 | Terminal | What to turn on | The longest text |

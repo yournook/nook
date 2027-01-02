@@ -10,11 +10,11 @@
   │                                                                          │s
   │ What is new in nook 0.2.0:                                               │m
   │                                                                          │m
-  │ ## The terminal UI updates nook                                          │m
+  │ The terminal UI updates nook                                             │m
  Q│                                                                          │
-  │ - A line in the first row says that there is a new version.              │m
- R│ - Agents that stop at a usage limit go on by themselves once the limit   │
-  │ is over, also after a restart of the computer.                           │h
+  │ • A line in the first row says that there is a new version.              │m
+ R│ • Agents that stop at a usage limit go on by themselves once the limit   │
+  │   is over, also after a restart of the computer.                         │h
   │                                                                          │d
   │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
   │                                                                          │
@@ -35,7 +35,7 @@ osbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbho
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmggggmggmgggmggmggggmggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
-..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmnnnmnnnnnnnnmnnmnnnnnnnmnnnnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .fbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .ibmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..

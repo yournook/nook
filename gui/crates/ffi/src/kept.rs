@@ -23,7 +23,15 @@ pub(crate) struct Kept {
     pub(crate) seen: Seen,
     drafts: Vec<Draft>,
     texts: Vec<Written>,
+    on_their_way: Vec<OnItsWay>,
     new_task: Begun,
+}
+
+/// What was sent to an agent, until it has arrived.
+#[derive(Serialize, Deserialize)]
+struct OnItsWay {
+    about: About,
+    text: String,
 }
 
 /// A task that is not there yet, as far as this device knows.
@@ -87,6 +95,7 @@ impl Kept {
             seen: Seen::read(&dir.join("seen.json")),
             drafts: read_all(&dir.join("notes.json")),
             texts: read_all(&dir.join("texts.json")),
+            on_their_way: read_all(&dir.join("on-their-way.json")),
             new_task: { fs::read(dir.join("new-task.json")).ok() }
                 .and_then(|kept| serde_json::from_slice(&kept).ok())
                 .unwrap_or_default(),
@@ -204,6 +213,29 @@ impl Kept {
         self.texts
             .retain(|it| it.about != *about || it.text != sent);
         let _ = self.write("texts", &self.texts);
+    }
+
+    /// The oldest first.
+    pub(crate) fn on_their_way(&self, about: &About) -> Vec<String> {
+        let mine = self.on_their_way.iter().filter(|it| it.about == *about);
+        mine.map(|it| it.text.clone()).collect()
+    }
+
+    pub(crate) fn is_on_its_way(&mut self, about: About, text: &str) {
+        let text = text.to_owned();
+        self.on_their_way.push(OnItsWay { about, text });
+        let too_many = self.on_their_way.len().saturating_sub(MOST_DRAFTS);
+        self.on_their_way.drain(..too_many);
+        let _ = self.write("on-their-way", &self.on_their_way);
+    }
+
+    pub(crate) fn has_arrived(&mut self, about: &About, text: &str) {
+        let mut all = self.on_their_way.iter();
+        let at = all.position(|it| it.about == *about && it.text == text);
+        if let Some(at) = at {
+            self.on_their_way.remove(at);
+            let _ = self.write("on-their-way", &self.on_their_way);
+        }
     }
 
     fn write(&self, name: &str, what: &impl Serialize) -> io::Result<()> {
@@ -391,6 +423,27 @@ pub(crate) mod tests {
         let kept = Kept::read(dir.path().to_owned());
         assert_eq!(kept.text(&reject(1), "", &none()), "");
         assert_eq!(kept.text(&reject(2), "", &none()), "Five");
+    }
+
+    #[test]
+    fn a_text_is_on_its_way_until_it_has_arrived_also_after_a_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let (first, second) = (About::Talk { task: key(1) }, About::Talk { task: key(2) });
+        let mut kept = Kept::read(dir.path().to_owned());
+        for text in ["yes", "go on", "yes"] {
+            kept.is_on_its_way(first.clone(), text);
+        }
+        kept.is_on_its_way(second.clone(), "yes");
+        kept.has_arrived(&first, "yes");
+
+        let mut kept = Kept::read(dir.path().to_owned());
+        assert_eq!(kept.on_their_way(&first), ["go on", "yes"]);
+        assert_eq!(kept.on_their_way(&second), ["yes"]);
+        for _ in 0..=MOST_DRAFTS {
+            kept.is_on_its_way(first.clone(), "no");
+        }
+        assert_eq!(kept.on_their_way(&second).len(), 0);
+        assert_eq!(kept.on_their_way(&first).len(), MOST_DRAFTS);
     }
 
     #[test]

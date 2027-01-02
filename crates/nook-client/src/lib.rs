@@ -330,6 +330,15 @@ impl SessionWriter {
         })
     }
 
+    /// A pasted text, and an enter after it, see [`SessionInput::Submit`].
+    pub fn submit(&self, text: &[u8]) -> io::Result<()> {
+        let last = text.chunks(Self::MAX_INPUT).next_back().unwrap_or_default();
+        self.input(&text[..text.len() - last.len()])?;
+        self.send(&SessionInput::Submit {
+            bytes: last.to_vec(),
+        })
+    }
+
     pub fn resize(&self, size: TerminalSize) -> io::Result<()> {
         self.send(&SessionInput::Resize(size))
     }

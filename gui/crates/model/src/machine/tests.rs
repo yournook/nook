@@ -43,6 +43,8 @@ struct FakeState {
     talks: Vec<(UnixStream, Vec<SessionInput>)>,
     /// Nothing that is typed reaches the daemon.
     is_stuck: bool,
+    /// Nobody hears that they have caught up.
+    holds_back: bool,
     /// Somebody who was away gets everything again.
     forgets: bool,
 }
@@ -65,6 +67,7 @@ impl Fake {
                 streams: Vec::new(),
                 talks: Vec::new(),
                 is_stuck: false,
+                holds_back: false,
                 forgets: false,
             }),
         })
@@ -118,6 +121,11 @@ impl Fake {
         self.state().is_stuck = is_stuck;
     }
 
+    /// What the agent printed before comes for a long time.
+    pub(crate) fn hold_back(&self) {
+        self.state().holds_back = true;
+    }
+
     pub(crate) fn be_unreachable(&self, why: Option<&str>) {
         self.state().no_way = why.map(|why| NoWay::Failed(why.to_owned()));
     }
@@ -146,6 +154,10 @@ impl Fake {
             &mut stream.try_clone().unwrap(),
             &Response::SessionResized(size),
         );
+        let catches_up = !self.state().holds_back;
+        if catches_up {
+            send(&mut stream.try_clone().unwrap(), &Response::SessionCaughtUp);
+        }
         for line in lines {
             let typed = serde_json::from_str(&line).unwrap();
             self.state().talks[at].1.push(typed);

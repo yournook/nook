@@ -143,7 +143,7 @@ fn read_until(session: &mut Subscription, until: &[u8]) -> Vec<u8> {
     while !output.windows(until.len()).any(|bytes| bytes == until) {
         match session.next() {
             Ok(Response::SessionOutput(SessionOutput { bytes })) => output.extend(bytes),
-            Ok(Response::SessionResized(_)) => {}
+            Ok(Response::SessionResized(_) | Response::SessionCaughtUp) => {}
             other => panic!("the session ended: {other:?} after {output:?}"),
         }
     }

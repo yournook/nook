@@ -23,8 +23,12 @@ pub enum Shown {
     Output(Vec<u8>),
     /// The output after this is for a terminal of this size.
     Resized(TerminalSize),
+    /// What was printed before this client came has all been shown.
+    CaughtUp,
     /// The last one: the agent has ended.
     Ended,
+    /// The last one: the daemon says why there is nobody to talk with.
+    Refused(String),
     /// The last one: the connection has ended, and the agent goes on. Attach again to go on.
     Lost(String),
 }
@@ -35,7 +39,7 @@ pub struct Session {
     carrier: Option<Arc<dyn Carrier>>,
 }
 
-/// Something that was typed, until the machine has it.
+/// What was typed, until the machine has it.
 pub struct OnItsWay {
     /// `None` once it was written to the connection.
     written: Option<Receiver<()>>,
@@ -50,10 +54,16 @@ impl Session {
         }
     }
 
-    /// Like [`Session::type_in`], for what the person has to know about if it does not arrive.
+    /// A text as a terminal pastes it. The daemon types an enter after it.
+    pub fn submit(&self, text: &[u8]) {
+        if let Some(writer) = &self.writer {
+            let _ = writer.submit(text);
+        }
+    }
+
+    /// All that was typed until now.
     #[must_use]
-    pub fn send(&self, bytes: &[u8]) -> OnItsWay {
-        self.type_in(bytes);
+    pub fn on_its_way(&self) -> OnItsWay {
         let written = self.writer.as_ref().map(SessionWriter::written);
         OnItsWay { written }
     }
@@ -124,14 +134,18 @@ fn follow(
             let shown = match reader.next() {
                 Ok(Response::SessionOutput(SessionOutput { bytes })) => Shown::Output(bytes),
                 Ok(Response::SessionResized(size)) => Shown::Resized(size),
+                Ok(Response::SessionCaughtUp) => Shown::CaughtUp,
                 Ok(Response::SessionEnded) => Shown::Ended,
+                Ok(error @ Response::Error { .. }) => {
+                    Shown::Refused(one_line(&unexpected(error).to_string()))
+                }
                 Ok(other) => Shown::Lost(one_line(&unexpected(other).to_string())),
                 Err(error) if error.kind() == ErrorKind::UnexpectedEof => {
                     Shown::Lost(say!("the connection ended").to_owned())
                 }
                 Err(error) => Shown::Lost(one_line(&error.to_string())),
             };
-            let is_last = matches!(shown, Shown::Ended | Shown::Lost(_));
+            let is_last = matches!(shown, Shown::Ended | Shown::Refused(_) | Shown::Lost(_));
             show(shown);
             if is_last {
                 return;

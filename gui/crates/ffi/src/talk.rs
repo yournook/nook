@@ -1,14 +1,14 @@
 //! A conversation in the terminal of an agent.
 
 use std::num::NonZeroU16;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use nook_app_model::card::{Card, Mark};
 use nook_app_model::nook_protocol::terminal::TerminalSize;
 use nook_app_model::notes::Notes;
-use nook_app_model::talk::{self, Phase, Talk, Typed, Whom};
+use nook_app_model::talk::{self, Phase, Talk, Texts, Typed, Whom};
 use nook_app_model::terminal::keys::Modifiers;
-use nook_app_model::terminal::{self, Colors, Rgb};
+use nook_app_model::terminal::{self, Colors, Rgb, Viewed};
 use nook_words::say;
 
 use crate::Problem;
@@ -109,6 +109,19 @@ pub struct PictureView {
     pub cursor: Option<CursorView>,
     /// The finger turns the wheel for the program, instead of scrolling back.
     pub takes_wheel: bool,
+}
+
+/// What one view has of a terminal. Another view begins with nothing, also if it is about the same
+/// conversation.
+#[derive(Default, uniffi::Object)]
+pub struct DrawnRows(Mutex<Viewed>);
+
+#[uniffi::export]
+impl DrawnRows {
+    #[uniffi::constructor]
+    pub fn new() -> Self {
+        Self::default()
+    }
 }
 
 #[derive(Debug, uniffi::Record)]
@@ -238,12 +251,17 @@ impl TalkScreen {
     /// now.
     pub fn picture(
         &self,
+        drawn: &DrawnRows,
         from: Option<u64>,
         count: u32,
         colors: &TalkColors,
     ) -> Option<PictureView> {
         let from = from.map(|from| usize::try_from(from).unwrap_or(usize::MAX));
-        let picture = self.talk.picture(from, count as usize, &colors.into())?;
+        let mut drawn = drawn.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let colors = colors.into();
+        let picture = self
+            .talk
+            .picture(&mut drawn, from, count as usize, &colors)?;
         let news = picture.news.into_iter().map(|(number, row)| TerminalRow {
             number: number as u64,
             runs: row.into_iter().map(TerminalRun::from).collect(),
@@ -394,7 +412,11 @@ impl TalkScreen {
 impl TalkScreen {
     fn new(computer: Arc<Computer>, whom: Whom, listener: Arc<dyn TalkListener>) -> Arc<Self> {
         let machine = Arc::clone(&computer.machine);
-        let talk = Talk::open(machine, whom.clone(), move || listener.changed());
+        let texts = Mine {
+            computer: Arc::clone(&computer),
+            about: about(&whom),
+        };
+        let talk = Talk::open(machine, whom.clone(), texts, move || listener.changed());
         Arc::new(Self {
             computer,
             whom,
@@ -403,12 +425,37 @@ impl TalkScreen {
     }
 
     fn about(&self) -> About {
-        match &self.whom {
-            Whom::Task(task) => About::Talk { task: task.clone() },
-            Whom::Lead(lead) => About::Lead {
-                of: lead.of.clone(),
-            },
-        }
+        about(&self.whom)
+    }
+}
+
+fn about(whom: &Whom) -> About {
+    match whom {
+        Whom::Task(task) => About::Talk { task: task.clone() },
+        Whom::Lead(lead) => About::Lead {
+            of: lead.of.clone(),
+        },
+    }
+}
+
+/// The texts of one conversation, on this device.
+struct Mine {
+    computer: Arc<Computer>,
+    about: About,
+}
+
+impl Texts for Mine {
+    fn all(&self) -> Vec<String> {
+        self.computer.kept().on_their_way(&self.about)
+    }
+
+    fn sent(&self, text: &str) {
+        let mut kept = self.computer.kept();
+        kept.is_on_its_way(self.about.clone(), text);
+    }
+
+    fn arrived(&self, text: &str) {
+        self.computer.kept().has_arrived(&self.about, text);
     }
 }
 

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use nook_app_model::open::Carrier as _;
-use nook_app_model::talk::{Talk, Whom};
+use nook_app_model::talk::{Talk, Texts, Whom};
 use nook_app_model::{Follow, Machine, MachineId, TaskKey};
 use nook_protocol::protocol::SessionInput;
 use nook_protocol::task::TaskId;
@@ -36,7 +36,7 @@ impl App {
             project: "app".parse().unwrap(),
             task: TaskId::new(1).unwrap(),
         };
-        let talk = Talk::open(Arc::clone(&machine), Whom::Task(key), hears);
+        let talk = Talk::open(Arc::clone(&machine), Whom::Task(key), NotKept, hears);
         talk.set_room(TerminalSize::DEFAULT);
         Self {
             talk,
@@ -54,18 +54,29 @@ impl App {
     }
 }
 
-/// What was typed, up to an enter.
-fn typed(fake: &Fake) -> String {
-    let (mut all, deadline) = (String::new(), soon());
-    while !all.ends_with('\r') {
-        assert!(Instant::now() < deadline, "no enter after {all:?}");
+struct NotKept;
+
+impl Texts for NotKept {
+    fn all(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn sent(&self, _: &str) {}
+
+    fn arrived(&self, _: &str) {}
+}
+
+/// The next text, with the enter that the daemon types after it.
+fn submitted(fake: &Fake) -> String {
+    let deadline = soon();
+    loop {
+        assert!(Instant::now() < deadline, "no text comes");
         if let Got::Line(line) = fake.next()
-            && let Ok(SessionInput::Input { bytes }) = serde_json::from_str(&line)
+            && let Ok(SessionInput::Submit { bytes }) = serde_json::from_str(&line)
         {
-            all.push_str(&String::from_utf8(bytes).unwrap());
+            return String::from_utf8(bytes).unwrap();
         }
     }
-    all
 }
 
 #[test]
@@ -75,7 +86,7 @@ fn what_was_typed_arrives_once_also_if_the_network_is_gone_and_back() {
     let app = App::new(remote(&host));
     app.until(|stand| stand.can_type);
     assert!(app.talk.send_text("one"));
-    assert_eq!(typed(&fake), "one\r");
+    assert_eq!(submitted(&fake), "one");
 
     host.stop().unwrap();
     app.until(|stand| stand.why.is_some());
@@ -84,7 +95,7 @@ fn what_was_typed_arrives_once_also_if_the_network_is_gone_and_back() {
     app.until(|stand| stand.can_type);
 
     assert!(app.talk.send_text("three"));
-    assert_eq!(typed(&fake), "three\r");
+    assert_eq!(submitted(&fake), "three");
 }
 
 #[test]
@@ -93,10 +104,12 @@ fn a_removed_device_has_its_conversation_ended_at_once() {
     let host = fake.host();
     let app = App::new(remote(&host));
     app.until(|stand| stand.can_type);
+    assert!(host.is_in_conversation());
 
     host.revoke(host.devices()[0].id).unwrap();
 
-    assert_eq!(count(&host), 0);
+    // The app can have begun another connection, which has not said yet whose it is.
+    assert!(!host.is_in_conversation());
     app.until(|stand| !stand.can_type && stand.why.is_some());
     assert!(!app.talk.send_text("rm"));
     while fake.next() != Got::End {}

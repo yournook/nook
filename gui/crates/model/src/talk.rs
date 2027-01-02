@@ -19,37 +19,34 @@ use crate::card::{Mark, Now, Tone};
 use crate::session::Shown;
 use crate::status::Status;
 use crate::terminal::keys::{Modifiers, Mouse};
-use crate::terminal::{Colors, Cursor, Place, Row, Terminal};
+use crate::terminal::{Colors, Cursor, Place, Row, Terminal, Viewed};
 use crate::{LeadKey, Machine, TaskKey};
 
 mod state;
 
-use state::{State, Visit};
+use state::{Replay, State, Visit};
 
 const fn millis(usual: u64, in_tests: u64) -> Duration {
     Duration::from_millis(if cfg!(test) { in_tests } else { usual })
 }
 
-/// Before a lost way is tried again.
+/// Before a lost way is tried again. Each time, it is twice as long.
 const AGAIN_AFTER: Duration = millis(2000, 10);
+const LONGEST_PAUSE: Duration = millis(30_000, 50);
 /// A keyboard that comes up or a window that is pulled has many sizes until then.
 const STEADY_AFTER: Duration = millis(150, 10);
-/// An agent takes an enter that comes with a pasted text for a part of it.
-const ENTER_AFTER: Duration = millis(250, 10);
 /// Between two pictures.
 const PICTURE: Duration = millis(33, 1);
 /// In bytes, for one picture. Nothing more is read before the app has drawn it.
 const MOST_UNSEEN: usize = 512 * 1024;
 /// An app that draws nothing does not hold up the reading for longer.
 const UNSEEN_FOR: Duration = Duration::from_secs(1);
-/// Everything that was printed comes again after a connection. It is not shown before it pauses for
-/// so long, or has lasted for the other time.
-const CAUGHT_UP_AFTER: Duration = millis(60, 1);
-const SHOWN_AFTER: Duration = Duration::from_secs(1);
 /// How often it looks whether something has arrived.
 const LOOK_AGAIN: Duration = millis(50, 1);
 /// For what is on its way when the person leaves.
 const LEAVES_AFTER: Duration = Duration::from_secs(2);
+/// An agent that ends so soon after a text has arrived may not have read it.
+const LAST_MOMENT: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Whom {
@@ -110,7 +107,18 @@ pub struct Picture {
     pub takes_wheel: bool,
 }
 
-/// To drop it leaves the conversation. The agent goes on.
+/// Where an app keeps the texts that were sent until they have arrived, so that none is gone without
+/// a word if the app ends before.
+pub trait Texts: Send {
+    /// From an earlier time, of which nobody knows whether they have arrived.
+    fn all(&self) -> Vec<String>;
+    /// It is on its way from now on.
+    fn sent(&self, text: &str);
+    /// It is there, or the person knows that it may not be.
+    fn arrived(&self, text: &str);
+}
+
+/// To drop it leaves the conversation, once what was typed has arrived. The agent goes on.
 pub struct Talk {
     shared: Arc<Shared>,
 }
@@ -173,12 +181,13 @@ impl Shared {
         let snapshot = self.machine.snapshot();
         let is_online = snapshot.link.is_online();
         self.change(|state| {
-            if state.phase == Phase::Starting || state.lost.is_none() {
+            if state.lost.is_none() {
                 return true;
             }
             let task = match &self.whom {
-                Whom::Task(key) => Some(snapshot.task(key)),
-                Whom::Lead(_) => None,
+                // One that waits for its start does not talk yet.
+                Whom::Task(key) if state.phase != Phase::Starting => Some(snapshot.task(key)),
+                _ => None,
             };
             if is_online && task.is_some_and(|task| !task.is_some_and(Task::has_open_talk)) {
                 state.end();
@@ -220,10 +229,7 @@ impl Shared {
                     state.started_with = started_with.or(state.started_with.take());
                     state.visit = Some(Visit { session, size });
                 }
-                Err(failure) if starts => {
-                    state.end();
-                    state.failure = Some(failure.says().to_owned());
-                }
+                Err(failure) if failure.is_refusal() => state.refuse(failure.says().to_owned()),
                 Err(failure) => state.lose(failure.says().to_owned(), Instant::now()),
             }
             state.is_new = true;
@@ -247,18 +253,25 @@ impl Shared {
     /// The thread that does everything that has its time, and tells the app.
     fn tell(&self) {
         let mut state = self.state();
-        while !state.is_closed {
+        loop {
             let now = Instant::now();
             let next = state.go_on(now);
+            if state.is_closed {
+                break;
+            }
             if !state.is_new || now < state.told_at + PICTURE {
                 state = self.wait(state, next);
                 continue;
             }
             (state.is_new, state.told_at) = (false, now);
+            if state.closes {
+                continue;
+            }
             drop(state);
             (self.changed)();
             state = self.state();
         }
+        self.moved.notify_all();
     }
 }
 
@@ -269,13 +282,14 @@ impl Talk {
     pub fn open(
         machine: Arc<Machine>,
         whom: Whom,
+        texts: impl Texts + 'static,
         changed: impl Fn() + Send + Sync + 'static,
     ) -> Self {
         let shared = Arc::new(Shared {
             machine,
             whom,
             changed: Box::new(changed),
-            state: Mutex::new(State::new(Instant::now())),
+            state: Mutex::new(State::new(Box::new(texts), Instant::now())),
             moved: Condvar::new(),
         });
         let keeper = Arc::clone(&shared);
@@ -306,7 +320,7 @@ impl Talk {
             if !std::mem::replace(&mut state.is_here, true) {
                 // Nobody knows whether the connection from before is still one.
                 state.hang_up();
-                state.try_at = Instant::now();
+                state.try_now(Instant::now());
             }
         });
     }
@@ -315,16 +329,14 @@ impl Talk {
     /// it.
     #[must_use]
     pub fn send_text(&self, text: &str) -> bool {
-        self.shared
-            .change(|state| state.send_text(text, Instant::now()))
+        self.shared.change(|state| state.send_text(text))
     }
 
     /// Like [`Talk::send_text`], for a key as in [`keys::key`](crate::terminal::keys) or for a
     /// character.
     #[must_use]
     pub fn send_key(&self, name: &str, modifiers: Modifiers) -> bool {
-        self.shared
-            .change(|state| state.send_key(name, modifiers, Instant::now()))
+        self.shared.change(|state| state.send_key(name, modifiers))
     }
 
     /// Up if `rows` is negative, at a cell of the screen.
@@ -336,28 +348,33 @@ impl Talk {
         };
         self.shared.change(|state| {
             let turned = state.terminal.mouse(event, Modifiers::default(), cell);
-            if let Some(turned) = turned.filter(|_| state.can_type()) {
+            let visit = state.visit.as_ref().filter(|_| state.can_type());
+            if let Some((turned, visit)) = turned.zip(visit) {
                 let all = turned.repeat(rows.unsigned_abs().min(100) as usize);
-                state.put(Instant::now(), all, None);
+                visit.session.type_in(&all);
             }
         });
     }
 
     /// The person knows of it now.
     pub fn forget_unsure(&self) {
-        self.shared.change(|state| {
-            state.unsure.clear();
-            state.is_new = true;
-        });
+        self.shared.change(State::forget_unsure);
     }
 
-    /// From the row `from` on, or the last rows of the screen. `None` while everything that was
-    /// printed before comes again: the last picture stays meanwhile.
+    /// From the row `from` on, or the last rows of the screen. `viewed` is what the one who draws
+    /// has of it already. `None` while everything that was printed before comes again: the last
+    /// picture stays meanwhile.
     #[must_use]
-    pub fn picture(&self, from: Option<usize>, count: usize, colors: &Colors) -> Option<Picture> {
+    pub fn picture(
+        &self,
+        viewed: &mut Viewed,
+        from: Option<usize>,
+        count: usize,
+        colors: &Colors,
+    ) -> Option<Picture> {
         self.shared.change(|state| {
             state.unseen = 0;
-            if state.catching_up.is_some() {
+            if state.replay == Replay::Runs {
                 return None;
             }
             let terminal = &mut state.terminal;
@@ -367,7 +384,7 @@ impl Talk {
             Some(Picture {
                 size: terminal.size(),
                 first,
-                news: state.viewed.news(terminal, first..first + count, colors),
+                news: viewed.news(terminal, first..first + count, colors),
                 cursor: terminal.cursor(),
                 takes_wheel: terminal.takes_mouse(),
                 rows,
@@ -437,7 +454,7 @@ impl Talk {
         self.shared.change(|state| {
             if state.phase == Phase::Ended {
                 (state.phase, state.failure) = (Phase::Starting, None);
-                state.try_at = Instant::now();
+                state.try_now(Instant::now());
                 state.terminal = Terminal::default();
                 state.is_new = true;
             }
@@ -480,16 +497,8 @@ impl Talk {
 
 impl Drop for Talk {
     fn drop(&mut self) {
-        self.shared.change(|state| {
-            // The rest of what was typed still goes to the agent.
-            let waiting = std::mem::take(&mut state.waiting);
-            if let Some(visit) = &state.visit {
-                let bytes: Vec<u8> = waiting.into_iter().flat_map(|it| it.bytes).collect();
-                visit.session.type_in(&bytes);
-            }
-            state.hang_up();
-            state.is_closed = true;
-        });
+        self.leave();
+        self.shared.change(|state| state.closes = true);
     }
 }
 
@@ -505,7 +514,8 @@ fn says(state: &State, is_lead: bool) -> Option<&'static str> {
             say!("The agent has not started"),
             say!("The lead has not started"),
         ),
-        _ if state.visit.is_none() => say!("Connecting"),
+        _ if state.replay == Replay::Runs => say!("Catching up"),
+        _ if state.visit.is_none() || state.replay == Replay::Expected => say!("Connecting"),
         Phase::Open | Phase::Finishing => return None,
     })
 }

@@ -254,6 +254,7 @@
 "cancelled by the user while {state}" = "cancelada por ti en el estado «{state}»"
 "Cancelled task {id}. {shows}" = "Tarea {id} cancelada. {shows}"
 "Cancelled task {id}." = "Tarea {id} cancelada."
+"Catching up" = "Cargando lo anterior"
 "change the name and the group" = "cambiar el nombre y el grupo"
 "change the priority and the earlier tasks" = "cambiar la prioridad y las tareas previas"
 "Change what it is asked" = "Cambiar el pedido"

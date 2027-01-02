@@ -34,48 +34,88 @@ fn output(text: &str) -> Response {
     Response::SessionOutput(SessionOutput { bytes })
 }
 
-fn input(text: &str) -> SessionInput {
-    let bytes = text.as_bytes().to_vec();
-    SessionInput::Input { bytes }
+/// Of this device.
+#[derive(Clone, Default)]
+struct Kept(Arc<Mutex<Vec<String>>>);
+
+impl Kept {
+    fn with(texts: &[&str]) -> Self {
+        Self(Arc::new(Mutex::new(
+            texts.iter().map(|&it| it.into()).collect(),
+        )))
+    }
 }
+
+impl Texts for Kept {
+    fn all(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn sent(&self, text: &str) {
+        self.0.lock().unwrap().push(text.to_owned());
+    }
+
+    fn arrived(&self, text: &str) {
+        let mut all = self.0.lock().unwrap();
+        let at = all.iter().position(|it| it == text);
+        all.remove(at.expect("it was sent"));
+    }
+}
+
+const CONTROL: Modifiers = Modifiers {
+    control: true,
+    alt: false,
+    shift: false,
+    platform: false,
+};
 
 /// An app that looks each time that something has changed, as an app does.
 struct App {
     fake: Arc<Fake>,
     talk: Talk,
+    kept: Kept,
     changed: Receiver<()>,
+    viewed: std::cell::RefCell<Viewed>,
     /// The rows of the last pictures, by their number.
     rows: std::cell::RefCell<std::collections::BTreeMap<usize, String>>,
 }
 
 impl App {
-    fn new(whom: Whom) -> Self {
-        let fake = Fake::new(vec![talking()]);
+    fn new(fake: Arc<Fake>, whom: Whom, kept: Kept) -> Self {
         let followed = Followed::new(&fake);
         followed.with_tasks();
         let (tell, changed) = channel();
-        let talk = Talk::open(Arc::clone(&followed.machine), whom, move || {
-            // Nobody listens at the end of a test.
-            let _ = tell.send(());
-        });
+        let talk = Talk::open(
+            Arc::clone(&followed.machine),
+            whom,
+            kept.clone(),
+            move || {
+                // Nobody listens at the end of a test.
+                let _ = tell.send(());
+            },
+        );
         talk.set_room(size(5, 40));
         Self {
             fake,
             talk,
+            kept,
             changed,
+            viewed: std::cell::RefCell::default(),
             rows: std::cell::RefCell::default(),
         }
     }
 
     /// In a conversation that can be typed in.
     fn open() -> Self {
-        let app = Self::new(Whom::Task(first()));
+        let fake = Fake::new(vec![talking()]);
+        let app = Self::new(fake, Whom::Task(first()), Kept::default());
         app.until(|stand| stand.can_type);
         app
     }
 
     fn look(&self) {
-        let Some(picture) = self.talk.picture(None, 5, &LIGHT) else {
+        let mut viewed = self.viewed.borrow_mut();
+        let Some(picture) = self.talk.picture(&mut viewed, None, 5, &LIGHT) else {
             return;
         };
         let mut rows = self.rows.borrow_mut();
@@ -106,13 +146,22 @@ impl App {
 
     /// Everything but the sizes, in the conversation with that number.
     fn inputs(&self, talk: usize) -> String {
-        let all = self.fake.typed().remove(talk).into_iter();
-        let bytes = all.filter_map(|typed| match typed {
-            SessionInput::Input { bytes } => Some(bytes),
-            SessionInput::Resize(_) => None,
-        });
-        String::from_utf8(bytes.flatten().collect()).unwrap()
+        inputs(&self.fake, talk)
     }
+}
+
+/// With the enter that the daemon types after a text.
+fn inputs(fake: &Fake, talk: usize) -> String {
+    let all = fake.typed().remove(talk).into_iter();
+    let bytes = all.filter_map(|typed| match typed {
+        SessionInput::Input { bytes } => Some(bytes),
+        SessionInput::Submit { mut bytes } => {
+            bytes.push(b'\r');
+            Some(bytes)
+        }
+        SessionInput::Resize(_) => None,
+    });
+    String::from_utf8(bytes.flatten().collect()).unwrap()
 }
 
 #[test]
@@ -123,15 +172,37 @@ fn what_the_agent_prints_is_shown_and_what_is_typed_gets_there() {
 
     assert!(app.talk.send_key("1", Modifiers::default()));
     assert!(app.talk.send_text("直して\nはやく"));
-    let control = Modifiers {
-        control: true,
-        ..Modifiers::default()
-    };
-    assert!(app.talk.send_key("c", control));
+    // Nothing goes with ctrl but a letter.
+    for name in ["1", "3", "escape", "あ"] {
+        assert!(!app.talk.send_key(name, CONTROL));
+    }
+    assert!(app.talk.send_key("c", CONTROL));
     wait_for(|| app.inputs(0) == "1直して\rはやく\r\x03");
-    // The enter comes on its own, and nothing overtakes it.
-    assert_eq!(app.fake.typed()[0][2], input("\r"));
     assert_eq!(app.until(|_| true).unsure, []);
+    wait_for(|| app.kept.all().is_empty());
+}
+
+#[test]
+fn nothing_is_typed_before_the_picture_is_the_one_of_now() {
+    let app = App::open();
+    app.fake.say(&output("Delete it?"));
+    app.until_shown("Delete it?");
+    app.fake.hold_back();
+    app.fake.cut();
+    let stand = app.until(|stand| stand.says == Some("Catching up"));
+    assert!(!stand.can_type);
+
+    app.fake.say(&output("Delete it?\r\nDelete all?"));
+    wait_for(|| app.talk.shared.state().terminal.cursor().unwrap().at.row == 1);
+    assert!(!app.talk.send_key("1", Modifiers::default()));
+    assert!(!app.talk.send_text("yes"));
+    app.look();
+    assert_eq!(app.rows.borrow()[&1], "");
+
+    app.fake.say(&Response::SessionCaughtUp);
+    app.until(|stand| stand.can_type && stand.says.is_none());
+    app.until_shown("Delete all?");
+    assert_eq!(app.inputs(1), "");
 }
 
 #[test]
@@ -144,6 +215,7 @@ fn what_may_not_have_arrived_is_said_and_not_sent_again() {
     app.fake.cut();
     let stand = app.until(|stand| !stand.unsure.is_empty());
     assert_eq!(stand.unsure, [Typed::Text("merge it".to_owned())]);
+    assert_eq!(app.kept.all(), ["merge it"]);
 
     app.fake.be_stuck(false);
     let stand = app.until(|stand| stand.can_type);
@@ -153,6 +225,83 @@ fn what_may_not_have_arrived_is_said_and_not_sent_again() {
     assert_eq!(app.inputs(1), "\x1b");
     app.talk.forget_unsure();
     assert_eq!(app.until(|_| true).unsure, []);
+    assert_eq!(app.kept.all(), [""; 0]);
+}
+
+#[test]
+fn what_had_not_arrived_when_the_page_closed_is_said_at_the_next_opening() {
+    let App {
+        fake, talk, kept, ..
+    } = App::open();
+    fake.be_stuck(true);
+    assert!(talk.send_text("merge it"));
+    assert_eq!(kept.all(), ["merge it"]);
+    let shared = Arc::clone(&talk.shared);
+    drop(talk);
+    wait_for(|| inputs(&fake, 0) == "merge it\r");
+    assert!(!shared.state().is_closed);
+
+    let again = App::new(fake, Whom::Task(first()), kept);
+    let stand = again.until(|stand| stand.can_type);
+    assert_eq!(stand.unsure, [Typed::Text("merge it".to_owned())]);
+    assert_eq!(again.inputs(1), "");
+}
+
+#[test]
+fn a_page_that_closes_lets_what_was_typed_arrive_first() {
+    let App {
+        fake, talk, kept, ..
+    } = App::open();
+    fake.be_stuck(true);
+    assert!(talk.send_text("go on"));
+    let shared = Arc::clone(&talk.shared);
+    drop(talk);
+    fake.be_stuck(false);
+    wait_for(|| shared.state().is_closed);
+    assert_eq!(kept.all(), [""; 0]);
+}
+
+#[test]
+fn what_arrived_just_before_the_agent_ended_is_unsure() {
+    let app = App::open();
+    for text in ["long ago", "one more thing", "/exit"] {
+        assert!(app.talk.send_text(text));
+    }
+    wait_for(|| app.talk.shared.state().arrived.len() == 3);
+    app.talk.shared.state().arrived[0].1 -= LAST_MOMENT;
+    app.fake.say(&Response::SessionEnded);
+    let stand = app.until(|stand| stand.phase == Phase::Ended);
+    assert_eq!(stand.unsure, [Typed::Text("one more thing".to_owned())]);
+    assert_eq!(app.kept.all(), ["one more thing"]);
+}
+
+#[test]
+fn a_lost_way_is_tried_again_after_longer_and_longer_pauses() {
+    let now = Instant::now();
+    let mut state = State::new(Box::new(Kept::default()), now);
+    let mut pause = || {
+        state.lose("no route".to_owned(), now);
+        state.try_at - now
+    };
+    assert_eq!(pause(), AGAIN_AFTER);
+    assert_eq!(pause(), AGAIN_AFTER * 2);
+    assert_eq!(pause(), AGAIN_AFTER * 4);
+    assert_eq!((0..20).map(|_| pause()).last(), Some(LONGEST_PAUSE));
+    state.hear(Shown::CaughtUp, now);
+    state.lose("no route".to_owned(), now);
+    assert_eq!(state.try_at - now, AGAIN_AFTER);
+}
+
+#[test]
+fn a_refusal_ends_it_and_is_not_tried_again() {
+    let fake = Fake::new(vec![talking()]);
+    fake.answer(Response::error(ErrorCode::RequestFailed, "nobody is there"));
+    let app = App::new(fake, Whom::Task(first()), Kept::with(&["yes"]));
+    let stand = app.until(|stand| stand.phase == Phase::Ended);
+    assert_eq!(stand.why.as_deref(), Some("Nobody is there"));
+    assert!(stand.can_start_again);
+    assert_eq!(stand.unsure, [Typed::Text("yes".to_owned())]);
+    assert!(!app.talk.shared.state().may_connect());
 }
 
 #[test]
@@ -258,7 +407,12 @@ fn a_lead_is_started_first_and_can_be_cleared_and_started_again() {
     }]);
     let followed = Followed::new(&fake);
     followed.with_tasks();
-    let talk = Talk::open(Arc::clone(&followed.machine), Whom::Lead(key), || {});
+    let talk = Talk::open(
+        Arc::clone(&followed.machine),
+        Whom::Lead(key),
+        Kept::default(),
+        || {},
+    );
     assert!(!talk.stand().can_clear);
     talk.set_room(size(5, 40));
     wait_for(|| talk.stand().can_type);
@@ -280,6 +434,28 @@ fn a_lead_is_started_first_and_can_be_cleared_and_started_again() {
         (Phase::Ended, Some("No agent"))
     );
     assert!(stand.can_start_again);
+}
+
+#[test]
+fn a_lead_that_ended_while_the_app_was_away_can_be_started_again() {
+    let key = LeadKey {
+        machine: crate::MachineId::this_computer(),
+        of: LeadOf::Project("app".parse().unwrap()),
+    };
+    let fake = Fake::new(Vec::new());
+    fake.answer_in_turn([Response::LeadStarted {
+        projects: Vec::new(),
+    }]);
+    let app = App::new(fake, Whom::Lead(key), Kept::default());
+    app.until(|stand| stand.can_type);
+    app.talk.leave();
+    app.until(|stand| stand.says.is_some());
+
+    let refusal = Response::error(ErrorCode::RequestFailed, "this lead does not run");
+    app.fake.answer(refusal);
+    app.talk.come_back();
+    let stand = app.until(|stand| stand.phase == Phase::Ended);
+    assert!(stand.can_start_again && stand.why.is_none());
 }
 
 #[test]

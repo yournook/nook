@@ -254,6 +254,7 @@
 "cancelled by the user while {state}" = "von dir im Zustand „{state}“ abgebrochen"
 "Cancelled task {id}. {shows}" = "Aufgabe {id} ist abgebrochen. {shows}"
 "Cancelled task {id}." = "Aufgabe {id} ist abgebrochen."
+"Catching up" = "Bisheriges wird geladen"
 "change the name and the group" = "Name und Gruppe ändern"
 "change the priority and the earlier tasks" = "Priorität und frühere Aufgaben ändern"
 "Change what it is asked" = "Auftrag ändern"

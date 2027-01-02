@@ -195,7 +195,10 @@ fn answer(mut client: &UnixStream, version: u32, tell: &Sender<Got>) {
                 let news = Box::new(Response::Snapshot(Snapshot { seq: 5, tasks }));
                 say(&Response::Followed { project, news });
             }
-            Ok(Request::Attach { size, .. }) => say(&Response::SessionResized(size)),
+            Ok(Request::Attach { size, .. }) => {
+                say(&Response::SessionResized(size));
+                say(&Response::SessionCaughtUp);
+            }
             // What takes over the connection, and the input after it, has no answer.
             _ => {}
         }

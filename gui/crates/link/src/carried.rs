@@ -56,6 +56,7 @@ fn not_confirmed(stream: &TcpStream) -> io::Result<u32> {
 
 /// The app runs on the devices of Apple. Elsewhere, what was given to the network counts.
 #[cfg(not(target_vendor = "apple"))]
+#[expect(clippy::unnecessary_wraps, reason = "there, it can fail")]
 fn not_confirmed(_: &TcpStream) -> io::Result<u32> {
     Ok(0)
 }

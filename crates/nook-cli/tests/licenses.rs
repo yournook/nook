@@ -288,7 +288,6 @@ fn cargo_is_asked_about_all_targets_and_the_agreed_licenses() {
         asked,
         format!(
             "{metadata} aarch64-apple-darwin\n\
-             {metadata} x86_64-apple-darwin\n\
              {metadata} aarch64-unknown-linux-musl\n\
              {metadata} x86_64-unknown-linux-musl\n\
              about generate --fail --locked --format json --config scripts/about.toml \

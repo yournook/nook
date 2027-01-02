@@ -3,7 +3,6 @@ name = "nook-words"
 description = "What nook says to a person, in the language that the person has chosen."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

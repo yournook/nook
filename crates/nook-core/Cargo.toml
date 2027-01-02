@@ -3,7 +3,6 @@ name = "nook-core"
 description = "Core library for nook."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 # tests/all/main.rs names the files. A test checks that none is missing.

@@ -3,7 +3,6 @@ name = "nook-client"
 description = "The client side of the nook daemon protocol, shared by the CLI and the TUI."
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 

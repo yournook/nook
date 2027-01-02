@@ -76,7 +76,7 @@ check = false
 
 | System | Processors | Versions |
 | --- | --- | --- |
-| macOS | Apple silicon, Intel | Built for macOS 11 or later. Each release is tested on macOS 15. |
+| macOS | Apple silicon | Built for macOS 14 or later. Each release is tested on macOS 15. |
 | Linux | x86-64, ARM (64 bits) | Any distribution, because the program includes its own C library (musl). Each release is started on Debian 10, Ubuntu 18.04, AlmaLinux 8, and Alpine 3.12. |
 
 nook uses your system's `git` and needs Git 2.43 or later, including on another machine that you reach with `nook --host`. `git --version` shows yours. Ubuntu 24.04 and Debian 13 come with a new enough version. Ubuntu 22.04, Debian 12, and the older distributions in the table don't, so install a newer Git there first, for example from [the Git website](https://git-scm.com/downloads/linux). On macOS, the Git in the Xcode command line tools before version 26 is also too old. Update the tools, or run `brew install git`.

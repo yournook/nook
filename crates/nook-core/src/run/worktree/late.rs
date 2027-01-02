@@ -64,8 +64,12 @@ fn commit_of_changes(
     let unchanged = placed.map_or_default(|it| prepared::unchanged(it, git.worktree()));
     let found = Found::besides(git, &unchanged)?;
     let head = git.head()?;
+    let only_there = |commit: String| {
+        let is_only_there = is_only_at(&commit, git.common_dir())?;
+        Ok(is_only_there.then_some(commit))
+    };
     if found.changes.is_empty() {
-        return Ok(is_only_at(&head, git.common_dir())?.then_some(head));
+        return only_there(head);
     }
     let why = git.why_not_committed(&found.changes);
     if !why.is_empty() || { found.in_submodules() }.any(|it| !found.is_submodule(it)) {
@@ -78,11 +82,18 @@ fn commit_of_changes(
     git.add_changes(&left_out)?;
     git.refuse_new_repositories("HEAD")?;
     let tree = git.git(["write-tree"]).text()?;
-    if let Some(earlier) = earlier {
-        let same = format!("{}^{{tree}}", earlier.commit);
-        if git.git(["rev-parse", &same]).text()? == tree {
-            return Ok(None);
-        }
+    let has_it = |commit: &str| {
+        let of_commit = git.git(["rev-parse", &format!("{commit}^{{tree}}")]);
+        Ok::<_, Error>(of_commit.text()? == tree)
+    };
+    // Such as after `git rm --cached`.
+    if has_it(&head)? {
+        return only_there(head);
+    }
+    if let Some(earlier) = earlier
+        && has_it(&earlier.commit)?
+    {
+        return Ok(None);
     }
     let message = format!("What changed while nook closed task {id}\n\nNook-Task: {id}");
     let commit = ["commit-tree", "-p", &head, "-m", &message, tree.trim()];

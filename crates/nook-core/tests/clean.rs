@@ -792,6 +792,9 @@ fn a_teardown_that_changes_nothing_or_deletes_the_worktree_leaves_no_commit() {
         "echo left > ignored",
         "git checkout -q -b other",
         "rm -r \"$NOOK_WORKTREE\"",
+        // Git tells of changes then, but every file is as in the last commit.
+        "git rm -q --cached nook.toml",
+        "rm \"$(git rev-parse --git-dir)/index\"",
     ] {
         let mut fixture = Fixture::new();
         fixture.repo.write(".gitignore", "ignored\n");

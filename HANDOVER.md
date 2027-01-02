@@ -76,3 +76,21 @@ Nothing of this ran on macOS. What differs there:
   reads that request only after the one that closes its terminals, a shell opens. It is in
   `open_terminals`, and the next removal or switch closes it. The README of `gui/crates/link` says
   already that what was passed on before still counts.
+
+## What ran
+
+On Linux x86-64 with Git 2.43, in a container with 4 cores. "As a user" means a normal user, not root.
+
+- `cargo fmt --all --check`, here and in `gui`: nothing to change.
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`: no warning. In `gui`, the same
+  with `--exclude nook-app`: no warning.
+- `gui` without `nook-app`, as root: 168 of 170 tests passed. The other two need a directory that
+  cannot be written, which root always can; as a user, all 45 tests of their crate passed.
+- All tests of the workspace as a user, at `9b517b65`: 6088 of 6146 passed. One of the 58 failures was a
+  rule about the scripts of tests, which `09b7d933` follows. One is not from this branch (below).
+  The others came from the container: no `sshd` and no `cargo` in the path, a binary owned by root,
+  a umask of 002, and a clone with another owner.
+- `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only` fails
+  here every time, also at `a6dfef9a`, before all corrections (4 of 4 runs). I did not look for
+  the cause.
+- **Not finished yet:** all tests again at the last commit, the end-to-end cases, and cargo-mutants.

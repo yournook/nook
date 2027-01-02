@@ -770,6 +770,36 @@ directory is read. **not found:** whether the one of an added directory is.
 --group <name>`. Ask something about both, and then for a task in one of them. Ask it to approve that task:
 Claude Code has to ask, also after `cd <clone> &&`.
 
+### 1.14 The tokens of a run
+
+Found on 2027-01-02 for #607, with Claude Code 2.1.358 on Linux x86-64, in a network namespace
+without a way out, with an invented API key and a fake server that gave each answer its own
+numbers. "Tried" in this section means that.
+
+- Each answer is in the transcript as a line of the type `assistant` with a `timestamp`, and
+  `message.usage` has `input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
+  `output_tokens`, and `output_tokens_details.thinking_tokens`. The three numbers of the input do
+  not overlap. The thinking is a part of the output. **tried**.
+- **One answer is several lines**, one for each block of its content, with the same `message.id`
+  and the same `usage`. So the lines must not be added up. **tried**.
+- Without `output_tokens_details` in the answer of the server, the transcript says
+  `"thinking_tokens": 0`. **tried**.
+- **A subagent has a file of its own**, `<ID>/subagents/agent-<agent ID>.jsonl` next to the
+  transcript `<ID>.jsonl`, with the same kind of lines. Its answers are not in the transcript of
+  the agent. **tried**.
+- The requests that compact a conversation are in neither. Only the sums below have them. **tried**.
+- **When Claude Code ends, it adds a line `cost-state` to the transcript**, without a `timestamp`.
+  It has `totalCostUSD`, `hasUnknownModelCost`, and `modelUsage`, which has for each model
+  `inputTokens`, `cacheCreationInputTokens`, `cacheReadInputTokens`, `outputTokens`, and
+  `thinkingTokens`. With subagents and compactions in them, the sums were exactly what the server
+  had given. **tried**.
+- **These sums are those of the conversation, not of the run.** After a resume, the next
+  `cost-state` also had everything of the one before. The difference of the two was what the server
+  gave to the second run. **tried**. So is `total_cost_usd` of the `result`, which is the same
+  number as `totalCostUSD` and needs `--output-format json` or `stream-json`.
+- The `assistant` lines of `stream-json` have only the `output_tokens` with which the answer began,
+  such as 1, so nook does not count with them. **tried**.
+
 ## 2. Codex
 
 ### 2.1 Giving hooks and settings to one run
@@ -1212,6 +1242,25 @@ neither, so when such a lead sends a decision that belongs to the person, the da
 The same holds for OpenCode. **docs** (opencode.ai/docs/permissions, read on 2026-12-30): `permission.bash`
 can have `ask` for a pattern, but the last rule that matches wins, and "Allow always" saves a rule that
 comes after it.
+
+### 2.11 The tokens of a run
+
+Found on 2027-01-02 for #607, with codex-cli 0.180.0 on Linux x86-64, without a network and with a
+fake server, as in section 1.14. The source is that of tag `rust-v0.180.0`.
+
+- The transcript has a line of the type `token_usage_record` for each answer of the model, with a
+  `timestamp`. Its `payload` has `thread_id`, `session_id`, `response_id`, `model`, and `usage` with
+  `input_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, `output_tokens`, and
+  `reasoning_output_tokens`. **tried**, source (`protocol/src/protocol.rs`).
+- **`input_tokens` includes what was read from the cache and what was written to it**, and
+  `output_tokens` includes the reasoning. **source** (`codex-api/src/sse/responses.rs`).
+- There is no such line for an answer for which the server gave no usage. **source**
+  (`core/src/session/mod.rs`, `record_response_token_usage`). If the server gives the usage but not
+  the details, Codex writes 0 for them. **source**.
+- **`turn.completed` of `codex exec --json` is not about the run after a resume.** The second run
+  of a thread printed the sum of both. **tried**. The line `token_count` in the transcript has such a
+  sum too. So nook counts the `token_usage_record` of the run.
+- Codex tells no cost. **source**.
 
 ## 3. OpenCode 1.19.6
 
@@ -1736,6 +1785,35 @@ background server, that server uses the user's database. nook's plugin does this
 **Not tried:** whether a change of `e.env` also applies to a command of the model, for which the
 same hook runs (section 4.2); a server with a fixed port in the user's `service.json`; and
 everything with a real login.
+
+### 4.11 The tokens of a run
+
+Found on 2027-01-02 for #607, with `opencode` 2.6.7 on Linux x86-64, without a network and with a
+fake server, as in section 1.14. The source is that of tag `v2.6.7`.
+
+- `run --format json` prints `step_finish` with `part.tokens` and `part.cost` for each answer, but
+  only for the session of the agent: those of a subagent and the request for the title are
+  missing. **tried**. The template of `nook init` does not ask for this format.
+- **A plugin gets all of them**, from `ctx.event.subscribe()`. **tried**:
+
+```json
+{"type": "session.step.ended", "data": {"sessionID": "ses_...", "assistantMessageID": "msg_...", "cost": 0.3386,
+  "tokens": {"input": 102, "output": 52, "reasoning": 0, "cache": {"read": 1000002, "write": 10002}}}}
+{"type": "session.usage.updated", "data": {"sessionID": "ses_...", "cost": 0.395,
+  "tokens": {"input": 203, "output": 103, "reasoning": 0, "cache": {"read": 2000003, "write": 20003}}}}
+```
+
+- `session.step.ended` is about one answer. `session.usage.updated` follows it and has the sum of
+  the session, **also of its earlier runs**, and with the title and the compactions. A subagent has a
+  session of its own, and its sum is not in that of the agent. **tried**, source
+  (`core/src/session/projector.ts`).
+- The parts of `tokens` do not overlap: `input` is without the cache, and `output` without the
+  reasoning. **source** (`core/src/session/usage.ts`).
+- **OpenCode writes 0 for what the provider does not tell.** **source** (the same file). So a 0 can
+  mean "unknown".
+- The cost is what the provider says, or else is computed from the prices that OpenCode knows, and
+  0 without them. **source** (the same file).
+- The same sums are in the table `session` of the database. **source** (`core/src/session/sql.ts`).
 
 ## 5. How herdr and Orca do it
 

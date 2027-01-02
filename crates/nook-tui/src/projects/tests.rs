@@ -563,7 +563,8 @@ fn q_and_ctrl_c_in_the_list_ask_whether_to_leave_and_space_opens_what_works_ther
                 || app.help.is_some()
                 || app.lead.is_some()
                 || app.shows_usage.is_some()
-                || app.new_version.dialog.is_open();
+                || app.new_version.dialog.is_open()
+                || app.settings_window.open.is_some();
             assert!(keys_of_the_board, "{}", entry.label);
         }
     }

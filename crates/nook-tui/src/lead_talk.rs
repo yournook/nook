@@ -20,7 +20,7 @@ use crate::talk::{
     AGAIN_AFTER, COPIES_WITHIN, Typed, empty_terminal, is_within, moused, scroll_back, size_of,
     typed,
 };
-use crate::ui_settings::{KeyAction, Window};
+use nook_client::ui_settings::{KeyAction, Window};
 
 use ratatui::crossterm::event::{Event, KeyCode, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::Rect;

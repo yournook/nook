@@ -18,7 +18,7 @@ use crate::talk::{self, Part, Phase, Talk, buttons_with, end};
 use crate::text::{sentence, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
-use crate::ui_settings::{KeyAction, Window};
+use nook_client::ui_settings::{KeyAction, Window};
 
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};

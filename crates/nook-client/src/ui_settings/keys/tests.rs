@@ -1,5 +1,8 @@
-use super::super::{InUse, Look, Source, check};
-use super::{Code, FIXED, Key, KeyAction, KeyName, Keys, ROWS, Reader, Screen, Window, parse};
+use super::super::{InUse, Interface, Look, Source, check};
+use super::{
+    Code, FIXED, Key, KeyAction, KeyName, Keys, ROWS, Reader, Screen, Window, keys_of_the_app,
+    parse,
+};
 
 fn problems(file: &str) -> Vec<String> {
     let all = check(file);
@@ -10,7 +13,7 @@ fn problems(file: &str) -> Vec<String> {
 
 fn keys(file: &str) -> Keys {
     let look = Look::Text(file.to_owned());
-    InUse::begin(&look).0.keys().clone()
+    InUse::begin(&look, Interface::Terminal).0.keys().clone()
 }
 
 fn changed(file: &str) -> Vec<String> {
@@ -108,7 +111,7 @@ fn a_key_is_read_and_shown_in_one_way() {
         assert_eq!(parse(text, Reader::Terminal), Ok(expected), "{text}");
         assert_eq!(expected.to_string(), shown);
     }
-    let of_gui = parse("cmd+ctrl++", Reader::Gui).unwrap();
+    let of_gui = parse("cmd+ctrl++", Reader::App).unwrap();
     assert_eq!(of_gui.to_string(), "ctrl+cmd++");
 }
 
@@ -613,7 +616,7 @@ fn what_has_no_key_in_only_some_windows_is_said_with_them() {
 #[test]
 fn a_line_for_all_windows_that_counts_in_none_takes_no_key_away() {
     let keys = |file: &str| {
-        let (settings, wrong) = InUse::begin(&Look::Text(file.to_owned()));
+        let (settings, wrong) = InUse::begin(&Look::Text(file.to_owned()), Interface::Terminal);
         (settings.keys().clone(), wrong)
     };
     let one = "[keys.board]\ndecided = \"s\"\n";
@@ -698,7 +701,7 @@ fn what_is_fixed_in_a_window_is_free_in_the_others() {
 
 /// `docs/terminal-ui/keys.md#for-only-one-of-the-two`
 #[test]
-fn a_key_of_the_terminal_ui_alone_wins_and_one_of_the_gui_is_only_checked() {
+fn a_key_for_only_one_wins_there_and_the_other_one_only_checks_it() {
     let file = "\
         [keys.board]\n\
         approve = \"w\"\n\
@@ -706,18 +709,25 @@ fn a_key_of_the_terminal_ui_alone_wins_and_one_of_the_gui_is_only_checked() {
         [tui.keys.board]\n\
         approve = \"x\"\n\
         [gui.keys.board]\n\
-        approve = \"cmd+enter\"\n\
+        approve = \"cmd+k\"\n\
         reject = \"i t u\"\n\
-        nothing = \"a\"\n";
+        nothing = \"a\"\n\
+        fix = \"cmd+enter\"\n";
     assert_eq!(
         problems(file),
         [
             "3: keys.board.reject: x is the key of keys.board.approve in line 5",
             "8: gui.keys.board.reject: `i t u`: an action has one key, or two one after the other",
             "9: gui.keys.board.nothing: unknown name. `nook ui` lists all of them",
+            "10: gui.keys.board.fix: the app keeps cmd+enter for itself: confirm",
         ]
     );
     assert_eq!(changed(file), ["approve = \"x\""]);
+    let (app, _) = InUse::begin(&Look::Text(file.to_owned()), Interface::App);
+    let of_the_app = |action| of(app.keys(), Window::Details, action);
+    assert_eq!(of_the_app(KeyAction::Approve), ["cmd+k"]);
+    assert_eq!(of_the_app(KeyAction::Reject), ["x"]);
+    assert_eq!(of_the_app(KeyAction::Fix), ["f"]);
     let file = "[tui.keys.board]\napprove = \"cmd+a\"\n[keys.board]\napprove = \"w\"\n";
     assert_eq!(changed(file), ["approve = \"w\""]);
     let file = "[tui.keys.board]\napprove = \"x\"\n[keys.board]\napprove = \"w\"\n";
@@ -764,7 +774,7 @@ fn a_quote_is_written_as_the_file_needs_it() {
 #[test]
 fn a_change_of_the_keys_is_said_and_they_stay_while_the_file_cannot_be_used() {
     let look = |text: &str| Look::Text(text.to_owned());
-    let mut settings = InUse::begin(&look("")).0;
+    let mut settings = InUse::begin(&look(""), Interface::Terminal).0;
     let mut change = |text: &str| settings.change(&look(text));
     let approve = |keys: &str| vec![(KeyName::from(KeyAction::Approve), keys.to_owned())];
 
@@ -856,4 +866,16 @@ fn the_documentation_has_every_name_with_its_keys_and_what_it_does() {
         })
         .collect();
     assert_eq!(rows, expected);
+}
+
+/// Otherwise nobody could be told what has them.
+#[test]
+fn the_keys_of_the_app_are_written_as_a_key_is_shown() {
+    for (keys, does) in keys_of_the_app() {
+        assert_eq!(
+            parse(keys, Reader::App),
+            Err(format!("the app keeps {keys} for itself: {does}"))
+        );
+    }
+    assert_eq!(parse("cmd+k", Reader::App).unwrap().to_string(), "cmd+k");
 }

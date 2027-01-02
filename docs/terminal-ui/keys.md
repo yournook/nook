@@ -1,6 +1,6 @@
 # Change the keys
 
-You can change the keys of the board and of every window in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md). A few lines are enough: what the file leaves out keeps its default.
+You can change the keys of the board and of every window [on a screen](settings.md#change-them-on-a-screen): press `,`, and go to `Keys`. They are in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md), which you can also write yourself. A few lines are enough: what the file leaves out keeps its default.
 
 ```toml
 [keys.board]                           # for the board and all windows
@@ -106,7 +106,7 @@ If a line of `[keys.board]` uses the default key of another action, it takes the
 
 ## For only one of the two
 
-Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for a graphical UI, which doesn't exist yet: `nook ui --check` only checks how their keys are written. There, `cmd+` is possible too.
+Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for the app. There, `cmd+` is possible too, except for the keys that the app keeps for itself, such as `cmd+c` and `cmd+q`.
 
 ## Every name
 
@@ -136,6 +136,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `closed` | `v` | the closed tasks | board, closed |
 | `usage` | `u` | the usage of your plan | board, projects |
 | `update_nook` | `V` | update nook, or look for a new version | board, projects |
+| `settings` | `,` | the settings and the keys | board, projects |
 | `waiting_issues` | `A` | the issues that wait for you | board |
 | `read_issues` | `S` | read the issues now | board |
 | `find` | `/`, `ctrl+f` | find | board, details, closed |

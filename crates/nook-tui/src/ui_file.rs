@@ -1,76 +1,56 @@
-//! The terminal UI watches `~/.nook/ui.toml`: a change applies at once, and the UI says what it
-//! took and what is wrong.
+//! A change of `~/.nook/ui.toml` applies at once, and the terminal UI says what it took and what is
+//! wrong.
 
-use std::sync::mpsc::Sender;
-use std::thread;
-use std::time::Duration;
+use std::env;
 
 use nook_protocol::config::Notify;
-use nook_protocol::paths::NookDir;
 use nook_protocol::text::one_line;
-use nook_words::say;
+use nook_words::{Language, say};
 
-use crate::Message;
 use crate::app::{App, Bottom};
 use crate::keys::label;
-use crate::ui_settings::{InUse, Look, Said, Setting, UI_FILE, look};
+use nook_client::ui_settings::{InUse, Interface, Look, Said, Setting, UI_FILE};
 
-const PAUSE: Duration = Duration::from_millis(500);
-
-/// Tells a change from a file that somebody is still writing.
-#[derive(Debug)]
-struct Watch {
-    told: Look,
-    last: Look,
+/// That of the terminal, as each program in it finds it out.
+fn language_of_system() -> Language {
+    Language::of_system(system_says(|name| env::var(name).ok()))
 }
 
-impl Watch {
-    /// A look counts if it is new and the one before found the same.
-    fn next(&mut self, now: Look) -> Option<Look> {
-        if now != self.last {
-            self.last = now;
-            return None;
-        }
-        if now == self.told {
-            return None;
-        }
-        self.told = now.clone();
-        Some(now)
-    }
-}
-
-pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
-    let last = told.clone();
-    let mut watch = Watch { told, last };
-    loop {
-        thread::sleep(PAUSE);
-        if let Some(now) = watch.next(look(nook))
-            && sender.send(Message::Settings(now)).is_err()
-        {
-            return;
-        }
-    }
+/// The first of these that says something counts alone.
+fn system_says(variable: impl Fn(&str) -> Option<String>) -> Option<String> {
+    let mut said = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .into_iter()
+        .filter_map(variable);
+    said.find(|it| !it.is_empty())
 }
 
 impl App {
     pub(crate) fn begin_with_settings(&mut self, look: &Look) {
-        *self.settings = InUse::begin(look).0;
+        *self.settings = InUse::begin(look, Interface::Terminal).0;
+        self.show_settings_of(look);
         self.use_settings();
         // Only now is it known in which language to say this.
-        let (_, wrong) = InUse::begin(look);
+        let (_, wrong) = InUse::begin(look, Interface::Terminal);
         if let Some(wrong) = first_of(&wrong) {
             self.bottom = Bottom::Wrong(wrong);
         }
+    }
+
+    /// What was written by the window needs no message, because the person sees it there.
+    pub(crate) fn take_settings(&mut self, look: &Look) -> Said {
+        self.show_settings_of(look);
+        let said = self.settings.change(look);
+        self.use_settings();
+        // Their text can name keys.
+        self.settle_details();
+        said
     }
 
     /// What there is to say takes the place only of what was said about the file before, because
     /// the user may not have read anything else yet.
     pub(crate) fn settings_changed(&mut self, look: &Look) {
         let keys = self.settings.keys().clone();
-        let said = self.settings.change(look);
-        self.use_settings();
-        // Their text can name keys.
-        self.settle_details();
+        let said = self.take_settings(look);
         if let Bottom::Message(text) | Bottom::Done { text, .. } | Bottom::Wrong(text) =
             &self.bottom
             && { said.took_keys.iter() }
@@ -107,7 +87,7 @@ impl App {
         };
         self.clipboard.copies = settings.is_on(Setting::Copy);
         self.has_motion = settings.is_on(Setting::Motion);
-        (self.speaks)(settings.language());
+        (self.speaks)(settings.language().unwrap_or_else(language_of_system));
     }
 }
 

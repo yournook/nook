@@ -3,7 +3,7 @@
  ▌│ The columns            │ space       Lists what you can do here.         │m
   │ The projects           │ ?           Explains the words and marks.       │m
   │ Groups of projects     │ enter       Opens what is chosen.               │h
-  │ The line of a task     │ u V         Shows your usage, or updates nook.  │h
+  │ The line of a task     │ u V ,       Your usage, updates, and settings.  │h
   │ Gates                  │ q esc       Goes one step back.                 │m
   │ Approve, reject, drop  │ ctrl+c x2   Leaves nook. On the board, q q too. │h
  W│ Talking to the agent   │                                                 │
@@ -28,7 +28,7 @@ opppoqwqqqqqqoooooooooooooooooooooooooooooooooooooooslsllllslllsohohhohohhhhhhho
 qvboooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobiq
 ..boooooooooooooooooooooooomouooooooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouuuuuooooooooooooooooooooooooooooooooooooooooooobf.
-..boooooooooooooooooooooooomououooooooooooooooooooooooooooooooooooooooooooooobf.
+..boooooooooooooooooooooooomouououooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomououuuooooooooooooooooooooooooooooooooooooooooooobf.
 ..boooooooooooooooooooooooomouuuuuuouuooooooooooooooooooooooooooooooooooooooobf.
 .aboooooooooooooooooooooooomooooooooooooooooooooooooooooooooooooooooooooooooob..

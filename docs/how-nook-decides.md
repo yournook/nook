@@ -37,7 +37,7 @@ nook starts the agent as its own process, so the system tells it at once when th
 
 - **A task that runs alone:** the agent works through its prompt and exits. That is the end.
 - **[A conversation](terminal-ui/talking.md):** an answer isn't the end. It ends when you finish it, or when the agent exits.
-- **An agent that doesn't end:** nook stops it after the `timeout` of its `[[agent]]`.
+- **An agent that doesn't end:** nook stops it after the `timeout` of its `[[agent]]`. [It is told before](terminal-ui/agents.md#the-time-limit), so that it can end by itself.
 
 GitHub is another machine, so nook asks it about the checks and reviews of a pull request again and again, about once a minute.
 

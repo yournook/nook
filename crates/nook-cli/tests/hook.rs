@@ -21,6 +21,7 @@ use nook_core::service::protocol::{PROTOCOL_VERSION, Response};
 use nook_core::service::subscription::LiveTasks;
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
+use nook_protocol::text::cut;
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, run_until_stopped, stderr_of, stdout_of,
     wait_until, wait_until_exists, write_executable,
@@ -323,11 +324,12 @@ fn an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself(cli: Cl
 /// What the agent said cannot leave its quotes or change the terminal.
 fn an_agent_that_its_limit_ended_leaves_what_it_did_last_in_the_reason(cli: Cli) {
     let fixture = CliProject::with_limit(cli, true, "10s");
+    let mut last = run_until_stopped();
     fixture.agent.will_call(&[
         bash("true"),
-        bash("exit 3"),
+        bash("exit 3 # \u{1b}[2J\" (refused)"),
         bash("mkdir forbidden"),
-        bash("exec sleep 600 # \u{1b}[2J\" (failed)"),
+        bash(&last),
     ]);
 
     fixture.nook(&["run", "--wait", "do it"], 5);
@@ -337,10 +339,11 @@ fn an_agent_that_its_limit_ended_leaves_what_it_did_last_in_the_reason(cli: Cli)
         Cli::ClaudeCode => (" (no end reported)", " (failed)"),
         Cli::Codex | Cli::OpenCode => ("", ""),
     };
+    cut(&mut last, 100);
     let reason = format!(
         "the agent timed out after 10s; what it did last, the latest first: \
-         command \"exec sleep 600 # \\\" (failed)\"{open}, \
-         command \"mkdir forbidden\" (refused), command \"exit 3\"{failed}"
+         command \"{last}\"{open}, command \"mkdir forbidden\" (refused), \
+         command \"exit 3 # \\\" (refused)\"{failed}"
     );
     let details = fixture.details(1);
     assert_eq!(details["reason"], reason);

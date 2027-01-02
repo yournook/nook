@@ -9,6 +9,7 @@ use tokio::sync::watch;
 use crate::Error;
 use crate::records::status::TaskReport;
 use crate::records::store::EventStore;
+use crate::records::task::Seen;
 use crate::repository::project::ProjectName;
 use crate::run::usage::Meter;
 use crate::service::peer::Peer;
@@ -85,7 +86,11 @@ impl Engine {
             })
         };
         answered.await.unwrap_or_else(|error: Error| {
-            Reply::One(Response::error(ErrorCode::RequestFailed, describe(&error)))
+            let code = match error {
+                Error::TaskRanAgain { last, .. } => ErrorCode::TaskRanAgain { last },
+                _ => ErrorCode::RequestFailed,
+            };
+            Reply::One(Response::error(code, describe(&error)))
         })
     }
 
@@ -148,8 +153,8 @@ impl Engine {
                 without_sign_out,
             } => Response::Accounts(s.remove_account(account, without_sign_out).await?),
             Request::Run(new) => s.request(new).await?.into(),
-            Request::FinishSession { project, task } => {
-                s.finish_session(project, task).await?;
+            Request::FinishSession { project, task, run } => {
+                s.finish_session(project, Seen { task, run }).await?;
                 Response::FinishRequested
             }
             Request::ShowChanges {
@@ -164,11 +169,13 @@ impl Engine {
                 }
             }
             Request::Wait { project, task } => s.wait(&project, task).await?.into(),
-            Request::Interrupt { project, task } => {
-                s.interrupt(project, task).await?;
+            Request::Interrupt { project, task, run } => {
+                s.interrupt(project, Seen { task, run }).await?;
                 Response::InterruptRequested
             }
-            Request::StopTask { project, task } => s.stop(&project, task).await?.into(),
+            Request::StopTask { project, task, run } => {
+                s.stop(&project, Seen { task, run }).await?.into()
+            }
             Request::ListTasks { project } => {
                 let tasks = s.tasks(&project).await?;
                 let stop = s.with_store(&project, EventStore::stop).await?;
@@ -184,13 +191,23 @@ impl Engine {
             Request::ChangeTask {
                 project,
                 task,
+                run,
                 change,
-            } => s.change_task(project, task, change).await?.into(),
-            Request::EditPrompt { project, task, new } => {
-                s.edit_prompt(project, task, new).await?.into()
-            }
-            Request::DeclineResume { project, task } => {
-                s.decline_resume(project, task).await?.into()
+            } => s
+                .change_task(project, Seen { task, run }, change)
+                .await?
+                .into(),
+            Request::EditPrompt {
+                project,
+                task,
+                run,
+                new,
+            } => s
+                .edit_prompt(project, Seen { task, run }, new)
+                .await?
+                .into(),
+            Request::DeclineResume { project, task, run } => {
+                s.decline_resume(project, Seen { task, run }).await?.into()
             }
             Request::ShowTask {
                 project,
@@ -219,14 +236,15 @@ impl Engine {
             Request::ShowHistory { project, task } => {
                 Response::TaskHistory(s.timeline(&project, task).await?)
             }
-            Request::CleanTask { project, task } => {
-                Response::TaskCleaned(s.clean(project, task).await?)
+            Request::CleanTask { project, task, run } => {
+                Response::TaskCleaned(s.clean(project, Seen { task, run }).await?)
             }
             Request::DropTask {
                 project,
                 task,
+                run,
                 note,
-            } => Response::TaskDropped(s.drop_task(project, task, note).await?),
+            } => Response::TaskDropped(s.drop_task(project, Seen { task, run }, note).await?),
             Request::DecideTask {
                 project,
                 task,
@@ -242,22 +260,37 @@ impl Engine {
             Request::RecheckTask {
                 project,
                 task,
+                run,
                 more_time,
                 seen,
-            } => { s.recheck_seen(project, task, more_time, seen).await? }.into(),
-            Request::UpdateTask { project, task } => s.update(project, task).await?.into(),
+            } => {
+                s.recheck_seen(project, Seen { task, run }, more_time, seen)
+                    .await?
+            }
+            .into(),
+            Request::UpdateTask { project, task, run } => {
+                s.update(project, Seen { task, run }).await?.into()
+            }
             Request::RetryTask {
                 project,
                 task,
+                run,
                 prompt,
                 agent,
-            } => s.retry(project, task, prompt, agent).await?.into(),
+            } => s
+                .retry(project, Seen { task, run }, prompt, agent)
+                .await?
+                .into(),
             Request::ResumeTask {
                 project,
                 task,
+                run,
                 prompt,
                 or_retry,
-            } => s.resume(project, task, prompt, or_retry).await?.into(),
+            } => s
+                .resume(project, Seen { task, run }, prompt, or_retry)
+                .await?
+                .into(),
             Request::PlanFix {
                 project,
                 task,
@@ -266,12 +299,13 @@ impl Engine {
             Request::FixTask {
                 project,
                 task,
+                run,
                 faults,
                 prompt,
                 as_of,
                 agent,
             } => {
-                let fix = s.fix(project, task, faults, prompt, as_of, agent);
+                let fix = s.fix(project, Seen { task, run }, faults, prompt, as_of, agent);
                 fix.await?.into()
             }
             Request::ListIssues { project } => Response::OpenIssues(s.open_issues(project).await?),
@@ -324,15 +358,20 @@ impl Engine {
             Request::HoldMerge {
                 project,
                 task,
+                run,
                 held,
-            } => s.hold_merge(project, task, held).await?.into(),
+            } => s
+                .hold_merge(project, Seen { task, run }, held)
+                .await?
+                .into(),
             Request::ClosePullRequest {
                 project,
                 task,
+                run,
                 number,
                 reason,
             } => s
-                .close_pull_request(project, task, number, reason)
+                .close_pull_request(project, Seen { task, run }, number, reason)
                 .await?
                 .into(),
             Request::DraftIssue { project, task, run } => {
@@ -343,9 +382,10 @@ impl Engine {
                 task,
                 confirmed,
             } => Response::IssueOpened(s.open_issue(project, task, confirmed).await?),
-            Request::StartConversation { project, task } => {
-                s.start_conversation(project, task).await?.into()
-            }
+            Request::StartConversation { project, task, run } => s
+                .start_conversation(project, Seen { task, run })
+                .await?
+                .into(),
             Request::DeleteLogs { project, task } => Response::LogsDeleted {
                 tasks: s.delete_logs(project, task).await?,
             },

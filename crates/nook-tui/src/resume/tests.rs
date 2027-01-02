@@ -98,6 +98,43 @@ fn an_answer_that_was_not_drawn_yet_cannot_be_confirmed() {
     }
 }
 
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn a_retry_in_place_of_a_resume_still_says_that_the_task_ran_again() {
+    for is_drawn_before in [false, true] {
+        let mut app = answered(rejected(), None);
+        press(&mut app, KeyCode::Enter);
+        let all = app.asks.drain(..).map(answers::asked);
+        let sent = all.filter_map(|(form, asked)| match asked {
+            Asked::Do(_, purpose, _) => Some((form, purpose)),
+            _ => None,
+        });
+        let sent = sent.collect::<Vec<_>>()[0];
+        let project = app.spaces.shown().project.clone();
+        app.answered(answers::ran_again(sent, project, 4));
+        if is_drawn_before {
+            render(&mut app, SIZE.0, SIZE.1);
+        }
+        give_resume(&mut app, Some(GONE));
+        if !is_drawn_before {
+            press(&mut app, KeyCode::Enter);
+            assert_eq!(super::tests::sent(&mut app), []);
+        }
+
+        let shown = screen(&mut app, SIZE);
+        for says in ["Retry task 1?", "ran again since you looked at it"] {
+            assert!(shown.contains(says), "{says} {is_drawn_before}: {shown}");
+        }
+        app.asks.clear();
+        press(&mut app, KeyCode::Enter);
+        let now = &super::tests::sent(&mut app)[..];
+        assert!(
+            matches!(now, [Request::RetryTask { run: Some(4), .. }]),
+            "{now:?}"
+        );
+    }
+}
+
 #[test]
 fn a_task_goes_on_with_what_the_user_wrote_before_and_after_the_answer() {
     let failed = task(1, TaskState::Failed, "exit code 1", 1);

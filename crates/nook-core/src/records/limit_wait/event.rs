@@ -2,13 +2,16 @@ use nook_protocol::event::Event;
 
 use crate::Error;
 use crate::records::store::EventStore;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 
 pub use nook_protocol::limit_wait::event::*;
 
 impl EventStore {
-    pub(crate) fn decline_resume(&mut self, id: TaskId) -> Result<Task, Error> {
+    pub(crate) fn decline_resume(&mut self, seen: impl Into<Seen>) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.record_checked(id, |task| {
+            seen.ensure_still(task)?;
             if task.can_decline_resume() {
                 return Ok(Some(Event::ResumeDeclined(ResumeDeclined {})));
             }

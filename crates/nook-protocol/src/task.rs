@@ -32,6 +32,7 @@ use crate::tokens::TokensSoFar;
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
 pub use progress::{Progress, Sign};
+pub use seen::Seen;
 pub use stopped_by::StoppedBy;
 pub use tried::Tried;
 
@@ -41,6 +42,7 @@ mod lost_conversation;
 mod needs;
 mod possible;
 mod progress;
+mod seen;
 mod stopped_by;
 mod tried;
 
@@ -335,6 +337,10 @@ pub struct Task {
     /// It counts the run that is to come, each recheck, each retry, and each conversation, also if
     /// nothing happened in it.
     pub runs: u32,
+    /// How many of the last `runs` nook began by itself, after the last one that a person or a lead
+    /// began.
+    #[serde(default)]
+    pub unasked_runs: u32,
     /// `None` for a task that has only been created.
     pub previous_state: Option<TaskState>,
     /// What it was when the user resumed it, as long as that run goes on, and after it if the
@@ -558,6 +564,7 @@ pub mod samples {
             state_event: 1,
             run_event: 1,
             runs: 1,
+            unasked_runs: 0,
             checks_passed: None,
             prompt: None,
             has_own_prompt: false,

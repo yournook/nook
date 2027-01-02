@@ -27,6 +27,7 @@ mod recheck;
 mod restart;
 mod resume;
 mod retry;
+pub mod seen;
 pub mod status;
 mod task;
 mod task_log;
@@ -90,6 +91,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("resume", resume::all()),
         ("retry", retry::all()),
         ("risk", Samples::of_events(crate::judgment::risk::event::samples::all())),
+        ("seen", seen::all()),
         ("shared", shared()),
         ("start", Samples::of_events(crate::start::event::samples::all())),
         ("status", status::all()),
@@ -105,7 +107,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
     ]
 }
 
-/// What several features share: the handshake, `ping`, and every error code.
+/// What several features share: the handshake, `ping`, and every error code but that of `seen`.
 fn shared() -> Samples {
     Samples {
         requests: vec![

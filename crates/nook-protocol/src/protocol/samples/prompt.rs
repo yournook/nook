@@ -7,6 +7,7 @@ fn sample_edit(expects: Option<Expected>) -> Request {
     Request::EditPrompt {
         project: "app".parse().unwrap(),
         task: TaskId::new(7).unwrap(),
+        run: None,
         new: NewPrompt {
             text: "keep the old name".to_owned(),
             expects,

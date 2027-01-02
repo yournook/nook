@@ -60,7 +60,7 @@ impl App {
             KeyCode::Enter if key.modifiers.is_empty() => self.confirm(&mut form),
             _ if form.sending => {}
             code => {
-                form.error = None;
+                form.forget_what_went_wrong();
                 let shift = key.modifiers.contains(KeyModifiers::SHIFT);
                 let scrolls = matches!(
                     form.purpose,
@@ -144,7 +144,7 @@ impl App {
         {
             field.insert(pasted);
             form.picker.at = 0;
-            form.error = None;
+            form.forget_what_went_wrong();
         }
     }
 

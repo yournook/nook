@@ -48,8 +48,8 @@ pub(super) enum Runs {
     /// The gates that did not finish get these limits. Refused if the task is held back, because
     /// what was verified could change while it waited.
     Checks(Vec<GateLimit>),
-    /// Refused like a recheck.
-    Update(Update),
+    /// Refused like a recheck. With `true`, nook does it by itself.
+    Update(Update, bool),
     /// The checks, on the commit that the branch has instead of the recorded one. Refused like a
     /// recheck.
     TakeOver(ByHand),
@@ -59,7 +59,7 @@ impl Runs {
     fn agent(&self) -> Option<&Retry> {
         match self {
             Self::Agent(retry, ..) | Self::Conversation(retry) => Some(retry),
-            Self::Checks(_) | Self::Update(_) | Self::TakeOver(_) => None,
+            Self::Checks(_) | Self::Update(..) | Self::TakeOver(_) => None,
         }
     }
 }
@@ -218,9 +218,9 @@ impl Scheduler {
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
                 self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
-            Runs::Update(update) => {
+            Runs::Update(update, by_itself) => {
                 found.push(Event::UpdatePrepared(Box::new(update)));
-                let change = change(Trigger::Update, reason)?;
+                let change = change(Trigger::Update, reason)?.with_auto_update(by_itself);
                 self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
             Runs::TakeOver(taken) => {
@@ -275,7 +275,7 @@ fn ensure_holds(
             return git.refuse_new_repositories(&start);
         }
         Runs::Checks(_) => "rechecked",
-        Runs::Update(_) => "updated",
+        Runs::Update(..) => "updated",
     };
     let (commit, _) = recheck::verified(id, history)?;
     ensure_at(repo, id, branch, commit, done)?;

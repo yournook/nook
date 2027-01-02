@@ -117,7 +117,8 @@ impl App {
     /// What went wrong, or else what there is to know about the marked agent.
     pub(crate) fn said_in(&self, form: &Form) -> Option<String> {
         let about_agent = || form.about_the_agent(&self.spaces.shown().label);
-        form.error.clone().or_else(about_agent)
+        let wrong = form.what_went_wrong().map(str::to_owned);
+        wrong.or_else(about_agent)
     }
 
     pub(crate) fn take_agents(&mut self, number: u64, agents: Result<Vec<String>, String>) {

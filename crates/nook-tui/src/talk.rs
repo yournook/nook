@@ -67,6 +67,8 @@ pub(crate) struct Talk {
     pub(crate) number: u64,
     project: ProjectKey,
     pub(crate) task: TaskId,
+    /// The run that the session is of. `None` until the board has heard of it.
+    run: Option<u32>,
     pub(crate) phase: Phase,
     /// Set while the way to the agent is lost, although the session goes on. The phase stays,
     /// so that what the user types is not taken for keys of the UI.
@@ -194,6 +196,7 @@ impl Talk {
             number,
             project,
             task,
+            run: None,
             phase: Phase::Waiting,
             lost: None,
             parser: empty_terminal(),
@@ -428,6 +431,7 @@ impl App {
             self.bottom = Bottom::Wrong(why);
             return;
         }
+        let run = self.run_on_screen(id);
         let space = self.spaces.shown_mut();
         if !space.starting.insert(id) {
             return;
@@ -442,6 +446,7 @@ impl App {
         let request = Request::StartConversation {
             project: name,
             task: id,
+            run,
         };
         self.asks.push(Ask::daemon(machine, request, then));
     }
@@ -666,6 +671,7 @@ impl App {
             Request::FinishSession {
                 project: talk.project.name.clone(),
                 task: talk.task,
+                run: talk.run,
             },
             Then::Finished { talk: talk.number },
         ));
@@ -787,11 +793,16 @@ impl App {
                 size,
             });
             talk.size = Some(size);
+            talk.run = None;
         } else if talk.is_open() && talk.lost.is_none() && talk.size != Some(size) {
             // Before there is a way to the agent, it would not get the size.
             talk.turn.stirred(now);
             self.to_session.push(Command::Resize(size));
             talk.size = Some(size);
+        }
+        if talk.run.is_none() {
+            let open = overview.filter(|overview| overview.has_open_talk());
+            talk.run = open.map(|overview| overview.runs);
         }
         let is_active = overview.is_some_and(|overview| {
             let state = overview.state;

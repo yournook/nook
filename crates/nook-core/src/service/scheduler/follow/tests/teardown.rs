@@ -222,6 +222,21 @@ async fn a_merged_task_whose_teardown_failed_still_loses_its_branch_without_a_si
     assert_eq!(reason, format!("PR #1 ({FAILURE})"));
 }
 
+/// For example because nobody could stop it, so that it still runs when the person goes on.
+#[tokio::test]
+async fn a_worktree_that_stays_after_the_teardown_says_that_the_teardown_failed() {
+    let fixture = Fixture::new();
+    fixture.set_teardown(&format!("git worktree lock .; {FAILS}"));
+    let worktree = fixture.run("echo mine > code").await.worktree;
+
+    let refused = fixture.scheduler.clean(project(), id(1)).await;
+
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("the teardown has"), "{refused}");
+    assert!(refused.ends_with(FAILURE), "{refused}");
+    assert!(worktree.exists());
+}
+
 /// Only macOS has a file that its owner cannot delete.
 #[cfg(target_os = "macos")]
 #[tokio::test]

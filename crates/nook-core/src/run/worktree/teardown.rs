@@ -109,6 +109,11 @@ pub(super) fn tear_down(
         ))
     };
     let teardown_failure = teardown.run(config, store, task).map_err(has_begun)?;
+    // Otherwise a person would go on with the task without knowing what may still run.
+    let with_failure = |error: Error| match &teardown_failure {
+        Some(failure) => error.reworded(format!("{}; {failure}", describe(&error))),
+        None => error,
+    };
     teardown.empty(store, task);
     // Everything of the task is committed, so only files that the teardown left are lost. But
     // somebody can have made a commit in a submodule meanwhile.
@@ -122,15 +127,15 @@ pub(super) fn tear_down(
         submodules::check(git, &submodules, before, keeper)
     };
     check_again().map_err(|error| {
-        Error::refused(format!(
+        with_failure(Error::refused(format!(
             "{}; the teardown has run already, and runs again when you clean or drop the task \
              after that; if it changed files that Git does not ignore, a drop commits them to the \
              branch, and a clean refuses",
             describe(&error)
-        ))
+        )))
     })?;
-    let left =
-        away::remove(repo, worktree, teardown.keeper(task), &["--force"]).map_err(has_begun)?;
+    let left = away::remove(repo, worktree, teardown.keeper(task), &["--force"])
+        .map_err(|error| with_failure(has_begun(error)))?;
     Ok(Problems {
         teardown_failure,
         left,

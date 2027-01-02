@@ -196,6 +196,16 @@ nook does not ask the agent in these cases:
 
 The gates then run on the commit of the task, or wait in a stopped project, and the signal says why the agent was not asked.
 
+## What nook commits
+
+When the agent has ended, nook commits everything in the worktree that is not committed yet and that Git does not ignore, except:
+
+- the files of `worktree.copy` and the links of `worktree.shared`,
+- [what the setup made](#what-the-setup-made) and nobody has changed since,
+- files that macOS writes by itself: `.DS_Store`, and those whose name begins with `._`.
+
+Such a file does not stop a gate either, and goes away with the worktree. If Git tracks a file, or the agent commits it itself, it counts like any other.
+
 ## What the setup made
 
 `worktree.setup` can leave files that Git does not ignore, such as the `shelf.egg-info/` of `pip install -e .` or a `node_modules`. They are not the work of the agent. When the setup has ended, nook records every untracked file that Git does not ignore, with its content. As long as such a file stays as it was recorded, it is not part of the change: it is not committed, it does not stop a gate, and it goes away with the worktree. nook [says so with the task](terminal-ui/made-by-setup.md) and names the lines for the `.gitignore`. This is not a signal, so no task needs review because of it.
@@ -283,12 +293,29 @@ These rules are for a merge that nook begins by itself, which needs `auto_merge 
 The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or releases it.
 
 - **No person asked for it.** The task is from an issue with a label or from a lead, or from an older nook, which did not record who started it. Or a lead changed the text of a task that waits, started its agent again, typed into its terminal, or opened its pull request with a title of its own. A recheck of the recorded commit by a lead holds nothing.
-- **Something in it was written by hand.** nook looks at each start of an agent whether the branch and the files are as the last step of the task left them, also if the run waited before. It looks again if the gates cannot go on, for example because somebody edited a file before the next gate. Files in submodules count, and so does a merge that somebody began and did not finish. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too. nook cannot tell who wrote them: you, a lead, or anybody else.
-- **nook could not look.** Git failed, or reading the files took more than a minute, or the daemon was killed while a step ran, or the agent ran while the setting was off. nook compares the files only with the setting. It reads all of them once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, that is about a tenth of a second.
+- **Something in it was written by hand.** What no agent wrote is merged by a person. So nook [compares the files](#how-nook-notices-what-somebody-else-wrote) between its steps. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too, and so does a commit that nook makes when it drops a task with files that are not committed, once the task runs again. nook cannot tell who wrote them: you, a lead, or anybody else.
+- **nook could not look.** Git failed, or reading the files took more than a minute, or the agent ran while the setting was off. If the daemon was killed while a step ran, nobody has recorded what the step did, so it can look like something that somebody else did.
 
-nook records which of these it was, with the commit or the names of the files.
+nook records each of these reasons once, with the commit or the names of the files, and keeps them in the order in which they came. A release ends the reasons that the person was shown. One that came after that holds the task back again.
 
-Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, and the files that macOS writes by itself, which are `.DS_Store` and those that begin with `._`. nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
+Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, what nook itself changes, such as when it takes the base branch in, and [files that macOS writes by itself](#what-nook-commits). nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
+
+### How nook notices what somebody else wrote
+
+nook records what the files of the task are after each step: after the setup, the agent, and each gate, and after it has committed or moved the branch itself. It compares them with that before the next step begins:
+
+- before the setup and the agent, also if the run waited,
+- when it has staged what it is about to commit, so that nothing gets into the commit after the comparison,
+- before it brings in the changes of an earlier task,
+- before each gate, also if the gate waited for its turn or for the start of the project.
+
+The files that Git tracks count, those that it would add, those in submodules, which commit each submodule has checked out, and a merge that somebody began and did not finish. If the files of nook's own commit or merge are not what it wrote, somebody changed them meanwhile, and that counts too.
+
+What is merged is the commit that the gates ran on, because no gate starts if the files differ from it. nook cannot tell a file that changes while a gate runs [from what the gate writes](security-model.md#what-nook-does-not-protect-against). It remembers such a file. If a later commit of nook has it just as it was then, a person merges the task, also if the gate wrote it: no agent did.
+
+Once one of these comparisons holds the task back, nook compares nothing more until a person releases the task, because the person has to read the whole change anyway. The release is for the files as they are at that moment, and nook records them anew.
+
+Without the setting, nook compares nothing. With it, nook reads all files once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, each comparison and each new record takes about 25 milliseconds, and about half a second in one with 100,000. There is one of both for each gate. A commit by nook costs about three times as much as a comparison on top, and the record of 100,000 files takes 21 MB for each task until it is cleaned.
 
 The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. A person merges in these cases:
 
@@ -308,7 +335,7 @@ And nook waits if GitHub would merge more than the changes that the gates and th
 4. It records that it begins, if all of this still holds in that moment. Until then, a person can hold the task back or stop the project.
 5. It sends the merge with the hash of the commit, and with a message of its own. A merge queue takes no message. So nook looks at the one that GitHub would write, and leaves the merge to a person if it tells GitHub to run no checks.
 
-If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. A person can hold the task back also then, and nook sends nothing more. But GitHub may have the merge already, or the pull request may wait in its merge queue, so the merge can still happen until GitHub says that the pull request is open. An [update of nook](install.md) waits until the merge is over.
+If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. The task can be held back also then, by a person or for any other reason, and nook sends nothing more. But GitHub may have the merge already, or the pull request may wait in its merge queue, so the merge can still happen until GitHub says that the pull request is open. Until then, every hold says so. An [update of nook](install.md) waits until the merge is over.
 
 If GitHub refuses, nook does not try it again with this commit, unless a person releases the task. Only a clear answer is a refusal. After any other one, such as a fault of GitHub or a limit on the number of requests, nook tries again after 1, 2, 4, and more minutes, at most an hour, and goes on with the other tasks meanwhile. This wait goes on for the same commit, whatever else keeps nook from the merge in between. A limit or a missing connection ends the round for all of them. If the base branch moved at just that moment, the next round tries again. Until it works, the clients of nook hear why, and not only the log has it.
 

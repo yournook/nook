@@ -69,6 +69,20 @@ fn only_what_the_commit_of_nook_would_not_have_counts_as_only_staged() {
 }
 
 #[test]
+fn a_staged_file_of_macos_counts_only_if_git_tracks_it() {
+    let fixture = Fixture::new();
+    let repo = &fixture.repo;
+    repo.write("tracked/.DS_Store", "one\n").commit("two");
+    repo.write("._code", "x\n").git(&["add", "."]);
+    assert_eq!(fixture.only_staged(&[]), None);
+    repo.write("tracked/.DS_Store", "two\n").git(&["add", "."]);
+    repo.write("tracked/.DS_Store", "one\n");
+    let why = fixture.only_staged(&[]).unwrap();
+    assert!(why.ends_with("<file>:\ntracked/.DS_Store"), "{why}");
+    assert_eq!(fixture.only_staged(&["tracked"]), None);
+}
+
+#[test]
 fn a_commit_that_was_left_without_a_branch_counts_until_something_has_it() {
     let fixture = Fixture::new();
     assert_eq!(left_commit(&fixture.git()).unwrap(), None);

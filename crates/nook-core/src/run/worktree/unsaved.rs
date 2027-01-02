@@ -7,12 +7,13 @@ use std::path::{Path, PathBuf};
 use super::clean::not_removed;
 use crate::Error;
 use crate::repository::git::{Git, listed};
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::{LeftOut, is_below, is_left_out};
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 
 /// Fails if a file is staged and the commit of nook would have nothing of it, because the file is
-/// as in the last commit, gone, or ignored. What is `left_out` or below one of `ours` may go.
+/// as in the last commit, gone, or ignored. What is `left_out` or below one of `ours` may go, and so
+/// may a new file that macOS wrote by itself.
 pub(super) fn check_nothing_only_staged(
     git: &TaskGit,
     expected: &Expected,
@@ -20,9 +21,12 @@ pub(super) fn check_nothing_only_staged(
     ours: &HashSet<PathBuf>,
 ) -> Result<(), Error> {
     // A staged deletion holds nothing.
-    let staged = ["diff-index", "--cached", "--diff-filter=AMT"];
-    let mut staged = changed(git.git_with_its_index(&staged))?;
+    let staged = |filter| changed(git.git_with_its_index(&["diff-index", "--cached", filter]));
+    let mut added = staged("--diff-filter=A")?;
+    added.retain(|path| !is_left_out(ours, Path::new(path)));
+    let mut staged = staged("--diff-filter=MT")?;
     staged.retain(|path| !is_below(ours, Path::new(path)));
+    staged.extend(added);
     if staged.is_empty() {
         return Ok(());
     }

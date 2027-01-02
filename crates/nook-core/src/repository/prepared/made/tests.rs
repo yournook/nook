@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use nook_protocol::event::MadeBySetup;
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{Budget, LeftOut, find_within, is_below};
+use super::{Budget, LeftOut, find_within, is_left_out};
 
 const ROOM: Budget = Budget {
     files: 3,
@@ -168,13 +168,18 @@ fn what_was_changed_since_is_not_left_out_except_in_a_directory_as_a_whole() {
     let expected: HashSet<PathBuf> = expected.iter().map(PathBuf::from).collect();
     let paths = left_out.paths_in(repo.path());
     assert_eq!(paths, expected);
-    for (path, is_left_out) in [
+    for (path, expected) in [
         ("many/3", true),
         ("many/a/b", true),
         ("same", true),
         ("same-not", false),
         ("src/same", false),
+        (".DS_Store", true),
+        ("src/.DS_Store", true),
+        ("src/._same", true),
+        ("DS_Store", false),
+        ("._src/same", false),
     ] {
-        assert_eq!(is_below(&paths, Path::new(path)), is_left_out, "{path}");
+        assert_eq!(is_left_out(&paths, Path::new(path)), expected, "{path}");
     }
 }

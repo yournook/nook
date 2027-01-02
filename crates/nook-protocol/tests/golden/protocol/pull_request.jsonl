@@ -39,13 +39,17 @@
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": true
+  "held": true,
+  "shown": null
 }
 {
   "type": "hold_merge",
   "project": "app",
   "task": 7,
-  "held": false
+  "held": false,
+  "shown": [
+    "lead"
+  ]
 }
 {
   "type": "close_pull_request",
@@ -476,6 +480,7 @@
   "kind": "merge_failed",
   "data": {
     "commit": "c0ffee",
-    "detail": "pull request #40 was not merged: a rule does not allow it"
+    "detail": "pull request #40 was not merged: a rule does not allow it",
+    "was_held": false
   }
 }

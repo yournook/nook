@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use nook_protocol::event::{
     CheckOutcome, CheckResult, CheckStarted, CheckWaiting, ChecksPlanned, DiffSummary, OtherTask,
-    PlannedCheck, RefsChanged, StateChanged, WaitsFor, WorktreePrepared,
+    PlannedCheck, RefsChanged, StateChanged, WaitsFor,
 };
 use nook_protocol::limit;
 use tokio::process::Command;
@@ -41,7 +41,6 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::task_log::{self, Step};
 use crate::records::transition::Trigger;
 use crate::repository::branch::ensure_at;
-use crate::repository::prepared::made::LeftOut;
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
@@ -72,7 +71,6 @@ pub struct CheckRun<'a> {
     /// Its `worktree` is the one that the worktree was prepared with, which a recheck takes from
     /// the events and not from the files.
     pub config: &'a LoadedConfig,
-    pub prepared: Option<&'a WorktreePrepared>,
     pub commit: &'a str,
     /// Git in the worktree, opened before the agent started, or for a recheck by
     /// [`TaskGit::reopen`].
@@ -410,7 +408,8 @@ async fn run_one(
         }
         let (git, settings) = (run.git.clone(), run.settings.clone());
         let commit = run.commit.to_owned();
-        let left_out = LeftOut::new(&run.config.config.worktree, run.prepared);
+        let history = store.history(run.task.id)?;
+        let left_out = history.left_out(run.task, &run.config.config.worktree)?;
         let compare = move || {
             settings.ensure_unchanged(&git)?;
             git.ensure_matches(&commit, &left_out)

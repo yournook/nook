@@ -17,6 +17,10 @@ pub struct ProcessGroupStarted {
     /// `leader_started`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mark: Option<String>,
+    /// What the group does, such as `agent` or `teardown`. The logs of the step begin with it.
+    /// `None` if an older version of Nook recorded the group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,6 +38,15 @@ impl ProcessGroupStarted {
             boot_id,
             leader_started: leader.started,
             mark: leader.mark,
+            step: None,
+        }
+    }
+
+    #[must_use]
+    pub fn of_step(self, step: String) -> Self {
+        Self {
+            step: Some(step),
+            ..self
         }
     }
 
@@ -62,13 +75,10 @@ pub mod samples {
             // An older version of Nook recorded neither.
             mark: started.map(|_| format!("pipe:[{pgid}]")),
         };
-        let started = |leader| {
-            let started = ProcessGroupStarted::new(leader, "b007".to_owned());
-            Event::ProcessGroupStarted(started)
-        };
-        vec![
-            sample_recorded(11, started(leader(4242, None))),
-            sample_recorded(13, started(leader(4444, Some("b007 8675309")))),
-        ]
+        let started = |leader| ProcessGroupStarted::new(leader, "b007".to_owned());
+        let of_step = started(leader(4444, Some("b007 8675309"))).of_step("agent".to_owned());
+        let events = [(11, started(leader(4242, None))), (13, of_step)];
+        let recorded = |(seq, started)| sample_recorded(seq, Event::ProcessGroupStarted(started));
+        events.map(recorded).into()
     }
 }

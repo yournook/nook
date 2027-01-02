@@ -145,6 +145,7 @@ impl Fixture {
             boot_id: "another boot".to_owned(),
             leader_started: None,
             mark: None,
+            step: None,
         };
         self.store.record_process_group(self.id, started).unwrap();
     }
@@ -202,6 +203,7 @@ impl Fixture {
             boot_id: boot_id().unwrap(),
             leader_started: group::started(agent.id()).await,
             mark: None,
+            step: None,
         };
         self.store.record_process_group(self.id, started).unwrap();
         agent

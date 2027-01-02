@@ -92,7 +92,8 @@ pub enum CauseKind {
     PullRequestClosed,
     /// Its pull request was merged, and Nook leaves it to a person to close the task.
     PullRequestMerged,
-    /// Its pull request was merged, and Nook tries to close the task again and again.
+    /// Its pull request was merged, and Nook could not close the task. It tries again, or the
+    /// detail says that it does not.
     NotClosed,
     PullRequestConflict,
     ChangesRequested,
@@ -143,7 +144,7 @@ impl CauseKind {
             Self::PullRequestClosed => say!("the pull request was closed without a merge"),
             Self::PullRequestMerged => say!("the pull request was merged, but the task is open"),
             Self::NotClosed => {
-                say!("the pull request was merged, but nook cannot close the task and tries again")
+                say!("the pull request was merged, but nook cannot close the task")
             }
             Self::PullRequestConflict => say!("the pull request conflicts with its base branch"),
             Self::ChangesRequested => say!("changes were requested on the pull request"),

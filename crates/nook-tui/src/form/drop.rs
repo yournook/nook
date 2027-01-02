@@ -39,7 +39,7 @@ pub(crate) fn says(task: TaskId, overview: Option<&Task>, theme: Theme, says: &m
     says.lines(&["", say!("Why, if you want to keep a note")], text);
 }
 
-/// Also says that the teardown did not succeed or that files are left.
+/// Also says that the teardown did not succeed, that files are left, or what nook kept.
 pub(super) fn said(ended: &Ended<DropOutcome>, keys: &Keys) -> String {
     let id = ended.task.id;
     let where_it_is = fill(keys, shows_closed());
@@ -57,13 +57,12 @@ pub(super) fn said(ended: &Ended<DropOutcome>, keys: &Keys) -> String {
         }
         _ => say!("Dropped task {id}. {shows}", id, shows = where_it_is),
     };
-    let problems = [&ended.teardown_failure, &ended.left].into_iter().flatten();
-    problems.fold(text, |text, problem| {
+    ended.remarks().fold(text, |text, remark| {
         format!(
             "{text} {}",
             say!(
                 "But {warning}.",
-                warning = one_line(&said_by_daemon(problem))
+                warning = one_line(&said_by_daemon(&remark))
             )
         )
     })

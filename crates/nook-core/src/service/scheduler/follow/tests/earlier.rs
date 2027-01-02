@@ -476,6 +476,33 @@ async fn an_update_after_the_merge_that_conflicts_is_left_to_the_user() {
 }
 
 #[tokio::test]
+async fn an_update_after_the_merge_waits_for_the_end_of_what_an_earlier_daemon_left() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    let left = fixture.leave_teardown(2).await;
+    fixture.merge_and_ask(1, Merge::Squash).await;
+    let round = async || {
+        let push = |this: &Scheduler| this.push_unasked(&project(), id(2));
+        fixture.scheduler.blocking(push).await;
+    };
+
+    round().await;
+    let task = fixture.second();
+    assert_eq!((task.state, task.runs), (TaskState::Passed, 1));
+    assert_eq!(task.push_failed, None);
+    assert!(fixture.is_pushed_next());
+    let asks = |this: &Scheduler| this.ensure_nothing_left(&project(), id(2));
+    let why = fixture.scheduler.blocking(asks).await.unwrap_err();
+    let way_out = "drop the task and retry it to go on";
+    assert!(why.to_string().contains(way_out), "{why}");
+
+    drop(left);
+    round().await;
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!((task.state, task.runs), (TaskState::Passed, 2));
+}
+
+#[tokio::test]
 async fn an_update_waits_for_a_slot_only_if_nook_wants_it() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;

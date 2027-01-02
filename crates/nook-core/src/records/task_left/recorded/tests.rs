@@ -8,6 +8,7 @@ fn started_in(boot: &str) -> Event {
         boot_id: boot.to_owned(),
         leader_started: None,
         mark: None,
+        step: None,
     })
 }
 

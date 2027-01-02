@@ -438,6 +438,7 @@ async fn the_end_of_a_run_does_not_wait_for_a_repository_that_hangs() {
         boot_id: "another boot".to_owned(),
         leader_started: None,
         mark: None,
+        step: None,
     };
     store.record_process_group(task.id, started).unwrap();
     let repo = app.repo.path().join(".git");

@@ -14,7 +14,7 @@ use crate::service::subscription::LiveTasks;
 
 impl Fixture {
     pub(super) async fn next_try(&mut self) {
-        self.scheduler.close_soon(&project(), id(1));
+        self.scheduler.pass_time(&project(), id(1));
         self.round().await;
     }
 
@@ -32,7 +32,7 @@ impl Fixture {
             .git(&["worktree", how, worktree.to_str().unwrap()]);
     }
 
-    fn tries(&self) -> u32 {
+    pub(super) fn tries(&self) -> u32 {
         self.scheduler.unclosed().borrow().tries(&project(), id(1))
     }
 
@@ -71,7 +71,10 @@ fn assert_says_why(needs: Option<NeedsYou>) {
         panic!("{needs:?}");
     };
     assert_eq!(cause.kind, CauseKind::NotClosed);
-    assert!(cause.text.ends_with("tries again"), "{cause:?}");
+    assert!(
+        cause.text.ends_with("nook cannot close the task"),
+        "{cause:?}"
+    );
     let why = cause.detail.as_deref().unwrap();
     assert!(why.contains("lock"), "{why}");
     let first = &needs.actions[0];

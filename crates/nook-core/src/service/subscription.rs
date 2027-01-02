@@ -6,8 +6,9 @@
 //! The order: the tasks as of a sequence number, or nothing if the client resumes; then every event
 //! after that number; and the slots after each of these steps that changed them, but not before the
 //! client has every event that there is. Whether the project is stopped, whether its automatic
-//! retries are, how far its issues are read, and whether its queued tasks wait for room come after
-//! the first of these, in this order, and again whenever they change.
+//! retries are, how far its issues are read, whether its queued tasks wait for room, and which of
+//! them wait for a teardown come after the first of these, in this order, and again whenever they
+//! change.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never shows a task
@@ -48,6 +49,7 @@ pub struct Subscription {
     issues: Option<Box<Response>>,
     held: watch::Receiver<Held>,
     no_room: Option<Box<Response>>,
+    teardowns: Option<Box<Response>>,
     unclosed: watch::Receiver<Unclosed>,
     not_closed: Option<Box<Response>>,
     unmerged: watch::Receiver<Unmerged>,
@@ -74,6 +76,7 @@ impl Subscription {
             stop: None,
             issues: None,
             no_room: None,
+            teardowns: None,
             not_closed: None,
             not_merged: None,
             activities: BTreeMap::new(),
@@ -140,13 +143,16 @@ impl Subscription {
                     Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
-            let no_room = { self.held.borrow_and_update() }
-                .of_queued(&self.project)
-                .map(Hold::no_room);
+            let (no_room, tasks) = {
+                let held = self.held.borrow_and_update();
+                let no_room = held.of_queued(&self.project).map(Hold::no_room);
+                (no_room, held.by_teardown(&self.project).to_vec())
+            };
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::NoRoom { no_room }, &mut self.no_room),
+                (Response::TeardownsLeft { tasks }, &mut self.teardowns),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));

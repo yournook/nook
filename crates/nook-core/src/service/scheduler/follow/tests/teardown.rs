@@ -1,8 +1,9 @@
+use nook_protocol::timeline::What;
 use nook_test_support::{stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
 use super::*;
-use crate::service::scheduler::fixture::{until, was_woken};
+use crate::service::scheduler::fixture::{LeftTeardown, until, was_woken};
 
 impl Fixture {
     /// `HOME` in `teardown` is the directory of the test. The variable `DATABASE` names the task.
@@ -16,8 +17,17 @@ impl Fixture {
         self.repo.commit("add a teardown");
     }
 
+    pub(super) async fn leave_teardown(&self, number: u64) -> LeftTeardown {
+        LeftTeardown::of(&mut self.store(), id(number)).await
+    }
+
     fn torn_down(&self) -> String {
         fs::read_to_string(self.home.path().join("dropped")).unwrap_or_default()
+    }
+
+    async fn why_open(&self) -> String {
+        let needs = self.needs().await.expect("it needs a person");
+        needs.causes[0].detail.clone().expect("there is a reason")
     }
 
     async fn merge_first(&mut self) -> Task {
@@ -55,6 +65,34 @@ async fn the_teardown_runs_when_a_task_is_merged_dropped_or_cleaned() {
     let cleaned = fixture.scheduler.clean(project(), id(3)).await.unwrap();
     assert_eq!(cleaned.teardown_failure, None);
     assert_eq!(fixture.torn_down(), "db-1-app\ndb-2-app\ndb-3-app\n");
+}
+
+#[tokio::test]
+async fn a_merged_task_is_closed_by_itself_only_once_an_earlier_teardown_is_over() {
+    for by_person in [false, true] {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        fixture.set_teardown(DROPS);
+        let mut left = Some(fixture.leave_teardown(1).await);
+
+        let merged = fixture.merge_first().await;
+        assert_eq!(merged.state, TaskState::Passed);
+        fixture.next_try().await;
+        assert_eq!(fixture.task().state, TaskState::Passed);
+        assert_eq!(fixture.torn_down(), "");
+        let why = fixture.why_open().await;
+        assert!(why.starts_with("its last teardown may still run"), "{why}");
+        assert!(why.ends_with("`nook task clean 1`"), "{why}");
+
+        if by_person {
+            fixture.scheduler.clean(project(), id(1)).await.unwrap();
+        } else {
+            left = None;
+            fixture.next_try().await;
+        }
+        assert_eq!(fixture.task().state, TaskState::Merged, "{by_person}");
+        assert_eq!(fixture.torn_down(), "db-1-app\n");
+        drop(left);
+    }
 }
 
 #[tokio::test]
@@ -160,6 +198,21 @@ async fn a_merged_task_whose_teardown_failed_still_loses_its_branch_without_a_si
     assert_eq!(reason, format!("PR #1 ({FAILURE})"));
 }
 
+/// For example because nobody could stop it, so that it still runs when the person goes on.
+#[tokio::test]
+async fn a_worktree_that_stays_after_the_teardown_says_that_the_teardown_failed() {
+    let fixture = Fixture::new();
+    fixture.set_teardown(&format!("git worktree lock .; {FAILS}"));
+    let worktree = fixture.run("echo mine > code").await.worktree;
+
+    let refused = fixture.scheduler.clean(project(), id(1)).await;
+
+    let refused = refused.unwrap_err().to_string();
+    assert!(refused.contains("the teardown has"), "{refused}");
+    assert!(refused.contains(FAILURE), "{refused}");
+    assert!(worktree.exists());
+}
+
 /// Only macOS has a file that its owner cannot delete.
 #[cfg(target_os = "macos")]
 #[tokio::test]
@@ -198,6 +251,33 @@ async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
     let other = fixture.scheduler.wait(&project(), other).await.unwrap();
     assert_eq!(other.state, TaskState::Passed, "{}", other.reason);
     merged.reason
+}
+
+/// docs/task-model.md#what-changes-while-a-task-is-closed
+#[tokio::test]
+async fn a_merged_task_closes_by_itself_and_its_history_says_what_the_teardown_changed() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown("echo late > code");
+
+    let merged = fixture.merge_first().await;
+
+    assert_eq!(
+        (merged.state, &*merged.reason),
+        (TaskState::Merged, "PR #1")
+    );
+    assert!(!merged.worktree.exists());
+    assert_eq!(fixture.repo.git(&["for-each-ref", "refs/heads/nook/1"]), "");
+    let kept = fixture.repo.git(&["for-each-ref", "refs/nook/kept/1"]);
+    let reference = kept.split('\t').nth(1).unwrap().trim();
+    let code = fixture.repo.git(&["show", &format!("{reference}:code")]);
+    assert_eq!(code.trim(), "late");
+    let timeline = fixture.scheduler.timeline(&project(), id(1)).await;
+    let timeline = timeline.unwrap();
+    let [.., entry, last] = &*timeline.entries else {
+        panic!("{timeline:?}")
+    };
+    assert_eq!((entry.what, last.what), (What::Kept, What::Merged));
+    assert!(entry.reason.as_ref().unwrap().contains(reference));
 }
 
 #[tokio::test]
@@ -330,4 +410,78 @@ async fn a_task_that_is_dropped_again_gives_its_teardown_the_tmpdir_of_the_proje
     let why = "the teardown got the TMPDIR of the project: could not prepare ";
     assert!(task.reason.contains(why), "{}", task.reason);
     assert!(!task.worktree.exists());
+}
+
+const HIDES: &str = "echo '*.env' > .gitignore; echo mine > code";
+const NEW_REPOSITORY: &str = "git init -q own; git -C own -c user.name=a -c \
+                              user.email=a@example.com commit -q --allow-empty -m own";
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[tokio::test]
+async fn what_git_ignored_before_the_first_teardown_is_in_no_commit_of_the_next_try() {
+    for command in ["true", "git add --force own.env; rm own.env"] {
+        let mut fixture = Fixture::with_pull_request(HIDES).await;
+        fixture.set_teardown(&format!(
+            "rm -f .gitignore; test -e HOME/once && exit; touch HOME/once; {NEW_REPOSITORY}; \
+             {command}"
+        ));
+        let worktree = fixture.task().worktree;
+        fs::write(worktree.join("own.env"), "TOKEN=1").unwrap();
+        assert_eq!(fixture.merge_first().await.state, TaskState::Passed);
+        fs::remove_dir_all(worktree.join("own")).unwrap();
+
+        fixture.next_try().await;
+
+        let task = fixture.task();
+        assert_eq!(task.state, TaskState::Merged, "{command}");
+        assert!(!worktree.exists());
+        let files = ["log", "--all", "--name-status", "--format="];
+        let files = fixture.repo.git(&files);
+        assert!(files.contains("D\t.gitignore"), "{command}: {files}");
+        assert!(!files.contains("own.env"), "{command}: {files}");
+    }
+}
+
+/// Protects `docs/terminal-ui/pull-requests.md#a-merged-task-that-stays-open`.
+#[tokio::test]
+async fn a_merged_task_that_its_teardown_keeps_open_is_left_alone_until_a_person_acts() {
+    for drops in [false, true] {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        fixture.set_teardown(&format!("{DROPS}; {NEW_REPOSITORY}"));
+        let worktree = fixture.task().worktree;
+        // Otherwise nook refuses the next try before the teardown.
+        let make_room = || drop(fs::remove_dir_all(worktree.join("own")));
+        fixture.merge_first().await;
+        for _ in 0..4 {
+            make_room();
+            fixture.next_try().await;
+        }
+
+        assert_eq!(fixture.tries(), 3);
+        assert_eq!(fixture.torn_down().lines().count(), 3);
+        let why = fixture.why_open().await;
+        let way_out = format!("or delete the directory {} if", worktree.display());
+        for says in [
+            "change `teardown` of [worktree]",
+            &way_out,
+            "does not try again",
+        ] {
+            assert!(why.contains(says), "{why}");
+        }
+
+        make_room();
+        let refused = if drops {
+            let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+            dropped.unwrap_err()
+        } else {
+            let cleaned = fixture.scheduler.clean(project(), id(1)).await;
+            cleaned.unwrap_err()
+        };
+        assert!(refused.to_string().contains(&way_out), "{refused}");
+        let why = fixture.why_open().await;
+        assert!(!why.contains("does not try again"), "{why}");
+        fs::remove_dir_all(&worktree).unwrap();
+        fixture.round().await;
+        assert_eq!(fixture.task().state, TaskState::Merged, "{drops}");
+    }
 }

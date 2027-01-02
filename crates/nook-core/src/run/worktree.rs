@@ -9,7 +9,6 @@
 //! new worktree are written [without the lock](making).
 
 use std::ffi::OsStr;
-use std::future::pending;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -20,7 +19,6 @@ use crate::records::task::Task;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::{Git, Hooks, git};
 use crate::repository::project::dot_git_parent;
-use crate::run::git_step::Worked;
 use crate::system::files::is_gone;
 use crate::system::lock::ProjectLock;
 use crate::system::private;
@@ -37,7 +35,6 @@ pub(crate) use drop_task::{
     Place, close_merged, drop_again, drop_task, may_close_merged, was_branch_deleted,
 };
 use making::Making;
-use nook_protocol::limit;
 pub(crate) use prepare::set_up_again;
 pub use prepare::{Preparation, prepare};
 use rest::Keeper;
@@ -49,6 +46,7 @@ mod commits;
 pub mod drop_task;
 mod entry;
 pub mod event;
+mod late;
 pub(crate) mod making;
 mod prepare;
 pub(crate) mod reclaim;
@@ -176,18 +174,8 @@ fn remove_within(
         _ => making::FILES_LIMIT,
     };
     let mut store = EventStore::open(keeper.nook, keeper.project)?;
-    match keeper.run_git(&mut store, limit, pending(), remove)? {
-        Worked::Done(removed) => removed,
-        Worked::TimedOut => Err(Error::other(format!(
-            "Git did not remove the worktree {} in {}, so nook stopped it",
-            worktree.display(),
-            limit::show(limit)
-        ))),
-        Worked::GoesOn(error) => {
-            let why = "could not stop Git, which removes the worktree";
-            Err(Error::failed(why, error))
-        }
-    }
+    let what = format!("remove the worktree {}", worktree.display());
+    keeper.finish_git(&mut store, limit, &what, remove)
 }
 
 /// The caller does not hold `lock`. It is taken if Git has to be asked: Git reads the entries of

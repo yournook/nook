@@ -19,6 +19,7 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::repository::prepared;
 use crate::repository::project::{ProjectName, Registry};
 use crate::repository::task_git::TaskGit;
+use crate::run::recovery::ensure_over;
 use crate::run::worktree::reclaim::{Moved, Output};
 use crate::system::error::describe;
 use crate::system::lock::ProjectLock;
@@ -171,7 +172,8 @@ impl Scheduler {
         idle.collect()
     }
 
-    /// Does nothing if somebody has gone on with the task meanwhile. Returns the directories that
+    /// Does nothing if somebody has gone on with the task meanwhile, or if something of it may still
+    /// run. It must be called where [`ensure_over`] can be. Returns the directories that
     /// are gone.
     pub(super) fn reclaim(&self, project: &ProjectName, id: TaskId) -> Result<Vec<PathBuf>, Error> {
         let nook = &self.0.nook;
@@ -184,6 +186,11 @@ impl Scheduler {
             return Ok(Vec::new());
         }
         let history = store.history(id)?;
+        // What an earlier daemon left there, such as a teardown, can need the output. Another look
+        // comes later.
+        if ensure_over(&task, history.process_group.clone()).is_err() {
+            return Ok(Vec::new());
+        }
         let (settings, kept) = settings_and_kept(&history, &loaded.config);
         // Until the worktree is made, somebody else can have a directory with its path. A person
         // can also have removed it.

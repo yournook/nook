@@ -31,6 +31,7 @@ fn fails(why: &str) -> NotClosed {
 struct Tries {
     unclosed: Unclosed,
     task: Task,
+    has_torn_down: bool,
     now: Instant,
 }
 
@@ -39,6 +40,7 @@ impl Tries {
         Self {
             unclosed: Unclosed::default(),
             task: merged(1),
+            has_torn_down: false,
             now: Instant::now(),
         }
     }
@@ -50,6 +52,7 @@ impl Tries {
 
     fn fail_with(&mut self, why: NotClosed) -> (bool, u64) {
         let app = project("app");
+        let why = (why, self.has_torn_down);
         let is_new = self.unclosed.note(&app, &self.task, true, why, self.now);
         let mut minutes = 0;
         while !self.unclosed.is_due(&app, &self.task, self.now) {
@@ -133,9 +136,9 @@ fn the_first_try_hides_nothing_that_was_shown_before() {
     let app = project("app");
     let mut unclosed = Unclosed::default();
     let now = Instant::now();
-    unclosed.note(&app, &merged(1), false, fails("busy"), now);
+    unclosed.note(&app, &merged(1), false, (fails("busy"), false), now);
     assert_eq!(unclosed.of(&app), []);
-    unclosed.note(&app, &merged(1), true, fails("busy"), now);
+    unclosed.note(&app, &merged(1), true, (fails("busy"), false), now);
     let told = TaskNotClosed {
         task: TaskId::new(1).unwrap(),
         state_event: merged(1).state_event,
@@ -179,7 +182,7 @@ fn a_task_in_another_state_begins_anew() {
     gone_on.state_event += 1;
     assert_eq!(tries.unclosed.why(&app, &gone_on), None);
     let soon = tries.now;
-    let why = fails("busy");
+    let why = (fails("busy"), false);
     tries.unclosed.note(&app, &tries.task, true, why, soon);
     assert!(!tries.unclosed.is_due(&app, &tries.task, soon));
     tries.task.state_event += 1;
@@ -195,7 +198,7 @@ fn each_task_of_each_project_has_its_own_tries() {
     let now = Instant::now();
     for (project, id) in [(&app, 2), (&app, 1), (&web, 1)] {
         assert!(unclosed.is_due(project, &merged(id), now));
-        let why = fails(&format!("{} {id}", project.as_str()));
+        let why = (fails(&format!("{} {id}", project.as_str())), false);
         for _ in 0..2 {
             unclosed.note(project, &merged(id), true, why.clone(), now);
         }
@@ -227,7 +230,7 @@ async fn clients_hear_only_of_what_changes_for_a_person() {
     let (scheduler, project) = (&app.scheduler, &app.project);
     let mut hears = scheduler.unclosed();
     let fail = |why| {
-        scheduler.note_not_closed(project, &merged(1), true, &Error::other(why));
+        scheduler.note_not_closed(project, &merged(1), true, (&Error::other(why), false));
         let is_heard = hears.has_changed().unwrap();
         hears.mark_unchanged();
         is_heard
@@ -238,4 +241,36 @@ async fn clients_hear_only_of_what_changes_for_a_person() {
     assert_eq!(found, [true, true, false, true, false]);
     scheduler.forget_unclosed(project, &[merged(1).id]);
     assert!(hears.has_changed().unwrap());
+}
+
+/// Such as a teardown that locks the worktree. Other errors can pass by themselves, however often
+/// they come.
+#[test]
+fn nook_gives_up_after_three_tries_that_failed_alike_only_if_a_teardown_has_run() {
+    let app = project("app");
+    let mut tries = Tries::new();
+    for _ in 0..4 {
+        tries.fail("a lock");
+    }
+    tries.has_torn_down = true;
+    tries.fail("busy");
+    let by_merge = NotClosed::ByMerge("no login".to_owned());
+    for _ in 0..3 {
+        tries.fail_with(by_merge.clone());
+    }
+    assert_eq!(tries.told(), [Some("no login".to_owned())]);
+    tries.fail("busy");
+    tries.fail("busy");
+
+    let why = (fails("busy"), true);
+    let (task, now) = (&tries.task, tries.now);
+    tries.unclosed.note(&app, task, true, why, now);
+
+    let in_a_year = now + Duration::from_hours(24 * 365);
+    assert!(!tries.unclosed.is_due(&app, &tries.task, in_a_year));
+    let says = "busy; nook tried it 3 times in a row and does not try again by itself, until you \
+                clean or drop the task";
+    assert_eq!(tries.told(), [Some(says.to_owned())]);
+    tries.task.state_event += 1;
+    assert!(tries.unclosed.is_due(&app, &tries.task, now));
 }

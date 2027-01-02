@@ -120,3 +120,23 @@ async fn a_drop_goes_on_after_the_daemon_was_killed_while_it_removed_the_worktre
 
     fixture.drop_without_a_trace(&task.commit.unwrap()).await;
 }
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[tokio::test]
+async fn a_drop_goes_on_although_a_program_made_the_directory_of_the_worktree_again() {
+    let fixture = Fixture::with_first().await;
+    let task = fixture.task();
+    let temporary = NookDir::new(fixture.home.nook_dir()).task_tmp(&project(), id(1));
+    fs::rename(&task.worktree, temporary.join(".nook-left-1")).unwrap();
+    fs::create_dir(&task.worktree).unwrap();
+    fs::write(task.worktree.join("other"), "theirs").unwrap();
+
+    let dropped = fixture.scheduler.drop_task(project(), id(1), None).await;
+
+    let left = dropped.unwrap().left.unwrap();
+    assert!(left.contains("Git no longer knows it"), "{left}");
+    assert_eq!(fixture.task().state, TaskState::Dropped);
+    let other = fs::read_to_string(task.worktree.join("other")).unwrap();
+    assert_eq!(other, "theirs");
+    assert!(!temporary.exists());
+}

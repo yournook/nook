@@ -25,12 +25,13 @@ pub enum Need<'a> {
     UpdateConflict,
     /// Nook could not bring in what an earlier task became with its merge.
     UpdateFailed,
-    /// Nook could not close it after the merge, because of this, and tries again.
+    /// Nook could not close it after the merge, because of this.
     NotClosed(&'a str),
     PullRequest(Problem<'a>),
 }
 
-/// Nook could not close a task whose pull request was merged, and tries again.
+/// Nook could not close a task whose pull request was merged. It tries again, unless the text says
+/// that it does not.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NotClosed {
     /// Only the first try failed. That can pass by itself, so nobody has to know.

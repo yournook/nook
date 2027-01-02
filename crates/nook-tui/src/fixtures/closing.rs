@@ -50,6 +50,7 @@ pub(crate) fn waiting_and_closed() -> Task {
             stuck_behind: Vec::new(),
             conflict: None,
             same_files: Vec::new(),
+            teardown_group: None,
         })),
         ..queued
     }

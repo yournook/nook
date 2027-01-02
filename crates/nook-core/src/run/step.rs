@@ -190,7 +190,7 @@ pub(crate) async fn run(
         started: group::started(pgid).await,
         mark: trace.as_ref().and_then(Trace::mark),
     };
-    let group = ProcessGroupStarted::new(leader, boot_id);
+    let group = ProcessGroupStarted::new(leader, boot_id).of_step(step.clone());
     let recorded = store.record_process_group(id, group);
     // The command did not run while its group was recorded.
     let started = Instant::now();
@@ -236,7 +236,9 @@ pub(crate) async fn run(
     let duration = started.elapsed();
     let daemon_stopping = supervisor.is_stopping();
     let stopped = tokio::select! {
-        stopped = supervisor.stop(pgid) => stopped,
+        // If this daemon is killed before a shutdown has ended the group, the task has not ended,
+        // so the next one looks for it.
+        stopped = supervisor.stop_also_in_shutdown(pgid) => stopped,
         // The step cannot finish its exit while nobody reads.
         never = keep_reading(screen.as_mut()) => match never {},
     };

@@ -4,8 +4,8 @@
 //! can, but nobody can delete a file with the flag `uchg` of macOS. Nothing would come of failing:
 //! the next try would not find the worktree.
 
+use std::future::pending;
 use std::path::{Path, PathBuf};
-
 use std::time::Duration;
 
 use tokio::runtime::Handle;
@@ -19,6 +19,7 @@ use crate::system::error::describe;
 use crate::system::paths::NookDir;
 use crate::system::supervisor::Supervisor;
 use crate::system::task_dir;
+use nook_protocol::limit;
 use nook_protocol::task::TaskId;
 
 pub(super) const LEFT: &str = "nook could not delete ";
@@ -47,6 +48,29 @@ impl Keeper<'_> {
         let step = (self.id, "worktree");
         let run = git_step::run_in(self.supervisor, store, step, limit, over, dir, |_| work());
         Handle::current().block_on(run)
+    }
+
+    /// As [`run_git`](Self::run_git), for work that nobody interrupts. So it cannot hold the
+    /// [`ProjectLock`](crate::system::lock::ProjectLock) for ever. `what` says what Git is to do,
+    /// such as `remove the worktree /w`.
+    pub(super) fn finish_git<T: Send + 'static>(
+        self,
+        store: &mut EventStore,
+        limit: Duration,
+        what: &str,
+        work: impl FnOnce() -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
+        match self.run_git(store, limit, pending(), work)? {
+            Worked::Done(done) => done,
+            Worked::TimedOut => Err(Error::other(format!(
+                "Git did not {what} in {}, so nook stopped it",
+                limit::show(limit)
+            ))),
+            Worked::GoesOn(error) => {
+                let why = format!("could not stop the Git that was to {what}");
+                Err(Error::failed(why, error))
+            }
+        }
     }
 }
 

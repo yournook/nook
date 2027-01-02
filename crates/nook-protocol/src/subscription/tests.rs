@@ -5,8 +5,9 @@ use super::{LiveTasks, Slots};
 use crate::event::PullRequest;
 use crate::hold::Hold;
 use crate::protocol::samples::issue::sample_issue;
-use crate::protocol::{Response, Snapshot, TaskNotClosed, TaskNotMerged};
+use crate::protocol::{Response, Snapshot, TaskNotClosed, TaskNotMerged, TeardownLeft};
 use crate::pull_request::event::samples::sample_pull_request;
+use crate::queue::Turn;
 use crate::stop::{Stop, StoppedBy};
 use crate::task::{NotClosed, Task, TaskId, TaskState, samples};
 
@@ -113,6 +114,39 @@ fn a_queued_task_has_what_holds_back_all_of_them_as_the_daemon_said_last() {
     assert_eq!(holds(Response::ProjectStop { stop: None }), Some(full));
     // The settings cannot be read, so nobody knows how many there are.
     assert_eq!(holds(slots(0, 3)), None);
+}
+
+#[test]
+fn only_a_queued_task_without_a_conversation_waits_for_its_teardown_and_says_so() {
+    let pending = |id, state, talks| Task {
+        id: TaskId::new(id).unwrap(),
+        talks,
+        turn: Some(Box::new(Turn::new(UNIX_EPOCH))),
+        ..samples::task(state)
+    };
+    let mut live = LiveTasks::default();
+    live.apply(Response::Snapshot(Snapshot {
+        seq: 1,
+        tasks: vec![
+            pending(1, TaskState::Queued, false),
+            pending(2, TaskState::Waiting, false),
+            pending(3, TaskState::Queued, true),
+            pending(4, TaskState::Queued, false),
+        ],
+    }));
+    let mut holds = |tasks: &[u64]| {
+        let left = |&id: &u64| TeardownLeft {
+            task: TaskId::new(id).unwrap(),
+            group: 4242,
+        };
+        let tasks = tasks.iter().map(left).collect();
+        live.apply(Response::TeardownsLeft { tasks });
+        let holds = live.tasks().map(|task| task.turn.as_ref()?.own_hold());
+        holds.collect::<Vec<_>>()
+    };
+    let hold = Some(Hold::Teardown { group: 4242 });
+    assert_eq!(holds(&[1, 2, 3]), [hold, None, None, None]);
+    assert_eq!(holds(&[]), [None, None, None, None]);
 }
 
 #[test]

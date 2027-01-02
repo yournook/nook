@@ -135,6 +135,7 @@ fn a_task_that_never_ran_is_said_to_be_cancelled_and_not_dropped() {
             outcome,
             teardown_failure: None,
             left: None,
+            kept: Vec::new(),
         };
         let expected = format!("{expected} v shows the closed tasks.");
         assert_eq!(super::drop::said(&ended, &Keys::default()), expected);

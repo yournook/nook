@@ -51,7 +51,7 @@ More values of `kind` can be added later:
 | `update_failed` | nook could not bring in those changes. |
 | `pull_request_closed` | The pull request was closed without a merge. |
 | `pull_request_merged` | The pull request was merged, and the task is still open. |
-| `not_closed` | The pull request was merged, and closing the task failed at least twice. nook [tries again](../terminal-ui/pull-requests.md#a-merged-task-that-stays-open). The `detail` says what is in the way. |
+| `not_closed` | The pull request was merged, and closing the task failed at least twice. nook [tries again](../terminal-ui/pull-requests.md#a-merged-task-that-stays-open), unless the `detail` says that it does not. The `detail` says what is in the way. |
 | `pull_request_conflict` | The pull request conflicts with its base branch. |
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |

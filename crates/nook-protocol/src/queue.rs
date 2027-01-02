@@ -92,6 +92,10 @@ pub struct Turn {
     /// The tasks that run and may change the same files, by their scopes. A queued task does not
     /// start before they have ended, and those behind it that can start go first.
     pub same_files: Vec<TaskId>,
+    /// The process group of a [teardown](Hold::Teardown) that holds back a queued task. Only the
+    /// daemon looks for it, so no event says it.
+    #[serde(default)]
+    pub teardown_group: Option<u32>,
 }
 
 impl Turn {
@@ -104,12 +108,16 @@ impl Turn {
             stuck_behind: Vec::new(),
             conflict: None,
             same_files: Vec::new(),
+            teardown_group: None,
         }
     }
 
+    /// What holds back only this queued task, so that others start before it.
     #[must_use]
-    pub fn same_files_hold(&self) -> Option<Hold> {
-        (!self.same_files.is_empty()).then(|| Hold::SameFiles(self.same_files.clone()))
+    pub fn own_hold(&self) -> Option<Hold> {
+        let teardown = self.teardown_group.map(|group| Hold::Teardown { group });
+        let same_files = || Hold::SameFiles(self.same_files.clone());
+        { (!self.same_files.is_empty()).then(same_files) }.or(teardown)
     }
 
     /// While one of the tasks in the conflict runs again, somebody already solves it.
@@ -163,7 +171,8 @@ impl Reschedule {
     }
 }
 
-/// The first task that no task with the same files holds back, or the first of all if they all are.
+/// The first task that nothing [of its own](Turn::own_hold) holds back, or the first of all if each
+/// has something.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Next {
     pub task: TaskId,

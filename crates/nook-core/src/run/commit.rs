@@ -207,10 +207,11 @@ impl Comparison {
     ) -> Result<Self, Error> {
         let history = store.history(id)?;
         let commits = store.tasks()?.into_iter().map(|it| (it.id, it.commit));
+        let task = store.task(id)?;
         Ok(Self {
-            task: store.task(id)?,
             commits: commits.collect(),
-            left_out: LeftOut::new(config, history.placed.as_ref()),
+            left_out: history.left_out(&task, config)?,
+            task,
             history,
             base_commit: base_commit.to_owned(),
         })

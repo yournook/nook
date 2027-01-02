@@ -22,6 +22,7 @@ pub fn sample_turn() -> Turn {
         }],
         conflict: Some(Box::new(sample_conflict())),
         same_files: vec![TaskId::new(3).unwrap()],
+        teardown_group: Some(4242),
     }
 }
 

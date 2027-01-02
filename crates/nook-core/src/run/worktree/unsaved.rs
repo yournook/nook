@@ -12,7 +12,8 @@ use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::staged::Expected;
 
 /// Fails if a file is staged and the commit of nook would have nothing of it, because the file is
-/// as in the last commit, gone, or ignored. What is `left_out` or below one of `ours` may go.
+/// as in the last commit, gone, or ignored. What is `left_out`, was ignored before, or is below one
+/// of `ours` may go.
 pub(super) fn check_nothing_only_staged(
     git: &TaskGit,
     expected: &Expected,
@@ -22,7 +23,10 @@ pub(super) fn check_nothing_only_staged(
     // A staged deletion holds nothing.
     let staged = ["diff-index", "--cached", "--diff-filter=AMT"];
     let mut staged = changed(git.git_with_its_index(&staged))?;
-    staged.retain(|path| !is_below(ours, Path::new(path)));
+    staged.retain(|path| {
+        let path = Path::new(path);
+        !is_below(ours, path) && !left_out.ignored().has(path)
+    });
     if staged.is_empty() {
         return Ok(());
     }

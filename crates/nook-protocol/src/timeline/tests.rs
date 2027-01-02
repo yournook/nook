@@ -29,6 +29,7 @@ fn each_entry_has_its_sign_and_word() {
         (What::Merged, "✓ merged"),
         (What::Dropped, "✗ dropped"),
         (What::Cleaned, "✓ cleaned"),
+        (What::Kept, "+ kept"),
     ];
     for (what, expected) in cases {
         assert_eq!(format!("{} {}", what.sign(), what.word()), expected);

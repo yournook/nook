@@ -1,11 +1,12 @@
 mod common;
 
 use std::path::PathBuf;
+use std::process::Stdio;
 
 use common::LONG;
 use common::project::{FAKE, Project};
 use nook_core::records::task::TaskState;
-use nook_test_support::{FakeAgent, Step, TempHome, wait_until};
+use nook_test_support::{FakeAgent, Step, TempHome, wait_until, wait_until_exists};
 
 const PASSING: &str = "[[gate]]\nname = \"test\"\ncommand = \"true\"\n";
 const FAILING: &str = "[[gate]]\nname = \"test\"\ncommand = \"false\"\n";
@@ -196,6 +197,32 @@ fn a_teardown_that_fails_is_named_and_its_output_is_in_the_log() {
     }
 }
 
+/// docs/task-model.md#what-changes-while-a-task-is-closed
+#[test]
+fn what_changed_during_the_teardown_is_named_by_the_command_and_by_the_history() {
+    let agent = FakeAgent::new().write("added", "x\n");
+    let config = format!("[worktree]\nteardown = \"echo late >> added\"\n{PASSING}");
+    let fixture = Project::new(&agent, &config);
+    for (id, close) in [(1, "drop"), (2, "clean")] {
+        fixture.nook(&["run", "a prompt", "--wait"], 0);
+        let id = &id.to_string();
+
+        let printed = fixture.prints(&["task", close, id]);
+
+        let history = fixture.prints(&["task", "history", id]);
+        let text = "what changed in the worktree while nook closed the task is in commit ";
+        let kept = |output: &str| {
+            let line = output.lines().find(|line| line.contains(text));
+            let line = line.unwrap_or_else(|| panic!("{output}"));
+            line[line.find(text).unwrap()..].to_owned()
+        };
+        assert_eq!(kept(&history), kept(&printed));
+        let (_, show) = printed.trim_end().split_once("with git ").unwrap();
+        let shown = fixture.repo.git(&show.split(' ').collect::<Vec<_>>());
+        assert!(shown.contains("+late"), "{shown}");
+    }
+}
+
 #[test]
 fn closed_tasks_are_listed_apart_from_the_open_ones() {
     let fixture = Project::new(&FakeAgent::new().write("added", "x\n"), PASSING);
@@ -225,4 +252,92 @@ fn closed_tasks_are_listed_apart_from_the_open_ones() {
 
     fixture.nook(&["task", "delete-logs", "2"], 0);
     assert!(!fixture.logs(2).exists());
+}
+
+/// With a rule for `own.env` in the repository. `HOME` in `teardown` is the directory of the test.
+fn with_teardown(teardown: &str, gate: &str) -> Project {
+    let home = TempHome::new();
+    let _ = FakeAgent::new().write("added", "x\n").write_to(home.path());
+    let teardown = teardown.replace("HOME", "{home}");
+    let settings = format!("{FAKE}[worktree]\nteardown = '''{teardown}'''\n{gate}");
+    Project::create(home, &[(".gitignore", "own.env\n")], &settings)
+}
+
+impl Project {
+    #[track_caller]
+    fn assert_secret_in_no_commit(&self) {
+        let files = ["log", "--all", "--name-status", "--format="];
+        let files = self.repo.git(&files);
+        assert!(files.contains("D\t.gitignore"), "{files}");
+        assert!(!files.contains("own.env"), "{files}");
+    }
+}
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
+fn what_git_ignored_is_in_no_commit_although_the_daemon_was_killed_during_the_teardown() {
+    let waits = wait_until_exists("'HOME/go'");
+    let teardown = format!("rm -f .gitignore; touch 'HOME/begun'; {waits}");
+    for is_damaged in [false, true] {
+        let fixture = with_teardown(&teardown, PASSING);
+        fixture.nook(&["run", "a prompt", "--wait"], 0);
+        let worktree = fixture.worktree(1);
+        std::fs::write(worktree.join("own.env"), "TOKEN=1").unwrap();
+        let mut dropping = fixture.command(&["task", "drop", "1"]);
+        let dropping = dropping.stdout(Stdio::null()).stderr(Stdio::null());
+        let mut dropping = dropping.spawn().expect("nook should start");
+        let begun = fixture.path("begun");
+        wait_until(LONG, || begun.exists().then_some(()).ok_or("no teardown"));
+        fixture.kill_daemon();
+        assert!(!dropping.wait().unwrap().success());
+        fixture.put("go", "");
+        let noted = fixture.home.nook_dir().join("projects/app/ignored-1");
+        if is_damaged {
+            std::fs::write(&noted, "").unwrap();
+            let refused = fixture.refused(&["task", "drop", "1"]);
+            let why = "nobody can tell what Git ignored in it before its teardown began";
+            assert!(refused.contains(why), "{refused}");
+            let way_out = format!("delete the directory {} if", worktree.display());
+            assert!(refused.contains(&way_out), "{refused}");
+            assert!(worktree.join("own.env").exists());
+            assert_eq!(fixture.task(1).state, TaskState::Passed);
+            std::fs::remove_dir_all(&worktree).unwrap();
+            fixture.warns(&["task", "drop", "1"]);
+        } else {
+            fixture.nook(&["task", "drop", "1"], 0);
+        }
+
+        assert!(!worktree.exists() && !noted.exists());
+        if is_damaged {
+            let of_branch = ["ls-tree", "-r", "--name-only", "nook/1"];
+            let of_branch = fixture.repo.git(&of_branch);
+            assert_eq!(of_branch, ".gitignore\nadded\nnook.toml");
+        } else {
+            fixture.assert_secret_in_no_commit();
+        }
+    }
+}
+
+/// Protects `docs/task-model.md#what-changes-while-a-task-is-closed`.
+#[test]
+fn a_retry_after_a_teardown_that_kept_the_worktree_commits_nothing_that_git_ignored_before() {
+    let fixture = with_teardown(
+        "rm -f .gitignore; git init -q own; git -C own -c user.name=a -c user.email=a@b.example \
+         commit -q --allow-empty -m own",
+        FAILING,
+    );
+    fixture.nook(&["run", "a prompt", "--wait"], 4);
+    let worktree = fixture.worktree(1);
+    std::fs::write(worktree.join("own.env"), "TOKEN=1").unwrap();
+    let refused = fixture.refused(&["task", "drop", "1"]);
+    assert!(refused.contains("own is a git repository"), "{refused}");
+    std::fs::remove_dir_all(worktree.join("own")).unwrap();
+
+    fixture.nook(&["task", "retry", "1"], 0);
+
+    let task = fixture.wait_until_ended(1);
+    assert_eq!((task.state, task.runs), (TaskState::Failed, 2));
+    fixture.assert_secret_in_no_commit();
+    let secret = std::fs::read_to_string(worktree.join("own.env")).unwrap();
+    assert_eq!(secret, "TOKEN=1");
 }

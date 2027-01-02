@@ -17,6 +17,7 @@ use crate::records::config;
 use crate::repository::bases::Bases;
 use crate::repository::prepared::made::{self, LeftOut};
 use crate::repository::task_git::TaskGit;
+use crate::repository::task_git::ignored::Ignored;
 
 fn repo(home: &TempHome) -> TestRepo {
     // Both characters mean something in the variable that names more objects.
@@ -33,7 +34,12 @@ fn open(home: &TempHome, repo: &TestRepo, bases: Bases, prepared: &[&str]) -> Ch
         copy: prepared.iter().map(PathBuf::from).collect(),
         shared: Vec::new(),
     };
-    open_without(home, repo, bases, LeftOut::new(&config, None))
+    open_without(
+        home,
+        repo,
+        bases,
+        LeftOut::new(&config, None, Ignored::default()),
+    )
 }
 
 fn open_without(home: &TempHome, repo: &TestRepo, bases: Bases, left_out: LeftOut) -> Changes {
@@ -220,7 +226,7 @@ fn what_the_setup_made_is_a_change_once_somebody_changes_it() {
         copy: Vec::new(),
         shared: Vec::new(),
     };
-    let left_out = LeftOut::new(&config, Some(&recorded));
+    let left_out = LeftOut::new(&config, Some(&recorded), Ignored::default());
     let mut changes = open_without(&home, &repo, Bases::default(), left_out);
     assert_eq!(now(&mut changes).total, 0);
     assert_eq!(changes.compare("main").unwrap(), Compared::Untouched);

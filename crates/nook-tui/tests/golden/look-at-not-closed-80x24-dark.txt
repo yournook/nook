@@ -6,14 +6,14 @@
  ┃│ Asked                                                                    │┃
  ┃│   Task number 12                                                  claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
- ┃│ ▸ The pull request was merged, but nook cannot close the task and tries… │┃
+ ┃│ ▸ The pull request was merged, but nook cannot close the task  the work… │┃
  ┃│   Pull request #40                                                       │┃
  ┃│   The whole reason                                                       │┃
  ┃│   Worktree                                                               │┃
  ┃╰─────────────────────────────────────────────────────────────── ↓ 4 more ─╯┃
  ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
- ┃│ The pull request was merged, but nook cannot close the task and tries    │┃
- ┃│ again: the worktree has changes that nobody committed: notes.txt         │┃
+ ┃│ The pull request was merged, but nook cannot close the task: the         │┃
+ ┃│ worktree has changes that nobody committed: notes.txt                    │┃
  ┃│ Task number 12                                                           │┃
  ┃│ Merged, nook/12 into main                                                │┃
  ┃│                                                                          │┃
@@ -23,30 +23,30 @@
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space More   enter Open   i Talk…   n New
 --- looks
-jbbbjkdkcccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjlalaaaalaaaljhjhhjhjhhhhhhhj
-.rr.s.ss.s..ssss.ssssss.ss.rrrrrrrrrrrrrrrrrrrrrrrrrrrr.ffff.ff.f.ff.rpwprpqprr.
-kr.g.ggggg.i.g.ggggg.i.f.fff.i.s.ss...........................................rk
-.rnunuuuuuuuuunnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnr.
-.rrr.ssss.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-.rr.eeeee....................................................................rr.
-.rr...................................................................ffffff.rr.
-.rr.ssss.ss..rr..f.ff.f......................................................rr.
-.rrpvpwwwpwwwwpwwwwwwwpwwwpwwwwwwwpwwwpwwwwpwwwwwwpwwwwwpwwwpwwwwpwwwpwwwwwwprr.
-.rrpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppprr.
-.rr..........................................................................rr.
-.rr..........................................................................rr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.f.f.ffff.rrr.
-.rii.eeee.eeeeeee.eee.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiir.
-.rimtttmttttmtttttttmtttmtttttttmtttmttttmttttttmtttttmtttmttttmtttmtttttmmmmir.
-.rimttttttmtttmttttttttmtttmtttttttmttttmttttttmttttttttttmtttttttttmmmmmmmmmir.
-.ri..........................................................................ir.
-.ri.rrrrrrr.rrrrrrr.rrrr.rrrr................................................ir.
-.ri..........................................................................ir.
-.rii.fff.ffffff.ff.iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.fff.ff.f.iir.
-.r............................................................................r.
-.rnnoooonnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpwwwwwppppppnpwpppppppnpwppppppnr.
-.rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.
-jkdddddkcccckjkdddddkcccckjkdkccccckjkdkccckjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+kbbbkldlcccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkmamaaaamaaamkikiikikiiiiiiik
+.ss.t.tt.t..tttt.tttttt.tt.ssssssssssssssssssssssssssss.ffff.ff.f.ff.sqxqsqrqss.
+ls.h.hhhhh.j.h.hhhhh.j.f.fff.j.t.tt...........................................sl
+.sovovvvvvvvvvoooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooos.
+.sss.tttt.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+.ss.eeeee....................................................................ss.
+.ss...................................................................ffffff.ss.
+.ss.tttt.tt..ss..f.ff.f......................................................ss.
+.ssqwqxxxqxxxxqxxxxxxxqxxxqxxxxxxxqxxxqxxxxqxxxxxxqxxxxxqxxxqxxxxqqgggqgggggqss.
+.ssqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqss.
+.ss..........................................................................ss.
+.ss..........................................................................ss.
+.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.f.f.ffff.sss.
+.sjj.eeee.eeeeeee.eee.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjs.
+.sjnuuunuuuunuuuuuuunuuunuuuuuuunuuunuuuunuuuuuunuuuuunuuunuuuuunuuunnnnnnnnnjs.
+.sjnuuuuuuuunuuunuuuuuuunuuuunuuuuuunuuuuuuuuuunuuuuuuuuunnnnnnnnnnnnnnnnnnnnjs.
+.sj..........................................................................js.
+.sj.sssssss.sssssss.ssss.ssss................................................js.
+.sj..........................................................................js.
+.sjj.fff.ffffff.ff.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.fff.ff.f.jjs.
+.s............................................................................s.
+.sooppppooooooooooooooooooooooooooooooooooooooqxxxxxqqqqqqoqxqqqqqqqoqxqqqqqqos.
+.ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.
+kldddddlcccclkldddddlcccclkldlccccclkldlccclkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
@@ -54,20 +54,21 @@ c #5b5e73 on #252536
 d #6b635b on #252536 bold
 e blue bold
 f dim
-g green
-h hover on #1c1c2b
-i line
-j on #1c1c2b
-k on #252536
-l on #6b635b
-m on note
-n on panel
-o on panel bold
-p on surface
-q on surface bold
-r yellow
-s yellow bold
-t yellow on note bold
-u yellow on panel bold
-v yellow on surface
-w yellow on surface bold
+g dim on surface
+h green
+i hover on #1c1c2b
+j line
+k on #1c1c2b
+l on #252536
+m on #6b635b
+n on note
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s yellow
+t yellow bold
+u yellow on note bold
+v yellow on panel bold
+w yellow on surface
+x yellow on surface bold

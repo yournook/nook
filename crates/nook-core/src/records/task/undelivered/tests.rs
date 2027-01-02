@@ -63,6 +63,7 @@ fn group() -> Event {
         boot_id: "b007".to_owned(),
         leader_started: None,
         mark: None,
+        step: None,
     })
 }
 

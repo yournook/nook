@@ -202,6 +202,12 @@ impl Scheduler {
         id: TaskId,
         commit: String,
     ) -> Result<(), Error> {
+        if let Err(error) = self.ensure_nothing_left(project, id) {
+            // The next round finds the task again. Its details say what may still run.
+            let error = describe(&error);
+            tracing::info!(%project, task = %id, error, "the task is not updated yet");
+            return Ok(());
+        }
         match self.bring_up_to_date(project, id, Why::AfterMerge, |_, _, again| Ok(again)) {
             Err(Error::HeldBack { hold }) => {
                 self.note_refused_update(project, hold);

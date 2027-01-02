@@ -19,6 +19,7 @@
     "pgid": 4444,
     "boot_id": "b007",
     "leader_started": "b007 8675309",
-    "mark": "pipe:[4444]"
+    "mark": "pipe:[4444]",
+    "step": "agent"
   }
 }

@@ -37,6 +37,7 @@ pub(crate) use self::not_merged::Unmerged;
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::records::config::{IssueLabels, load_project};
+use crate::records::hold::Hold;
 use crate::records::pull_request::merged::unknown;
 use crate::records::pull_request::{
     self, Asked as AskedAbout, BATCH, Mergeability, PullRequestCheckOutcome, PullRequestState,
@@ -879,6 +880,7 @@ impl<'r> Round<'r> {
     ) -> bool {
         let (scheduler, project, id) = (self.scheduler, self.project, task.id);
         let is_new = status.is_some();
+        let mut is_tried = false;
         let closed = match Pushing::new(scheduler, project, id) {
             // A person cleans or pushes it just now, which is nothing that they have to correct.
             Err(Error::PushInProgress { .. }) => {
@@ -886,6 +888,9 @@ impl<'r> Round<'r> {
                 return false;
             }
             pushing => pushing.and_then(|pushing| {
+                let nothing_left = scheduler.ensure_nothing_left(project, id);
+                nothing_left.map_err(|error| or_clean(error, id))?;
+                is_tried = true;
                 scheduler.close_merged(&pushing, project, id, pull_request, merged, status)
             }),
         };
@@ -898,10 +903,31 @@ impl<'r> Round<'r> {
             }
             // Nook leaves it to a person to close it.
             Ok(None) => scheduler.forget_unclosed(project, &[id]),
-            Err(error) => scheduler.note_not_closed(project, task, is_new, &error),
+            Err(error) => {
+                let history = scheduler
+                    .open_store(project)
+                    .and_then(|store| store.history(id));
+                let has_torn_down = is_tried && history.is_ok_and(|it| it.teardowns > 0);
+                let why = (&error, has_torn_down);
+                scheduler.note_not_closed(project, task, is_new, why);
+            }
         }
         false
     }
+}
+
+/// Nobody has to retry a merged task. A person who cleans it does not wait for the teardown.
+fn or_clean(error: Error, id: TaskId) -> Error {
+    let Error::HeldBack {
+        hold: Hold::Teardown { group },
+    } = error
+    else {
+        return error;
+    };
+    Error::other(format!(
+        "its last teardown may still run, in process group {group}; that group may belong to \
+         another program by now, and if it does, close the task with `nook task clean {id}`"
+    ))
 }
 
 fn asked_about(task: &Task, pull_request: &PullRequest) -> AskedAbout {

@@ -16,7 +16,7 @@ use super::teardown::{Teardown, check_removable, tear_down};
 use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
-use crate::records::task::{Seen, Task};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::bases::is_ancestor;
 use crate::repository::branch::resolve_branch;
@@ -55,7 +55,7 @@ pub fn clean(
     teardown: Option<&Teardown<'_>>,
 ) -> Result<Ended<Outcome>, Error> {
     let seen = seen.into();
-    let (mut task, mut trigger) = cleanable(store, seen)?;
+    let (mut task, mut trigger) = cleanable(store, seen.task)?;
 
     let _lock;
     let (outcome, problems) = if task.never_ran() {
@@ -65,8 +65,9 @@ pub fn clean(
         // never sees the branch gone and the task not yet Cleaned. Listing the worktrees needs it
         // too: that fails while another operation has half written `.git/worktrees`.
         _lock = ProjectLock::acquire(lock)?;
-        // A decision or another clean may have changed the task while this waited.
-        (task, trigger) = cleanable(store, seen)?;
+        // A decision, a retry, or another clean may have changed the task while this waited.
+        (task, trigger) = cleanable(store, seen.task)?;
+        seen.ensure_still(&task)?;
         let keeper = teardown.map(|teardown| teardown.keeper(&task));
         let history = unrecorded::complete(store, repo, &task, keeper)?;
         let (outcome, mut problems) =
@@ -90,10 +91,8 @@ pub(super) fn with_details(reason: String, details: impl IntoIterator<Item = Str
     format!("{reason} ({})", details.join("; "))
 }
 
-fn cleanable(store: &EventStore, seen: Seen) -> Result<(Task, Trigger), Error> {
-    let id = seen.task;
+fn cleanable(store: &EventStore, id: TaskId) -> Result<(Task, Trigger), Error> {
     let task = store.task(id)?;
-    seen.ensure_still(&task)?;
     let trigger = if task.state.is_pending() {
         Trigger::Cancel
     } else {

@@ -139,7 +139,7 @@ fn keeps_the_small() {
 fn fails_once_by_chance() {
     let temporary = std::env::temp_dir();
     forgotten(1);
-    let has_mutant = std::fs::read_to_string(temporary.join(\"mutant\")).unwrap() != \"nook-mutant 00000000\";
+    let has_mutant = !std::fs::read_to_string(temporary.join(\"mutant\")).unwrap().ends_with(\" 00000000\");
     assert!(!has_mutant || std::fs::create_dir(temporary.join(\"once\")).is_err());
 }
 ";

@@ -100,6 +100,8 @@ $ target/debug/nook --version
 nook 0.1.0 (build for developers, 97b85869aa1c)
 ```
 
+It doesn't update itself, and doesn't ask for a newer version. Build it again instead.
+
 It does not open your own `~/.nook` by itself, so that it changes neither the tasks nor the database of the nook that you work with. Give it a directory of its own:
 
 ```sh

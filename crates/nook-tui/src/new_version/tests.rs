@@ -52,8 +52,8 @@ fn updated(problem: Option<&str>) -> Told {
 fn with(scheme: Scheme, size: (u16, u16), news: News) -> App {
     let mut app = app(scheme, like_the_design().0);
     *app.new_version = NewVersion {
-        dialog: Dialog::new(version("0.1.0"), None),
-        ..NewVersion::new(None)
+        dialog: Dialog::new(version("0.1.0"), true),
+        ..NewVersion::new(true)
     };
     app.update_told(|dialog| dialog.looked(news));
     render(&mut app, size.0, size.1);
@@ -112,15 +112,22 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut asks = with(scheme, size, installed);
     press_keys(&mut asks, "V");
     let mut newest = with(scheme, size, waits);
-    newest.new_version.dialog = Dialog::new(version("0.2.0"), None);
+    newest.new_version.dialog = Dialog::new(version("0.2.0"), true);
     newest.update_told(|dialog| dialog.looked(waits));
     press_keys(&mut newest, "V");
     told(&mut newest, Told::Newer(Ok(None)));
-    let mut homebrew = with(scheme, size, known());
-    homebrew.new_version.dialog = Dialog::new(version("0.1.0"), Some("brew upgrade nook"));
-    homebrew.update_told(|dialog| dialog.looked(known()));
-    press_keys(&mut homebrew, "V");
-    told(&mut homebrew, Told::Newer(Ok(Some(newer(None)))));
+    let mut build = with(scheme, size, News::default());
+    build.new_version.dialog = Dialog::new(version("0.1.0"), false);
+    press_keys(&mut build, "V");
+    told(&mut build, Told::Newer(Ok(Some(newer(None)))));
+    let mut another = updating(scheme, size);
+    let later = version("0.2.1");
+    told(
+        &mut another,
+        Told::Step(Step::Downloading { version: later }),
+    );
+    let mut older = updating(scheme, size);
+    told(&mut older, Told::Older(version("0.0.9")));
     vec![
         ("update-line", with(scheme, size, known())),
         ("update-line-installed", with(scheme, size, installed)),
@@ -130,7 +137,9 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
             "update-offer-without-notes",
             offered(scheme, size, None, Some(0)),
         ),
-        ("update-homebrew", homebrew),
+        ("update-build-for-developers", build),
+        ("update-another-version", another),
+        ("update-older", older),
         ("update-runs", part),
         ("update-failed", failed),
         ("update-waiting", waiting),
@@ -224,8 +233,52 @@ fn a_click_on_the_line_opens_the_dialog_but_not_while_something_is_typed() {
     click(&mut app, (line.x, line.y));
 
     assert!(app.new_version.dialog.is_open());
-    let than = version("0.1.0");
-    assert_eq!(works(&mut app), [Work::Read { than }]);
+    assert_eq!(works(&mut app), [Work::Ask]);
+}
+
+#[test]
+fn a_click_on_the_line_opens_the_dialog_wherever_the_line_is() {
+    for size in [(120, 34), (80, 24)] {
+        let keys = |keys: &str| {
+            let mut app = with(Scheme::Dark, size, known());
+            press_keys(&mut app, keys);
+            app
+        };
+        let over_the_board = [
+            talking_like_the_design(Scheme::Dark, size),
+            lead_like_the_design(Scheme::Dark, size),
+        ]
+        .map(|mut app| {
+            app.new_version = with(Scheme::Dark, size, known()).new_version;
+            app
+        });
+        let open = ["", "\n", "v", "\u{10}"].map(keys);
+        assert!(open[1].details.is_some() && open[2].closed.is_some());
+        for (number, mut app) in open.into_iter().chain(over_the_board).enumerate() {
+            let shown = text(&render(&mut app, size.0, size.1));
+            assert!(shown.contains("nook 0.2.0 is there"), "{number}: {shown}");
+            let line = line_in(&mut app, size).unwrap();
+
+            click(&mut app, (line.x, line.y));
+
+            assert!(app.new_version.dialog.is_open(), "{number}");
+            assert_eq!(works(&mut app), [Work::Ask], "{number}");
+        }
+    }
+}
+
+#[test]
+fn the_line_is_not_there_while_a_field_is_open() {
+    let size = (120, 34);
+    for keys in ["/login", ":new"] {
+        let mut app = with(Scheme::Dark, size, known());
+        press_keys(&mut app, keys);
+        assert!(app.bottom.asks(), "{keys}");
+
+        let shown = text(&render(&mut app, size.0, size.1));
+
+        assert!(!shown.contains("is there"), "{keys}: {shown}");
+    }
 }
 
 #[test]
@@ -260,8 +313,7 @@ fn the_menu_has_the_update_on_the_board_and_in_the_list_of_projects() {
         let names: Vec<&str> = names.map(|entry| entry.name.as_str()).collect();
         assert!(names.contains(&"Update nook"), "{names:?}");
         press_keys(&mut app, "V");
-        let than = version("0.1.0");
-        assert_eq!(works(&mut app), [Work::Ask { than }]);
+        assert_eq!(works(&mut app), [Work::Ask]);
     }
 }
 
@@ -288,7 +340,7 @@ fn rest(app: &mut App) {
 fn ready(app: &mut App) {
     told(app, updated(None));
     rest(app);
-    told(app, Told::CanOpen(Ok(())));
+    told(app, Told::CanOpen(Ok(version("0.2.0"))));
     rest(app);
 }
 
@@ -326,7 +378,7 @@ fn what_was_typed_keeps_the_screen_open() {
         let mut app = closed();
         told(&mut app, updated(None));
         rest(&mut app);
-        told(&mut app, Told::CanOpen(Ok(())));
+        told(&mut app, Told::CanOpen(Ok(version("0.2.0"))));
         press_keys(&mut app, typed);
         app.clock = now() + 2 * REST;
         app.go_on_updating();
@@ -343,7 +395,7 @@ fn what_was_typed_keeps_the_screen_open() {
 
     let mut app = closed();
     told(&mut app, updated(None));
-    told(&mut app, Told::CanOpen(Ok(())));
+    told(&mut app, Told::CanOpen(Ok(version("0.2.0"))));
     app.clock = now();
     press_keys(&mut app, "j");
     app.go_on_updating();

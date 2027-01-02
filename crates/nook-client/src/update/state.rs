@@ -14,6 +14,9 @@ use super::Version;
 
 const ASK_EVERY: Duration = Duration::from_hours(24);
 
+/// After a question without an answer, such as without a network.
+const ASK_AGAIN_AFTER: Duration = Duration::from_hours(1);
+
 /// In characters. A dialog is no place for more, and its text has a link to the whole of it.
 const MAX_NOTES: usize = 20_000;
 
@@ -115,6 +118,23 @@ pub fn keep_answer(nook: &NookDir, newest: Version, notes: Option<&str>) -> io::
     })
 }
 
+/// What an update has found. A command tells of it only if that is news.
+pub fn keep_newest(nook: &NookDir, newest: Version) -> io::Result<()> {
+    change(nook, |state| {
+        if state.newest != Some(newest) {
+            state.newest = Some(newest);
+            state.is_told = false;
+        }
+    })
+}
+
+/// Nobody has answered, so the next question is due sooner.
+pub fn keep_failure(nook: &NookDir, now: SystemTime) -> io::Result<()> {
+    // Older versions read it too, and know only when somebody asked.
+    let as_if_asked = now - ASK_EVERY + ASK_AGAIN_AFTER;
+    change(nook, |state| state.asked_at = Some(seconds(as_if_asked)))
+}
+
 pub(super) fn hide(nook: &NookDir, version: Version) -> io::Result<()> {
     change(nook, |state| state.later = Some(version))
 }
@@ -132,7 +152,10 @@ pub(super) fn read(nook: &NookDir) -> io::Result<State> {
     };
     // Who writes it is done in a moment.
     file.lock_shared()?;
-    state_in(&mut file)
+    let state = state_in(&mut file)?;
+    // A child that another thread starts now would keep the lock for a moment.
+    file.unlock()?;
+    Ok(state)
 }
 
 fn seconds(time: SystemTime) -> u64 {

@@ -6,20 +6,20 @@
   │ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │h
   │ anymore.                                                                 │m
   │                                                                          │h
- W│ What is new in nook 0.2.0:                                               │
+ W│ Each lead that is open ends then, with what is typed in it and not sent. │
   │                                                                          │s
-  │ ## The terminal UI updates nook                                          │m
+  │ What is new in nook 0.2.0:                                               │m
   │                                                                          │m
+  │ ## The terminal UI updates nook                                          │m
+ Q│                                                                          │
   │ - A line in the first row says that there is a new version.              │m
- Q│ - Agents that stop at a usage limit go on by themselves once the limit   │
-  │ is over, also after a restart of the computer.                           │m
- R│                                                                          │
-  │ See [the                                                                 │h
+ R│ - Agents that stop at a usage limit go on by themselves once the limit   │
+  │ is over, also after a restart of the computer.                           │h
   │                                                                          │d
   │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
   │                                                                          │
   │  enter Update   l Later   O On GitHub   esc Close             j k Scroll │
-  ╰───────────────────────────────────────────────────────────── More below ─╯
+  ╰───────────────────────────────────────────────────────────── 1-12 of 14 ─╯
 
   space More   enter Open   i Talk…   n New
 --- looks
@@ -31,9 +31,9 @@ osbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbho
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
-.abmggggmggmgggmggmggggmggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+.abmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
-..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmggggmggmgggmggmggggmggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
 .fbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
@@ -44,7 +44,7 @@ osbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbho
 ..bmddddddddddddddddddddddddddddddddddddddddddddddddddddmmmmmmmmmmmmmmmmmmmmmb..
 ..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
 ..bmljjjjjljjjjjjlmotooooooomotooooooooooomotttooooooommmmmmmmmmmmgmgmggggggmb..
-..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmggggmgggggmbb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmggggmggmggmbb..
 ................................................................................
 motttttoooooomotttttoooooomotooooooomotooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
 

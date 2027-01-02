@@ -19,7 +19,7 @@
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - To leave, press `q` twice, press `ctrl+c` twice, or type `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks on the current screen.
-- When the connection to the daemon is lost, a line below the first row tells you, and the tasks may be out of date. The terminal UI reconnects when the daemon is back, but doesn't start one. It also [says when there is a new version](install.md#update-in-the-terminal-ui) of nook, and updates it. If you updated `nook` with a command instead, click `nook 0.2.0 is installed` in the first row. If the daemon of the new version doesn't understand the terminal UI anymore, it tells you to open it again, and doesn't disturb that daemon. To go back to an older version of `nook`, run `nook daemon stop` first.
+- When the connection to the daemon is lost, a line below the first row tells you, and the tasks may be out of date. The terminal UI reconnects when the daemon is back, but doesn't start one. It also [says when there is a new version](install.md#update-in-the-terminal-ui) of nook, and updates it. If you updated `nook` with a command instead, click `nook 0.2.0 is installed` in the first row, then `Start again`. If the daemon of the new version doesn't understand the terminal UI anymore, it tells you to open it again, and doesn't disturb that daemon. To go back to an older version of `nook`, run `nook daemon stop` first.
 
 ## Pages
 

@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use nook_agent::{Arg, ReachedLimit, Start, StartContext, Temporary};
 use nook_protocol::event::{
-    AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, RefsChanged,
+    AccountTaken, AgentExtended, AgentNote, AgentPrompted, AgentUnheard, DID_LAST, RefsChanged,
     SessionReported, StateChanged, Unused,
 };
 use nook_shell::Rules;
@@ -23,7 +23,6 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::records::activity::Watch;
 use crate::records::config::{self, Failure, PROMPT};
-use crate::records::conversation::DID_LAST;
 use crate::records::note;
 use crate::records::stop;
 use crate::records::store::EventStore;
@@ -857,12 +856,12 @@ fn says_done(run: &AgentRun<'_>) -> bool {
     })
 }
 
-/// The end of the reason of an agent that was stopped at its limit. It is a list, so nothing else
-/// can come after it. `None` if the agent told of no operation.
+/// The end of the reason of an agent that was stopped at its limit. What is added to the reason later
+/// [comes before it](StateChanged::add_to_reason). `None` if the agent told of no operation.
 fn latest(run: &AgentRun<'_>, asking: Option<&Asking<'_>>) -> Option<String> {
     let hook = run.agent.kind?.hook()?;
     let latest = asking?.latest(hook.tells_ends)?;
-    Some(format!("; {DID_LAST}{latest}"))
+    Some(format!("{DID_LAST}{latest}"))
 }
 
 /// `waited` is how long the agent ran if it was stopped at its limit.

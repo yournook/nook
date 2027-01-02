@@ -390,9 +390,9 @@ fn the_daemon_says_each_of_its_sentences() {
     }
     joined.push_str(&put_together);
     for text in BY_DAEMON.lines() {
-        // A list of things can be put together from its parts, and so can a sentence that goes on.
+        // A list of things can be put together from its parts.
         let words = text.split(['{', '}']).step_by(2);
-        let words = words.flat_map(|it| it.split(", ").flat_map(|it| it.split("; ")));
+        let words = words.flat_map(|it| it.split(", "));
         for words in words.map(|it| it.trim_matches([' ', '(', ')', ':', ',', '.'])) {
             // How a program ended is said in a place of its own.
             let end = words.strip_prefix("the agent ").unwrap_or(words);

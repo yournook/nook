@@ -227,14 +227,14 @@ fn can_be(name: &str, value: &str) -> bool {
 
 /// As it was if nook knows none of them.
 fn each_part(text: &str) -> Cow<'_, str> {
-    if !text.contains(BETWEEN) {
+    let Some((first, rest)) = text.split_once(BETWEEN) else {
         return each_of_list(text);
+    };
+    // The last sentence can have a `; ` in one of its values.
+    match (said(first), said(rest)) {
+        (Cow::Borrowed(_), Cow::Borrowed(_)) => Cow::Borrowed(text),
+        (first, rest) => Cow::Owned(format!("{first}{}{rest}", chosen().between_sentences())),
     }
-    let all: Vec<_> = text.split(BETWEEN).map(said).collect();
-    if all.iter().all(|it| matches!(it, Cow::Borrowed(_))) {
-        return Cow::Borrowed(text);
-    }
-    Cow::Owned(all.join(chosen().between_sentences()))
 }
 
 /// The daemon puts a comma between several that are short, such as the tasks that still run.

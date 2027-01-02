@@ -903,7 +903,8 @@ $ nook status --json
     "branch": "main",
     "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
     "on_github": null,
-    "settings": null
+    "settings": null,
+    "unfinished": null
   }
 }
 

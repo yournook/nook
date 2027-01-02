@@ -8,8 +8,9 @@ use std::time::SystemTime;
 use nook_protocol::activity::Activity;
 use nook_protocol::event::{LeftProcess, MadeEntry};
 use nook_protocol::next_start::{NextStart, StartReason};
+use nook_protocol::task::{Task, Tried};
 use nook_protocol::text::is_invisible;
-use nook_words::say;
+use nook_words::{said_by_daemon, say};
 
 use crate::clock::Now;
 
@@ -81,6 +82,34 @@ pub fn age(since: SystemTime, now: SystemTime) -> String {
 pub fn quiet(activity: Option<Activity>, now: SystemTime) -> Option<String> {
     let quiet = activity?.quiet_for(now)?;
     Some(say!("quiet {time}", time = age(now - quiet, now)))
+}
+
+/// Why a task is Failed or in Error. If its last run was to help with that and did not, this says so
+/// and when, such as `still fails after the fix, 2m ago · checks failed: "test"`. Without it, that
+/// looks as if nothing had happened.
+#[must_use]
+pub fn why_it_stopped(task: &Task, now: SystemTime) -> String {
+    let reason = match task.rejection() {
+        // Otherwise, it was rejected before its conversation was lost.
+        Some(written) if written == task.reason => written.to_owned(),
+        _ => said_by_daemon(&task.reason).into_owned(),
+    };
+    let time = age(task.state_since, now);
+    let tried = match task.did_not_help() {
+        None => return reason,
+        // That is the reason too.
+        Some(Tried::NothingChanged) => {
+            return say!("the agent changed nothing, {time} ago", time);
+        }
+        Some(Tried::Fix) => say!("still fails after the fix, {time} ago", time),
+        Some(Tried::Agent) => say!(
+            "still fails after another try of the agent, {time} ago",
+            time
+        ),
+        Some(Tried::Conversation) => say!("still fails after the conversation, {time} ago", time),
+        Some(Tried::Gates) => say!("still fails after the gates ran again, {time} ago", time),
+    };
+    format!("{tried} · {reason}")
 }
 
 /// Such as `retry in 40s`, or `retry due` once that is over, for example while the project is

@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use gpui::{Entity, Focusable as _, Modifiers, TestAppContext, VisualTestContext};
+use gpui::{
+    Entity, Focusable as _, Modifiers, TestAppContext, VisualTestContext, WindowVisibility,
+};
 use nook_app_model::TaskKey;
 use nook_app_model::action::Do;
 use nook_app_model::nook_protocol::task::TaskState;
@@ -150,9 +152,12 @@ fn after_another_project_a_key_still_decides_about_what_is_shown(cx: &mut TestAp
 
 #[gpui::test]
 fn a_rejection_ends_without_its_window(cx: &mut TestAppContext) {
-    for (fails, says) in [
-        (false, "Rejected task 1"),
-        (true, "Task 1 is not rejected."),
+    let (done, failed) = ("Rejected task 1", "Task 1 is not rejected.");
+    for (fails, says, is_away) in [
+        (false, done, false),
+        (true, failed, false),
+        (false, done, true),
+        (true, failed, true),
     ] {
         let mut app = cx.new_app();
         let fake = Fake::new();
@@ -164,7 +169,12 @@ fn a_rejection_ends_without_its_window(cx: &mut TestAppContext) {
         reject(&view, cx);
         until(cx, |_| fake.count("decide 1") > 0);
         drop((view, shell));
-        cx.update(|window, _| window.remove_window());
+        if is_away {
+            press(cx, "cmd-w");
+            cx.simulate_visibility_change(WindowVisibility::Hidden);
+        } else {
+            cx.update(|window, _| window.remove_window());
+        }
         fake.state().fails = fails;
         fake.state().holds = None;
         until(cx, |cx| {

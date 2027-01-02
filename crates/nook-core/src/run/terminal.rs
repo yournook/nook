@@ -433,8 +433,8 @@ impl Screen<'_> {
             let (mut output, mut input) = self.pty.split();
             let is_written = self.input.is_empty();
             let enter_at = match self.enter {
-                Enter::At(at) if is_written => Some(at),
-                _ => None,
+                Enter::At(at) => Some(at),
+                Enter::No | Enter::OnceRead => None,
             };
             tokio::select! {
                 read = output.read(&mut self.buffer), if !self.output_ended => {

@@ -19,7 +19,6 @@ use crate::system::environment::Environment;
 use crate::system::files::file_error;
 
 pub(super) const MISSING: &str = "000000";
-const SUBMODULE: &str = "160000";
 
 #[derive(Debug, Serialize, Deserialize)]
 pub(super) struct Touched {
@@ -115,14 +114,7 @@ impl Touched {
         })
     }
 
-    /// `all` are those of the same update.
-    pub(super) fn now(
-        &self,
-        below: &Below,
-        kept: &Path,
-        all: &[Self],
-        made: Made<'_>,
-    ) -> Result<Now, Error> {
+    pub(super) fn now(&self, below: &Below, kept: &Path, made: Made<'_>) -> Result<Now, Error> {
         let failed = |error| file_error(&self.path, &error);
         if self.is_as_before(below, kept).map_err(failed)? {
             return Ok(Now::AsBefore);
@@ -133,21 +125,19 @@ impl Touched {
         };
         let (to_mode, blob) = &self.to;
         let (is_by_git, at) = match spot.kind().map_err(failed)? {
-            None => (true, None),
-            Some(Kind::Dir) => {
-                let is_in_it = |it: &Self| it.path != self.path && it.path.starts_with(&*self.path);
-                (to_mode == SUBMODULE || all.iter().any(is_in_it), None)
-            }
-            Some(Kind::Link) if to_mode != MISSING => {
+            // A directory goes only if nothing is in it.
+            None | Some(Kind::Dir) => (true, None),
+            Some(_) if to_mode == MISSING => (false, None),
+            Some(Kind::Link) => {
                 let target = spot.target().map_err(failed)?;
                 let written = made.git().args(["cat-file", "blob", blob]).bytes()?;
                 (target.as_os_str().as_bytes() == written, None)
             }
-            Some(Kind::File) if to_mode != MISSING => {
+            Some(Kind::File) => {
                 let at = spot.open().and_then(|file| file.metadata()?.modified());
                 (self.is_from_git(&spot, made)?, Some(at.map_err(failed)?))
             }
-            Some(_) => (false, None),
+            Some(Kind::Other) => (false, None),
         };
         Ok(if is_by_git {
             Now::ByGit(at)
@@ -261,7 +251,7 @@ impl Made<'_> {
     }
 }
 
-/// Whether `written` begins with the whole `file`.
+/// Whether `written` begins with the whole `file`. What cannot be read is not the same.
 fn begins(mut written: impl Read, file: File) -> io::Result<bool> {
     let mut file = BufReader::new(file);
     loop {
@@ -270,11 +260,7 @@ fn begins(mut written: impl Read, file: File) -> io::Result<bool> {
             return Ok(true);
         }
         let mut same = vec![0; part.len()];
-        match written.read_exact(&mut same) {
-            Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(false),
-            read => read?,
-        }
-        if same != part {
+        if written.read_exact(&mut same).is_err() || same != part {
             return Ok(false);
         }
         file.consume(same.len());
@@ -282,9 +268,9 @@ fn begins(mut written: impl Read, file: File) -> io::Result<bool> {
 }
 
 fn is_copy(file: &File, now: &Metadata, kept: &Path) -> io::Result<bool> {
-    let copy = match File::open(kept) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-        copy => copy?,
+    // Without it, nobody knows.
+    let Ok(copy) = File::open(kept) else {
+        return Ok(false);
     };
     let before = copy.metadata()?;
     Ok(

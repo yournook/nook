@@ -155,3 +155,33 @@ pub(super) fn others_in<'e>(touched: &BTreeSet<&Path>, entries: &'e [u8]) -> Vec
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use nook_test_support::TempHome;
+
+    use super::*;
+
+    #[test]
+    fn the_lock_goes_if_the_index_is_not_put_back() {
+        let home = TempHome::new();
+        let (path, copy) = (home.path().join("index"), home.path().join("copy"));
+        fs::write(&path, "now").unwrap();
+        fs::write(&copy, "before").unwrap();
+        let index = Index::read(home.path()).unwrap().unwrap();
+        let lock = lock_of(&path);
+
+        index.lock(&home.path().join("nothing")).unwrap_err();
+        assert!(!lock.exists());
+        let locked = index.lock(&copy).unwrap();
+        assert!(lock.exists());
+        index.lock(&copy).unwrap_err();
+        assert!(lock.exists(), "it is not that of the second one");
+        drop(locked);
+        assert!(!lock.exists());
+        assert_eq!(fs::read(&path).unwrap(), b"now");
+
+        index.lock(&copy).unwrap().put().unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"before");
+    }
+}

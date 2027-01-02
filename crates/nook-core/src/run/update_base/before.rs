@@ -228,7 +228,7 @@ impl Before {
                 let beside = beside_of(number);
                 drop(spot.beside(&beside).and_then(|beside| beside.remove()));
             }
-            match file.now(&below, &dir.copy(number), &self.files, made) {
+            match file.now(&below, &dir.copy(number), made) {
                 Ok(Now::ByGit(at)) => {
                     last_file = last_file.max(at);
                     by_git.push((number, file));
@@ -382,5 +382,19 @@ fn try_to(what: &str, done: Result<(), Error>) {
     if let Err(error) = done {
         let error = describe(&error);
         tracing::warn!(error, "could not {what} after an update of the base branch");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::system::logging::logged;
+
+    #[test]
+    fn the_log_says_what_did_not_work() {
+        let failed = Err(Error::other("the disk is full"));
+        let ((), log) = logged(|| try_to("put a file back", failed));
+        assert!(log.contains("could not put a file back after"), "{log}");
+        assert!(log.contains("the disk is full"), "{log}");
     }
 }

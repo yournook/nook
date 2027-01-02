@@ -1,13 +1,17 @@
 //! A project whose `origin` is a repository on GitHub, and what others do there.
 
+use std::collections::BTreeMap;
 use std::fs;
+use std::time::SystemTime;
 
 use nook_protocol::base::{BaseRefusal, BaseUpdated, StartedFrom};
 use nook_test_support::{FakeGitHub, TempHome, TestRepo, git, wait_while_exists};
 
+use crate::records::github_base::{Known, heard, whom_to_ask};
 use crate::records::status::TaskDetails;
 use crate::records::task::TaskId;
 use crate::service::scheduler::fixture::{App, until};
+use crate::system::environment::Environment;
 
 /// The agent runs its prompt as a shell script. In it, `$repo` is the repository.
 pub(in super::super) const TOML: &str = "max_parallel = 10\n\
@@ -186,6 +190,22 @@ impl OnGitHub {
             &self.github.repository(),
             &["update-ref", "-d", "refs/heads/main"],
         );
+    }
+
+    /// What nook knows once GitHub has named these commits for `main`.
+    pub(in super::super) fn named<'a>(
+        &self,
+        answers: impl IntoIterator<Item = (&'a String, SystemTime)>,
+    ) -> Known {
+        let (nook, project, repo) = (&self.app.nook, &self.app.project, self.app.repo.path());
+        let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
+        let remote = whom_to_ask(nook, project, repo, &environment).unwrap();
+        let origin = remote.unwrap().origin;
+        for (commit, at) in answers {
+            let named = BTreeMap::from([("main".to_owned(), commit.clone())]);
+            heard(nook, project, &origin, &named, at).unwrap();
+        }
+        Known::read(nook, project)
     }
 
     pub(in super::super) fn main(&self) -> String {

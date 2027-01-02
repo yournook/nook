@@ -370,3 +370,16 @@ async fn take_in_base_does_not_keep_a_person_from_updating() {
     fs::write(settings, "[worktree]\ntake_in_base = false\n").unwrap();
     assert_eq!(updated(&on).await.commits, 1);
 }
+
+/// Here, an update would be refused, because the branch is checked out twice.
+#[tokio::test]
+async fn nothing_is_done_if_the_branch_has_everything() {
+    let on = OnGitHub::new();
+    let place = on.app.home.path().join("second").display().to_string();
+    let add = ["worktree", "add", "-q", "--force", &place, "main"];
+    on.app.repo.git(&add);
+    assert_eq!(updated(&on).await.commits, 0);
+    on.others_push("code", "theirs\n");
+    let why = on.update().await.unwrap_err().why;
+    assert!(matches!(why, WhyNotUpdated::Git { .. }), "{why:?}");
+}

@@ -130,6 +130,34 @@ async fn a_file_that_ends_early_is_from_git() {
     assert_eq!(left_by(why).1, ["code"], "Git has written less");
 }
 
+#[tokio::test]
+async fn what_somebody_makes_at_the_place_of_a_deleted_file_stays() {
+    let fixture = Fixture::with("echo ours > gone", "rm gone");
+    let why = fixture.refuses_after(": > gone").await;
+    assert_eq!(left_by(why).1, ["gone"]);
+    assert_eq!(fixture.read("gone"), "");
+}
+
+#[tokio::test]
+async fn an_empty_directory_of_the_person_stays() {
+    let fixture = Fixture::with("true", "mkdir -p a/b c; : > a/b/new; : > c/new");
+    fs::create_dir(fixture.path("a")).unwrap();
+    let why = fixture.refuses_after("true").await;
+    assert!(matches!(why, Some(WhyNotUpdated::Git { .. })), "{why:?}");
+    fixture.assert_as_before();
+    let is_there = ["a", "a/b", "c"].map(|dir| fixture.path(dir).exists());
+    assert_eq!(is_there, [true, false, false]);
+}
+
+#[tokio::test]
+async fn without_a_reason_of_git_the_first_line_says_why() {
+    let fixture = Fixture::new();
+    let says = "echo >&2; echo 'ask me first.' >&2; echo 'or not' >&2; kill -9 $PPID";
+    let said = "ask me first".to_owned();
+    let why = fixture.refuses_after(says).await;
+    assert_eq!(why, Some(WhyNotUpdated::Git { said }));
+}
+
 /// Git makes an empty directory for it.
 #[tokio::test]
 async fn the_directory_of_a_new_submodule_goes_again() {

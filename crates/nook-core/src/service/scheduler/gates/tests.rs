@@ -1,6 +1,7 @@
 //! Protects `docs/security-model.md#what-nook-protects`.
 
 use std::fs;
+use std::time::SystemTime;
 
 use nook_protocol::base::WhyNotUpdated;
 use nook_protocol::event::Event;
@@ -187,6 +188,22 @@ async fn gates_that_a_lead_has_changed_stop_the_project_when_it_ends() {
     ends(&on);
     until("the project is stopped", || stop_of(&on).is_some()).await;
     is_stopped_for_the_gates(&on);
+    // The stop has named it, and nobody is at work anymore.
+    until("nook looks no longer", || {
+        !Known::read(&on.app.nook, &on.app.project).is_watched
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_commit_of_github_that_git_has_lost_does_not_keep_nook_from_seeing_a_change() {
+    let on = on_github();
+    lead_weakens(&on).await;
+    on.named([(&"1".repeat(40), SystemTime::now())]);
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    scheduler.stop_for(project, Heard::Answer).await.unwrap();
+    is_stopped_because(&on, "GitHub does not have that change");
+    ends(&on);
 }
 
 #[tokio::test]

@@ -1,0 +1,151 @@
+//! See section 2.11 of `docs/agent-behavior.md`.
+
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::time::SystemTime;
+
+use jiff::Timestamp;
+use serde::Deserialize;
+
+use crate::file::{each_line, first_line};
+use crate::tokens::Used;
+use crate::{RunRecords, Tokens};
+
+/// Below the directory with this name, the records are in one for each year, month, and day.
+const RECORDS: &str = "sessions";
+const DEPTH: usize = 3;
+
+#[derive(Debug, Deserialize)]
+struct Line {
+    #[serde(rename = "type")]
+    kind: String,
+    timestamp: Timestamp,
+}
+
+#[derive(Debug, Deserialize)]
+struct Recorded {
+    payload: Answer,
+}
+
+#[derive(Debug, Deserialize)]
+struct Answer {
+    response_id: Option<String>,
+    usage: Usage,
+}
+
+/// Codex says 0 for a detail that the server did not tell.
+#[expect(clippy::struct_field_names, reason = "the lines have these names")]
+#[derive(Debug, Deserialize)]
+struct Usage {
+    /// With both numbers about the cache.
+    input_tokens: u64,
+    #[serde(default)]
+    cached_input_tokens: u64,
+    #[serde(default)]
+    cache_write_input_tokens: u64,
+    output_tokens: u64,
+    #[serde(default)]
+    reasoning_output_tokens: u64,
+}
+
+impl From<Usage> for Used {
+    fn from(usage: Usage) -> Self {
+        let (cache_read, cache_written) =
+            (usage.cached_input_tokens, usage.cache_write_input_tokens);
+        let of_cache = cache_read.saturating_add(cache_written);
+        Self {
+            input: usage.input_tokens.saturating_sub(of_cache),
+            cache_read,
+            cache_written,
+            output: usage.output_tokens,
+            reasoning: usage.reasoning_output_tokens,
+            cost: 0.0,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct First {
+    payload: Meta,
+}
+
+#[derive(Debug, Deserialize)]
+struct Meta {
+    /// Of the agent, also in the record of a subagent.
+    session_id: String,
+}
+
+pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
+    let mut records: HashSet<PathBuf> = HashSet::new();
+    for transcript in run.transcripts {
+        records.insert(transcript.path.to_owned());
+        for record in changed_next_to(transcript.path, run.since) {
+            let first = first_line::<First>(&record)?;
+            if first.is_some_and(|first| first.payload.session_id == transcript.session) {
+                records.insert(record);
+            }
+        }
+    }
+    let mut used = Used::default();
+    let mut has_answers = false;
+    let mut known = HashSet::new();
+    for record in records {
+        each_line(&record, |line| {
+            let is_answer = serde_json::from_slice(line).is_ok_and(|Line { kind, timestamp }| {
+                kind == "token_usage_record" && SystemTime::from(timestamp) >= run.since
+            });
+            if !is_answer {
+                return;
+            }
+            let Ok(Recorded { payload }) = serde_json::from_slice(line) else {
+                return;
+            };
+            if payload.response_id.is_none_or(|id| known.insert(id)) {
+                used += payload.usage.into();
+                has_answers = true;
+            }
+        })?;
+    }
+    if !has_answers {
+        // Versions that do not write such lines are still in use.
+        return Ok(Tokens::UNKNOWN);
+    }
+    let tokens = used.tokens(run.is_whole);
+    Ok(Tokens {
+        cache_read: tokens.cache_read.unless_zero(),
+        cache_written: tokens.cache_written.unless_zero(),
+        ..tokens
+    })
+}
+
+/// The records of all conversations that changed since then. Those of subagents are among them, in
+/// the directory of the day on which each began. What cannot be read is left out.
+fn changed_next_to(transcript: &Path, since: SystemTime) -> Vec<PathBuf> {
+    let records = { transcript.ancestors().nth(DEPTH + 1) }
+        .filter(|dir| dir.file_name() == Some(OsStr::new(RECORDS)));
+    let mut dirs: Vec<_> = records.map(Path::to_owned).into_iter().collect();
+    for _ in 0..DEPTH {
+        let below = dirs.iter().flat_map(|dir| entries(dir));
+        let below = below.filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()));
+        dirs = below.map(|entry| entry.path()).collect();
+    }
+    let files = dirs.iter().flat_map(|dir| entries(dir));
+    let changed = files.filter(|entry| {
+        let changed = { entry.metadata().ok() }.filter(fs::Metadata::is_file);
+        changed.is_some_and(|it| it.modified().is_ok_and(|at| at >= since))
+    });
+    let records = changed.map(|entry| entry.path());
+    records
+        .filter(|path| path.extension() == Some(OsStr::new("jsonl")))
+        .collect()
+}
+
+fn entries(dir: &Path) -> impl Iterator<Item = fs::DirEntry> + use<> {
+    fs::read_dir(dir).into_iter().flatten().flatten()
+}
+
+#[cfg(test)]
+mod tests;

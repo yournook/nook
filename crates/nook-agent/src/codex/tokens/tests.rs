@@ -1,0 +1,98 @@
+//! The lines are as Codex 0.180.0 wrote them, without what nobody reads here.
+
+use std::path::Path;
+use std::time::{Duration, SystemTime};
+
+use crate::codex::Codex;
+use crate::tokens::tests::{Dir, shown, time};
+use crate::{Adapter as _, Amount, RunRecords, Tokens, Transcript};
+
+const ROOT: &str = "01a2d576-3361-7701-8871-b41fd3533971";
+const OTHER: &str = "01a2d576-9999-7701-8871-b41fd3533971";
+const RECORD: &str = "sessions/2027/01/02/rollout-a.jsonl";
+
+fn meta(session: &str) -> String {
+    format!(
+        r#"{{"timestamp":"2027-01-02T08:00:00.000Z","type":"session_meta","payload":{{"session_id":"{session}","id":"x"}}}}"#
+    ) + "\n"
+}
+
+/// 600 of the input were read from the cache, and 100 written to it.
+fn answer(minute: u32, id: &str, input: u64) -> String {
+    format!(
+        r#"{{"timestamp":"2027-01-02T08:{minute}:00.000Z","type":"token_usage_record","payload":{{"session_id":"{ROOT}","response_id":"{id}","model":"m","usage":{{"input_tokens":{input},"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
+    ) + "\n"
+}
+
+fn read(dir: &Dir, is_whole: bool) -> Tokens {
+    let transcript = Transcript {
+        session: ROOT,
+        path: &dir.path().join(RECORD),
+    };
+    Codex
+        .tokens(&RunRecords {
+            transcripts: &[transcript],
+            files: Path::new("/gone"),
+            since: time("2027-01-02T08:10:00Z"),
+            is_whole,
+        })
+        .unwrap()
+}
+
+/// #607: "Resumed conversations must not be counted twice".
+#[test]
+fn only_the_answers_of_this_run_count_and_the_cache_is_no_input() {
+    let dir = Dir::new("codex-tokens");
+    let earlier = answer(1, "resp_1", 9000);
+    let lines = [
+        meta(ROOT),
+        earlier,
+        answer(11, "resp_2", 1000),
+        answer(12, "resp_3", 800),
+    ];
+    dir.write(RECORD, &lines.concat());
+    let tokens = read(&dir, true);
+    assert_eq!(shown(&tokens), "1900 400 1200 200 100 40");
+    assert_eq!(tokens.cost_micro_usd, Amount::UNKNOWN);
+    assert_eq!(shown(&read(&dir, false)), "1900+ 400+ 1200+ 200+ 100+ 40+");
+}
+
+/// #607: "Subagents of the agent count".
+#[test]
+fn the_records_of_subagents_count_and_those_of_other_agents_do_not() {
+    let dir = Dir::new("codex-subagents");
+    dir.write(RECORD, &(meta(ROOT) + &answer(11, "resp_1", 1000)));
+    // It is from another day, and can have a copy of an answer.
+    let of_subagent = meta(ROOT) + &answer(11, "resp_1", 1000) + &answer(12, "resp_2", 800);
+    dir.write("sessions/2026/12/31/rollout-b.jsonl", &of_subagent);
+    let of_other = meta(OTHER) + &answer(12, "resp_3", 5000);
+    dir.write("sessions/2027/01/02/rollout-c.jsonl", &of_other);
+    // It did not change in this run.
+    let old = dir.write(
+        "sessions/2026/12/31/rollout-d.jsonl",
+        &(meta(ROOT) + &answer(13, "resp_4", 5000)),
+    );
+    let before = SystemTime::UNIX_EPOCH + Duration::from_secs(1);
+    let old = std::fs::File::options().write(true).open(old).unwrap();
+    old.set_modified(before).unwrap();
+    assert_eq!(shown(&read(&dir, true)), "1900 400 1200 200 100 40");
+}
+
+#[test]
+fn what_codex_was_not_told_is_unknown_and_the_total_is_not() {
+    let dir = Dir::new("codex-untold");
+    let line = answer(11, "resp_1", 1000)
+        .replace(":600", ":0")
+        .replace(":100,", ":0,")
+        .replace(":20,", ":0,");
+    dir.write(RECORD, &(meta(ROOT) + &line));
+    assert_eq!(shown(&read(&dir, true)), "1050 1000 - - 50 -");
+}
+
+#[test]
+fn a_record_without_such_lines_says_nothing() {
+    let dir = Dir::new("codex-old");
+    assert_eq!(read(&dir, true), Tokens::UNKNOWN);
+    dir.write(RECORD, &meta(ROOT));
+    assert_eq!(read(&dir, true), Tokens::UNKNOWN);
+}

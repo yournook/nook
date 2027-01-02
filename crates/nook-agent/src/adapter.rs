@@ -4,7 +4,7 @@ use std::fmt::Debug;
 use std::io::{self, BufRead};
 use std::path::{Path, PathBuf};
 
-use crate::{Hook, ReachedLimit, Report, Sandbox};
+use crate::{Hook, ReachedLimit, Report, RunRecords, Sandbox, Tokens};
 
 /// What nook does for one kind of agent and not for another.
 ///
@@ -75,6 +75,13 @@ pub trait Adapter: Debug + Sync {
     /// guesses.
     fn reached_limit(&self, _transcript: &[u8]) -> Option<ReachedLimit> {
         None
+    }
+
+    /// What the agent and its subagents used in one run, as far as they say it. An earlier run in
+    /// the same conversation never counts. [`Tokens::UNKNOWN`] if nobody knows where an agent of
+    /// this kind says it.
+    fn tokens(&self, _run: &RunRecords<'_>) -> io::Result<Tokens> {
+        Ok(Tokens::UNKNOWN)
     }
 
     /// `printed` is the end of its standard output. `None` if the agent cannot print its messages

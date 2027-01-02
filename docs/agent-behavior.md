@@ -799,6 +799,17 @@ numbers. "Tried" in this section means that.
   number as `totalCostUSD` and needs `--output-format json` or `stream-json`.
 - The `assistant` lines of `stream-json` have only the `output_tokens` with which the answer began,
   such as 1, so nook does not count with them. **tried**.
+- **After a SIGTERM** (exit code 143) the line `cost-state` is there, without the answer that was cut
+  off. **After a SIGKILL** there is none. The one of the next run then has what the one before had,
+  and its own run, but not the killed one. So the difference stays right for that run. **tried**.
+- Claude Code also writes `assistant` lines itself, such as for an error. Their `model` is
+  `<synthetic>`, their `id` is a UUID, and all of their numbers are 0. **tried**.
+
+So nook takes the last `cost-state` of the run without the last one before it. The numbers are exact
+if Claude Code ended by itself and no answer came after that line. Otherwise nook adds up the answers
+in the transcript and in those of the subagents, each `message.id` once and only those of this run,
+and says "at least". The cost is `totalCostUSD`, which Claude Code computes from the prices of the
+API, also for a login with a plan. 0 for the thinking is "unknown".
 
 ## 2. Codex
 
@@ -1261,6 +1272,18 @@ fake server, as in section 1.14. The source is that of tag `rust-v0.180.0`.
   of a thread printed the sum of both. **tried**. The line `token_count` in the transcript has such a
   sum too. So nook counts the `token_usage_record` of the run.
 - Codex tells no cost. **source**.
+- **A subagent has a transcript of its own**, in the directory of the day on which it began. The
+  `session_id` in its first line, `session_meta`, is that of the agent, and so is the one in its
+  `token_usage_record`. A subagent that was forked from the conversation did not get the
+  `token_usage_record` of the agent. **tried**.
+- `turn.completed` leaves out what subagents used. **tried**.
+- The review of an operation by the model (`guardian`) is told in the transcript in an
+  `event_msg` of another form. **source**, not tried. nook does not count it.
+
+So nook adds up the `token_usage_record` of this run in all transcripts below `sessions` that belong
+to the conversation, each `response_id` once. The numbers are exact if Codex ended by itself. What
+was read from the cache and what was written to it is taken off the input. 0 for one of these two or
+for the reasoning is "unknown", and then the input can have it. The total is known all the same.
 
 ## 3. OpenCode 1.19.6
 
@@ -1814,6 +1837,16 @@ fake server, as in section 1.14. The source is that of tag `v2.6.7`.
 - The cost is what the provider says, or else is computed from the prices that OpenCode knows, and
   0 without them. **source** (the same file).
 - The same sums are in the table `session` of the database. **source** (`core/src/session/sql.ts`).
+- All of these events came before `location.shutdown`, with which OpenCode ends. The plugin gets
+  `session.created` for a subagent, but not for the session of the agent, which is there before the
+  plugin is. The plugin of nook, in 2.6.7, wrote down a new session and a second run in it, and what
+  nook read from that was what the server had given. **tried**.
+
+So the plugin of nook writes these events into `tokens.jsonl` next to itself, and nook takes the last
+`session.usage.updated` of each session. If the session can be older than the run (the arguments name
+one, or a person talks to the agent), nook takes off the first sum without the steps in front of it.
+The title and a compaction before the first answer can be missing then, so the numbers say "at
+least". They do so too if a step did not end. 0 is always "unknown".
 
 ## 5. How herdr and Orca do it
 

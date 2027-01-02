@@ -9,6 +9,7 @@
 mod adapter;
 mod claude_code;
 mod codex;
+mod file;
 mod kind;
 mod opencode;
 mod operation;
@@ -16,15 +17,18 @@ mod options;
 mod sandbox;
 mod session;
 pub mod text;
+mod tokens;
 mod usage;
 
 pub use adapter::{
     Adapter, Arg, CheckResume, CheckVersion, Conversation, DataDir, Dialog, LeadContext, LeadStart,
     Login, Printed, Resume, Start, StartContext, Step, Temporary, UsageQuery,
 };
+pub use file::open_file;
 pub use kind::{Kind, UnknownKind};
 pub use operation::{
     Answer, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
 };
 pub use sandbox::{DATA_DIR, Sandbox};
+pub use tokens::{Amount, RunRecords, Tokens, Transcript};
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

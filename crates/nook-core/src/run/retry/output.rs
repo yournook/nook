@@ -79,7 +79,7 @@ impl FailedGate {
         let mut outputs = Vec::new();
         for (name, path) in named.into_iter().flatten() {
             // Reading a pipe in place of the file would not end.
-            if !record::open(path).is_ok_and(|file| file.is_some()) {
+            if !nook_agent::open_file(path).is_ok_and(|file| file.is_some()) {
                 continue;
             }
             // The agent is told where it is, also if it cannot be read.

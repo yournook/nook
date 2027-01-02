@@ -1,6 +1,7 @@
 // nook wrote this plugin for one run of OpenCode 2. It asks nook before each operation, and an
 // operation that nook refuses, or cannot be asked about, does not happen.
 import { spawn } from "node:child_process";
+import { appendFileSync } from "node:fs";
 
 const NOOK = {nook};
 const WORKTREE = {worktree};
@@ -9,6 +10,15 @@ const WORKTREE = {worktree};
 const DATABASE = {database};
 // OpenCode waits for a plugin without a limit. `nook hook` gives up earlier by itself.
 const LIMIT_MS = 10_000;
+// nook reads in this file what the agent and its subagents used.
+const TOKENS = {tokens};
+const ABOUT_TOKENS = new Set([
+  "session.created",
+  "session.step.started",
+  "session.step.ended",
+  "session.step.failed",
+  "session.usage.updated",
+]);
 
 // Gives the message to `nook hook`, and throws unless nook has nothing against it.
 const tell = (message) =>
@@ -45,6 +55,16 @@ const tell = (message) =>
     });
   });
 
+const keep = (line) => appendFileSync(TOKENS, JSON.stringify(line) + "\n");
+
+const keepTokens = async (events) => {
+  for await (const { type, data } of events) {
+    if (!ABOUT_TOKENS.has(type)) continue;
+    const { sessionID, assistantMessageID, cost, tokens } = data;
+    keep({ type, data: { sessionID, assistantMessageID, cost, tokens } });
+  }
+};
+
 export default {
   id: "nook",
   setup: async (ctx) => {
@@ -64,6 +84,10 @@ export default {
           else env.OPENCODE_DB = DATABASE;
         });
       }
+    } catch {}
+    try {
+      // It goes on until OpenCode ends, so nothing waits for it.
+      keepTokens(ctx.event.subscribe()).catch(() => keep({ type: "nook.lost" })).catch(() => {});
     } catch {}
     await tell({ event: "started" }).catch(() => {});
   },

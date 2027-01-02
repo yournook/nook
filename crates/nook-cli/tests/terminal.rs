@@ -2,9 +2,13 @@
 
 mod common;
 
+use std::fs;
+
 use common::LONG;
 use common::project::Project;
-use nook_test_support::{FakeAgent, Terminal, TerminalOptions};
+use nook_test_support::{
+    FakeAgent, Step, Terminal, TerminalOptions, is_live_process, run_until_stopped, wait_until,
+};
 
 impl Project {
     /// Its agent adds a file, and its gate wants one more, `corrected`.
@@ -85,6 +89,44 @@ fn a_terminal_of_the_clone_is_closed_from_elsewhere_and_a_closed_task_has_none()
     assert!(screen.contains(says), "{screen}");
     let says = fixture.refused(&["terminal"]);
     assert!(says.contains("terminal"), "{says}");
+}
+
+#[test]
+fn while_the_agent_works_there_the_last_row_says_so() {
+    let agent = FakeAgent::new().step(Step::RunUntilStopped);
+    let fixture = Project::with_agent(&agent, "");
+    fixture.repo.set_user();
+    fixture.nook(&["run", "a prompt"], 0);
+    fixture.wait_for_state(1, "running");
+    let terminal = fixture.terminal(&["1"]);
+    let says = "The agent works here too. What you change now counts as its work";
+    let screen = terminal.screen_text();
+    let last = screen.trim_end().lines().last();
+    assert_eq!(last.map(str::trim_end), Some(says), "{screen}");
+    runs(&terminal, "test \"$(stty size)\" = '39 132'");
+    ends(terminal, b"exit\r", "the terminal of task 1 is closed");
+}
+
+/// It can work in a worktree that the next daemon removes.
+#[test]
+fn what_ignores_the_end_of_a_killed_daemon_ends_when_the_next_one_starts() {
+    let fixture = Project::new();
+    let program = format!("echo $$ > ~/program-id\nexec {}\n", run_until_stopped());
+    fixture.put("program", &program);
+    let terminal = fixture.terminal(&["1"]);
+    runs(&terminal, "{ nohup sh ~/program > ~/out 2>&1 & } ");
+    fixture.wait_for_file("program-id");
+    let left = "left the terminal of task 1, which stays open";
+    ends(terminal, b"\x07q", left);
+    let id = || fs::read_to_string(fixture.path("program-id")).unwrap();
+    let id = wait_until(LONG, || id().trim().parse::<u32>());
+
+    fixture.kill_daemon();
+    assert!(is_live_process(id));
+    fixture.prints(&["status"]);
+
+    assert!(!is_live_process(id));
+    assert_eq!(fixture.details(1)["has_terminal"], false);
 }
 
 /// The same from the board.

@@ -14,7 +14,7 @@ This crate lets your phone or tablet use nook on your computer. The daemon of no
 
 Your computer reads each line that a device sends as a request of the protocol, and writes it again from what it has read. So the daemon gets what was understood and nothing else.
 
-**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before. When you revoke a device, the terminals that it opened close too, with everything that runs in them. Your computer itself tells the daemon which device opens one.
+**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before. When you revoke a device, the terminals that it opened close too, and when you turn devices off, those that any device opened. [Security](../../../docs/security-model.md#the-terminal-of-a-person) says what can go on then. Your computer itself tells the daemon which device opens one.
 
 **Strangers can hold little.** A connection has 10 seconds to prove whose it is, and at most 16 are open at once before that, 4 of them from the same address. With IPv6, a whole /64 network counts as one address. A key that is not in the list gets no answer that says why.
 

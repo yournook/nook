@@ -19,6 +19,12 @@ impl Version {
         self > Self([0, 1, 0])
     }
 
+    /// Whether `nook self update` of this nook can update the app too, and say each step.
+    #[must_use]
+    pub(super) fn updates_app(self) -> bool {
+        self > Self([0, 1, 1])
+    }
+
     /// It is made of the version alone, so no text from elsewhere decides what a browser opens.
     #[must_use]
     pub fn page(self) -> String {

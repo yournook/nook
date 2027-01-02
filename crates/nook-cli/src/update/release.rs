@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, ensure};
-use nook_client::update::Version;
+use nook_client::update::{Target, Version};
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
@@ -28,21 +28,22 @@ pub enum Source {
     Directory(String),
 }
 
+/// The files of one release, as far as they are needed.
 #[derive(Debug)]
-pub struct Download {
+pub struct Files {
+    version: Version,
+    base: String,
     dir: TempDir,
-    archive: String,
-    /// What the release says.
-    checksum: String,
+    /// The checksum of each file, as the release says.
+    sums: String,
 }
 
+/// One of them, which is not checked yet.
 #[derive(Debug)]
-pub struct Checked(TempDir);
-
-impl Checked {
-    pub fn program(&self) -> PathBuf {
-        self.0.path().join("nook")
-    }
+pub struct Archive {
+    path: PathBuf,
+    name: String,
+    checksum: String,
 }
 
 impl Source {
@@ -93,32 +94,19 @@ impl Source {
         Ok(release.body)
     }
 
-    pub fn download(&self, version: Version) -> anyhow::Result<Download> {
+    pub fn files(&self, version: Version) -> anyhow::Result<Files> {
         // Not the latest one, which may be another by now.
         let base = match self {
             Self::GitHub => format!("{RELEASES}/download/v{version}"),
             Self::Directory(url) => url.clone(),
         };
-        let system = if cfg!(target_os = "macos") {
-            "apple-darwin"
-        } else {
-            "unknown-linux-musl"
-        };
-        let archive = format!("nook-{ARCH}-{system}.tar.gz");
         let dir = tempfile::tempdir()?;
         let sums = download(&base, "SHA256SUMS", dir.path(), &[])?;
-        let sums = String::from_utf8_lossy(&sums);
-        let checksum = sums
-            .lines()
-            .filter_map(|line| line.split_once("  "))
-            .find_map(|(sum, name)| (name == archive).then(|| sum.to_owned()));
-        let checksum =
-            checksum.with_context(|| format!("the release {version} has no {archive}"))?;
-        download(&base, &archive, dir.path(), &[])?;
-        Ok(Download {
+        Ok(Files {
+            version,
+            base,
             dir,
-            archive,
-            checksum,
+            sums: String::from_utf8_lossy(&sums).into_owned(),
         })
     }
 }
@@ -129,36 +117,63 @@ struct Release {
     body: String,
 }
 
-impl Download {
-    /// Unpacks the program if the checksum is right.
-    pub fn checked(self) -> anyhow::Result<Checked> {
+impl Files {
+    /// Where its files are until they are in their places.
+    pub fn dir(&self) -> &Path {
+        self.dir.path()
+    }
+
+    pub fn download(&self, target: Target) -> anyhow::Result<Archive> {
+        let name = match target {
+            Target::Nook if cfg!(target_os = "macos") => format!("nook-{ARCH}-apple-darwin.tar.gz"),
+            Target::Nook => format!("nook-{ARCH}-unknown-linux-musl.tar.gz"),
+            Target::App => "nook-app-aarch64-apple-darwin.tar.gz".to_owned(),
+        };
+        let lines = self.sums.lines();
+        let checksum = lines
+            .filter_map(|line| line.split_once("  "))
+            .find_map(|(sum, of)| (of == name).then(|| sum.to_owned()));
+        let checksum =
+            checksum.with_context(|| format!("the release {} has no {name}", self.version))?;
+        download(&self.base, &name, self.dir(), &[])?;
+        Ok(Archive {
+            path: self.dir().join(&name),
+            name,
+            checksum,
+        })
+    }
+}
+
+impl Archive {
+    /// Unpacks only `part` into the directory `to`, if the checksum is right. Other files, such as
+    /// licenses, are not needed.
+    pub fn unpack(&self, part: &str, to: &Path, options: &[&str]) -> anyhow::Result<()> {
         let Self {
-            dir,
-            archive,
+            path,
+            name,
             checksum,
         } = self;
-        let path = dir.path().join(&archive);
-        let sum = Sha256::digest(read(&path)?);
+        let sum = Sha256::digest(read(path)?);
         ensure!(
-            format!("{sum:x}") == checksum,
-            "the checksum of {archive} is wrong, so nook was not changed. Try again later."
+            format!("{sum:x}") == *checksum,
+            "the checksum of {name} is wrong, so nook was not changed. Try again later."
         );
-        // Other files in the archive, such as licenses, are not needed.
         let tar = Command::new("tar")
             .arg("-xzf")
             .arg(path)
             .arg("-C")
-            .arg(dir.path())
-            .arg("nook")
+            .arg(to)
+            .args(options)
+            .arg(part)
             .stdin(Stdio::null())
             .output()
             .context("could not run tar")?;
         ensure!(
             tar.status.success(),
-            "could not unpack {archive}: {}",
+            "could not unpack {name}: {}",
             String::from_utf8_lossy(&tar.stderr).trim()
         );
-        Ok(Checked(dir))
+        Ok(())
     }
 }
 

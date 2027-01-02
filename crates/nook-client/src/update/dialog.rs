@@ -198,25 +198,52 @@ impl Dialog {
     /// It always asks for the newest version, because the one that is known can be withdrawn.
     pub fn open(&mut self) -> Option<Next> {
         self.is_open = true;
+        if matches!(self.stage, Stage::CouldNotUpdate(_)) || self.has_an_update() {
+            return None;
+        }
+        self.stage = Stage::Looking;
+        self.problem = None;
+        Some(Next::Work(Work::Ask))
+    }
+
+    /// For a button that says by itself that it updates, where nobody has to read of the new version
+    /// first. It only shows an update that runs or has been done already.
+    pub fn update(&mut self) -> Option<Next> {
+        self.is_open = true;
+        if self.has_an_update() {
+            return None;
+        }
+        self.offered = None;
+        Some(Next::Work(self.begin()))
+    }
+
+    /// Whether one runs, or a newer version is in place.
+    fn has_an_update(&mut self) -> bool {
         match self.stage {
             Stage::Updating(_)
             | Stage::Opening(_)
             | Stage::Ready(_)
             | Stage::Installed(_)
-            | Stage::Waiting(..)
-            | Stage::CouldNotUpdate(_) => return None,
+            | Stage::Waiting(..) => return true,
             Stage::Looking
             | Stage::Offer(_)
             | Stage::Newest
             | Stage::Older(_)
-            | Stage::CouldNotLook(_) => {}
+            | Stage::CouldNotLook(_)
+            | Stage::CouldNotUpdate(_) => {}
         }
         if let Some(installed) = self.news.installed {
             self.stage = Stage::Installed(installed);
-            return None;
         }
-        self.stage = Stage::Looking;
-        Some(Next::Work(Work::Ask))
+        self.news.installed.is_some()
+    }
+
+    fn begin(&mut self) -> Work {
+        self.downloads = None;
+        self.stage = Stage::Updating(Part::Download);
+        self.starts = true;
+        self.problem = None;
+        Work::Update
     }
 
     #[must_use]
@@ -255,11 +282,7 @@ impl Dialog {
                 if let Stage::Offer(newer) = stage {
                     self.offered = Some(newer.version);
                 }
-                self.downloads = None;
-                self.stage = Stage::Updating(Part::Download);
-                self.starts = true;
-                self.problem = None;
-                Work::Update
+                self.begin()
             }
             (Choice::StartAgain, &Stage::Installed(version)) => {
                 self.stage = Stage::Opening(version);
@@ -314,12 +337,12 @@ impl Dialog {
 
     fn step(&mut self, step: Step) {
         self.stage = match step {
-            Step::Downloading { version } => {
+            Step::Downloading { version, .. } => {
                 self.downloads = Some(version);
                 Stage::Updating(Part::Download)
             }
             Step::Checking => Stage::Updating(Part::Check),
-            Step::Replacing => Stage::Updating(Part::Replace),
+            Step::Replacing { .. } => Stage::Updating(Part::Replace),
             Step::Updated {
                 version,
                 active_tasks,
@@ -329,7 +352,12 @@ impl Dialog {
                 // The person has to read it first.
                 self.starts &= problem.is_none();
                 self.problem = problem;
-                Stage::Installed(version)
+                if version > self.own {
+                    Stage::Installed(version)
+                } else {
+                    // An app was this version before, and only the program was older.
+                    Stage::Newest
+                }
             }
             // Another screen was faster.
             Step::UpToDate { version, .. } if version > self.own => Stage::Installed(version),
@@ -400,12 +428,15 @@ impl Dialog {
             Stage::Updating(_) => all.extend(self.instead()),
             Stage::Installed(_) => all.extend(self.problem.clone()),
             Stage::Waiting(_, why) => all.push(format!("The new version says: {why}")),
-            Stage::Newest => all.extend(self.news.waits.map(|version| {
-                format!(
-                    "The daemon is still the version before, because a task or a lead is active. \
-                     It changes to nook {version} when nothing is active anymore."
-                )
-            })),
+            Stage::Newest => {
+                all.extend(self.problem.clone());
+                all.extend(self.news.waits.map(|version| {
+                    format!(
+                        "The daemon is still the version before, because a task or a lead is \
+                         active. It changes to nook {version} when nothing is active anymore."
+                    )
+                }));
+            }
             _ => {}
         }
         all

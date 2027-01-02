@@ -43,6 +43,10 @@ if [ "${2-}" = --trial ]; then
   set_value CFBundleIdentifier dev.yournook.nook.trial
   set_value CFBundleName 'nook trial'
 fi
+if [ -n "${NOOK_RELEASE-}" ]; then
+  # `nook self update` replaces no other app.
+  /usr/libexec/PlistBuddy -c 'Add NookRelease string 1' "$contents/Info.plist"
+fi
 codesign --force --sign - "$made/nook.app"
 codesign --verify --strict "$made/nook.app"
 

@@ -17,7 +17,8 @@
   and in what the next agent of the task is told. It is translated into ja, es, fr, and de.
 - **Protocol, additive only:** `can_be_told` in the message of an agent, `news` in
   `operation_answered`, the events `end_announced` and `done_said`, the signal `work_unfinished`, and
-  the trigger `work_unfinished` from Verifying to Error, also in `formal/`. A missing `answer` is still an error, and blocks the operation.
+  the trigger `work_unfinished` from Verifying to Error, also in `formal/`. A missing `answer` is still
+  an error, and blocks the operation.
 - **Documents:** `docs/agent-behavior.md` (who can be told, with what, and how it was tried),
   `docs/terminal-ui/agents.md` ("The time limit"), `docs/terminal-ui/notes.md` ("When everything is
   done"), `docs/task-model.md`, `docs/security-model.md`, `docs/resume.md`, `docs/how-nook-decides.md`,
@@ -38,7 +39,7 @@ tried that way.
 | 5. A first command that hangs | The adapter says whether its kind reports ends (`Hook::tells_ends`) | `the_last_three_operations_are_named_with_how_they_ended` |
 | 6. "No gate runs" | The document names the exception, and the list of operations is always the end of the reason | `what_the_agent_did_last_comes_after_all_that_nook_says_about_its_end` |
 
-**Two things were still wrong in the branch that I took over:**
+**Two more things were wrong in the branch that I took over:**
 
 - Its last commit had lost one condition (`is_unfinished` in `run/agent.rs`), although the comment
   above still described it. So a task that had Passed, and whose agent ran out of time and changed
@@ -78,19 +79,33 @@ tried that way.
 
 ## What I ran
 
-On Linux (x86-64), as a normal user, on the commit before this one, which differs only in this file.
-origin/main had nothing new to merge: 1cb6e8ad is the base.
+On Linux (x86-64), as a normal user. origin/main is merged up to 8795d8f6.
 
-- `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
-- `cargo test --workspace --locked --no-fail-fast`: **not yet run to its end on this commit.** A run before
-  the merge of main had no result for the tests of `nook-cli`. Two of them failed, because they list
-  every kind of signal and did not know the new one. That is corrected.
+On 62ea8c0f, which has all code of this branch and main up to 36dc93c8:
+
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
+- `cargo test -p nook-cli --locked --no-fail-fast`: 821 passed, none failed, 11 ignored.
+- `cargo test --workspace --exclude nook-cli --locked --no-fail-fast`: 4991 passed, none failed, 10
+  ignored. With the line above, that is every test of the workspace.
 - `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, and every one
-  of the 30 cases ended as expected, `ssh` too.
-- `gui/` without `nook-app`: format and clippy clean, 121 tests passed.
+  of the 30 cases ended as expected, `ssh` too. They need `ssh` and `sshd`.
+
+On bdcfc59f, the last commit before this file. It adds only two commits of main, in `gui/crates/link`:
+
+- `cargo fmt --all --check`: clean. `cargo test -p nook-words --locked`: every test passed.
+- `gui/` without `nook-app`: format and clippy clean, 160 tests passed.
+
+Before the merge of main, which did not change `formal/` or the table in Rust:
+
 - `formal/check.sh` with Lean 4.37.1: the proofs hold, and `table.txt` is what Lean writes.
-- Not run: the ignored tests that only measure time or need the real `cargo-mutants`, and the mutation
-  tests of CI.
+
+Two tests of `nook-cli` that list every kind of signal had failed on the branch as I took it over,
+because they did not know `work_unfinished`. They are corrected. In my first run, the tests of
+`nook-cli` ended without a result, and I did not find out why: that log is gone. It did not happen in
+the two later runs.
+
+Not run: the ignored tests that only measure time or need the real `cargo-mutants`, and the mutation
+tests of CI.
 
 **The real agents, tried by the session before, without an account, and not again since:** nook ran
 Claude Code 2.1.358, Codex 0.180.0, and OpenCode 2.6.7 from npm with a `timeout` of 24 s, each with an

@@ -1,5 +1,11 @@
 # Handover for #690: tell an agent that its time is nearly over
 
+**One commit is not in main yet: b2ddf6d8.** #747 merged this work from an earlier state of the branch.
+What is missing there is only a test: `work_stays_unfinished_if_the_agent_that_was_told_fails` in main
+passes also without the correction of finding 1, because the agent of the retry is told as well. The code
+of nook is the same in main and here, and the test next to the code (`history/tests.rs`) did notice it.
+The commits in this file are those of this branch, not those that #747 brought to main.
+
 ## What changed
 
 - **An agent with a kind hears that its time is nearly over**, once in each run, together with the
@@ -136,7 +142,10 @@ On b2ddf6d8, which changes only one test and its fake agent:
 
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
 - As root: the 45 tests of `transitions` in `nook-cli`, and every test of `nook-test-support` that is not
-  ignored, passed. I did not run the whole workspace again.
+  ignored, passed.
+- `scripts/mutants.py` against main (cf9a11a6), so every changed line of the whole branch, as a normal
+  user on 3b2c0f39, which adds only this file: all 5974 tests passed in its build. Of 154 mutants, 22 do
+  not compile, 127 were caught, none was missed, and the script left out 5.
 
 As root, three tests fail that need a folder in which one cannot write:
 `a_database_that_cannot_be_made_is_named` and two of `store` in `gui/crates/link`. They pass as a normal

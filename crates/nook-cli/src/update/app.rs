@@ -126,7 +126,8 @@ impl Ready<'_> {
     pub fn put_in_place(self, nook: &NookDir) -> anyhow::Result<Version> {
         let kept = nook.replaced_app();
         let swap = || {
-            remove(&kept)?;
+            // If something stays there, the rename fails and says so.
+            let _ = fs::remove_dir_all(&kept);
             fs::rename(self.before.path(), &kept)?;
             // The one before is in the other directory then, and goes with it.
             renameat_with(
@@ -163,14 +164,8 @@ fn copy(from: &Path, to: &Path) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn remove(directory: &Path) -> io::Result<()> {
-    match fs::remove_dir_all(directory) {
-        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
-        _ => Ok(()),
-    }
-}
-
-/// So that a whole app is there also if the computer stops right after the swap.
+/// So that a whole app is there also if the computer stops right after the swap. A file that cannot
+/// be read is no part of a whole one.
 fn sync(directory: &Path) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let path = entry?.path();
@@ -192,3 +187,6 @@ fn value_of<'a>(key: &str, about: &'a str) -> Option<&'a str> {
         .split_once("</string>")?;
     Some(text)
 }
+
+#[cfg(test)]
+mod tests;

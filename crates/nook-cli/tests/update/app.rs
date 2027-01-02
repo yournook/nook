@@ -283,6 +283,9 @@ fn going_back_takes_both_or_the_app_alone_after_the_program() {
     with.assert_refused(&["rollback"], "there is no earlier version of the app");
     with.machine.keep_an_old_one();
     with.assert_refused(&["rollback"], "there is no earlier version of the app");
+    // The same version is no earlier one.
+    write_app(&with.kept(), VERSION);
+    with.assert_refused(&["rollback"], "there is no earlier version of the app");
     write_app(&with.kept(), OLD);
 
     let said = succeeded(&with.run(&["rollback"]));

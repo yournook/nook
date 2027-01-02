@@ -135,7 +135,9 @@ nook moves the branch only forward, and never overwrites, stashes, or merges any
 - A rebase of the branch is going on, or a task has the branch checked out in its worktree.
 - GitHub doesn't answer, or `origin` is not there.
 
-If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
+If Git cannot finish, because a hook refuses, a filter such as that of Git LFS fails, or it takes longer than 10 minutes, the clone is as it was before too: nook puts back every file that Git had changed already, and says what Git said. If something else changed one of these files at the same time, nook leaves that one and names it. Only if the daemon is killed in the middle, what Git had changed stays, and `git status` shows it.
+
+If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
 
 ### When an earlier task changes
 

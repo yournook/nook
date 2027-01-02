@@ -118,6 +118,8 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because task 7 has it checked out in its worktree. Check out \
              another branch there.",
             "main was not updated, because Git refused it: You have not concluded your merge",
+            "main was not updated, because Git refused it: external filter failed. Something else \
+             changed these files at the same time, so look at them with git status: a, b, c, …",
         ]
     );
     let files = ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec();

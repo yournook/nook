@@ -57,6 +57,18 @@
   "said": "You have not concluded your merge"
 }
 {
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "unfinished",
+  "said": "external filter failed",
+  "files": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ]
+}
+{
   "type": "project_base",
   "base": {
     "branch": "main",

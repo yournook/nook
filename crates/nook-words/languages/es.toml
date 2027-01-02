@@ -2368,6 +2368,7 @@
 "{branch} to {repository}, {commits}" = "{branch} a {repository}, {commits}"
 "{branch} to {repository}, {count} commits" = { one = "{branch} a {repository}, {count} commit", many = "{branch} a {repository}, {count} commits" }
 "{branch} was not updated, because Git refused it: {said}" = "{branch} no se actualizó, porque Git lo rechazó: {said}"
+"{branch} was not updated, because Git refused it: {said}. Something else changed these files at the same time, so look at them with git status: {files}" = "{branch} no se actualizó, porque Git lo rechazó: {said}. Otra cosa cambió estos archivos al mismo tiempo, así que míralos con git status: {files}"
 "{branch} was not updated, because GitHub did not answer: {detail}. Try it again when you are online." = "{branch} no se actualizó, porque GitHub no respondió: {detail}. Inténtalo de nuevo cuando tengas conexión."
 "{branch} was not updated, because GitHub has no such branch. Push it with git push -u origin {word}." = "{branch} no se actualizó, porque GitHub no tiene esa rama. Súbela con git push -u origin {word}."
 "{branch} was not updated, because it has {count} commits that GitHub does not have. Push them, or take in what GitHub has with git pull --rebase." = { one = "{branch} no se actualizó, porque tiene {count} commit que GitHub no tiene. Súbelo, o incorpora lo de GitHub con git pull --rebase.", many = "{branch} no se actualizó, porque tiene {count} commits que GitHub no tiene. Súbelos, o incorpora lo de GitHub con git pull --rebase." }

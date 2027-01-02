@@ -248,7 +248,8 @@ impl fmt::Display for BaseUpdated {
     }
 }
 
-/// Why the branch here stays where it is. Nothing has changed then, also no file.
+/// Why the branch here stays where it is. Nothing has changed then, also no file, unless it is
+/// [`Unfinished`](WhyNotUpdated::Unfinished).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BaseRefusal {
     pub branch: String,
@@ -283,6 +284,12 @@ pub enum WhyNotUpdated {
     /// What Git said, for example about a rebase that goes on.
     Git {
         said: String,
+    },
+    /// Git failed halfway, and somebody else changed these files at the same time. So only they know
+    /// what belongs there. All others are as before.
+    Unfinished {
+        said: String,
+        files: Vec<String>,
     },
 }
 
@@ -352,6 +359,17 @@ impl fmt::Display for BaseRefusal {
             WhyNotUpdated::Git { said } => {
                 say!("{branch} was not updated, because Git refused it: {said}", branch, said)
             }
+            WhyNotUpdated::Unfinished { said, files } => {
+                let more = if files.len() > NAMED { ", …" } else { "" };
+                let named: Vec<_> = files.iter().take(NAMED).map(String::as_str).collect();
+                say!(
+                    "{branch} was not updated, because Git refused it: {said}. Something else \
+                     changed these files at the same time, so look at them with git status: {files}",
+                    branch,
+                    said,
+                    files = named.join(", ") + more
+                )
+            }
         })
     }
 }
@@ -411,6 +429,10 @@ pub mod samples {
             },
             WhyNotUpdated::Git {
                 said: "You have not concluded your merge".to_owned(),
+            },
+            WhyNotUpdated::Unfinished {
+                said: "external filter failed".to_owned(),
+                files: ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
             },
         ];
         let refusal = |why| BaseRefusal {

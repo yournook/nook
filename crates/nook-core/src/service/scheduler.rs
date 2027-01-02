@@ -143,6 +143,8 @@ struct Inner {
     questions: Mutex<follow::Questions>,
     /// What GitHub is asked about the base branch of each project at the moment.
     asking: Mutex<HashMap<ProjectName, base::Question>>,
+    /// The turn of each project to move its base branch.
+    updating: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
     base_changed: watch::Sender<()>,
     unclosed: watch::Sender<Unclosed>,
     /// Why nobody can tell whether a project has tasks, see `unclear.rs`.
@@ -268,6 +270,7 @@ impl Scheduler {
             issues: Mutex::default(),
             questions: Mutex::default(),
             asking: Mutex::default(),
+            updating: Mutex::default(),
             base_changed: watch::Sender::default(),
             unclosed: watch::Sender::default(),
             unclear: Mutex::default(),
@@ -728,6 +731,13 @@ impl Scheduler {
 
     fn asking(&self) -> MutexGuard<'_, HashMap<ProjectName, base::Question>> {
         self.0.asking.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn updating(&self) -> MutexGuard<'_, HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>> {
+        self.0
+            .updating
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     fn running(&self) -> Quick<MutexGuard<'_, Option<Running>>> {

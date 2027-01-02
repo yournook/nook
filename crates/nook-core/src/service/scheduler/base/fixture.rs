@@ -127,6 +127,19 @@ impl OnGitHub {
         commit
     }
 
+    pub(in super::super) fn others_pull(&self) {
+        self.others.git(&["pull", "-q"]);
+    }
+
+    /// Runs the script in the clone of the others, who push what it has changed.
+    pub(in super::super) fn others_do(&self, script: &str) {
+        fs::write(self.others.path().join(".git/script"), script).unwrap();
+        self.others
+            .git(&["-c", "alias.does=!sh -e .git/script", "does"]);
+        self.others.commit("what others did");
+        self.others.git(&["push", "-q", "origin", "HEAD:main"]);
+    }
+
     /// To another branch than the default one, which can be new there.
     pub(in super::super) fn others_push_to(&self, branch: &str, file: &str, text: &str) -> String {
         self.others.write(file, text);

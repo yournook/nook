@@ -5,6 +5,7 @@
 //! are read from there.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
@@ -23,7 +24,7 @@ use crate::repository::project::ProjectName;
 use crate::repository::remote::Remote;
 use crate::run::refs::pulled;
 use crate::run::start::base::Asked;
-use crate::run::update_base;
+use crate::run::update_base::{self, Update};
 use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
@@ -218,6 +219,9 @@ impl Scheduler {
         let answer = answer.map_err(|_| Error::daemon_stopping())?.clone();
         let why = match answer {
             Some(Answer::Kept) => {
+                let turn = Arc::clone(self.updating().entry(project.clone()).or_default());
+                // Only another update of the same branch waits for it.
+                let _turn = turn.lock().await;
                 let moved = self.blocking(move |this| this.move_base(&project, &branch));
                 return moved.await;
             }
@@ -232,7 +236,8 @@ impl Scheduler {
         Ok(Err(BaseRefusal { branch, why }))
     }
 
-    /// Git makes sure that nothing of the person is lost, so this needs no lock.
+    /// The caller has the turn. Git makes sure that nothing of the person is lost, so this needs no
+    /// other lock.
     fn move_base(
         &self,
         project: &ProjectName,
@@ -259,8 +264,14 @@ impl Scheduler {
         let to = on_github.commit;
         if on_github.behind > 0 {
             let tasks = self.open_store(project)?.tasks()?;
-            let environment = &self.0.environment;
-            if let Some(why) = update_base::move_to(repo, &tasks, environment, (branch, &to))? {
+            let update = Update {
+                repo,
+                tasks: &tasks,
+                environment: &self.0.environment,
+                dir: &nook.project_lock(project).with_file_name("update-base"),
+                limit: update_base::LIMIT,
+            };
+            if let Some(why) = update_base::move_to(update, branch, &to)? {
                 return refuse(why);
             }
             tracing::info!(%project, branch, from, to, "updated the base branch");

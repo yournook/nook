@@ -9,7 +9,7 @@ use crate::records::hold::{self, Limits};
 use crate::records::queue::{Next, Reschedule};
 use crate::records::status::TaskReport;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
@@ -17,9 +17,11 @@ impl Scheduler {
     pub async fn change_task(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         change: Reschedule,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
             let mut store = this.open_store(&project)?;
@@ -36,7 +38,7 @@ impl Scheduler {
                     )));
                 }
             }
-            let task = store.reschedule(id, &change)?;
+            let task = store.reschedule(seen, &change)?;
             this.start_queued_of_now(&project);
             // The change is recorded, so the request did not fail.
             Ok(store.task(id).unwrap_or(task))

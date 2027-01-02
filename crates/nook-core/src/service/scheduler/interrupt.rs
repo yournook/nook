@@ -6,7 +6,7 @@ use crate::run::interruption::Interruption;
 
 #[cfg(doc)]
 use crate::records::store::EventStore;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use nook_protocol::event::StateChanged;
 
@@ -15,17 +15,24 @@ impl Scheduler {
     /// without having started, unless it waits to run again: that one has a worktree, which
     /// [`clean`](Self::clean) removes. One that has ended is left as it is, but it is not resumed
     /// by itself: a client that waits for the end does not see that it was too late.
-    pub async fn interrupt(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
-        self.blocking(move |this| this.interrupt_now(project, id))
+    pub async fn interrupt(
+        &self,
+        project: ProjectName,
+        seen: impl Into<Seen>,
+    ) -> Result<(), Error> {
+        let seen = seen.into();
+        self.blocking(move |this| this.interrupt_now(project, seen))
             .await
     }
 
-    fn interrupt_now(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
+    fn interrupt_now(&self, project: ProjectName, seen: Seen) -> Result<(), Error> {
+        let id = seen.task;
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         let mut store = self.open_store(&project)?;
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
+        seen.ensure_same_work(&store.task(id)?)?;
         if let Some(controls) = running.controls.get(&(project, id))
             // A task that has just ended can still have its controls.
             && { &controls.interruption }.stop_task(|| store.keep_stop(StopOf::User, |of| of == id))
@@ -63,9 +70,9 @@ impl Scheduler {
     ///
     /// The run can go on for a moment after that: Nook still compares what the agent changed in the
     /// repository, which waits for whatever else works there.
-    pub async fn stop(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
-        let name = project.clone();
-        let interruption = self.blocking(move |this| this.interrupt_active(name, id));
+    pub async fn stop(&self, project: &ProjectName, seen: impl Into<Seen>) -> Result<Task, Error> {
+        let (name, seen) = (project.clone(), seen.into());
+        let interruption = self.blocking(move |this| this.interrupt_active(name, seen));
         let interruption = interruption.await?;
         // Each record says that something is new, but the end of a run only that it is over.
         let recorded = self.0.stores.subscribe(project);
@@ -73,19 +80,22 @@ impl Scheduler {
             // First, because the checks can have ended by the time that this looks at the task.
             biased;
             task = interruption.conversation_stopped() => Ok(task),
-            ended = self.until_ended(project, id, recorded) => ended,
+            ended = self.until_ended(project, seen.task, recorded) => ended,
         }
     }
 
     pub(super) fn interrupt_active(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
     ) -> Result<Interruption, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         Registry::load(&self.0.nook)?.find_by_name(&project)?;
         let mut store = self.open_store(&project)?;
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
+        seen.ensure_same_work(&store.task(id)?)?;
         if let Some(controls) = running.controls.get(&(project, id))
             // A task that has just ended can still have its controls. Its end does not know of this
             // stop, so the user is told.

@@ -258,6 +258,7 @@ fn nothing_starts_in_a_stopped_project_and_afterwards_all_goes_on_in_its_order()
     fixture.refuses_request(&Request::StartConversation {
         project: project(),
         task: "6".parse().expect("it is an ID"),
+        run: None,
     });
     fixture.refuses_request(&Request::Run(NewTask::new(
         project(),

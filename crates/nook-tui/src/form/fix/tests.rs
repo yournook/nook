@@ -77,6 +77,7 @@ fn enter_alone_accepts_a_fix_once_the_user_saw_what_is_wrong() {
     press(&mut app, KeyCode::Enter);
     let Request::FixTask {
         task,
+        run,
         faults,
         prompt,
         agent,
@@ -85,6 +86,7 @@ fn enter_alone_accepts_a_fix_once_the_user_saw_what_is_wrong() {
     else {
         panic!("another request");
     };
+    assert_eq!(run, Some(1));
     assert_eq!((task, agent), (id(1), None));
     assert_eq!(faults, plan.faults());
     assert_eq!(prompt, plan.prompt);

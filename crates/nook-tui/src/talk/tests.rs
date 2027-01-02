@@ -513,6 +513,7 @@ fn finishing_asks_the_daemon_once_and_says_why_it_was_refused() {
     let expected = Request::FinishSession {
         project: "app".parse().unwrap(),
         task: id(5),
+        run: Some(1),
     };
     assert_eq!(**request, expected);
     assert!(status(&mut app, now()).contains("⠋ The session ends"));
@@ -806,7 +807,12 @@ fn started(app: &mut App) -> Vec<TaskId> {
             then: Then::Started { task, .. },
         } => {
             let project = "app".parse().unwrap();
-            assert_eq!(*request, Request::StartConversation { project, task });
+            let expected = Request::StartConversation {
+                project,
+                task,
+                run: Some(1),
+            };
+            assert_eq!(*request, expected);
             Some(task)
         }
         _ => None,

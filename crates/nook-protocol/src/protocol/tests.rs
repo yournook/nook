@@ -110,6 +110,53 @@ fn every_request_type_is_known() {
     assert_eq!(sampled, known.collect());
 }
 
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// A new request about a task has to say for which run it was decided, or to be here.
+#[test]
+fn a_request_that_acts_on_a_task_can_name_the_run_that_was_seen() {
+    let only_reads = [
+        "count_operations",
+        "draft_issue",
+        "list_commits",
+        "plan_fix",
+        "plan_merge",
+        "plan_pull_request",
+        "read_text",
+        "show_changes",
+        "show_history",
+        "show_task",
+        "wait",
+    ];
+    // Of these, the person confirms a commit, or the note of a run.
+    let confirmed = ["merge_pull_request", "open_issue", "open_pull_request"];
+    // It shows the terminal before the person types anything.
+    let shows = ["attach"];
+    // No client but the command line asks for it, and that only of a closed task.
+    let by_command = ["delete_logs"];
+    let without: BTreeSet<&str> = [&only_reads[..], &confirmed, &shows, &by_command]
+        .concat()
+        .into_iter()
+        .collect();
+
+    let (mut about_tasks, mut with_run) = (BTreeSet::new(), BTreeSet::new());
+    for request in sample_requests() {
+        let mut json = serde_json::to_value(&request).unwrap();
+        let name = json["type"].as_str().unwrap().to_owned();
+        if json.get("task").is_none() {
+            continue;
+        }
+        if !without.contains(&*name) && json.get("run").is_some() {
+            json.as_object_mut().unwrap().remove("run");
+            let read = serde_json::from_value::<Request>(json);
+            assert!(read.is_ok(), "{name} needs no run: {read:?}");
+            with_run.insert(name.clone());
+        }
+        about_tasks.insert(name);
+    }
+    about_tasks.retain(|name| !without.contains(&**name));
+    assert_eq!(with_run, about_tasks);
+}
+
 /// Protects `docs/security-model.md#what-nook-protects`.
 #[test]
 fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {

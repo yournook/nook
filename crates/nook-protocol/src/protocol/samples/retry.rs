@@ -6,6 +6,7 @@ fn sample_retry(prompt: Option<&str>, agent: Option<&str>) -> Request {
     Request::RetryTask {
         project: "app".parse().unwrap(),
         task: TaskId::new(7).unwrap(),
+        run: None,
         prompt: prompt.map(str::to_owned),
         agent: agent.map(str::to_owned),
     }

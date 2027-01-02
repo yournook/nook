@@ -23,11 +23,13 @@ fn what_waits_for_a_task_has_no_limit_and_a_push_has_a_longer_one_than_a_look() 
     let stop_task = Request::StopTask {
         project: project(),
         task: TaskId::new(1).unwrap(),
+        run: None,
     };
     assert_eq!(limit(stop_task), None);
     let clean = Request::CleanTask {
         project: project(),
         task: TaskId::new(1).unwrap(),
+        run: None,
     };
     assert_eq!(limit(clean), None);
     assert_eq!(limit(stop(true)), None);

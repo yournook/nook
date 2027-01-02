@@ -4,7 +4,7 @@ use std::time::Duration;
 use nook_core::Error;
 use nook_core::records::config::{self};
 use nook_core::records::store::EventStore;
-use nook_core::records::task::{Task, TaskId, TaskState};
+use nook_core::records::task::{Seen, Task, TaskId, TaskState};
 use nook_core::records::transition::Trigger;
 use nook_core::repository::branch::{self, default_branch};
 use nook_core::repository::project::ProjectName;
@@ -501,6 +501,26 @@ fn a_cleaned_task_cannot_be_cleaned_again() {
         error.to_string(),
         "task 1 is cleaned; only a waiting or queued task, or one that has ended and is not closed, can be cleaned"
     );
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn a_task_that_ran_again_since_it_was_seen_is_not_cleaned() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let before = fixture.refs_and_worktrees();
+    let seen = Seen {
+        task: task.id,
+        run: Some(task.runs + 1),
+    };
+
+    let (base, lock, index) = (fixture.base(), fixture.lock(), fixture.index(&task));
+    let repo = fixture.repo.path();
+    let cleaned = worktree::clean(&mut fixture.store, &lock, repo, index, seen, &base, None);
+
+    let error = cleaned.unwrap_err();
+    assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");
+    assert_eq!(fixture.refs_and_worktrees(), before);
 }
 
 #[test]

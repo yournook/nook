@@ -53,16 +53,19 @@ fn sample_requests() -> Vec<Request> {
         Request::HoldMerge {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
+            run: None,
             held: true,
         },
         Request::HoldMerge {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
+            run: None,
             held: false,
         },
         Request::ClosePullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
+            run: None,
             number: 40,
             reason: Some("Another way is better".to_owned()),
         },

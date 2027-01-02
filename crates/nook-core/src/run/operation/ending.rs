@@ -12,6 +12,10 @@ const MINUTE: Duration = Duration::from_mins(1);
 /// not grow with what it did before.
 const LONGEST: Duration = Duration::from_mins(15);
 
+/// Before the next try to tell the agent. A try can make an operation wait for a moment, and an
+/// agent can have many operations in this time.
+const PAUSE: Duration = Duration::from_secs(30);
+
 #[derive(Debug)]
 pub(super) struct Ending {
     at: Instant,
@@ -28,6 +32,11 @@ impl Ending {
             tell_from: now + limit.saturating_sub(before_the_end(limit)),
             is_told: false,
         }
+    }
+
+    /// The agent could not be told `now`.
+    pub(super) fn put_off(&mut self, now: Instant) {
+        self.tell_from = now + PAUSE;
     }
 
     /// What to tell the agent now, if so, until it [is told](Self::is_told). An agent that does not

@@ -19,6 +19,14 @@ impl EventStore {
         self.record(id, Event::SessionReported(reported))
     }
 
+    pub fn record_end_announced(&mut self, id: TaskId) -> Result<(), Error> {
+        self.record(id, Event::EndAnnounced(EndAnnounced {}))
+    }
+
+    pub(crate) fn record_done_said(&mut self, id: TaskId) -> Result<(), Error> {
+        self.record(id, Event::DoneSaid(DoneSaid {}))
+    }
+
     pub fn record_agent_unheard(&mut self, id: TaskId, unheard: AgentUnheard) -> Result<(), Error> {
         self.record(id, Event::AgentUnheard(unheard))
     }

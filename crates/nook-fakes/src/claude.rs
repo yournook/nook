@@ -8,6 +8,7 @@ use std::process::{Command, exit};
 
 use serde_json::{Value, json};
 
+use crate::calls::{Calls, note_told};
 use crate::files::{append, code, decode, matches, open, read, said_in, shell, write};
 use crate::{fail, say};
 
@@ -158,11 +159,7 @@ impl Claude {
         let remembered = said_in(&record, |line| &line["message"]["content"]);
         write(self.file("remembered.json"), remembered.to_string());
         let mut results = Vec::new();
-        for call in decode(&read(self.file("calls.json")))
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
+        for call in Calls::of(&self.dir) {
             let (tool, input) = (&call[0], &call[1]);
             let with = |key: &str, value: &str| {
                 let id = format!("call-{}", results.len() + 1);
@@ -185,6 +182,9 @@ impl Claude {
             }
             results.push(json!([tool, refusal]));
         }
+        if Path::new(&self.file("says")).exists() {
+            say(format!("{}\n", read(self.file("says"))));
+        }
         write(self.file("results.json"), Value::from(results).to_string());
         if Path::new(&self.file("failure")).exists() {
             append(self.transcript(), read(self.file("transcript.jsonl")));
@@ -206,21 +206,24 @@ impl Claude {
             matcher == "*" || matches(matcher, tool, true)
         });
         let hooks = groups.flat_map(|group| group["hooks"].as_array().into_iter().flatten());
-        let refusals: Vec<String> = hooks.filter_map(|hook| self.refusal(hook)).collect();
+        let refusals: Vec<String> = hooks.filter_map(|it| self.refusal(event, it)).collect();
         refusals.into_iter().next()
     }
 
-    fn refusal(&self, hook: &Value) -> Option<String> {
+    fn refusal(&self, event: &str, hook: &Value) -> Option<String> {
         let command = hook["command"].as_str().unwrap_or_default();
-        let told = self.file("stderr");
-        let errors = fs::File::create(&told).unwrap_or_else(|error| fail(error));
+        let [said, told] = ["stdout", "stderr"].map(|name| self.file(name));
+        let output = |path| fs::File::create(path).unwrap_or_else(|error| fail(error));
         let mut shell = Command::new("/bin/sh");
         shell
             .args(["-c", command])
             .stdin(open(self.file("input.json")));
-        match code(shell.stderr(errors).status()) {
+        match code(shell.stdout(output(&said)).stderr(output(&told)).status()) {
             Some(2) => Some(read(told)),
-            Some(0) => None,
+            Some(0) => {
+                note_told(&self.dir, event, &read(said));
+                None
+            }
             _ if hook["onFailure"] == "block" => {
                 Some("failed; blocking because onFailure is \"block\"".to_owned())
             }

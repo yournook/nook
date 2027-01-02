@@ -640,16 +640,8 @@ pub fn history(task: TaskId, history: &Timeline, now: Now<'_>) -> String {
 
 fn start(details: &TaskDetails) -> Option<Section> {
     let start = details.start.as_ref()?;
-    let commit = &start.commit;
-    let said = start.describe().unwrap_or_else(|| {
-        let short = commit.get(..7).unwrap_or(commit);
-        say!("{commit} without changes of other tasks", commit = short)
-    });
-    let text = format!(
-        "{}\n\n{commit}",
-        say!("Its branch started at {said}.", said)
-    );
-    let item = Item::text(sentence(&one_line(&said)), &text);
+    let text = start.explain(details.settings_from.as_ref());
+    let item = Item::text(sentence(&one_line(&start.told())), &text);
     section(say!("Where it started"), None, vec![item])
 }
 

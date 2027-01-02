@@ -69,6 +69,7 @@ use serde::de::value::MapDeserializer;
 use serde::{Deserialize, Serialize};
 
 use crate::account::{AccountKey, AccountList, AccountName, AccountReport};
+use crate::base::{BaseRefusal, BaseStatus, BaseUpdated};
 use crate::changes::ChangesSoFar;
 use crate::commits::TaskCommit;
 use crate::event::{IssueOpened, PullRequest, RecordedEvent, Verdict};
@@ -80,7 +81,7 @@ use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::lead::LeadOf;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
-use crate::operation::{Answer, Message};
+use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
@@ -573,6 +574,11 @@ pub enum Request {
     StartProject {
         project: ProjectName,
     },
+    /// Moves the base branch here forward to what GitHub has. It answers [`Response::BaseUpdated`],
+    /// or [`Response::BaseNotUpdated`] if it cannot without touching what the person did.
+    UpdateBase {
+        project: ProjectName,
+    },
     /// Starts the program of the lead unless it runs, in the last conversation if it can. It
     /// answers [`Response::LeadStarted`] once a client can attach.
     StartLead {
@@ -594,8 +600,8 @@ pub enum Request {
     },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
-    /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
-    /// gets too.
+    /// after an error or any answer other than [`Answer::Allow`](crate::operation::Answer::Allow),
+    /// which a message that asks nothing gets too.
     HearAgent {
         /// The secret of the run, see [`crate::operation`].
         secret: String,
@@ -709,6 +715,7 @@ impl Request {
             | Self::RemoveProject { .. }
             | Self::StopProject { .. }
             | Self::StartProject { .. }
+            | Self::UpdateBase { .. }
             | Self::StartLead { .. }
             | Self::AttachLead { .. }
             | Self::ClearLead { .. }
@@ -796,6 +803,9 @@ pub enum Response {
         /// `None` if Nook does not read the issues of the project.
         issues: Option<Box<IssueSync>>,
         stop: Option<Box<Stop>>,
+        /// `None` if the settings or the branch cannot be read.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<Box<BaseStatus>>,
         /// See [`Config::kind_hints`](crate::config::Config::kind_hints). It is empty if the
         /// settings cannot be read.
         hints: Vec<String>,
@@ -871,6 +881,13 @@ pub enum Response {
     ProjectStop {
         stop: Option<Stop>,
     },
+    /// A message of a subscription.
+    ProjectBase {
+        /// `None` if the settings or the branch cannot be read.
+        base: Option<BaseStatus>,
+    },
+    BaseUpdated(BaseUpdated),
+    BaseNotUpdated(BaseRefusal),
     LeadStarted {
         /// Those of the group that the running program was told of when it started. A project that
         /// came or went since then counts from the next start. Empty for the lead of a project.
@@ -880,7 +897,7 @@ pub enum Response {
     LeadCleared {
         was_there: bool,
     },
-    OperationAnswered(Answer),
+    OperationAnswered(Answered),
     RestartPlanned {
         /// The active tasks and the leads that work, whose end the daemon waits for.
         active_tasks: u32,

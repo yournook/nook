@@ -145,19 +145,11 @@ fn blocker(blocker: &Blocker) -> Option<Item> {
 
 pub(super) fn start(details: &TaskDetails) -> Option<Section> {
     let start = details.start.as_ref()?;
-    let commit = &start.commit;
-    let said = start.describe().unwrap_or_else(|| {
-        let short = commit.get(..7).unwrap_or(commit);
-        say!("{commit} without changes of other tasks", commit = short)
-    });
     let title = say!("Where it started");
-    let text = format!(
-        "{}\n\n{commit}",
-        say!("Its branch started at {said}.", said)
-    );
+    let text = start.explain(details.settings_from.as_ref());
     let item = Item {
         title: title.to_owned(),
-        ..Item::new(ItemId::Start, sentence(&said), Show::Text(text))
+        ..Item::new(ItemId::Start, sentence(&start.told()), Show::Text(text))
     };
     Some(section(title, Tone::Busy, vec![item]))
 }

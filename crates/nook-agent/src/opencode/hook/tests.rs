@@ -27,9 +27,27 @@ fn the_start_says_nothing_about_the_conversation() {
     let started = Message {
         session: None,
         transcript: None,
+        can_be_told: false,
         said: Said::Started,
     };
     assert_eq!(read(&json!({ "event": "started" })), Ok(started));
+}
+
+#[test]
+fn only_the_agent_of_the_task_can_be_told_something() {
+    for (is_main, can_be_told) in [(json!(true), true), (json!(false), false)] {
+        let message = read(&json!({
+            "event": "execute.before", "session": "ses_1", "is_main": is_main, "cwd": "/w",
+            "tool": "shell", "input": { "command": "ls" },
+        }));
+        let message = message.unwrap();
+        assert_eq!(message.can_be_told, can_be_told);
+        let told = (HOOK.inform)(&message.said, "It is late.");
+        assert_eq!(
+            (told.code, &*told.stdout, &*told.stderr),
+            (0, "It is late.", "")
+        );
+    }
 }
 
 #[test]

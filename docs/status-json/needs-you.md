@@ -34,7 +34,7 @@ More values of `kind` can be added later:
 | `limit_reached` | The agent reached a limit of its plan, and nook does not resume the task by itself. |
 | `preparation_failed` | The worktree could not be made, or its setup failed. |
 | `agent_failed` | The run failed before its gates. The agent could not start or ended with an error, or nook could not continue. The `detail` says which. |
-| `agent_timed_out` | The agent ran out of time. |
+| `agent_timed_out` | The agent ran out of time. The `detail` also names [the last operations](../terminal-ui/agents.md#the-time-limit) that it told nook of. Or it ended because its time was nearly over, without saying that everything is done, and `[retry]` lets nook go on with it. The `detail` says which. |
 | `stopped_by_person` | A person stopped the task. |
 | `daemon_stopped` | The daemon ended while the task ran. |
 | `git_settings_changed` | A Git setting or a branch changed while the task ran. |

@@ -135,6 +135,7 @@ actions! {
     Closed "closed" ["v"], &[Board, Screen::Closed], say!("the closed tasks");
     Usage "usage" ["u"], LISTS, say!("the usage of your plan");
     UpdateNook "update_nook" ["V"], LISTS, say!("update nook, or look for a new version");
+    UpdateBase "update_base" ["B"], LISTS, say!("update the base branch here from GitHub");
     Settings "settings" [","], LISTS, say!("the settings and the keys");
     WaitingIssues "waiting_issues" ["A"], &[Board], say!("the issues that wait for you");
     ReadIssues "read_issues" ["S"], &[Board], say!("read the issues now");

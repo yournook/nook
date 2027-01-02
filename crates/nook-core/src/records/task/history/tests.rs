@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use nook_agent::{Adapter, Kind, Sandbox, Start, StartContext};
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
-    CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
-    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, Unused, Verdict,
-    WorktreeCreated, WorktreePrepared,
+    CopiedFile, Decider, Decision, DoneSaid, EndAnnounced, Event, OperationRefused,
+    ProcessGroupStarted, PromptAdded, PullRequest, Rescheduled, Retry, SessionReported,
+    StateChanged, TaskCreated, Unused, Verdict, WorktreeCreated, WorktreePrepared,
 };
 use nook_shell::{Rule, Rules};
 
@@ -326,6 +326,7 @@ fn the_start_and_the_tasks_that_it_has_change_together() {
         base_commit: "ba5e".to_owned(),
         contains: vec![TaskId::new(5).unwrap()],
         from_github: None,
+        base: None,
     });
     let taken = history(vec![created, Event::ChangesTaken(sample_built_on())]);
     assert_eq!(taken.base_commit, Some(sample_built_on().start));
@@ -602,6 +603,7 @@ fn a_conversation_that_is_gone_leaves_the_worktree_as_ready_as_it_was() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         }),
         not_prepared.clone(),
     ];
@@ -1201,6 +1203,7 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
             base_commit: "ba5e".to_owned(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         })
     };
     let events = [
@@ -1221,5 +1224,89 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
         let history = History::read(recorded(so_far.clone()));
         assert_eq!(history.has_recorded_worktree(), has_one);
         assert_eq!(history.base_commit.is_some(), has_base);
+    }
+}
+
+#[test]
+fn work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that_it_is_done() {
+    use TaskState::{Error, NeedsReview, Preparing, Running, Verifying};
+    let told = || Event::EndAnnounced(EndAnnounced {});
+    let done = || Event::DoneSaid(DoneSaid {});
+    let by = |trigger| step(Running, trigger);
+    let ends = || by(Trigger::AgentSucceeded);
+    let goes_on = || {
+        [
+            step(Verifying, Trigger::WorkUnfinished),
+            again(Error, Trigger::Resume, None),
+            step(Preparing, Trigger::PreparationSucceeded),
+        ]
+    };
+    let unfinished = |more: &[Vec<Event>]| {
+        let events = [runs()].into_iter().chain(more.iter().cloned()).flatten();
+        history(events.collect()).unfinished
+    };
+    let approved = Decision {
+        by: Decider::User,
+        commit: "c0ffee".to_owned(),
+        verdict: Verdict::Approved { reason: None },
+    };
+    let approved = StateChanged::decided(NeedsReview, approved).unwrap();
+    let solves = || step(Verifying, Trigger::ConflictToSolve);
+    for (more, expected) in [
+        (vec![vec![ends()]], None),
+        (vec![vec![told()]], None),
+        (vec![vec![told(), ends()]], Some(1)),
+        (vec![vec![told(), done(), ends()]], None),
+        (vec![vec![told(), done(), by(Trigger::AgentFailed)]], None),
+        (
+            vec![vec![
+                told(),
+                ends(),
+                solves(),
+                told(),
+                by(Trigger::AgentFailed),
+            ]],
+            Some(1),
+        ),
+        (
+            vec![vec![ends(), solves(), told(), by(Trigger::DaemonCrashed)]],
+            None,
+        ),
+        (vec![vec![told(), ends()], goes_on().into()], Some(1)),
+        (
+            vec![vec![told(), ends()], goes_on().into(), vec![ends()]],
+            Some(1),
+        ),
+        (
+            vec![vec![told(), ends()], goes_on().into(), vec![told(), ends()]],
+            Some(2),
+        ),
+        (
+            vec![vec![told(), ends()], goes_on().into(), vec![done(), ends()]],
+            None,
+        ),
+        // An agent that only solves a conflict neither begins nor ends it.
+        (vec![vec![ends(), solves(), told(), ends()]], None),
+        (vec![vec![told(), ends(), solves(), ends()]], Some(1)),
+        (
+            vec![vec![
+                told(),
+                ends(),
+                step(Verifying, Trigger::SignalsFound),
+                Event::StateChanged(approved),
+            ]],
+            None,
+        ),
+    ] {
+        assert_eq!(unfinished(&more), expected, "{more:?}");
+    }
+    for end in [
+        Trigger::AgentFailed,
+        Trigger::AgentTimedOut,
+        Trigger::Interrupted,
+        Trigger::DaemonCrashed,
+    ] {
+        let ended = vec![told(), by(end)];
+        assert_eq!(unfinished(&[ended]), Some(1), "{end}");
     }
 }

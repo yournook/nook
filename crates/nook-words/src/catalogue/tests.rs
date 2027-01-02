@@ -260,3 +260,27 @@ fn why_an_app_was_not_updated_is_said_with_what_the_system_said_about_it() {
         "リリース0.3.0にnook-app-aarch64-apple-darwin.tar.gzがありません"
     );
 }
+
+/// A command of the agent can have in it what the daemon puts between two sentences. What nook adds
+/// to the reason comes before the list.
+#[test]
+fn what_an_agent_did_before_its_time_was_over_stays_as_it_is() {
+    let did = r#"command "cd a; cargo test" (failed), edit "src/a.rs""#;
+    for (why, says) in [
+        ("", "エージェントが制限時間(3600s)を超えました"),
+        (
+            ", and left nothing that is not committed",
+            "エージェントが制限時間(3600s)を超えましたが、コミットされていない変更はありません",
+        ),
+        (
+            "; something runs",
+            "エージェントが制限時間(3600s)を超えました。something runs",
+        ),
+    ] {
+        let text = format!(
+            "the agent timed out after 3600s{why}; what it did last, the latest first: {did}"
+        );
+        let said = in_japanese(|| said_by_daemon(&text).into_owned());
+        assert_eq!(said, format!("{says}。最後に行った操作(新しい順): {did}"));
+    }
+}

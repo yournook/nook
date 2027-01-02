@@ -8,10 +8,10 @@
 //! the gates run on its commit. If the daemon ends in between, the next one goes on from where the
 //! branch is, see [`recovery`](crate::run::recovery).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use nook_protocol::event::{CommitRecorded, DiffSummary, Event};
 use tokio::task::spawn_blocking;
@@ -22,12 +22,15 @@ use super::plain::ensure_plain;
 use super::{Before, TaskRun};
 use crate::Error;
 use crate::records::config::LoadedConfig;
+use crate::records::github_base;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::bases::Bases;
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
+use crate::repository::project::ProjectName;
+use crate::repository::remote::Remote;
 use crate::repository::task_git::TaskGit;
 use crate::run::commit::compare_with;
 use crate::run::earlier::event::{BuiltOn, Update, UpdateConflict};
@@ -36,6 +39,7 @@ use crate::run::git_step::Worked;
 use crate::run::refs::pulled;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
+use crate::system::paths::NookDir;
 
 /// GitHub has 60 s of it to answer, see [`pulled::newest`]. The rest is for Git, which can also
 /// need the network and has no limit of its own: in a partial clone, it fetches the files that it
@@ -44,6 +48,8 @@ pub(crate) const LIMIT: Duration = Duration::from_secs(90);
 
 #[derive(Debug)]
 struct Look {
+    nook: NookDir,
+    project: ProjectName,
     repo: PathBuf,
     environment: Environment,
     id: TaskId,
@@ -171,6 +177,8 @@ impl TaskRun<'_> {
         let in_conflict = { task.base_conflict() }.and_then(|it| it.built_on.from_github.clone());
         let named = of_others.chain(in_conflict);
         Ok(Some(Look {
+            nook: self.nook.clone(),
+            project: self.project.clone(),
             repo: self.git_dir.clone(),
             environment: self.daemon_environment.clone(),
             id,
@@ -237,10 +245,16 @@ impl TaskRun<'_> {
 impl Look {
     /// The repository has that commit then. `None` if it is not known.
     fn newest(&self) -> Result<Option<Newest>, Error> {
-        if (self.takes_in || self.may_have_a_merge()?)
-            && pulled::is_from_github(&self.repo, &self.environment)?
-        {
-            self.on_github()
+        if !self.takes_in && !self.may_have_a_merge()? {
+            return Ok(None);
+        }
+        let remote =
+            github_base::whom_to_ask(&self.nook, &self.project, &self.repo, &self.environment)?;
+        let remote = remote.ok_or_else(|| {
+            Error::other("whom nook asks for it changed while an agent or a lead worked")
+        })?;
+        if remote.is_github() {
+            self.on_github(&remote)
         } else {
             Ok(None)
         }
@@ -306,12 +320,21 @@ impl Look {
     }
 
     /// The last one that is known if GitHub does not answer.
-    fn on_github(&self) -> Result<Option<Newest>, Error> {
-        match pulled::newest(&self.repo, &self.environment, &self.base) {
-            Ok(commit) => Ok(Some(Newest {
-                commit,
-                is_from_now: true,
-            })),
+    fn on_github(&self, remote: &Remote<'_>) -> Result<Option<Newest>, Error> {
+        let at = SystemTime::now();
+        match pulled::newest(remote, &self.base) {
+            Ok(commit) => {
+                let named = BTreeMap::from([(self.base.clone(), commit.clone())]);
+                let heard =
+                    github_base::heard(&self.nook, &self.project, &remote.origin, &named, at);
+                if let Err(error) = heard {
+                    not_kept(&error);
+                }
+                Ok(Some(Newest {
+                    commit,
+                    is_from_now: true,
+                }))
+            }
             Err(error) => {
                 let error = describe(&error);
                 tracing::warn!(task = %self.id, error, "could not ask GitHub about the base branch");
@@ -361,6 +384,11 @@ fn newest_known(
     let newest = newest.text()?;
     let is_only = newest.lines().count() == 1;
     Ok(is_only.then(|| newest.trim().to_owned()))
+}
+
+fn not_kept(error: &Error) {
+    let error = describe(error);
+    tracing::warn!(error, "could not keep what GitHub has in the base branch");
 }
 
 fn not_taken_in(id: TaskId, why: &Error) {

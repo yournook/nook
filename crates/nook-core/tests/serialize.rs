@@ -232,6 +232,7 @@ fn eight_threads_create_and_clean_worktrees_without_a_failure() {
                 base_commit,
                 contains: Vec::new(),
                 from_github: None,
+                base: None,
             };
             let store = &mut fixture.store;
             store.record_worktree_created(task.id, created).unwrap();

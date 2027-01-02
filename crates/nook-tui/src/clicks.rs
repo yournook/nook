@@ -54,6 +54,7 @@ fn name_of(ask: &Ask) -> &'static str {
         (Then::Changes { .. }, _) => "Changes",
         (Then::Lead(_), _) => "Lead",
         (Then::Sync(_), _) => "Sync",
+        (Then::BaseUpdated(_), _) => "UpdateBase",
         (Then::Tried, Want::Open(_)) => "Open",
         (Then::Tried, Want::Daemon(_, request)) if matches!(**request, Request::UseAccount(_)) => {
             "UseAccount"

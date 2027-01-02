@@ -11,6 +11,8 @@ use std::time::Duration;
 
 use gpui::{Entity, TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::activity::Activity;
+use nook_app_model::nook_protocol::base::samples::refusals;
+use nook_app_model::nook_protocol::base::{BaseStatus, BaseUpdated};
 use nook_app_model::nook_protocol::cause::{Action, ActionKind, NeedsYou};
 use nook_app_model::nook_protocol::decision::event::Verdict;
 use nook_app_model::nook_protocol::lead::LeadOf;
@@ -76,6 +78,8 @@ pub struct State {
     /// What a step printed.
     pub log: &'static str,
     pub groups: Vec<ProjectGroup>,
+    /// The base branch of the first project.
+    pub base: Option<BaseStatus>,
     /// What is asked about a task is refused.
     pub fails: bool,
     daemon: Daemon,
@@ -192,6 +196,7 @@ impl Fake {
             tells: Tells::AtOnce,
             log: "",
             groups: Vec::new(),
+            base: None,
             fails: false,
             daemon: Daemon::Runs,
             starts: 0,
@@ -220,7 +225,11 @@ impl Fake {
             return;
         }
         let news = ["app", "web"].map(|project| self.tasks(&project.parse().unwrap()));
+        let base = self.base();
         for (project, follower) in &mut self.state().followers {
+            if project.as_str() == "app" {
+                send(follower, &base);
+            }
             let of = |news: &&Response| matches!(news, Response::Followed { project: of, .. } if of == project);
             send(follower, news.iter().find(of).unwrap());
         }
@@ -276,6 +285,14 @@ impl Fake {
             place: Place::Elsewhere,
             home: None,
         })
+    }
+
+    fn base(&self) -> Response {
+        let base = self.state().base.clone();
+        Response::Followed {
+            project: "app".parse().unwrap(),
+            news: Box::new(Response::ProjectBase { base }),
+        }
     }
 
     fn tasks(&self, project: &ProjectName) -> Response {
@@ -357,6 +374,7 @@ impl Fake {
                     next: None,
                     issues: None,
                     stop: None,
+                    base: None,
                     hints: Vec::new(),
                 }
             }
@@ -420,6 +438,18 @@ impl Fake {
                     Response::error(ErrorCode::RequestFailed, "GitHub is not there")
                 })
             }
+            Request::UpdateBase { .. } => self.about_task("update base", |state| {
+                let behind = { state.base.as_ref() }.and_then(|it| it.on_github.as_ref());
+                match behind.filter(|it| it.ahead == 0) {
+                    Some(on_github) => Response::BaseUpdated(BaseUpdated {
+                        branch: "main".to_owned(),
+                        from: "ba5e".to_owned(),
+                        to: on_github.commit.clone(),
+                        commits: on_github.behind,
+                    }),
+                    None => Response::BaseNotUpdated(refusals().swap_remove(0)),
+                }
+            }),
             Request::StartLead { of } => {
                 let name = serde_json::to_string(&of).unwrap();
                 let mut state = self.state();
@@ -476,6 +506,9 @@ impl Fake {
                 let follower = stream.try_clone().unwrap();
                 self.state().followers.push((project.clone(), follower));
                 send(&mut stream, &self.tasks(&project));
+                if project.as_str() == "app" {
+                    send(&mut stream, &self.base());
+                }
             } else if matches!(request, Request::WatchProjects) {
                 let watcher = stream.try_clone().unwrap();
                 self.state().watchers.push(watcher);

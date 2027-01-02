@@ -1,0 +1,119 @@
+{
+  "type": "update_base",
+  "project": "app"
+}
+{
+  "type": "base_updated",
+  "branch": "main",
+  "from": "ba5e",
+  "to": "ba5e2",
+  "commits": 3
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "not_on_github"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "no_branch"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "no_answer",
+  "detail": "no answer after 30 seconds"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "whom_nook_asks"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "own_commits",
+  "count": 2
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "in_the_way",
+  "files": [
+    ".env"
+  ]
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "used_by_task",
+  "task": 7
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "git",
+  "said": "You have not concluded your merge"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "unfinished",
+  "said": "external filter failed",
+  "files": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ]
+}
+{
+  "type": "project_base",
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": {
+      "commit": "ba5e2",
+      "asked_at_ms": 1700000000123,
+      "ahead": 0,
+      "behind": 3
+    },
+    "settings": {
+      "from": "github",
+      "branch": "main",
+      "newer": 3
+    }
+  }
+}
+{
+  "type": "project_base",
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": {
+      "commit": "ba5e2",
+      "asked_at_ms": 1700000000123,
+      "ahead": 2,
+      "behind": 0
+    },
+    "settings": {
+      "from": "here",
+      "branch": "main",
+      "own": 2
+    }
+  }
+}
+{
+  "type": "project_base",
+  "base": {
+    "branch": "main",
+    "here": "ba5e",
+    "on_github": null,
+    "settings": null
+  }
+}
+{
+  "type": "project_base",
+  "base": null
+}

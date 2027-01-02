@@ -18,6 +18,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::repository::github::is_rate_limit;
 use crate::repository::project::{Project, ProjectName};
+use crate::repository::remote::Remote;
 use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
 use crate::run::refs::pulled;
@@ -175,10 +176,11 @@ impl Scheduler {
         // The merge makes commits, and Nook tries it again and again.
         self.ensure_room(project, &loaded.config, &store, id)?;
         let (repo, environment) = (&project.git_dir, &self.0.environment);
-        if !pulled::is_from_github(repo, environment)? {
+        let remote = pulled::remote(&self.0.nook, &project.name, repo, environment);
+        let Some(remote) = remote.filter(Remote::is_github) else {
             return Err(Error::other("the remote \"origin\" is not on GitHub"));
-        }
-        let newest = pulled::newest(repo, environment, base.as_git())?;
+        };
+        let newest = pulled::newest(&remote, base.as_git())?;
         let recorded = task.built_on(&changes.base_commit);
         let merged = earlier::update_to((repo, id, base.as_git()), newest, commit, &recorded)?;
         match merged {

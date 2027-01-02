@@ -51,6 +51,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
         },
         branch: "main".to_owned(),
         config_commit: "c0f1".to_owned(),
+        settings_from: None,
     };
     find(&Facts {
         changes,
@@ -64,6 +65,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
         ref_changes: &[],
         notes: &[],
         unheard: &[],
+        unfinished: None,
         started_from: &[],
         base_conflict: None,
         asked_to_solve: false,

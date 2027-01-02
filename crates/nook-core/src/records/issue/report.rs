@@ -166,6 +166,7 @@ fn needs_look(signal: SignalKind) -> &'static str {
         SignalKind::RefChanged => "a branch, a tag, or a Git setting changed meanwhile",
         SignalKind::NoteLeft => "the agent left a note",
         SignalKind::AgentUnheard => "the agent did not tell what it did",
+        SignalKind::WorkUnfinished => "the work may be unfinished",
         SignalKind::EarlierTaskChanged => "an earlier task that it is built on changed",
         SignalKind::BaseConflict => "it conflicts with the base branch",
     }

@@ -220,12 +220,13 @@ fn best_for(cause: CauseKind, task: &Task, details: &TaskDetails) -> Vec<ActionK
         CauseKind::Answer => vec![Attach],
         CauseKind::NoteLeft | CauseKind::NothingChanged => vec![Approve, Resume, Reject, Drop],
         CauseKind::Review | CauseKind::ResultChanged => {
-            let has_changed_earlier = { details.signals.iter() }
-                .any(|signal| signal.kind == SignalKind::EarlierTaskChanged);
+            let has = |kind| details.signals.iter().any(|signal| signal.kind == kind);
             let first = if task.update_conflict.is_some() {
                 vec![Fix]
-            } else if has_changed_earlier {
+            } else if has(SignalKind::EarlierTaskChanged) {
                 vec![Update]
+            } else if has(SignalKind::WorkUnfinished) {
+                vec![Resume]
             } else {
                 vec![MoreTime]
             };

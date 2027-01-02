@@ -18,13 +18,14 @@ use crate::records::pull_request::{PullRequestState, fetch};
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::repository::bases::{has_commit, is_ancestor};
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::{find_branch, resolve_branch};
 use crate::repository::git::{git, merge};
 use crate::run::earlier::event::{BuiltOn, Taken};
 use crate::system::environment::Environment;
 
 use event::{Conflicting, StartConflict};
 
+pub(crate) mod base;
 pub(crate) mod event;
 pub(crate) mod unrecorded;
 
@@ -56,6 +57,9 @@ struct Part<'a> {
 pub(crate) struct Starts<'a> {
     pub(crate) repo: &'a Path,
     pub(crate) base: &'a str,
+    /// The commit of it on GitHub, if the branch here is a part of that. It counts instead of the
+    /// one here.
+    pub(crate) on_github: Option<&'a str>,
     /// The environment that talks to GitHub.
     pub(crate) environment: &'a Environment,
 }
@@ -87,8 +91,10 @@ impl Starts<'_> {
         task: &Task,
         start: &str,
     ) -> Result<Start, Error> {
-        let here = resolve_branch(self.repo, self.base)?;
-        let common = git(self.repo, ["merge-base", start, &here]).line()?;
+        let common = match find_branch(self.repo, self.base)? {
+            Some(here) => git(self.repo, ["merge-base", start, &here]).line()?,
+            None => None,
+        };
         let mut has = Vec::new();
         for commit in store.history(task.id)?.bases.on_github(self.repo)? {
             if is_ancestor(self.repo, &commit, start)? {
@@ -173,8 +179,13 @@ impl Starts<'_> {
         named: &[&str],
         needs_base: bool,
     ) -> Result<(Vec<Part<'a>>, Option<String>), Error> {
-        let here = resolve_branch(self.repo, self.base)?;
-        let mut on_github: Option<String> = None;
+        let mut on_github = self.on_github.map(str::to_owned);
+        let (here, is_here) = match (find_branch(self.repo, self.base)?, &on_github) {
+            (Some(here), _) => (here, true),
+            (None, Some(only_there)) => (only_there.clone(), false),
+            (None, None) => (resolve_branch(self.repo, self.base)?, true),
+        };
+        let newest = on_github.clone().unwrap_or_else(|| here.clone());
         for named in named {
             self.take_newer(&mut on_github, named)?;
         }
@@ -185,7 +196,7 @@ impl Starts<'_> {
                 in_base.push(task);
             } else if let Some(commit) = &task.has {
                 fetch(self.repo, self.environment, commit)?;
-                if is_ancestor(self.repo, commit, &here)? {
+                if is_ancestor(self.repo, commit, &newest)? {
                     in_base.push(task);
                 } else {
                     let of = vec![task];
@@ -200,7 +211,8 @@ impl Starts<'_> {
                 return Ok((open, None));
             }
         }
-        if let Some(newest) = &on_github
+        if is_here
+            && let Some(newest) = &on_github
             && is_ancestor(self.repo, newest, &here)?
         {
             on_github = None;

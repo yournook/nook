@@ -427,6 +427,7 @@ fn github() -> Groups {
             "<close_pull_request>",
             say!("Only closes it. The task stays."),
         ),
+        says("<update_base>", say!("Updates the base branch here.")),
         says("#40", say!("A number of GitHub. Task 18 is one of nook.")),
     ]]
 }

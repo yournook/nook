@@ -60,6 +60,10 @@ pub enum Trigger {
     CheckFailed,
     /// A check could not be started, or it ended without a usable result.
     CheckNotStarted,
+    /// No check failed, but the agent ended because its time was nearly over, without saying that
+    /// everything is done. Nook goes on with it by itself, as after [`Trigger::AgentTimedOut`]. If
+    /// no rule lets it, a person looks at the task instead, and this is not the trigger.
+    WorkUnfinished,
     Approve,
     Reject,
     Clean,
@@ -139,7 +143,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         DaemonCrashed, DependenciesMet, DependencyOpen, Drop, Fix, FixAtLimit, Interrupted, Merge,
         NothingChanged, NothingFixed, PreparationFailed, PreparationSucceeded, Recheck, Reject,
         ResourcesLow, Resume, ResumeAtLimit, Retry, RetryAtLimit, Run, RunAtLimit, RunWaiting,
-        SettingsChanged, SignalsFound, SlotFreed, SolvingFailed, Talk, Update,
+        SettingsChanged, SignalsFound, SlotFreed, SolvingFailed, Talk, Update, WorkUnfinished,
     };
 
     let accepted = match from {
@@ -178,6 +182,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
                 | SignalsFound
                 | CheckFailed
                 | CheckNotStarted
+                | WorkUnfinished
                 | Interrupted
                 | DaemonCrashed
                 | ChecksRestarted
@@ -263,7 +268,7 @@ fn next(from: Option<TaskState>, trigger: Trigger) -> Result<TaskState, Error> {
         SignalsFound => NeedsReview,
         CheckFailed | Reject | NothingFixed | ConversationGone => Failed,
         PreparationFailed | AgentFailed | AgentTimedOut | Interrupted | SettingsChanged
-        | CommitFailed | CheckNotStarted | DaemonCrashed => Error,
+        | CommitFailed | CheckNotStarted | WorkUnfinished | DaemonCrashed => Error,
         Cancel | Clean => Cleaned,
         Drop => Dropped,
         Merge => Merged,
@@ -387,7 +392,11 @@ impl StateChanged {
             more_time: Vec::new(),
             usage_limit: None,
             unused: None,
-            failure: (trigger == Trigger::CheckFailed).then_some(Failure::Check),
+            failure: match trigger {
+                Trigger::CheckFailed => Some(Failure::Check),
+                Trigger::WorkUnfinished => Some(Failure::Timeout),
+                _ => None,
+            },
             auto_retry: matches!(trigger, Trigger::AutoRetry | Trigger::AutoRetryAtLimit),
             limit_step: match (from, trigger) {
                 // From Queued, it is about the disk space and the memory of the machine.

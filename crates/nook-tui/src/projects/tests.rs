@@ -344,7 +344,8 @@ fn while_the_list_has_the_keys_no_key_acts_on_a_task_or_opens_anything_that_asks
             let what = format!("{key:?} at {size:?}");
             let talks = key.code == KeyCode::Char('i') && key.modifiers.is_empty();
             assert_eq!(app.lead.is_some(), talks, "{what}");
-            assert!(talks || asks_nothing_for_a_task(&app), "{what}");
+            let updates = key.code == KeyCode::Char('B');
+            assert!(talks || updates || asks_nothing_for_a_task(&app), "{what}");
             assert!(app.to_session.is_empty(), "{what}");
             assert!(app.form.is_none(), "{what}: a dialog for a task opened");
             let manages = matches!(key.code, KeyCode::Char('n' | 'e' | 's' | 'D'))

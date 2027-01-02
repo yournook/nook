@@ -265,10 +265,11 @@ impl Scheduler {
             environment: &self.0.environment,
             repository: &repository,
         };
-        let to = self.new_question();
+        let (to, at) = (self.new_question(), SystemTime::now());
         let Some(status) = github.status_of(asked_about(&task, &pull_request))? else {
             return Ok(None);
         };
+        self.try_hear_base(project, &repository, &status, at);
         let answer = Answer { to, status };
         let mut round = Round {
             scheduler: self,
@@ -463,7 +464,7 @@ impl<'r> Round<'r> {
                         may_lack: |_| false,
                     });
                 }
-                let question = self.scheduler.new_question();
+                let question = (self.scheduler.new_question(), SystemTime::now());
                 // Each try can take a minute, so the rest waits for the next round.
                 let mut answers = match round.no_answer.clone() {
                     Some(detail) => Err(detail),
@@ -509,7 +510,7 @@ impl<'r> Round<'r> {
     fn take_statuses<'a>(
         &mut self,
         tasks: &'a [(Task, PullRequest)],
-        question: Question,
+        (question, at): (Question, SystemTime),
         statuses: Result<HashMap<u64, PullRequestStatus>, String>,
         last_answer: Option<SystemTime>,
     ) -> Result<Vec<(TaskId, &'a PullRequest)>, Error> {
@@ -523,6 +524,16 @@ impl<'r> Round<'r> {
                 return Ok(answered);
             }
         };
+        // All that go into the same branch name the same commit of it.
+        let bases = statuses
+            .values()
+            .map(|status| (status.base.as_git(), status));
+        let bases = bases.collect::<HashMap<_, _>>();
+        let repository = { tasks.first() }.and_then(|(_, it)| pull_request::repository_with(it));
+        for status in bases.into_values() {
+            let repository = repository.as_deref().unwrap_or_default();
+            { self.scheduler }.try_hear_base(self.project, repository, status, at);
+        }
         for (task, pull_request) in tasks {
             if let Some(status) = statuses.remove(&pull_request.number) {
                 let to = question;

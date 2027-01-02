@@ -1,4 +1,5 @@
 use nook_protocol::by_hand::samples::sample_by_hand;
+use nook_protocol::fix::FixPlan;
 use nook_protocol::protocol::samples::status::all;
 use nook_protocol::protocol::{ErrorCode, Request, Response};
 use nook_protocol::pull_request::{MergePlan, MergeTarget};
@@ -124,6 +125,76 @@ fn a_question_is_answered_only_about_the_task_that_it_was_asked_about() {
         assert!(failure.is_refusal() && !failure.asks_anew(), "{by:?}");
     }
     assert_eq!(fake.requests().len(), all.len());
+}
+
+/// Protects #720. The app can hear of the other run only after the daemon refused.
+#[test]
+fn each_answer_names_the_run_that_was_seen_and_asks_anew_if_there_is_another() {
+    let pull_request = serde_json::from_value(serde_json::json!({
+        "url": "https://github.com/yournook/app/pull/40", "number": 40, "title": "x",
+        "base": "main", "commit": "c0de", "draft": false,
+    }));
+    let of = |state| Task {
+        runs: 3,
+        ..task(state)
+    };
+    let queued = Task {
+        runs: 1,
+        ..task(TaskState::Queued)
+    };
+    let open = Task {
+        pull_request: Some(pull_request.unwrap()),
+        ..of(TaskState::Passed)
+    };
+    let typed = Given {
+        text: "Too slow".to_owned(),
+        chosen: vec![0],
+    };
+    let plan = FixPlan {
+        pull_request: None,
+        faults: Vec::new(),
+        prompt: "Fix it.".to_owned(),
+        ignored_comments: 0,
+        as_of: 30,
+    };
+    for (by, seen) in vec![
+        (Do::Approve, of(TaskState::NeedsReview)),
+        (Do::Reject, of(TaskState::NeedsReview)),
+        (Do::Talk, of(TaskState::Failed)),
+        (Do::Stop, of(TaskState::Running)),
+        (Do::Change, queued.clone()),
+        (Do::EditPrompt, queued),
+        (Do::Fix, of(TaskState::Failed)),
+        (Do::Resume, of(TaskState::Failed)),
+        (Do::Retry, of(TaskState::Failed)),
+        (Do::DeclineResume, of(TaskState::Error)),
+        (Do::Recheck, of(TaskState::Failed)),
+        (Do::Update, of(TaskState::Passed)),
+        (Do::ClosePullRequest, open),
+        (Do::Clean, of(TaskState::Passed)),
+        (Do::Drop, of(TaskState::Failed)),
+    ] {
+        let fake = Fake::new(Vec::new());
+        let followed = Followed::new(&fake);
+        let details = TaskDetails {
+            runs: seen.runs,
+            ..details()
+        };
+        let machine = &followed.machine;
+        if by == Do::Fix {
+            fake.answer_in_turn([Response::FixPlan(Box::new(plan.clone()))]);
+        }
+        let says = "task 1 ran again since you looked at it";
+        fake.answer(Response::error(ErrorCode::TaskRanAgain, says));
+        let question = machine.question(&key(), &seen, &details, 0, by).unwrap();
+
+        let failure = machine.perform(&key(), &question, &typed).unwrap_err();
+
+        assert!(failure.asks_anew() && failure.is_refusal(), "{by:?}");
+        assert_eq!(failure.says(), "Task 1 ran again since you looked at it");
+        let sent = serde_json::to_value(fake.requests().last().unwrap()).unwrap();
+        assert_eq!(sent["run"].as_u64(), Some(seen.runs.into()), "{by:?}");
+    }
 }
 
 /// Something else could be there by then.

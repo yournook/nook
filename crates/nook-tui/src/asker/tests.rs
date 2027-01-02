@@ -260,12 +260,11 @@ fn only_the_refusal_because_the_task_ran_again_is_told_from_the_others() {
             run: Some(1),
         };
         let want = Want::Daemon(MachineId::FIRST, Box::new(request));
-        let (got, _) = get(want, |_| Response::error(code.clone(), "it ran again"));
-        match got {
-            Ok(Got::RanAgain(says)) if is_told => assert_eq!(says, "it ran again"),
-            Err(says) if !is_told => assert_eq!(says, "it ran again"),
-            other => panic!("{code:?}: {other:?}"),
-        }
+        let (got, _) = get(want, move |_| Response::error(code.clone(), "it ran again"));
+        let (Ok(Got::RanAgain(says)) | Err(says)) = &got else {
+            panic!("{got:?}");
+        };
+        assert_eq!((got.is_ok(), &**says), (is_told, "it ran again"));
     }
 }
 

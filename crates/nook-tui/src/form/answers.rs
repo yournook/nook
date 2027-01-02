@@ -63,36 +63,8 @@ impl App {
                     project,
                     purpose,
                 },
-                Ok(Got::Response(response)),
-            ) => {
-                self.was_done(form, &project, purpose, &response);
-            }
-            (
-                Then::Done {
-                    form,
-                    project,
-                    purpose,
-                },
-                Ok(Got::RanAgain(error)),
-            ) => {
-                self.was_refused(form, &project, purpose, &error);
-                // The user reads that, so what they confirm next is about the last run. No other
-                // error says it, such as that no answer came.
-                let run = self.form.as_ref().and_then(|open| self.last_run(open));
-                if let Some(open) = self.form_numbered(form) {
-                    open.run = run;
-                }
-            }
-            (
-                Then::Done {
-                    form,
-                    project,
-                    purpose,
-                },
-                Err(error),
-            ) => {
-                self.was_refused(form, &project, purpose, &error);
-            }
+                got,
+            ) => self.was_answered(form, &project, purpose, got),
             (Then::Repositories { form }, Ok(Got::Repositories(found))) => {
                 self.repositories_found(form, Ok(found));
             }
@@ -135,6 +107,29 @@ impl App {
             }
         }
         self.settle_details();
+    }
+
+    fn was_answered(
+        &mut self,
+        form: u64,
+        project: &ProjectKey,
+        purpose: Purpose,
+        got: Result<Got, String>,
+    ) {
+        match got {
+            Ok(Got::Response(response)) => self.was_done(form, project, purpose, &response),
+            Ok(Got::RanAgain(error)) => {
+                self.was_refused(form, project, purpose, &error);
+                // The user reads that, so what they confirm next is about the last run. No other
+                // error says it, such as that no answer came.
+                let run = self.form.as_ref().and_then(|open| self.last_run(open));
+                if let Some(open) = self.form_numbered(form) {
+                    open.run = run;
+                }
+            }
+            Ok(other) => self.was_refused(form, project, purpose, &other.unexpected()),
+            Err(error) => self.was_refused(form, project, purpose, &error),
+        }
     }
 
     /// Closes the dialog if it is still open.

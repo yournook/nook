@@ -564,7 +564,7 @@ fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
         runs,
         ..overview.clone()
     };
-    for (action, overview, typed) in [
+    for (action, overview, typed) in vec![
         (
             Action::Reject,
             in_state_of(TaskState::NeedsReview),

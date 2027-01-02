@@ -151,6 +151,15 @@ fn what_cannot_be_read_or_written_stays_and_the_error_says_why() {
     assert!(why().starts_with("~/.nook/ui.toml cannot be read: "));
 }
 
+/// Only a file that is not there is made.
+#[test]
+fn a_link_to_itself_is_not_replaced() {
+    let home = TempHome::new();
+    let file = home.path().join("ui.toml");
+    symlink("ui.toml", &file).unwrap();
+    assert!(super::beside(&file, "").is_err());
+}
+
 #[test]
 fn what_an_editor_writes_in_between_is_kept() {
     let home = TempHome::new();

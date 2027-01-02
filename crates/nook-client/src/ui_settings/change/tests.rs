@@ -148,6 +148,15 @@ fn only_a_new_problem_keeps_the_file_as_it_is() {
 }
 
 #[test]
+fn a_problem_is_new_if_it_says_something_else_and_not_if_its_line_moved() {
+    let before = ["line 3: a is wrong".to_owned()];
+    let now = |all: &[&str]| super::first_new(&before, all.iter().map(|&it| it.into()).collect());
+    assert_eq!(now(&["line 4: a is wrong"]), None);
+    let new = "line 5: b is wrong";
+    assert_eq!(now(&["line 4: a is wrong", new]).as_deref(), Some(new));
+}
+
+#[test]
 fn a_key_goes_back_to_its_default_alone_or_with_all_others() {
     let text = "[keys.board]\napprove = \"w\"\nfix = \"x\"\n\n[keys.details]\napprove = \"e\"\n\n\
                 [gui.keys.board]\nfix = \"y\"\n";

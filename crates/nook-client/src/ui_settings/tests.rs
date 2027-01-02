@@ -6,7 +6,7 @@ use nook_words::Language;
 
 use super::Setting::{Copy, Desktop, Hints, Motion, Sound};
 use super::Value::On;
-use super::{InUse, Interface, Look, Said, Setting, Source, Value, check, look};
+use super::{Appearance, InUse, Interface, Look, Said, Setting, Source, Value, check, look};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
@@ -84,6 +84,13 @@ fn the_language_is_one_that_nook_has_or_that_of_the_system() {
     let took = said.took.iter();
     let took: Vec<_> = took.map(|(it, now)| format!("{it} = {now}")).collect();
     assert_eq!(took, ["screen.language = \"ja\""]);
+}
+
+#[test]
+fn the_appearance_is_that_of_the_system_or_the_one_in_the_file() {
+    let of = |text: &str| begin(text).appearance();
+    assert_eq!(of(""), Appearance::System);
+    assert_eq!(of("[screen]\nappearance = \"dark\"\n"), Appearance::Dark);
 }
 
 #[test]

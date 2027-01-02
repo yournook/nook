@@ -188,6 +188,40 @@ fn a_pressed_key_is_free_or_taken_or_cannot_be() {
     assert_eq!(not(key("cmd+k")), "`cmd+k`: a terminal never sends cmd");
 }
 
+/// In the details, `f` does not ask for a fix anymore there, so it is free for something else.
+#[test]
+fn a_key_is_taken_only_by_what_has_it_in_the_same_window() {
+    let here = settings("[keys.details]\nfix = \"e\"\n", Terminal);
+    let details = on(Window::Details, KeyAction::Approve);
+    let press = |text: &str| here.press(details, key(text).into(), false);
+    assert!(matches!(press("f"), Pressed::Free(_)), "{:?}", press("f"));
+    let Pressed::Taken { says, .. } = press("e") else {
+        panic!("{:?}", press("e"));
+    };
+    assert_eq!(
+        says,
+        "It is the key for: let the agent fix it in the details of a task"
+    );
+}
+
+#[test]
+fn a_second_key_follows_only_what_is_on_the_board_alone() {
+    let here = settings("", Terminal);
+    let talk = here.here.keys().of(KeyAction::Talk)[0].first;
+    let needs = |action| here.needs_second(on(Window::Board, action), talk);
+    assert!(needs(KeyAction::WaitingIssues));
+    // It works in the details too, where `talk` is one key.
+    assert!(!needs(KeyAction::Approve));
+}
+
+#[test]
+fn a_setting_says_whether_it_has_its_default() {
+    let here = settings("[notify]\nsound = false\n", Terminal);
+    let is_default = |setting| here.row(What::Setting(setting)).is_default;
+    assert!(is_default(Setting::Motion));
+    assert!(!is_default(Setting::Sound));
+}
+
 #[test]
 fn a_change_is_written_and_says_what_the_file_has_then() {
     let home = TempHome::new();

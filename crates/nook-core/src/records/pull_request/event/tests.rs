@@ -30,6 +30,7 @@ fn a_failed_push_is_kept_and_told_only_for_the_commit_of_a_passed_task() {
         let commit = CommitRecorded {
             commit: commit.to_owned(),
             created: true,
+            skips_ci: false,
         };
         store.record_commit(id, commit).unwrap();
         for step in [

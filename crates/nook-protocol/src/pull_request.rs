@@ -4,6 +4,7 @@ use crate::Error;
 use crate::task::{Task, TaskState};
 
 pub use base::BaseBranch;
+pub use by_nook::{ByNook, Held, Merging, Never, Wait, skips_ci};
 pub use closing::{YOU_DECIDE, you_decide};
 pub use end::{MergeMethod, MergePlan, MergeTarget, no_open_pull_request};
 pub use queue::MergeQueue;
@@ -11,12 +12,13 @@ pub use readiness::{
     Checks, Open, Readiness, about_other_commits, readiness, was_there_before_the_last_push,
 };
 pub use status::{
-    Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
+    BaseNow, Comment, Conflict, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome,
     PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
     problems, reviews_said,
 };
 
 mod base;
+pub mod by_nook;
 pub mod closing;
 pub mod end;
 pub mod event;

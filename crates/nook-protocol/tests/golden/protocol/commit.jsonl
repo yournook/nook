@@ -6,7 +6,8 @@
   "kind": "commit_recorded",
   "data": {
     "commit": "c0ffee",
-    "created": true
+    "created": true,
+    "skips_ci": true
   }
 }
 {

@@ -14,6 +14,7 @@ fn what_a_run_came_to_is_recorded_as_a_whole_or_not_at_all() {
     let commit = CommitRecorded {
         commit: "c0ffee".to_owned(),
         created: true,
+        skips_ci: false,
     };
     let taken = BuiltOn {
         start: "ba5e".to_owned(),

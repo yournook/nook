@@ -29,6 +29,7 @@ impl Fixture {
         let recorded = CommitRecorded {
             commit: commit.to_owned(),
             created: false,
+            skips_ci: false,
         };
         store.record_commit(self.id, recorded).unwrap();
         let summary = DiffSummary {

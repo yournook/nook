@@ -315,6 +315,7 @@ fn events_are_read_back_in_order() {
     let commit = CommitRecorded {
         commit: "c0ffee".to_owned(),
         created: true,
+        skips_ci: false,
     };
     let diff = DiffSummary {
         base_commit: "ba5e".to_owned(),

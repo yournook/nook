@@ -69,6 +69,7 @@ impl Told {
             Event::CommitRecorded(CommitRecorded {
                 commit,
                 created: true,
+                skips_ci: false,
             }),
             Event::DiffSummaryRecorded(DiffSummary {
                 base_commit: "ba5e".to_owned(),

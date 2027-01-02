@@ -138,6 +138,10 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             is_draft: false,
             rules: Rules::Unknown,
             checks_registered: false,
+            had_time_for_checks: true,
+            has_checks_to_come: false,
+            is_before_base_moved: false,
+            base_now: None,
             merge_queue: crate::records::pull_request::MergeQueue::NoQueue,
         }))
     } else {
@@ -304,6 +308,7 @@ fn create(store: &mut EventStore, prompt: Option<String>) {
         after: first.into_iter().collect(),
         blocked_by: Vec::new(),
         priority: Priority::Urgent,
+        merge_hold: None,
     });
     created.unwrap();
 }
@@ -393,6 +398,7 @@ fn run(store: &mut EventStore, operation: &Operation) {
                 let commit = CommitRecorded {
                     commit: "c0ffee".to_owned(),
                     created: true,
+                    skips_ci: false,
                 };
                 store.record_commit(id, commit).unwrap();
             }

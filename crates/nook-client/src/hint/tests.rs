@@ -27,7 +27,7 @@ const ANSWERS: [&str; 10] = [
 const REPORTS: [(&str, usize); 3] = [("", 2), ("/task", 12), ("/tasks/0", 2)];
 
 /// Where Nook names commands in an answer, and in how many of [`ANSWERS`].
-const SAID: [(&str, usize); 19] = [
+const SAID: [(&str, usize); 20] = [
     ("/needs_you/actions/1/does", 2),
     ("/task/needs_you/actions/1/does", 12),
     ("/tasks/0/needs_you/actions/1/does", 2),
@@ -37,7 +37,7 @@ const SAID: [(&str, usize); 19] = [
     // A merged task that could not be closed.
     ("/tasks/0/why", 1),
     ("/message", 8),
-    ("/data/detail", 3),
+    ("/data/detail", 4),
     ("/issues/problem", 3),
     ("/issues/no_tasks", 3),
     ("/issues/left_out/0/reason", 3),
@@ -47,6 +47,7 @@ const SAID: [(&str, usize); 19] = [
     ("/push_failed/detail", 1),
     ("/pull_request_unreachable/detail", 1),
     ("/tasks/0/push_failed/detail", 1),
+    ("/tasks/0/merging/refused/detail", 1),
     ("/tasks/0/pull_request_unreachable/detail", 1),
 ];
 

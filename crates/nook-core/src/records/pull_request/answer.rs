@@ -51,7 +51,7 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
         __typename
         ... on CheckRun {
           name status conclusion databaseId detailsUrl
-          checkSuite { app { slug } }
+          checkSuite { status app { slug } }
         }
         ... on StatusContext { context state targetUrl }
       }
@@ -279,6 +279,7 @@ enum Context {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Suite {
+    status: String,
     #[serde(deserialize_with = "nullable")]
     app: Option<App>,
 }
@@ -333,7 +334,11 @@ impl From<Pull> for PullRequestStatus {
         let rollup = commit
             .filter(|node| node.commit.oid == pull.head_ref_oid)
             .and_then(|node| node.commit.status_check_rollup);
-        let checks = rollup.map_or_default(|rollup| rollup.checks(&mut has_more));
+        let mut has_checks_to_come = false;
+        let checks = rollup.map_or_default(|rollup| {
+            has_checks_to_come = rollup.goes_on();
+            rollup.checks(&mut has_more)
+        });
         Self {
             state: match pull.state {
                 PullState::Open => PullRequestState::Open,
@@ -350,6 +355,10 @@ impl From<Pull> for PullRequestStatus {
             is_draft: pull.is_draft,
             rules,
             checks_registered: !checks.is_empty(),
+            had_time_for_checks: false,
+            has_checks_to_come,
+            is_before_base_moved: false,
+            base_now: None,
             checks,
             merge_queue,
         }
@@ -392,6 +401,14 @@ fn merge_queue(
 }
 
 impl Rollup {
+    /// GitHub lists a job that needs others only once those have ended.
+    fn goes_on(&self) -> bool {
+        self.contexts.nodes.iter().any(|context| match context {
+            Context::CheckRun { check_suite, .. } => check_suite.status != "COMPLETED",
+            Context::StatusContext { .. } => false,
+        })
+    }
+
     fn checks(self, has_more: &mut bool) -> Vec<PullRequestCheck> {
         let mut is_cut = false;
         let listed = self.contexts.entries(&mut is_cut);
@@ -414,6 +431,7 @@ impl Rollup {
                 outcome,
                 url: None,
                 job: None,
+                proves_nothing: true,
                 log: None,
             });
         }
@@ -446,6 +464,7 @@ impl Context {
                     },
                     url: details_url,
                     job: database_id.filter(|_| is_action),
+                    proves_nothing: conclusion.as_deref() != Some("SUCCESS"),
                     log: None,
                 }
             }
@@ -462,6 +481,7 @@ impl Context {
                 },
                 url: target_url,
                 job: None,
+                proves_nothing: state != "SUCCESS",
                 log: None,
             },
         }

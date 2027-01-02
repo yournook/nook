@@ -67,7 +67,11 @@ impl Branch {
     fn record(&mut self) {
         let (commit, created) = (self.repo.head(), true);
         let found = found_in(self.repo.path(), &self.history(), &commit).unwrap();
-        let recorded = CommitRecorded { commit, created };
+        let recorded = CommitRecorded {
+            commit,
+            created,
+            skips_ci: false,
+        };
         self.events.push(Event::CommitRecorded(recorded));
         self.events.extend(found.map(Event::CommitsFound));
     }
@@ -428,7 +432,11 @@ fn a_recorded_commit_that_git_does_not_have_is_an_error() {
     branch.commit("first");
     let commit = "1".repeat(40);
     let created = false;
-    let recorded = CommitRecorded { commit, created };
+    let recorded = CommitRecorded {
+        commit,
+        created,
+        skips_ci: false,
+    };
     branch.events.push(Event::CommitRecorded(recorded));
     find(
         branch.repo.path(),

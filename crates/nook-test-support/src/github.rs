@@ -498,7 +498,10 @@ impl FakeGitHub {
                 "conclusion": conclusion,
                 "databaseId": job,
                 "detailsUrl": format!("https://github.com/yournook/app/actions/runs/1/job/{job}"),
-                "checkSuite": { "app": { "slug": app } },
+                "checkSuite": {
+                    "status": if checks.iter().all(|check| check.2.is_some()) { "COMPLETED" } else { "IN_PROGRESS" },
+                    "app": { "slug": app },
+                },
             })
         };
         let nodes: Vec<Value> = checks.iter().map(check).collect();

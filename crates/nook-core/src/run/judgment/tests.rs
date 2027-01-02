@@ -47,6 +47,7 @@ pub(super) fn facts<T>(changes: &DiffSummary, find: impl FnOnce(&Facts<'_>) -> T
             reclaim: Vec::new(),
             take_in_base: true,
             env: BTreeMap::new(),
+            auto_merge: false,
         },
         branch: "main".to_owned(),
         config_commit: "c0f1".to_owned(),

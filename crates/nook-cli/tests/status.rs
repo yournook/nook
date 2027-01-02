@@ -122,6 +122,7 @@ impl Fixture {
                     after,
                     blocked_by: Vec::new(),
                     priority: Priority::Normal,
+                    merge_hold: None,
                 }
             })
             .expect("the task should be created")
@@ -142,6 +143,7 @@ impl Fixture {
             let commit = CommitRecorded {
                 commit: "c0ffee".to_owned(),
                 created: !files.is_empty(),
+                skips_ci: false,
             };
             store.record_commit(id, commit).expect("recorded");
             let diff = DiffSummary {
@@ -571,6 +573,7 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
                 "/home/dev/.nook/projects/app/logs/1/pull-request/{job}.log"
             ))
         }),
+        proves_nothing: outcome != PullRequestCheckOutcome::Passed,
     };
     PullRequestStatus {
         state,
@@ -602,6 +605,10 @@ fn on_github(state: PullRequestState) -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        had_time_for_checks: true,
+        has_checks_to_come: false,
+        is_before_base_moved: false,
+        base_now: None,
         merge_queue: MergeQueue::NotQueued,
     }
 }

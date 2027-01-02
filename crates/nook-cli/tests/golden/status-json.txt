@@ -3438,6 +3438,7 @@ $ nook status 14 --json
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -3445,6 +3446,7 @@ $ nook status 14 --json
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -3469,6 +3471,10 @@ $ nook status 14 --json
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -3609,6 +3615,7 @@ $ nook status 15 --json
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -3616,6 +3623,7 @@ $ nook status 15 --json
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -3640,6 +3648,10 @@ $ nook status 15 --json
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }

@@ -646,6 +646,7 @@ fn a_conflict_before_the_gates_shows_that_nook_asked_the_agent_and_what_came_of_
         Event::CommitRecorded(CommitRecorded {
             commit: "c0ffee".to_owned(),
             created: true,
+            skips_ci: false,
         })
     };
     let conflict = || Event::UpdateConflicted(Box::new(sample_base_conflict()));

@@ -497,6 +497,7 @@ If the command fails, for example because the task does not exist, it prints not
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": null,
+          "proves_nothing": false,
           "log": null
         },
         {
@@ -504,6 +505,7 @@ If the command fails, for example because the task does not exist, it prints not
           "outcome": "failed",
           "url": "https://github.com/yournook/app/actions/runs/1",
           "job": 2,
+          "proves_nothing": true,
           "log": "/home/dev/.nook/projects/app/logs/1/pull-request/2.log"
         }
       ],
@@ -528,6 +530,10 @@ If the command fails, for example because the task does not exist, it prints not
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": true,
+      "has_checks_to_come": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "not_queued"
       }

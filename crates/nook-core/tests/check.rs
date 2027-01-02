@@ -125,6 +125,7 @@ impl Fixture {
                     reclaim: Vec::new(),
                     take_in_base: true,
                     env: BTreeMap::new(),
+                    auto_merge: false,
                 },
                 branch: "main".to_owned(),
                 config_commit: "the base commit".to_owned(),

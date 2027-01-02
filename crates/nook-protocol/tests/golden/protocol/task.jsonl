@@ -316,7 +316,8 @@
         "why": "GitHub does not show it"
       }
     ],
-    "priority": "low"
+    "priority": "low",
+    "merge_hold": "person"
   }
 }
 {

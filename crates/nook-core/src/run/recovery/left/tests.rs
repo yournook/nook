@@ -108,6 +108,7 @@ impl Fixture {
         let commit = CommitRecorded {
             commit: self.head.clone(),
             created: false,
+            skips_ci: false,
         };
         let summary = DiffSummary {
             base_commit: self.head.clone(),

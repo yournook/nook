@@ -20,19 +20,23 @@ These are fields of [one task](../status-json.md#one-task).
 | `base` | string | The branch that the pull request is to be merged into, by its name on GitHub, which can contain characters that would end a line. The terminal UI, `nook status`, and agents get it on one line. |
 | `base_commit` | string or null | The last commit of that branch, or null if the branch is gone. |
 | `mergeability` | object | Whether the pull request can be merged. `state` is `clean`, `conflict`, or `unknown` while GitHub has not decided. A `conflict` also has `base_commit`, the commit of the base branch that it conflicts with, and `files`, the paths in conflict, or null until nook has found them. |
-| `checks` | array | Every check that GitHub lists for the last commit, including those that GitHub does not require. Each has a `name`, on one line without escape sequences and at most 200 characters long, or `(no name)` if nothing of it can be shown; an `outcome`, as below; a `url` or null; `job`, the number of its job in GitHub Actions or null; and `log`, the file with the end of the log of a job that did not succeed, as plain text without escape sequences, or null. |
+| `checks` | array | Every check that GitHub lists for the last commit, including those that GitHub does not require. Each has a `name`, on one line without escape sequences and at most 200 characters long, or `(no name)` if nothing of it can be shown; an `outcome`, as below; a `url` or null; `job`, the number of its job in GitHub Actions or null; `proves_nothing`, whether it ended without saying that anything is right, such as a skipped check; and `log`, the file with the end of the log of a job that did not succeed, as plain text without escape sequences, or null. |
 | `reviews` | array | The last opinion of every person who can write to the repository. Each has the `id` of the review, its `author`, a `verdict`, which is `approved` or `changes_requested`, and `is_answered`, whether nook has pushed since. |
 | `comments` | array | The unresolved comments of reviews, and those of the conversation. Each has an `author`, a `path` and a `line` or null, a `body`, and `by_member`, which says whether the author is the owner, a member, or a collaborator of the repository, and is false if GitHub has not said so yet. |
 | `has_more` | boolean | Whether GitHub has more checks, reviews, or comments than these. |
 | `is_draft` | boolean | Whether it is a draft, which GitHub does not merge. |
 | `rules` | string | What the rules of the repository say about a merge of `commit`, apart from the checks and conflicts: `met`; `needs_approval` if a required approval is missing; `behind` if the branch has to be up to date with `base` and is not; `blocked` for another rule, such as a required check that has not passed; or `unknown` while GitHub has not decided. |
 | `checks_registered` | boolean | Whether GitHub has registered the checks of `commit`. This is true once GitHub lists a check, or two minutes after nook pushed the commit, or, if somebody else pushed it, two minutes after GitHub first named it. Until then, a commit without checks may just not have them yet. |
+| `had_time_for_checks` | boolean | Whether those two minutes are over. Until then, another check can still appear after the others have passed. |
+| `has_checks_to_come` | boolean | Whether a check in `checks` belongs to a run that has not ended. GitHub lists a job that needs others only once those have ended. |
+| `is_before_base_moved` | boolean | Whether `mergeability` or `rules` is from before `base` moved to `base_commit`, because GitHub has not decided again yet. |
+| `base_now` | object or null | What `base` has on GitHub at `base_commit`: `has_checks`, whether it has a file that lets checks run, and `has_start`, whether it has the commit that the changes of the task are compared with. Null if nook has not looked, which it does not do yet. |
 | `merge_queue` | object | The state of the pull request in the merge queue of `base`. `state` is `no_queue` if the branch has none, `not_queued`, `queued`, or `taken_out` if GitHub took the pull request out of the queue, but not if a person did. The last two have the `id` that GitHub gives the entry or the removal, and the `commit` that was queued. `taken_out` also has the `reason` from GitHub on one line, or null. |
 
 The pull request can be merged now if all of this is true:
 
 - It is open and has the task's `commit`.
-- No check is running or has failed, there is no conflict, and no changes are requested.
+- No check is running, is to come, or has failed, there is no conflict, and no changes are requested.
 - `checks_registered` is true, `is_draft` is false, and `rules` is `met`. If `base` has a merge queue, `rules` can also be `behind`, but the pull request must not already be in the queue.
 
 The terminal UI and `nook status` say this in words, such as `✓ ready to merge`, `✓ checks passed, draft`, or `has other commits, ✓ checks passed`. nook does not merge somebody else's commits, because no gate checked them.

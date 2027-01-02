@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::config::Failure;
 use crate::dependency::Blocker;
-use crate::event::{Decision, Retry};
+use crate::event::{Decision, HoldBy, Retry};
 use crate::issue::Issue;
 use crate::limit::GateLimit;
 use crate::limit_wait::LimitStep;
@@ -44,6 +44,10 @@ pub struct TaskCreated {
     /// That of the user, or of the labels of the issue if `by_label`.
     #[serde(default, skip_serializing_if = "Priority::is_normal")]
     pub priority: Priority,
+    /// If Nook is not to merge the task by itself from the start. One with `by_label` has
+    /// [`HoldBy::Nobody`] also if nothing is named here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_hold: Option<HoldBy>,
 }
 
 #[expect(
@@ -220,7 +224,7 @@ pub mod samples {
     use super::{StateChanged, TaskCreated, Unused};
     use crate::config::Failure;
     use crate::event::samples::change;
-    use crate::event::{Decider, Decision, Event, Retry, Verdict};
+    use crate::event::{Decider, Decision, Event, HoldBy, Retry, Verdict};
     use crate::issue::event::samples::sample_blockers;
     use crate::limit::GateLimit;
     use crate::protocol::Response;
@@ -284,6 +288,7 @@ pub mod samples {
                     after: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
                     blocked_by: sample_blockers(),
                     priority: Priority::Low,
+                    merge_hold: Some(HoldBy::Person),
                 }),
             ),
             sample_recorded(

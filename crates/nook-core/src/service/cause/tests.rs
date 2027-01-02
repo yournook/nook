@@ -173,6 +173,7 @@ fn commit() -> [Event; 2] {
         Event::CommitRecorded(CommitRecorded {
             commit: "c0ffee".to_owned(),
             created: true,
+            skips_ci: false,
         }),
         Event::DiffSummaryRecorded(sample_diff()),
     ]

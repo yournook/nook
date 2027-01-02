@@ -329,6 +329,7 @@ impl TaskCreated {
             after: Vec::new(),
             blocked_by: Vec::new(),
             priority: Priority::Normal,
+            merge_hold: None,
         })
     }
 

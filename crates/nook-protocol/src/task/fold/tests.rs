@@ -19,7 +19,7 @@ use crate::event::{
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
-use crate::pull_request::{PullRequestState, PullRequestStatus};
+use crate::pull_request::{Merging, PullRequestState, PullRequestStatus};
 use crate::queue::Turn;
 use crate::task::event::samples::sample_limit;
 use crate::task::samples::task;
@@ -109,10 +109,13 @@ fn a_change_of_state_ends_what_was_said_about_the_state_before() {
     };
     let approve = Trigger::Approve;
     let (approved, expected) = changed(TaskState::NeedsReview, approve, Some(decision));
+    let mut merging = Merging::default();
+    merging.note_decision();
     assert_eq!(
         approved,
         Task {
             note: None,
+            merging: Box::new(merging),
             ..expected
         }
     );
@@ -317,6 +320,7 @@ fn a_conflict_with_newer_changes_ends_once_it_is_solved_or_approved() {
             Event::CommitRecorded(CommitRecorded {
                 commit: commit.to_owned(),
                 created: true,
+                skips_ci: false,
             })
         };
         assert!(is_known(recorded(&conflict.commit)));
@@ -421,7 +425,11 @@ fn events() -> impl Strategy<Value = Option<Event>> {
         Just(Some(Event::StateChanged(approved))),
         commits().prop_map(|commit| {
             let created = true;
-            Some(Event::CommitRecorded(CommitRecorded { commit, created }))
+            Some(Event::CommitRecorded(CommitRecorded {
+                commit,
+                created,
+                skips_ci: false,
+            }))
         }),
         Just(Some(Event::DiffSummaryRecorded(nothing))),
         answers.prop_map(|state| {

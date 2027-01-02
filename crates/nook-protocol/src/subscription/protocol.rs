@@ -57,6 +57,7 @@ pub mod samples {
     use crate::protocol::samples::issue::sample_issue;
     use crate::protocol::samples::queue::sample_turn;
     use crate::protocol::{ErrorCode, Request, Response};
+    use crate::pull_request::by_nook::samples::sample_merging;
     use crate::pull_request::event::samples::{
         sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
     };
@@ -124,6 +125,7 @@ pub mod samples {
             pull_request_unreachable: Some(sample_unreachable()),
             push_failed: Some(sample_push_failed()),
             closed_undecided: true,
+            merging: Box::new(sample_merging()),
             issue: Some(sample_issue()),
             by_label: true,
             issue_change: sample_change(),

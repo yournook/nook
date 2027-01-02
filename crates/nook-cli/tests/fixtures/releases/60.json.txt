@@ -585,6 +585,7 @@
           "outcome": "passed",
           "url": "https://github.com/yournook/app/actions/runs/1/job/1",
           "job": 1,
+          "proves_nothing": false,
           "log": null
         }
       ],
@@ -594,6 +595,10 @@
       "is_draft": false,
       "rules": "met",
       "checks_registered": true,
+      "had_time_for_checks": false,
+      "has_checks_to_come": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "no_queue"
       }
@@ -761,6 +766,10 @@
       "is_draft": false,
       "rules": "met",
       "checks_registered": false,
+      "had_time_for_checks": false,
+      "has_checks_to_come": false,
+      "is_before_base_moved": false,
+      "base_now": null,
       "merge_queue": {
         "state": "no_queue"
       }

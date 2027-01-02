@@ -44,6 +44,10 @@ pub(crate) fn github() -> PullRequestStatus {
         is_draft: false,
         rules: Rules::Met,
         checks_registered: true,
+        had_time_for_checks: true,
+        has_checks_to_come: false,
+        is_before_base_moved: false,
+        base_now: None,
         merge_queue: MergeQueue::NoQueue,
     }
 }
@@ -81,6 +85,7 @@ pub(crate) fn with_check(
         url: None,
         job: None,
         log: None,
+        proves_nothing: false,
     });
     status
 }

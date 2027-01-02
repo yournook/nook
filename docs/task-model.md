@@ -271,6 +271,16 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 - **A conversation starts all the same,** and nook tells you if the disk is short.
 - **What nook cannot measure counts as enough.** The log of the daemon says so once.
 
+## What nook merges by itself
+
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files. nook does not do this yet: the code decides whether it may, and a later change acts on it.
+
+1. Only the gates lead to such a merge. The task is Passed, its gates passed, and no person ever approved or rejected it. What a person had to look at once is merged by a person.
+2. A task that is held back is not merged until a person releases it. A person can hold any task back. A task that no person started, such as one from an issue with a label, is held back from the start, because anybody may have written its text.
+3. Nothing is merged while the project is stopped or the setting is off.
+
+The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. For example, a person merges a change of the files that say what CI does, and a commit whose message tells GitHub to run no checks.
+
 ## What is proved and what is tested
 
 | Rule | Proved about the model | Tested in the code |
@@ -290,6 +300,7 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 | Running again, 2 and 4 | Yes | Through the table |
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
+| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They perform random actions and check all five rules after each one. The actions run on the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 
@@ -298,6 +309,7 @@ The tests of the project are in [rules.rs](../crates/nook-core/src/service/sched
 The model is proved, and tests show that the code follows the same table. nook itself is not proved. These points are outside the proofs:
 
 - **What a trigger means.** The model takes two things for granted: that `checks_passed` is given only if every gate passed and there is no signal, and that only a person causes an approval. Other tests check the first. For the second, see what [an agent that runs as your user](security-model.md#what-nook-does-not-protect-against) can do.
+- **Who releases a task.** The model takes for granted that only a person does.
 - **Where a run began.** The table lets every Running task become Passed with `nothing_changed`. The code gives that trigger only to a run that began from Passed and was not resumed. The model has this as a separate condition, and a test in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) checks it for every way to start a run.
 - **That the agent is asked only once** to solve [a conflict with the base branch](#a-conflict-with-the-base-branch). The table lets a task go from Verifying to Running and back as often as it likes. The code uses the record to decide whether the agent was asked, and tests check that.
 - **The way back without the table.** If nothing happened in a conversation, the task goes back to the state it had before. So does one that nook began to run again by itself, if [a person commits](terminal-ui/by-hand.md#what-starts-by-itself) before its agent starts. `StateChanged::back_to` records this and does not ask the table. If that state is Dropped, nook first removes the worktree that the retry made, as a drop does. The model has this as a separate event, `nothingHappened`.

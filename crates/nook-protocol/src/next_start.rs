@@ -9,12 +9,15 @@ use std::time::SystemTime;
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
+use crate::config::Failure;
 use crate::event::{StartFailed, unix_millis};
 use crate::limit_wait::NoResume;
 use crate::retry::auto::AutoRetryReport;
 use crate::task::Task;
 
 pub mod event;
+#[cfg(test)]
+mod tests;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct NextStart {
@@ -84,8 +87,20 @@ impl Task {
     /// branch has commits from after the run, because a person works on the task.
     #[must_use]
     pub fn planned_start(&self) -> Option<NextStart> {
-        let is_put_off = { self.by_hand.as_ref() }.is_some_and(|found| found.after_run);
-        self.start_without_commits().filter(|_| !is_put_off)
+        self.start_without_commits()
+            .filter(|_| !self.is_put_off_by_commits())
+    }
+
+    /// Whether an automatic retry would be [planned](Self::planned_start) if the task stopped now
+    /// with this `failure`, and no gate had failed.
+    #[must_use]
+    pub fn would_be_retried(&self, failure: Failure) -> bool {
+        let needs_person = self.closed_undecided || self.is_put_off_by_commits();
+        !needs_person && self.retries.would_follow(failure)
+    }
+
+    fn is_put_off_by_commits(&self) -> bool {
+        { self.by_hand.as_ref() }.is_some_and(|found| found.after_run)
     }
 
     /// Like [`planned_start`](Self::planned_start), but also while new commits put the start off.

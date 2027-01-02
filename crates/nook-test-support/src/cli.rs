@@ -99,7 +99,19 @@ impl FakeCli {
         fs::write(self.dir.join("calls.json"), calls).expect("the calls should be written");
     }
 
-    /// As JSON if the agent is to print that. Only [`Cli::Codex`] can do so.
+    /// Every later run makes its last call again and again until a hook tells the agent something,
+    /// and then a few times more.
+    pub fn will_work_until_told(&self) {
+        fs::write(self.dir.join("works-until-told"), "").expect("the file should be written");
+    }
+
+    /// What hooks told the agent in all its runs without blocking a call.
+    #[must_use]
+    pub fn told(&self) -> Vec<String> {
+        self.noted("told")
+    }
+
+    /// The last message of every later run. [`Cli::Codex`] prints it as JSON if it is asked to.
     pub fn will_say(&self, said: &str) {
         fs::write(self.dir.join("says"), said).expect("the file should be written");
     }

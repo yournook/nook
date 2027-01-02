@@ -93,3 +93,22 @@ fn a_task_counts_its_runs() {
 
     assert_eq!(runs, [1, 1, 1, 2, 2, 3, 3]);
 }
+
+/// The agent can have run a command that says the same as nook.
+#[test]
+fn what_nook_adds_to_a_reason_comes_before_what_the_agent_did_last() {
+    let did = r#"; what it did last, the latest first: command "ls; the user stopped the task""#;
+    let why = "the agent timed out after 5s";
+    for list in [did, ""] {
+        let mut end = change(Running, Error);
+        end.reason = format!("{why}{list}");
+        assert_eq!(end.end_before_stop(), None, "{list}");
+
+        end.stop_by_user();
+        end.add_to_reason("; the index is locked");
+        let stopped = "; the user stopped the task; the index is locked";
+        assert_eq!(end.reason, format!("{why}{stopped}{list}"));
+        let before = format!("{why}; the index is locked{list}");
+        assert_eq!(end.end_before_stop(), Some(before));
+    }
+}

@@ -21,10 +21,11 @@ const ABOUT_TOKENS = new Set([
   "session.usage.updated",
 ]);
 
-// Gives the message to `nook hook`, and throws unless nook has nothing against it.
+// Gives the message to `nook hook`, and throws unless nook has nothing against it. Returns what nook
+// has to tell the agent, which is mostly nothing.
 const tell = (message) =>
   new Promise((resolve, reject) => {
-    const hook = spawn(NOOK, ["hook", "opencode"], { stdio: ["pipe", "ignore", "pipe"] });
+    const hook = spawn(NOOK, ["hook", "opencode"], { stdio: ["pipe", "pipe", "pipe"] });
     const fail = (why) =>
       reject(
         new Error(
@@ -41,6 +42,11 @@ const tell = (message) =>
     hook.stderr.on("data", (text) => {
       said += text;
     });
+    let news = "";
+    hook.stdout.setEncoding("utf8");
+    hook.stdout.on("data", (text) => {
+      news += text;
+    });
     // If it ends without reading everything, its exit code says enough.
     hook.stdin.on("error", () => {});
     hook.stdin.end(JSON.stringify(message));
@@ -50,7 +56,7 @@ const tell = (message) =>
     });
     hook.on("close", (code) => {
       clearTimeout(timer);
-      if (code === 0) resolve();
+      if (code === 0) resolve(news);
       else if (said) reject(new Error(said));
       else fail(`it ended with ${code}`);
     });
@@ -71,9 +77,14 @@ export default {
   setup: async (ctx) => {
     // The first session is the one of the agent. Those of its subagents come later.
     let session;
+    let news = "";
     await ctx.tool.hook("execute.before", async ({ sessionID, id, tool, input }) => {
       session ??= sessionID;
-      await tell({ event: "execute.before", session, cwd: WORKTREE, id, tool, input });
+      const is_main = sessionID === session;
+      const call = { cwd: WORKTREE, id, tool, input };
+      const told = await tell({ event: "execute.before", session, is_main, ...call });
+      // Other operations can have gone on meanwhile.
+      news += told;
     });
     // OpenCode goes on without a plugin whose setup throws, so nothing from here on may do that.
     try {
@@ -85,6 +96,13 @@ export default {
           else env.OPENCODE_DB = DATABASE;
         });
       }
+      // A plugin can tell the agent something only with the result of an operation. One that failed
+      // has none, so the news wait for the next one.
+      await ctx.tool.hook("execute.after", ({ sessionID, result }) => {
+        if (!news || sessionID !== session || !Array.isArray(result?.content)) return;
+        result.content = [...result.content, { type: "text", text: news }];
+        news = "";
+      });
     } catch {}
     try {
       // It goes on until OpenCode ends, so nothing waits for it.

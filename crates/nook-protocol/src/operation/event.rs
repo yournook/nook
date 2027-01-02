@@ -32,9 +32,20 @@ pub struct AgentUnheard {
     pub advice: Option<String>,
 }
 
+/// The data of [`Event::EndAnnounced`](crate::event::Event::EndAnnounced). The agent is told that
+/// its time is nearly over, and asked to end by itself. It is recorded before that.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EndAnnounced {}
+
+/// The data of [`Event::DoneSaid`](crate::event::Event::DoneSaid). The agent had been told that its
+/// time is nearly over, in this run or an earlier one, and ended its last message with
+/// [`DONE`](crate::note::DONE).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DoneSaid {}
+
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{AgentUnheard, OperationRefused, SessionReported};
+    use super::{AgentUnheard, DoneSaid, EndAnnounced, OperationRefused, SessionReported};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
@@ -72,6 +83,8 @@ pub mod samples {
             sample_recorded(30, Event::SessionReported(reported)),
             sample_recorded(31, Event::AgentUnheard(unheard)),
             sample_recorded(32, Event::SessionReported(with_file)),
+            sample_recorded(33, Event::EndAnnounced(EndAnnounced {})),
+            sample_recorded(34, Event::DoneSaid(DoneSaid {})),
         ]
     }
 }

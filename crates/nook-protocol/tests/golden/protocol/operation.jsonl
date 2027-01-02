@@ -116,6 +116,7 @@
   "message": {
     "session": "caca5620",
     "transcript": "/u/caca5620.jsonl",
+    "can_be_told": true,
     "said": "ended",
     "call": "toolu_1",
     "end": "succeeded"
@@ -127,6 +128,7 @@
   "message": {
     "session": "caca5620",
     "transcript": "/u/caca5620.jsonl",
+    "can_be_told": true,
     "said": "ended",
     "call": "toolu_1",
     "end": "failed"
@@ -135,6 +137,11 @@
 {
   "type": "operation_answered",
   "answer": "allow"
+}
+{
+  "type": "operation_answered",
+  "answer": "allow",
+  "news": "It is late."
 }
 {
   "type": "operation_answered",
@@ -190,4 +197,20 @@
     "session": "caca5620",
     "transcript": "/home/me/.claude/projects/app/caca5620.jsonl"
   }
+}
+{
+  "type": "event",
+  "seq": 33,
+  "task": 7,
+  "recorded_at_ms": 1700000000033,
+  "kind": "end_announced",
+  "data": {}
+}
+{
+  "type": "event",
+  "seq": 34,
+  "task": 7,
+  "recorded_at_ms": 1700000000034,
+  "kind": "done_said",
+  "data": {}
 }

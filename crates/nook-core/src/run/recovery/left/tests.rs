@@ -4,7 +4,7 @@ use std::cell::{Cell, LazyCell};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::os::unix::process::CommandExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 use nook_test_support::{TempHome, TestRepo, git, run_until_stopped, system_path};
@@ -436,6 +436,38 @@ fn an_end_that_is_known_wins_over_a_stop_but_what_the_user_stopped_is_not_retrie
     let says = "refs or Git settings outside the task branch changed while the task ran: ";
     let ended = fixture.settle();
     assert!(ended.reason.starts_with(says), "{}", ended.reason);
+}
+
+/// The list is in the words of the agent, so nothing of nook may look like a part of it.
+#[test]
+fn what_an_agent_did_last_stays_at_the_end_of_the_reason() {
+    let did = "; what it did last, the latest first: command \"ls\"";
+    let timed_out = || {
+        let mut fixture = Fixture::running();
+        let why = format!("it timed out{did}");
+        let end = StateChanged::new(TaskState::Running, Trigger::AgentTimedOut, why).unwrap();
+        let end = end.with_failure(Some(Failure::Timeout));
+        fixture.store.keep_end(fixture.id, &end);
+        fixture
+    };
+    let mut stopped = timed_out();
+    stopped.store.keep_stop(StopOf::User, |_| true);
+    let reason = stopped.settle().reason;
+    assert_eq!(
+        reason,
+        format!("it timed out; the user stopped the task{did}")
+    );
+
+    let reason = timed_out().settle_while(Some("something runs")).reason;
+    assert_eq!(reason, format!("it timed out; something runs{did}"));
+
+    // A note about a move of the branch that nobody can read.
+    let mut moved = timed_out();
+    let dir = git(&moved.worktree, &["rev-parse", "--absolute-git-dir"]);
+    fs::create_dir(Path::new(&dir).join("nook-index-is-from")).unwrap();
+    let reason = moved.settle().reason;
+    assert!(reason.starts_with("it timed out; "), "{reason}");
+    assert!(reason.ends_with(did), "{reason}");
 }
 
 #[test]

@@ -290,6 +290,7 @@ fn entry_of(from: TaskState, trigger: Trigger) -> Option<What> {
         | Trigger::CommitFailed
         | Trigger::CheckFailed
         | Trigger::CheckNotStarted
+        | Trigger::WorkUnfinished
         | Trigger::DaemonCrashed
         | Trigger::ConversationGone => What::Stopped,
         Trigger::ChecksPassed => What::GatesPassed,

@@ -79,7 +79,7 @@ fn the_connection_to_a_new_database_has_its_lock_before_the_next_one_may_close()
 
     let _conn = SharedConnection::open(&path, || {
         let conn = Connection::open(&path).unwrap();
-        configure(&conn, &path).map(|()| conn)
+        configure(&conn, &path, BUSY_TIMEOUT).map(|()| conn)
     })
     .unwrap();
 
@@ -97,7 +97,7 @@ fn a_connection_is_opened_once_another_one_has_ended_what_it_writes() {
     let mode: String = thread::scope(|scope| {
         let mode = scope.spawn(|| {
             let conn = Connection::open(&path).unwrap();
-            configure(&conn, &path).unwrap();
+            configure(&conn, &path, BUSY_TIMEOUT).unwrap();
             conn.pragma_query_value(None, "journal_mode", |row| row.get(0))
         });
         // Long enough for the first try, except on a slow machine.
@@ -117,7 +117,7 @@ fn a_database_that_cannot_be_written_fails_at_once() {
     let conn = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
     let start = Instant::now();
 
-    let error = configure(&conn, &path).unwrap_err();
+    let error = configure(&conn, &path, BUSY_TIMEOUT).unwrap_err();
 
     assert!(describe(&error).contains("readonly"), "{error}");
     assert!(start.elapsed() < BUSY_TIMEOUT, "it was tried again");

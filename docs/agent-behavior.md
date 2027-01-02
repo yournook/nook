@@ -59,6 +59,18 @@ only the model was fake. To try usage limits, that server answered with HTTP 429
   because Docker's default does not let bubblewrap start. No login was copied
   into it.
 
+### Versions for telling an agent something (#690)
+
+On 2027-01-02, on Linux (x86-64), with the binaries from npm: Claude Code 2.1.358,
+codex-cli 0.180.0, and @opencode/cli 2.6.7. Each ran with an empty home, without an
+account, with an invented key, and with a local fake model server that wrote down every
+request. So these parts show what the program sends to its model, and not what a real
+model does with it.
+
+Each was also run by nook itself, with a `timeout` of 24 s: the fake model asked for one
+command after the other until a request had the sentence of nook in it. Each run ended by
+itself, the gate ran, and the last request had the sentence once.
+
 ## Can an operation be blocked before it happens?
 
 | | Claude Code | Codex | OpenCode |
@@ -72,6 +84,26 @@ only the model was fake. To try usage limits, that server answered with HTTP 429
 In every case, the checks after the agent exits still decide the result. A hook
 sees only what the agent reports to it. A command can start other programs, but
 a hook sees only the command line.
+
+## Can an agent be told something while it works?
+
+nook uses this to say that the time of a run is nearly over. It names the time of day at
+which the run ends. Only Claude Code also hears how many minutes are left, because the
+others can read it much later. It also asks for a line in the last message that says that
+everything is done, which nook looks for in what the agent printed, and for Codex with
+`--json` in the last `agent_message`.
+
+| | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 | OpenCode 1.19.6 |
+| --- | --- | --- | --- | --- |
+| Can be told | Yes | Yes | Yes | Not looked at. nook does not support it. |
+| With | `additionalContext` of `PostToolUse` and `PostToolUseFailure` | `additionalContext` of `PreToolUse` | A text that a plugin adds to the result in `execute.after` | |
+| When the model reads it | After the result of the operation | With the result of the operation | In the result of the operation | |
+| Blocks or allows something | No | No | No | |
+| Sections | 1.3 | 2.4 | 4.2 | |
+
+None of them can be told anything while a command runs, or while the model thinks. An
+agent that starts one long command before its time is nearly over hears nothing until
+that command ends.
 
 ## Can a conversation be resumed?
 
@@ -280,11 +312,31 @@ clean environment (`env -i HOME=... USER=... PATH=...`), with
 - The docs name more answers: `updatedInput` replaces the whole input,
   `additionalContext` adds text for the model, and `"defer"` ends the turn in
   `--print`. Among several hooks, `deny` wins over `defer`, `ask`, and `allow`.
-  **docs** (hooks). Not tried.
+  **docs** (hooks). Only `additionalContext` was tried, see below.
 - `permissionDecision: "allow"` is not the only way to grant permissions. A
   `PermissionRequest` hook can answer `{"decision": {"behavior": "allow"}}`.
   Orca does that (Orca `src/main/agent-hooks/server/claude-permission-hook-hold.ts:10,37-45`).
   **source**. nook must not register for `PermissionRequest` with an answer.
+
+**Telling the agent something without a decision.** Two hooks exited with code 0 and
+printed `{"hookSpecificOutput":{"hookEventName":"<event>","additionalContext":"<text>"}}`.
+**tried on Linux**, as "Versions for telling an agent something" says, with
+`claude --print --settings <file>` and commands that succeeded and failed:
+
+| The event | What the model got right after the result of the command |
+| --- | --- |
+| `PostToolUse` | A message of the role `system`: `PostToolUse:Bash hook additional context: <text>` |
+| `PostToolUseFailure` | The same, with `PostToolUseFailure:Bash` |
+
+- The commands ran, and the run went on to its usual end.
+- `PreToolUse` takes `additionalContext` too, and the model also reads it only next to
+  the result. **docs** (https://code.claude.com/docs/en/hooks). Not tried. nook does not
+  use it: a hook after the operation is not late, and cannot block anything.
+- The text may have at most 10,000 characters. It should state facts: one that reads like
+  an order from outside can look like an attack to the model. **docs** (the same page).
+- A hook that runs for a subagent gets an `agent_id`. **docs** (the same page). Whether
+  its `additionalContext` reaches the subagent or the agent that started it is not said
+  there. nook tells only the agent itself.
 
 `--permission-mode acceptEdits` lets `touch`, `mkdir`, and similar commands in the
 working directory run even when `--allowedTools` does not name them. **tried**:
@@ -991,6 +1043,15 @@ A command. **tried**:
 | exit 1, invalid JSON, a missing program, or a timeout | runs | tried |
 | the same with `onFailure = "block"` | **blocked**: `PreToolUse hook failed. This hook is configured to block continuation on failure.` | tried |
 
+**Telling the agent something without a decision.** With exit code 0 and
+`{"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":"<text>"}}`, and
+without `permissionDecision`, the command runs, also with `onFailure = "block"`. The
+model gets the text as a message of the role `developer`, just before the output of the
+command. **tried on Linux**, with `codex exec --json`, as "Versions for telling an agent
+something" says. **source** (`hooks/src/engine/output_parser.rs:122-180`,
+`core/src/hook_runtime.rs:964-980`). `PostToolUse` was not tried: nook has no hook there,
+and the user would have to trust another one (section 2.2).
+
 - Unknown fields in the answer are refused (`additionalProperties: false`).
   **source** (schema).
 - In `codex exec --json` a blocked call is an `item.completed` of type
@@ -1611,6 +1672,14 @@ export default {
   OpenCode would otherwise have asked about. The hook is not called when a rule says
   `deny`. **tried**, source (`core/src/permission.ts:254-306`). As with `allow` in
   Claude Code, a plugin that answers `allow` gives the agent more permissions.
+- **`execute.after` can tell the agent something.** A text that the plugin adds to
+  `e.result.content`, such as `{"type": "text", "text": "..."}`, is a part of the result
+  that the model gets. A command that exits with an error has the `status` `completed`
+  too. **tried on Linux**, as "Versions for telling an agent something" says, source
+  (`core/src/tool.ts:288-303`, `plugin/src/promise/adapter.ts:293-305`). If the operation
+  as a whole failed, there is an `error` in place of the `result`. **source**. Not tried.
+  The plugin of nook then keeps the text for the next operation. If there is none, the
+  agent never gets it, although nook has recorded that it was told.
 - Changing `e.input` changed the call, and `e.tool = "read"` changed the tool.
   **tried**.
 - Hooks run in the order of the plugins, with **no time limit**. **source**
@@ -2058,6 +2127,8 @@ These points follow from the results above. They are not decisions of those issu
   `StopFailure`, and MCP tools in hooks; `updatedInput` and `defer`; the time of
   a round trip to the daemon from inside Claude Code. Section 1.8 has the time
   outside.
+- Telling an agent something while it works: a real model, so also whether it then ends;
+  macOS; subagents; and the interactive programs.
 - Claude Code as the lead of a project: everything, see section 1.12.
 - Codex: what an answer to `Stop` does; hooks in the interactive program, in
   subagents, and for MCP tools; a real login and real limits;

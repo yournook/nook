@@ -16,6 +16,7 @@ use std::process::{Command, exit};
 use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 
+use crate::calls::{Calls, note_told};
 use crate::files::{append, code, matches, now, open, read, said_in, shell, used, write};
 use crate::{fail, say};
 
@@ -286,8 +287,7 @@ impl Codex {
         let remembered = said_in(&read(&self.transcript), |line| &line["message"]);
         write(self.file("remembered.json"), remembered.to_string());
         let mut results = Vec::new();
-        let calls = crate::files::decode(&read(self.file("calls.json")));
-        for call in calls.as_array().into_iter().flatten() {
+        for call in Calls::of(&self.dir) {
             let (tool, input) = (&call[0], &call[1]);
             let call = json!({
                 "turn_id": "turn-1",
@@ -333,12 +333,14 @@ impl Codex {
         let hooks = self.hooks[event].iter().filter(|hook| {
             ["", "*"].contains(&hook.matcher.as_str()) || matches(&hook.matcher, tool, false)
         });
-        let refusals: Vec<String> = hooks.filter_map(|it| self.refusal(&it.itself)).collect();
+        let refusals: Vec<String> = hooks
+            .filter_map(|it| self.refusal(event, &it.itself))
+            .collect();
         refusals.into_iter().next()
     }
 
     /// Codex puts "Command blocked by `PreToolUse` hook: " in front of this for the agent.
-    fn refusal(&self, hook: &Value) -> Option<String> {
+    fn refusal(&self, event: &str, hook: &Value) -> Option<String> {
         let shell = var("SHELL").ok().filter(|it| !it.is_empty());
         let mut command = Command::new(shell.as_deref().unwrap_or("/bin/sh"));
         command
@@ -356,6 +358,7 @@ impl Codex {
         }
         let is_object = |text: &str| serde_json::from_str::<Map<String, Value>>(text).is_ok();
         if code == Some(0) && (said.trim().is_empty() || is_object(&said)) {
+            note_told(&self.dir, event, &said);
             return None;
         }
         let blocks = hook["onFailure"] == "block";

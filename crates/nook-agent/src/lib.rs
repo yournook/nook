@@ -27,7 +27,7 @@ pub use adapter::{
 pub use file::open_file;
 pub use kind::{Kind, UnknownKind};
 pub use operation::{
-    Answer, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
+    Answer, Answered, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
 };
 pub use sandbox::{DATA_DIR, Sandbox};
 pub use tokens::{Amount, ReadLimit, RunRecords, SpokenIn, Tokens};

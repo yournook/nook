@@ -441,6 +441,7 @@ async fn nook_cannot_tell_whose_a_commit_is_if_the_last_step_still_runs() {
         boot_id: boot_id().unwrap(),
         leader_started: group::started(step.id()).await,
         mark: None,
+        step: None,
     };
     store.record_process_group(task.id, started).unwrap();
     let fails = StateChanged::new(TaskState::Running, Trigger::AgentFailed, "no".to_owned());
@@ -494,6 +495,7 @@ async fn the_branch_is_quiet_once_nothing_of_the_last_step_runs() {
                 boot_id: boot_id().unwrap(),
                 leader_started: group::started(leader.id()).await,
                 mark: None,
+                step: None,
             };
             store.record_process_group(id, started).unwrap();
             let looks = left::look_within(DEADLINE, &store, &repo, id, (had_terminal, None));
@@ -698,6 +700,7 @@ fn lose_where_it_left(app: &App, task: &Task) {
         boot_id: "another boot".to_owned(),
         leader_started: None,
         mark: None,
+        step: None,
     };
     store.record_process_group(task.id, step).unwrap();
     let fails = Trigger::CheckNotStarted;

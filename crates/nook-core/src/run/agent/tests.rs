@@ -951,6 +951,7 @@ impl Told {
             boot_id: "b007".to_owned(),
             leader_started: None,
             mark: None,
+            step: None,
         };
         self.store.record_process_group(id, started).unwrap();
 

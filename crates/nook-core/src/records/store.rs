@@ -48,6 +48,7 @@ use crate::records::stop::{Stop, lets_start};
 use crate::records::store::kept::Kept;
 use crate::records::task::fold::{fold, fold_unarranged, miss};
 use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task_log;
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
@@ -324,7 +325,9 @@ impl Folded {
         let id = recorded.task;
         match &recorded.event {
             Event::ProcessGroupStarted(started) => {
-                if self.tasks.get(&id).is_some_and(|it| !it.state.is_active()) {
+                // The run of a task that was dropped meanwhile has a teardown too.
+                let is_teardown = started.step == Some(task_log::Step::Teardown.id());
+                if is_teardown || self.tasks.get(&id).is_some_and(|it| !it.state.is_active()) {
                     self.teardowns.insert(id, started.clone());
                 }
             }

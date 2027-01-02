@@ -154,6 +154,31 @@ async fn a_person_can_go_on_beside_a_group_that_nobody_can_tell_from_a_teardown(
     assert_eq!(app.end(id).await.state, TaskState::Failed);
 }
 
+/// A task that was dropped while it ran has its teardown before the run is over.
+#[tokio::test]
+async fn a_queued_task_waits_for_a_teardown_that_began_while_it_ran() {
+    for (step, holds) in [("teardown", true), ("agent", false)] {
+        let app = App::new(&fails());
+        let id = app.run("a prompt").await.id;
+        let mut store = app.open_store();
+        let begins = change(TaskState::Failed, TaskState::Preparing, "test");
+        store.change_state(id, begins).unwrap();
+        let of_step = |started: ProcessGroupStarted| started.of_step(step.to_owned());
+        let left = LeftTeardown::recorded(&mut store, id, of_step).await;
+        let error = change(TaskState::Preparing, TaskState::Error, "test");
+        store.change_state(id, error).unwrap();
+        let queued = change(TaskState::Error, TaskState::Queued, "test");
+        store.change_state(id, queued).unwrap();
+
+        let (tasks, _) = listed(&app.scheduler, &app.project).await;
+
+        let task = tasks.iter().find(|task| task.id == id).unwrap();
+        let hold = task.turn.as_ref().unwrap().own_hold();
+        let why = hold.map(|hold| hold.to_string());
+        assert_eq!(why, holds.then(|| held_by(left.group())), "{step}");
+    }
+}
+
 /// docs/task-model.md#what-else-holds-a-task-back
 #[tokio::test]
 async fn a_queued_task_starts_by_itself_once_the_teardown_of_an_earlier_daemon_is_over() {

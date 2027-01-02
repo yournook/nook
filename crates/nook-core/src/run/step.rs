@@ -190,7 +190,7 @@ pub(crate) async fn run(
         started: group::started(pgid).await,
         mark: trace.as_ref().and_then(Trace::mark),
     };
-    let group = ProcessGroupStarted::new(leader, boot_id);
+    let group = ProcessGroupStarted::new(leader, boot_id).of_step(step.clone());
     let recorded = store.record_process_group(id, group);
     // The command did not run while its group was recorded.
     let started = Instant::now();

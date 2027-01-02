@@ -482,6 +482,7 @@ fn record_left(store: &mut EventStore, id: TaskId, boot: &str, processes: Vec<Le
         boot_id: boot.to_owned(),
         leader_started: None,
         mark: None,
+        step: None,
     };
     store.record_process_group(id, group).unwrap();
     let step = "agent".to_owned();

@@ -17,6 +17,13 @@ pub enum SessionInput {
         #[serde(with = "base64_text")]
         bytes: Vec<u8>,
     },
+    /// A pasted text, and then an enter. Many programs take an enter that comes together with a
+    /// text for a part of it, so the daemon gives it only some time after the program has read the
+    /// text. What is typed after it waits for it.
+    Submit {
+        #[serde(with = "base64_text")]
+        bytes: Vec<u8>,
+    },
     Resize(TerminalSize),
 }
 
@@ -61,6 +68,9 @@ pub mod samples {
                 SessionInput::Input {
                     bytes: b"\xff\x00\r".to_vec(),
                 },
+                SessionInput::Submit {
+                    bytes: b"\x1b[200~yes\x1b[201~".to_vec(),
+                },
                 SessionInput::Resize(sample_size()),
             ],
             responses: vec![
@@ -69,6 +79,7 @@ pub mod samples {
                 Response::SessionOutput(SessionOutput {
                     bytes: b"\xff\x00\x1b[m".to_vec(),
                 }),
+                Response::SessionCaughtUp,
                 Response::SessionEnded,
             ],
         }

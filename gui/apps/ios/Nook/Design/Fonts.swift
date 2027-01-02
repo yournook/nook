@@ -26,10 +26,19 @@ enum Face: String {
     }
 
     func font(_ size: CGFloat, at typeSize: DynamicTypeSize) -> Font {
+        Font(field(size, at: typeSize) as CTFont)
+    }
+
+    func field(_ size: CGFloat, at typeSize: DynamicTypeSize) -> UIFont {
         let traits = UITraitCollection(
             preferredContentSizeCategory: UIContentSizeCategory(typeSize)
         )
         let scaled = UIFontMetrics.default.scaledValue(for: size, compatibleWith: traits)
+        return terminal(scaled)
+    }
+
+    /// Always as large as this.
+    func terminal(_ size: CGFloat) -> UIFont {
         let next = UIFontDescriptor(fontAttributes: [.name: japanese])
         var attributes: [UIFontDescriptor.AttributeName: Any] = [
             .name: rawValue, .cascadeList: [next],
@@ -42,7 +51,7 @@ enum Face: String {
             ]]
         }
         let descriptor = UIFontDescriptor(fontAttributes: attributes)
-        return Font(UIFont(descriptor: descriptor, size: scaled) as CTFont)
+        return UIFont(descriptor: descriptor, size: size)
     }
 }
 

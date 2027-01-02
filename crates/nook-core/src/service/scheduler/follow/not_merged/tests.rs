@@ -24,3 +24,20 @@ fn nook_waits_longer_from_try_to_try_until_there_is_another_commit() {
     assert_eq!(waits("c2", "the base branch moved", false), 0);
     assert_eq!(waits("c2", "again", true), 1);
 }
+
+/// Each new one is in the log, and not each try.
+#[test]
+fn only_another_reason_or_commit_is_news() {
+    let (project, id) = ("app".parse().unwrap(), TaskId::new(1).unwrap());
+    let mut unmerged = Unmerged::default();
+    for (commit, why, is_news) in [
+        ("c1", "a fault", true),
+        ("c1", "a fault", false),
+        ("c1", "a limit", true),
+        ("c2", "a limit", true),
+    ] {
+        let of = (id, commit);
+        let noted = unmerged.note(&project, of, why.to_owned(), true, Instant::now());
+        assert_eq!(noted, is_news, "{commit}, {why}");
+    }
+}

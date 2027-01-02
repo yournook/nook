@@ -28,6 +28,7 @@ use crate::repository::github::is_rate_limit;
 use crate::repository::project::{Project, ProjectName};
 use crate::service::scheduler::{Pushing, Scheduler};
 use crate::system::environment::Environment;
+use crate::system::error::describe;
 
 /// How GitHub is asked for it.
 enum Way {
@@ -59,6 +60,9 @@ impl Scheduler {
         let store = self.open_store(name)?;
         let is_stopped = store.stop()?.is_some();
         let tasks = store.tasks()?;
+        for task in tasks.iter().filter(|task| task.is_held_too_late()) {
+            self.find_end_of_merge(name, task)?;
+        }
         let of = |is_it: fn(&ByNook<'_>) -> bool| {
             let tasks = tasks.iter();
             tasks.filter(move |task| is_it(&task.merge_by_nook(is_stopped)))
@@ -86,6 +90,31 @@ impl Scheduler {
             }
         }
         Ok(())
+    }
+
+    /// Nook asked for the merge before a person held `task` back, and sends nothing more. Once GitHub
+    /// says that the pull request is open, only that person merges it.
+    fn find_end_of_merge(&self, project: &ProjectName, task: &Task) -> Result<(), Error> {
+        let status = match self.ask_anew(project, task.id) {
+            Ok(Some(status)) => status,
+            Ok(None) => return Ok(()),
+            Err(error) => {
+                let error = describe(&error);
+                tracing::warn!(task = %task.id, error, "nobody knows whether it is merged");
+                return Ok(());
+            }
+        };
+        if status.is_in_merge_queue() {
+            // The queue says later what became of it.
+            return Ok(());
+        }
+        let ended = Event::MergeFailed(MergeFailed {
+            commit: status.commit,
+            detail: "GitHub has not merged it, and a person holds it back".to_owned(),
+        });
+        let mut store = self.open_store(project)?;
+        // It can be merged, or they can have released it meanwhile.
+        store.record_if(task.id, vec![ended], Task::is_held_too_late)
     }
 
     /// Returns whether GitHub was asked for the merge and has decided. Then a next round can begin
@@ -226,14 +255,18 @@ impl Scheduler {
                 continue;
             }
             let held = !loaded.is_some_and(|loaded| self.still_asks(project, loaded, &task));
-            if held == task.is_merge_turned_off() {
+            let is_new =
+                |task: &Task| task.asks_nook_to_merge() && task.is_merge_turned_off() != held;
+            if !is_new(&task) {
                 continue;
             }
             let by = HoldBy::Settings;
-            let change = Event::MergeHeld(MergeHeld { held, by });
-            store.record_if(task.id, vec![change], |now| {
-                now.asks_nook_to_merge() && now.is_merge_turned_off() != held
-            })?;
+            let change = Event::MergeHeld(MergeHeld {
+                held,
+                by,
+                what: None,
+            });
+            store.record_if(task.id, vec![change], is_new)?;
         }
         Ok(())
     }
@@ -334,3 +367,6 @@ fn base_now(
         merge_base: first.filter(|_| common.next().is_none()),
     })
 }
+
+#[cfg(test)]
+mod tests;

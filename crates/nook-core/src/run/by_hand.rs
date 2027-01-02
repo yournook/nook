@@ -163,8 +163,13 @@ fn look(
     let count = self::count(repo, &new(recorded))?;
     let from_base = self::count(repo, &Range::new(recorded, &commit))? > count;
     let agent_left = history.agent_left.as_ref();
+    let is_from_run = match agent_left {
+        Some(left) => left.is_certain && left.commit == commit,
+        None => history.was_left_by_setup(&commit),
+    };
     Ok(ByHand {
         after_run: agent_left.is_none_or(|left| left.commit != commit),
+        is_from_run,
         commit,
         commits,
         count,

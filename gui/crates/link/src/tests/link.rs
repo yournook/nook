@@ -1,10 +1,12 @@
 use std::io::{ErrorKind, Read as _};
 use std::net::{Shutdown, TcpListener};
+use std::sync::Mutex;
 
 use nook_protocol::task::TaskId;
 use nook_protocol::task_text::TaskText;
 
 use super::*;
+use crate::device::receive_all;
 use crate::host::serve::write_line;
 use crate::host::{MOST_UNKNOWN, MOST_UNKNOWN_OF_ONE, has_place, source_of};
 use crate::noise::{Greeting, Kind, Opener, Sealer, greet};
@@ -72,7 +74,7 @@ fn a_slow_sender_gets_no_more_time() {
 fn an_answer_of_the_computer_waits_for_the_end_of_a_line() {
     let [(device, _, mut opener), (computer, mut sealer, _)] = joined();
     let (mut daemon, from) = UnixStream::pair().unwrap();
-    let aside = Aside::new().unwrap();
+    let (aside, in_hand) = (Aside::new().unwrap(), Mutex::default());
     let mut data = move || {
         loop {
             match opener.receive(&device, soon()).unwrap() {
@@ -83,7 +85,7 @@ fn an_answer_of_the_computer_waits_for_the_end_of_a_line() {
         }
     };
     thread::scope(|scope| {
-        scope.spawn(|| send_all(&from, &computer, &mut sealer, Some(&aside)).unwrap());
+        scope.spawn(|| send_all(&from, &computer, &mut sealer, Some(&aside), &in_hand).unwrap());
         aside.add(b"first\n").unwrap();
         assert_eq!(data().unwrap(), "first\n");
         daemon.write_all(b"ha").unwrap();
@@ -101,8 +103,9 @@ fn an_answer_of_the_computer_waits_for_the_end_of_a_line() {
 fn a_side_with_nothing_to_send_says_that_it_is_there() {
     let [(device, _, mut opener), (computer, mut sealer, _)] = joined();
     let (daemon, from) = UnixStream::pair().unwrap();
+    let in_hand = Mutex::default();
     thread::scope(|scope| {
-        scope.spawn(|| send_all(&from, &computer, &mut sealer, None).unwrap());
+        scope.spawn(|| send_all(&from, &computer, &mut sealer, None, &in_hand).unwrap());
         for _ in 0..3 {
             assert_eq!(opener.receive(&device, soon()).unwrap().0, Kind::Ping);
         }
@@ -198,6 +201,22 @@ fn another_address_still_has_a_place() {
     let many = (0..16).map(|last| source(&format!("10.0.0.{last}")));
     assert!(!has_place(many.clone(), stranger));
     assert!(has_place(many.take(MOST_UNKNOWN - 1), stranger));
+}
+
+/// What the app wrote before it closed can still be on its way to the computer then.
+#[test]
+fn an_answer_after_the_app_has_closed_does_not_end_the_connection() {
+    let [(device, _, mut opener), (computer, mut sealer, _)] = joined();
+    let (app, ours) = UnixStream::pair().unwrap();
+    drop(app);
+    for (kind, bytes) in [
+        (Kind::Data, &b"late\n"[..]),
+        (Kind::Data, b"too\n"),
+        (Kind::End, b""),
+    ] {
+        sealer.send(&computer, kind, bytes).unwrap();
+    }
+    receive_all(&device, &ours, &mut opener).unwrap();
 }
 
 /// An app opens several at once when it starts.

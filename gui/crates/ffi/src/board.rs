@@ -1,8 +1,9 @@
 use nook_app_model::card::{self, Mark};
 use nook_app_model::clean::{one_line, sentence};
 use nook_app_model::nook_protocol::board::Group;
+use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::task::{Task, TaskState};
-use nook_app_model::{Link, ProjectView, Scope, Snapshot};
+use nook_app_model::{LeadKey, Link, ProjectView, Scope, Snapshot};
 use nook_words::say;
 
 use crate::computer::Computer;
@@ -116,6 +117,8 @@ pub struct BoardView {
     pub is_online: bool,
     /// What a person should know first, such as that there is no connection.
     pub notice: Option<String>,
+    /// The button for a conversation with the lead, if the place has one.
+    pub lead: Option<String>,
 }
 
 #[uniffi::export]
@@ -153,6 +156,7 @@ impl Computer {
             let refused = project.refused.as_deref().map(sentence);
             refused.or_else(|| Some(sentence(&one_line(&project.stop()?.to_string())) + "."))
         });
+        let lead = (place != Place::All).then(|| say!("Lead of {name}", name));
         BoardView {
             place,
             name,
@@ -165,6 +169,7 @@ impl Computer {
             is_connecting: snapshot.link == Link::Connecting,
             is_online: snapshot.link.is_online(),
             notice,
+            lead,
         }
     }
 
@@ -189,6 +194,17 @@ impl Computer {
 }
 
 impl Computer {
+    /// `None` for all projects, and for one that is gone.
+    pub(crate) fn lead_of(&self, place: Place) -> Option<LeadKey> {
+        let of = match find(&self.snapshot(), place).1 {
+            Scope::Project(name) => LeadOf::Project(name),
+            Scope::Group(id) => LeadOf::Group(id),
+            Scope::All => return None,
+        };
+        let machine = self.machine.id();
+        Some(LeadKey { machine, of })
+    }
+
     pub(crate) fn card(&self, project: &ProjectView, task: &Task, has_several: bool) -> CardView {
         let card = self.now(|now| card::Card::of(task, now));
         let (reason, others) = match task.state {

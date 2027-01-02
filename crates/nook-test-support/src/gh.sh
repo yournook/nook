@@ -345,6 +345,7 @@ graphql)
         write_whole "$pull.queued" "$head"
         echo "$head" >> "$dir/queuings"
         killed_at after-merge
+        lose_answer
         printf '{"data":{"enqueuePullRequest":{"clientMutationId":null}}}'
         exit
         ;;

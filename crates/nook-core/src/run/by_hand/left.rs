@@ -14,7 +14,7 @@ use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId};
 use crate::records::task_left::recorded::RecordedLeft;
 use crate::repository::branch::resolve_branch;
-use crate::run::by_hand::files::{Files, FilesAt};
+use crate::run::by_hand::files::{Files, FilesAt, Seen};
 use crate::run::recovery::ensure_over;
 use crate::system::error::describe;
 use crate::system::supervisor::ProcessGroup;
@@ -22,7 +22,7 @@ use crate::system::supervisor::ProcessGroup;
 /// The disk of the repository can be away.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-/// All of them are read, and the task goes on only then.
+/// Those that changed are read, and the task goes on only then.
 const PATIENCE_FOR_FILES: Duration = Duration::from_secs(60);
 
 /// If this fails, it is only logged: nobody can tell then who made a commit on the branch.
@@ -77,8 +77,8 @@ pub(crate) struct Looking {
 struct Looked {
     state_event: u64,
     left: JoinHandle<Result<Option<BranchLeft>, Error>>,
-    /// The tree of the files, for the next start to compare with.
-    files: Option<(Files, JoinHandle<Result<String, Error>>)>,
+    /// For the next start to compare with.
+    files: Option<(Files, JoinHandle<Result<Seen, Error>>)>,
 }
 
 impl Looking {
@@ -101,10 +101,13 @@ impl Looking {
         };
         let recorded = Self::try_record_branch(self.id, self.until, store, (state_event, left));
         let recorded = recorded.await;
-        if let Some((files, tree)) = files {
-            let tree = timeout(PATIENCE_FOR_FILES, tree).await;
-            let tree = tree.map_err(|_| Error::other("reading the files takes too long"));
-            files.keep(tree.and_then(|tree| tree.expect("reading the files does not panic")));
+        if let Some((files, seen)) = files {
+            let seen = timeout(PATIENCE_FOR_FILES, seen).await;
+            let seen = seen.map_err(|_| {
+                let most = PATIENCE_FOR_FILES.as_secs();
+                Error::other(format!("reading the files took more than {most} seconds"))
+            });
+            files.keep(seen.and_then(|seen| seen.expect("reading the files does not panic")));
         }
         recorded
     }

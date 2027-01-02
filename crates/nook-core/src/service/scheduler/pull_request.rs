@@ -1,4 +1,4 @@
-use nook_protocol::event::{Event, PullRequest};
+use nook_protocol::event::{Event, Origin, PullRequest};
 
 use super::Scheduler;
 use crate::Error;
@@ -96,7 +96,7 @@ impl Scheduler {
         let hold = |task: &Task| {
             let known = task.pull_request.as_ref().map(|it| it.title.as_str());
             let is_known = title == task.title() || known == Some(title);
-            let hold = task.hold_merge_for_nobody().filter(|_| !is_known);
+            let hold = task.hold_merge_because(Origin::Lead).filter(|_| !is_known);
             Ok(hold.map(Event::MergeHeld))
         };
         self.open_store(project)?.record_checked(id, hold).map(drop)

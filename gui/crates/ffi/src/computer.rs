@@ -5,6 +5,7 @@ use std::time::SystemTime;
 use jiff::tz::{Offset, TimeZone};
 use nook_app_link::{ComputerRecord, PrivateKey, RemoteComputer};
 use nook_app_model::card::Now;
+use nook_app_model::talk::Decided;
 use nook_app_model::{Follow, Machine, MachineId, ProjectKey, Snapshot, TaskKey};
 use nook_words::say;
 
@@ -26,9 +27,10 @@ pub trait Listener: Send + Sync {
 /// this object lives.
 #[derive(uniffi::Object)]
 pub struct Computer {
-    pub(crate) machine: Machine,
+    pub(crate) machine: Arc<Machine>,
     kept: Mutex<Kept>,
     pub(crate) sending: Sending,
+    decided: Mutex<Decided>,
     zone: Mutex<TimeZone>,
 }
 
@@ -62,9 +64,10 @@ impl Computer {
             listener.changed();
         });
         Ok(Arc::new(Self {
-            machine,
+            machine: Arc::new(machine),
             kept: Mutex::new(Kept::read(PathBuf::from(dir))),
             sending: Sending::default(),
+            decided: Mutex::default(),
             zone: Mutex::new(TimeZone::UTC),
         }))
     }
@@ -105,7 +108,11 @@ impl Computer {
         })
     }
 
-    fn key(&self, project: &str, number: u64) -> Result<TaskKey, Problem> {
+    pub(crate) fn decided(&self) -> MutexGuard<'_, Decided> {
+        self.decided.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn key(&self, project: &str, number: u64) -> Result<TaskKey, Problem> {
         let id = nook_app_model::nook_protocol::task::TaskId::new(number);
         let id = id.ok_or_else(|| Problem::new(say!("This task is not there anymore.")))?;
         Ok(self.project(project)?.task(id))

@@ -1576,6 +1576,8 @@ export default {
   too. **tried on Linux**, as "Versions for telling an agent something" says, source
   (`core/src/tool.ts:288-303`, `plugin/src/promise/adapter.ts:293-305`). If the operation
   as a whole failed, there is an `error` in place of the `result`. **source**. Not tried.
+  The plugin of nook then keeps the text for the next operation. If there is none, the
+  agent never gets it, although nook has recorded that it was told.
 - Changing `e.input` changed the call, and `e.tool = "read"` changed the tool.
   **tried**.
 - Hooks run in the order of the plugins, with **no time limit**. **source**

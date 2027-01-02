@@ -3,7 +3,6 @@
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, ErrorKind, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
@@ -87,7 +86,7 @@ impl Index {
         let Some(bytes) = read_if_exists(&lock)? else {
             return Ok(());
         };
-        let is_from_nook = || Ok(!bytes.is_empty() && begins(copy, &bytes)?);
+        let is_from_nook = || Ok(!bytes.is_empty() && fs::read(copy)?.starts_with(&bytes));
         let is_from_git = || {
             let made = fs::symlink_metadata(&lock)?.modified()?;
             Ok(last_file.is_some_and(|last| made <= last))
@@ -130,15 +129,6 @@ impl Drop for Locked {
         if !self.is_put {
             let _ = fs::remove_file(&self.lock);
         }
-    }
-}
-
-fn begins(path: &Path, bytes: &[u8]) -> io::Result<bool> {
-    let mut first = vec![0; bytes.len()];
-    match File::open(path)?.read_exact(&mut first) {
-        Ok(()) => Ok(first == bytes),
-        Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(false),
-        Err(error) => Err(error),
     }
 }
 

@@ -130,6 +130,23 @@ async fn a_file_that_ends_early_is_from_git() {
     assert_eq!(left_by(why).1, ["code"], "Git has written less");
 }
 
+/// Git makes an empty directory for it.
+#[tokio::test]
+async fn the_directory_of_a_new_submodule_goes_again() {
+    let fixture = Fixture::with(
+        "true",
+        "mkdir sub; git update-index --add --cacheinfo 160000,$(git rev-parse HEAD),sub",
+    );
+    let seen = fixture.home.path().join("seen");
+    let why = fixture
+        .refuses_after(&format!("ls -d sub > '{}'", seen.display()))
+        .await;
+    assert!(matches!(why, Some(WhyNotUpdated::Git { .. })), "{why:?}");
+    assert_eq!(fs::read_to_string(seen).unwrap(), "sub\n");
+    assert!(!fixture.path("sub").exists());
+    fixture.assert_as_before();
+}
+
 /// Here, two of the copies are not there anymore or not whole.
 #[tokio::test]
 async fn one_file_that_cannot_be_put_back_does_not_keep_the_others() {

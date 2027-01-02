@@ -285,6 +285,23 @@ async fn without_a_record_nothing_was_changed() {
     assert!(fixture.dir().join("copies").exists());
 }
 
+/// The file with its lock cannot be opened at first. Without that file, Git has not started.
+#[tokio::test]
+async fn nothing_is_put_back_unless_it_is_known_that_git_has_ended() {
+    let fixture = Fixture::new();
+    fixture.interrupted("exit 1").await;
+    let said = Dir(&fixture.dir()).said();
+    fs::remove_file(&said).unwrap();
+    std::os::unix::fs::symlink(&said, &said).unwrap();
+    let finish = fixture.works(LIMIT, |update, _| finish(update.dir, update.environment));
+    let error = finish.await.unwrap_err().to_string();
+    assert!(error.contains(&said.display().to_string()), "{error}");
+    assert_eq!(fixture.read("code"), "theirs\n");
+
+    fs::remove_file(&said).unwrap();
+    fixture.is_finished().await;
+}
+
 /// Not every disk takes such a name.
 #[test]
 fn a_path_that_is_no_text_is_recorded_as_it_is() {

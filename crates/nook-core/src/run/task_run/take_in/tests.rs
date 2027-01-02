@@ -381,3 +381,10 @@ fn the_log_says_why_the_base_branch_was_not_taken_in() {
     assert!(log.contains("the disk is full"), "{log}");
     assert!(log.contains("task=4"), "{log}");
 }
+
+#[test]
+fn the_log_says_why_nook_does_not_know_later_what_github_has() {
+    let ((), log) = logged(|| not_kept(&Error::other("the disk is full")));
+    assert!(log.contains("could not keep what GitHub has"), "{log}");
+    assert!(log.contains("the disk is full"), "{log}");
+}

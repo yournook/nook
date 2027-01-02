@@ -270,6 +270,7 @@ fn close_with(app: &App, reason: Option<&str>) -> Request {
     Request::ClosePullRequest {
         project: app.spaces.shown().project.name.clone(),
         task: id(1),
+        run: Some(1),
         number: 40,
         reason: reason.map(str::to_owned),
     }

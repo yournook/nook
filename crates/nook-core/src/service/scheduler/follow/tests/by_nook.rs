@@ -155,6 +155,7 @@ async fn a_lead_hears_what_a_release_allows_before_it_asks_the_person() {
     let drops = Request::DropTask {
         project: project(),
         task: id(1),
+        run: None,
         note: None,
     };
     let drops = ask(drops).await;

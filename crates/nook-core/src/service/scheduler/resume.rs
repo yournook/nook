@@ -8,7 +8,7 @@ use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::records::config::Config;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::run::account::{Accounts, Obstacle};
@@ -34,12 +34,14 @@ impl Scheduler {
     pub async fn resume(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         prompt: Option<String>,
         or_retry: bool,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
         self.blocking(move |this| {
-            this.run_again(&project, id, |task, history, _, config| {
+            this.run_again(&project, seen.task, |task, history, _, config| {
+                seen.ensure_still(task)?;
                 let or_retry = or_retry && ensure_retryable(task).is_ok();
                 let goes_on = if or_retry {
                     GoesOn::OrAnew

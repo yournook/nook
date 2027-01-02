@@ -143,7 +143,7 @@ impl Left<'_> {
         }
         if let Some(error) = not_moved {
             // A person can go on in the worktree meanwhile.
-            change.reason = format!("{}; {}", change.reason, describe(&error));
+            change.add_to_reason(&format!("; {}", describe(&error)));
         }
         store.change_state(self.task.id, change)
     }
@@ -253,7 +253,7 @@ impl Left<'_> {
             && let Some(why) = self.still_runs.clone().or(compared)
         {
             (change.failure, change.limit_step) = (None, None);
-            change.reason = format!("{}; {why}", change.reason);
+            change.add_to_reason(&format!("; {why}"));
         }
         change
     }

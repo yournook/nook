@@ -2,7 +2,7 @@ use nook_protocol::event::{Event, MergeHeld, Origin};
 
 use super::{Controls, Scheduler};
 use crate::Error;
-use crate::records::task::{TaskId, TaskState};
+use crate::records::task::{Seen, TaskId, TaskState};
 use crate::repository::changes::ChangesSoFar;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::terminal::{Attachment, TerminalSize};
@@ -73,9 +73,14 @@ impl Scheduler {
 
     /// Returns without waiting for the end. The task goes on as if the agent had exited with code
     /// 0.
-    pub async fn finish_session(&self, project: ProjectName, id: TaskId) -> Result<(), Error> {
+    pub async fn finish_session(
+        &self,
+        project: ProjectName,
+        seen: impl Into<Seen>,
+    ) -> Result<(), Error> {
+        let seen = seen.into();
         self.blocking(move |this| {
-            this.in_session(&project, id, &[TaskState::Running], |controls| {
+            this.in_session(&project, seen, &[TaskState::Running], |controls| {
                 controls.terminal.finish();
             })
         })
@@ -95,8 +100,9 @@ impl Scheduler {
     ) -> Result<(u64, Option<ChangesSoFar>), Error> {
         self.blocking(move |this| {
             let states = [TaskState::Running, TaskState::Verifying];
-            let changes =
-                this.in_session(&project, id, &states, |controls| controls.changes.clone())?;
+            let changes = this.in_session(&project, id.into(), &states, |controls| {
+                controls.changes.clone()
+            })?;
             let mut changes = changes.lock().expect("comparing files does not panic");
             match changes.as_mut() {
                 Some(changes) => changes.since(known),
@@ -110,7 +116,7 @@ impl Scheduler {
     fn in_session<T>(
         &self,
         project: &ProjectName,
-        id: TaskId,
+        seen: Seen,
         states: &[TaskState],
         with: impl FnOnce(&Controls) -> T,
     ) -> Result<T, Error> {
@@ -118,7 +124,9 @@ impl Scheduler {
         let store = self.open_store(project)?;
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
+        let id = seen.task;
         let task = store.task(id)?;
+        seen.ensure_still(&task)?;
         if !task.interactive {
             return Err(not_interactive(id));
         }

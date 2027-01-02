@@ -120,6 +120,7 @@ impl Task {
             state_event: recorded.seq,
             run_event: recorded.seq,
             runs: 1,
+            unasked_runs: 0,
             previous_state: None,
             before_resume: None,
             running_check: None,
@@ -254,6 +255,8 @@ impl Task {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
+            | Event::EndAnnounced(_)
+            | Event::DoneSaid(_)
             | Event::ConversationLeft(_)
             | Event::PromptAdded(_) => {}
         }
@@ -345,6 +348,11 @@ impl Task {
         self.runs += u32::from(change.starts_run());
         self.interactive = change.interactive().unwrap_or(self.interactive);
         if change.starts_run() {
+            self.unasked_runs = if change.is_unasked() {
+                self.unasked_runs + 1
+            } else {
+                0
+            };
             // Nobody talks in a recheck, also not in one after a conversation.
             self.talks = self.interactive && change.to != TaskState::Verifying;
             if let Some(retry) = &change.retry {

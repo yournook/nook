@@ -49,6 +49,7 @@ The table has the triggers below for a task that runs again without a person ret
 - `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit)
 - `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly)
 - `conversation_gone`
+- `work_unfinished`, for [an agent whose time was nearly over](terminal-ui/agents.md#the-time-limit)
 - `conflict_to_solve` and `solving_failed`, for [a conflict with the base branch](#a-conflict-with-the-base-branch)
 
 | Trigger | When | From | To |
@@ -62,6 +63,7 @@ The table has the triggers below for a task that runs again without a person ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation, because the conversation is gone or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
+| `work_unfinished` | Every gate passed, but the agent ended because its time was nearly over, and did not say that everything is done. nook gives this trigger only if `auto_retry` follows | Verifying | Error |
 | `conflict_to_solve` | The base branch conflicts with what the agent made, and nook asks the agent once to solve the conflict | Verifying | Running, in the slot that the task has |
 | `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 
@@ -87,6 +89,16 @@ The proofs hold only with these details:
 - **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. The gates start from the first one, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. The one exception is the last gate that ended before the stop: if a signal killed it, it does not count as flaky, because the signal can be what stopped the daemon.
 - **Gates run again only so often.** After the third time in the same run, the next stop of the daemon makes the task an Error. The model has no such limit, so what is proved also holds for the fewer cases in which nook gives the trigger.
 - **Cleaning reads the table.** It may touch a closed task, and a task that `clean` can move and that has nothing to approve. A person can still clean a task that needs review.
+
+### What you decide is about the run that you saw
+
+Between what you read and what you press, a task can run again: nook retries it, or you or somebody else does that in another window or on another device. So the terminal UI and the apps send the run that they showed with everything that you decide about a task, such as to drop, clean, retry, or update it. In the terminal UI, that is the run in the details if they are open, and otherwise the one on the board. If the task is at another run by then, nook does nothing and says what the task does now, so that you can look at it and decide again. What you press before the terminal UI has shown that does nothing. A run that waits in the queue is already another one. If the connection is lost before the answer comes, you can confirm the same again: a retry that nook has started already is not started twice.
+
+- **A stop is about the work on the task.** It also ends a later run if nook began every run since the one that you saw by itself: a retry, a resume after a limit, an update before a pull request, or the one in which the agent [solves a conflict](#the-base-branch-before-the-gates). If you, somebody else, or a lead began one of them, the stop is refused like everything else.
+- **A pull request can still be closed although the task runs again.** nook looks at the run once more right before it asks GitHub to close it. If the task runs again after that, while GitHub answers, the pull request is closed all the same. You can open it again on GitHub.
+- **A push and a merge are about a commit.** nook pushes and merges the commit that you confirmed, and no other one.
+- **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it. To end it is about the run that you saw, because nook can then merge what the task has.
+- **On the command line, you name only the task.** That means the task as it is when the command runs.
 
 ## Where a task starts
 

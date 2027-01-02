@@ -14,6 +14,7 @@ new checks_passed -
 new signals_found -
 new check_failed -
 new check_not_started -
+new work_unfinished -
 new approve -
 new reject -
 new clean -
@@ -60,6 +61,7 @@ waiting checks_passed -
 waiting signals_found -
 waiting check_failed -
 waiting check_not_started -
+waiting work_unfinished -
 waiting approve -
 waiting reject -
 waiting clean -
@@ -106,6 +108,7 @@ queued checks_passed -
 queued signals_found -
 queued check_failed -
 queued check_not_started -
+queued work_unfinished -
 queued approve -
 queued reject -
 queued clean -
@@ -152,6 +155,7 @@ preparing checks_passed -
 preparing signals_found -
 preparing check_failed -
 preparing check_not_started -
+preparing work_unfinished -
 preparing approve -
 preparing reject -
 preparing clean -
@@ -198,6 +202,7 @@ running checks_passed -
 running signals_found -
 running check_failed -
 running check_not_started -
+running work_unfinished -
 running approve -
 running reject -
 running clean -
@@ -244,6 +249,7 @@ verifying checks_passed passed
 verifying signals_found needs_review
 verifying check_failed failed
 verifying check_not_started error
+verifying work_unfinished error
 verifying approve -
 verifying reject -
 verifying clean -
@@ -290,6 +296,7 @@ needs_review checks_passed -
 needs_review signals_found -
 needs_review check_failed -
 needs_review check_not_started -
+needs_review work_unfinished -
 needs_review approve passed
 needs_review reject failed
 needs_review clean cleaned
@@ -336,6 +343,7 @@ passed checks_passed -
 passed signals_found -
 passed check_failed -
 passed check_not_started -
+passed work_unfinished -
 passed approve -
 passed reject -
 passed clean cleaned
@@ -382,6 +390,7 @@ failed checks_passed -
 failed signals_found -
 failed check_failed -
 failed check_not_started -
+failed work_unfinished -
 failed approve -
 failed reject -
 failed clean cleaned
@@ -428,6 +437,7 @@ error checks_passed -
 error signals_found -
 error check_failed -
 error check_not_started -
+error work_unfinished -
 error approve -
 error reject -
 error clean cleaned
@@ -474,6 +484,7 @@ cleaned checks_passed -
 cleaned signals_found -
 cleaned check_failed -
 cleaned check_not_started -
+cleaned work_unfinished -
 cleaned approve -
 cleaned reject -
 cleaned clean -
@@ -520,6 +531,7 @@ dropped checks_passed -
 dropped signals_found -
 dropped check_failed -
 dropped check_not_started -
+dropped work_unfinished -
 dropped approve -
 dropped reject -
 dropped clean -
@@ -566,6 +578,7 @@ merged checks_passed -
 merged signals_found -
 merged check_failed -
 merged check_not_started -
+merged work_unfinished -
 merged approve -
 merged reject -
 merged clean -

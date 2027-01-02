@@ -171,6 +171,7 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
+            can_be_told: event.starts_with("Post"),
             said,
         };
         assert_eq!(
@@ -179,6 +180,38 @@ fn every_event_says_which_conversation_and_which_operation_it_is_about() {
             "{event}"
         );
     }
+}
+
+#[test]
+fn only_the_agent_of_the_task_can_be_told_something() {
+    for (agent, can_be_told) in [(json!(null), true), (json!("a1"), false)] {
+        let input = json!({
+            "session_id": "s", "cwd": "/w", "hook_event_name": "PostToolUse",
+            "tool_use_id": "t1", "agent_id": agent,
+        });
+        let message = (HOOK.read)(input.to_string().as_bytes()).unwrap();
+        assert_eq!(message.can_be_told, can_be_told, "{agent}");
+    }
+}
+
+#[test]
+fn news_come_next_to_the_result_and_decide_nothing() {
+    let ended = |end| Said::Ended {
+        call: "t1".to_owned(),
+        end,
+    };
+    for (end, event) in [
+        (OperationEnd::Succeeded, "PostToolUse"),
+        (OperationEnd::Failed, "PostToolUseFailure"),
+    ] {
+        let told = (HOOK.inform)(&ended(end), "It is \"late\".");
+        assert_eq!((told.code, &*told.stderr), (0, ""));
+        let output = json!({ "hookEventName": event, "additionalContext": "It is \"late\"." });
+        let stdout: Value = serde_json::from_str(&told.stdout).unwrap();
+        assert_eq!(stdout, json!({ "hookSpecificOutput": output }));
+    }
+    let too_early = (HOOK.inform)(&Said::Started, "It is late.");
+    assert_eq!(too_early, Told::default());
 }
 
 #[test]

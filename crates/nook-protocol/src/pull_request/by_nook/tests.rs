@@ -631,6 +631,7 @@ fn a_request_to_release_has_the_number_of_each_reason_of_the_task() {
     let expected = Request::HoldMerge {
         project: "app".parse().unwrap(),
         task: task.id,
+        run: Some(task.runs),
         held: false,
         shown: vec![2, 3],
     };

@@ -94,6 +94,7 @@ pub(super) fn request(
     Ok(Request::FixTask {
         project,
         task,
+        run: form.run,
         faults: plan.faults(),
         prompt,
         as_of,

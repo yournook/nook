@@ -61,6 +61,7 @@ pub fn fix(here: &mut Here, args: FixArgs) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::FixTask {
         project: here.name(),
         task: id,
+        run: None,
         faults,
         prompt,
         as_of: plan.as_of,

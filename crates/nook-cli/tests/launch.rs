@@ -221,6 +221,7 @@ fn an_agent_on_a_terminal_that_is_not_recorded_does_not_run_after_a_crash() {
         let _ = connection.request(&Request::StartConversation {
             project: project(),
             task: task_id(1),
+            run: None,
         });
     });
 

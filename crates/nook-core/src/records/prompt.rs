@@ -7,7 +7,7 @@ use crate::Error;
 use crate::records::config::{Agent, PROMPT};
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 
 pub use nook_protocol::prompt::*;
 
@@ -29,12 +29,15 @@ impl EventStore {
     /// keeps Nook from merging the task by itself.
     pub(crate) fn edit_prompt(
         &mut self,
-        id: TaskId,
+        seen: impl Into<Seen>,
         new: &NewPrompt,
         by_a_lead: bool,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         let history = self.history(id)?;
         self.record_all_checked(id, |task| {
+            seen.ensure_still(task)?;
             let Some(event) = task.take_prompt(new)? else {
                 return Ok(Vec::new());
             };

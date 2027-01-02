@@ -1,7 +1,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 
-use gpui::{Entity, TestAppContext, VisualTestContext};
+use gpui::{Entity, TestAppContext, VisualTestContext, WindowVisibility};
 use nook_app_model::nook_protocol::task::TaskState;
 
 use super::*;
@@ -138,4 +138,21 @@ fn without_what_was_there_the_app_begins_as_always(cx: &mut TestAppContext) {
     let (shell, _files, cx) = window_at(&fake, from, cx);
     let (scope, task) = begins;
     until(cx, |cx| is_at(&shell, &scope, task.as_ref().unwrap(), cx));
+}
+
+#[gpui::test]
+fn the_app_comes_back_as_visible_as_it_was(cx: &mut TestAppContext) {
+    let (_shell, _files, cx) = window(&Fake::new(), cx);
+    let how = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        // As an update does, which is no part of the window.
+        let now = cx.cx.update(OpenAt::now);
+        (now.is_hidden, now.is_behind)
+    };
+    cx.simulate_visibility_change(WindowVisibility::Visible);
+    assert_eq!(how(cx), (false, false));
+    cx.deactivate_window();
+    assert_eq!(how(cx), (false, true));
+    cx.simulate_visibility_change(WindowVisibility::Hidden);
+    assert_eq!(how(cx), (true, true));
 }

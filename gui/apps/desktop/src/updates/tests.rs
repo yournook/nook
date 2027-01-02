@@ -26,9 +26,11 @@ const NEW: &str = "99.0.0";
 
 /// It answers as the files beside it say, and writes down what it was asked.
 const NOOK: &str = r#"#!/bin/sh
-cd "$(dirname "$0")"
+# The test can have ended, and its directory with it.
+cd "$(dirname "$0")" || exit 1
 echo "$*" >> asked
 case "$1 $2" in
+  "--version ") echo "nook 99.0.0" ;;
   "self update")
     while read -r step; do
       if [ "$step" = wait ]; then
@@ -65,7 +67,12 @@ impl Here {
         let installed = Installed {
             nook: here.nook(),
             program: here.path("nook"),
-            app: here.path("app"),
+            app: here.path("nook.app"),
+            own: Program {
+                path: here.path("app"),
+                version: Version::own(),
+                can_be_replaced: true,
+            },
             opens: Box::new(move |at| {
                 opened.borrow_mut().push(at.clone());
                 Ok(())
@@ -119,7 +126,7 @@ impl Here {
 }
 
 pub(crate) const UPDATED: &str =
-    r#"{"step":"updated","version":[99,0,0],"active_tasks":0,"problem":null}"#;
+    r#"{"step":"updated","version":"99.0.0","active_tasks":0,"problem":null}"#;
 
 fn line(cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|_, cx| Updates::of(cx).read(cx).line().map(Line::text))
@@ -166,7 +173,7 @@ fn one_press_updates_and_the_app_starts_again_where_it_was(cx: &mut TestAppConte
     offered(&here, cx);
     until(cx, |cx| line(cx).as_deref() == Some("nook 99.0.0 is there"));
     here.steps(&[
-        r#"{"step":"downloading","version":[99,0,0]}"#,
+        r#"{"step":"downloading","version":"99.0.0"}"#,
         r#"{"step":"checking"}"#,
         r#"{"step":"replacing"}"#,
         "wait",
@@ -186,6 +193,9 @@ fn one_press_updates_and_the_app_starts_again_where_it_was(cx: &mut TestAppConte
         assert!(at.task().is_some() && at.task() == shell.chosen());
     });
     assert!(!at.is_hidden);
+    let app = here.path("nook.app");
+    let both = format!("self update --steps --app {}", app.display());
+    assert_eq!((here.count("self update"), here.count(&both)), (1, 1));
 
     // It ends once, also if the end takes some looks.
     let asked = here.count("self can-open");
@@ -245,7 +255,6 @@ fn nobody_who_does_something_loses_their_screen(cx: &mut TestAppContext) {
         cx.update(|_, cx| Shell::is_at_rest(cx))
     };
     assert!(is_at_rest(cx));
-
     for (begins, ends) in [
         // A task is open, and then another dialog over the one about the update.
         ("enter", "escape"),
@@ -264,6 +273,13 @@ fn nobody_who_does_something_loses_their_screen(cx: &mut TestAppContext) {
         cx.executor().advance_clock(AWHILE);
         assert!(is_at_rest(cx), "{begins} {ends}");
     }
+    cx.simulate_click(
+        gpui::point(gpui::px(2.), gpui::px(2.)),
+        gpui::Modifiers::none(),
+    );
+    assert!(!is_at_rest(cx), "right after a click");
+    cx.executor().advance_clock(AWHILE);
+    assert!(is_at_rest(cx));
     cx.update(new_version::open);
     cx.run_until_parked();
     assert!(is_at_rest(cx));
@@ -325,6 +341,39 @@ fn an_app_that_was_replaced_by_another_program_starts_again_after_a_press(cx: &m
     choose(Choice::StartAgain, cx);
     until(cx, |_| here.has_opened() > 0);
     assert_eq!(here.count("self update"), 0);
+}
+
+#[gpui::test]
+fn a_button_that_says_that_it_updates_needs_no_second_press(cx: &mut TestAppContext) {
+    let (_shell, _files, cx) = window(&Fake::new(), cx);
+    let here = Here::start(cx);
+    // Because it is due.
+    until(cx, |_| here.count("self ask") == 1);
+    // For an app that is older than the daemon.
+    here.steps(&["wait", UPDATED]);
+    cx.update(new_version::update);
+    until(cx, |cx| matches!(stage(cx), Stage::Updating(_)));
+    cx.update(new_version::update);
+    here.go_on();
+    cx.executor().advance_clock(AWHILE);
+    until(cx, |_| here.has_opened() > 0);
+    assert_eq!(here.count("self update"), 1);
+    assert_eq!(here.count("self ask"), 1, "not for the update");
+
+    // And for one that is newer, which has nothing to start again for.
+    let here = Here::start(cx);
+    let own = Version::own();
+    let only_nook = r#"{"step":"updated","version":"OWN","active_tasks":0,"problem":"Stop it"}"#;
+    here.steps(&[&only_nook.replace("OWN", &own.to_string())]);
+    cx.update(new_version::update);
+    until(cx, |cx| stage(cx) == Stage::Newest);
+    assert_eq!(
+        says(cx),
+        format!("nook {own} is the newest version. Stop it")
+    );
+    cx.executor().advance_clock(AWHILE);
+    cx.run_until_parked();
+    assert_eq!(here.has_opened(), 0);
 }
 
 #[gpui::test]

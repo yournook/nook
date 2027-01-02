@@ -24,6 +24,7 @@ use nook_app::updates::{self, Installed};
 use nook_app::{keys, language, set_up};
 use nook_app_link::{PrivateKey, RemoteComputer};
 use nook_app_model::LocalDaemon;
+use nook_app_model::nook_client::update::{Program, Version};
 
 /// A daemon of the same computer has answered by then.
 const WAIT: Duration = Duration::from_millis(900);
@@ -102,7 +103,12 @@ fn installed(home: &Path) -> Option<Installed> {
     let program = PathBuf::from(std::env::var_os("NOOK_PICTURE_UPDATE")?);
     Some(Installed {
         nook: LocalDaemon::new(home).nook().clone(),
-        app: program.clone(),
+        app: home.join("nook.app"),
+        own: Program {
+            path: program.clone(),
+            version: Version::own(),
+            can_be_replaced: true,
+        },
         program,
         opens: Box::new(|_| Ok(())),
     })

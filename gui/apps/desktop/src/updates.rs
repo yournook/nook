@@ -10,7 +10,8 @@ use async_channel::Sender;
 use gpui::{App, AppContext as _, Context, Entity, Global, Task};
 use nook_app_model::LocalDaemon;
 use nook_app_model::nook_client::update::{
-    Choice, Dialog, LOOK_EVERY, Line, News, Next, Stage, Told, Version, Watch, Work, Worker,
+    Choice, Dialog, LOOK_EVERY, Line, News, Next, Program, Stage, Told, Version, Watch, Work,
+    Worker,
 };
 use nook_app_model::nook_protocol::paths::NookDir;
 use nook_words::say;
@@ -38,17 +39,19 @@ pub struct Installed {
     pub nook: NookDir,
     /// The program `nook`, which updates both.
     pub program: PathBuf,
-    /// The program of this app, in `nook.app`.
+    /// The directory `nook.app`.
     pub app: PathBuf,
+    /// The program in it, which is the one that runs.
+    pub own: Program,
     pub opens: Opens,
 }
 
 impl Installed {
     /// `None` in a build for developers.
     fn own(home: &Path) -> Option<Self> {
-        let app = std::env::current_exe().ok()?;
-        let bundle = open_at::bundle_of(&app).filter(|_| cfg!(feature = "installed"))?;
-        let bundle = bundle.to_owned();
+        let own = { Program::own().ok() }.filter(|own| own.can_be_replaced)?;
+        let app = open_at::bundle_of(&own.path)?.to_owned();
+        let bundle = app.clone();
         let daemon = LocalDaemon::new(home);
         Some(Self {
             nook: daemon.nook().clone(),
@@ -56,6 +59,7 @@ impl Installed {
             program: { daemon.program() }
                 .map_or_else(|| home.join(".local/bin/nook"), Path::to_owned),
             app,
+            own,
             opens: Box::new(move |at| at.open_later(&bundle)),
         })
     }
@@ -97,7 +101,8 @@ pub fn start(home: &Path, cx: &mut App) {
 
 pub fn start_with(installed: Option<Installed>, cx: &mut App) {
     let updates = cx.new(|cx| {
-        let dialog = Dialog::new(Version::own(), None);
+        let can_be_replaced = { installed.as_ref() }.is_some_and(|it| it.own.can_be_replaced);
+        let dialog = Dialog::new(Version::own(), can_be_replaced);
         let shown = (None, dialog.stage().clone(), Vec::new());
         Updates {
             dialog,
@@ -117,15 +122,19 @@ impl Ways {
             nook,
             program,
             app,
+            own,
             opens,
         } = installed;
         let (tell, heard) = async_channel::unbounded();
         let (to_worker, work) = async_channel::unbounded();
-        let own = Version::own();
+        let program = Program {
+            path: program,
+            ..own.clone()
+        };
         // The screen is the app, and only `nook` can ask.
-        let of_app = Watch::new(nook.clone(), app, own);
-        let asks = Watch::new(nook.clone(), program.clone(), own);
-        let worker = Worker::new(nook, program, None);
+        let of_app = Watch::new(nook.clone(), own);
+        let asks = Watch::new(nook.clone(), program.clone());
+        let worker = Worker::new(nook, program, None).with_app(app);
         let tells = tell.clone();
         thread::spawn(move || watch(of_app, &asks, &tells));
         thread::spawn(move || {
@@ -230,9 +239,10 @@ impl Updates {
         self.follow(next, cx);
     }
 
-    /// TEMP until `Dialog::update` is there.
+    /// As [`Self::open`], and begins the update at once, unless one runs or is done already.
     pub fn update(&mut self, cx: &mut Context<Self>) {
-        self.open(cx);
+        let next = self.dialog.update();
+        self.follow(next, cx);
     }
 
     pub fn choose(&mut self, choice: Choice, cx: &mut Context<Self>) {

@@ -639,7 +639,7 @@ fn misfit(older: Older, waits: Option<Version>) -> (String, Option<&'static str>
         (Older::Nook, None) => (
             say!("nook on this computer is older than this app, so they do not understand each other.")
                 .to_owned(),
-            Some(say!("Update nook")),
+            Some(say!("Update nook", as "on a button")),
         ),
         (Older::Nook, Some(version)) => (
             say!(
@@ -669,7 +669,11 @@ fn nothing(says: &'static str, cx: &Context<Shell>) -> Div {
 
 #[cfg(test)]
 mod tests {
+    use gpui::{TestAppContext, VisualTestContext};
+
     use super::*;
+    use crate::fake::{Fake, window};
+    use crate::updates::tests::Here;
 
     #[test]
     fn closed_tasks_go_into_the_menu_before_the_search_gets_narrower() {
@@ -727,5 +731,20 @@ mod tests {
             assert!(says.starts_with(begins), "{says}");
             assert_eq!(label, button);
         }
+    }
+    #[gpui::test]
+    fn only_an_app_that_can_be_updated_offers_it(cx: &mut TestAppContext) {
+        let (_shell, _files, cx) = window(&Fake::new(), cx);
+        let has_button = |link: &Link, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| Misfit::of(link, cx).map(|it| it.button.is_some()))
+        };
+        let misfits = Link::OtherVersion {
+            older: Older::App,
+            says: "Another version".to_owned(),
+        };
+        assert_eq!(has_button(&misfits, cx), None);
+        let _here = Here::start(cx);
+        assert_eq!(has_button(&misfits, cx), Some(true));
+        assert_eq!(has_button(&Link::Online, cx), None);
     }
 }

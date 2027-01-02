@@ -53,7 +53,7 @@ fn read(args: &[&str], lines: &[String], is_whole: bool) -> Tokens {
     dir.write(FILE, &(beginning(&owned(args)) + &lines.concat()));
     OpenCode
         .tokens(&RunRecords {
-            transcripts: &[],
+            conversations: &[],
             files: dir.path(),
             since: time("2027-01-02T08:10:00Z"),
             is_whole,

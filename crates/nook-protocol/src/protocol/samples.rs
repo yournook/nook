@@ -99,6 +99,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("task_text", crate::task_text::samples::all()),
         ("terminal", crate::terminal::protocol::samples::all()),
         ("timeline", timeline::all()),
+        ("tokens", Samples::of_events(crate::tokens::event::samples::all())),
         ("usage", usage::all()),
         ("worktree", crate::worktree::protocol::samples::all()),
     ]

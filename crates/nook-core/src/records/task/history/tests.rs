@@ -4,9 +4,12 @@ use nook_agent::{Adapter, Kind, Sandbox};
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
     CopiedFile, Decider, Decision, Event, OperationRefused, ProcessGroupStarted, PromptAdded,
-    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, Unused, Verdict,
-    WorktreeCreated, WorktreePrepared,
+    PullRequest, Rescheduled, Retry, SessionReported, StateChanged, TaskCreated, TokensUsed,
+    Unused, Verdict, WorktreeCreated, WorktreePrepared,
 };
+use nook_protocol::purpose::Purpose;
+use nook_protocol::status::AgentReport;
+use nook_protocol::tokens::{Amount, Tokens};
 use nook_shell::{Rule, Rules};
 
 use super::{History, OperationsSource, Readiness};
@@ -1188,4 +1191,65 @@ fn a_worktree_is_recorded_until_a_drop_and_its_base_stays() {
         assert_eq!(history.has_recorded_worktree(), has_one);
         assert_eq!(history.base_commit.is_some(), has_base);
     }
+}
+
+/// #607: "tokens of each run and of the task", with what it was started for.
+#[test]
+fn each_run_has_the_tokens_of_every_agent_that_started_in_it() {
+    let started = || Event::AgentStarted(AgentStarted { pgid: 7 });
+    let told = |count| {
+        let total = Amount::exactly(count);
+        let tokens = Tokens {
+            total,
+            ..Tokens::UNKNOWN
+        };
+        Event::TokensUsed(TokensUsed { tokens })
+    };
+    let totals = |events: &[Event]| -> Vec<_> {
+        let runs = history(events.to_vec()).agent_runs;
+        let total = |run: AgentReport| (run.purpose, run.tokens.map(|tokens| tokens.total));
+        runs.into_iter().map(total).collect()
+    };
+    let mut events = vec![Event::TaskCreated(created("nook/1"))];
+    assert_eq!(totals(&events), [(Purpose::First, None)]);
+    events.push(started());
+    let unknown = Some(Amount::UNKNOWN);
+    assert_eq!(totals(&events), [(Purpose::First, unknown)]);
+    events.push(told(5));
+    assert_eq!(
+        totals(&events),
+        [(Purpose::First, Some(Amount::exactly(5)))]
+    );
+    // Its conversation was gone, so another agent started in the same run.
+    events.push(started());
+    assert_eq!(
+        totals(&events),
+        [(Purpose::First, Some(Amount::at_least(5)))]
+    );
+    events.push(told(7));
+    events.push(again(TaskState::Failed, Trigger::Retry, None));
+    let first = (Purpose::First, Some(Amount::exactly(12)));
+    assert_eq!(totals(&events), [first, (Purpose::Retry, None)]);
+}
+
+/// Otherwise the next daemon counts them a second time.
+#[test]
+fn the_agent_that_started_last_is_counted_once_and_with_its_own_conversations() {
+    let sessions = |events: &[Event]| {
+        let history = history(events.to_vec());
+        let to_count = history.to_count()?.iter();
+        Some(to_count.map(|it| it.session.clone()).collect::<Vec<_>>())
+    };
+    let mut events = vec![Event::TaskCreated(created("nook/1")), said("one")];
+    assert_eq!(sessions(&events), None);
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    // It names the same one again once it knows the file.
+    events.extend([said("one"), said("two")]);
+    assert_eq!(sessions(&events).unwrap(), ["one", "two"]);
+    let tokens = Tokens::UNKNOWN;
+    events.push(Event::TokensUsed(TokensUsed { tokens }));
+    assert_eq!(sessions(&events), None);
+    events.push(again(TaskState::Failed, Trigger::Retry, None));
+    events.push(Event::AgentStarted(AgentStarted { pgid: 7 }));
+    assert_eq!(sessions(&events).unwrap(), [""; 0]);
 }

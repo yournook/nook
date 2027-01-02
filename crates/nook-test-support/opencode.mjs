@@ -114,7 +114,14 @@ async function run() {
   converse();
   const hooks = [];
   const shellHooks = [];
+  const uses = join(dir, "uses.jsonl");
   const ctx = {
+    event: {
+      subscribe: async function* () {
+        const lines = existsSync(uses) ? readFileSync(uses, "utf8").split("\n") : [];
+        for (const line of lines) if (line) yield JSON.parse(line);
+      },
+    },
     tool: {
       hook: async (name, hook) => {
         if (name === "execute.before") hooks.push(hook);

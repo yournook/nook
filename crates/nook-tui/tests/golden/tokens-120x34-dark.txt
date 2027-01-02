@@ -1,0 +1,100 @@
+ app  ? Help                                                                          Nothing needs you  0 of 4 running
+                     │
+  Pr┏━ ✓  Task number 24 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ Task 24 · 5m ━ ? ━ ✕ ━┓ 1
+    ┃ ✓ Agent ─ ✓ Gates ─ - You ─ · PR                                                        Next: a pull request ┃──
+▌ 1 ┃ ✓ Ready  Every check passed                                                                                  ┃ ━┓
+▌   ┃╭─ Task ─────────────────────────────────────╮ ╭─ Tokens: First run ─────────────────────────────────────────╮┃  ┃
+    ┃│ Asked                                      │ │ Total                    1.3M                               │┃  ┃
+    ┃│   Add the limit                     claude │ │ Input                    12k                                │┃━━┛
+    ┃│ Tokens  at least 2.1M                      │ │ Read from the cache      1.2M                               │┃
+    ┃│   All runs                   at least 2.1M │ │ Written to the cache     60k                                │┃
+    ┃│   Fix of a review  run 3     at least 850k │ │ Output                   28k                                │┃
+    ┃│   Automatic retry  run 2           unknown │ │ Reasoning in the output  unknown                            │┃
+    ┃│ ▸ First run  run 1                    1.3M │ │ Cost by the agent        $1.84                              │┃
+    ┃│ Logs                                       │ │                                                             │┃
+    ┃│   Setup                                    │ │ This is what the agent said, with its subagents. What it    │┃
+    ┃│   Agent                                    │ │ did not say is unknown.                                     │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃│                                            │ │                                                             │┃
+    ┃╰────────────────────────────────────────────╯ ╰─────────────────────────────────────────────────────────────╯┃
+    ┃  p Open a pull request    i Talk to the agent                                                                ┃
+    ┃                                                                                                              ┃
+    ┃  space More   q Close   t Resume   o Task   D Drop                    j k Move  ctrl+d ctrl+u Scroll  / Find ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + Add a project    │
+  space More   enter Open   p Pull request   i Talk…   n New
+--- looks
+wfffwxhxggggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwrrrrrrrwrrrrrwrrrwwrwrrwrwrrrrrrrw
+.....................a..................................................................................................
+..eenn.o..oooo.oooooo.oo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.kkkk.kk.k.kk.nBDBnBCBnn.c..
+....n.n.nnnnn.v.n.nnnnn.v.k.kkk.v.k.kk........................................................kkkkk.k.kkkk.kkkkkkk.nbb..
+sxsxnApApppppAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAnxdd.
+sxxxnnn.oooo.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.vv.iiiiiii.iiiii.iii.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvnxxd.
+....nn.iiiii......................................n.v.............................................................vnxxd.
+....nn.....................................kkkkkk.n.v.............................................................vnddd.
+....nn.iiiiii..ii.iiiii.iiii......................n.v.............................................................vn....
+....nn..............................kk.kkkkk.kkkk.n.v.............................................................vn....
+....nn....................kkk.k.....kk.kkkkk.kkkk.n.v.............................................................vn....
+....nn....................kkk.k...........kkkkkkk.n.v.............................................................vn....
+....nnBjBCCCCCBCCCBBmmmBmBBBBBBBBBBBBBBBBBBBBmmmmBn.v.............................................................vn....
+....nn.iiii.......................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nn............................................n.v.............................................................vn....
+....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvn....
+....n.ytyttttytyttttyttttttty..zuzuuuuzuuzuuuzuuuuuz...............................................................n....
+....n..............................................................................................................n....
+....nABDDDDDBBBBBBABDBBBBBBBABDBBBBBBBBABDBBBBBBABDBBBBBBAAAAAAAAAAAAAAAAAAAlAlAllllAAllllllAllllllAllllllAAlAllllAn....
+....nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn....
+..q.qqq.q.qqqqqqq....a..................................................................................................
+wxhhhhhxggggxwxhhhhhxggggxwxhxggggxgggggggxwxhxgggggxwxhxgggxwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww
+
+a #323345
+b #4e6356
+c #4e6356 bold
+d #4e6356 on #252536
+e #5b4e74 bold
+f #5b5e73 on #1c1c2b bold
+g #5b5e73 on #252536
+h #6b635b on #252536 bold
+i blue bold
+j blue on surface
+k dim
+l dim on panel
+m dim on surface
+n green
+o green bold
+p green on panel bold
+q hover
+r hover on #1c1c2b
+s hover on #252536
+t ink on green bold
+u ink on mauve bold
+v line
+w on #1c1c2b
+x on #252536
+y on green
+z on mauve
+A on panel
+B on surface
+C on surface bold
+D yellow on surface bold

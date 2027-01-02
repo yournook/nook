@@ -2,6 +2,7 @@ mod asked;
 mod by_hand;
 mod needs_you;
 mod queue;
+mod tokens;
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -53,6 +54,10 @@ pub const JSON_VERSION: u32 = 2;
 /// for its kind, how many operations the agent told nook about and how many of them were
 /// refused, the notes that it left for you, the check results, what a step left running, why the task needs review, the changed files, and the log
 /// files of that task.
+/// If the agents told how many tokens they used, the details have them for each run, next to what
+/// it was started for, and the list has the sum of each task. "at least" stands in front of a
+/// number to which something unknown belongs. nook knows no prices, so a cost is what the agent
+/// said.
 /// `nook task message` prints the last message of the agent.
 ///
 /// The reason of a failed task that nook retries by itself ends with when that is. With its ID,
@@ -297,6 +302,7 @@ fn closed_list(project: &str, tasks: &[TaskReport]) -> String {
 
 pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
     let header = ["ID", "STATE", "BRANCH", "REASON"].map(str::to_owned);
+    let tokens = tokens::column(tasks);
     let zone = &TimeZone::system();
     let now = Now { at: now, zone };
     let rows = tasks.iter().map(|task| {
@@ -307,7 +313,14 @@ pub fn rows(tasks: &[&TaskReport], now: SystemTime) -> String {
             short_reason(task, now),
         ]
     });
-    table("", &[header].into_iter().chain(rows).collect::<Vec<_>>())
+    let rows = [header].into_iter().chain(rows);
+    let Some(tokens) = tokens else {
+        return table("", &rows.collect::<Vec<_>>());
+    };
+    let tokens = ["TOKENS".to_owned()].into_iter().chain(tokens);
+    let rows = { rows.zip(tokens) }
+        .map(|([id, state, branch, reason], tokens)| [id, state, branch, tokens, reason]);
+    table("", &rows.collect::<Vec<_>>())
 }
 
 /// What the task waits for, or why it is in its state and how long it has been quiet.
@@ -457,6 +470,7 @@ fn details(daemon: &Address, details: &TaskDetails, now: SystemTime) -> String {
     let zone = &TimeZone::system();
     text += &needs_you::sections(daemon, task, Now { at: now, zone });
     text += &agent_sections(agent_runs, asked);
+    text += &tokens::sections(task, agent_runs);
     text += &by_hand::sections(details);
     text += &check_sections(details);
     text += &left_section(left_running);

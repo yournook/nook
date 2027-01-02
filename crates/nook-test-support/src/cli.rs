@@ -113,6 +113,13 @@ impl FakeCli {
         }
     }
 
+    /// Every later run uses tokens as these lines say, before its calls. They are as the agent
+    /// writes them into the file of its conversation, or as [`Cli::OpenCode`] tells its plugins,
+    /// with `{now}` for the time.
+    pub fn will_use(&self, lines: &str) {
+        fs::write(self.dir.join("uses.jsonl"), lines).expect("the file should be written");
+    }
+
     pub fn will_succeed(&self) {
         fs::remove_file(self.dir.join("failure")).expect("a run was to fail");
     }

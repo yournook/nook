@@ -80,11 +80,16 @@ struct Meta {
 
 pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut records: HashSet<PathBuf> = HashSet::new();
-    for transcript in run.transcripts {
-        records.insert(transcript.path.to_owned());
-        for record in changed_next_to(transcript.path, run.since) {
+    let mut is_whole = run.is_whole;
+    for conversation in run.conversations {
+        let Some(transcript) = conversation.transcript else {
+            is_whole = false;
+            continue;
+        };
+        records.insert(transcript.to_owned());
+        for record in changed_next_to(transcript, run.since) {
             let first = first_line::<First>(&record)?;
-            if first.is_some_and(|first| first.payload.session_id == transcript.session) {
+            if first.is_some_and(|first| first.payload.session_id == conversation.session) {
                 records.insert(record);
             }
         }
@@ -113,7 +118,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
         // Versions that do not write such lines are still in use.
         return Ok(Tokens::UNKNOWN);
     }
-    let tokens = used.tokens(run.is_whole);
+    let tokens = used.tokens(is_whole);
     Ok(Tokens {
         cache_read: tokens.cache_read.unless_zero(),
         cache_written: tokens.cache_written.unless_zero(),

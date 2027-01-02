@@ -16,7 +16,7 @@ use std::process::{Command, exit};
 use serde_json::{Map, Value, json};
 use sha2::{Digest as _, Sha256};
 
-use crate::files::{append, code, matches, open, read, said_in, shell, write};
+use crate::files::{append, code, matches, open, read, said_in, shell, used, write};
 use crate::{fail, say};
 
 const FLAGS: &str = "/<session-flags>/config.toml";
@@ -251,7 +251,8 @@ fn conversation(dir: &str, home: &str, resumed: Option<&str>) -> (String, String
     let day = format!("{sessions}/{day}");
     create_dir_all(&day).unwrap_or_else(|error| fail(format!("{day}: {error}")));
     let transcript = format!("{day}/rollout-{time}-{session}.jsonl");
-    let meta = json!({ "type": "session_meta", "payload": { "id": session } });
+    let meta =
+        json!({ "type": "session_meta", "payload": { "session_id": session, "id": session } });
     append(&transcript, format!("{meta}\n"));
     (session, transcript)
 }
@@ -281,6 +282,7 @@ impl Codex {
             let line = json!({ "type": "user", "message": said });
             append(&self.transcript, format!("{line}\n"));
         }
+        append(&self.transcript, used(&self.dir));
         let remembered = said_in(&read(&self.transcript), |line| &line["message"]);
         write(self.file("remembered.json"), remembered.to_string());
         let mut results = Vec::new();

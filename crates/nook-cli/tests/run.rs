@@ -333,6 +333,7 @@ fn sigint_cancels_a_queued_task_and_leaves_the_running_one() {
 
 fn preparing_task() -> TaskReport {
     TaskReport {
+        tokens: None,
         id: first_task(),
         branch: "nook/1".to_owned(),
         state: TaskState::Preparing,

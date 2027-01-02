@@ -72,6 +72,8 @@ pub(super) enum ItemId {
     /// Nook refused more in a run than are items.
     RefusedEarlier(u32),
     Operations(u32),
+    /// Those of a run, or of all runs.
+    Tokens(Option<u32>),
     /// This one depends on it, or it needs this one.
     Related(TaskId),
     Blocker(IssueRef),

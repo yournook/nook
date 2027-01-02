@@ -24,10 +24,12 @@ use crate::next_start::StartReport;
 use crate::note::LastMessage;
 use crate::pattern::PathPattern;
 use crate::pull_request::{self, Problem, PullRequestStatus, PullRequestUnreachable, Readiness};
+use crate::purpose::Purpose;
 use crate::queue::{Priority, Turn};
 use crate::requests::AskedPart;
 pub use crate::resume::IfResumed;
 use crate::task::{Task, TaskId, TaskState};
+use crate::tokens::Tokens;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TaskReport {
@@ -57,6 +59,9 @@ pub struct TaskReport {
     /// `None` if it needs nobody. Only `Scheduler::tasks` and `Scheduler::task_details` know it.
     #[serde(default)]
     pub needs_you: Option<Box<NeedsYou>>,
+    /// The sum of all its agents so far. `None` if none has started.
+    #[serde(default)]
+    pub tokens: Option<Box<Tokens>>,
 }
 
 impl From<Task> for TaskReport {
@@ -76,6 +81,7 @@ impl From<Task> for TaskReport {
             activity: task.activity,
             by_hand: task.by_hand,
             needs_you: None,
+            tokens: task.tokens.sum().map(Box::new),
         }
     }
 }
@@ -302,6 +308,8 @@ impl StartedAt {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentReport {
     pub run: u32,
+    #[serde(default)]
+    pub purpose: Purpose,
     pub agent: String,
     /// As it was called then. `None` for the one that every agent finds by itself, and until it
     /// starts.
@@ -326,6 +334,9 @@ pub struct AgentReport {
     /// The ID of its last conversation, if Nook chose it or the agent told it.
     pub session: Option<String>,
     pub operations: Operations,
+    /// What its agent used so far, with its subagents. `None` if it has not started.
+    #[serde(default)]
+    pub tokens: Option<Tokens>,
 }
 
 /// They are what the agent says, so nothing about the task is decided from them.
@@ -391,6 +402,7 @@ impl AgentReport {
     pub fn new(run: u32, agent: String, prompt: Option<String>) -> Self {
         Self {
             run,
+            purpose: Purpose::First,
             agent,
             account: None,
             has_account: false,
@@ -404,6 +416,7 @@ impl AgentReport {
             issue: None,
             session: None,
             operations: Operations::default(),
+            tokens: None,
         }
     }
 

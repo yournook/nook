@@ -34,6 +34,7 @@ use crate::repository::task_git::{TaskGit, worktree_gone};
 use crate::run::earlier::event::Update;
 use crate::run::recheck;
 use crate::run::refs::{self, Snapshot, why_not_compared};
+use crate::run::tokens;
 use crate::run::worktree::has_worktree;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -112,6 +113,12 @@ impl Left<'_> {
         }
         let mut change = match (self.task.state, compared) {
             (TaskState::Running, compared) => {
+                let logs = self.nook.task_logs(self.project, self.task.id);
+                tokens::record_left(
+                    store,
+                    self.task.id,
+                    &task_log::run_dir(&logs, self.task.runs),
+                );
                 let end = self.end_agent(ended, stopped)?;
                 let end = store.end_of_start(self.task.id, end, false)?;
                 self.end_run(end, compared.err())

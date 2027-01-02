@@ -47,6 +47,7 @@ pub use crate::retry::event::*;
 pub use crate::start::event::*;
 use crate::task::TaskId;
 pub use crate::task::event::*;
+pub use crate::tokens::event::*;
 pub use crate::worktree::event::*;
 
 #[cfg(any(test, feature = "samples"))]
@@ -106,6 +107,7 @@ pub enum Event {
     BranchLeft(BranchLeft),
     CommitsFound(CommitsFound),
     CommitsTaken(Box<ByHand>),
+    TokensUsed(TokensUsed),
 }
 
 /// On the wire it reads

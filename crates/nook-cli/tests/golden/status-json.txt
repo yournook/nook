@@ -27,7 +27,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 2,
@@ -45,7 +46,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 3,
@@ -63,7 +65,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 4,
@@ -81,7 +84,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 5,
@@ -99,7 +103,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 6,
@@ -187,7 +192,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 7,
@@ -239,7 +245,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 8,
@@ -257,7 +264,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 9,
@@ -332,7 +340,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 10,
@@ -350,7 +359,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 11,
@@ -396,7 +406,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 12,
@@ -460,7 +471,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 13,
@@ -520,7 +532,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 14,
@@ -599,7 +612,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 15,
@@ -617,7 +631,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 16,
@@ -643,7 +658,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 17,
@@ -669,7 +685,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 18,
@@ -687,7 +704,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 19,
@@ -745,7 +763,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 20,
@@ -809,7 +828,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 21,
@@ -827,7 +847,8 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 22,
@@ -890,7 +911,8 @@ $ nook status --json
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     }
   ],
   "next": {
@@ -930,6 +952,7 @@ $ nook status 1 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -945,6 +968,7 @@ $ nook status 1 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -966,7 +990,8 @@ $ nook status 1 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1028,6 +1053,7 @@ $ nook status 2 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-2",
     "agent": "plain",
     "interactive": false,
@@ -1043,6 +1069,7 @@ $ nook status 2 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1064,7 +1091,8 @@ $ nook status 2 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -1129,6 +1157,7 @@ $ nook status 3 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/feature-login",
     "agent": "pstack",
     "interactive": false,
@@ -1144,6 +1173,7 @@ $ nook status 3 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -1165,7 +1195,8 @@ $ nook status 3 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1244,6 +1275,7 @@ $ nook status 4 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-4",
     "agent": "plain",
     "interactive": false,
@@ -1259,6 +1291,7 @@ $ nook status 4 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1280,7 +1313,8 @@ $ nook status 4 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -1395,6 +1429,7 @@ $ nook status 5 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-5",
     "agent": "plain",
     "interactive": false,
@@ -1410,6 +1445,7 @@ $ nook status 5 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1431,7 +1467,8 @@ $ nook status 5 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1609,6 +1646,7 @@ $ nook status 6 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-6",
     "agent": "plain",
     "interactive": false,
@@ -1624,6 +1662,7 @@ $ nook status 6 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1645,7 +1684,8 @@ $ nook status 6 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1868,6 +1908,7 @@ $ nook status 7 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-7",
     "agent": "plain",
     "interactive": false,
@@ -1883,6 +1924,7 @@ $ nook status 7 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -1904,7 +1946,8 @@ $ nook status 7 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -1975,6 +2018,7 @@ $ nook status 8 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-8",
     "agent": "plain",
     "interactive": false,
@@ -1990,6 +2034,7 @@ $ nook status 8 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2011,7 +2056,8 @@ $ nook status 8 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2153,6 +2199,7 @@ $ nook status 9 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-9",
     "agent": "plain",
     "interactive": false,
@@ -2168,6 +2215,7 @@ $ nook status 9 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2189,7 +2237,8 @@ $ nook status 9 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2367,6 +2416,7 @@ $ nook status 10 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-10",
     "agent": "plain",
     "interactive": false,
@@ -2382,6 +2432,7 @@ $ nook status 10 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2403,7 +2454,8 @@ $ nook status 10 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -2614,6 +2666,7 @@ $ nook status 11 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-11",
     "agent": "plain",
     "interactive": false,
@@ -2629,6 +2682,7 @@ $ nook status 11 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2650,7 +2704,8 @@ $ nook status 11 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2885,6 +2940,7 @@ $ nook status 12 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-12",
     "agent": "plain",
     "interactive": false,
@@ -2900,6 +2956,7 @@ $ nook status 12 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -2921,7 +2978,8 @@ $ nook status 12 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3105,6 +3163,7 @@ $ nook status 13 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-13",
     "agent": "plain",
     "interactive": false,
@@ -3120,6 +3179,7 @@ $ nook status 13 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3141,7 +3201,8 @@ $ nook status 13 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3342,6 +3403,7 @@ $ nook status 14 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-14",
     "agent": "plain",
     "interactive": false,
@@ -3357,6 +3419,7 @@ $ nook status 14 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3378,7 +3441,8 @@ $ nook status 14 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3526,6 +3590,7 @@ $ nook status 15 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-15",
     "agent": "plain",
     "interactive": false,
@@ -3541,6 +3606,7 @@ $ nook status 15 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3562,7 +3628,8 @@ $ nook status 15 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3710,6 +3777,7 @@ $ nook status 16 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-16",
     "agent": "plain",
     "interactive": false,
@@ -3725,6 +3793,7 @@ $ nook status 16 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3746,7 +3815,8 @@ $ nook status 16 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -3874,6 +3944,7 @@ $ nook status 17 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-17",
     "agent": "plain",
     "interactive": false,
@@ -3889,6 +3960,7 @@ $ nook status 17 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -3910,7 +3982,8 @@ $ nook status 17 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4030,6 +4103,7 @@ $ nook status 18 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-18",
     "agent": "plain",
     "interactive": false,
@@ -4045,6 +4119,7 @@ $ nook status 18 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4066,7 +4141,8 @@ $ nook status 18 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4255,6 +4331,7 @@ $ nook status 19 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-19",
     "agent": "plain",
     "interactive": false,
@@ -4270,6 +4347,7 @@ $ nook status 19 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4291,7 +4369,8 @@ $ nook status 19 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -4497,6 +4576,7 @@ $ nook status 20 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-20",
     "agent": "plain",
     "interactive": false,
@@ -4512,6 +4592,7 @@ $ nook status 20 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4533,7 +4614,8 @@ $ nook status 20 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -4700,6 +4782,7 @@ $ nook status 21 --json
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-21",
     "agent": "plain",
     "interactive": false,
@@ -4715,6 +4798,7 @@ $ nook status 21 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4736,7 +4820,8 @@ $ nook status 21 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],
@@ -4942,6 +5027,7 @@ $ nook status 22 --json
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-22",
     "agent": "plain",
     "interactive": false,
@@ -4957,6 +5043,7 @@ $ nook status 22 --json
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "plain",
         "account": null,
         "has_account": false,
@@ -4978,7 +5065,8 @@ $ nook status 22 --json
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [],

@@ -32,6 +32,7 @@ mod relations;
 mod signals;
 mod status;
 mod text;
+mod tokens;
 
 use asked::{asked_items, issue_not_written, issue_now};
 use beside::{beside_the_task, made_by_setup};
@@ -396,6 +397,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
         messages,
     ));
     seldom.extend(operations::operations(details));
+    seldom.extend(tokens::tokens(details));
     seldom.extend(decision(details));
     seldom.extend(history::section(details.stops));
     seldom.extend(relations::start(details));

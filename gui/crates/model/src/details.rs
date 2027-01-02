@@ -22,6 +22,7 @@ use crate::card::{Mark, Now, Tone};
 use crate::clean::{everything, one_line, sentence};
 
 mod pull_request;
+mod tokens;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Section {
@@ -142,6 +143,7 @@ pub fn sections(task: &Task, details: &TaskDetails, commits: &[TaskCommit]) -> V
     let mut seldom = vec![
         section(say!("What the agent said"), None, messages(details)),
         operations(details),
+        tokens::tokens(details),
         decision(details),
         history_of(details),
         start(details),

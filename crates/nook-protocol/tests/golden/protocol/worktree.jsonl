@@ -192,6 +192,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -376,6 +403,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -560,6 +614,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -750,6 +831,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -936,6 +1044,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -1120,6 +1255,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -1308,6 +1470,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -1493,6 +1682,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -1682,6 +1898,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",
@@ -1871,6 +2114,33 @@
           "goes_on": false
         }
       ]
+    },
+    "tokens": {
+      "total": {
+        "count": 1250300,
+        "is_exact": true
+      },
+      "input": {
+        "count": 3100,
+        "is_exact": true
+      },
+      "cache_read": {
+        "count": 1200000,
+        "is_exact": true
+      },
+      "cache_written": {
+        "count": 40000,
+        "is_exact": true
+      },
+      "output": {
+        "count": 7200,
+        "is_exact": true
+      },
+      "reasoning": null,
+      "cost_micro_usd": {
+        "count": 1234567,
+        "is_exact": false
+      }
     }
   },
   "worktree": "/n/worktrees/app/nook-7",

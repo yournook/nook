@@ -150,6 +150,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            tokens: Box::default(),
         }
     }
 
@@ -229,6 +230,8 @@ impl Task {
             // Whose they are has to be found out anew.
             Event::BranchLeft(_) => self.by_hand = None,
             Event::CommitsFound(found) => self.find_commits(found),
+            Event::AgentStarted(_) => self.tokens.start(),
+            Event::TokensUsed(used) => self.tokens.add(used.tokens),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
             Event::TaskCreated(_)
             | Event::ProcessGroupStarted(_)
@@ -238,7 +241,6 @@ impl Task {
             | Event::WorktreePrepared(_)
             | Event::AgentPrompted(_)
             | Event::AgentExtended(_)
-            | Event::AgentStarted(_)
             | Event::ChecksPlanned(_)
             | Event::SignalsFound(_)
             | Event::RiskJudged(_)

@@ -125,15 +125,15 @@ struct Sums {
 
 pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut read = Read::default();
-    for transcript in run.transcripts {
-        read.transcript(transcript.path, run.since)?;
-        for subagent in subagents(transcript.path)? {
+    for transcript in run.conversations.iter().filter_map(|it| it.transcript) {
+        read.transcript(transcript, run.since)?;
+        for subagent in subagents(transcript)? {
             read.answers_in(&subagent, run.since, |_| {})?;
         }
     }
     let answers = read.answers.into_values().sum::<Used>();
     // One transcript can have been copied into another one, with its sums.
-    let sums = read.sums.filter(|_| run.transcripts.len() == 1);
+    let sums = read.sums.filter(|_| run.conversations.len() == 1);
     let Some(sums) = sums else {
         return Ok(answers.tokens(false));
     };

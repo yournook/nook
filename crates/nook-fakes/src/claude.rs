@@ -8,7 +8,7 @@ use std::process::{Command, exit};
 
 use serde_json::{Value, json};
 
-use crate::files::{append, code, decode, matches, open, read, said_in, shell, write};
+use crate::files::{append, code, decode, matches, open, read, said_in, shell, used, write};
 use crate::{fail, say};
 
 #[derive(Default)]
@@ -153,6 +153,7 @@ impl Claude {
             let line = json!({ "type": "user", "message": { "content": said } });
             append(self.transcript(), format!("{line}\n"));
         }
+        append(self.transcript(), used(&self.dir));
         let record = fs::read(self.transcript()).unwrap_or_default();
         let record = String::from_utf8_lossy(&record);
         let remembered = said_in(&record, |line| &line["message"]["content"]);

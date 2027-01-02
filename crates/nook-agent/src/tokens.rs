@@ -166,22 +166,21 @@ impl Sum for Tokens {
 /// What an agent left of one run, for [`Adapter::tokens`](crate::Adapter::tokens).
 #[derive(Debug, Clone, Copy)]
 pub struct RunRecords<'a> {
-    /// Of the conversations of this run. They can have earlier runs in them.
-    pub transcripts: &'a [Transcript<'a>],
+    /// Those of this run. They can have earlier runs in them.
+    pub conversations: &'a [SpokenIn<'a>],
     /// [`StartContext::files`](crate::StartContext::files) of the run.
     pub files: &'a Path,
     /// Nothing that the agent did in this run is older.
     pub since: SystemTime,
-    /// Whether the agent ended by itself, and every conversation of it is in `transcripts`.
-    /// Otherwise an answer can be missing, so no number is exact.
+    /// Whether the agent ended by itself. Otherwise an answer can be missing, so no number is exact.
     pub is_whole: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
-pub struct Transcript<'a> {
+pub struct SpokenIn<'a> {
     pub session: &'a str,
-    /// The agent named it, so it can be anything.
-    pub path: &'a Path,
+    /// The agent named it, so it can be anything. `None` if it named none.
+    pub transcript: Option<&'a Path>,
 }
 
 /// The sum of several answers. Its parts do not overlap, but for the reasoning.

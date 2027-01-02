@@ -7,6 +7,7 @@ Each item of `agent_runs`:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `run` | number | The run of the task, counted from 1. |
+| `purpose` | string | What the run was started for. `first`, or `talk` if the user talks to the agent, also in the first run. `retry` and `resume` if the user asked for it. `auto_retry` and `after_limit` if nook [did it by itself](../resume.md), whatever the run before was for. `fix_gate`, `fix_ci`, `fix_review`, `fix_conflict`, or `fix_closed` for what is in `fix`, and `fix_several` for more than one of these. |
 | `agent` | string | The same as the field of `task` with this name, for this run. |
 | `account` | object or null | The [account](../terminal-ui/accounts.md) that the agent works with: `id`, which never changes, and `name`, what it was called when the agent started. Null for the account `default`, for an agent that has no account, and before the agent starts. |
 | `has_account` | boolean | Whether the agent has started and is of a kind that can have several accounts: Claude Code, Codex, or OpenCode. If this is true and `account` is null, the account is `default`. |
@@ -19,6 +20,7 @@ Each item of `agent_runs`:
 | `issue` | object or null | The issue that the user [opened on GitHub from the note](../terminal-ui/notes.md#an-issue-from-a-note), with its `number` and `url`, or null if they did not. nook opens at most one for each note. |
 | `session` | string or null | The ID of the conversation of the agent, or null if nook does not know it. nook chooses it for Claude Code. Other agents report it. A run started by `nook task resume` has the ID of the previous run. If the agent began another conversation in the same run, this is the last one. |
 | `operations` | object | What the agent [told nook about its operations](#the-operations). |
+| [`tokens`](tokens.md) | object or null | How many tokens the agent used in this run, as far as it told them. Null before it has started. |
 
 `last_message` and `note` hold what the agent wrote, which can be wrong. nook removes escape sequences and control characters other than line breaks, but not characters that change the direction of text. Both have these fields:
 

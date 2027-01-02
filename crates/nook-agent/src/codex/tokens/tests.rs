@@ -5,7 +5,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::codex::Codex;
 use crate::tokens::tests::{Dir, shown, time};
-use crate::{Adapter as _, Amount, RunRecords, Tokens, Transcript};
+use crate::{Adapter as _, Amount, RunRecords, SpokenIn, Tokens};
 
 const ROOT: &str = "01a2d576-3361-7701-8871-b41fd3533971";
 const OTHER: &str = "01a2d576-9999-7701-8871-b41fd3533971";
@@ -25,13 +25,17 @@ fn answer(minute: u32, id: &str, input: u64) -> String {
 }
 
 fn read(dir: &Dir, is_whole: bool) -> Tokens {
-    let transcript = Transcript {
+    let conversation = SpokenIn {
         session: ROOT,
-        path: &dir.path().join(RECORD),
+        transcript: Some(&dir.path().join(RECORD)),
     };
+    read_in(&[conversation], is_whole)
+}
+
+fn read_in(conversations: &[SpokenIn<'_>], is_whole: bool) -> Tokens {
     Codex
         .tokens(&RunRecords {
-            transcripts: &[transcript],
+            conversations,
             files: Path::new("/gone"),
             since: time("2027-01-02T08:10:00Z"),
             is_whole,
@@ -95,4 +99,21 @@ fn a_record_without_such_lines_says_nothing() {
     assert_eq!(read(&dir, true), Tokens::UNKNOWN);
     dir.write(RECORD, &meta(ROOT));
     assert_eq!(read(&dir, true), Tokens::UNKNOWN);
+}
+
+#[test]
+fn a_conversation_without_a_transcript_makes_the_numbers_a_lower_bound() {
+    let dir = Dir::new("codex-two");
+    let path = dir.write(RECORD, &(meta(ROOT) + &answer(11, "resp_1", 1000)));
+    let known = SpokenIn {
+        session: ROOT,
+        transcript: Some(&path),
+    };
+    let unknown = SpokenIn {
+        session: OTHER,
+        transcript: None,
+    };
+    assert_eq!(read_in(&[unknown], true), Tokens::UNKNOWN);
+    let tokens = read_in(&[known, unknown], true);
+    assert_eq!(shown(&tokens), "1050+ 300+ 600+ 100+ 50+ 20+");
 }

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::claude_code::ClaudeCode;
 use crate::tokens::tests::{Dir, shown, time};
-use crate::{Adapter as _, Amount, RunRecords, Tokens, Transcript};
+use crate::{Adapter as _, Amount, RunRecords, SpokenIn, Tokens};
 
 const SINCE: &str = "2027-01-02T08:10:00Z";
 const ONE: &str = "7f0c.jsonl";
@@ -33,13 +33,13 @@ fn sums(answers: u64, input: u64, cost: f64) -> String {
 
 fn read(dir: &Dir, names: &[&str], is_whole: bool) -> Tokens {
     let paths: Vec<_> = names.iter().map(|name| dir.path().join(name)).collect();
-    let transcripts = paths.iter().map(|path| Transcript {
+    let conversations = paths.iter().map(|path| SpokenIn {
         session: "7f0c",
-        path,
+        transcript: Some(path),
     });
     ClaudeCode
         .tokens(&RunRecords {
-            transcripts: &transcripts.collect::<Vec<_>>(),
+            conversations: &conversations.collect::<Vec<_>>(),
             files: Path::new("/gone"),
             since: time(SINCE),
             is_whole,

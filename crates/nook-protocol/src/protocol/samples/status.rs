@@ -32,6 +32,7 @@ use crate::protocol::{Request, Response};
 use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
+use crate::purpose::Purpose;
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
 use crate::retry::auto::AutoRetryReport;
@@ -40,6 +41,7 @@ use crate::status::{
     StartedAt, StepLog, TaskDetails, TaskReport, UnfinishedCheck, UnfinishedState,
 };
 use crate::task::{TaskId, TaskState};
+use crate::tokens::event::samples::sample_tokens;
 
 #[must_use]
 pub fn sample_task() -> TaskReport {
@@ -74,6 +76,7 @@ pub fn sample_task() -> TaskReport {
         }),
         by_hand: Some(Box::new(sample_by_hand())),
         needs_you: Some(Box::new(sample_needs_you())),
+        tokens: Some(Box::new(sample_tokens())),
     }
 }
 
@@ -88,6 +91,7 @@ fn sample_details() -> TaskDetails {
         agent_prompt: Some("/skill fix it".to_owned()),
         agent_runs: vec![AgentReport {
             run: 1,
+            purpose: Purpose::FixReview,
             agent: "plain".to_owned(),
             account: Some(sample_account()),
             has_account: true,
@@ -113,6 +117,7 @@ fn sample_details() -> TaskDetails {
                     file: "/n/projects/app/logs/7/agent.operations".into(),
                 }),
             },
+            tokens: Some(sample_tokens()),
         }],
         asked: vec![
             AskedPart {

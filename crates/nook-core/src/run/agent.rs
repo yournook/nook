@@ -42,6 +42,7 @@ use crate::run::resume::in_the_way::stopped_by_account;
 use crate::run::resume::{self, printed};
 use crate::run::step::{self, End, Ended, StepCommand, Surroundings};
 use crate::run::terminal::Host;
+use crate::run::tokens;
 use crate::system::environment::Environment;
 use crate::system::error::{describe, describe_exit};
 use crate::system::supervisor::{Role, Supervisor};
@@ -227,6 +228,7 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
+    let is_whole = ended_by_itself(&ended);
     drop(asking);
     if let Some(reason) = lost {
         // Another run in the same conversation would do no better.
@@ -236,6 +238,7 @@ pub async fn run(
         let ends = end(gone, reason.clone(), cause)?;
         // Otherwise the task does not end, because another agent starts in it.
         keep_and_record(store, id, run.if_gone.is_none().then_some(&ends), left).await;
+        tokens::record(store, id, run.logs, is_whole).await;
         let gone = (gone, reason, cause);
         return leave(store, &run, gone, changed_refs, cancel).await;
     }
@@ -253,6 +256,7 @@ pub async fn run(
         return Err(error);
     }
     keep_and_record(store, id, Some(&ends), left).await;
+    tokens::record(store, id, run.logs, is_whole).await;
     let needs_a_look = has_note || is_unheard;
     let mut is_compared = false;
     let did_fail = matches!(trigger, Trigger::AgentFailed | Trigger::AgentTimedOut);
@@ -455,6 +459,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
     drop(asking);
+    tokens::record(store, id, run.logs, ended_by_itself(&ended)).await;
     let has_message = host.watch.end_session();
     if let Some(reason) = lost {
         let (gone, cause) = (Trigger::ConversationGone, Cause::default());
@@ -819,6 +824,15 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     note::read(&path, prompt.unwrap_or_default(), run.agent.kind).unwrap_or_else(|error| {
         tracing::error!(path = %path.display(), %error, "could not look for a note");
         None
+    })
+}
+
+/// Whether nothing cut the agent off, so that it could tell everything about itself.
+fn ended_by_itself(ended: &Result<Ended, Error>) -> bool {
+    { ended.as_ref() }.is_ok_and(|ended| match &ended.end {
+        // Without a code, a signal ended it.
+        Ok(End::Exited(status)) => status.code().is_some() && !ended.daemon_stopping,
+        _ => false,
     })
 }
 

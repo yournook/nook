@@ -19,7 +19,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 2,
@@ -37,7 +46,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 3,
@@ -55,7 +73,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 4,
@@ -103,6 +130,15 @@
             "goes_on": false
           }
         ]
+      },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
       }
     },
     {
@@ -145,6 +181,15 @@
             "goes_on": false
           }
         ]
+      },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
       }
     },
     {
@@ -199,6 +244,15 @@
             "goes_on": false
           }
         ]
+      },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
       }
     },
     {
@@ -217,7 +271,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 8,
@@ -263,6 +326,15 @@
             "goes_on": false
           }
         ]
+      },
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
       }
     },
     {
@@ -281,7 +353,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 10,
@@ -299,7 +380,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 11,
@@ -317,7 +407,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 12,
@@ -347,7 +446,8 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 13,
@@ -365,7 +465,8 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     },
     {
       "id": 14,
@@ -383,7 +484,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 15,
@@ -401,7 +511,16 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": {
+        "total": null,
+        "input": null,
+        "cache_read": null,
+        "cache_written": null,
+        "output": null,
+        "reasoning": null,
+        "cost_micro_usd": null
+      }
     },
     {
       "id": 16,
@@ -428,7 +547,8 @@
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     }
   ],
   "next": {
@@ -459,6 +579,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-1",
     "agent": "simple",
     "interactive": false,
@@ -474,6 +603,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -495,6 +625,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -636,6 +775,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-2",
     "agent": "simple",
     "interactive": false,
@@ -651,6 +799,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -672,6 +821,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -809,6 +967,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-3",
     "agent": "simple",
     "interactive": false,
@@ -824,6 +991,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -845,10 +1013,20 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       },
       {
         "run": 2,
+        "purpose": "retry",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -870,6 +1048,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1014,6 +1201,15 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-4",
     "agent": "simple",
     "interactive": false,
@@ -1029,6 +1225,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1050,6 +1247,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1174,6 +1380,15 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-5",
     "agent": "simple",
     "interactive": false,
@@ -1189,6 +1404,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1210,6 +1426,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1314,6 +1539,15 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-6",
     "agent": "simple",
     "interactive": false,
@@ -1329,6 +1563,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1350,6 +1585,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1468,6 +1712,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-7",
     "agent": "simple",
     "interactive": false,
@@ -1483,6 +1736,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1504,6 +1758,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1655,6 +1918,15 @@
         }
       ]
     },
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-8",
     "agent": "simple",
     "interactive": false,
@@ -1670,6 +1942,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1691,6 +1964,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1814,6 +2096,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-9",
     "agent": "simple",
     "interactive": false,
@@ -1829,6 +2120,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1850,6 +2142,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -1954,6 +2255,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-10",
     "agent": "simple",
     "interactive": false,
@@ -1969,6 +2279,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -1990,6 +2301,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2094,6 +2414,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/write-the-guide",
     "agent": "simple",
     "interactive": false,
@@ -2114,6 +2443,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2135,6 +2465,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2256,6 +2595,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-12",
     "agent": "simple",
     "interactive": false,
@@ -2271,6 +2611,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2292,7 +2633,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2352,6 +2694,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-13",
     "agent": "simple",
     "interactive": false,
@@ -2367,6 +2710,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2388,7 +2732,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -2451,6 +2796,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-14",
     "agent": "simple",
     "interactive": false,
@@ -2468,6 +2822,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2489,6 +2844,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2552,6 +2916,15 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    },
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-15",
     "agent": "simple",
     "interactive": false,
@@ -2567,6 +2940,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2588,6 +2962,15 @@
           "refused": 0,
           "last_refused": [],
           "log": null
+        },
+        "tokens": {
+          "total": null,
+          "input": null,
+          "cache_read": null,
+          "cache_written": null,
+          "output": null,
+          "reasoning": null,
+          "cost_micro_usd": null
         }
       }
     ],
@@ -2673,6 +3056,7 @@
     "start_failed": null,
     "by_hand": null,
     "needs_you": null,
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-16",
     "agent": "simple",
     "interactive": false,
@@ -2690,6 +3074,7 @@
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "simple",
         "account": null,
         "has_account": false,
@@ -2711,7 +3096,8 @@
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [

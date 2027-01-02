@@ -9,7 +9,6 @@ use nook_protocol::text::last_bytes;
 use crate::records::conversation::{self, how_it_ended};
 use crate::records::note::end_of;
 use crate::records::status::TaskDetails;
-use crate::run::resume::record;
 
 pub(super) const OUTPUT_LIMIT: usize = 4096;
 

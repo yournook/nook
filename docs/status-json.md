@@ -139,7 +139,8 @@ If the command fails, for example because the task does not exist, it prints not
             "goes_on": false
           }
         ]
-      }
+      },
+      "tokens": null
     },
     {
       "id": 2,
@@ -157,7 +158,8 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
-      "needs_you": null
+      "needs_you": null,
+      "tokens": null
     }
   ],
   "next": null,
@@ -190,6 +192,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`queued_by`](status-json/next-start.md) | string | Why nook began this run by itself. Present only if it did and the task is `queued` or `waiting`. |
 | [`by_hand`](status-json/by-hand.md) | object or null | The commits that the branch of a stopped task has besides `commit`, because somebody committed after the checks. Null if there are none, or if nook has not looked yet. |
 | [`needs_you`](status-json/needs-you.md) | object or null | Why the task needs you, where you can see it, and the commands that help, the best one first. Null if it needs nobody, and in the output of any command other than `nook status`. |
+| [`tokens`](status-json/tokens.md) | object or null | How many tokens the agents of the task used in all runs together, as far as they told it. Null before the first agent has started. |
 | [`next`](status-json/turn.md) | object or null | Next to `tasks`: the task that starts next and why it has not started yet, or null if none is to start. |
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`: how far nook has read the issues of the project, or null if it does not read them or has not tried yet. |
 | `stop` | object or null | Next to `tasks`: who [stopped](terminal-ui/projects.md#stopping) the project, why, and when, or null if it is not stopped. |
@@ -347,6 +350,7 @@ If the command fails, for example because the task does not exist, it prints not
         }
       ]
     },
+    "tokens": null,
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",
     "agent": "pstack",
     "interactive": false,
@@ -367,6 +371,7 @@ If the command fails, for example because the task does not exist, it prints not
     "agent_runs": [
       {
         "run": 1,
+        "purpose": "first",
         "agent": "pstack",
         "account": null,
         "has_account": false,
@@ -388,7 +393,8 @@ If the command fails, for example because the task does not exist, it prints not
           "refused": 0,
           "last_refused": [],
           "log": null
-        }
+        },
+        "tokens": null
       }
     ],
     "asked": [
@@ -590,7 +596,7 @@ If the command fails, for example because the task does not exist, it prints not
 }
 ```
 
-`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, and `needs_you` from the list, and these fields:
+`task` has the fields `id`, `branch`, `state`, `reason`, `waiting_check`, `held_back_by`, `blocked_by`, `about_earlier`, `priority`, `turn`, `activity`, `auto_retries`, `next_start`, `start_failed`, `no_resume`, `queued_by`, `by_hand`, `needs_you`, and `tokens` from the list, and these fields:
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -702,7 +708,16 @@ Each item of `logs`:
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
-    "needs_you": null
+    "needs_you": null,
+    "tokens": {
+      "total": null,
+      "input": null,
+      "cache_read": null,
+      "cache_written": null,
+      "output": null,
+      "reasoning": null,
+      "cost_micro_usd": null
+    }
   },
   "pull_request": {
     "number": 1,

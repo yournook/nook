@@ -217,6 +217,10 @@ impl Used {
         })
     }
 
+    pub(crate) fn has_tokens(self) -> bool {
+        Self { cost: 0.0, ..self } != Self::default()
+    }
+
     /// For two counts of the same, each of which can have missed something.
     pub(crate) fn or_more(self, other: Self) -> Self {
         Self {

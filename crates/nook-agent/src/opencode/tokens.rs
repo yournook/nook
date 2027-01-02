@@ -41,6 +41,10 @@ enum Line {
     Lost,
     #[serde(rename = "session.created")]
     Created { data: Of },
+    /// Of the session of the agent: the request for its title is over, and what that used is in the
+    /// sum.
+    #[serde(rename = "session.renamed")]
+    Renamed { data: Of },
     #[serde(rename = "session.step.started")]
     StepStarted { data: Step },
     #[serde(rename = "session.step.ended", alias = "session.step.failed")]
@@ -105,6 +109,10 @@ impl Parts {
 
 #[derive(Debug, Default)]
 struct Session {
+    /// Only for this one, `OpenCode` asks for a title. It does so beside the first answer, and ends
+    /// without waiting for it.
+    is_of_agent: bool,
+    is_renamed: bool,
     /// Whether it began in this run. Its sums have earlier ones in them otherwise.
     is_new: bool,
     /// The steps that have not ended.
@@ -113,6 +121,8 @@ struct Session {
     /// What the session had used before this run, as far as that is known.
     before: Option<Used>,
     last: Option<Used>,
+    /// Whether a step has ended after it.
+    is_last_old: bool,
     /// Whether a step told nothing, or told tokens without a cost.
     lacks_step: bool,
     lacks_cost: bool,
@@ -126,15 +136,22 @@ impl Session {
         self.lacks_step |= used == Used::default();
         self.lacks_cost |= used.cost == 0.0;
         self.steps += used;
+        self.is_last_old = true;
+    }
+
+    /// A step that is tried again can keep its name.
+    fn start_step(&mut self, message: String) {
+        self.lacks_step |= !self.open.insert(message);
     }
 
     /// The first sum of an old session also has what came before this run, and perhaps a title or a
     /// compaction of this run, which nobody can tell from that.
     fn sum(&mut self, sum: Used) {
         if !self.is_new && self.before.is_none() {
-            self.before = Some(sum.since(self.steps).unwrap_or_default());
+            self.before = Some(sum.since(self.steps).unwrap_or(sum));
         }
         self.last = Some(sum);
+        self.is_last_old = false;
     }
 
     fn used(&self) -> Used {
@@ -144,7 +161,12 @@ impl Session {
     }
 
     fn is_whole(&self) -> bool {
-        self.is_new && self.open.is_empty() && !self.lacks_step && self.last.is_some()
+        let has_all_steps = self.open.is_empty() && !self.lacks_step && !self.is_last_old;
+        let beside_steps = { self.last }.and_then(|last| last.since(self.steps));
+        let has_title = |beside: Used| self.is_renamed && beside.has_tokens();
+        self.is_new
+            && has_all_steps
+            && beside_steps.is_some_and(|beside| !self.is_of_agent || has_title(beside))
     }
 }
 
@@ -158,6 +180,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
             return reading.lack();
         };
         let new = Session {
+            is_of_agent: sessions.is_empty(),
             is_new: first_is_new && sessions.is_empty(),
             ..Session::default()
         };
@@ -165,9 +188,10 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
             Line::Started { is_new } => first_is_new = is_new,
             Line::Lost => is_lost = true,
             Line::Created { data } => sessions.entry(data.session).or_insert(new).is_new = true,
+            Line::Renamed { data } => sessions.entry(data.session).or_insert(new).is_renamed = true,
             Line::StepStarted { data } => {
                 let session = sessions.entry(data.session).or_insert(new);
-                session.open.insert(data.message);
+                session.start_step(data.message);
             }
             Line::StepEnded { data } => {
                 let session = sessions.entry(data.session.clone()).or_insert(new);

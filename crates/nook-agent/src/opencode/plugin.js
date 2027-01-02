@@ -14,6 +14,7 @@ const LIMIT_MS = 10_000;
 const TOKENS = {tokens};
 const ABOUT_TOKENS = new Set([
   "session.created",
+  "session.renamed",
   "session.step.started",
   "session.step.ended",
   "session.step.failed",

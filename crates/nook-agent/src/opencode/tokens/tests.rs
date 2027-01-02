@@ -48,6 +48,10 @@ fn started(session: &str, message: &str) -> String {
     plain("session.step.started", session, message)
 }
 
+fn renamed(session: &str) -> String {
+    plain("session.renamed", session, "")
+}
+
 fn read(args: &[&str], lines: &[String], is_whole: bool) -> Tokens {
     let dir = Dir::new("opencode-tokens");
     dir.write(FILE, &(beginning(&owned(args)) + &lines.concat()));
@@ -66,6 +70,7 @@ fn read(args: &[&str], lines: &[String], is_whole: bool) -> Tokens {
 fn whole_run() -> Vec<String> {
     vec![
         sum("ses_1", (100, 1), 0.25),
+        renamed("ses_1"),
         started("ses_1", "msg_1"),
         plain("session.created", "ses_2", ""),
         ended("ses_1", "msg_1", (10, 1), 0.5),
@@ -137,7 +142,8 @@ fn what_is_missing_makes_the_numbers_a_lower_bound() {
         assert_eq!(shows(&lines, true), expected, "{missing}");
     }
     // The last sum did not come anymore.
-    assert_eq!(shows(&all[1..4], true), "20+ 10+ 2+ 3+ 5+ 1+");
+    assert_eq!(shows(&all[1..5], true), "20+ 10+ 2+ 3+ 5+ 1+");
+    assert_eq!(shows(&all[..11], true), "145+ 115+ 6+ 9+ 15+ 3+");
 }
 
 /// `OpenCode` writes 0 for what the provider does not tell.
@@ -153,7 +159,7 @@ fn a_zero_is_unknown() {
     };
     let lines = [line("session.step.ended"), line("session.usage.updated")];
     let tokens = read(&NEW, &lines, true);
-    assert_eq!(shown(&tokens), "10 7 - - 3 -");
+    assert_eq!(shown(&tokens), "10+ 7+ - - 3+ -");
     assert_eq!(tokens.cost_micro_usd, Amount::UNKNOWN);
     assert_eq!(read(&NEW, &[], true), Tokens::UNKNOWN);
 
@@ -165,4 +171,49 @@ fn a_zero_is_unknown() {
     ];
     let tokens = read(&NEW, &lines, true);
     assert_eq!(tokens.cost_micro_usd, Amount::at_least(500_000));
+}
+
+/// `OpenCode` asks for it beside the first answer, and ends without waiting for it.
+#[test]
+fn a_session_of_the_agent_whose_title_is_in_no_sum_has_used_at_least_that() {
+    let of_title = (100, 1);
+    let run = |title: Option<(u64, u64)>, is_renamed: bool, sums: (u64, u64)| {
+        let lines = [
+            title.map(|used| sum("ses_1", used, 0.25)),
+            is_renamed.then(|| renamed("ses_1")),
+            Some(started("ses_1", "msg_1")),
+            Some(ended("ses_1", "msg_1", (10, 1), 0.5)),
+            Some(sum("ses_1", sums, 0.75)),
+        ];
+        let lines: Vec<_> = lines.into_iter().flatten().collect();
+        shown(&read(&NEW, &lines, true))
+    };
+    assert_eq!(run(Some(of_title), true, (110, 2)), "130 110 4 6 10 2");
+    // Its request still ran, or the provider did not tell what it used.
+    assert_eq!(run(None, false, (10, 1)), "20+ 10+ 2+ 3+ 5+ 1+");
+    assert_eq!(run(None, true, (10, 1)), "20+ 10+ 2+ 3+ 5+ 1+");
+    // Something else is in the sum, such as the beginning of the title.
+    let no_title = run(Some(of_title), false, (110, 2));
+    assert_eq!(no_title, "130+ 110+ 4+ 6+ 10+ 2+");
+    // A sum that lacks the step.
+    assert_eq!(run(None, true, (100, 0)), "110+ 100+ 2+ 3+ 5+ 1+");
+}
+
+/// The first attempt told nothing.
+#[test]
+fn a_step_that_was_tried_again_makes_the_numbers_a_lower_bound() {
+    let mut lines = whole_run();
+    lines.insert(2, started("ses_1", "msg_1"));
+    let tokens = read(&NEW, &lines, true);
+    assert_eq!(shown(&tokens), "175+ 135+ 8+ 12+ 20+ 4+");
+}
+
+#[test]
+fn an_old_session_whose_first_sum_lacks_the_step_does_not_count_as_a_whole() {
+    let lines = [
+        ended("ses_1", "msg_9", (10, 1), 0.5),
+        sum("ses_1", (5000, 0), 50.0),
+    ];
+    let tokens = read(&OLD, &lines, true);
+    assert_eq!(shown(&tokens), "20+ 10+ 2+ 3+ 5+ 1+");
 }

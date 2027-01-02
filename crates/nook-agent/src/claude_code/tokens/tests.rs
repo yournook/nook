@@ -1,7 +1,7 @@
 //! The lines are as Claude Code 2.1.358 wrote them, without what nobody reads here.
 
 use std::os::unix::fs::symlink;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::claude_code::ClaudeCode;
 use crate::claude_code::tokens::subagents;
@@ -263,7 +263,7 @@ fn subagents_that_cannot_be_listed_are_an_error() {
     let transcript = dir.write(ONE, &user(11));
     std::fs::create_dir(dir.path().join("7f0c")).unwrap();
     let list = || subagents(&transcript, &Reading::within(WIDE));
-    assert!(list().unwrap().is_empty());
+    assert_eq!(list().unwrap(), Vec::<PathBuf>::new());
     let itself = dir.path().join("7f0c/subagents");
     symlink(&itself, &itself).unwrap();
     assert!(list().is_err());

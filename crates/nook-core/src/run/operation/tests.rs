@@ -3,19 +3,20 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nook_protocol::event::{Event, OperationRefused, SessionReported};
 use nook_shell::Rules;
 use nook_test_support::{SilentFile, TempHome, TestRepo};
+use rusqlite::Connection;
 
 use super::{
     Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, guard,
     lock, new_uuid,
 };
 use crate::records::activity::Watch;
-use crate::records::store::Stores;
 use crate::records::store::fixture::{Fixture, created};
+use crate::records::store::{BUSY_TIMEOUT, Stores};
 use crate::records::task::{Task, TaskId};
 use crate::records::task_log::operations;
 use crate::system::environment::Environment;
@@ -274,6 +275,43 @@ fn an_agent_is_not_told_that_its_time_is_nearly_over_if_that_cannot_be_recorded(
         let answered = hooks.hear(&asking.variables()[SECRET], message).unwrap();
         assert_eq!(answered.answer, Answer::Allow);
         assert_eq!(answered.news.is_some(), is_recorded);
+    }
+}
+
+/// `nook hook` refuses an operation without an answer within 5 seconds.
+#[test]
+fn a_locked_database_holds_up_one_operation_for_a_moment_and_refuses_none() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    let asking = begin(&hooks, &fixture, &task, &Watch::default());
+    asking.ends_in(Duration::ZERO);
+    let other = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+
+    let message = Message {
+        session: None,
+        transcript: None,
+        can_be_told: true,
+        said: Said::Asks {
+            call: None,
+            operation: command("ls"),
+        },
+    };
+    let hears = || {
+        hooks
+            .hear(&asking.variables()[SECRET], message.clone())
+            .unwrap()
+    };
+    let start = Instant::now();
+    let held_up = hears();
+    assert!(start.elapsed() < BUSY_TIMEOUT / 2, "it waited too long");
+    other.execute_batch("COMMIT").unwrap();
+
+    for answered in [held_up, hears()] {
+        assert_eq!(answered.answer, Answer::Allow);
+        assert_eq!(answered.news, None, "it is not tried at each operation");
     }
 }
 

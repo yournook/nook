@@ -23,7 +23,7 @@ use nook_protocol::event::{HeardOfRefs, OperationRefused, SessionReported};
 
 use crate::Error;
 use crate::records::activity::Watch;
-use crate::records::store::{EventStore, Stores};
+use crate::records::store::{BUSY_TIMEOUT, EventStore, Stores};
 use crate::records::task::{Task, TaskId};
 use crate::records::task_log::operations::{Line, LoggedOperation, OperationLog};
 use crate::repository::project::ProjectName;
@@ -46,6 +46,10 @@ mod latest;
 
 /// Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;
+
+/// The agent waits for the answer meanwhile, and `nook hook` refuses an operation without one in
+/// time. So this is well below its limit.
+const PATIENCE: Duration = Duration::from_millis(500);
 
 /// What was heard so far. A clone is the same one.
 #[derive(Debug, Clone, Default)]
@@ -238,20 +242,34 @@ impl Hooks {
         let ending = { run.ending.as_ref() }.filter(|_| can_be_told);
         let mut news = ending.and_then(|ending| ending.tells(Instant::now(), at_once));
         // What the agent does then is judged by this, so without it, the agent is not told yet.
-        if news.is_some() && !self.record(&run, |store| store.record_end_announced(task)) {
-            news = None;
-        }
         if news.is_some() {
-            tracing::info!(%task, "told the agent that its time is nearly over");
+            let is_recorded =
+                self.record_within(PATIENCE, &run, |store| store.record_end_announced(task));
             if let Some(ending) = &mut run.ending {
-                ending.is_told = true;
+                if is_recorded {
+                    tracing::info!(%task, "told the agent that its time is nearly over");
+                    ending.is_told = true;
+                } else {
+                    news = None;
+                    ending.put_off(Instant::now());
+                }
             }
         }
         Ok(Answered { answer, news })
     }
 
     fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) -> bool {
-        let store = self.stores.open(&run.project);
+        self.record_within(BUSY_TIMEOUT, run, record)
+    }
+
+    /// Gives up if the database is locked for longer than `patience`.
+    fn record_within(
+        &self,
+        patience: Duration,
+        run: &Run,
+        record: impl FnOnce(&mut EventStore) -> Result<(), Error>,
+    ) -> bool {
+        let store = self.stores.open_with(&run.project, patience);
         let recorded = store.and_then(|mut store| record(&mut store));
         if let Err(error) = &recorded {
             run.not_kept(&describe(error));

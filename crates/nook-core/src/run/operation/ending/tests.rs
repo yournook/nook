@@ -44,6 +44,15 @@ fn an_agent_hears_it_until_it_is_told() {
 }
 
 #[test]
+fn an_agent_that_could_not_be_told_hears_it_half_a_minute_later() {
+    let now = Instant::now();
+    let mut ending = Ending::new(now, secs(3600));
+    ending.put_off(now + secs(3300));
+    assert_eq!(ending.tells(now + secs(3329), true), None);
+    assert!(ending.tells(now + secs(3330), true).is_some());
+}
+
+#[test]
 fn an_agent_hears_how_to_say_that_everything_is_done_and_that_what_is_missing_is_no_note() {
     let told = text(&"2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap(), None);
     for form in [

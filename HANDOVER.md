@@ -1,116 +1,72 @@
-# Handover: TLA+ for a daemon that dies
+# Handover: what a dying daemon and a teardown must not break
 
-This is the second version, after the review in `claude/nook-change-review-hwej1x`.
+This is the third version. The first two were about the TLA+ model and the faults that it found. This one adds the two things that were decided after that, A and B, and the build output (C).
 
-## The answer
+## What changed
 
-The model finds #580 again once its correction is taken out, after 5 states. Besides #580, the work found faults that are in the code of today. Five are corrected here, one of them my own, and each has a Rust test that fails without the correction. **Two are not corrected, and need a decision of yours.**
+**A. What changes in a worktree while nook closes its task is kept.** After the teardown, nook compares the worktree with what it recorded before. If files differ that Git does not ignore, they go into a commit at `refs/nook/kept/<task>/<12 characters of the commit>`. The output of the command, the history, the terminal UI, and the app say where it is and how to look at it, in five languages. Then the worktree goes. If the commit cannot be made, the worktree stays, with the reason. The code is `run/worktree/late.rs`.
 
-To be honest about the credit: most of them were found by reading, by the reviewer or by me, and TLC then confirmed them with the shortest trace. TLC itself led to two: the line about a teardown that was dropped (5 below), and, because I had to compare the model with the code for that, the lost change (A below). The first version of the model hid A, as it assumed a look that the code does not do.
+**B. A queued task waits for the end of an earlier teardown that may still run.** There is a new reason in `hold.rs`: "its last teardown may still run, in process group N". nook looks every 10 seconds, outside of the transaction, and the task starts by itself once the teardown is over. `nook status` and the apps show the reason.
 
-This is no proof. TLC checked a model that was written by hand, in the small sizes below.
+**C. nook leaves the build output of a worktree alone** while a teardown may still run there (`reclaim.rs`).
 
-## Not corrected: please decide
-
-**A. nook deletes what somebody changes in a worktree while its teardown runs.** I ran this with a clean, a drop, and the close of a merged task. Each time the changed file was gone, no commit had it, and nothing was said.
-
-1. A project has a teardown, which can take minutes. Everything that is not committed is committed or refused before it starts.
-2. Somebody changes a file in the worktree while it runs. An agent that may still run can do that too.
-3. After the teardown, nook looks again only for commits and submodules (`tear_down` in `run/worktree/teardown.rs`), and removes the worktree by force.
-
-This breaks the rule that no work is removed without having been recorded. It is not small: nook cannot tell such a change from what the teardown left. nook could compare the files with those from before the teardown and keep what differs in a commit, or refuse. Either would also catch teardowns that change files on purpose. In the model it is `LooksAgain`, which TLC breaks after 14 states, and the README says that nook does not keep this rule.
-
-**B. nook starts a retry from the queue beside a teardown that may still run.** I ran this: the group of the teardown was alive, a slot became free, and the task was Preparing.
-
-1. A retry waits in the queue. A person cleans or drops the task, and the daemon is killed during the teardown.
-2. The next daemon gets no answer in time, and records that the teardown may still run.
-3. A slot is free, and `start_next` in `records/store.rs` starts the task. Nobody asks `ensure_over`.
-
-The store chooses the task in one transaction and must not wait for the system there. So this needs a reason that holds the task back, like the others in `records/hold.rs`, with its text in five languages. The queue is not in the model.
-
-## Where nook starts something by itself
-
-I followed every loop that `Daemon::run` starts, and every caller of a run and of a teardown.
-
-| What | Does it ask what may still run? |
-| --- | --- |
-| Automatic retry, resume after a limit (`next_start.rs`) | Yes, as before |
-| Update after a merge (`push.rs`) | Yes, since this branch |
-| Close of a merged task (`follow.rs`) | Yes, since this branch |
-| Checks that run again after a crash (`recovery/left.rs`) | Yes, as before: they do not start if something may still run |
-| A lead (`lead.rs`) | Yes, as before, for its own earlier program |
-| **Start from the queue (`share.rs`)** | **No, see B** |
-| Removing build output that nobody uses (`reclaim.rs`) | No. It starts nothing in the worktree but Git, and moves only the directories in `reclaim`. Beside a teardown that still runs, they would go while it works. From reading |
-| The push of a task that passed (`push.rs`) | No. It pushes a commit that passed, and does not touch the worktree. From reading |
-| Tasks for issues (`follow.rs`) | No need: the task is new |
-
-## Corrected
-
-1. **A daemon that stops, and is killed during that, left a process that nobody looked for** (`StepsAwaitShutdown`, 12 states). The task had ended although a process that ignores SIGTERM still had its 5 seconds. Now the step waits for the shutdown.
-2. **That correction could make a daemon wait for ever** (finding 1, `WaitsIfTaken`, 32 states). See the decisions.
-3. **nook updated a task beside a teardown that may still run** (`UpdateLooks`, 40 states). It now leaves the task alone and looks again in the next round (finding 3), instead of leaving it to the user for good.
-4. **nook closed a merged task beside such a teardown** (finding 2, `CloseLooks`, 42 states). It now tries again later, as after other failures. A clean by a person does not wait.
-5. **A clean that was refused after the teardown did not say that the teardown had failed.** That includes that nobody could stop it, and then the next run or clean started beside it.
-6. **The model and its scripts:** a failed agent is retried also after a stop of the daemon, closing by itself, a stop that can fail, and the guard of `not_cut_off` are in it. `ci.sh` names the six files of finding 6, and `scheduler.rs` and `away.rs`, which the corrections use.
+**The model** has both A and B. `LooksAgain` is gone. In its place are two corrections, `KeepsChanges` and `QueueLooks`, and TLC finds each fault again without them. So no rule in the README is one that nook breaks anymore.
 
 ## Decisions
 
-- **Finding 1 goes further than the proposal.** To wait only if the stop was `Ok` leaves one way to hang: under the guard, `stop` ends the group itself and returns `Ok`, and then the step waited for a list of the processes that may never come. So the step waits only if the shutdown has taken over its group, which it cannot have done under the guard. There is a test for each of the two, and the second fails with the proposal alone.
-- **The test of finding 4 waits one second,** as you asked, although the rules say no fixed waits. There is nothing to wait for: it has to show that something is not recorded.
-- **Nothing on the card for an update that waits.** The details already say what may still run.
-- **`LooksAgain` is a switch for something that the code does not do,** so that CI shows the fault and the other rules stay useful. Every size below except that one is checked as if nook kept the worktree. Remove the switch once A is decided.
-- **Survivors of SIGKILL and the merge step are in smaller sizes of their own.** Otherwise CI would take much longer. Such a process does nothing in the model but stay.
-- **Two tasks, not three.** Three are too many states for CI. Random orders with three tasks are no replacement: 25,000 of them found neither `StepsAwaitShutdown` nor `UpdateLooks`. That was with the first version of the model.
-- **The job also runs if only the modelled code changed.** TLC does not read the code, so it says the same as before, and the job prints that the two have to be compared. With `scheduler.rs` in the list, that will be more often.
-- **The author of the new commits** is the one that `origin/main` shows, as you asked. The older commits are as they were.
+- **The kept commit is not on the branch of the task.** A retry would start from what a teardown left of the files, and the branch may be merged or pushed already.
+- **Git does not push `refs/nook/kept` by itself,** only with `--mirror` or if somebody names it. nook never deletes anything there, so these commits add up until a person deletes them.
+- **Every difference counts, also a deleted file.** nook cannot tell a person's change from the teardown's. So a teardown that changes tracked files on purpose makes such a commit each time. The exception is a teardown that deletes the whole worktree: then there is nothing to keep.
+- **The commit can contain a file that nook copied into the worktree, such as `.env`,** if somebody changed it since. It stays in the local repository. docs/security-model.md says so.
+- **nook looks twice:** right after the teardown, and again once the worktree was moved away and only its deletion is left. Nothing is kept twice. What can still be lost is in docs/task-model.md, "What changes while a task is closed". The second look is left out if the worktree has submodules.
+- **Only a teardown holds a queued task back.** A conversation is not held, and a person's retry with a free slot still starts at once, as before.
+- **A teardown that nobody has looked at yet counts as still running.** So there is no gap between the look and the transaction.
+- **A teardown that never ends holds its task for ever.** The reason names the process group, so that a person can end it.
+- **C asks for the last process group of the task,** so it also leaves the output alone beside an agent that could not be stopped.
+- **The protocol only grows:** the event `ChangesKept`, the message `teardowns_left`, and the field `teardown_group` of a turn. No version was raised.
 
-## What was checked
+## What was checked with TLC
 
 | Tasks | Group IDs | Runs of each | Stops or crashes | Changes by a person | Different states |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 2 | 3 | 1 | 1 | 2,087,411 |
-| 1 | 2 | 2 | 2 | 1 | 2,237,958 |
-| 2 | 2 | 1 | 1 | 0 | 6,692,717 |
-| 1, that each run and stop ends | 2 | 2 | 1 | 0 | 236,220 |
-| 1, with survivors and the merge | 2 | 2 | 1 | 0 | 427,068 |
-| 1, the same, that each run and stop ends | 2 | 1 | 1 | 0 | 76,417 |
+| 1 | 2 | 3 | 1 | 1 | 2,599,462 |
+| 1 | 2 | 2 | 2 | 1 | 2,621,582 |
+| 2 | 2 | 1 | 1 | 0 | 12,633,188 |
+| 1, that each run and stop ends | 2 | 2 | 1 | 0 | 276,026 |
+| 1, with survivors of SIGKILL and the merge | 2 | 2 | 1 | 0 | 563,407 |
+| 1, the same, that each run and stop ends | 2 | 1 | 1 | 0 | 97,783 |
 
-At most two tasks run at once, each with its agent. No rule is broken in these sizes, except for `NothingIsLost` in the way that A says.
+No rule is broken in these sizes. TLC finds all eight faults again without their corrections; #580 (`LaunchWaits`) after 6 states. This is no proof: a person wrote the model from the code, and the sizes are small.
 
 ## What I ran
 
-All of it on Linux x86-64, with 4 cores, as root unless it says otherwise.
+On Linux x86-64, 4 cores. As root, except where it says "normal user".
 
 | What | Result |
 | --- | --- |
-| `formal/tla/check.sh` | Passes, in 4 min 51 s, while the computer also built and tested. TLC finds each of the seven faults |
-| `formal/tla/ci.sh` after a change of each of the eight new files, without the download | Starts the check each time. It ends at once after a change of only a test, and with `HEAD` as the base |
-| The tests of the corrections, without them or with the proposal of finding 1 alone | Each fails in at least one of these runs, and for the reason that it is there for |
-| `cargo fmt --all --check`, and clippy for the workspace | Clean |
-| `cargo test -p nook-core --locked` | 2399 pass and 11 fail in the library, 271 pass in `tests/all` |
-| `cargo test -p nook-cli --locked --no-fail-fast` | 58 pass and 1 fails in the program, 749 pass and 4 fail in `tests/all` |
-| The end-to-end cases, `e2e_script -- --include-ignored` | 5 pass |
+| `cargo fmt --all --check`, clippy for the workspace | Clean |
+| nook-core, library | 2402 pass, 14 fail. Three were my own, in expected texts, and are corrected and pass. The other 11 need a normal user, and pass as one |
+| nook-core, `--test all` | 275 pass |
+| nook-cli, program and `--test all` | 772 pass, 41 fail. See below: each of them passes now |
+| End-to-end cases, `e2e_script -- --include-ignored` | 5 pass |
+| nook-protocol, nook-tui, nook-client, nook-words, nook-test-support | Pass. One test of nook-client needs a normal user, and passes as one. One of nook-words found a fault in my Japanese text, which is corrected |
+| `gui/` without `nook-app`: tests, clippy, fmt | Pass. Two tests of nook-app-link need a normal user, and pass as one |
+| `formal/tla/check.sh` | Passes |
 
-All 16 failures are tests that need a normal user, because root may read and write everything. Run as another user, all 16 pass.
+The 41 of nook-cli: this container had no `ssh` and no `sshd`, which most of them need. After I had installed both, they pass. Three need a normal user, and pass as one. Two, `recovery::a_killed_daemon_leaves_its_running_task_to_the_next_one` and `leftovers::the_next_daemon_removes_what_a_task_left_whose_daemon_was_killed`, failed once while the computer also built and checked the model, and passed in the next run of the same program.
 
-In this round I did not run the download in `ci.sh` again. It worked in the first round, and that part is as it was. I did not run the tests of the other crates and of `gui/`, which did not change, nor the proofs in Lean.
+**Each new rule has a test that fails without it.** I took out, one by one: the kept commit, the second look, the comparison that keeps nothing twice, the hold of a queued task, the look from time to time, and the look of C. For the look from time to time, no test failed at first. I corrected that test. It then failed in 3 of 3 runs without the rule, and passed in 3 of 3 with it.
 
 ## What is missing
 
-- A and B above.
+- On macOS nothing was run, and `nook-app` was not built.
 - The job "TLA+" has not run on GitHub.
-- `main` has changed `ci.yml` since this branch began. The branch is not brought up to date with it. The job "TLA+" copies how the job for Lean finds its `BASE`, and `main` has changed that line, so please copy the new one.
-- On macOS nothing was run.
+- The commits of this part have the author that this computer is set up with, `Claude`. Those of the session before have the author of `origin/main`.
 - Git that the daemon starts outside of a step is in no process group. After a crash it goes on until it ends by itself. This is from reading.
-- The README lists what is not in the model, among it every point of finding 5 that I did not put in.
-- The SHA-256 of TLC was computed from my download, and the reviewer's is the same. Neither of us could compare it with one that the project publishes.
+- The README of the model lists what is not in it.
 
 ## Look at this first
 
-1. `stop_also_in_shutdown` in `system/supervisor.rs`, and its two tests.
-2. `ensure_nothing_left` in `service/scheduler.rs`, and its callers in `push.rs` and `follow.rs`.
-3. In `Restart.tla`, `StopGroup`, `TakeOver`, `CloseByItself`, and `RemoveWorktree`, against `supervisor.rs`, `follow.rs`, and `teardown.rs`. If the model is wrong there, its answer is worth nothing.
-
-## Is it worth more?
-
-By your measure yes, for this part: it found faults of the kind of #580. But the review found as much as the checker did, and the first version of the model was wrong in two places that hid something. The price is a model that somebody has to keep in step with the code by hand, and about 5 minutes of CI for each change of these files. I would keep this one, and write another only for a part with crashes or several actors.
+1. `run/worktree/late.rs`, and `tear_down` in `run/worktree/teardown.rs`, which calls it. Here a mistake loses somebody's work.
+2. `next_to_start` and `hold_of_teardown` in `records/store.rs`, with `look_for_queue` in `service/scheduler/room.rs`.
+3. In `Restart.tla`: `RemoveWorktree`, `Queue`, `StartQueued`, and `Begin`, against that code.

@@ -91,6 +91,8 @@ pub enum Event {
     OperationRefused(OperationRefused),
     SessionReported(SessionReported),
     AgentUnheard(AgentUnheard),
+    EndAnnounced(EndAnnounced),
+    DoneSaid(DoneSaid),
     StartConflicted(StartConflict),
     StartFound(BuiltOn),
     ChangesTaken(BuiltOn),

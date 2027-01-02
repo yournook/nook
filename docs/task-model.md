@@ -49,6 +49,7 @@ The table has the triggers below for a task that runs again without a person ret
 - `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit)
 - `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly)
 - `conversation_gone`
+- `work_unfinished`, for [an agent whose time was nearly over](terminal-ui/agents.md#the-time-limit)
 - `conflict_to_solve` and `solving_failed`, for [a conflict with the base branch](#a-conflict-with-the-base-branch)
 
 | Trigger | When | From | To |
@@ -62,6 +63,7 @@ The table has the triggers below for a task that runs again without a person ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation, because the conversation is gone or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
+| `work_unfinished` | Every gate passed, but the agent ended because its time was nearly over, and did not say that everything is done. nook gives this trigger only if `auto_retry` follows | Verifying | Error |
 | `conflict_to_solve` | The base branch conflicts with what the agent made, and nook asks the agent once to solve the conflict | Verifying | Running, in the slot that the task has |
 | `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 

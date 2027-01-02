@@ -3,19 +3,20 @@ use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 use std::sync::mpsc::channel;
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nook_protocol::event::{Event, OperationRefused, SessionReported};
 use nook_shell::Rules;
 use nook_test_support::{SilentFile, TempHome, TestRepo};
+use rusqlite::Connection;
 
 use super::{
     Answer, Asking, Guard, Hooks, Message, Operation, OperationEnd, RefWatch, SECRET, Said, guard,
     lock, new_uuid,
 };
 use crate::records::activity::Watch;
-use crate::records::store::Stores;
 use crate::records::store::fixture::{Fixture, created};
+use crate::records::store::{BUSY_TIMEOUT, Stores};
 use crate::records::task::{Task, TaskId};
 use crate::records::task_log::operations;
 use crate::system::environment::Environment;
@@ -31,6 +32,7 @@ fn hear(fixture: &Fixture, task: &Task, asks: &[(&str, &str)]) -> (Vec<Answer>, 
     let messages = asks.iter().map(|&(session, text)| Message {
         session: Some(session.to_owned()),
         transcript: None,
+        can_be_told: false,
         said: Said::Asks {
             call: None,
             operation: command(text),
@@ -65,7 +67,7 @@ fn tell_in(
     }
     let secret = &asking.variables()[SECRET];
     let answers = messages.into_iter();
-    let answers = answers.map(|message| hooks.hear(secret, message).unwrap());
+    let answers = answers.map(|message| hooks.hear(secret, message).unwrap().answer);
     let logs = fixture.nook.task_logs(&fixture.project, task.id);
     (
         answers.collect(),
@@ -134,6 +136,7 @@ fn a_run_ends_while_an_edit_of_its_agent_waits_for_a_disk_and_keeps_nothing_of_i
             let edit = Message {
                 session: Some("a".to_owned()),
                 transcript: None,
+                can_be_told: false,
                 said: Said::Asks {
                     call: None,
                     operation: Operation::Edit { paths },
@@ -192,6 +195,7 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
         let message = Message {
             session: None,
             transcript: None,
+            can_be_told: false,
             said: said.clone(),
         };
         let (_, file) = tell(&fixture, &task, &watch, [message]);
@@ -206,6 +210,108 @@ fn an_operation_that_starts_or_ends_is_a_sign_of_the_agent_and_its_own_start_is_
         });
         assert_eq!(heard, listed, "{said:?}");
         assert_eq!(heard.is_some(), is_sign, "{said:?}");
+    }
+}
+
+#[test]
+fn an_agent_hears_once_for_each_end_that_its_time_is_nearly_over() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    let asking = begin(&hooks, &fixture, &task, &Watch::default());
+    let secret = &asking.variables()[SECRET];
+    let is_told = |can_be_told, line| {
+        let message = Message {
+            session: None,
+            transcript: None,
+            can_be_told,
+            said: Said::Asks {
+                call: None,
+                operation: command(line),
+            },
+        };
+        hooks.hear(secret, message).unwrap().news.is_some()
+    };
+
+    assert!(!is_told(true, "ls"), "nobody stops it at a known time");
+    asking.ends_in(Duration::from_secs(3600), false);
+    assert!(!is_told(true, "ls"), "there is time");
+    for _ in 0..2 {
+        asking.ends_in(Duration::ZERO, false);
+        assert!(!is_told(false, "ls"), "it would not read it");
+        assert!(!is_told(true, "git push"), "the refusal is all it reads");
+        assert!(is_told(true, "ls"));
+        assert!(!is_told(true, "ls"), "it knows");
+    }
+    let events = store.events(task.id).unwrap().into_iter();
+    let recorded = events.filter(|it| matches!(it.event, Event::EndAnnounced(_)));
+    assert_eq!(recorded.count(), 2, "only what it was told");
+}
+
+/// Without the record, its work would pass as if it had ended because it was done.
+#[test]
+fn an_agent_is_not_told_that_its_time_is_nearly_over_if_that_cannot_be_recorded() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let unknown = Task {
+        id: TaskId::new(9).unwrap(),
+        ..task.clone()
+    };
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    for (task, is_recorded) in [(task, true), (unknown, false)] {
+        let asking = begin(&hooks, &fixture, &task, &Watch::default());
+        asking.ends_in(Duration::ZERO, false);
+        let message = Message {
+            session: None,
+            transcript: None,
+            can_be_told: true,
+            said: Said::Asks {
+                call: None,
+                operation: command("ls"),
+            },
+        };
+        let answered = hooks.hear(&asking.variables()[SECRET], message).unwrap();
+        assert_eq!(answered.answer, Answer::Allow);
+        assert_eq!(answered.news.is_some(), is_recorded);
+    }
+}
+
+/// `nook hook` refuses an operation without an answer within 5 seconds.
+#[test]
+fn a_locked_database_holds_up_one_operation_for_a_moment_and_refuses_none() {
+    let fixture = Fixture::new();
+    let mut store = fixture.open();
+    let task = store.create_task(|_| created("nook/1")).unwrap();
+    let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
+    let asking = begin(&hooks, &fixture, &task, &Watch::default());
+    asking.ends_in(Duration::ZERO, false);
+    let other = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
+    other.execute_batch("BEGIN IMMEDIATE").unwrap();
+
+    let message = Message {
+        session: None,
+        transcript: None,
+        can_be_told: true,
+        said: Said::Asks {
+            call: None,
+            operation: command("ls"),
+        },
+    };
+    let hears = || {
+        hooks
+            .hear(&asking.variables()[SECRET], message.clone())
+            .unwrap()
+    };
+    let start = Instant::now();
+    let held_up = hears();
+    assert!(start.elapsed() < BUSY_TIMEOUT / 2, "it waited too long");
+    other.execute_batch("COMMIT").unwrap();
+
+    for answered in [held_up, hears()] {
+        assert_eq!(answered.answer, Answer::Allow);
+        assert_eq!(answered.news, None, "it is not tried at each operation");
     }
 }
 
@@ -263,6 +369,7 @@ fn each_new_file_of_a_conversation_is_an_event_and_does_not_count_for_another_on
     let messages = says.map(|(session, transcript)| Message {
         session: session.map(str::to_owned),
         transcript: transcript.map(PathBuf::from),
+        can_be_told: false,
         said: Said::Started,
     });
     tell(&fixture, &task, &Watch::default(), messages);
@@ -304,6 +411,7 @@ fn an_agent_that_starts_in_a_known_conversation_reports_only_what_is_new() {
         let messages = says.into_iter().map(|says| Message {
             session: Some(says.session),
             transcript: says.transcript,
+            can_be_told: false,
             said: Said::Started,
         });
 
@@ -341,6 +449,7 @@ fn only_what_looks_like_an_id_is_recorded_as_one() {
         let message = Message {
             session: Some(session.to_owned()),
             transcript: Some("/a".into()),
+            can_be_told: false,
             said: Said::Started,
         };
 

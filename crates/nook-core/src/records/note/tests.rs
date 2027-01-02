@@ -4,7 +4,10 @@ use std::path::PathBuf;
 use nook_protocol::event::{AgentNote, Decider, Decision, Event, StateChanged, Verdict};
 use nook_test_support::TempHome;
 
-use super::{FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, with_form};
+use super::{
+    ASKS_WHETHER_DONE, FORM, LastMessage, MESSAGE_LIMIT, find, last_message, read, says_done,
+    with_form, with_question,
+};
 use crate::records::store::fixture::{self, note, recorded};
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskState};
@@ -242,4 +245,43 @@ fn a_note_is_unread_until_a_person_decides() {
     assert_eq!(unread(6), []);
     assert_eq!(unread(9), [(3, note("c"))]);
     assert_eq!(unread(events.len()), []);
+}
+
+fn is_done(printed: &str, kind: Option<&str>) -> bool {
+    let (_home, path) = log(printed);
+    says_done(&path, kind.map(|kind| kind.parse().unwrap())).unwrap()
+}
+
+#[test]
+fn only_the_last_line_of_the_last_message_says_that_everything_is_done() {
+    for said in [
+        "<nook-done/>",
+        "All of it is there.\n<nook-done/>\n",
+        "<nook-note>\nThe docs are wrong.\n</nook-note>\n\n  <nook-done/>  \n\n",
+    ] {
+        assert!(is_done(said, None), "{said}");
+    }
+    for said in [
+        "",
+        "Everything is done.",
+        "It ends with <nook-done/>",
+        "<nook-done/> is what I cannot say yet.",
+        "<nook-done/>\nThe tests are missing.",
+        "<nook-done/>\n<nook-note>\nThe tests are missing.\n</nook-note>",
+        "<nook-done>",
+        ASKS_WHETHER_DONE,
+        &with_question("do it"),
+    ] {
+        assert!(!is_done(said, None), "{said}");
+    }
+}
+
+#[test]
+fn a_message_in_json_says_that_everything_is_done_if_the_kind_can_read_that() {
+    let item = serde_json::json!({ "type": "agent_message", "text": "Done.\n<nook-done/>" });
+    let line = serde_json::json!({ "type": "item.completed", "item": item });
+    let printed = format!("{line}\n{{\"type\":\"turn.completed\"}}\n");
+    assert!(is_done(&printed, Some("codex")));
+    assert!(!is_done(&printed, Some("claude-code")));
+    assert!(!is_done(&printed, None));
 }

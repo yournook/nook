@@ -7,17 +7,19 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{ClaudeCode, resume, sandbox};
-use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
+use crate::operation::{context_of, hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
-use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
+use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext, Told};
 
 /// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
 /// not, so it is never an answer.
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    inform,
     is_often_silent: false,
+    tells_ends: true,
 };
 
 pub(super) const SETTINGS: WithValue = WithValue {
@@ -117,6 +119,8 @@ fn add_hooks(settings: &mut Map<String, Value>, context: &StartContext<'_>) -> R
 struct Input {
     session_id: Option<String>,
     transcript_path: Option<PathBuf>,
+    /// Only a subagent has one.
+    agent_id: Option<Value>,
     #[serde(flatten)]
     event: HookEvent,
 }
@@ -163,8 +167,22 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session_id,
         transcript: input.transcript_path,
+        can_be_told: input.agent_id.is_none() && matches!(said, Said::Ended { .. }),
         said,
     })
+}
+
+/// The model also reads what comes before an operation only with its result, when it can be out of
+/// date, and the hook there can block. So Nook tells something only after an operation.
+fn inform(said: &Said, news: &str) -> Told {
+    let event = match said {
+        Said::Ended { end, .. } => match end {
+            OperationEnd::Succeeded => "PostToolUse",
+            OperationEnd::Failed => "PostToolUseFailure",
+        },
+        Said::Started | Said::Asks { .. } => return Told::default(),
+    };
+    context_of(event, news)
 }
 
 fn operation(input: Call) -> Result<Operation, String> {

@@ -24,6 +24,7 @@ fn each_stop_has_a_trigger_of_its_own() {
         (Trigger::PreparationFailed, "preparation"),
         (Trigger::AgentFailed, "agent"),
         (Trigger::AgentTimedOut, "agent_timeout"),
+        (Trigger::WorkUnfinished, "agent_timeout"),
         (Trigger::Interrupted, "person"),
         (Trigger::DaemonCrashed, "daemon"),
         (Trigger::SettingsChanged, "git_settings"),

@@ -4,7 +4,8 @@ use nook_app::home::{home, own_files};
 use nook_app::nook::Nook;
 use nook_app::open_at::OpenAt;
 use nook_app::screens::quit::{ask_before_end, quit};
-use nook_app::{devices, keys, language, menu_bar, notices, set_up, updates, window};
+use nook_app::{devices, keys, menu_bar, notices, set_up, settings, updates, window};
+use nook_app_model::LocalDaemon;
 use nook_app_model::nook_client::update::Version;
 
 fn main() -> ExitCode {
@@ -25,7 +26,7 @@ fn main() -> ExitCode {
     let comes_from = OpenAt::read(std::env::args());
     app.run(move |cx| {
         set_up(cx);
-        language::start(&own_files(&home), cx);
+        settings::start(LocalDaemon::new(&home).nook(), &own_files(&home), cx);
         Nook::start(&home, cx);
         devices::start(&home, cx);
         updates::start(&home, cx);

@@ -1,0 +1,78 @@
+{"data":{"account":null},"kind":"account_taken"}
+{"data":{"account":{"id":"00c0ffee","name":"work"}},"kind":"account_taken"}
+{"data":{"advice":"turn its hooks on","agent":"The Other Agent"},"kind":"agent_unheard"}
+{"data":{"after":[5,6],"agent":"plain","blocked_by":[{"number":3,"repository":null,"status":"task","task":5},{"number":4,"repository":null,"status":"open"},{"base_commit":"c0ffee","number":5,"repository":null,"status":"completed"},{"number":6,"repository":"yournook/other","status":"not_planned"},{"number":7,"repository":"yournook/other","status":"unreadable","why":"GitHub does not show it"}],"branch":"nook/7","by_label":true,"interactive":true,"issue":{"body":"Now.","number":52,"title":"Fix it","url":"https://github.com/yournook/app/issues/52"},"priority":"low","prompt":"fix \"it\"","reason":"waiting for one of 1 slots","scope":["src/**"],"state":"queued","title":"Fix \"it\"","worktree":"/n/worktrees/app/nook-7"},"kind":"task_created"}
+{"data":{"after":[5],"agent":"reviewer","priority":"urgent","sets_priority":true},"kind":"rescheduled"}
+{"data":{"after_run":true,"commit":"ba5eba11","commits":[{"author":"Ada","by":"person","hash":"ba5eba11","subject":"Correct the name"}],"count":1,"from_base":true,"lost":[{"author":"Ada","hash":"c0ffee","subject":"Add the name"}]},"kind":"commits_taken"}
+{"data":{"agent":"plain","anew_because":"its conversation is gone","prompt":"go on"},"kind":"agent_prompted"}
+{"data":{"agent":"plain","prompt":"/skill fix \"it\""},"kind":"agent_prompted"}
+{"data":{"agent_in_doubt":true,"from":"running","reason":"daemon stopped unexpectedly","to":"error"},"kind":"state_changed"}
+{"data":{"agents":[{"args":["{prompt}"],"command":"claude","file":"home","interactive_args":["{prompt}"],"kind":"claude-code","name":"plain","prompt":"/skill {task}","sandbox":{"hosts":[],"localhost":false,"write":[]},"timeout_ms":60000}],"auto_pull_request":true,"config_commit":"c0f1","env":["API_KEY"],"forbid":{"off":["gh"],"own":[{"commands":["terraform apply *"],"reason":"it changes the servers"}]},"gates":[{"command":"cargo test","exclusive":true,"file":"project","name":"test","on_fail":"review","timeout_ms":30000}],"max_parallel":1,"protect":[{"added":false,"file":"project","paths":["docs/spec/**"],"reason":"people approve the specs"}],"retry":{"max":2,"on":["check","timeout"],"wait_ms":60000},"risk":[{"file":"home","level":"high","paths":["Cargo.lock"],"reason":"dependency change"}],"worktree":{"base":"main","copy":[".env"],"setup":null,"setup_timeout_ms":10000,"shared":["target"]}},"kind":"config_recorded"}
+{"data":{"args":["--settings","{\"hooks\":{}}"],"sandbox":{"hosts":["crates.io"],"localhost":true,"write":["~/.cache/tool"]},"variables":["AGENT_CONFIG"]},"kind":"agent_extended"}
+{"data":{"auto_retry":true,"from":"error","reason":"retried automatically","resumes":true,"to":"queued"},"kind":"state_changed"}
+{"data":{"back_from":"verifying","from":"running","reason":"\"test\" exited with code 1","to":"failed"},"kind":"state_changed"}
+{"data":{"back_from":"verifying","from":"running","reason":"it did not start","to":"failed","unused":"not_started"},"kind":"state_changed"}
+{"data":{"base":"main","base_commit":"ba5e2","checks":[{"job":null,"log":null,"name":"build","outcome":"passed","url":"https://github.com/yournook/app/actions/runs/1/job/2"},{"job":2,"log":"/n/projects/app/logs/7/pull-request/2.log","name":"test","outcome":"failed","url":"https://github.com/yournook/app/actions/runs/1/job/2"},{"job":null,"log":null,"name":"lint","outcome":"running","url":"https://github.com/yournook/app/actions/runs/1/job/2"}],"checks_registered":true,"comments":[{"author":"mika","body":"Why 3?","by_member":true,"line":12,"path":"src/lib.rs"},{"author":"noor","body":"Nice.","by_member":false,"line":null,"path":null}],"commit":"c0ffee","has_more":false,"is_draft":true,"merge_queue":{"commit":"01d","id":"RFMQE_1","reason":"failed checks","state":"taken_out"},"mergeability":{"base_commit":"ba5e2","files":["src/lib.rs"],"state":"conflict"},"reviews":[{"author":"mika","id":"PRR_1","is_answered":false,"verdict":"changes_requested"},{"author":"noor","id":"PRR_2","is_answered":true,"verdict":"approved"}],"rules":"needs_approval","state":"open"},"kind":"pull_request_observed"}
+{"data":{"base":"main","built_on":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"commit":"c0ffee","files":["src/lib.rs"]},"kind":"update_conflicted"}
+{"data":{"base":"main","built_on":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"commit":"c0ffee","merged":"m3r6e"},"kind":"update_prepared"}
+{"data":{"base_commit":"ba5e","contains":[5,6],"from_github":"ba5e2"},"kind":"worktree_created"}
+{"data":{"base_commit":"ba5e","files":[{"added":10,"deleted":2,"is_new":true,"path":"src/lib.rs"}]},"kind":"diff_summary_recorded"}
+{"data":{"blocked_by":[{"number":3,"repository":null,"status":"task","task":5},{"number":4,"repository":null,"status":"open"},{"base_commit":"c0ffee","number":5,"repository":null,"status":"completed"},{"number":6,"repository":"yournook/other","status":"not_planned"},{"number":7,"repository":"yournook/other","status":"unreadable","why":"GitHub does not show it"}]},"kind":"blockers_changed"}
+{"data":{"body":"Now.","number":52,"title":"Fix it","url":"https://github.com/yournook/app/issues/52"},"kind":"issue_updated"}
+{"data":{"boot_id":"b007","leader_started":"b007 8675309","mark":"pipe:[4444]","pgid":4444},"kind":"process_group_started"}
+{"data":{"boot_id":"b007","pgid":4242},"kind":"process_group_started"}
+{"data":{"built_on":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"commit":"c0ffee","files":["src/lib.rs"]},"kind":"update_conflicted"}
+{"data":{"built_on":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"commit":"c0ffee","merged":"m3r6e"},"kind":"update_prepared"}
+{"data":{"by_hand":null,"kept":[],"without_base":false},"kind":"commits_found"}
+{"data":{"by_hand":{"after_run":true,"commit":"ba5eba11","commits":[{"author":"Ada","by":"person","hash":"ba5eba11","subject":"Correct the name"}],"count":1,"from_base":true,"lost":[{"author":"Ada","hash":"c0ffee","subject":"Add the name"}]},"kept":[{"author":"Ada","by":"person","hash":"ba5eba11","subject":"Correct the name"}],"without_base":false},"kind":"commits_found"}
+{"data":{"changes":[{"name":"refs/heads/main","new":null,"old":"ba5e"}],"heard":"no_change","pulled":[{"name":"refs/heads/next","new":"c0ffee","old":"ba5e"}]},"kind":"refs_changed"}
+{"data":{"checks":[{"name":"test","on_fail":"fail"},{"name":"mutants","on_fail":"review"}]},"kind":"checks_planned"}
+{"data":{"commit":"c0ffee","config_commit":"c0f1","duration_ms":1234,"env_hash":"e1","exit_code":1,"name":"test","on_fail":"fail","outcome":"failed","ran_no_test":true,"taken_from":1,"timeout_ms":60000,"went_on":true},"kind":"check_result"}
+{"data":{"commit":"c0ffee","created":true},"kind":"commit_recorded"}
+{"data":{"commit":"c0ffee","detail":"the repository has no remote","in_update":false},"kind":"push_failed"}
+{"data":{"commit":"c0ffee","is_quiet":true},"kind":"branch_left"}
+{"data":{"commit":"c0ffee","number":40,"title":"Fix it","url":"https://github.com/yournook/app/pull/40"},"kind":"pull_request_recorded"}
+{"data":{"conversation_gone":true,"from":"running","reason":"its conversation is gone","to":"failed"},"kind":"state_changed"}
+{"data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"in_submodules":["c0de"],"made":{"directories":["node_modules"],"entries":[{"as_a_whole":true,"ignore":"/node_modules/"},{"as_a_whole":false,"ignore":"/shelf.egg-info/"}],"files":[{"path":"shelf.egg-info/PKG-INFO","sha256":"ba5e"}],"links":[{"path":"shelf.egg-info/latest","target":"PKG-INFO"}]},"shared":[{"path":"target","target":"/repo/target"}]},"kind":"worktree_prepared"}
+{"data":{"copied":[{"path":".env","sha256":"5ec2e7"}],"shared":[{"path":"target","target":"/repo/target"}]},"kind":"worktree_prepared"}
+{"data":{"decision":{"by":"user","commit":"c0ffee","reason":"the empty change is intended","verdict":"approved"},"from":"needs_review","reason":"the empty change is intended","to":"passed"},"kind":"state_changed"}
+{"data":{"detail":"no answer after 60 seconds","last_answer_ms":1700000000456},"kind":"pull_request_unreachable"}
+{"data":{"detail":"the worktree is gone","why":"auto_retry"},"kind":"start_failed"}
+{"data":{"failure":"agent","from":"running","reason":"exited with code 1","to":"error","unused":"did_nothing"},"kind":"state_changed"}
+{"data":{"failure":"timeout","from":"running","reason":"it timed out","to":"error"},"kind":"state_changed"}
+{"data":{"files":["src/lib.rs"],"tasks":[{"commit":"c5","state":"merged","task":5},{"commit":"c6","state":"passed","task":6}]},"kind":"start_conflicted"}
+{"data":{"from":"error","limit_step":"over","reason":"the limit is over","resumes":true,"to":"queued"},"kind":"state_changed"}
+{"data":{"from":"error","or_anew":true,"reason":"the user resumed it","resumes":true,"to":"queued"},"kind":"state_changed"}
+{"data":{"from":"failed","reason":"the user asked for a retry","retry":{"agent":"plain","interactive":false,"prompt":"fix the lint"},"to":"preparing"},"kind":"state_changed"}
+{"data":{"from":"needs_review","more_time":[{"name":"mutants","timeout_ms":5400000}],"reason":"the user gave more time: \"mutants\" 90m","to":"verifying"},"kind":"state_changed"}
+{"data":{"from":"passed","reason":"PR #40","to":"merged"},"kind":"state_changed"}
+{"data":{"from":"passed","reason":"the user resumed the task","resumes":true,"retry":{"agent":"plain","interactive":false,"prompt":"add a test"},"to":"queued"},"kind":"state_changed"}
+{"data":{"from":"passed","reason":"the user started a conversation","retry":{"agent":"plain","fix":[{"kind":"gate_not_passed","name":"lint"},{"kind":"earlier_conflict","tasks":"task 5 and task 6"},{"base":"main","kind":"base_conflict"},{"base":"main","kind":"conflict"},{"by":["mika"],"kind":"changes_requested"},{"kind":"check_failed","name":"test"},{"kind":"closed"}],"interactive":true},"to":"running"},"kind":"state_changed"}
+{"data":{"from":"preparing","limit_step":"still_waits","reason":"the setup failed","to":"error"},"kind":"state_changed"}
+{"data":{"from":"queued","reason":"a slot became free","to":"preparing"},"kind":"state_changed"}
+{"data":{"from":"running","interrupted":true,"reason":"the agent was interrupted by the user","to":"error"},"kind":"state_changed"}
+{"data":{"from":"running","limit_step":"waits","reason":"usage limit","to":"error","usage_limit":{"agent":"claude-code","ends_at_ms":1700010000123,"kind":"five_hours"}},"kind":"state_changed"}
+{"data":{"from":"running","limit_step":"waits","reason":"usage limit","to":"error","usage_limit":{"agent":"claude-code","ends_at_ms":null,"kind":"five_hours"}},"kind":"state_changed"}
+{"data":{"from":"running","reason":"usage limit","to":"error","usage_limit":{"agent":"claude-code","ends_at_ms":1700010000123,"kind":"five_hours"}},"kind":"state_changed"}
+{"data":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"kind":"changes_taken"}
+{"data":{"from_github":null,"of":[{"commit":"c2","task":1}],"start":"ba5e2"},"kind":"start_found"}
+{"data":{"has_new_text":true,"lost_blockers":[{"number":4,"repository":null}],"lost_label":true,"needs_agreement":true,"new_blockers":[{"number":8,"repository":null},{"number":9,"repository":"yournook/other"}],"state":"closed"},"kind":"issue_changed"}
+{"data":{"is_complete":true,"is_cut":false,"text":"the docs\nare wrong"},"kind":"note_left"}
+{"data":{"level":"high","rules":[{"files":["Cargo.lock"],"level":"high","reason":"dependency change"}]},"kind":"risk_judged"}
+{"data":{"name":"mutants","number":2,"total":3,"waits_for":{"memory":true}},"kind":"check_waiting"}
+{"data":{"name":"mutants","number":2,"total":3,"waits_for":{"project":"web","task":19}},"kind":"check_waiting"}
+{"data":{"name":"mutants","number":2,"total":3,"waits_for":{"project":null,"task":19}},"kind":"check_waiting"}
+{"data":{"name":"test","number":1,"total":2},"kind":"check_started"}
+{"data":{"number":61,"run":1,"url":"https://github.com/yournook/app/issues/61"},"kind":"issue_opened"}
+{"data":{"operation":{"command":"git push","kind":"command"},"refusal":{"instead":"Commit it.","reason":"It leaves the machine."}},"kind":"operation_refused"}
+{"data":{"pgid":4242},"kind":"agent_started"}
+{"data":{"priority":"low"},"kind":"priority_changed"}
+{"data":{"processes":[{"command":"java GradleDaemon","pid":4242,"started":"Fri Dec 25 09:01:02 2026"}],"step":"check-1"},"kind":"processes_left"}
+{"data":{"prompt":"keep the old name"},"kind":"prompt_added"}
+{"data":{"prompt":"rename it"},"kind":"prompt_changed"}
+{"data":{"prompt":null},"kind":"prompt_changed"}
+{"data":{"reason":"the record of its last conversation is gone"},"kind":"conversation_left"}
+{"data":{"session":"caca5620","transcript":"/home/me/.claude/projects/app/caca5620.jsonl"},"kind":"session_reported"}
+{"data":{"session":"caca5620"},"kind":"session_reported"}
+{"data":{"signals":[{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed"},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"line":12,"path":"src/lib.rs","type":"file"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"path":"src/lib.rs","type":"file"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"tests":[{"from":{"line":12,"path":"src/lib.rs"},"name":"tests::adds","to":{"line":7,"path":"src/add.rs"}}],"type":"moved_tests"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"name":"test","type":"check"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"name":"refs/heads/main","new":null,"old":"ba5e","type":"ref"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"refs":[{"name":"refs/heads/a","new":"c0ffee","old":null},{"name":"refs/tags/b","new":"c0ffee","old":"ba5e"}],"type":"refs"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"run":2,"type":"note"}},{"detail":"nothing changed compared to the base commit ba5e","kind":"nothing_changed","subject":{"run":2,"type":"agent"}}]},"kind":"signals_found"}
+{"data":{},"kind":"resume_declined"}

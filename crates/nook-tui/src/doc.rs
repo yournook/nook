@@ -56,6 +56,7 @@ pub(crate) enum LineKind {
     /// It names a person.
     Author,
     Quiet,
+    Heading,
 }
 
 #[derive(Debug, Clone)]

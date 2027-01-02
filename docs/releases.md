@@ -47,6 +47,7 @@ UPDATE_GOLDEN=1 cargo test -p nook-protocol --lib protocol::
 | --- | --- | --- |
 | `0.1.0` | 60 | 80 |
 | `0.1.1` | 60 | 81 |
+| `0.1.2` | 60 | 82 |
 
 ### Change an event
 

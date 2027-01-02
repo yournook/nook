@@ -3414,7 +3414,7 @@ dependencies = [
 
 [[package]]
 name = "nook-agent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "rustix",
@@ -3426,7 +3426,7 @@ dependencies = [
 
 [[package]]
 name = "nook-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -3450,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "nook-app-ffi"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "nook-app-link",
@@ -3466,7 +3466,7 @@ dependencies = [
 
 [[package]]
 name = "nook-app-link"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
@@ -3486,7 +3486,7 @@ dependencies = [
 
 [[package]]
 name = "nook-app-model"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "nook-client",
@@ -3499,7 +3499,7 @@ dependencies = [
 
 [[package]]
 name = "nook-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "jiff",
@@ -3516,7 +3516,7 @@ dependencies = [
 
 [[package]]
 name = "nook-presets"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -3525,7 +3525,7 @@ dependencies = [
 
 [[package]]
 name = "nook-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "glob",
@@ -3542,14 +3542,14 @@ dependencies = [
 
 [[package]]
 name = "nook-shell"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "nook-words"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",

@@ -1,11 +1,13 @@
-use nook_client::ui_settings::{Change, Differs, Interface, KeyName, Part, Row, Setting, What};
+use nook_client::ui_settings::{
+    Change, Differs, Interface, KeyName, Part, Row, Setting, Settings, What,
+};
 use nook_words::say;
 
 use crate::app::App;
 use crate::form_view::{WIDTH, centered, find_row};
 use crate::issues_view::around;
 use crate::parts::{Button, columns, out_of_view, scrolled};
-use crate::settings_window::{Item, Open, Over, is_apart, title};
+use crate::settings_window::{Item, Open, Over, title};
 use crate::text::wrap_between_words;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
@@ -91,7 +93,7 @@ fn inside(open: &mut Open, ui: &mut Ui<'_>, frame: Rect, rest: &mut Rect) -> Opt
             None
         }
         Some(over) => {
-            over_the_keys(over, ui, frame, rest);
+            over_the_keys(over, &open.settings, ui, frame, rest);
             None
         }
     }
@@ -244,7 +246,13 @@ fn choices(ui: &mut Ui<'_>, rest: &mut Rect, setting: Setting, at: usize) {
     }
 }
 
-fn over_the_keys(over: &mut Over, ui: &mut Ui<'_>, frame: Rect, rest: &mut Rect) {
+fn over_the_keys(
+    over: &mut Over,
+    settings: &Settings,
+    ui: &mut Ui<'_>,
+    frame: Rect,
+    rest: &mut Rect,
+) {
     let theme = ui.theme();
     let text = theme.fg(Hue::Text);
     match over {
@@ -282,11 +290,7 @@ fn over_the_keys(over: &mut Over, ui: &mut Ui<'_>, frame: Rect, rest: &mut Rect)
             differs,
             first,
         } => {
-            let says = match (change, differs.len()) {
-                (Change::TakeOver, 0) => Interface::nothing_differs(),
-                (_, 0) => say!("Every key is at its default."),
-                _ => say!("This changes here:"),
-            };
+            let says = settings.says_before(change, differs);
             ui.put(rest.take_top(2).row(0), says, theme.bold(Hue::Text));
             let room = usize::from(rest.height);
             *first = scrolled(*first, None, room, differs.len());
@@ -364,8 +368,11 @@ fn of_row(row: &Row) -> Vec<Button> {
             ));
         }
     }
+    if !row.is_for_both() {
+        return all;
+    }
     let terminal = Interface::Terminal;
-    let name = match (is_apart(row), keys) {
+    let name = match (row.is_apart(), keys) {
         // There is less room beside those of a key.
         (true, true) => say!("For both"),
         (false, true) => say!("Only here"),

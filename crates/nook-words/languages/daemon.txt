@@ -239,3 +239,17 @@ GitHub has not decided about its last commit yet
 it is in the merge queue already
 it lacks the last commit of the task
 the task is {state}
+task {id} cannot be resumed: {why}
+`nook task retry {id}` runs its agent in a new conversation
+to run its agent in a new conversation, reject it and then use `nook task retry {id}`
+talk about it in the terminal UI to start an agent in a new conversation
+task {id} is being pushed
+wait until every task has ended and every push is done, stop an active task with `nook task stop <task-id>`, or cancel one that has not started with `nook task drop <task-id>`
+the daemon is still the version before, and {active} task(s) or lead(s) are active
+the daemon on {host} speaks protocol {theirs}, and this nook speaks protocol {ours}. Update nook on {host} too: run `nook self update` there.
+{active} task(s) or lead(s) are still active with the version before this one, so nook cannot be updated again yet. Try again when they have ended, or end them with `nook daemon stop`.
+the daemon goes on with the version before. Run `nook daemon stop` when no task is active: {why}
+the checksum of {archive} is wrong, so nook was not changed. Try again later.
+nook was not changed, because nothing can be written to {path}: {why}
+could not download {url}: {why}
+`nook self update` ended with {status}

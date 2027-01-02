@@ -2,12 +2,14 @@ use nook_protocol::note_issue::IssueDraft;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 
 use super::{Form, Known, Purpose};
 use crate::app::{App, Bottom};
 use crate::field::Field;
 use crate::form_view::says::Says;
 use crate::preview::Preview;
+use crate::text::beside;
 use crate::theme::{Hue, Theme};
 
 #[derive(Debug)]
@@ -51,12 +53,12 @@ impl App {
     pub(crate) fn offer_issue(&mut self, run: Option<u32>) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
-            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            self.bottom = Bottom::Wrong(say!("There is no task here.").to_owned());
             return;
         };
         let id = overview.id;
         if overview.note.is_none() {
-            self.bottom = Bottom::Wrong(format!("The agent of task {id} left no note."));
+            self.bottom = Bottom::Wrong(say!("The agent of task {id} left no note.", id));
             return;
         }
         if let Known::Results(results) = self.known(id) {
@@ -67,9 +69,12 @@ impl App {
             let notes: Vec<_> = with_note.collect();
             let without_issue = notes.iter().find(|report| report.issue.is_none());
             let why = match (notes.last(), without_issue) {
-                (None, _) => Some(format!("The agent of task {id} left no note.")),
+                (None, _) => Some(say!("The agent of task {id} left no note.", id)),
                 (Some(report), None) => report.issue.as_ref().map(|issue| {
-                    format!("Issue #{} was opened from this note already.", issue.number)
+                    say!(
+                        "Issue #{number} was opened from this note already.",
+                        number = issue.number
+                    )
                 }),
                 (Some(_), Some(_)) => None,
             };
@@ -90,10 +95,10 @@ impl App {
 /// Sends exactly what the dialog shows, but for the spaces around the title.
 pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result<Request, String> {
     let draft = form.issue.draft.seen();
-    let draft = draft.ok_or("The issue has just been drafted. Look at it first.")?;
+    let draft = draft.ok_or(say!("The issue has just been drafted. Look at it first."))?;
     let title = form.issue.title.text().trim();
     if title.is_empty() {
-        return Err("The title is empty.".to_owned());
+        return Err(say!("The title is empty.").to_owned());
     }
     Ok(Request::OpenIssue {
         project,
@@ -110,16 +115,20 @@ pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Result
 /// The title and the text are not here, but in their fields, as they are sent.
 pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let title = format!("Open an issue from the note of task {task}?");
+    let title = say!("Open an issue from the note of task {task}?", task);
     let mut says = Says::new(title, room);
-    let waits = "Drafting the issue from the note…";
-    let rest = Some("Nothing was sent to GitHub.");
+    let waits = say!("Drafting the issue from the note…");
+    let rest = Some(say!("Nothing was sent to GitHub."));
     let Some(draft) = says.plan(&form.issue.draft, waits, rest, theme) else {
         return says;
     };
     let repository = &draft.repository;
-    says.line(&format!("In        {repository}"), text);
-    let public = format!("Anyone who can read {repository} can read it. Enter sends it.");
+    let row = beside(10, [say!("In")]);
+    says.cut(&row(say!("In"), repository), text);
+    let public = say!(
+        "Anyone who can read {repository} can read it. Enter sends it.",
+        repository
+    );
     says.wrapped(&public, 2, dim);
     let sent = format!("{}\n{}", form.issue.title.text(), form.text.text());
     let on = &app.machines[form.project.machine];
@@ -128,17 +137,26 @@ pub(crate) fn says(app: &App, form: &Form, task: TaskId, theme: Theme, room: usi
         None => Vec::new(),
     };
     if let Some(first) = paths.first() {
-        let more = match paths.len() {
-            1 => String::new(),
-            count => format!(" and {} more", count - 1),
+        let paths = match paths.len() {
+            1 => first.clone(),
+            count => say!("{path} and {count} more", path = first, count = count - 1),
         };
         let folder = on.machine.home_folder();
-        let warning =
-            format!("! It names a path in {folder}: {first}{more}. Change it if it is private.");
+        let warning = format!(
+            "! {}",
+            say!(
+                "It names a path in {folder}: {paths}. Change it if it is private.",
+                folder,
+                paths
+            )
+        );
         says.wrapped(&warning, 2, theme.bold(Hue::Yellow));
     }
     says.line("", text);
-    says.after("The text, as it is sent. ↑ ↓ go through all of it.", text);
+    says.after(
+        say!("The text, as it is sent. ↑ ↓ go through all of it."),
+        text,
+    );
     says
 }
 

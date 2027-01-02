@@ -1,5 +1,7 @@
 use std::fmt;
 
+use nook_words::say;
+
 use super::{Key, Reader, is_kept_by_macos, parse};
 
 /// With a second key, the first one only waits for it.
@@ -31,8 +33,9 @@ impl Sequence {
                 first: parse(first, reader)?,
                 then: Some(parse(then, reader)?),
             }),
-            [_, _, ..] => Err(format!(
-                "`{text}`: an action has one key, or two one after the other"
+            [_, _, ..] => Err(say!(
+                "`{text}`: an action has one key, or two one after the other",
+                text,
             )),
             _ => parse(text, reader).map(Self::from),
         }

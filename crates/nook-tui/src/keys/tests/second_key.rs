@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::*;
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::machine::ProjectKey;
 use crate::project_group::Entry;
 use crate::select::Place;
@@ -122,7 +122,7 @@ fn any_other_key_ends_it_and_does_nothing_else() {
     }
     let mut app = waiting();
     type_keys(&mut app, "ф");
-    assert_eq!(app.bottom, Bottom::Wrong(LETTER_HINT.to_owned()));
+    assert_eq!(app.bottom, Bottom::Wrong(letter_hint().to_owned()));
     let mut app = waiting();
     press(&mut app, control('c'));
     assert_eq!(app.bottom, Bottom::Leave(LeaveKey::CtrlC));
@@ -466,18 +466,18 @@ fn a_talk_without_a_key_asks_after_a_click_and_its_entries_are_in_the_list() {
 
     let talks = |app: &App| {
         let mut all = chosen_from(app);
-        all.retain(|(_, name)| name.starts_with("Talk to"));
+        all.retain(|(_, name)| name.starts_with("Talk to") || name == "Open a conversation");
         all
     };
     let entry = |key: &str, name: &str| (key.to_owned(), format!("Talk to {name}"));
-    let anybody = |key| entry(key, "an agent or a lead");
+    let anybody = |key: &str| (key.to_owned(), "Open a conversation".to_owned());
     let expected = [
-        "an agent or a lead",
-        "task 18",
-        "the lead of app",
-        "the lead of shop",
+        anybody(""),
+        entry("", "task 18"),
+        entry("", "the lead of app"),
+        entry("", "the lead of shop"),
     ];
-    assert_eq!(talks(&app), expected.map(|it| entry("", it)));
+    assert_eq!(talks(&app), expected);
     set(&mut app, "");
     assert_eq!(talks(&app), [anybody("i")]);
     set(&mut app, "talk_to_project = \"L\"\ntalk_to_task = []");

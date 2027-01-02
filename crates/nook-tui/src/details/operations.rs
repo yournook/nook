@@ -6,6 +6,7 @@ use nook_protocol::operation::log::Line;
 use nook_protocol::operation::{Answer, Refusal};
 use nook_protocol::status::{AgentReport, OperationsLog, OperationsSource, TaskDetails};
 use nook_protocol::task::TaskState;
+use nook_words::{said_by_daemon, say};
 
 use super::{Item, ItemId, Section, Show, Tone, of_run, section};
 use crate::doc::LineKind;
@@ -18,8 +19,11 @@ pub(crate) const REFUSED: &str = "✗";
 /// In characters, so that a row is never split into two lines of a text.
 const MOST_SHOWN: usize = 1000;
 
-const CANNOT_SEE: &str = "The agent said this before each operation. nook cannot see what a \
-                          script does that the agent started.";
+fn cannot_see() -> &'static str {
+    say!(
+        "The agent said this before each operation. nook cannot see what a script does that the agent started."
+    )
+}
 
 /// The last run comes first.
 pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
@@ -30,7 +34,7 @@ pub(super) fn operations(details: &TaskDetails) -> Option<Section> {
     let refused = runs.iter().flat_map(|run| refused(details, run));
     let lists = runs.iter().map(|run| list(details, run));
     let items: Vec<Item> = refused.chain(lists).collect();
-    (!items.is_empty()).then(|| section(&heading(&runs), Tone::Busy, items))
+    (!items.is_empty()).then(|| section(&heading_of(&runs), Tone::Busy, items))
 }
 
 fn known(run: &AgentReport) -> Option<&OperationsLog> {
@@ -39,7 +43,7 @@ fn known(run: &AgentReport) -> Option<&OperationsLog> {
 }
 
 /// Says how many others there were as far as that is known.
-fn heading(runs: &[&AgentReport]) -> String {
+fn heading_of(runs: &[&AgentReport]) -> String {
     let refused: u32 = runs.iter().map(|run| run.operations.refused).sum();
     let logs: Vec<_> = runs.iter().filter_map(|run| known(run)).collect();
     let total: usize = logs.iter().map(|log| log.total).sum();
@@ -49,13 +53,17 @@ fn heading(runs: &[&AgentReport]) -> String {
     let is_whole = logs.len() == runs.len() && logs.iter().all(|log| !log.is_cut);
     // They are short, because the column is narrow and cuts what does not fit.
     let counts = match (refused, logs.is_empty()) {
-        (0, true) => "not known".to_owned(),
-        (_, true) => format!("{refused} refused, ? others"),
-        (_, false) if !is_whole => format!("{refused} refused, {others}+ others"),
-        (_, false) if others == 1 => format!("{refused} refused, 1 other"),
-        (_, false) => format!("{refused} refused, {others} others"),
+        (0, true) => say!("not known").to_owned(),
+        (_, true) => say!("{refused} refused, ? others", refused),
+        (_, false) if !is_whole => say!("{refused} refused, {others}+ others", refused, others),
+        (_, false) => say!(
+            one "{refused} refused, {count} other",
+            many "{refused} refused, {count} others",
+            count = others,
+            refused
+        ),
     };
-    format!("What the agent did  {counts}")
+    super::heading(say!("What the agent did"), Some(counts))
 }
 
 fn refused(details: &TaskDetails, run: &AgentReport) -> Vec<Item> {
@@ -73,35 +81,40 @@ fn refused(details: &TaskDetails, run: &AgentReport) -> Vec<Item> {
             let lines = vec![
                 (LineKind::Failure, what.clone()),
                 (LineKind::Plain, String::new()),
-                (LineKind::Plain, sentence(&one_line(reason))),
+                (
+                    LineKind::Plain,
+                    sentence(&one_line(&said_by_daemon(reason))),
+                ),
                 (LineKind::Plain, String::new()),
                 (
                     LineKind::Quiet,
-                    format!("The agent was told: {}", one_line(instead)),
+                    say!("The agent was told: {told}", told = one_line(instead)),
                 ),
             ];
             // The rule is after what every reason begins with.
-            let short = reason.split_once("because ").map_or(&**reason, |it| it.1);
+            let said = said_by_daemon(reason);
+            let short = said.split_once("because ").map_or(&*said, |it| it.1);
             Item {
                 mark: Some((Mark::Still(REFUSED), Tone::Bad)),
                 right: right.clone(),
                 about: Some(sentence(short)),
-                title: of("Refused by nook"),
+                title: of(say!("Refused by nook")),
                 ..Item::new(ItemId::Refused(run.run, at), what, Show::Styled(lines))
             }
         })
         .collect();
     if earlier > 0 {
-        let text = format!(
-            "nook refused {earlier} more before these. They are in the list of every operation, \
-             marked with {REFUSED}, unless the logs were deleted.\n"
-        );
+        let text = say!(
+            "nook refused {count} more before these. They are in the list of every operation, marked with {mark}, unless the logs were deleted.",
+            count = earlier,
+            mark = REFUSED
+        ) + "\n";
         items.push(Item {
             is_dim: true,
             right,
             ..Item::new(
                 ItemId::RefusedEarlier(run.run),
-                format!("{earlier} more before these"),
+                say!("{count} more before these", count = earlier),
                 Show::Text(text),
             )
         });
@@ -122,48 +135,38 @@ fn list(details: &TaskDetails, run: &AgentReport) -> Item {
     let agent = one_line(&run.agent);
     match (run.operations.source, &run.operations.log) {
         (OperationsSource::NoKind, _) => nothing(
-            "Not known, it has no kind",
-            format!(
-                "nook does not know what the agent {agent} did, because it has no `kind` in \
-                 nook.toml. nook can ask only an agent whose kind it knows.\n"
-            ),
+            say!("Not known, it has no kind"),
+            say!("nook does not know what the agent {agent} did, because it has no `kind` in nook.toml. nook can ask only an agent whose kind it knows.", agent) + "\n",
         ),
         (OperationsSource::NoHook, _) => nothing(
-            "Not known, its kind cannot tell",
-            format!(
-                "nook does not know what the agent {agent} did, because agents of its kind \
-                 cannot report their operations.\n"
-            ),
+            say!("Not known, its kind cannot tell"),
+            say!("nook does not know what the agent {agent} did, because agents of its kind cannot report their operations.", agent) + "\n",
         ),
         (OperationsSource::Unheard, _) => nothing(
-            "Not known, its hooks did not run",
-            format!(
-                "nook does not know what the agent {agent} did, because it did not run its \
-                 hooks. nook could not have refused anything either.\n"
-            ),
+            say!("Not known, its hooks did not run"),
+            say!("nook does not know what the agent {agent} did, because it did not run its hooks. nook could not have refused anything either.", agent) + "\n",
         ),
         (OperationsSource::NotStarted | OperationsSource::Hook, None) => nothing(
-            "The list is not there",
-            "There is no list of the operations. The logs of the task were deleted, or the \
-             agent could not be started.\n"
-                .to_owned(),
+            say!("The list is not there"),
+            say!("There is no list of the operations. The logs of the task were deleted, or the agent could not be started.").to_owned() + "\n",
         ),
         (_, Some(log)) if log.total == 0 && !is_running => nothing(
-            "It reported no operation",
-            format!(
-                "The agent {agent} reported no operation. nook cannot tell whether it did \
-                 nothing.\n"
-            ),
+            say!("It reported no operation"),
+            say!("The agent {agent} reported no operation. nook cannot tell whether it did nothing.", agent) + "\n",
         ),
         (_, Some(log)) => {
-            let at_least = if log.is_cut { "At least " } else { "" };
+            let total = log.total;
             Item {
-                right: format!("{at_least}{}", log.total),
-                note: Some(CANNOT_SEE.to_owned()),
+                right: if log.is_cut {
+                    say!("At least {count}", count = total)
+                } else {
+                    total.to_string()
+                },
+                note: Some(cannot_see().to_owned()),
                 grows: is_running,
                 ..Item::new(
                     ItemId::Operations(run.run),
-                    of_run(details, "Every operation", run.run),
+                    of_run(details, say!("Every operation"), run.run),
                     Show::Read(Source::Operations { run: run.run }),
                 )
             }
@@ -199,7 +202,9 @@ pub(crate) fn rows(lines: &[u8]) -> Vec<u8> {
                 let (kind, about) = logged.operation.describe();
                 format!("{mark} {:<8}  {}", sentence(kind), one_line(&about))
             }
-            Some(Line::Cut { .. }) => "  There were more, but the list was full.".to_owned(),
+            Some(Line::Cut { .. }) => {
+                format!("  {}", say!("There were more, but the list was full."))
+            }
             Some(Line::Ended { .. }) | None => continue,
         };
         match row.char_indices().nth(MOST_SHOWN) {

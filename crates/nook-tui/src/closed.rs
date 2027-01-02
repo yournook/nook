@@ -1,14 +1,14 @@
 use nook_client::clock::Now;
-use nook_protocol::task::{Task, TaskId};
+use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::card::{age, on_its_own, reason, standing};
 use crate::dialog::frame_in;
 use crate::keys;
-use crate::parts::{Button, out_of_view, scrolled};
+use crate::parts::{Button, columns, out_of_view, scrolled};
 use crate::project_group::Card;
-use crate::text::sentence;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 use crate::ui_settings::{KeyAction, Window};
@@ -115,8 +115,8 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let frame = frame_in(screen, app.layout, &space.link)?;
     let theme = ui.theme();
     let tasks = app.spaces.closed();
-    let plural = if tasks.len() == 1 { "" } else { "s" };
-    let heading = format!("Closed  {} task{plural}", tasks.len());
+    let count = say!(one "{count} task", many "{count} tasks", count = tasks.len());
+    let heading = format!("{}  {count}", say!("Closed"));
     let mut inner = ui.window(screen, frame, (&heading, Hue::Blue));
     // The empty row above the last one is for a message.
     let last = inner.row(inner.height.saturating_sub(1));
@@ -124,11 +124,11 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
     let note = inner.take_top(2).row(0).inset();
     let keys = &app.settings.keys().on(Window::Closed);
     let (said, moves) = if tasks.is_empty() {
-        ("No task is closed yet.", String::new())
+        (say!("No task is closed yet."), String::new())
     } else {
         let steps = [KeyAction::Down, KeyAction::Up];
-        let moves = keys::with_find(keys, &[keys::moving(keys, steps, "Move")]);
-        let said = "Their worktrees are gone. A dropped task can run again from its branch.";
+        let moves = keys::with_find(keys, &[keys::moving(keys, steps, say!("Move"))]);
+        let said = say!("Their worktrees are gone. A dropped task can run again from its branch.");
         (said, moves)
     };
     ui.put(note, said, theme.fg(Hue::Dim));
@@ -154,21 +154,29 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
 
     if !matches!(app.bottom, Bottom::Find(_) | Bottom::Command(_)) {
         let mut all = vec![
-            Button::of(keys, KeyAction::Menu, "More"),
-            Button::of(keys, KeyAction::Back, "Close"),
+            Button::of(keys, KeyAction::Menu, say!("More")),
+            Button::of(keys, KeyAction::Back, say!("Close")),
         ];
         let chosen = closed.selected.and_then(|card| app.spaces.find(card));
         if let Some((_, overview)) = chosen {
-            all.push(Button::of(keys, KeyAction::Open, "Open"));
+            all.push(Button::of(keys, KeyAction::Open, say!("Open")));
             let actions = Action::offered(overview).into_iter();
             all.extend(actions.map(|action| action.button(overview, keys)));
         }
         if app.search.is_some() {
-            all.push(Button::of(keys, KeyAction::NextMatch, "Next match"));
+            all.push(Button::of(keys, KeyAction::NextMatch, say!("Next match")));
         }
         ui.hints(last, &all, &moves);
     }
     Some(last)
+}
+
+fn state_name(state: TaskState) -> &'static str {
+    match state {
+        TaskState::Merged => say!("Merged"),
+        TaskState::Cleaned => say!("Cleaned"),
+        _ => say!("Dropped"),
+    }
 }
 
 /// The name of the project has a column of its own, if that has a width. Half of the row is for the
@@ -212,8 +220,14 @@ fn closed_row(
     let age = format!("{:>age_width$}", age(overview.state_since, now.at));
     ui.put_last(&mut right, &age, dim);
     right.take_right(1);
-    let state = right.take_left(9).take_left(7);
-    ui.put(state, &sentence(overview.state.as_str()), hue);
+    let all = [TaskState::Merged, TaskState::Cleaned, TaskState::Dropped];
+    let state_width = all
+        .map(|state| columns(state_name(state)))
+        .into_iter()
+        .max()
+        .unwrap_or(0);
+    let state = right.take_left(state_width + 2).take_left(state_width);
+    ui.put(state, state_name(overview.state), hue);
     ui.put(right, &on_its_own(overview, &reason(overview, now)), dim);
 }
 

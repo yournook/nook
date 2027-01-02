@@ -13,6 +13,7 @@ use nook_protocol::init::{Draft, Preset};
 use nook_protocol::project::DisplayName;
 use nook_protocol::protocol::{GroupKey, GroupName, Request, Response, ToGroup};
 use nook_protocol::task::TaskId;
+use nook_words::{said_by_daemon, say};
 
 use crate::Message;
 use crate::agree::AboutSync;
@@ -170,7 +171,7 @@ impl Got {
 
     pub(crate) fn unexpected(self) -> String {
         match self {
-            Self::Response(response) => unexpected(response).to_string(),
+            Self::Response(response) => said(unexpected(response)),
             other => format!("nook got another answer than it asked for: {other:?}"),
         }
     }
@@ -215,7 +216,7 @@ pub(crate) fn serve(accesses: &Accesses, asks: &Receiver<Ask>, updates: &Sender<
 
 #[expect(clippy::needless_pass_by_value, reason = "it is used with map_err")]
 fn said(error: anyhow::Error) -> String {
-    format!("{error:#}")
+    said_by_daemon(&format!("{error:#}")).into_owned()
 }
 
 /// Reads the projects again, because a label changes when another project with the same name comes
@@ -277,7 +278,11 @@ fn change_projects(access: &Access, work: Work) -> anyhow::Result<Got> {
         (_, other) => return Err(unexpected(other)),
     }
     let list = daemon.projects(None).map_err(|error| {
-        anyhow!("It is done, but the list of projects could not be read: {error:#}")
+        let why = said(error);
+        anyhow!(say!(
+            "It is done, but the list of projects could not be read: {why}",
+            why
+        ))
     })?;
     let projects = list.projects.into_iter();
     changed.projects = projects.map(|it| (it.project, it.label)).collect();
@@ -317,7 +322,7 @@ fn open(url: &str) -> Result<(), String> {
     // The address can come from the daemon, which may be on another machine. For another
     // kind of address, the program would open a file or start another program.
     if !(url.starts_with("https://") || url.starts_with("http://")) {
-        return Err(format!("This is not the address of a page: {url}"));
+        return Err(say!("This is not the address of a page: {url}", url));
     }
     let program = if cfg!(target_os = "macos") {
         "open"
@@ -332,7 +337,7 @@ fn open(url: &str) -> Result<(), String> {
         .status();
     match ended {
         Ok(status) if status.success() => Ok(()),
-        _ => Err(format!("No browser could be opened. The page is {url}")),
+        _ => Err(say!("No browser could be opened. The page is {url}", url)),
     }
 }
 

@@ -13,13 +13,14 @@ use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::task::{Task, TaskId, TaskState};
 use nook_protocol::terminal::TerminalSize;
 use nook_protocol::turn::Turn;
+use nook_words::{said_by_daemon, say};
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout, Link};
 use crate::asker::{Ask, Then};
 use crate::clipboard::FromAgent;
 use crate::encode;
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::keys::fill;
 use crate::machine::ProjectKey;
 use crate::parts::{Button, control};
@@ -44,7 +45,9 @@ const WHEEL_ROWS: usize = 3;
 pub(crate) const COPIES_WITHIN: Duration = Duration::from_secs(1);
 
 /// The same happens when the agent exits.
-pub(crate) const END: &str = "End talk, run gates";
+pub(crate) fn end() -> &'static str {
+    say!("End talk, run gates")
+}
 
 /// Each with the task and the time at which its agent started.
 pub(crate) type Decided = BTreeSet<(TaskId, SystemTime)>;
@@ -109,7 +112,7 @@ impl Clone for Talk {
 
 impl std::fmt::Debug for Talk {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Talk")
+        f.debug_struct(say!("Talk"))
             .field("number", &self.number)
             .field("task", &self.task)
             .field("phase", &self.phase)
@@ -123,16 +126,16 @@ pub(crate) fn is_possible(overview: &Task) -> bool {
 
 pub(crate) fn button(overview: &Task, keys: &Keys) -> Option<Button> {
     let name = if overview.has_open_talk() {
-        "Go on talking"
+        say!("Go on talking")
     } else {
-        "Talk"
+        say!("Talk")
     };
     is_possible(overview).then(|| Button::of(keys, KeyAction::Talk, name))
 }
 
 /// The key asks who to talk to, so the button is there for each task, and without one.
 pub(crate) fn on_the_board(keys: &Keys) -> Button {
-    Button::of(keys, KeyAction::Talk, "Talk…")
+    Button::of(keys, KeyAction::Talk, say!("Talk…"))
 }
 
 pub(crate) fn as_on_the_board(button: Button, keys: &Keys) -> Button {
@@ -179,8 +182,8 @@ impl Part {
 
     pub(crate) fn name(self) -> &'static str {
         match self {
-            Self::Terminal => "terminal",
-            Self::Changes => "changes",
+            Self::Terminal => say!("terminal"),
+            Self::Changes => say!("changes"),
         }
     }
 }
@@ -286,12 +289,12 @@ pub(crate) enum Typed {
 }
 
 impl Typed {
-    pub(crate) fn says(&self, who: &str) -> Bottom {
+    pub(crate) fn says(&self, interrupted: &str) -> Bottom {
         match self {
-            Self::OtherScript => Bottom::Wrong(LETTER_HINT.to_owned()),
+            Self::OtherScript => Bottom::Wrong(letter_hint().to_owned()),
             Self::Bytes {
                 is_ctrl_c: true, ..
-            } => Bottom::Message(format!("ctrl+c went to the {who}. ctrl+g stops typing.")),
+            } => Bottom::Message(interrupted.to_owned()),
             _ => Bottom::Keys,
         }
     }
@@ -378,7 +381,7 @@ impl App {
     pub(crate) fn talk_to_current(&mut self) {
         let space = self.spaces.shown();
         let Some(overview) = self.current().and_then(|id| space.live.task(id)) else {
-            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            self.bottom = Bottom::Wrong(say!("There is no task here.").to_owned());
             return;
         };
         let (id, state) = (overview.id, overview.state);
@@ -388,21 +391,34 @@ impl App {
             self.start_talk(id);
         } else {
             let keys = &self.keys();
+            let words = state.words();
+            let gone = || {
+                say!(
+                    "Task {id} is {state}, so its worktree is gone.",
+                    id,
+                    state = words
+                )
+            };
             self.bottom = Bottom::Wrong(match state {
                 TaskState::Error => {
-                    let retries = fill(keys, "<retry> runs it again.");
-                    format!("The worktree of task {id} was never ready. {retries}")
+                    let why = say!("The worktree of task {id} was never ready.", id);
+                    let retries = fill(keys, say!("<retry> runs it again."));
+                    nook_words::sentences([why, retries])
                 }
-                TaskState::Cleaned => format!("Task {id} is {state}, so its worktree is gone."),
-                TaskState::Merged => format!("Task {id} was merged, so its worktree is gone."),
+                TaskState::Cleaned => gone(),
+                TaskState::Merged => say!("Task {id} was merged, so its worktree is gone.", id),
                 TaskState::Dropped => {
-                    let helps = fill(keys, "<resume> resumes it, <retry> retries it.");
-                    format!("Task {id} is {state}, so its worktree is gone. {helps}")
+                    let helps = fill(keys, say!("<resume> resumes it, <retry> retries it."));
+                    nook_words::sentences([gone(), helps])
                 }
                 _ if overview.interactive => {
-                    format!("Task {id} is {state}, so its conversation has ended.")
+                    say!(
+                        "Task {id} is {state}, so its conversation has ended.",
+                        id,
+                        state = words
+                    )
                 }
-                _ => format!("The agent of task {id} works alone."),
+                _ => say!("The agent of task {id} works alone.", id),
             });
         }
     }
@@ -417,7 +433,7 @@ impl App {
             return;
         }
         let project = space.project.clone();
-        self.bottom = Bottom::Message(format!("Starting a conversation about task {id}."));
+        self.bottom = Bottom::Message(say!("Starting a conversation about task {id}.", id));
         let then = Then::Started {
             project: project.clone(),
             task: id,
@@ -449,15 +465,17 @@ impl App {
         match result {
             Err(error) => self.tell_about(
                 project,
-                Bottom::Wrong(format!(
-                    "No conversation about task {id}: {}",
-                    one_line(&error)
+                Bottom::Wrong(say!(
+                    "No conversation about task {id}: {why}",
+                    id,
+                    why = one_line(&error)
                 )),
             ),
             Ok(but) => {
                 // Short, so that what is wrong is not cut off.
-                let warns = (!but.is_empty())
-                    .then(|| Bottom::Message(format!("Task {id} talks with you.{but}")));
+                let warns = (!but.is_empty()).then(|| {
+                    Bottom::Message(format!("{}{but}", say!("Task {id} talks with you.", id)))
+                });
                 if is_elsewhere {
                     let says =
                         warns.unwrap_or_else(|| Bottom::Message(self.waits_for_you(project, id)));
@@ -491,9 +509,9 @@ impl App {
             return;
         };
         if talk.is_open() || talk.phase == Phase::Waiting {
-            let goes_on = fill(&self.keys(), "<talk> goes on talking.");
-            let there = format!("The agent of task {} is still there. {goes_on}", talk.task);
-            self.bottom = Bottom::Message(there);
+            let goes_on = fill(&self.keys(), say!("<talk> goes on talking."));
+            let there = say!("The agent of task {id} is still there.", id = talk.task);
+            self.bottom = Bottom::Message(nook_words::sentences([there, goes_on]));
         }
     }
 
@@ -521,7 +539,7 @@ impl App {
             return;
         };
         if talk.lost.is_some() {
-            let why = "There is no way to the agent now, so it did not get this.";
+            let why = say!("There is no way to the agent now, so it did not get this.");
             self.bottom = Bottom::Wrong(why.to_owned());
             return;
         }
@@ -556,7 +574,7 @@ impl App {
             typed => typed,
         };
         talk.released_at = None;
-        self.bottom = typed.says("agent");
+        self.bottom = typed.says(say!("ctrl+c went to the agent. ctrl+g stops typing."));
         match typed {
             Typed::Stop => talk.phase = Phase::Beside,
             Typed::Bytes {
@@ -577,7 +595,7 @@ impl App {
             KeyCode::Char('g') if talk.is_open() => {
                 talk.type_to_agent();
                 let bytes = encode::key(control('g'), talk.parser.screen());
-                self.bottom = Bottom::done("ctrl+g went to the agent.");
+                self.bottom = Bottom::done(say!("ctrl+g went to the agent."));
                 self.type_bytes(bytes, false);
             }
             _ => {}
@@ -659,7 +677,7 @@ impl App {
             if let Some(talk) = open.filter(|talk| talk.phase == Phase::Finishing) {
                 talk.phase = Phase::Beside;
             }
-            self.tell(Bottom::Wrong(format!("The session goes on: {error}")));
+            self.tell(Bottom::Wrong(say!("The session goes on: {error}", error)));
         }
     }
 
@@ -698,7 +716,7 @@ impl App {
                 }
                 talk.parser.screen_mut().set_size(size.rows, size.cols);
                 if is_back {
-                    self.tell(Bottom::Message("The agent is back.".to_owned()));
+                    self.tell(Bottom::Message(say!("The agent is back.").to_owned()));
                 }
             }
             What::Message(Response::SessionOutput(SessionOutput { bytes })) => {
@@ -717,7 +735,10 @@ impl App {
             What::Lost(why) => {
                 let lost = Lost { since: Some(now) };
                 if talk.lost.replace(lost).is_none() {
-                    self.tell(Bottom::Wrong(format!("No way to the agent: {why}")));
+                    self.tell(Bottom::Wrong(say!(
+                        "No way to the agent: {why}",
+                        why = said_by_daemon(&why)
+                    )));
                 }
             }
         }

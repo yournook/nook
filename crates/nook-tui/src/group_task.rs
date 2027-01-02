@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use nook_client::text::one_line;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 
 use crate::app::App;
 use crate::form::{Form, Purpose, Row};
@@ -68,9 +69,10 @@ impl Form {
     /// without a word.
     pub(crate) fn ensure_agent(&self, label: &str) -> Result<(), String> {
         if let (Some(marked), None) = (&self.chosen, &self.agents) {
-            return Err(one_line(&format!(
-                "The agents of {label} are still being read, so it is not known whether \
-                 {marked} is one of them."
+            return Err(one_line(&say!(
+                "The agents of {label} are still being read, so it is not known whether {marked} is one of them.",
+                label,
+                marked
             )));
         }
         match self.about_the_agent(label) {
@@ -91,14 +93,20 @@ impl Form {
             .as_ref()
             .filter(|_| self.purpose == Purpose::New)?;
         let says = match self.agents.as_ref()? {
-            Err(_) => format!(
-                "The agents of {label} could not be read, so it is not known whether {marked} \
-                 is one of them. enter reads them again."
+            Err(_) => say!(
+                "The agents of {label} could not be read, so it is not known whether {marked} is one of them. enter reads them again.",
+                label,
+                marked
             ),
             Ok(agents) if agents.contains(marked) => return None,
             Ok(agents) => match agents.first() {
-                Some(first) => format!("{label} has no agent {marked}. {first} is taken instead."),
-                None => format!("{label} has no agent {marked}."),
+                Some(first) => say!(
+                    "{label} has no agent {marked}. {first} is taken instead.",
+                    label,
+                    marked,
+                    first
+                ),
+                None => say!("{label} has no agent {marked}.", label, marked),
             },
         };
         Some(one_line(&says))
@@ -227,7 +235,11 @@ impl App {
         self.turn_to(number);
         self.open_form(Purpose::New, "", "");
         let label = &self.spaces.shown().label;
-        let says = format!("Started in {before}. This is left for {label}.");
+        let says = say!(
+            "Started in {before}. This is left for {label}.",
+            before,
+            label
+        );
         if let Some(form) = &mut self.form {
             form.picker = rest.picker;
             form.schedule.after = rest.after;
@@ -307,13 +319,14 @@ impl App {
             return title.to_owned();
         };
         let label = fit(&label, LABEL_WIDTH);
-        let task = task.map(|task| format!("task {task}"));
+        let task = task.map(|task| say!("task {task}", task));
         if let Some(task) = task.filter(|task| title.contains(task)) {
             return title.replacen(&task, &format!("{task} · {label}"), 1);
         }
-        match title.strip_suffix('?') {
-            Some(asks) => format!("{asks} · {label}?"),
-            None => format!("{title} · {label}"),
+        let asks = title.trim_end_matches(['?', '？', ' ']);
+        match title.strip_prefix(asks) {
+            Some(mark) if !mark.is_empty() => format!("{asks} · {label}{mark}"),
+            _ => format!("{title} · {label}"),
         }
     }
 }

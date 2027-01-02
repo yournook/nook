@@ -5,12 +5,13 @@ use nook_client::text::{everything, one_line};
 use nook_protocol::issue::agreement::{Agreement, AgreementPlan};
 use nook_protocol::issue::known::{IssueSync, LeftOut};
 use nook_protocol::protocol::{Request, Response};
+use nook_words::{said_by_daemon, say};
 
 use crate::app::{App, Bottom};
 use crate::asked::all_lines;
 use crate::asker::{Ask, Got, Then};
 use crate::doc::{Doc, LineKind, Pager};
-use crate::input::{LETTER_HINT, WHEEL_ROWS};
+use crate::input::{WHEEL_ROWS, letter_hint};
 use crate::machine::{Machine, ProjectKey};
 use crate::space::Space;
 use crate::text::sentence;
@@ -18,8 +19,11 @@ use crate::text::sentence;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use similar::{ChangeTag, TextDiff};
 
-const IS_OFF: &str = "nook does not read the issues of this project. \
-                      sync = true in [github.issues] turns it on.";
+fn is_off() -> &'static str {
+    say!(
+        "nook does not read the issues of this project. sync = true in [github.issues] turns it on."
+    )
+}
 
 /// `ask` is the number of the request.
 #[derive(Debug)]
@@ -118,7 +122,7 @@ fn changed_lines(before: &str, now: &str) -> Vec<(LineKind, String)> {
     });
     let changes: Vec<_> = changes.collect();
     if changes.is_empty() {
-        let blanks = "Only blanks at its start or its end.".to_owned();
+        let blanks = say!("Only blanks at its start or its end.").to_owned();
         return vec![(LineKind::Quiet, blanks)];
     }
     changes
@@ -129,26 +133,34 @@ fn lines_of(plan: &AgreementPlan, machine: &Machine) -> Vec<(LineKind, String)> 
     let blank = || (LineKind::Plain, String::new());
     let author = one_line(&plan.author);
     let place = machine.place();
-    let does_it = format!("An agent would do what this text says, on {place}.");
-    let (is_member, kind, means) = match plan.agreement {
-        Agreement::NotNeeded => ("a member", LineKind::Quiet, "Nobody has to agree to it."),
+    let does_it = say!("An agent would do what this text says, on {place}.", place);
+    let (kind, means) = match plan.agreement {
+        Agreement::NotNeeded => (LineKind::Quiet, say!("Nobody has to agree to it.")),
         Agreement::Given => {
-            let given = "You have agreed to this text already.";
-            ("no member", LineKind::Quiet, given)
+            let given = say!("You have agreed to this text already.");
+            (LineKind::Quiet, given)
         }
-        Agreement::Missing | Agreement::Outdated => {
-            ("no member", LineKind::Waits, does_it.as_str())
-        }
+        Agreement::Missing | Agreement::Outdated => (LineKind::Waits, does_it.as_str()),
     };
-    let about = format!("{author} wrote it, and is {is_member} of the repository.");
+    let about = if plan.agreement == Agreement::NotNeeded {
+        say!(
+            "{author} wrote it, and is a member of the repository.",
+            author
+        )
+    } else {
+        say!(
+            "{author} wrote it, and is no member of the repository.",
+            author
+        )
+    };
     let mut lines = vec![(LineKind::Author, about), (kind, means.to_owned()), blank()];
     let text = everything(&plan.issue.text());
     if let Some(before) = &plan.agreed_before {
-        let changed = "It changed since you agreed to it:".to_owned();
+        let changed = say!("It changed since you agreed to it:").to_owned();
         lines.push((LineKind::Waits, changed));
         lines.extend(changed_lines(&everything(&before.text()), &text));
         lines.push(blank());
-        lines.push((LineKind::Waits, "The whole text now:".to_owned()));
+        lines.push((LineKind::Waits, say!("The whole text now:").to_owned()));
     }
     let quoted = all_lines(LineKind::Plain, &text);
     lines.extend(quoted.map(|(kind, line)| (kind, format!("│ {line}"))));
@@ -190,7 +202,7 @@ impl App {
         if space.live.issues().is_some() {
             return Some((space.number, space.project.clone()));
         }
-        self.bottom = Bottom::Message(IS_OFF.to_owned());
+        self.bottom = Bottom::Message(is_off().to_owned());
         None
     }
 
@@ -198,7 +210,7 @@ impl App {
         let Some((_, project)) = self.ensure_sync() else {
             return;
         };
-        self.bottom = Bottom::Message("Reading the issues…".to_owned());
+        self.bottom = Bottom::Message(say!("Reading the issues…").to_owned());
         let request = Request::SyncIssues {
             project: project.name.clone(),
         };
@@ -251,22 +263,29 @@ impl App {
             | Err(problem) => problem,
             Ok((issues, changed)) => {
                 let tasks = match changed {
-                    0 => "No task changed.".to_owned(),
-                    1 => "1 task changed.".to_owned(),
-                    count => format!("{count} tasks changed."),
+                    0 => say!("No task changed.").to_owned(),
+                    count => {
+                        say!(one "{count} task changed.", many "{count} tasks changed.", count = count)
+                    }
                 };
-                let said = format!("Read the issues. {tasks}");
+                let said = say!("Read the issues. {tasks}", tasks);
                 let said = match issues.no_tasks {
                     None => Bottom::done(said),
                     Some(why) => {
-                        let why = one_line(&why);
-                        Bottom::Wrong(format!("{said} No issue gets a task: {why}"))
+                        let why = one_line(&said_by_daemon(&why));
+                        Bottom::Wrong(nook_words::sentences([
+                            said,
+                            say!("No issue gets a task: {why}", why),
+                        ]))
                     }
                 };
                 return self.tell_about(project, said);
             }
         };
-        let said = format!("The issues were not read: {}", one_line(&problem));
+        let said = say!(
+            "The issues were not read: {why}",
+            why = one_line(&said_by_daemon(&problem))
+        );
         self.tell_about(project, Bottom::Wrong(said));
     }
 
@@ -293,7 +312,7 @@ impl App {
             return;
         };
         let ProjectKey { machine, name } = dialog.project.clone();
-        let reading = (LineKind::Quiet, "Reading it on GitHub…".to_owned());
+        let reading = (LineKind::Quiet, say!("Reading it on GitHub…").to_owned());
         dialog.open = Some(Opened {
             ask,
             issue,
@@ -354,7 +373,7 @@ impl App {
             return;
         }
         if !shown.is_read {
-            let first = "Read it to its end first. G goes there.";
+            let first = say!("Read it to its end first. G goes there.");
             self.bottom = Bottom::Wrong(first.to_owned());
             return;
         }
@@ -384,7 +403,10 @@ impl App {
                     let dialog = self.agree.take().filter(|_| others);
                     self.agree = dialog.map(|it| Box::new(AgreeDialog::new(it.project)));
                 }
-                let said = format!("Agreed to the text of issue #{issue}. Its task follows.");
+                let said = say!(
+                    "Agreed to the text of issue #{issue}. Its task follows.",
+                    issue
+                );
                 return self.tell_about(project, Bottom::done(said));
             }
             Err(error) => one_line(&error),
@@ -398,7 +420,7 @@ impl App {
             shown.error = Some(sentence(&error));
             return;
         }
-        let said = format!("Issue #{issue} was not agreed to: {error}");
+        let said = say!("Issue #{issue} was not agreed to: {error}", issue, error);
         self.tell_about(project, Bottom::Wrong(said));
     }
 
@@ -412,7 +434,7 @@ impl App {
         else {
             return;
         };
-        let (name, url) = (format!("issue #{issue}"), shown.plan.issue.url.clone());
+        let (name, url) = (say!("issue #{issue}", issue), shown.plan.issue.url.clone());
         self.open_if_on_github(&name, url);
     }
 
@@ -423,7 +445,7 @@ impl App {
         if let KeyCode::Char(char) = key.code
             && !char.is_ascii()
         {
-            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            self.bottom = Bottom::Wrong(letter_hint().to_owned());
             return;
         }
         let is_control = key.modifiers == KeyModifiers::CONTROL;

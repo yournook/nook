@@ -3,7 +3,7 @@
 //! For a fix, a pull request, and a merge, the daemon is asked first what would happen. The person
 //! sees exactly that, and [`Machine::perform`] does nothing else.
 
-use nook_client::by_hand::{DECIDED_BEFORE, in_the_way, lost_commits, new_commits};
+use nook_client::by_hand::{decided_before, in_the_way, lost_commits, new_commits};
 use nook_protocol::by_hand::{ByHand, WorktreeNow};
 use nook_protocol::dependency::describe_stuck;
 use nook_protocol::fix::{Fault, FixPlan};
@@ -761,7 +761,7 @@ fn take_over(mut question: Question, found: &ByHand, now: Option<&WorktreeNow>) 
     question = question.says(&[
         &what,
         say!("The gates run on the branch as it is. The agent does not run."),
-        DECIDED_BEFORE,
+        decided_before(),
     ]);
     let new = new_commits(found, MOST_NEW);
     if !new.is_empty() {

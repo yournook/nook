@@ -1,6 +1,7 @@
 use nook_client::text::{left_command, made_advice, made_rule, not_found, one_line};
 use nook_protocol::event::{MadeEntry, RefChange};
 use nook_protocol::status::{LeftRunning, TaskDetails};
+use nook_words::say;
 
 use super::gates::{listed, step_name};
 use super::item::{Item, ItemId, Show, Tone};
@@ -16,8 +17,8 @@ pub(super) fn beside_the_task(details: &TaskDetails) -> Vec<Section> {
         .map(|left| left_running(details, left));
     let pulled = details.pulled.iter().map(pulled);
     [
-        section("Still ran afterwards", Tone::Busy, left.collect()),
-        section("Pulled while it ran", Tone::Busy, pulled.collect()),
+        section(say!("Still ran afterwards"), Tone::Busy, left.collect()),
+        section(say!("Pulled while it ran"), Tone::Busy, pulled.collect()),
     ]
     .into_iter()
     .filter(|section| !section.items.is_empty())
@@ -34,21 +35,26 @@ fn left_running(details: &TaskDetails, left: &LeftRunning) -> Item {
                 // A command can have several lines.
                 format!("{}  {}\n", process.pid, left_command(process))
             });
-            let plural = if count == 1 { "" } else { "es" };
-            (format!("{count} process{plural}"), lines.collect())
+
+            (
+                say!(one "{count} process", many "{count} processes", count = count),
+                lines.collect(),
+            )
         }
     };
     let is_known = left.processes.iter().all(|it| it.started.is_some());
     let why = if is_known {
-        "nook did not stop this, because build tools leave some processes on purpose. It can have \
-         ended since. If you do not need it, stop it yourself."
+        say!(
+            "nook did not stop this, because build tools leave some processes on purpose. It can have ended since. If you do not need it, stop it yourself."
+        )
     } else {
-        "nook cannot tell whether what may be another program is still of this step, so it does \
-         not stop it. It can have ended since. Look what it is before you stop it yourself."
+        say!(
+            "nook cannot tell whether what may be another program is still of this step, so it does not stop it. It can have ended since. Look what it is before you stop it yourself."
+        )
     };
     Item {
         right,
-        title: format!("What {name} left running"),
+        title: say!("What {name} left running", name),
         ..Item::new(
             ItemId::Left(left.step.clone()),
             log.map_or(name, listed),
@@ -61,10 +67,11 @@ fn pulled(change: &RefChange) -> Item {
     let moved = one_line(&change.to_string());
     let name = change.name.strip_prefix("refs/heads/");
     let name = one_line(name.unwrap_or(&change.name));
-    let why = "The remote has this commit on the same branch, so it is no reason to look at the \
-               task.";
+    let why = say!(
+        "The remote has this commit on the same branch, so it is no reason to look at the task."
+    );
     Item {
-        title: format!("{name} was pulled"),
+        title: say!("{name} was pulled", name),
         ..Item::new(
             ItemId::Pulled(change.clone()),
             &name,
@@ -84,12 +91,12 @@ pub(super) fn made_by_setup(made: &[MadeEntry]) -> Option<Section> {
     let lines: String = lines.collect();
     let item = Item {
         right: made.len().to_string(),
-        title: "What the setup made and Git does not ignore".to_owned(),
+        title: say!("What the setup made and Git does not ignore").to_owned(),
         ..Item::new(
             ItemId::Made,
-            "Left out of the change".to_owned(),
+            say!("Left out of the change").to_owned(),
             Show::Text(format!("{lines}\n{}\n", made_advice())),
         )
     };
-    Some(section("Made by the setup", Tone::Busy, vec![item]))
+    Some(section(say!("Made by the setup"), Tone::Busy, vec![item]))
 }

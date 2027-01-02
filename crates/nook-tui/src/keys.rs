@@ -1,6 +1,8 @@
 //! The keys that a person can change, as they are in use. Which there are is said by the table of
 //! the [core](KeyAction).
 
+use nook_words::say;
+
 use crate::ui_settings::{Code, Key, KeyAction, Keys, Screen, Window};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -123,8 +125,8 @@ pub(crate) fn name(keys: &Keys, action: KeyAction) -> String {
         Some(command) => format!(":{command}"),
         // The list of keys still has it.
         None => match keys.of(KeyAction::Menu).first() {
-            Some(menu) => format!("an entry after {menu}"),
-            None => "no key".to_owned(),
+            Some(menu) => say!("an entry after {menu}", menu),
+            None => say!("no key").to_owned(),
         },
     }
 }
@@ -144,8 +146,8 @@ pub(crate) fn pair(keys: &Keys, first: KeyAction, second: KeyAction) -> String {
 pub(crate) fn in_the_list(keys: &Keys, action: KeyAction, does: &str) -> String {
     let key = name(&keys.on(Window::Projects), action);
     match label(&keys.on(Window::Board), KeyAction::Projects) {
-        to if to.is_empty() => format!("In the list of projects, {key} {does}"),
-        to => format!("{to} and then {key} {does}"),
+        to if to.is_empty() => say!("In the list of projects, {key} {does}", key, does),
+        to => say!("{to} and then {key} {does}", to, key, does),
     }
 }
 
@@ -167,7 +169,7 @@ pub(crate) fn moving(keys: &Keys, both: [KeyAction; 2], does: &str) -> String {
 pub(crate) fn with_find(keys: &Keys, moves: &[String]) -> String {
     let find = match label(keys, KeyAction::Find) {
         key if key.is_empty() => key,
-        key => format!("{key} Find"),
+        key => format!("{key} {}", say!("Find")),
     };
     let mut all = moves.to_vec();
     all.push(find);
@@ -316,6 +318,7 @@ impl App {
             KeyAction::Closed if self.closed.is_some() => self.closed = None,
             KeyAction::Closed => self.open_closed(),
             KeyAction::Usage => self.open_usage(),
+            KeyAction::UpdateNook => self.open_new_version(),
             KeyAction::WaitingIssues => self.open_waiting_issues(),
             KeyAction::ReadIssues => self.read_issues_now(),
             KeyAction::Find => self.bottom = Bottom::Find(Field::line()),

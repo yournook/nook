@@ -17,7 +17,6 @@ use super::{
     Agent, ConfigFile, Gate, Kind, OnFail, PROMPT, Protect, RiskLevel, RiskRule, Sandbox, TASK,
 };
 use crate::system::room::size;
-use crate::system::update::Update;
 
 pub use nook_protocol::config::reader::*;
 
@@ -99,6 +98,7 @@ impl Reader {
     }
 
     pub(super) fn settings(&mut self, root: &Table) -> Settings {
+        self.look_at_update(root);
         self.unknown_keys(
             Some(root),
             "",
@@ -138,7 +138,6 @@ impl Reader {
             retry: self.retry(root),
             worktree: self.worktree(root),
             env: self.env(root),
-            update: self.update(root),
         }
     }
 
@@ -486,12 +485,11 @@ impl Reader {
         }
     }
 
-    fn update(&mut self, root: &Table) -> Update {
+    /// The client reads the section by itself, because an update needs no daemon. Here, only what is
+    /// wrong in it counts.
+    fn look_at_update(&mut self, root: &Table) {
         let table = self.personal(root, "update", &["check"]);
-        let check = self.get(table, "update", "check", "a boolean", Value::as_bool);
-        Update {
-            check: check.unwrap_or(Update::default().check),
-        }
+        self.get(table, "update", "check", "a boolean", Value::as_bool);
     }
 
     fn personal<'a>(&mut self, root: &'a Table, name: &str, known: &[&str]) -> Option<&'a Table> {

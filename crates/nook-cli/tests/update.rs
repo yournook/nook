@@ -36,6 +36,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SAYS: &str = concat!("nook ", env!("NOOK_SAYS_VERSION"), "\n");
 const NEW: &str = "99.0.0";
 const OLD: &str = "0.0.9";
+/// The file in the data directory about newer versions.
+const KNOWN: &str = "update-check.json";
 const TARGETS: [&str; 4] = [
     "aarch64-apple-darwin",
     "aarch64-unknown-linux-musl",
@@ -299,6 +301,12 @@ impl Machine {
         assert!(text.contains(&own), "{text}");
         let text = text.replace(&own, &format!("version \"{version}\""));
         fs::write(formula, text).expect("the formula should be written");
+    }
+
+    /// What is known of newer versions.
+    fn known(&self) -> Value {
+        let text = fs::read(self.home.nook_dir().join(KNOWN)).unwrap_or_default();
+        serde_json::from_slice(&text).unwrap_or_default()
     }
 
     fn publish_new(&self) {
@@ -948,12 +956,11 @@ impl Person {
     }
 
     fn state_file(&self) -> PathBuf {
-        self.0.home.nook_dir().join("update-check.json")
+        self.0.home.nook_dir().join(KNOWN)
     }
 
     fn state(&self) -> Value {
-        let text = fs::read(self.state_file()).unwrap_or_default();
-        serde_json::from_slice(&text).unwrap_or_default()
+        self.0.known()
     }
 
     /// The `age` is in seconds. Nook has not told that there is a newer version.
@@ -981,6 +988,13 @@ impl Person {
     fn requests(&self) -> Vec<String> {
         let asked = fs::read_to_string(self.0.path("asked")).unwrap_or_default();
         asked.lines().map(str::to_owned).collect()
+    }
+
+    /// Those for the newest version.
+    fn questions(&self) -> Vec<String> {
+        let mut all = self.requests();
+        all.retain(|request| request.ends_with("/nook.rb"));
+        all
     }
 
     fn wait_for_answer(&self) {
@@ -1012,13 +1026,13 @@ fn a_newer_version_is_asked_for_once_a_day_and_told_in_one_line() {
     let third = Person::types(person.status());
     assert!(!third.contains("available"), "{third}");
     let requests = person.requests();
-    assert_eq!(requests.len(), 1, "{requests:?}");
-    // It says nothing but the address and the name of nook.
-    let formula = person.0.path("files/nook.rb");
-    let sent = &requests[0];
-    assert!(sent.contains("--user-agent nook --output "), "{sent}");
-    let address = format!("file://{}", formula.display());
-    assert!(sent.ends_with(&address), "{sent}");
+    assert_eq!(requests.len(), 2, "{requests:?}");
+    // They say nothing but the address and the name of nook.
+    for (sent, file) in requests.iter().zip(["nook.rb", "release.json"]) {
+        assert!(sent.contains("--user-agent nook --output "), "{sent}");
+        let address = format!("file://{}", person.0.path("files").join(file).display());
+        assert!(sent.ends_with(&address), "{sent}");
+    }
 
     // Whether somebody asks again is written down before the command ends.
     let known = person.knows_since(23 * 60 * 60);
@@ -1028,7 +1042,7 @@ fn a_newer_version_is_asked_for_once_a_day_and_told_in_one_line() {
     Person::types(person.status());
     assert_ne!(person.state()["asked_at"], known["asked_at"]);
     person.wait_for_answer();
-    assert_eq!(person.requests().len(), 2);
+    assert_eq!(person.questions().len(), 2);
 }
 
 #[test]
@@ -1090,7 +1104,7 @@ fn no_setting_no_variable_and_no_script_sees_the_line_or_asks() {
     let said = Person::types(nook);
     assert!(said.contains(LINE), "{said}");
     person.wait_for_answer();
-    assert_eq!(person.requests().len(), 1);
+    assert_eq!(person.questions().len(), 1);
 }
 
 #[test]
@@ -1109,4 +1123,182 @@ fn the_line_names_the_command_of_homebrew_for_its_nook() {
         said.contains("Run `brew upgrade nook` to get it."),
         "{said}"
     );
+}
+
+#[test]
+fn the_words_of_a_release_come_from_its_page_on_github() {
+    let person = Person::new("");
+    let machine = &person.0;
+    let release = json!({ "tag_name": "v99.0.0", "body": "Faster", "assets": [] });
+    fs::write(machine.path("files/v99.0.0"), release.to_string()).expect("it should be written");
+    // Takes the files from the directory, so nothing reaches the network.
+    machine.before_curl(&format!(
+        "echo \"$*\" >> '{}'; exec cp '{}'/\"${{url##*/}}\" \"$file\"",
+        machine.path("asked").display(),
+        machine.path("files").display()
+    ));
+    let mut ask = machine.command(machine.installed());
+    ask.args(["self", "ask"]).env_remove("NOOK_DOWNLOAD_URL");
+
+    succeeded(&ask.output().expect("nook should run"));
+
+    let notes = json!({ "version": [99, 0, 0], "text": "Faster" });
+    assert_eq!(person.state()["notes"], notes);
+    let requests = person.requests();
+    let page = "https://api.github.com/repos/yournook/nook/releases/tags/v99.0.0";
+    assert!(requests[1].ends_with(page), "{requests:?}");
+    assert!(requests[1].contains("--max-filesize"), "{requests:?}");
+}
+
+fn steps_of(output: &Output) -> Vec<Value> {
+    let said = stdout_of(output);
+    let steps = said.lines().map(serde_json::from_str);
+    steps.map(|step| step.expect("a step is JSON")).collect()
+}
+
+/// What a screen reads is between two versions, so it stays as it is.
+#[test]
+fn a_screen_reads_the_steps_of_an_update() {
+    let machine = Machine::new();
+    let failed = machine.nook(&["self", "update", "--steps"]);
+    assert!(!failed.status.success());
+    let steps = steps_of(&failed);
+    assert_eq!(steps.len(), 1, "{steps:?}");
+    assert_eq!(steps[0]["step"], "failed");
+    let why = steps[0]["why"].as_str().expect("it says why");
+    assert!(why.starts_with("could not download file://"), "{why}");
+    machine.publish_new();
+
+    let steps = steps_of(&machine.nook(&["self", "update", "--steps"]));
+
+    let expected = [
+        json!({ "step": "downloading", "version": [99, 0, 0] }),
+        json!({ "step": "checking" }),
+        json!({ "step": "replacing" }),
+        json!({
+            "step": "updated", "version": [99, 0, 0], "active_tasks": 0, "problem": null,
+        }),
+    ];
+    assert_eq!(steps, expected);
+}
+
+#[test]
+fn a_second_update_at_the_same_time_keeps_the_version_to_go_back_to() {
+    let machine = Machine::new();
+    machine.publish_new();
+    let wait = wait_until_exists("\"$HOME/go\"");
+    machine.before_curl(&format!("touch \"$HOME/asked\"; {wait}"));
+    let update = || {
+        let mut nook = machine.command(machine.installed());
+        nook.args(["self", "update"]).stdout(Stdio::piped());
+        nook.spawn().expect("nook should run")
+    };
+    let first = update();
+    wait_until(LONG, || {
+        let has_asked = machine.path("asked").exists();
+        has_asked.then_some(()).ok_or("nobody has asked")
+    });
+    let lock = File::open(machine.home.nook_dir().join("update.lock"));
+    let lock = lock.expect("the lock should be there");
+    assert!(lock.try_lock().is_err(), "the first update holds the lock");
+    let second = update();
+
+    fs::write(machine.path("go"), "").expect("the file should be written");
+
+    let mut said = [first, second].map(|update| {
+        let output = update.wait_with_output().expect("nook should end");
+        succeeded(&output)
+    });
+    said.sort();
+    assert!(said[0].starts_with("Downloading"), "{said:?}");
+    let up_to_date = format!("nook {NEW} is up to date. The newest release is {NEW}.\n");
+    assert_eq!(said[1], up_to_date);
+    let kept = machine.command(machine.kept()).arg("--version").output();
+    assert_eq!(succeeded(&kept.expect("nook should run")), SAYS);
+}
+
+#[test]
+fn a_new_version_says_whether_its_screen_could_work_with_the_daemon() {
+    let machine = Machine::with_the_build();
+    succeeded(&machine.nook(&["self", "can-open"]));
+    assert!(!machine.home.nook_dir().exists(), "no daemon was started");
+    other_daemon(&machine.home, 0);
+    succeeded(&machine.nook(&["self", "can-open"]));
+    other_daemon(&machine.home, 2);
+
+    let refused = machine.nook(&["self", "can-open"]);
+
+    assert!(!refused.status.success());
+    let error = stderr_of(&refused);
+    assert!(error.contains("2 task(s) or lead(s) are active"), "{error}");
+}
+
+/// On a board that the person looks at, with a task that runs all the time.
+#[test]
+fn one_press_in_the_terminal_ui_leads_to_the_new_version_and_the_task_goes_on() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    machine.publish_new();
+    let release = json!({ "body": "Tasks are\u{1b}[31m faster" });
+    fs::write(machine.path("files/release.json"), release.to_string())
+        .expect("the notes should be written");
+    let go = machine.path("go");
+    let run = start_task(&machine, &go);
+    let before = pid_in_lock(&machine.home).expect("the daemon should run");
+    let mut nook = machine.command(machine.installed());
+    nook.env_remove("NOOK_NO_UPDATE_CHECK");
+    let mut screen = Terminal::spawn(nook, &TerminalOptions::default().size(34, 120));
+
+    screen.wait_for_text(LONG, &format!("nook {NEW} is there"));
+    screen.send(b"\r");
+    screen.wait_for_text(LONG, "Task 1 ·");
+    screen.send(b"q");
+    screen.wait_for_text(LONG, &format!("nook {NEW} is there"));
+    screen.send(b"V");
+    screen.wait_for_text(LONG, "1 task or lead is active on this computer.");
+    screen.wait_for_text(LONG, "Tasks are\\u{1b}[31m faster");
+    screen.send(b"\r");
+
+    // The same process is the new program now.
+    wait_until(LONG, || {
+        let runs = fs::read_to_string(machine.runs(NEW)).unwrap_or_default();
+        let starts = runs.contains("--open-at=project=app task=1\n");
+        starts.then_some(()).ok_or(runs)
+    });
+    screen.wait_for_text(LONG, "Needs you");
+    assert_eq!(pid_in_lock(&machine.home), Some(before));
+    // The line on the screens says it until the daemon has changed.
+    let waits = json!({ "daemon": before.as_raw_nonzero(), "version": [99, 0, 0] });
+    assert_eq!(machine.known()["waits"], waits);
+    fs::write(go, "").expect("the file should be written");
+    let result = succeeded(&run.wait_with_output().expect("nook should end"));
+    assert!(result.contains("task 1 passed"), "{result}");
+    machine.wait_for_daemon_of(NEW, before);
+    screen.send(b"qq");
+    assert!(screen.wait_for_exit(LONG).success());
+}
+
+#[test]
+fn after_a_failed_update_the_terminal_ui_says_why_and_goes_on() {
+    let machine = Machine::new();
+    let _stop = StopDaemon(&machine.home);
+    machine.publish_new();
+    let archive = machine.path("files").join(archive());
+    fs::write(&archive, "damaged").expect("the archive should be written");
+    let mut nook = machine.command(machine.installed());
+    nook.env_remove("NOOK_NO_UPDATE_CHECK");
+    let mut screen = Terminal::spawn(nook, &TerminalOptions::default().size(34, 120));
+    screen.wait_for_text(LONG, &format!("nook {NEW} is there"));
+    screen.send(b"V");
+    screen.wait_for_text(LONG, "Nothing is active");
+
+    screen.send(b"\r");
+
+    screen.wait_for_text(LONG, "The update did not work");
+    screen.wait_for_text(LONG, "is wrong, so nook was not changed.");
+    assert_eq!(machine.version(), SAYS);
+    screen.esc_until_gone(LONG, "The update did not work");
+    screen.wait_for_text(LONG, &format!("nook {NEW} is there"));
+    screen.send(b"qq");
+    assert!(screen.wait_for_exit(LONG).success());
 }

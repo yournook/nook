@@ -4,6 +4,7 @@ use nook_client::text::one_line;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::{Request, Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
+use nook_words::{list, say};
 
 use crate::app::{App, Bottom, Link};
 use crate::asker::{Ask, Got, Then};
@@ -179,8 +180,10 @@ impl App {
         let of = of.into();
         let Some(label) = self.name_of(&of) else {
             self.bottom = Bottom::Wrong(match of {
-                Entry::Project(of) => format!("The project {} is not in nook anymore.", of.name),
-                Entry::Group(_) => "The group is gone.".to_owned(),
+                Entry::Project(of) => {
+                    say!("The project {name} is not in nook anymore.", name = of.name)
+                }
+                Entry::Group(_) => say!("The group is gone.").to_owned(),
             });
             return;
         };
@@ -226,8 +229,10 @@ impl App {
             // The user left, and has to know what became of what they asked for.
             if let (Asked::Start, Err(why)) = (what, got) {
                 let why = one_line(&why);
-                self.tell(Bottom::Wrong(format!(
-                    "The lead of {label} did not start: {why}"
+                self.tell(Bottom::Wrong(say!(
+                    "The lead of {label} did not start: {why}",
+                    label,
+                    why
                 )));
             }
             return;
@@ -240,18 +245,21 @@ impl App {
             (Asked::Start, got) => {
                 let why = why_not(got);
                 self.close_lead();
-                let says = format!("The lead of {label} did not start: {why}");
+                let says = say!("The lead of {label} did not start: {why}", label, why);
                 self.tell(Bottom::Wrong(says));
             }
             (Asked::Clear, Ok(Response::LeadCleared { .. })) => {
                 self.close_lead();
-                let says = format!("The conversation with the lead of {label} is cleared.");
+                let says = say!(
+                    "The conversation with the lead of {label} is cleared.",
+                    label
+                );
                 self.tell(Bottom::done(says));
             }
             (Asked::Clear, got) => {
                 lead.is_clearing = false;
                 let why = why_not(got);
-                self.tell(Bottom::Wrong(format!("It is not cleared: {why}")));
+                self.tell(Bottom::Wrong(say!("It is not cleared: {why}", why)));
                 self.fit_lead();
             }
         }
@@ -278,7 +286,7 @@ impl App {
                 }
                 lead.parser.screen_mut().set_size(size.rows, size.cols);
                 if is_back {
-                    self.tell(Bottom::Message("The lead is back.".to_owned()));
+                    self.tell(Bottom::Message(say!("The lead is back.").to_owned()));
                 }
             }
             What::Message(Response::SessionOutput(SessionOutput { bytes })) => {
@@ -303,7 +311,7 @@ impl App {
                 lead.way = Way::Lost(now);
                 if is_news {
                     let why = one_line(&why);
-                    self.tell(Bottom::Wrong(format!("No way to the lead: {why}")));
+                    self.tell(Bottom::Wrong(say!("No way to the lead: {why}", why)));
                 }
             }
         }
@@ -363,8 +371,11 @@ impl App {
             let label = self.name_of(&Entry::Project(project));
             one_line(&label.unwrap_or_else(|| name.to_string()))
         });
-        let names = names.collect::<Vec<_>>().join(", ");
-        Some(format!("The group changed after its start with {names}"))
+        let names = list(names);
+        Some(say!(
+            "The group changed after its start with {names}",
+            names
+        ))
     }
 
     /// Closes the conversation of a project or a group that is gone, and says so. Its label can have changed
@@ -386,14 +397,18 @@ impl App {
             return;
         }
         let label = one_line(&lead.label);
-        let what = match of {
-            Entry::Project(_) => "project",
-            Entry::Group(_) => "group",
+        let says = match of {
+            Entry::Project(_) => say!(
+                "The project {label} is gone, and so the conversation with its lead is closed.",
+                label
+            ),
+            Entry::Group(_) => say!(
+                "The group {label} is gone, and so the conversation with its lead is closed.",
+                label
+            ),
         };
         self.close_lead();
-        self.tell(Bottom::Message(format!(
-            "The {what} {label} is gone, and so the conversation with its lead is closed."
-        )));
+        self.tell(Bottom::Message(says));
     }
 
     fn close_lead(&mut self) {
@@ -407,7 +422,8 @@ impl App {
         };
         if lead.is_clearing {
             // What the answer says is said only once.
-            self.bottom = Bottom::Message("Wait until the conversation is cleared.".to_owned());
+            self.bottom =
+                Bottom::Message(say!("Wait until the conversation is cleared.").to_owned());
             return;
         }
         if lead.phase != Phase::Ended {
@@ -415,16 +431,15 @@ impl App {
             // The window behind it has the keys then.
             self.close_lead();
             let keys = self.keys();
-            let goes_back = "goes back to it.";
+            let goes_back = say!("goes back to it.");
             let goes_back = match key_of(&keys, KeyAction::Talk) {
-                key if !key.is_empty() => format!(" {key} {goes_back}"),
+                key if !key.is_empty() => Some(format!("{key} {goes_back}")),
                 // `:talk` is about the agent of a task.
-                _ if key_of(&keys.on(Window::Projects), KeyAction::Talk).is_empty() => {
-                    String::new()
-                }
-                _ => format!(" {}", in_the_list(&keys, KeyAction::Talk, goes_back)),
+                _ if key_of(&keys.on(Window::Projects), KeyAction::Talk).is_empty() => None,
+                _ => Some(in_the_list(&keys, KeyAction::Talk, goes_back)),
             };
-            let says = format!("The lead of {label} is still there.{goes_back}");
+            let says = say!("The lead of {label} is still there.", label);
+            let says = nook_words::sentences([Some(says), goes_back].into_iter().flatten());
             self.bottom = Bottom::Message(says);
             return;
         }
@@ -436,7 +451,7 @@ impl App {
             return;
         };
         if lead.is_lost() {
-            let why = "There is no way to the lead now, so it did not get this.";
+            let why = say!("There is no way to the lead now, so it did not get this.");
             self.bottom = Bottom::Wrong(why.to_owned());
             return;
         }
@@ -457,7 +472,7 @@ impl App {
             typed => typed,
         };
         lead.released_at = None;
-        self.bottom = typed.says("lead");
+        self.bottom = typed.says(say!("ctrl+c went to the lead. ctrl+g stops typing."));
         match typed {
             Typed::Stop => lead.phase = Phase::Beside,
             Typed::Bytes { bytes, .. } => self.type_to_lead(bytes),
@@ -489,7 +504,7 @@ impl App {
             KeyCode::Char('g') if lead.phase == Phase::Beside => {
                 let bytes = encode::key(control('g'), lead.parser.screen());
                 self.go_on_with_lead();
-                self.bottom = Bottom::done("ctrl+g went to the lead.");
+                self.bottom = Bottom::done(say!("ctrl+g went to the lead."));
                 self.type_to_lead(bytes);
             }
             _ => {}
@@ -542,7 +557,7 @@ impl App {
             return;
         }
         if matches!(lead.phase, Phase::Starting | Phase::Attaching) {
-            self.bottom = Bottom::Message("The lead has not started yet.".to_owned());
+            self.bottom = Bottom::Message(say!("The lead has not started yet.").to_owned());
             return;
         }
         lead.is_clearing = true;

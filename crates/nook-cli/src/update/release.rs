@@ -7,11 +7,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use anyhow::{Context, ensure};
-use nook_core::system::update::Version;
+use nook_client::update::Version;
+use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use tempfile::TempDir;
 
 const RELEASES: &str = "https://github.com/yournook/nook/releases";
+
+/// What is written in the notes of a release is only here, because the files of a release are made
+/// before them.
+const API: &str = "https://api.github.com/repos/yournook/nook/releases/tags";
 
 /// Another address for the files. Only the user can set it: there is no such setting, because a
 /// `nook.toml` can come from anyone who writes to a repository.
@@ -24,9 +29,17 @@ pub enum Source {
 }
 
 #[derive(Debug)]
-pub struct Download(TempDir);
+pub struct Download {
+    dir: TempDir,
+    archive: String,
+    /// What the release says.
+    checksum: String,
+}
 
-impl Download {
+#[derive(Debug)]
+pub struct Checked(TempDir);
+
+impl Checked {
     pub fn program(&self) -> PathBuf {
         self.0.path().join("nook")
     }
@@ -57,7 +70,7 @@ impl Source {
             Self::Directory(url) => url.clone(),
         };
         let dir = tempfile::tempdir()?;
-        let formula = download(&base, "nook.rb", dir.path())?;
+        let formula = download(&base, "nook.rb", dir.path(), &[])?;
         let formula = String::from_utf8_lossy(&formula);
         let version = formula
             .lines()
@@ -66,7 +79,20 @@ impl Source {
         Ok(version.parse()?)
     }
 
-    /// The checksum of the program has to be right.
+    /// What is new in `version`, in the words of its release. Nobody has checked the text.
+    pub fn notes(&self, version: Version) -> anyhow::Result<String> {
+        let (base, name) = match self {
+            Self::GitHub => (API.to_owned(), format!("v{version}")),
+            Self::Directory(url) => (url.clone(), "release.json".to_owned()),
+        };
+        let dir = tempfile::tempdir()?;
+        // A person can wait for it, and the version is enough for an update.
+        let limits = ["--max-time", "15", "--max-filesize", "1000000"];
+        let release = download(&base, &name, dir.path(), &limits)?;
+        let release: Release = serde_json::from_slice(&release)?;
+        Ok(release.body)
+    }
+
     pub fn download(&self, version: Version) -> anyhow::Result<Download> {
         // Not the latest one, which may be another by now.
         let base = match self {
@@ -80,23 +106,47 @@ impl Source {
         };
         let archive = format!("nook-{ARCH}-{system}.tar.gz");
         let dir = tempfile::tempdir()?;
-        let sums = download(&base, "SHA256SUMS", dir.path())?;
+        let sums = download(&base, "SHA256SUMS", dir.path(), &[])?;
         let sums = String::from_utf8_lossy(&sums);
-        let expected = sums
+        let checksum = sums
             .lines()
             .filter_map(|line| line.split_once("  "))
-            .find_map(|(sum, name)| (name == archive).then_some(sum));
-        let expected =
-            expected.with_context(|| format!("the release {version} has no {archive}"))?;
-        let sum = Sha256::digest(download(&base, &archive, dir.path())?);
+            .find_map(|(sum, name)| (name == archive).then(|| sum.to_owned()));
+        let checksum =
+            checksum.with_context(|| format!("the release {version} has no {archive}"))?;
+        download(&base, &archive, dir.path(), &[])?;
+        Ok(Download {
+            dir,
+            archive,
+            checksum,
+        })
+    }
+}
+
+/// What GitHub says of a release, as far as it is needed.
+#[derive(Debug, Deserialize)]
+struct Release {
+    body: String,
+}
+
+impl Download {
+    /// Unpacks the program if the checksum is right.
+    pub fn checked(self) -> anyhow::Result<Checked> {
+        let Self {
+            dir,
+            archive,
+            checksum,
+        } = self;
+        let path = dir.path().join(&archive);
+        let sum = Sha256::digest(read(&path)?);
         ensure!(
-            format!("{sum:x}") == expected,
+            format!("{sum:x}") == checksum,
             "the checksum of {archive} is wrong, so nook was not changed. Try again later."
         );
         // Other files in the archive, such as licenses, are not needed.
         let tar = Command::new("tar")
             .arg("-xzf")
-            .arg(dir.path().join(&archive))
+            .arg(path)
             .arg("-C")
             .arg(dir.path())
             .arg("nook")
@@ -108,12 +158,12 @@ impl Source {
             "could not unpack {archive}: {}",
             String::from_utf8_lossy(&tar.stderr).trim()
         );
-        Ok(Download(dir))
+        Ok(Checked(dir))
     }
 }
 
 /// The request says nothing but the address and that it comes from nook.
-fn download(base: &str, name: &str, dir: &Path) -> anyhow::Result<Vec<u8>> {
+fn download(base: &str, name: &str, dir: &Path, limits: &[&str]) -> anyhow::Result<Vec<u8>> {
     let url = format!("{base}/{name}");
     let path = dir.join(name);
     let curl = Command::new("curl")
@@ -134,6 +184,7 @@ fn download(base: &str, name: &str, dir: &Path) -> anyhow::Result<Vec<u8>> {
             "--speed-time",
             "30",
         ])
+        .args(limits)
         .args(["--user-agent", "nook", "--output"])
         .arg(&path)
         .arg(&url)
@@ -145,7 +196,11 @@ fn download(base: &str, name: &str, dir: &Path) -> anyhow::Result<Vec<u8>> {
         "could not download {url}: {}",
         String::from_utf8_lossy(&curl.stderr).trim()
     );
-    fs::read(&path).with_context(|| format!("could not read {}", path.display()))
+    read(&path)
+}
+
+fn read(path: &Path) -> anyhow::Result<Vec<u8>> {
+    fs::read(path).with_context(|| format!("could not read {}", path.display()))
 }
 
 #[cfg(test)]

@@ -8,14 +8,15 @@ use nook_protocol::account::{AccountKey, AccountList, AccountName, AccountReport
 use nook_protocol::config::Kind;
 use nook_protocol::protocol::Request;
 use nook_protocol::usage::{Finding, Usage};
+use nook_words::{said_by_daemon, say};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then};
 use crate::field::{Field, Typed};
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::machine::MachineId;
 use crate::parts::{Button, Look};
-use crate::text::wrap_words;
+use crate::text::wrap_between_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Ui};
 use crate::usage::usage_of;
@@ -31,15 +32,16 @@ const ROWS: usize = 3;
 const DOUBT_ROWS: usize = 6;
 const LEAST_DOUBT_ROWS: usize = 2;
 
-const MORE_DOUBTS: &str = "`nook account list` tells the rest.";
-
 /// For how long the numbers of the accounts that new agents do not use are recent enough. To ask
 /// again starts their agents.
 const RECENT: Duration = Duration::from_mins(5);
 
 /// For an agent that [cannot sign out](signs_out).
-const ONLY_DELETES: &str = "nook deletes its logins and conversations, but cannot sign out, so the \
-                            logins may stay valid at the providers.";
+fn only_deletes() -> &'static str {
+    say!(
+        "nook deletes its logins and conversations, but cannot sign out, so the logins may stay valid at the providers."
+    )
+}
 
 fn signs_out(kind: Kind) -> bool {
     kind.login().is_none_or(|login| login.sign_out.is_some())
@@ -223,37 +225,43 @@ impl App {
             (KeyCode::Char('k') | KeyCode::Up, _) => self.step_account(-1),
             (KeyCode::Enter, Some(choice)) => self.use_choice(choice),
             (KeyCode::Char('e'), Some(Choice::Account(key))) => {
-                if let Some(account) = self.own_account(key, "renamed")
-                    && self.is_usable(key)
+                if let Some(account) = self.own_account(
+                    key,
+                    say!("default is your login without nook, so it cannot be renamed."),
+                ) && self.is_usable(key)
                 {
                     let field = Field::line().with(&account.name);
                     self.account_dialog.question = Some(Question::Rename(key, field));
                 }
             }
             (KeyCode::Char('D'), Some(Choice::Account(key))) => {
-                let Some(account) = self.own_account(key, "removed") else {
+                let Some(account) = self.own_account(
+                    key,
+                    say!("default is your login without nook, so it cannot be removed."),
+                ) else {
                     return;
                 };
                 if account.running > 0 {
-                    let why = "is used by a running agent. It can be removed after that has ended.";
-                    self.bottom = Bottom::Wrong(format!("{} {why}", account.name));
+                    self.bottom = Bottom::Wrong(say!(
+                        "{name} is used by a running agent. It can be removed after that has ended.",
+                        name = account.name
+                    ));
                 } else {
                     self.account_dialog.question = Some(Question::Remove(key));
                 }
             }
             (KeyCode::Char(char), _) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+                self.bottom = Bottom::Wrong(letter_hint().to_owned());
             }
             _ => {}
         }
     }
 
-    /// `None` after saying why the account cannot be `changed`.
-    fn own_account(&mut self, key: AccountKey, changed: &str) -> Option<AccountReport> {
+    /// `None` after saying `why` nook cannot change the login that it did not make.
+    fn own_account(&mut self, key: AccountKey, why: &str) -> Option<AccountReport> {
         let account = self.accounts().find(key).cloned();
         if key.id.is_none() {
-            let why = "is your login without nook, so it cannot be";
-            self.bottom = Bottom::Wrong(format!("default {why} {changed}."));
+            self.bottom = Bottom::Wrong(why.to_owned());
             return None;
         }
         account
@@ -293,8 +301,12 @@ impl App {
         };
         let is_taken = |it: &AccountReport| Some(it.key) != own && it.name == name.as_str();
         if self.accounts().of(kind).any(is_taken) {
-            let title = kind.title();
-            let why = format!("There is an account {} of {title} already.", name.as_str());
+            let (name, title) = (name.as_str(), kind.title());
+            let why = say!(
+                "There is an account {name} of {title} already.",
+                name,
+                title
+            );
             self.bottom = Bottom::Wrong(why);
             return Some(question);
         }
@@ -326,9 +338,9 @@ impl App {
         let key = match choice {
             Choice::Add(kind) => {
                 let title = kind.title();
-                return text(&format!(
-                    "{title} signs in to it here. It shares your settings and skills, but not \
-                     the login and the conversations."
+                return text(&say!(
+                    "{title} signs in to it here. It shares your settings and skills, but not the login and the conversations.",
+                    title
                 ));
             }
             Choice::Account(key) => key,
@@ -342,23 +354,29 @@ impl App {
         let others = self.accounts().of(key.kind).filter(|it| it.key != key);
         let others: Vec<_> = others.filter(|it| it.running > 0).collect();
         let stays = match others[..] {
-            [] => String::new(),
-            [AccountReport { running: 1, .. }] => {
-                format!("1 running task stays with {}. ", others[0].name)
-            }
-            [other] => format!("{} running tasks stay with {}. ", other.running, other.name),
-            _ => "The running tasks keep their accounts. ".to_owned(),
+            [] => None,
+            [other] => Some(say!(
+                one "{count} running task stays with {name}.",
+                many "{count} running tasks stay with {name}.",
+                count = other.running,
+                name = other.name
+            )),
+            _ => Some(say!("The running tasks keep their accounts.").to_owned()),
         };
-        let new = if stays.is_empty() { "tasks" } else { "ones" };
-        let will = if is_chosen { "use" } else { "will use" };
-        let mut said = text(&format!("{stays}New {new} {will} {name}."));
+        let then = match (stays.is_some(), is_chosen) {
+            (false, true) => say!("New tasks use {name}.", name),
+            (false, false) => say!("New tasks will use {name}.", name),
+            (true, true) => say!("New ones use {name}.", name),
+            (true, false) => say!("New ones will use {name}.", name),
+        };
+        let mut said = text(&nook_words::sentences(stays.into_iter().chain([then])));
         if !self.accounts().has_several(key.kind) {
             return said;
         }
         let answer = usage_of(self, key).and_then(|usage| usage.answer.as_ref());
         let why = match answer.map(|it| &it.finding) {
             Some(Finding::Unavailable { reason, .. }) if !is_chosen => {
-                wrapped(reason, theme.fg(Hue::Dim), room)
+                wrapped(&said_by_daemon(reason), theme.fg(Hue::Dim), room)
             }
             _ => Vec::new(),
         };
@@ -368,7 +386,7 @@ impl App {
             &doubts,
             &self.machines[self.usage_on()]
                 .machine
-                .commands_in(MORE_DOUBTS),
+                .commands_in(say!("`nook account list` tells the rest.")),
             room,
             left.clamp(LEAST_DOUBT_ROWS, DOUBT_ROWS),
         );
@@ -381,30 +399,36 @@ impl App {
     pub(crate) fn about_question(&self, question: &Question, look: Look, room: usize) -> Vec<Said> {
         let name = |key| self.accounts().find(key).map_or("", |it| &it.name);
         let says = match question {
-            Question::Add(kind, _) => format!("The name of the new account of {}:", kind.title()),
-            Question::Rename(key, _) => format!("Another name of {}:", name(*key)),
+            Question::Add(kind, _) => say!(
+                "The name of the new account of {title}:",
+                title = kind.title()
+            ),
+            Question::Rename(key, _) => say!("Another name of {name}:", name = name(*key)),
             Question::Remove(key) if self.is_left_over(*key) => {
                 let what = if signs_out(key.kind) {
-                    "Its login may stay valid if nook cannot sign out of it."
+                    say!("Its login may stay valid if nook cannot sign out of it.")
                 } else {
-                    ONLY_DELETES
+                    only_deletes()
                 };
-                format!("Delete what is left of {}? {what}", name(*key))
+                say!(
+                    "Delete what is left of {name}? {what}",
+                    name = name(*key),
+                    what
+                )
             }
             Question::Remove(key) => {
                 let is_chosen = self.accounts().chosen(key.kind) == *key;
-                let then = if is_chosen {
-                    " New tasks then use default."
-                } else {
-                    ""
-                };
+                let then = is_chosen.then(|| say!("New tasks then use default."));
+
                 let what = if signs_out(key.kind) {
-                    "nook signs out of it and deletes its folder. A task whose conversation began \
-                     in it cannot be resumed then."
+                    say!(
+                        "nook signs out of it and deletes its folder. A task whose conversation began in it cannot be resumed then."
+                    )
                 } else {
-                    ONLY_DELETES
+                    only_deletes()
                 };
-                format!("Remove {}? {what}{then}", name(*key))
+                let asks = say!("Remove {name}? {what}", name = name(*key), what);
+                nook_words::sentences([Some(&*asks), then].into_iter().flatten())
             }
         };
         wrapped(&says, look.theme.bold(Hue::Yellow), room)
@@ -417,23 +441,27 @@ impl App {
     pub(crate) fn buttons_of_choice(&self, choice: Option<Choice>) -> Vec<Button> {
         let mut all = Vec::new();
         match choice {
-            Some(Choice::Add(_)) => all.push(Button::new(KeyCode::Enter, "enter", "Add")),
+            Some(Choice::Add(_)) => all.push(Button::new(KeyCode::Enter, "enter", say!("Add"))),
             Some(Choice::Account(key)) if self.is_left_over(key) => {
-                all.push(Button::new(KeyCode::Char('D'), "D", "Delete"));
+                all.push(Button::new(KeyCode::Char('D'), "D", say!("Delete")));
             }
             Some(Choice::Account(key)) => {
                 if self.accounts().chosen(key.kind) != key {
-                    all.push(Button::new(KeyCode::Enter, "enter", "Use"));
+                    all.push(Button::new(
+                        KeyCode::Enter,
+                        "enter",
+                        say!("Use", as "an account"),
+                    ));
                 }
                 if key.id.is_some() {
-                    all.push(Button::new(KeyCode::Char('e'), "e", "Rename"));
-                    all.push(Button::new(KeyCode::Char('D'), "D", "Remove"));
+                    all.push(Button::new(KeyCode::Char('e'), "e", say!("Rename")));
+                    all.push(Button::new(KeyCode::Char('D'), "D", say!("Remove")));
                 }
             }
             None => {}
         }
-        all.push(Button::new(KeyCode::Char('r'), "r", "Ask again"));
-        all.push(Button::new(KeyCode::Esc, "esc", "Close"));
+        all.push(Button::new(KeyCode::Char('r'), "r", say!("Ask again")));
+        all.push(Button::new(KeyCode::Esc, "esc", say!("Close")));
         all
     }
 }
@@ -446,11 +474,11 @@ impl Question {
     pub(crate) fn buttons(&self) -> [Button; 2] {
         let enter = |name| Button::new(KeyCode::Enter, "enter", name);
         let enter = match self {
-            Self::Add(..) => enter("Sign in"),
-            Self::Rename(..) => enter("Rename"),
-            Self::Remove(_) => enter("Remove").filled(Hue::Red),
+            Self::Add(..) => enter(say!("Sign in")),
+            Self::Rename(..) => enter(say!("Rename")),
+            Self::Remove(_) => enter(say!("Remove")).filled(Hue::Red),
         };
-        [enter, Button::new(KeyCode::Esc, "esc", "Back")]
+        [enter, Button::new(KeyCode::Esc, "esc", say!("Back"))]
     }
 
     pub(crate) fn draw_field(&mut self, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
@@ -467,17 +495,16 @@ impl Question {
 }
 
 fn about_left(account: &AccountReport) -> String {
-    format!(
-        "Adding or removing {} did not come to its end, so no agent uses it. D deletes what is \
-         left.",
-        account.name
+    say!(
+        "Adding or removing {name} did not come to its end, so no agent uses it. D deletes what is left.",
+        name = account.name
     )
 }
 
 pub(crate) type Said = (String, Style);
 
 fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {
-    let rows = wrap_words(text, room, ROWS).into_iter();
+    let rows = wrap_between_words(text, room, ROWS).into_iter();
     rows.map(|row| (row, style)).collect()
 }
 
@@ -485,15 +512,19 @@ fn wrapped(text: &str, style: Style, room: usize) -> Vec<Said> {
 fn in_rows(doubts: &[String], more: &str, room: usize, rows: usize) -> Vec<String> {
     let all = doubts.iter();
     // One row more than there can be shows that they need it.
-    let all = all.flat_map(|doubt| wrap_words(doubt, room, rows + 1));
+    let all = all.flat_map(|doubt| wrap_between_words(doubt, room, rows + 1));
     let all: Vec<_> = all.collect();
     if all.len() <= rows {
         return all;
     }
-    let more = wrap_words(more, room, rows);
+    let more = wrap_between_words(more, room, rows);
     let mut said = Vec::new();
     for doubt in doubts {
-        said.extend(wrap_words(doubt, room, rows - more.len() - said.len()));
+        said.extend(wrap_between_words(
+            doubt,
+            room,
+            rows - more.len() - said.len(),
+        ));
     }
     said.extend(more);
     said

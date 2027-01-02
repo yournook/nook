@@ -5,17 +5,18 @@ use nook_protocol::account::AccountName;
 use nook_protocol::config::Kind;
 use nook_protocol::protocol::{Response, SessionOutput};
 use nook_protocol::terminal::TerminalSize;
+use nook_words::say;
 
 use crate::app::{App, Bottom};
 use crate::encode;
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::machine::MachineId;
 use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
 use crate::session::{Command, Update, What};
 use crate::talk::size_of;
 use crate::talk_view::draw_screen;
-use crate::text::{sentence, wrap_words};
+use crate::text::{sentence, wrap_between_words};
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
@@ -81,7 +82,7 @@ impl App {
         if let Some(sign_in) = self.sign_in.take() {
             self.to_sign_in.push(Command::Close);
             if sign_in.failure.is_none() {
-                self.bottom = Bottom::Message("The sign-in was cancelled.".to_owned());
+                self.bottom = Bottom::Message(say!("The sign-in was cancelled.").to_owned());
             }
         }
     }
@@ -100,7 +101,7 @@ impl App {
                 let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
                 if is_control && matches!(key.code, KeyCode::Char(char) if !char.is_ascii()) {
                     // It can be `ctrl+g` on a keyboard of another script.
-                    self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+                    self.bottom = Bottom::Wrong(letter_hint().to_owned());
                     return true;
                 }
                 encode::key(*key, screen)
@@ -134,7 +135,7 @@ impl App {
                 self.to_sign_in.push(Command::Close);
                 let name = &account.name;
                 self.choose_account(account.key);
-                let text = format!("Added {name}. enter lets new agents use it.");
+                let text = say!("Added {name}. enter lets new agents use it.", name);
                 self.tell(Bottom::Message(text));
             }
             What::Message(_) => {}
@@ -176,17 +177,21 @@ pub(crate) fn draw(
     let mut below = screen;
     let above = below.take_top(1);
     let frame = below.take_top(screen.height.saturating_sub(FREE_ROWS));
-    let title = format!("Sign in to {}", sign_in.name.as_str());
+    let name = sign_in.name.as_str();
+    let title = say!("Sign in to {name}", name);
     let mut inner = ui.dialog(screen, frame, (&title, Hue::Blue));
     // A click beside another dialog closes it, which would cancel the sign-in.
     ui.hits.push((above, Does::Nothing));
     ui.hits.push((below, Does::Nothing));
     let foot = inner.take_bottom(1);
     let Some(failure) = &sign_in.failure else {
-        let used = ui.buttons(foot, &[Button::new(control('g'), "ctrl+g", "Cancel")]);
+        let used = ui.buttons(foot, &[Button::new(control('g'), "ctrl+g", say!("Cancel"))]);
         let mut rest = foot;
         rest.take_left(used + 1);
-        let says = format!("Every other key goes to {}.", sign_in.kind.title());
+        let says = say!(
+            "Every other key goes to {agent}.",
+            agent = sign_in.kind.title()
+        );
         ui.put(rest, &says, theme.fg(Hue::Dim));
         let still = selection.and_then(Selection::agent);
         let (agent, marks) = still.unwrap_or_else(|| (sign_in.parser.screen(), Vec::new()));
@@ -196,8 +201,8 @@ pub(crate) fn draw(
         let at = (inner.x + column, inner.y + row);
         return Some(at).filter(|&at| !agent.hide_cursor() && inner.contains(at.into()));
     };
-    ui.buttons(foot, &[Button::new(KeyCode::Esc, "esc", "Back")]);
-    let rows = wrap_words(failure, inner.width.into(), FAILURE_ROWS);
+    ui.buttons(foot, &[Button::new(KeyCode::Esc, "esc", say!("Back"))]);
+    let rows = wrap_between_words(failure, inner.width.into(), FAILURE_ROWS);
     let below = inner.take_bottom(u16::try_from(rows.len()).unwrap_or(0));
     for (text, row) in rows.iter().zip(below.rows()) {
         ui.put(row, text, theme.bold(Hue::Red));

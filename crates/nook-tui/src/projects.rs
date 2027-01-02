@@ -1,6 +1,7 @@
 //! The list of projects, its keys, and where a task began to need the user.
 
 use nook_protocol::board::Group;
+use nook_words::say;
 
 use crate::app::choice::around;
 use crate::app::{App, Bottom};
@@ -287,7 +288,8 @@ impl App {
             KeyAction::Open | KeyAction::Right => self.give_the_board_the_keys(),
             KeyAction::Left => self.go_back(),
             KeyAction::Talk if self.spaces.is_empty() => {
-                let said = "Without a project, there is no lead. <add_project> adds a project.";
+                let said =
+                    say!("Without a project, there is no lead. <add_project> adds a project.");
                 self.bottom = Bottom::Message(fill(&self.keys(), said));
             }
             KeyAction::Talk => self.open_lead(self.spaces.shown_entry()),
@@ -303,7 +305,7 @@ impl App {
                 self.open_project_form(change);
             }
             KeyAction::StopProject if self.spaces.shown_group().is_some() => {
-                let said = "Choose one project of the group to stop or start it.";
+                let said = say!("Choose one project of the group to stop or start it.");
                 self.bottom = Bottom::Message(said.to_owned());
             }
             KeyAction::StopProject => {

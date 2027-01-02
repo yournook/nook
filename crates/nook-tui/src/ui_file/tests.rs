@@ -1,5 +1,8 @@
+use std::cell::RefCell;
+
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
+use nook_words::{Language, with_language};
 
 use super::{Watch, watch};
 use crate::Message;
@@ -7,7 +10,7 @@ use crate::app::{App, Bottom};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::theme::Scheme;
-use crate::ui_settings::{Look, Setting, look};
+use crate::ui_settings::{Look, Setting, UI_FILE, look};
 
 use ratatui::crossterm::event::KeyCode;
 
@@ -19,6 +22,50 @@ fn started(look: &Look) -> App {
     let mut app = blank_app(Scheme::Plain);
     app.begin_with_settings(look);
     app
+}
+
+thread_local! {
+    static SPOKEN: RefCell<Vec<Language>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `docs/terminal-ui/settings.md#the-language`
+#[test]
+fn the_language_of_the_file_is_spoken_at_the_start_and_when_it_changes() {
+    let look = |tag: &str| file(&format!("[screen]\nlanguage = \"{tag}\"\n"));
+    let mut app = blank_app(Scheme::Plain);
+    app.speaks = |language| SPOKEN.with_borrow_mut(|all| all.push(language));
+    app.begin_with_settings(&look("ja"));
+    app.settings_changed(&look("de"));
+    // A mistake changes nothing.
+    app.settings_changed(&look("xx"));
+    let spoken = SPOKEN.with_borrow(Vec::clone);
+    assert_eq!(
+        spoken,
+        [Language::Japanese, Language::German, Language::German]
+    );
+}
+
+/// What is said about the file is found again by this.
+#[test]
+fn in_every_language_a_message_about_the_file_begins_with_its_name() {
+    for language in Language::ALL {
+        with_language(language, || {
+            let mut app = started(&file("[notify]\nsound = false\n"));
+            for now in [
+                file("[notify]\n"),
+                file("[notify]\nsound = 1\n"),
+                file("[notify]\nsound = false\n"),
+                file(""),
+                Look::Missing,
+            ] {
+                app.settings_changed(&now);
+                let (Bottom::Wrong(text) | Bottom::Done { text, .. }) = &app.bottom else {
+                    panic!("nothing is said in {language:?}");
+                };
+                assert!(text.starts_with(UI_FILE), "{language:?}: {text}");
+            }
+        });
+    }
 }
 
 /// The notification, the bell, the clipboard, the mark that turns, and the row of keys.

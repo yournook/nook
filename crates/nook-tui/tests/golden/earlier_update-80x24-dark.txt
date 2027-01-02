@@ -8,8 +8,8 @@
  ┃╭─ Bring the new changes into task 3? ───────────────────────────────── ✕ ─╮┃
  ┃│ Task number 3                                                            │┃
  ┃│                                                                          │┃
- ┃│ What the tasks that it needs have now is merged                          │┃
- ┃│ into its branch, and the gates run again.                                │┃
+ ┃│ What the tasks that it needs have now is merged into its branch, and the │┃
+ ┃│ gates run again.                                                         │┃
  ┃│ The agent does not run.                                                  │┃
  ┃│                                                                          │┃
  ┃│                                                                          │┃

@@ -3,6 +3,7 @@ use std::time::SystemTime;
 use nook_client::text::one_line;
 use nook_protocol::event::{AgentNote, NoteIssue, Subject};
 use nook_protocol::status::TaskDetails;
+use nook_words::say;
 
 use super::item::{Item, ItemId, Show};
 use super::{Details, of_run};
@@ -37,20 +38,23 @@ impl Details {
 }
 
 pub(super) fn above_note(note: &AgentNote, issue: Option<&NoteIssue>) -> String {
-    let caveat = note.caveat();
-    let caveat = caveat.map_or_else(String::new, |caveat| format!(" ({caveat})"));
-    let issue = issue.map_or_else(String::new, |issue| {
-        format!(
-            " Issue #{} was opened from it: {}",
-            issue.number,
-            one_line(&issue.url)
+    let caveat = note.caveat().map(|caveat| format!("({caveat})"));
+    let issue = issue.map(|issue| {
+        say!(
+            "Issue #{number} was opened from it: {url}",
+            number = issue.number,
+            url = one_line(&issue.url)
         )
     });
-    format!("The agent wrote this, and it can be wrong.{caveat}{issue}")
+    let says = say!("The agent wrote this, and it can be wrong.").to_owned();
+    let all = [Some(says), caveat, issue].into_iter().flatten();
+    all.collect::<Vec<_>>().join(" ")
 }
 
 pub(super) fn beside_note(issue: Option<&NoteIssue>, run: &str) -> String {
-    let issue = issue.map_or_else(String::new, |issue| format!("issue #{}", issue.number));
+    let issue = issue.map_or_else(String::new, |issue| {
+        say!("issue #{number}", number = issue.number)
+    });
     sentence(format!("{issue}  {run}").trim())
 }
 
@@ -65,7 +69,7 @@ pub(super) fn other_notes(details: &TaskDetails) -> Vec<Item> {
         .filter_map(|report| {
             let note = report.note.as_ref()?;
             Some(Item {
-                title: of_run(details, "Note of the agent", report.run),
+                title: of_run(details, say!("Note of the agent"), report.run),
                 note: Some(above_note(note, report.issue.as_ref())),
                 right: beside_note(report.issue.as_ref(), &of_run(details, "", report.run)),
                 ..Item::new(
@@ -82,12 +86,12 @@ pub(super) fn last_messages(details: &TaskDetails) -> Vec<Item> {
     let runs = details.agent_runs.iter().rev();
     runs.filter_map(|report| {
         let message = report.last_message.as_ref()?;
-        let more = "The agent printed more before this, which is in its log.";
+        let more = say!("The agent printed more before this, which is in its log.");
         Some(Item {
             note: message.is_cut.then(|| more.to_owned()),
             ..Item::new(
                 ItemId::Message(report.run),
-                of_run(details, "Last message", report.run),
+                of_run(details, say!("Last message"), report.run),
                 Show::Text(message.text.clone()),
             )
         })

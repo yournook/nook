@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use nook_client::clock::Now;
 use nook_protocol::task::Task;
+use nook_words::say;
 
 use crate::app::{App, Bottom, Layout};
 use crate::canvas::{Canvas, THICK, THIN};
@@ -13,7 +14,7 @@ use crate::keys::{Press, after_typing, goes_on, moving};
 use crate::motion::Mark;
 use crate::parts::{Button, control};
 use crate::select::{Place, Selection};
-use crate::talk::{self, END, Part, Phase, Talk, buttons_with};
+use crate::talk::{self, Part, Phase, Talk, buttons_with, end};
 use crate::text::{sentence, width};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area, Does, Ui};
@@ -101,11 +102,11 @@ fn beside(area: Rect) -> (Rect, Rect) {
 
 fn title_of(talk: &Talk, types: &str) -> String {
     let title = match talk.phase {
-        Phase::Waiting => "The agent has not started",
-        _ if talk.lost.is_some() => "No way to the agent, trying again",
-        Phase::Typing | Phase::Finishing => "The terminal of the agent",
-        Phase::Beside => return format!("The terminal of the agent, {types} to type"),
-        Phase::Ended => "The conversation has ended",
+        Phase::Waiting => say!("The agent has not started"),
+        _ if talk.lost.is_some() => say!("No way to the agent, trying again"),
+        Phase::Typing | Phase::Finishing => say!("The terminal of the agent"),
+        Phase::Beside => return say!("The terminal of the agent, {key} to type", key = types),
+        Phase::Ended => say!("The conversation has ended"),
     };
     title.to_owned()
 }
@@ -136,7 +137,7 @@ fn draw_terminal(
     );
     let back = agent.scrollback();
     if back > 0 {
-        ui.hint(area, &format!("↓ {back} more"));
+        ui.hint(area, &format!("↓ {}", say!("{count} more", count = back)));
     }
     let (row, column) = agent.cursor_position();
     let at = (inside.x + column, inside.y + row);
@@ -156,21 +157,23 @@ fn draw_changes(
     ui.hits.push((area, Does::Changes));
     let has_ended = talk.phase == Phase::Ended;
     let name = if has_ended {
-        "Changes"
+        say!("Changes")
     } else {
-        "Changes so far"
+        say!("Changes so far")
     };
     let title = match talk.changed() {
         None => name.to_owned(),
-        Some(1) => format!("{name}  1 file"),
-        Some(files) => format!("{name}  {files} files"),
+        Some(files) => {
+            let count = say!(one "{count} file", many "{count} files", count = files);
+            format!("{name}  {count}")
+        }
     };
     let has_the_keys = is_chosen && talk.phase != Phase::Typing;
     let line = pane_border(theme, has_the_keys, Hue::Blue);
     let inside = ui.titled(area, (&THIN, line), (&title, Hue::Blue));
     let said = match talk.changes_failure() {
         Some(failure) => Some(sentence(failure)),
-        None if talk.changes.total().is_none() => Some("Reading the changes…".to_owned()),
+        None if talk.changes.total().is_none() => Some(say!("Reading the changes…").to_owned()),
         None => None,
     };
     if let Some(said) = said {
@@ -189,7 +192,7 @@ fn draw_changes(
 }
 
 fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Button>) {
-    let next = "Next: the gates";
+    let next = say!("Next: the gates");
     let keys = &app.settings.keys().on(Window::Talk);
     let of_task = || {
         let details = app.details.as_ref();
@@ -216,29 +219,29 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
         Button::new(Press::Do(action), label, name)
     };
     let (mark, name, more, hue, button) = if ends {
-        let more = "Its changes are committed, and then the gates run";
-        let name = "The session ends";
+        let more = say!("Its changes are committed, and then the gates run");
+        let name = say!("The session ends");
         (Mark::Runs, name, more.to_owned(), Hue::Mauve, None)
     } else if is_decided {
-        let button = button(KeyAction::Finish, END);
+        let button = button(KeyAction::Finish, end());
         let more = match talk.changed() {
             Some(files) => sentence(&changed(files)),
             None => String::new(),
         };
         let mark = Mark::Still("✓");
-        (mark, "Decided", more, Hue::Green, Some(button))
+        (mark, say!("Decided"), more, Hue::Green, Some(button))
     } else {
-        let button = button(KeyAction::Decided, "It is decided");
+        let button = button(KeyAction::Decided, say!("It is decided"));
         if talk.works(now.at) {
             let more = String::new();
-            (Mark::Runs, "Working", more, Hue::Mauve, Some(button))
+            (Mark::Runs, say!("Working"), more, Hue::Mauve, Some(button))
         } else {
             let more = match talk.changed() {
-                Some(files) => format!("Your turn, {}", changed(files)),
-                None => "Your turn".to_owned(),
+                Some(files) => nook_words::list([say!("Your turn"), &changed(files)]),
+                None => say!("Your turn").to_owned(),
             };
             let mark = Mark::Still("?");
-            (mark, "Undecided", more, Hue::Yellow, Some(button))
+            (mark, say!("Undecided"), more, Hue::Yellow, Some(button))
         }
     };
     let status = Status {
@@ -252,9 +255,8 @@ fn status(app: &App, overview: &Task, now: Now<'_>) -> (Status, Hue, Option<Butt
 
 fn changed(files: u64) -> String {
     match files {
-        0 => "nothing changed yet".to_owned(),
-        1 => "1 file changed".to_owned(),
-        files => format!("{files} files changed"),
+        0 => say!("nothing changed yet").to_owned(),
+        files => say!(one "{count} file changed", many "{count} files changed", count = files),
     }
 }
 
@@ -262,30 +264,30 @@ fn keys_of(app: &App, overview: &Task, part: Part) -> (Vec<Button>, String) {
     let talk = app.talk.as_ref().filter(|talk| talk.is_open());
     if talk.is_some_and(|talk| talk.phase == Phase::Typing) {
         let all = vec![
-            Button::new(control('g'), "ctrl+g", "Stop typing"),
-            Button::new(Press::Do(KeyAction::Finish), "type /exit", END),
+            Button::new(control('g'), "ctrl+g", say!("Stop typing")),
+            Button::new(Press::Do(KeyAction::Finish), "type /exit", end()),
         ];
         let others = match app.layout {
-            Layout::Columns => "Other keys go to the agent",
+            Layout::Columns => say!("Other keys go to the agent"),
             // 80 columns have no room for more.
-            Layout::List => "Keys go to the agent",
+            Layout::List => say!("Keys go to the agent"),
         };
         return (all, others.to_owned());
     }
     let keys = &app.settings.keys().on(Window::Talk);
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, say!("More"))];
     if talk.is_some() {
         all.extend([
-            Button::of(keys, KeyAction::Talk, "Type"),
-            Button::of(keys, KeyAction::Finish, END),
+            Button::of(keys, KeyAction::Talk, say!("Type")),
+            Button::of(keys, KeyAction::Finish, end()),
         ]);
     }
-    all.push(Button::of(keys, KeyAction::Back, "Back"));
+    all.push(Button::of(keys, KeyAction::Back, say!("Back")));
     let other = part.other().name();
     let scroll = match app.layout {
-        Layout::Columns if part == Part::Terminal => "Scroll the terminal",
-        Layout::Columns => "Scroll the changes",
-        Layout::List => "Scroll",
+        Layout::Columns if part == Part::Terminal => say!("Scroll the terminal"),
+        Layout::Columns => say!("Scroll the changes"),
+        Layout::List => say!("Scroll"),
     };
     let moves = moving(keys, [KeyAction::Down, KeyAction::Up], scroll);
     all.push(Button::of(keys, KeyAction::OtherPart, other));

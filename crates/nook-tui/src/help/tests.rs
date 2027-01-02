@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use nook_protocol::task::{TaskId, TaskState};
+use nook_words::{Language, say, with_language};
 
 use super::{Meaning, Topic};
 use crate::app::{App, Bottom};
@@ -10,7 +11,7 @@ use crate::fixtures::*;
 use crate::keys::fill;
 use crate::menu::tests::{Made, screens};
 use crate::motion::TURN;
-use crate::parts::control;
+use crate::parts::{columns, control};
 use crate::terminal::Keyboard;
 use crate::theme::Scheme;
 use crate::ui::Does;
@@ -201,32 +202,40 @@ fn no_key_reaches_the_screen_behind_it() {
 
 #[test]
 fn nothing_that_it_says_is_cut_off() {
+    let mut cut = Vec::new();
     let keyboards = [Keyboard::Exact, Keyboard::Plain];
-    for (size, keyboard) in SIZES
-        .into_iter()
-        .flat_map(|size| keyboards.map(|it| (size, it)))
-    {
+    for (language, size, keyboard) in Language::ALL.into_iter().flat_map(|language| {
+        let all = SIZES.into_iter();
+        all.flat_map(move |size| keyboards.map(|it| (language, size, it)))
+    }) {
         for topic in Topic::ALL {
             let mut app = app(Scheme::Plain, vec![]);
             app.keyboard = keyboard;
             app.help = Some(topic);
-            let screen = text(&render(&mut app, size.0, size.1));
-            let right = |line: &str| {
-                let inside = line.split('│').nth(2)?;
-                Some(inside.split_whitespace().collect::<Vec<_>>().join(" "))
-            };
-            let rows: Vec<String> = screen.lines().filter_map(right).collect();
-            let said = rows.join(" ");
-            let all = topic.page().groups.iter().copied().flatten();
+            let (screen, groups, larger) = with_language(language, || {
+                let screen = text(&render(&mut app, size.0, size.1));
+                (screen, topic.groups(), say!("A larger window shows more"))
+            });
+            // Japanese breaks a line also where no space is.
+            let whole = |said: &str| said.split_whitespace().collect::<String>();
+            let rows = screen.lines().filter_map(|line| line.split('│').nth(2));
+            let said = whole(&rows.collect::<String>());
             let keys = app.settings.keys();
-            for Meaning { term, text, .. } in all.filter(|it| it.holds_for(keyboard, keys)) {
-                let wanted = fill(keys, &format!("{term} {text}"));
-                assert!(said.contains(&wanted), "{size:?} {wanted}: {screen}");
+            let holds = |it: &Meaning| it.holds_for(keyboard, keys);
+            let all = groups.into_iter().flatten().filter(holds);
+            for Meaning { term, text, .. } in all {
+                let wanted = whole(&fill(keys, &format!("{term} {text}")));
+                if !said.contains(&wanted) {
+                    cut.push(format!("{language:?} {size:?} {topic:?}: {wanted}"));
+                }
             }
-            assert!(rows.concat().contains(&topic.url()), "{size:?}: {screen}");
-            assert!(!screen.contains("A larger window"), "{size:?}: {screen}");
+            assert!(said.contains(&topic.url()), "{size:?}: {screen}");
+            if screen.contains(larger) {
+                cut.push(format!("{language:?} {size:?}: {screen}"));
+            }
         }
     }
+    assert!(cut.is_empty(), "{}", cut.join("\n"));
     let mut app = app(Scheme::Plain, vec![]);
     app.help = Some(Topic::Keys);
     let screen = text(&render(&mut app, 80, 18));
@@ -236,10 +245,39 @@ fn nothing_that_it_says_is_cut_off() {
     }
 }
 
+/// A word as wide as the place of the words would else touch its text, or have a row of its own.
+#[test]
+fn a_word_and_what_it_means_are_apart_and_in_the_same_row_in_every_language() {
+    for (language, topic) in Language::ALL
+        .into_iter()
+        .flat_map(|language| Topic::ALL.map(|topic| (language, topic)))
+    {
+        let mut app = app(Scheme::Plain, vec![]);
+        app.help = Some(topic);
+        let (screen, groups) = with_language(language, || {
+            (text(&render(&mut app, 120, 34)), topic.groups())
+        });
+        let rows = screen.lines().filter_map(|line| line.split('│').nth(2));
+        let rows: Vec<_> = rows.map(str::trim).collect();
+        let keys = app.settings.keys();
+        let words = { groups.iter().flatten() }.filter(|it| {
+            !it.term.contains('<') && it.holds_for(app.keyboard, keys) && columns(it.term) <= 12
+        });
+        for Meaning { term, .. } in words {
+            let is_beside = |row: &&str| {
+                let text = row.strip_prefix(term);
+                text.is_some_and(|text| text.starts_with(' ') && !text.trim().is_empty())
+            };
+            let place = format!("{language:?} {topic:?} {term}");
+            assert!(rows.iter().any(is_beside), "{place}: {screen}");
+        }
+    }
+}
+
 fn terms(topics: &[Topic], keyboard: Keyboard) -> BTreeSet<String> {
     let keys = Keys::default();
-    let groups = topics.iter().flat_map(|topic| topic.page().groups);
-    let meanings = groups.copied().flatten();
+    let groups = topics.iter().flat_map(|topic| topic.groups());
+    let meanings = groups.flatten();
     let meanings = meanings.filter(|it| it.holds_for(keyboard, &keys));
     let terms: Vec<_> = meanings.map(|it| fill(&keys, it.term)).collect();
     let words = terms.iter().flat_map(|it| it.split(' '));

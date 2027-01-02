@@ -10,6 +10,7 @@ use nook_protocol::cause::{self, ActionKind, NeedsYou};
 use nook_protocol::status::TaskReport;
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
+use nook_words::{said_by_daemon, say};
 
 use crate::action::Action;
 use crate::app::App;
@@ -24,8 +25,6 @@ use crate::ui::{Area, Ui};
 use crate::ui_settings::{KeyAction, Keys};
 
 use ratatui::layout::Rect;
-
-const NOTHING: &str = "nook does not know what helps";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum By {
@@ -80,18 +79,25 @@ impl By {
                 ((large, action.button(overview, keys)), action.hue())
             }
             Self::Talk if overview.has_open_talk() => (
-                both(KeyAction::Talk, "Go on talking", "Go on talking"),
+                both(
+                    KeyAction::Talk,
+                    say!("Go on talking"),
+                    say!("Go on talking"),
+                ),
                 Hue::Mauve,
             ),
             Self::Talk => (
-                both(KeyAction::Talk, "Talk to the agent", "Talk"),
+                both(KeyAction::Talk, say!("Talk to the agent"), say!("Talk")),
                 Hue::Mauve,
             ),
             Self::NoMerge => {
                 let button = |is_small| Action::waiting_merge(overview, is_small, keys);
                 ((button(false)?, button(true)?), Hue::Green)
             }
-            Self::Page => (both(KeyAction::Page, "Open on GitHub", "GitHub"), Hue::Blue),
+            Self::Page => (
+                both(KeyAction::Page, say!("Open on GitHub"), "GitHub"),
+                Hue::Blue,
+            ),
             Self::Hand => return None,
         };
         Some((large, small, hue))
@@ -120,9 +126,9 @@ pub(crate) struct Then<'a> {
 /// What an action does that the core does not name, because it helps for no cause.
 fn does(action: Action) -> &'static str {
     match action {
-        Action::Stop => "stops the agent",
-        Action::Merge => "merges the pull request on GitHub",
-        _ => "opens a dialog that says what it does",
+        Action::Stop => say!("stops the agent"),
+        Action::Merge => say!("merges the pull request on GitHub"),
+        _ => say!("opens a dialog that says what it does"),
     }
 }
 
@@ -182,7 +188,7 @@ impl<'a> Then<'a> {
             // Its dialog has both.
             match steps.iter_mut().find(same) {
                 Some(step) if step.does == does => {}
-                Some(step) => step.does = format!("{}, or {does}", step.does),
+                Some(step) => step.does = say!("{this}, or {that}", this = step.does, that = does),
                 None => steps.push(Step {
                     by,
                     goes_on: action.goes_on,
@@ -198,7 +204,7 @@ impl<'a> Then<'a> {
         let has = |steps: &[Step], by| steps.iter().any(|step| step.by == by);
         if can_talk(needs_you) && talk::is_possible(overview) && !has(&steps, By::Talk) {
             let at = steps.iter().take_while(|step| step.goes_on).count();
-            let does = "lets you talk with the agent about it";
+            let does = say!("lets you talk with the agent about it");
             steps.insert(at, instead(By::Talk, does));
         }
         for action in offered(overview, Some(needs_you)) {
@@ -208,16 +214,19 @@ impl<'a> Then<'a> {
             }
         }
         if Action::merge_waits(overview) {
-            steps.push(instead(By::NoMerge, "says why it cannot be merged now"));
+            steps.push(instead(
+                By::NoMerge,
+                say!("says why it cannot be merged now"),
+            ));
         }
         if has_page {
-            steps.push(instead(By::Page, "opens its page in the browser"));
+            steps.push(instead(By::Page, say!("opens its page in the browser")));
         }
         if !steps.iter().any(|step| step.goes_on) {
             let nothing = Step {
                 by: By::Hand,
                 goes_on: true,
-                does: NOTHING.to_owned(),
+                does: say!("nook does not know what helps").to_owned(),
             };
             steps.insert(0, nothing);
         }
@@ -248,10 +257,14 @@ impl<'a> Then<'a> {
         let first = self.goes_on().next();
         first.map_or_else(String::new, |first| match self.button(first) {
             _ if first.by == By::Act(Action::Approve) && talks => {
-                "Approve goes on, talk goes back".to_owned()
+                say!("Approve goes on, talk goes back").to_owned()
             }
             Some((button, ..)) if !button.label().is_empty() => {
-                format!("{} {}", button.label(), first.does)
+                say!(
+                    "{button} {does}",
+                    button = button.label(),
+                    does = first.does
+                )
             }
             _ => sentence(&first.does),
         })
@@ -263,7 +276,7 @@ impl<'a> Then<'a> {
         let mut area = area.inset();
         area.take_left(1);
         let mut row = area.take_top(1);
-        ui.put_next(&mut row, "Then", theme.bold(Hue::Text));
+        ui.put_next(&mut row, say!("Then"), theme.bold(Hue::Text));
         row.take_left(1);
         let mut said: Vec<&str> = Vec::new();
         let mut under_the_mouse = None;
@@ -276,7 +289,11 @@ impl<'a> Then<'a> {
                 if row.width < wanted + 4 {
                     break;
                 }
-                ui.put_next(&mut row, "or", theme.fg(Hue::Dim));
+                ui.put_next(
+                    &mut row,
+                    say!("or", as "between two buttons"),
+                    theme.fg(Hue::Dim),
+                );
                 row.take_left(2);
                 has_or = true;
             }
@@ -308,7 +325,7 @@ impl<'a> Then<'a> {
         area.take_left(6);
         let decides = self.goes_on().any(|it| it.by == By::Act(Action::Approve));
         if decides && self.left > 0 {
-            let text = format!("{} not looked at yet", self.left);
+            let text = say!("{count} not looked at yet", count = self.left);
             ui.put_next(&mut area, &text, theme.fg(Hue::Yellow));
             area.take_left(2);
         }
@@ -340,7 +357,7 @@ impl<'a> Then<'a> {
 
     /// Whether [`Self::keys`] has room for all of the first thing that goes on.
     pub(crate) fn fits(&self, width: u16) -> bool {
-        let room = width.saturating_sub(columns("Then") + 2);
+        let room = width.saturating_sub(columns(say!("Then")) + 2);
         self.goes_on()
             .next()
             .is_some_and(|step| match self.button(step) {
@@ -351,7 +368,7 @@ impl<'a> Then<'a> {
 
     pub(crate) fn keys(&self, ui: &mut Ui<'_>, row: &mut Rect) {
         let theme = ui.theme();
-        ui.put_next(row, "Then", theme.bold(Hue::Text));
+        ui.put_next(row, say!("Then"), theme.bold(Hue::Text));
         for step in self.goes_on() {
             let Some((_, small, _)) = self.button(step) else {
                 row.take_left(2);
@@ -490,9 +507,11 @@ impl App {
 
 /// What a person does by hand names the command, if there is one.
 fn said(action: &cause::Action) -> String {
-    let does = one_line(&action.does);
+    let does = one_line(&said_by_daemon(&action.does));
     match &action.command {
-        Some(command) if By::of(action.kind) == By::Hand => format!("`{command}` {does}"),
+        Some(command) if By::of(action.kind) == By::Hand => {
+            say!("`{command}` {does}", command, does)
+        }
         _ => does,
     }
 }

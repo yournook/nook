@@ -8,6 +8,7 @@ use std::time::Duration;
 use nook_protocol::config::Notify;
 use nook_protocol::paths::NookDir;
 use nook_protocol::text::one_line;
+use nook_words::say;
 
 use crate::Message;
 use crate::app::{App, Bottom};
@@ -53,9 +54,10 @@ pub(crate) fn watch(nook: &NookDir, told: Look, sender: &Sender<Message>) {
 
 impl App {
     pub(crate) fn begin_with_settings(&mut self, look: &Look) {
-        let (settings, wrong) = InUse::begin(look);
-        *self.settings = settings;
+        *self.settings = InUse::begin(look).0;
         self.use_settings();
+        // Only now is it known in which language to say this.
+        let (_, wrong) = InUse::begin(look);
         if let Some(wrong) = first_of(&wrong) {
             self.bottom = Bottom::Wrong(wrong);
         }
@@ -80,6 +82,7 @@ impl App {
         let is_new = message(&said).is_some();
         if is_new
             && let Bottom::Wrong(text) | Bottom::Done { text, .. } = &self.bottom
+            // Each of these begins with it in every language.
             && text.starts_with(UI_FILE)
         {
             self.bottom = Bottom::Keys;
@@ -104,6 +107,7 @@ impl App {
         };
         self.clipboard.copies = settings.is_on(Setting::Copy);
         self.has_motion = settings.is_on(Setting::Motion);
+        (self.speaks)(settings.language());
     }
 }
 
@@ -121,13 +125,13 @@ fn first_of(wrong: &[String]) -> Option<String> {
     let first = one_line(first);
     Some(match others.len() {
         0 => format!("{first}."),
-        more => format!("{first}. `nook ui` lists {more} more."),
+        more => say!("{first}. `nook ui` lists {more} more.", first, more),
     })
 }
 
 fn message(said: &Said) -> Option<Bottom> {
     let settings = said.took.iter();
-    let settings = settings.map(|(setting, is_on)| format!("{setting} = {is_on}"));
+    let settings = settings.map(|(setting, value)| format!("{setting} = {value}"));
     let keys = said.took_keys.iter();
     let keys = keys.map(|(name, keys)| format!("{name} = {keys}"));
     let took = settings.chain(keys).collect::<Vec<_>>().join(", ");
@@ -135,13 +139,18 @@ fn message(said: &Said) -> Option<Bottom> {
         return Some(Bottom::Wrong(if took.is_empty() {
             wrong
         } else {
-            format!("{wrong} New: {took}.")
+            say!("{wrong} New: {took}.", wrong, took)
         }));
     }
     if !took.is_empty() {
-        return Some(Bottom::done(format!("{UI_FILE} has changed: {took}.")));
+        return Some(Bottom::done(say!(
+            "{file} has changed: {took}.",
+            file = UI_FILE,
+            took,
+        )));
     }
-    { said.is_right_again }.then(|| Bottom::done(format!("{UI_FILE} has no mistake anymore.")))
+    { said.is_right_again }
+        .then(|| Bottom::done(say!("{file} has no mistake anymore.", file = UI_FILE,)))
 }
 
 #[cfg(test)]

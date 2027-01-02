@@ -1,4 +1,5 @@
 use nook_protocol::board::Group;
+use nook_words::say;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::action::Action;
@@ -19,17 +20,22 @@ use ratatui::crossterm::event::{
 };
 use ratatui::layout::{Position, Rect};
 
-const ESCAPE_HINT: &str = "Press <leave> twice to leave nook. The tasks keep running.";
+fn escape_hint() -> &'static str {
+    say!("Press <leave> twice to leave nook. The tasks keep running.")
+}
 
 pub(crate) const WHEEL_ROWS: isize = 3;
 
-pub(crate) const LETTER_HINT: &str = "The keys are English letters. Switch the input to English.";
+pub(crate) fn letter_hint() -> &'static str {
+    say!("The keys are English letters. Switch the input to English.")
+}
 
 /// What comes first is above what comes after it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Top {
     Help(Topic),
     Usage,
+    NewVersion,
     Agree,
     Form,
     ProjectForm,
@@ -53,6 +59,9 @@ impl App {
             Event::FocusGained => self.notifier.has_focus = Some(true),
             Event::FocusLost => self.notifier.has_focus = Some(false),
             _ => {}
+        }
+        if matches!(event, Event::Key(_) | Event::Paste(_)) {
+            self.new_version.last_input = Some(self.clock);
         }
         self.forget_what_was_sent(&event);
         if self.ends_selection(&event) || self.sign_in_event(&event) || self.talk_event(&event) {
@@ -99,6 +108,7 @@ impl App {
         }
         match self.bottom {
             _ if self.shows_usage.is_some() => Top::Usage,
+            _ if self.new_version.dialog.is_open() => Top::NewVersion,
             _ if self.agree.is_some() => Top::Agree,
             _ if self.form.is_some() => Top::Form,
             _ if self.project_form.is_some() => Top::ProjectForm,
@@ -181,6 +191,7 @@ impl App {
         match top {
             Top::Help(topic) => self.help_key(topic, key),
             Top::Usage => self.usage_key(key),
+            Top::NewVersion => self.new_version_key(key),
             Top::Agree => self.agree_key(key),
             Top::Form => self.form_key(key),
             Top::ProjectForm => self.project_form_key(key),
@@ -211,7 +222,7 @@ impl App {
         match key.code {
             KeyCode::Esc if self.search.is_some() => self.search = None,
             KeyCode::Esc => {
-                let hint = keys::fill(self.settings.keys(), ESCAPE_HINT);
+                let hint = keys::fill(self.settings.keys(), escape_hint());
                 self.bottom = Bottom::Message(hint);
             }
             KeyCode::Char(digit @ '0'..='9') => self.number_on_the_board(typed, digit),
@@ -222,7 +233,7 @@ impl App {
     /// If it is a letter of another script, the user may not know why it does nothing.
     pub(crate) fn other_key(&mut self, code: KeyCode) {
         if matches!(code, KeyCode::Char(char) if !char.is_ascii()) {
-            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            self.bottom = Bottom::Wrong(letter_hint().to_owned());
         }
     }
 
@@ -316,7 +327,7 @@ impl App {
             None => details.find_again(forward),
         };
         if !found {
-            self.bottom = Bottom::Wrong("This text does not have it.".to_owned());
+            self.bottom = Bottom::Wrong(say!("This text does not have it.").to_owned());
         }
     }
 
@@ -354,8 +365,9 @@ impl App {
         let action = Action::ALL.into_iter().find(|it| it.name() == name);
         let is_for_task = action.is_some() || matches!(&*name, "talk" | "issue");
         if is_for_task && self.command_for != self.current_card() {
-            self.bottom = Bottom::Wrong(format!(
-                "Another task was chosen meanwhile. Nothing happened. Type :{name} again."
+            self.bottom = Bottom::Wrong(say!(
+                "Another task was chosen meanwhile. Nothing happened. Type :{name} again.",
+                name
             ));
             return;
         }
@@ -384,10 +396,12 @@ impl App {
             }
             (_, Some(action)) if rest.is_empty() => self.act(action, ""),
             (_, Some(_)) => {
-                self.bottom =
-                    Bottom::Wrong(format!("{name} is for the chosen task and takes no text."));
+                self.bottom = Bottom::Wrong(say!(
+                    "{name} is for the chosen task and takes no text.",
+                    name
+                ));
             }
-            _ => self.bottom = Bottom::Wrong(format!("Not a command: {text}")),
+            _ => self.bottom = Bottom::Wrong(say!("Not a command: {text}", text)),
         }
     }
 
@@ -519,6 +533,7 @@ impl App {
         match self.top() {
             Top::Help(_) => self.help = None,
             Top::Usage => self.leave_usage(),
+            Top::NewVersion => self.new_version.dialog.close(),
             Top::Agree => self.agree = None,
             Top::Menu => self.menu = None,
             Top::Form => self.close_form(),
@@ -534,6 +549,7 @@ impl App {
     fn open_page_of_window(&mut self) {
         match self.top() {
             Top::Help(topic) => self.read_more(topic),
+            Top::NewVersion => self.open_page_of_new_version(),
             Top::Agree => self.open_page_of_agreement(),
             _ => {}
         }
@@ -549,6 +565,7 @@ impl App {
         let rows = steps * WHEEL_ROWS;
         match self.top() {
             Top::Help(topic) => return self.help = Some(topic.step(steps)),
+            Top::NewVersion => return self.scroll_new_version(steps),
             Top::Agree => return self.scroll_agreement(steps),
             // The row stays while a question is about it or a sign-in covers it.
             Top::Usage if self.account_dialog.question.is_some() || self.sign_in.is_some() => {

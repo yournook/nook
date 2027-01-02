@@ -46,6 +46,8 @@ mod menu;
 mod motion;
 mod new_project;
 mod new_project_view;
+mod new_version;
+mod new_version_view;
 mod no_resume;
 mod notice;
 mod notify;
@@ -89,13 +91,14 @@ mod view;
 mod waits;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use anyhow::{Context, bail};
 use nook_client::clock::TimeZone;
+use nook_client::update::{News, Told, Version, Watch, Work, other_command, own_program};
 use nook_client::{Address, Connection};
 use nook_protocol::account::AccountList;
 use nook_protocol::config::Notify;
@@ -112,6 +115,7 @@ use crate::clipboard::Clipboard;
 use crate::daemon::{Access, Accesses, Follower};
 use crate::late_answer::{Events, next_event};
 use crate::machine::{MachineId, Machines};
+use crate::new_version::{NewVersion, OpenAt};
 use crate::notify::Notifier;
 use crate::pace::Pace;
 use crate::reader::{Read, Wanted};
@@ -120,6 +124,8 @@ use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
 use crate::ui_settings::Look;
+
+pub use crate::new_version::Again;
 
 /// After this long without a message the loop draws again, so that the ages of the tasks move.
 const TICK: Duration = Duration::from_secs(1);
@@ -140,6 +146,10 @@ enum Message {
     Attached(u64, Line),
     Session(session::Update),
     Settings(Look),
+    /// What is known of newer versions of nook.
+    News(News),
+    /// What became of what the dialog about an update asked for.
+    Told(Told),
     Leave,
     Ended(String),
 }
@@ -148,15 +158,21 @@ enum Message {
 /// has the settings of this machine.
 ///
 /// It begins with the board of the project in whose repository the user is, or else with the one
-/// that was open last, or else with that of the first project.
+/// that was open last, or else with that of the first project. If the program before this one was
+/// updated, `open_at` is where that ended, and it begins there.
 ///
-/// The terminal is restored in every case.
+/// The terminal is restored in every case. If it returns a program, that takes the place of this
+/// process.
 pub fn run(
     nook: &NookDir,
     address: &Address,
     list: ProjectList,
     connection: Connection,
-) -> anyhow::Result<()> {
+    open_at: Option<&str>,
+) -> anyhow::Result<Option<Again>> {
+    // Before an update can put another one there.
+    let program = own_program()?;
+    let open_at = open_at.map(OpenAt::read);
     let shown_last = last::file(nook, address);
     let theme = Theme::detect(
         std::env::var_os("NO_COLOR").as_deref(),
@@ -164,18 +180,7 @@ pub fn run(
         std::env::var_os("COLORTERM").as_deref(),
     );
     let (sender, receiver) = mpsc::channel();
-    let mut signals =
-        Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
-    spawn("signal", &sender, move |sender| {
-        if signals.forever().next().is_some() {
-            let _ = sender.send(Message::Leave);
-            // crossterm never returns from a question to a terminal that is
-            // gone, so the loop that takes the message may never start.
-            thread::sleep(LEAVE_WITHIN);
-            give_back();
-            std::process::exit(1);
-        }
-    });
+    leave_at_a_signal(&sender)?;
     let mut machines = Machines::default();
     let machine = machines.add(address.into(), list.home);
     let access = Access::new(machine, address);
@@ -197,7 +202,10 @@ pub fn run(
         Place::Elsewhere => (None, None),
     };
     let saved = last::load(&shown_last);
-    spaces.begin(machine, here.as_ref(), saved.as_ref());
+    match open_at.as_ref().and_then(|at| at.last(saved.as_ref())) {
+        Some(before) => spaces.begin(machine, None, Some(&before)),
+        None => spaces.begin(machine, here.as_ref(), saved.as_ref()),
+    }
     let follower = Follower::new(access);
     follower.fit(&spaces);
     let on_machines = OnMachines {
@@ -215,7 +223,8 @@ pub fn run(
         let (nook, look) = (nook.clone(), look.clone());
         move |sender| ui_file::watch(&nook, look, &sender)
     });
-    with_terminal(|terminal, keyboard| {
+    let to_worker = follow_versions(nook, &program, address, &sender);
+    let open_at = with_terminal(|terminal, keyboard| {
         spawn("input", &sender, |sender| {
             let mut events = Events::new(next_event);
             while let Ok(event) = events.read() {
@@ -233,7 +242,10 @@ pub fn run(
         app.told_open = saved.map(|last| (machine, last));
         app.keyboard = keyboard;
         app.zone = TimeZone::system();
-        if let Some(folder) = unregistered {
+        *app.new_version = NewVersion::new(other_command(&program));
+        if let Some(at) = &open_at {
+            app.begin_at(machine, at);
+        } else if let Some(folder) = unregistered {
             app.started_in_unregistered(machine, folder);
         }
         let in_tmux = notify::is_tmux(
@@ -242,16 +254,34 @@ pub fn run(
         );
         app.notifier = Notifier::new(Notify::default(), in_tmux);
         app.clipboard = Clipboard::new(in_tmux);
+        app.speaks = nook_words::choose;
         app.begin_with_settings(&look);
         event_loop(
             terminal,
             app,
             long,
             &receiver,
-            (&readers, &todo),
+            (&readers, &todo, &to_worker),
             &on_machines,
         )
-    })
+    })?;
+    Ok(open_at.map(|open_at| Again { program, open_at }))
+}
+
+fn leave_at_a_signal(sender: &Sender<Message>) -> anyhow::Result<()> {
+    let mut signals =
+        Signals::new([SIGTERM, SIGHUP, SIGINT]).context("could not listen for signals")?;
+    spawn("signal", sender, move |sender| {
+        if signals.forever().next().is_some() {
+            let _ = sender.send(Message::Leave);
+            // crossterm never returns from a question to a terminal that is
+            // gone, so the loop that takes the message may never start.
+            thread::sleep(LEAVE_WITHIN);
+            give_back();
+            std::process::exit(1);
+        }
+    });
+    Ok(())
 }
 
 type Readers = BTreeMap<MachineId, Sender<Option<Wanted>>>;
@@ -294,6 +324,25 @@ struct OnMachines {
     last: BTreeMap<MachineId, PathBuf>,
     accesses: Accesses,
     followers: Vec<Follower>,
+}
+
+/// Returns what updates the `program` of this process.
+fn follow_versions(
+    nook: &NookDir,
+    program: &Path,
+    address: &Address,
+    sender: &Sender<Message>,
+) -> Sender<Work> {
+    let watch = Watch::new(nook.clone(), program.to_owned(), Version::own());
+    spawn("version", sender, |sender| {
+        new_version::watch(watch, &sender);
+    });
+    let (to_worker, asked) = mpsc::channel();
+    let worker = new_version::worker(nook, program, address);
+    spawn("update", sender, move |sender| {
+        new_version::serve(&worker, &asked, &sender);
+    });
+    to_worker
 }
 
 /// It reports to `sender` however it ends.
@@ -368,14 +417,15 @@ fn patience(app: &App, now: Instant) -> Duration {
     earlier.into_iter().flatten().fold(TICK, Duration::min)
 }
 
+/// Returns where the program in the new version begins, if the UI ends for that.
 fn event_loop(
     terminal: &mut Tui,
     mut app: App,
     mut long: Long,
     receiver: &Receiver<Message>,
-    (readers, todo): (&Readers, &Sender<Ask>),
+    (readers, todo, to_worker): (&Readers, &Sender<Ask>, &Sender<Work>),
     on_machines: &OnMachines,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<Option<String>> {
     let mut asked = None;
     let mut pace = Pace::new(Instant::now());
     // How long the next drawing still waits for more output of an agent.
@@ -435,17 +485,29 @@ fn event_loop(
                     }
                 }
                 Message::Settings(look) => app.settings_changed(&look),
+                Message::News(news) => app.update_told(|dialog| dialog.looked(news)),
+                Message::Told(told) => app.update_told(|dialog| dialog.told(told)),
                 Message::Leave => app.leave = true,
                 Message::Ended(what) => bail!(what),
             }
             if app.leave {
-                // What was typed before still reaches the agent.
-                pass_on(&mut app, &mut long, todo, on_machines);
-                if let Some((machine, before, last)) = app.open_at_the_end() {
-                    last::replace(&on_machines.last[&machine], before, &last);
-                }
-                return Ok(());
+                break;
             }
+        }
+        if !app.leave {
+            app.go_on_updating();
+        }
+        for work in app.new_version.to_worker.drain(..) {
+            // A thread that has ended is reported as a message.
+            let _ = to_worker.send(work);
+        }
+        if app.leave {
+            // What was typed before still reaches the agent.
+            pass_on(&mut app, &mut long, todo, on_machines);
+            if let Some((machine, before, last)) = app.open_at_the_end() {
+                last::replace(&on_machines.last[&machine], before, &last);
+            }
+            return Ok(app.starts_again_at());
         }
         app.go_on_selecting();
         pass_on(&mut app, &mut long, todo, on_machines);

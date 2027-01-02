@@ -1,6 +1,8 @@
+use nook_words::say;
+
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::keys::has;
 use crate::terminal::Keyboard;
 use crate::theme::Hue;
@@ -60,21 +62,15 @@ impl Meaning {
     }
 }
 
-/// All of it has to fit into a terminal of 80 columns and 24 rows.
-pub(crate) struct Page {
-    pub(crate) title: &'static str,
-    /// The page below [`DOCS`] that has more about it, with the heading of the part that is about
-    /// it, as GitHub links to it.
-    address: &'static str,
-    /// An empty row separates two groups.
-    pub(crate) groups: &'static [&'static [Meaning]],
-}
+/// An empty row separates two groups. All of it has to fit into a terminal of 80 columns and 24
+/// rows, in every language.
+pub(crate) type Groups = Vec<Vec<Meaning>>;
 
-const fn says(term: &'static str, text: &'static str) -> Meaning {
+fn says(term: &'static str, text: &'static str) -> Meaning {
     colored(term, text, Hue::Yellow)
 }
 
-const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
+fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
     Meaning {
         term,
         text,
@@ -83,7 +79,7 @@ const fn colored(term: &'static str, text: &'static str, hue: Hue) -> Meaning {
     }
 }
 
-const fn says_only(only: Only, term: &'static str, text: &'static str) -> Meaning {
+fn says_only(only: Only, term: &'static str, text: &'static str) -> Meaning {
     Meaning {
         only,
         ..says(term, text)
@@ -98,356 +94,447 @@ const STEPS: &[KeyAction] = &[
     KeyAction::Right,
 ];
 
-const COLUMNS: Page = Page {
-    title: "The columns",
-    address: "terminal-ui/board.md",
-    groups: &[
-        &[
-            colored("Queued", "Waits for a slot or other tasks.", Hue::Dim),
-            colored("Working", "It runs. \"quiet 4m\": no output.", Hue::Blue),
-            says("Needs you", "Waits for you to decide or answer."),
-            colored("Ready", "Passed. Its pull request is left.", Hue::Green),
-            colored("4 of 4", "Slots in use, of all slots.", Hue::Dim),
-            colored("Before", "The chosen task needs this one.", Hue::Blue),
-            colored("After", "This one needs the chosen task.", Hue::Blue),
+fn columns() -> Groups {
+    vec![
+        vec![
+            colored(
+                say!("Queued"),
+                say!("Waits for a slot or other tasks."),
+                Hue::Dim,
+            ),
+            colored(
+                say!("Working"),
+                say!("It runs. \"quiet 4m\": no output."),
+                Hue::Blue,
+            ),
+            says(
+                say!("Needs you"),
+                say!("Waits for you to decide or answer."),
+            ),
+            colored(
+                say!("Ready"),
+                say!("Passed. Its pull request is left."),
+                Hue::Green,
+            ),
+            colored(
+                say!("4 of 4"),
+                say!("Slots in use, of all slots."),
+                Hue::Dim,
+            ),
+            colored(
+                say!("Before", as "beside the chosen task"),
+                say!("The chosen task needs this one."),
+                Hue::Blue,
+            ),
+            colored(
+                say!("After", as "beside the chosen task"),
+                say!("This one needs the chosen task."),
+                Hue::Blue,
+            ),
         ],
-        &[
-            says("<next_needing>", "The next task that needs you."),
-            says("<previous_needing>", "The one before."),
-            says("<closed>", "Merged, cleaned, or dropped tasks."),
-            says("<new>", "Starts a new task."),
-            says("claude -", "The usage of your plan is unknown."),
+        vec![
+            says("<next_needing>", say!("The next task that needs you.")),
+            says("<previous_needing>", say!("The one before.")),
+            says("<closed>", say!("Merged, cleaned, or dropped tasks.")),
+            says("<new>", say!("Starts a new task.")),
+            says("claude -", say!("The usage of your plan is unknown.")),
         ],
-    ],
-};
+    ]
+}
 
-const PROJECTS: Page = Page {
-    title: "The projects",
-    address: "terminal-ui/projects.md",
-    groups: &[
-        &[
-            says("? ▸ · ✓", "Need you, at work, waiting, ready."),
-            says("●", "Needs you, and you have not looked."),
-            says("+2", "Tasks that need you elsewhere."),
-            colored("!", "No connection. The numbers are old.", Hue::Red),
-            colored("■", "Stopped. <stop_project> starts it again.", Hue::Yellow),
+fn projects() -> Groups {
+    vec![
+        vec![
+            says("? ▸ · ✓", say!("Need you, at work, waiting, ready.")),
+            says("●", say!("Needs you, and you have not looked.")),
+            says("+2", say!("Tasks that need you elsewhere.")),
+            colored("!", say!("No connection. The numbers are old."), Hue::Red),
+            colored(
+                "■",
+                say!("Stopped. <stop_project> starts it again."),
+                Hue::Yellow,
+            ),
         ],
-        &[
+        vec![
             says(
                 "<projects> <switch_list>",
-                "Goes to the list or back, hides it.",
+                say!("Goes to the list or back, hides it."),
             ),
-            says("1-9", "In the list: goes to that number."),
+            says("1-9", say!("In the list: goes to that number.")),
             says_only(
                 Only::WithExactKeys,
                 "ctrl+1-9",
-                "The same, also from the board.",
+                say!("The same, also from the board."),
             ),
-            says("<projects.talk>", "In the list: talks to its lead."),
-            says("<add_project> +", "In the list: adds a repository."),
-            says("<edit_project>", "In the list: its name, its group."),
-            says("<stop_project>", "In the list: stops or starts it."),
-            says("<remove_project>", "Removes it there. Deletes nothing."),
+            says("<projects.talk>", say!("In the list: talks to its lead.")),
+            says("<add_project> +", say!("In the list: adds a repository.")),
+            says("<edit_project>", say!("In the list: its name, its group.")),
+            says("<stop_project>", say!("In the list: stops or starts it.")),
+            says(
+                "<remove_project>",
+                say!("Removes it there. Deletes nothing."),
+            ),
         ],
-    ],
-};
+    ]
+}
 
-const GROUPS: Page = Page {
-    title: "Groups of projects",
-    address: "terminal-ui/groups.md",
-    groups: &[
-        &[
-            says("Group", "Has a board with all their tasks."),
-            says("11", "The first project of group 1."),
-            says("<fold> ▾ ▸", "In the list: hides or shows them."),
+fn groups() -> Groups {
+    vec![
+        vec![
+            says(say!("Group"), say!("Has a board with all their tasks.")),
+            says("11", say!("The first project of group 1.")),
+            says("<fold> ▾ ▸", say!("In the list: hides or shows them.")),
             says(
                 "<edit_project>",
-                "In the list: puts a project into a group, or renames a group.",
+                say!("In the list: puts a project into a group, or renames a group."),
             ),
-            says("<remove_project>", "In the list: removes only the group."),
+            says(
+                "<remove_project>",
+                say!("In the list: removes only the group."),
+            ),
         ],
-        &[
+        vec![
             says(
                 "<next_project/previous_project>",
-                "The next one, or the one before.",
+                say!("The next one, or the one before."),
             ),
             says_only(
                 Only::WithDefaults(NEAR_PROJECTS),
                 "ctrl+↑ ↓",
-                "The same. On macOS, Mission Control and App Exposé take them. Free \
+                say!(
+                    "The same. On macOS, Mission Control and App Exposé take them. Free \
                  them in System Settings, Keyboard, Keyboard Shortcuts, Mission Control. \
-                 <next_project/previous_project> always work.",
+                 <next_project/previous_project> always work."
+                ),
             ),
         ],
-    ],
-};
+    ]
+}
 
-const CARD: Page = Page {
-    title: "The line of a task",
-    address: "terminal-ui/board.md#the-marks-on-a-card",
-    groups: &[
-        &[
-            says("Agent", "It works on a branch of its own."),
-            says("Gates", "Your commands judge the change."),
-            says("You", "You decide, if something was found."),
-            says("PR", "✓ once it can be merged now."),
-        ],
-        &[
-            colored("⠹ ▸", "Runs now; it turns if nook runs it", Hue::Blue),
-            says("?", "Waits for you"),
-            colored("✓", "Done", Hue::Green),
-            colored("✗ !", "Did not pass, or had an error", Hue::Red),
-            colored("· -", "Not yet, or not needed", Hue::Dim),
-            colored("·", "No merge: a rule, or other commits", Hue::Yellow),
-        ],
-        &[
-            says("▌ ▸", "In front of a row: it is chosen."),
-            says("↑ ↓ …", "There is more than fits."),
-        ],
-    ],
-};
-
-const GATES: Page = Page {
-    title: "Gates",
-    address: "terminal-ui/gates.md",
-    groups: &[
-        &[
+fn card() -> Groups {
+    vec![
+        vec![
             says(
-                "Gate",
-                "A command in nook.toml that judges a change, such as the tests.",
+                say!("Agent", as "a step of a task"),
+                say!("It works on a branch of its own."),
             ),
-            says("on_fail", "What happens if it does not pass."),
-            says("\"fail\"", "The task is Failed."),
+            says(
+                say!("Gates", as "a step of a task"),
+                say!("Your commands judge the change."),
+            ),
+            says(
+                say!("You", as "the step of the person"),
+                say!("You decide, if something was found."),
+            ),
+            says(say!("PR"), say!("✓ once it can be merged now.")),
+        ],
+        vec![
+            colored("⠹ ▸", say!("Runs now; it turns if nook runs it"), Hue::Blue),
+            says("?", say!("Waits for you")),
+            colored("✓", say!("Done"), Hue::Green),
+            colored("✗ !", say!("Did not pass, or had an error"), Hue::Red),
+            colored("· -", say!("Not yet, or not needed"), Hue::Dim),
+            colored("·", say!("No merge: a rule, or other commits"), Hue::Yellow),
+        ],
+        vec![
+            says("▌ ▸", say!("In front of a row: it is chosen.")),
+            says("↑ ↓ …", say!("There is more than fits.")),
+        ],
+    ]
+}
+
+fn gates() -> Groups {
+    vec![
+        vec![
+            says(
+                say!("Gate"),
+                say!("A command in nook.toml that judges a change, such as the tests."),
+            ),
+            says("on_fail", say!("What happens if it does not pass.")),
+            says("\"fail\"", say!("The task is Failed.")),
             says(
                 "\"review\"",
-                "You judge the result. It runs after the other gates passed.",
+                say!("You judge the result. It runs after the other gates passed."),
             ),
             says(
                 "exclusive",
-                "With true, it waits while another such gate runs, in any project.",
+                say!("With true, it waits while another such gate runs, in any project."),
             ),
-            says("No gate", "Nothing was checked: you decide."),
+            says(
+                say!("No gate", as "in the help"),
+                say!("Nothing was checked: you decide."),
+            ),
         ],
-        &[says(
-            "Settings",
-            "~/.nook/nook.toml is for every project. A project with gates of \
-                         its own uses only those.",
+        vec![says(
+            say!("Settings"),
+            say!(
+                "~/.nook/nook.toml is for every project. A project with gates of \
+                         its own uses only those."
+            ),
         )],
-    ],
-};
+    ]
+}
 
-const DECISIONS: Page = Page {
-    title: "Approve, reject, drop",
-    address: "terminal-ui/actions.md",
-    groups: &[&[
-        says("● ○", "A reason not seen yet, a seen one."),
+fn decisions() -> Groups {
+    vec![vec![
+        says("● ○", say!("A reason not seen yet, a seen one.")),
         colored(
-            "<approve> Approve",
-            "Accepts every reason. Its branch is then pushed, never merged.",
+            say!("<approve> Approve"),
+            say!("Accepts every reason. Its branch is then pushed, never merged."),
             Hue::Green,
         ),
         colored(
-            "<reject> Reject",
-            "Says what is wrong. The task stays.",
+            say!("<reject> Reject"),
+            say!("Says what is wrong. The task stays."),
             Hue::Red,
         ),
-        colored("<fix> Fix", "The agent fixes what is wrong.", Hue::Blue),
         colored(
-            "<resume> Resume",
-            "The agent goes on and remembers.",
+            say!("<fix> Fix"),
+            say!("The agent fixes what is wrong."),
             Hue::Blue,
         ),
         colored(
-            "<retry> Retry",
-            "It starts over, on the same files.",
+            say!("<resume> Resume"),
+            say!("The agent goes on and remembers."),
             Hue::Blue,
         ),
         colored(
-            "<recheck> Recheck",
-            "Gates only, also on your commits.",
+            say!("<retry> Retry"),
+            say!("It starts over, on the same files."),
             Hue::Blue,
         ),
         colored(
-            "<change> Change",
-            "Its priority and earlier tasks.",
+            say!("<recheck> Recheck"),
+            say!("Gates only, also on your commits."),
             Hue::Blue,
         ),
         colored(
-            "<prompt> Edit, add",
-            "What it or its next retry is told.",
+            say!("<change> Change"),
+            say!("Its priority and earlier tasks."),
             Hue::Blue,
         ),
-        colored("<stop> Stop", "Stops a run, or a planned resume.", Hue::Red),
         colored(
-            "<drop> Drop",
-            "Ends it. Keeps its branch and logs.",
+            say!("<prompt> Edit, add"),
+            say!("What it or its next retry is told."),
+            Hue::Blue,
+        ),
+        colored(
+            say!("<stop> Stop"),
+            say!("Stops a run, or a planned resume."),
             Hue::Red,
         ),
-        says("<asked>", "What every run was asked and told."),
-        says("<other_output>", "Shows the other output of a log."),
-    ]],
-};
+        colored(
+            say!("<drop> Drop"),
+            say!("Ends it. Keeps its branch and logs."),
+            Hue::Red,
+        ),
+        says("<asked>", say!("What every run was asked and told.")),
+        says("<other_output>", say!("Shows the other output of a log.")),
+    ]]
+}
 
-const TALKING: Page = Page {
-    title: "Talking to the agent",
-    address: "terminal-ui/talking.md",
-    groups: &[
-        &[
-            says("<talk.talk>", "Opens it (board: <talk_to_task>), or types."),
+fn talking() -> Groups {
+    vec![
+        vec![
+            says(
+                "<talk.talk>",
+                say!("Opens it (board: <talk_to_task>), or types."),
+            ),
             says(
                 "ctrl+g",
-                "Stops typing, so nook has the keys. Until then the agent gets \
-                         them all.",
+                say!(
+                    "Stops typing, so nook has the keys. Until then the agent gets \
+                         them all."
+                ),
             ),
-            says("<talk.other_part>", "Shows the changes, or goes back."),
-            says("<decided>", "Marks it as decided, for yourself."),
+            says(
+                "<talk.other_part>",
+                say!("Shows the changes, or goes back."),
+            ),
+            says("<decided>", say!("Marks it as decided, for yourself.")),
             says(
                 "<finish>",
-                "Ends the conversation. Then the gates run, and if they pass, \
+                say!(
+                    "Ends the conversation. Then the gates run, and if they pass, \
                          a PR opens. If you said nothing and nothing changed, all \
-                         is as before.",
+                         is as before."
+                ),
             ),
-            says("<talk.back>", "Only leaves. The agent goes on."),
+            says("<talk.back>", say!("Only leaves. The agent goes on.")),
         ],
-        &[
-            colored("⠹ Working", "The agent is busy.", Hue::Mauve),
-            says("? Undecided", "The agent is quiet: your turn."),
-            colored("✓ Decided", "You pressed <decided>.", Hue::Green),
+        vec![
+            colored(say!("⠹ Working"), say!("The agent is busy."), Hue::Mauve),
+            says(say!("? Undecided"), say!("The agent is quiet: your turn.")),
+            colored(
+                say!("✓ Decided"),
+                say!("You pressed <decided>."),
+                Hue::Green,
+            ),
         ],
-    ],
-};
+    ]
+}
 
-const LEAD: Page = Page {
-    title: "Talking to the lead",
-    address: "terminal-ui/lead.md",
-    groups: &[
-        &[
-            colored("◆ Lead", "An agent that belongs to no task.", Hue::Mauve),
-            says("<projects.talk>", "In the list: talks to it."),
-            says("<talk_to_project>", "On the board: the same."),
-            says("<talk_to_group>", "On the board: that of the group."),
+fn lead() -> Groups {
+    vec![
+        vec![
+            colored(
+                say!("◆ Lead"),
+                say!("An agent that belongs to no task."),
+                Hue::Mauve,
+            ),
+            says("<projects.talk>", say!("In the list: talks to it.")),
+            says("<talk_to_project>", say!("On the board: the same.")),
+            says("<talk_to_group>", say!("On the board: that of the group.")),
         ],
-        &[
-            says("ctrl+g", "Stops typing to the lead."),
-            says("<clear>", "Clears the conversation."),
-            says("<lead.back>", "Only leaves. The lead goes on."),
+        vec![
+            says("ctrl+g", say!("Stops typing to the lead.")),
+            says("<clear>", say!("Clears the conversation.")),
+            says("<lead.back>", say!("Only leaves. The lead goes on.")),
         ],
-        &[
+        vec![
             says(
-                "Its rights",
-                "It may do what you may, in the project itself, or in all those of the group.",
+                say!("Its rights"),
+                say!(
+                    "It may do what you may, in the project itself, or in all those of the group."
+                ),
             ),
-            says("A task", "Ask for one: it runs nook, as you do."),
+            says(
+                say!("A task"),
+                say!("Ask for one: it runs nook, as you do."),
+            ),
         ],
-    ],
-};
+    ]
+}
 
-const GITHUB: Page = Page {
-    title: "GitHub",
-    address: "terminal-ui/pull-requests.md",
-    groups: &[&[
-        says("PR", "nook pushes a task that passed, and opens one."),
-        says("<pull_request>", "Does so by hand, once you confirm."),
-        says("<page>", "Opens the PR or issue on GitHub."),
+fn github() -> Groups {
+    vec![vec![
         says(
-            "Review",
-            "If it asks for changes, or a check fails, the task needs you. \
-                 <details.fix> lets the agent fix it, <details.talk> talks to it.",
+            say!("PR"),
+            say!("nook pushes a task that passed, and opens one."),
         ),
-        says("<recheck>", "Runs its failed checks there again."),
-        says("<merge>", "Merges it, once you confirm."),
-        says("<close_pull_request>", "Only closes it. The task stays."),
-        says("#40", "A number of GitHub. Task 18 is one of nook."),
-    ]],
-};
+        says("<pull_request>", say!("Does so by hand, once you confirm.")),
+        says("<page>", say!("Opens the PR or issue on GitHub.")),
+        says(
+            say!("Review"),
+            say!(
+                "If it asks for changes, or a check fails, the task needs you. \
+                 <details.fix> lets the agent fix it, <details.talk> talks to it."
+            ),
+        ),
+        says("<recheck>", say!("Runs its failed checks there again.")),
+        says("<merge>", say!("Merges it, once you confirm.")),
+        says(
+            "<close_pull_request>",
+            say!("Only closes it. The task stays."),
+        ),
+        says("#40", say!("A number of GitHub. Task 18 is one of nook.")),
+    ]]
+}
 
-const ISSUES: Page = Page {
-    title: "Issues",
-    address: "terminal-ui/issues.md",
-    groups: &[
-        &[
-            says("Issue", "<new>, ctrl+t lists the open issues."),
-            says("<issue_from_note>", "Opens an issue from a note."),
+fn issues() -> Groups {
+    vec![
+        vec![
+            says(say!("Issue"), say!("<new>, ctrl+t lists the open issues.")),
+            says("<issue_from_note>", say!("Opens an issue from a note.")),
         ],
-        &[
-            says("Sync #7", "nook made the task: #7 has the label."),
+        vec![
             says(
-                "Issue:",
-                "What changed there since the task started, such as closed.",
+                say!("Sync #7"),
+                say!("nook made the task: #7 has the label."),
             ),
-            says("<waiting_issues>", "Lists the issues that wait for you."),
-            says("a", "Agrees to the text that you read."),
-            says("<read_issues>", "Reads the issues with the label now."),
+            says(
+                say!("Issue:"),
+                say!("What changed there since the task started, such as closed."),
+            ),
+            says(
+                "<waiting_issues>",
+                say!("Lists the issues that wait for you."),
+            ),
+            says("a", say!("Agrees to the text that you read.")),
+            says(
+                "<read_issues>",
+                say!("Reads the issues with the label now."),
+            ),
         ],
-    ],
-};
+    ]
+}
 
-const AGENTS: Page = Page {
-    title: "Agents",
-    address: "terminal-ui/agents.md",
-    groups: &[
-        &[
+fn agents() -> Groups {
+    vec![
+        vec![
             says(
-                "Agent",
-                "A command with a name in nook.toml, such as claude.",
+                say!("Agent"),
+                say!("A command with a name in nook.toml, such as claude."),
             ),
-            says("First one", "Is used unless you choose another."),
-            says("Run 2", "The task went back to an agent or to the gates."),
             says(
-                "Note",
-                "The agent has to tell you something. The task goes on once you \
-                         approve it.",
+                say!("First one"),
+                say!("Is used unless you choose another."),
+            ),
+            says(
+                say!("Run 2"),
+                say!("The task went back to an agent or to the gates."),
+            ),
+            says(
+                say!("Note"),
+                say!(
+                    "The agent has to tell you something. The task goes on once you \
+                         approve it."
+                ),
             ),
         ],
-        &[
-            says("{task}", "Stands for what you write, in the prompt there."),
+        vec![
+            says(
+                "{task}",
+                say!("Stands for what you write, in the prompt there."),
+            ),
             says(
                 "{prompt}",
-                "Stands for the whole text, in the arguments there.",
+                say!("Stands for the whole text, in the arguments there."),
             ),
-            says("To talk", "An agent needs interactive_args."),
+            says(say!("To talk"), say!("An agent needs interactive_args.")),
         ],
-    ],
-};
+    ]
+}
 
-const KEYS: Page = Page {
-    title: "Keys",
-    address: "terminal-ui.md#keys-outside-a-text-field",
-    groups: &[
-        &[
-            says("<menu>", "Lists what you can do here."),
-            says("<help>", "Explains the words and marks."),
-            says("<open>", "Opens what is chosen."),
-            says("<usage>", "How much of your plan is used."),
-            says("<back> esc", "Goes one step back."),
+fn keys() -> Groups {
+    vec![
+        vec![
+            says("<menu>", say!("Lists what you can do here.")),
+            says("<help>", say!("Explains the words and marks.")),
+            says("<open>", say!("Opens what is chosen.")),
+            says(
+                "<usage> <update_nook>",
+                say!("Shows your usage, or updates nook."),
+            ),
+            says("<back> esc", say!("Goes one step back.")),
             says(
                 "ctrl+c x2",
-                "Leaves nook. On the board, <board.leave> <board.leave> too.",
+                say!("Leaves nook. On the board, <board.leave> <board.leave> too."),
             ),
         ],
-        &[
+        vec![
             says_only(
                 Only::WithDefaults(STEPS),
                 "<left> <down> <up> <right>",
-                "Move, like the arrows.",
+                say!("Move, like the arrows."),
             ),
             says_only(
                 Only::WithOthers(STEPS),
                 "<left> <down> <up> <right>",
-                "Move.",
+                say!("Move."),
             ),
-            says("<first/last>", "Go to the first, and to the last."),
-            says("<half_down/half_up>", "Moves further down, or up."),
-            says("0-9", "On the board: 1 8 goes to task 18."),
+            says("<first/last>", say!("Go to the first, and to the last.")),
+            says("<half_down/half_up>", say!("Moves further down, or up.")),
+            says("0-9", say!("On the board: 1 8 goes to task 18.")),
             says(
                 "<find> <next_match> <previous_match>",
-                "Finds. Then goes on, or back.",
+                say!("Finds. Then goes on, or back."),
             ),
-            says("<command>", "Takes a command, such as :new."),
-            says("✕", "Closes. You can click the rest too."),
+            says("<command>", say!("Takes a command, such as :new.")),
+            says("✕", say!("Closes. You can click the rest too.")),
         ],
-    ],
-};
+    ]
+}
 
 impl Topic {
     /// From top to bottom in the list.
@@ -466,25 +553,61 @@ impl Topic {
         Self::Keys,
     ];
 
-    pub(crate) fn page(self) -> &'static Page {
+    pub(crate) fn title(self) -> &'static str {
         match self {
-            Self::Columns => &COLUMNS,
-            Self::Projects => &PROJECTS,
-            Self::Groups => &GROUPS,
-            Self::Card => &CARD,
-            Self::Gates => &GATES,
-            Self::Decisions => &DECISIONS,
-            Self::Talking => &TALKING,
-            Self::Lead => &LEAD,
-            Self::GitHub => &GITHUB,
-            Self::Issues => &ISSUES,
-            Self::Agents => &AGENTS,
-            Self::Keys => &KEYS,
+            Self::Columns => say!("The columns"),
+            Self::Projects => say!("The projects"),
+            Self::Groups => say!("Groups of projects"),
+            Self::Card => say!("The line of a task"),
+            Self::Gates => say!("Gates"),
+            Self::Decisions => say!("Approve, reject, drop"),
+            Self::Talking => say!("Talking to the agent"),
+            Self::Lead => say!("Talking to the lead"),
+            Self::GitHub => say!("GitHub"),
+            Self::Issues => say!("Issues"),
+            Self::Agents => say!("Agents"),
+            Self::Keys => say!("Keys"),
+        }
+    }
+
+    /// The page below [`DOCS`] that has more about it, with the heading of the part that is about
+    /// it, as GitHub links to it.
+    fn address(self) -> &'static str {
+        match self {
+            Self::Columns => "terminal-ui/board.md",
+            Self::Projects => "terminal-ui/projects.md",
+            Self::Groups => "terminal-ui/groups.md",
+            Self::Card => "terminal-ui/board.md#the-marks-on-a-card",
+            Self::Gates => "terminal-ui/gates.md",
+            Self::Decisions => "terminal-ui/actions.md",
+            Self::Talking => "terminal-ui/talking.md",
+            Self::Lead => "terminal-ui/lead.md",
+            Self::GitHub => "terminal-ui/pull-requests.md",
+            Self::Issues => "terminal-ui/issues.md",
+            Self::Agents => "terminal-ui/agents.md",
+            Self::Keys => "terminal-ui.md#keys-outside-a-text-field",
+        }
+    }
+
+    pub(crate) fn groups(self) -> Groups {
+        match self {
+            Self::Columns => columns(),
+            Self::Projects => projects(),
+            Self::Groups => groups(),
+            Self::Card => card(),
+            Self::Gates => gates(),
+            Self::Decisions => decisions(),
+            Self::Talking => talking(),
+            Self::Lead => lead(),
+            Self::GitHub => github(),
+            Self::Issues => issues(),
+            Self::Agents => agents(),
+            Self::Keys => keys(),
         }
     }
 
     pub(crate) fn url(self) -> String {
-        format!("{DOCS}{}", self.page().address)
+        format!("{DOCS}{}", self.address())
     }
 
     pub(crate) fn step(self, steps: isize) -> Self {
@@ -536,14 +659,14 @@ impl App {
             KeyCode::Enter => self.read_more(topic),
             _ if has_opened => self.help = None,
             KeyCode::Char(char) if !char.is_ascii() => {
-                self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+                self.bottom = Bottom::Wrong(letter_hint().to_owned());
             }
             _ => {}
         }
     }
 
     pub(crate) fn read_more(&mut self, topic: Topic) {
-        self.bottom = Bottom::done("Opening the page in the browser.");
+        self.bottom = Bottom::done(say!("Opening the page in the browser."));
         self.asks.push(Ask {
             want: Want::Open(topic.url()),
             then: Then::Tried,

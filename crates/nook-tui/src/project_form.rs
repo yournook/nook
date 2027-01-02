@@ -12,6 +12,7 @@ use nook_protocol::init::NookToml;
 use nook_protocol::project::{DisplayName, Project, ProjectName};
 use nook_protocol::protocol::{GroupName, ProjectGroup};
 use nook_protocol::stop::Stop;
+use nook_words::{said_by_daemon, say};
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, File, Then, Want, Work};
@@ -29,7 +30,9 @@ pub(crate) use nook_protocol::protocol::{AddedProject as Added, HowAdded as How}
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 /// Said where nothing fits.
-pub(crate) const PATH_HINT: &str = "A path begins with / or ~.";
+pub(crate) fn path_hint() -> &'static str {
+    say!("A path begins with / or ~.")
+}
 
 /// In columns, so that what follows the name of a folder is seen in 80 columns.
 const SAID_NAME: usize = 35;
@@ -352,13 +355,15 @@ fn path_of(text: &str, home: Option<&Path>) -> Result<PathBuf, String> {
         .strip_prefix('~')
         .filter(|rest| rest.is_empty() || rest.starts_with('/'));
     if let Some(rest) = in_home {
-        let home = home.ok_or("The home directory is not known. Write the whole path.")?;
+        let home = home.ok_or(say!(
+            "The home directory is not known. Write the whole path."
+        ))?;
         return Ok(home.join(rest.trim_start_matches('/')));
     }
     if text.starts_with('/') {
         Ok(PathBuf::from(text))
     } else {
-        Err(PATH_HINT.to_owned())
+        Err(path_hint().to_owned())
     }
 }
 
@@ -398,11 +403,14 @@ impl App {
         let name = folder.file_name().unwrap_or(folder.as_os_str());
         let name = fit(&one_line(&name.to_string_lossy()), SAID_NAME);
         let keys = if self.list_has_keys() {
-            fill(&self.keys(), "<add_project> adds it.")
+            fill(&self.keys(), say!("<add_project> adds it."))
         } else {
-            in_the_list(&self.keys(), KeyAction::AddProject, "adds it.")
+            in_the_list(&self.keys(), KeyAction::AddProject, say!("adds it."))
         };
-        self.bottom = Bottom::Message(format!("{name} is not in nook. {keys}"));
+        self.bottom = Bottom::Message(nook_words::sentences([
+            say!("{name} is not in nook.", name),
+            keys,
+        ]));
         self.machines[machine].started_in = Some(folder);
     }
 
@@ -555,7 +563,7 @@ impl App {
             None => None,
         };
         path.map(|path| Work::Add(machine, path, File::Show(None)))
-            .ok_or_else(|| format!("Nothing is chosen. {PATH_HINT}"))
+            .ok_or_else(|| nook_words::sentences([say!("Nothing is chosen."), path_hint()]))
     }
 
     pub(crate) fn paste_into_project_form(&mut self, pasted: &str) {
@@ -658,12 +666,14 @@ impl App {
         let machine = change.machine();
         self.fit_spaces(machine, &done.projects, &done.groups);
         let gone = done.removed_group.as_ref();
-        let gone = gone.map_or_else(String::new, |group| {
-            format!(
-                " The group {} had no other project and is gone.",
-                quoted(group)
+        let gone = gone.map(|group| {
+            say!(
+                "The group {group} had no other project and is gone.",
+                group = quoted(group)
             )
         });
+        let and_gone =
+            |said: String| nook_words::sentences([Some(said), gone].into_iter().flatten());
         let said = match (change, &done.added) {
             (Change::Add(_), Some(added)) => {
                 if is_open {
@@ -681,23 +691,29 @@ impl App {
                 }
                 said_about_adding(added, &start, &self.machines[machine].machine)
             }
-            (Change::Rename(project), _) => Bottom::done(format!(
-                "{}{gone}",
-                arranged_as(&project.name, &label, &done)
-            )),
+            (Change::Rename(project), _) => {
+                Bottom::done(and_gone(arranged_as(&project.name, &label, &done)))
+            }
             (Change::RenameGroup(id), _) => Bottom::done(match self.spaces.group(id) {
-                Some(group) => format!("The group is now called {}.", quoted(&group.name)),
-                None => "The group was renamed, and is gone meanwhile.".to_owned(),
+                Some(group) => say!(
+                    "The group is now called {name}.",
+                    name = quoted(&group.name)
+                ),
+                None => say!("The group was renamed, and is gone meanwhile.").to_owned(),
             }),
-            (Change::RemoveGroup(_), _) => Bottom::done(format!(
-                "Removed the group “{}”. Its projects stay in nook.",
-                fit(&label, SAID_NAME)
+            (Change::RemoveGroup(_), _) => Bottom::done(say!(
+                "Removed the group “{name}”. Its projects stay in nook.",
+                name = fit(&label, SAID_NAME)
             )),
-            (Change::Remove(_), _) => Bottom::done(format!(
-                "Removed {label} from nook. Its repository is as it was.{gone}"
-            )),
-            (Change::Stop(_), _) => Bottom::done(format!("Stopped {label}.")),
-            (Change::Start(_), _) => Bottom::done(format!("Started {label}.")),
+            (Change::Remove(_), _) => {
+                let said = say!(
+                    "Removed {label} from nook. Its repository is as it was.",
+                    label
+                );
+                Bottom::done(and_gone(said))
+            }
+            (Change::Stop(_), _) => Bottom::done(say!("Stopped {label}.", label)),
+            (Change::Start(_), _) => Bottom::done(say!("Started {label}.", label)),
             (Change::Add(_), None) => return,
         };
         self.tell(said);
@@ -705,13 +721,17 @@ impl App {
 
     fn not_done(&self, change: &Change) -> String {
         match change {
-            Change::Add(_) => "No project was added".to_owned(),
-            Change::Rename(project) => format!("{} was not changed", self.label_of(project)),
-            Change::RenameGroup(_) => "The group was not renamed".to_owned(),
-            Change::RemoveGroup(_) => "The group was not removed".to_owned(),
-            Change::Remove(project) => format!("{} was not removed", self.label_of(project)),
-            Change::Stop(project) => format!("{} was not stopped", self.label_of(project)),
-            Change::Start(project) => format!("{} was not started", self.label_of(project)),
+            Change::Add(_) => say!("No project was added").to_owned(),
+            Change::Rename(project) => {
+                say!("{name} was not changed", name = self.label_of(project))
+            }
+            Change::RenameGroup(_) => say!("The group was not renamed").to_owned(),
+            Change::RemoveGroup(_) => say!("The group was not removed").to_owned(),
+            Change::Remove(project) => {
+                say!("{name} was not removed", name = self.label_of(project))
+            }
+            Change::Stop(project) => say!("{name} was not stopped", name = self.label_of(project)),
+            Change::Start(project) => say!("{name} was not started", name = self.label_of(project)),
         }
     }
 
@@ -736,18 +756,20 @@ fn arranged_as(project: &ProjectName, label: &str, done: &Changed) -> String {
         let mut projects = done.projects.iter();
         let found = projects.find(|(other, _)| other.name == *project);
         let name = found.map_or(label, |(other, _)| other.display_name.as_str());
-        said.push(format!("The project is now called {name}."));
+        said.push(say!("The project is now called {name}.", name));
     }
     if done.is_regrouped {
-        let it = if done.is_renamed { "It" } else { label };
         let mut groups = done.groups.iter();
         let group = groups.find(|group| group.projects.contains(project));
-        said.push(match group {
-            Some(group) => format!("{it} is in the group {} now.", quoted(&group.name)),
-            None => format!("{it} is in no group now."),
+        let group = group.map(|group| quoted(&group.name));
+        said.push(match (group, done.is_renamed) {
+            (Some(group), true) => say!("It is in the group {group} now.", group),
+            (None, true) => say!("It is in no group now.").to_owned(),
+            (Some(group), false) => say!("{label} is in the group {group} now.", label, group),
+            (None, false) => say!("{label} is in no group now.", label),
         });
     }
-    said.join(" ")
+    nook_words::sentences(said)
 }
 
 fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
@@ -756,9 +778,9 @@ fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
         .find(|(project, _)| project.name == added.project);
     let label = found.map_or_else(|| added.project.to_string(), |(_, label)| label.clone());
     match added.how {
-        How::New => format!("Added {label}."),
-        How::Again => format!("Added {label} again. Its tasks are back."),
-        How::Already => format!("{label} is already in the list."),
+        How::New => say!("Added {label}.", label),
+        How::Again => say!("Added {label} again. Its tasks are back.", label),
+        How::Already => say!("{label} is already in the list.", label),
     }
 }
 
@@ -766,21 +788,29 @@ fn added_as(added: &Added, projects: &[(Project, String)]) -> String {
 fn said_about_adding(added: &Added, start: &str, machine: &Machine) -> Bottom {
     match &added.nook_toml {
         Ok(NookToml::Declined) => {
-            let how = machine.commands_in("`nook init` creates one.");
-            Bottom::Message(format!("{start} It has no nook.toml. {how}"))
+            let how = machine.commands_in(say!("It has no nook.toml. `nook init` creates one."));
+            Bottom::Message(nook_words::sentences([start, &*how]))
         }
-        Ok(NookToml::Created(_)) => Bottom::Message(format!(
-            "{start} Review nook.toml and commit it to the default branch. \
-             nook reads it only from there."
-        )),
+        Ok(NookToml::Created(_)) => Bottom::Message(nook_words::sentences([
+            start,
+            say!(
+                "Review nook.toml and commit it to the default branch. nook reads it only from there."
+            ),
+        ])),
         Ok(_) if !added.kind_hints.is_empty() => {
-            Bottom::Message(format!("{start} Note: {}.", added.kind_hints.join("; ")))
+            let hints = added.kind_hints.iter().map(|hint| said_by_daemon(hint));
+            let hints = hints.collect::<Vec<_>>().join("; ");
+            Bottom::Message(nook_words::sentences([
+                start,
+                &*say!("Note: {hints}.", hints),
+            ]))
         }
         Ok(NookToml::Kept(_) | NookToml::NotNeeded) => Bottom::done(start.to_owned()),
-        Err(error) => Bottom::Wrong(format!(
-            "{start} Writing nook.toml failed: {}",
-            one_line(error)
-        )),
+        Err(error) => {
+            let why = one_line(&said_by_daemon(error));
+            let failed = say!("Writing nook.toml failed: {why}", why);
+            Bottom::Wrong(nook_words::sentences([start, &*failed]))
+        }
     }
 }
 

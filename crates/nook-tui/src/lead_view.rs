@@ -1,4 +1,5 @@
 use nook_client::text::one_line;
+use nook_words::say;
 
 use crate::app::App;
 use crate::dialog::frame_in;
@@ -24,7 +25,7 @@ pub(crate) fn draw(app: &mut App, outer: &mut Ui<'_>, screen: Rect) -> Option<Dr
     let keys = &app.settings.keys().on(Window::Lead);
     let label = one_line(&lead.label);
     // The mark, the line of the frame, the help, and the cross keep their places.
-    let title = format!("◆  The lead of {label}");
+    let title = format!("◆  {}", say!("The lead of {name}", name = label));
     let title = fit(&title, usize::from(frame.width).saturating_sub(16));
     let mut body = outer.window(screen, frame, (&title, Hue::Mauve));
     let last = body.row(body.height - 1);
@@ -64,7 +65,7 @@ fn draw_terminal(
     draw_screen(&mut ui.canvas.within(area), theme, area, (screen, &marks));
     let more = match screen.scrollback() {
         0 => String::new(),
-        back => format!("↓ {back} more"),
+        back => format!("↓ {}", say!("{count} more", count = back)),
     };
     let (row, column) = screen.cursor_position();
     let at = (area.x + column, area.y + row);
@@ -75,34 +76,34 @@ fn draw_terminal(
 
 fn stands(lead: &LeadTalk) -> (&'static str, Hue) {
     match lead.phase {
-        _ if lead.is_clearing => ("Clearing the conversation…", Hue::Yellow),
-        Phase::Ended => ("Its program has ended", Hue::Yellow),
-        _ if lead.is_lost() => ("No way to the lead, trying again", Hue::Red),
-        Phase::Starting | Phase::Attaching => ("The lead starts…", Hue::Dim),
-        Phase::Typing => ("You type to it", Hue::Mauve),
-        Phase::Beside => ("The lead goes on", Hue::Dim),
+        _ if lead.is_clearing => (say!("Clearing the conversation…"), Hue::Yellow),
+        Phase::Ended => (say!("Its program has ended"), Hue::Yellow),
+        _ if lead.is_lost() => (say!("No way to the lead, trying again"), Hue::Red),
+        Phase::Starting | Phase::Attaching => (say!("The lead starts…"), Hue::Dim),
+        Phase::Typing => (say!("You type to it"), Hue::Mauve),
+        Phase::Beside => (say!("The lead goes on"), Hue::Dim),
     }
 }
 
 fn keys_of(lead: &LeadTalk, keys: &Keys) -> (Vec<Button>, String) {
     if lead.phase == Phase::Typing {
         let all = vec![
-            Button::new(control('g'), "ctrl+g", "Stop typing"),
-            Button::new(KeyCode::Enter, "enter", "Send"),
+            Button::new(control('g'), "ctrl+g", say!("Stop typing")),
+            Button::new(KeyCode::Enter, "enter", say!("Send")),
         ];
-        let says = "Other keys go to the lead";
+        let says = say!("Other keys go to the lead");
         return (all, says.to_owned());
     }
     if lead.is_starting() {
         return (
-            vec![Button::new(KeyCode::Esc, "esc", "Back")],
+            vec![Button::new(KeyCode::Esc, "esc", say!("Back"))],
             String::new(),
         );
     }
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, say!("More"))];
     all.extend(can_do(lead, keys));
-    all.push(Button::of(keys, KeyAction::Back, "Back"));
-    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], "Scroll");
+    all.push(Button::of(keys, KeyAction::Back, say!("Back")));
+    let moves = moving(keys, [KeyAction::Down, KeyAction::Up], say!("Scroll"));
     (all, moves)
 }
 
@@ -110,13 +111,13 @@ fn can_do(lead: &LeadTalk, keys: &Keys) -> Vec<Button> {
     let goes_on = match lead.phase {
         _ if lead.is_clearing => None,
         Phase::Starting | Phase::Attaching | Phase::Typing => None,
-        Phase::Beside => Some("Type"),
-        Phase::Ended => Some("Start again"),
+        Phase::Beside => Some(say!("Type")),
+        Phase::Ended => Some(say!("Start again")),
     };
     let mut all = Vec::new();
     all.extend(goes_on.map(|name| Button::of(keys, KeyAction::Talk, name)));
     if lead.can_be_cleared() {
-        all.push(Button::of(keys, KeyAction::Clear, "Clear"));
+        all.push(Button::of(keys, KeyAction::Clear, say!("Clear")));
     }
     all
 }

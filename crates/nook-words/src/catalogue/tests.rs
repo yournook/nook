@@ -139,8 +139,20 @@ fn a_sentence_of_the_daemon_can_hold_others() {
             "mainの最新の変更がa.tsで衝突しています。エージェントに解決を依頼できませんでした: \
              エージェントplainには`kind`がないので、再開できません"
         );
+        assert_eq!(
+            again(
+                "the project was not removed, because task 2 is running, task 3 is being pushed; \
+                 move it away"
+            ),
+            "プロジェクトは削除していません: タスク2は「作業中」です、タスク3はpush中です。\
+             別の場所に移してください"
+        );
         // Nook said neither of them.
         assert_eq!(again("error: a; b"), "error: a; b");
+        // Nook said only one of them, and an id has no space.
+        for text in ["task 2 is running, so what", "task 2 of 3 is running"] {
+            assert_eq!(again(text), text);
+        }
         // Why a file is protected can be the words of a person.
         assert_eq!(
             again("the protected file a changed (Specs are approved by humans)"),

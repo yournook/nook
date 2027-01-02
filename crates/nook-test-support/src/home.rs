@@ -99,7 +99,11 @@ impl TempHome {
             .env("NOOK_ROOM_FILE", self.room_file())
             .env_remove("CODEX_HOME")
             .env_remove(nook_agent::DATA_DIR)
-            .env_remove("NOOK_LOG");
+            .env_remove("NOOK_LOG")
+            // The language of whoever runs the tests decides nothing.
+            .env_remove("LC_ALL")
+            .env_remove("LC_MESSAGES")
+            .env_remove("LANG");
         // The login of whoever runs the tests decides nothing.
         let logins = nook_agent::Kind::all().filter_map(|kind| kind.login());
         for variable in logins.flat_map(nook_agent::Login::variables) {

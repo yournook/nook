@@ -28,7 +28,7 @@ pub fn run(args: &UiArgs) -> anyhow::Result<ExitCode> {
     }
     let (settings, wrong) = InUse::begin(&look);
     let of_settings = settings.all().map(|(setting, used)| {
-        let value = format!("{setting} = {}", used.is_on);
+        let value = format!("{setting} = {}", used.value);
         [value, used.source.to_string()]
     });
     let of_keys = settings.keys().all().map(|(name, keys, source)| {

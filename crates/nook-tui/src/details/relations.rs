@@ -6,6 +6,7 @@ use nook_protocol::dependency::{Blocker, BlockerStatus};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId};
+use nook_words::say;
 
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::card::{reason, standing};
@@ -51,9 +52,9 @@ impl Details {
             .tasks()
             .filter(|other| other.needs().contains(&task.id));
         let lists: [(&str, Vec<Item>); 2] = [
-            ("Depends on", depends_on.collect()),
+            (say!("Depends on"), depends_on.collect()),
             (
-                "Needed by",
+                say!("Needed by"),
                 needed_by.map(|other| related(other, now, key)).collect(),
             ),
         ];
@@ -105,12 +106,9 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
     } else {
         format!("{state}: {}", reason(other, now))
     };
-    let name = format!("Task {}", other.id);
-    let text = format!(
-        "{}\n\n{why}\n\n{key} opens task {}.",
-        other.title(),
-        other.id
-    );
+    let name = say!("Task {id}", id = other.id);
+    let opens = say!("{key} opens task {id}.", key, id = other.id);
+    let text = format!("{}\n\n{why}\n\n{opens}", other.title());
     Item {
         mark: Some((mark, tone)),
         right: state,
@@ -127,19 +125,19 @@ fn related(other: &Task, now: Now<'_>, key: &str) -> Item {
 fn blocker(blocker: &Blocker) -> Option<Item> {
     let (mark, tone, state) = match blocker.status {
         BlockerStatus::Task { .. } => return None,
-        BlockerStatus::Open => ("·", Tone::Quiet, "Open"),
-        BlockerStatus::Completed { .. } => ("✓", Tone::Good, "Closed"),
-        BlockerStatus::NotPlanned => ("-", Tone::Quiet, "Not planned"),
-        BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, "Not known"),
+        BlockerStatus::Open => ("·", Tone::Quiet, say!("Open", as "an issue")),
+        BlockerStatus::Completed { .. } => ("✓", Tone::Good, say!("Closed", as "an issue")),
+        BlockerStatus::NotPlanned => ("-", Tone::Quiet, say!("Not planned")),
+        BlockerStatus::Unreadable { .. } => ("!", Tone::Quiet, say!("Not known")),
     };
     let issue = &blocker.issue;
-    let text = format!("{blocker}\n\nNo task is from this issue.");
+    let text = format!("{blocker}\n\n{}", say!("No task is from this issue."));
     Some(Item {
         mark: Some((Mark::Still(mark), tone)),
         right: state.to_owned(),
         ..Item::new(
             ItemId::Blocker(issue.clone()),
-            format!("Issue {issue}"),
+            say!("Issue {issue}", issue),
             Show::Text(text),
         )
     })
@@ -150,10 +148,13 @@ pub(super) fn start(details: &TaskDetails) -> Option<Section> {
     let commit = &start.commit;
     let said = start.describe().unwrap_or_else(|| {
         let short = commit.get(..7).unwrap_or(commit);
-        format!("{short} without changes of other tasks")
+        say!("{commit} without changes of other tasks", commit = short)
     });
-    let title = "Where it started";
-    let text = format!("Its branch started at {said}.\n\n{commit}");
+    let title = say!("Where it started");
+    let text = format!(
+        "{}\n\n{commit}",
+        say!("Its branch started at {said}.", said)
+    );
     let item = Item {
         title: title.to_owned(),
         ..Item::new(ItemId::Start, sentence(&said), Show::Text(text))

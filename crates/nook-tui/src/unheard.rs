@@ -3,6 +3,8 @@
 
 use std::time::Duration;
 
+use nook_words::say;
+
 use ratatui::crossterm::event::{Event, KeyCode, KeyModifiers};
 
 use crate::app::{App, Bottom};
@@ -55,13 +57,13 @@ impl App {
         }
         self.unheard = Some(self.clock);
         let why = if starts {
-            "The lead is not there yet, so it did not get this. esc goes back."
+            say!("The lead is not there yet, so it did not get this. esc goes back.")
         } else if self.lead.is_some() {
-            "The lead is gone, so it did not get this."
+            say!("The lead is gone, so it did not get this.")
         } else if self.talk.is_some() {
-            "The agent is gone, so it did not get this."
+            say!("The agent is gone, so it did not get this.")
         } else if self.bottom == Bottom::Keys {
-            "The conversation is closed, so the agent did not get this."
+            say!("The conversation is closed, so the agent did not get this.")
         } else {
             // The last row says already why there is no conversation.
             return true;

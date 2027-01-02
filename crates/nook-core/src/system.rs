@@ -18,4 +18,3 @@ pub(crate) mod spawn;
 pub(crate) mod start_time;
 pub mod supervisor;
 pub(crate) mod task_dir;
-pub mod update;

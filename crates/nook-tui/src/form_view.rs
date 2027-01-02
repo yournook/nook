@@ -6,6 +6,7 @@ use crate::input::Top;
 use crate::issues::Way;
 use crate::parts::{Button, columns, error_below_list, out_of_view};
 use crate::resume_view;
+use crate::text::width;
 use crate::text::{fit, sentence, wrap};
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
@@ -16,6 +17,8 @@ use ratatui::layout::Rect;
 use ratatui::style::{Modifier, Style};
 use std::ops::Range;
 
+use nook_words::say;
+
 pub(crate) mod says;
 
 use says::says;
@@ -24,7 +27,16 @@ pub(crate) const WIDTH: u16 = 76;
 
 pub(crate) const VALUE_AT: u16 = 8;
 
-pub(crate) const FIND_AT: u16 = 5;
+/// Where the text begins behind the word for it.
+pub(crate) fn find_at() -> u16 {
+    values_at(0, &[say!("Find")])
+}
+
+/// Where the values begin beside these `names`, but not before `least`.
+pub(crate) fn values_at(least: u16, names: &[&str]) -> u16 {
+    let widest = names.iter().map(|name| width(name)).max().unwrap_or(0);
+    least.max(u16::try_from(widest + 1).unwrap_or(u16::MAX))
+}
 
 /// Like [`VALUE_AT`], for a dialog with a row for the priority, whose name is longer.
 const VALUE_AT_LONG: u16 = 10;
@@ -214,8 +226,8 @@ pub(crate) fn find_row(
     find: &mut Field,
     hint: &str,
 ) -> Option<(u16, u16)> {
-    ui.put(row, "Find", ui.theme().fg(hue));
-    row.take_left(FIND_AT);
+    ui.put(row, say!("Find"), ui.theme().fg(hue));
+    row.take_left(find_at());
     field(ui, row, find, hint)
 }
 
@@ -260,6 +272,21 @@ fn field_rows(form: &Form, frame_width: u16) -> u16 {
     }
 }
 
+/// For the rows that have their value beside it.
+fn name_of(row: Row) -> Option<&'static str> {
+    Some(match row {
+        Row::Title => say!("Title"),
+        Row::Method => say!("How"),
+        Row::Project => say!("Project"),
+        Row::Agent => say!("Agent"),
+        Row::Branch => say!("Branch"),
+        Row::Scope => say!("Scope"),
+        Row::Priority => say!("Priority"),
+        Row::After => say!("After", as "a task"),
+        Row::Text | Row::Find | Row::Talk | Row::Draft => return None,
+    })
+}
+
 /// Returns where the cursor belongs, if it is in this row.
 fn named_row(
     app: &App,
@@ -272,28 +299,24 @@ fn named_row(
     let checked = |is_on, text| format!("[{}] {text}", if is_on { "x" } else { " " });
     let name = match row {
         Row::Text | Row::Find => return None,
-        Row::Title => "Title",
+
         Row::Talk => &checked(
             form.talks,
-            "Talk with the agent instead of letting it work alone",
+            say!("Talk with the agent instead of letting it work alone"),
         ),
-        Row::Draft => &checked(form.pull_request.draft, "Open it as a draft"),
-        Row::Method => "How",
-        Row::Project => "Project",
-        Row::Agent => "Agent",
-        Row::Branch => "Branch",
-        Row::Scope => "Scope",
-        Row::Priority => "Priority",
-        Row::After => "After",
+        Row::Draft => &checked(form.pull_request.draft, say!("Open it as a draft")),
+        _ => name_of(row)?,
     };
     let has_the_keys = form.row == Some(row);
     let hue = if has_the_keys { Hue::Yellow } else { Hue::Text };
     ui.put(area, name, ui.theme().marked(hue, has_the_keys));
-    area.take_left(if form.rows().contains(&Row::Priority) {
+    let names: Vec<_> = form.rows().iter().copied().filter_map(name_of).collect();
+    let least = if form.rows().contains(&Row::Priority) {
         VALUE_AT_LONG
     } else {
         VALUE_AT
-    });
+    };
+    area.take_left(values_at(least, &names));
     let at = match row {
         Row::Title => field(ui, area, &mut form.issue.title, ""),
         Row::Branch => {
@@ -301,11 +324,11 @@ fn named_row(
                 "" => "nook/<id>",
                 name => name,
             };
-            let hint = format!("{name}, unless you name one");
+            let hint = say!("{name}, unless you name one", name);
             field(ui, area, &mut form.branch, &hint)
         }
         Row::Scope => {
-            let hint = "Any file, or patterns: src/** docs/*.md";
+            let hint = say!("Any file, or patterns: src/** docs/*.md");
             field(ui, area, &mut form.scope, hint)
         }
         Row::Project => {
@@ -344,12 +367,12 @@ fn last_row(app: &App, form: &Form, ui: &mut Ui<'_>, last: Rect) {
     let (hue, verb) = main_button(app, form);
     if form.sending {
         let waits = match form.purpose {
-            Purpose::Act(Action::Stop, _) => "Waiting until it has ended…",
-            Purpose::Act(Action::PullRequest, _) => "Pushing…",
-            Purpose::Act(Action::Merge, _) => "Merging…",
-            Purpose::Act(Action::Close, _) => "Closing…",
-            Purpose::Issue(_) => "Opening the issue…",
-            _ => "Asking the daemon…",
+            Purpose::Act(Action::Stop, _) => say!("Waiting until it has ended…"),
+            Purpose::Act(Action::PullRequest, _) => say!("Pushing…"),
+            Purpose::Act(Action::Merge, _) => say!("Merging…"),
+            Purpose::Act(Action::Close, _) => say!("Closing…"),
+            Purpose::Issue(_) => say!("Opening the issue…"),
+            _ => say!("Asking the daemon…"),
         };
         ui.put(last, waits, ui.theme().bold(hue));
         return;
@@ -368,59 +391,63 @@ fn last_row(app: &App, form: &Form, ui: &mut Ui<'_>, last: Rect) {
         all.extend(fix::buttons(app, form));
     }
     if !app.given_up(form).is_empty() {
-        all.push(Button::new(KeyCode::Char('x'), "x", "Do not wait"));
-        all.push(Button::new(KeyCode::Char('D'), "D", "Drop this too"));
+        all.push(Button::new(KeyCode::Char('x'), "x", say!("Do not wait")));
+        all.push(Button::new(KeyCode::Char('D'), "D", say!("Drop this too")));
     }
-    let leave = if all.is_empty() { "Close" } else { "Cancel" };
+    let leave = if all.is_empty() {
+        say!("Close")
+    } else {
+        say!("Cancel")
+    };
     all.push(Button::new(KeyCode::Esc, "esc", leave));
     foot(ui, last, &all, &hint(app, form));
 }
 
 fn main_button(app: &App, form: &Form) -> (Hue, String) {
     let (hue, verb) = match form.purpose {
-        Purpose::New => (Hue::Blue, "Start"),
+        Purpose::New => (Hue::Blue, say!("Start")),
         Purpose::Act(action, task) => {
             let verb = match action {
                 Action::Fix | Action::Resume | Action::Merge if form.lacks_something() => {
-                    "Try again"
+                    say!("Try again")
                 }
-                Action::Close => "Close it",
+                Action::Close => say!("Close it"),
                 Action::Prompt => prompt_form::main_verb(form),
-                Action::NoResume => "Do not resume",
-                Action::Fix if form.is_about_closed() => "Do it again",
+                Action::NoResume => say!("Do not resume"),
+                Action::Fix if form.is_about_closed() => say!("Do it again"),
                 Action::PullRequest => match &form.pull_request.plan.said {
-                    Some(Err(_)) => "Try again",
-                    Some(Ok(plan)) if plan.target.pull_request.is_some() => "Push",
-                    _ => "Push and open",
+                    Some(Err(_)) => say!("Try again"),
+                    Some(Ok(plan)) if plan.target.pull_request.is_some() => say!("Push"),
+                    _ => say!("Push and open"),
                 },
-                Action::Drop if drop::is_cancelled(app, task) => "Cancel it",
-                other => other.name(),
+                Action::Drop if drop::is_cancelled(app, task) => say!("Cancel it"),
+                other => other.label(),
             };
             (action.hue(), verb)
         }
-        Purpose::Issue(_) if form.lacks_something() => (Hue::Green, "Try again"),
-        Purpose::Issue(_) => (Hue::Green, "Open issue"),
+        Purpose::Issue(_) if form.lacks_something() => (Hue::Green, say!("Try again")),
+        Purpose::Issue(_) => (Hue::Green, say!("Open issue")),
     };
-    (hue, sentence(verb))
+    (hue, verb.to_owned())
 }
 
 fn hint(app: &App, form: &Form) -> String {
     let next = if form.rows().len() > 1 {
-        "tab Next"
+        format!("tab {}", say!("Next"))
     } else {
-        ""
+        String::new()
     };
     match form.row {
-        Some(Row::Agent) => format!("← → Another agent  {next}"),
-        Some(Row::Project) => format!("← → Another project  {next}"),
-        Some(Row::Method) => "← → Another way".to_owned(),
-        Some(Row::Priority) => format!("← → Another one  {next}"),
-        Some(Row::After) => format!("space Lists the tasks  {next}"),
-        Some(Row::Talk | Row::Draft) => format!("space Changes it  {next}"),
+        Some(Row::Agent) => format!("← → {}  {next}", say!("Another agent")),
+        Some(Row::Project) => format!("← → {}  {next}", say!("Another project")),
+        Some(Row::Method) => format!("← → {}", say!("Another way")),
+        Some(Row::Priority) => format!("← → {}  {next}", say!("Another one")),
+        Some(Row::After) => format!("space {}  {next}", say!("Lists the tasks")),
+        Some(Row::Talk | Row::Draft) => format!("space {}  {next}", say!("Changes it")),
         Some(Row::Text) if !form.purpose.has_one_line() => {
-            format!("{} New line  {next}", app.keyboard.new_line())
+            format!("{} {}  {next}", app.keyboard.new_line(), say!("New line"))
         }
-        _ => next.to_owned(),
+        _ => next,
     }
 }
 
@@ -448,7 +475,7 @@ fn agents(app: &App, form: &Form, ui: &mut Ui<'_>, area: Rect) {
             return;
         }
         None => {
-            ui.put(area, "Reading nook.toml…", theme.fg(Hue::Dim));
+            ui.put(area, say!("Reading nook.toml…"), theme.fg(Hue::Dim));
             return;
         }
     };

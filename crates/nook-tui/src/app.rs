@@ -7,6 +7,7 @@ use nook_client::clock::{Now, TimeZone};
 use nook_protocol::event::Event;
 use nook_protocol::protocol::{Response, TaskActivity};
 use nook_protocol::task::{NotClosed, Task};
+use nook_words::Language;
 
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
@@ -23,6 +24,7 @@ use crate::lead_talk::LeadTalk;
 use crate::machine::{MachineId, Machines};
 use crate::motion::Motion;
 use crate::new_project::NewProject;
+use crate::new_version::NewVersion;
 use crate::notify::Notifier;
 use crate::parts::Look;
 use crate::project_form::ProjectForm;
@@ -156,6 +158,7 @@ pub(crate) struct App {
     pub(crate) sign_in: Option<Box<SignIn>>,
     pub(crate) to_sign_in: Vec<Command>,
     pub(crate) agree: Option<Box<AgreeDialog>>,
+    pub(crate) new_version: Box<NewVersion>,
     pub(crate) zone: TimeZone,
     pub(crate) asks: Vec<Ask>,
     last_number: u64,
@@ -174,6 +177,8 @@ pub(crate) struct App {
     pub(crate) pointer: Option<Position>,
     pub(crate) clock: SystemTime,
     pub(crate) has_motion: bool,
+    /// Chooses the language for the whole program. Without it, as in tests, all stays English.
+    pub(crate) speaks: fn(Language),
     /// Also has those for a part that keeps its own.
     pub(crate) settings: Box<InUse>,
     /// How long after the last drawing a mark on the screen turns.
@@ -215,6 +220,7 @@ impl App {
             sign_in: None,
             to_sign_in: Vec::new(),
             agree: None,
+            new_version: Box::new(NewVersion::new(None)),
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
@@ -231,6 +237,7 @@ impl App {
             pointer: None,
             clock: SystemTime::now(),
             has_motion: true,
+            speaks: |_| {},
             settings: Box::default(),
             turns_in: None,
             notifier: Notifier::default(),
@@ -257,6 +264,7 @@ impl App {
             || self.help.is_some()
             || self.shows_usage.is_some()
             || self.agree.is_some()
+            || self.new_version.dialog.is_open()
     }
 
     pub(crate) fn look(&self) -> Look {

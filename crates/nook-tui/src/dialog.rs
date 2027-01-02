@@ -5,12 +5,15 @@ use nook_protocol::board::Group;
 use nook_protocol::pull_request::{PullRequestState, PullRequestUnreachable};
 use nook_protocol::task::Task;
 use nook_protocol::task::TaskState;
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::{App, Bottom, Layout, Link};
 use crate::canvas::{Canvas, THIN};
 use crate::card::{PROJECT_NAME, age, standing, steps};
-use crate::details::{Details, Item, LOOK_AT, Looked, Pane, Status, TextState, Tone, fit_about};
+use crate::details::{
+    Details, Item, Looked, Pane, Status, TextState, Tone, fit_about, look_at_heading,
+};
 use crate::doc::{LineKind, Pager, Row as TextRow};
 use crate::keys::{Press, label, moving, with_find};
 use crate::motion::{Mark, Motion};
@@ -38,7 +41,7 @@ const ROWS_WITH_ACTIONS: u16 = 26;
 
 fn place_of(card: Card, mark: Mark, waiting: &[Card], motion: Motion) -> String {
     match waiting.iter().position(|&other| other == card) {
-        Some(at) => format!("{} of {}", at + 1, waiting.len()),
+        Some(at) => say!("{at} of {total}", at = at + 1, total = waiting.len()),
         None => motion.symbol(mark).to_owned(),
     }
 }
@@ -74,7 +77,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<Rect>
         status: Status::of(overview, details, &space.looked, now, keys),
         status_hue: hue,
         next: (others_wait && overview.state != TaskState::NeedsReview)
-            .then(|| Button::of(keys, KeyAction::NextNeeding, "Next task")),
+            .then(|| Button::of(keys, KeyAction::NextNeeding, say!("Next task"))),
     };
     let (mut body, last_row) = window(ui, screen, frame, &head, app.clock);
 
@@ -190,23 +193,23 @@ fn areas(body: Rect, layout: Layout) -> (Rect, Rect) {
 pub(crate) fn name_of(action: Action, overview: &Task, reasons: usize) -> String {
     let pushes = overview.pull_request.is_some() && pull_request_is_open(overview);
     match action {
-        Action::PullRequest if pushes => "Push to the pull request".to_owned(),
-        Action::PullRequest => "Open a pull request".to_owned(),
-        Action::Approve if reasons > 1 => format!("Approve all {reasons}"),
-        Action::Approve => "Approve".to_owned(),
-        Action::Reject => "Reject".to_owned(),
-        Action::Stop => "Stop".to_owned(),
-        Action::Change => "Change".to_owned(),
-        Action::Prompt => "Edit".to_owned(),
-        Action::NoResume => "Do not resume".to_owned(),
-        Action::Fix => "Fix".to_owned(),
-        Action::Resume => "Resume".to_owned(),
-        Action::Retry => "Retry".to_owned(),
-        Action::Update => "Update".to_owned(),
-        Action::Recheck => "Check again".to_owned(),
-        Action::Merge => "Merge".to_owned(),
-        Action::Close => "Close the pull request".to_owned(),
-        Action::Drop => "Drop".to_owned(),
+        Action::PullRequest if pushes => say!("Push to the pull request").to_owned(),
+        Action::PullRequest => say!("Open a pull request").to_owned(),
+        Action::Approve if reasons > 1 => say!("Approve all {reasons}", reasons),
+        Action::Approve => say!("Approve").to_owned(),
+        Action::Reject => say!("Reject").to_owned(),
+        Action::Stop => say!("Stop").to_owned(),
+        Action::Change => say!("Change").to_owned(),
+        Action::Prompt => say!("Edit").to_owned(),
+        Action::NoResume => say!("Do not resume").to_owned(),
+        Action::Fix => say!("Fix").to_owned(),
+        Action::Resume => say!("Resume").to_owned(),
+        Action::Retry => say!("Retry").to_owned(),
+        Action::Update => say!("Update").to_owned(),
+        Action::Recheck => say!("Check again").to_owned(),
+        Action::Merge => say!("Merge").to_owned(),
+        Action::Close => say!("Close the pull request").to_owned(),
+        Action::Drop => say!("Drop").to_owned(),
     }
 }
 
@@ -233,9 +236,9 @@ fn large_buttons(
     if talk::is_possible(overview) {
         // A conversation that is open comes before the actions, and a new one after them.
         let (at, name) = if overview.has_open_talk() {
-            (0, "Go on talking")
+            (0, say!("Go on talking"))
         } else {
-            (all.len(), "Talk to the agent")
+            (all.len(), say!("Talk to the agent"))
         };
         let talk = Button::of(keys, KeyAction::Talk, name);
         all.insert(at, fill(talk, Hue::Mauve));
@@ -251,24 +254,27 @@ fn keys_of(
 ) -> (Vec<Button>, String) {
     use KeyAction::{Down, First, HalfDown, HalfUp, Last, Up};
     let steps = |does| moving(keys, [Down, Up], does);
-    let half = || moving(keys, [HalfDown, HalfUp], "Scroll");
+    let half = || moving(keys, [HalfDown, HalfUp], say!("Scroll"));
     let moves = match details.pane {
-        Pane::List if details.has_reasons() => [steps("Reason"), half()],
-        Pane::List => [steps("Move"), half()],
-        Pane::Text => [steps("Scroll"), moving(keys, [First, Last], "First, last")],
+        Pane::List if details.has_reasons() => [steps(say!("Reason")), half()],
+        Pane::List => [steps(say!("Move")), half()],
+        Pane::Text => [
+            steps(say!("Scroll")),
+            moving(keys, [First, Last], say!("First, last")),
+        ],
     };
     let moves = with_find(keys, &moves);
     let is_last = details.pane == Pane::List && details.came_from().is_none();
-    let close = if is_last { "Close" } else { "Back" };
+    let close = if is_last { say!("Close") } else { say!("Back") };
     let mut all = vec![
-        Button::of(keys, KeyAction::Menu, "More"),
+        Button::of(keys, KeyAction::Menu, say!("More")),
         Button::of(keys, KeyAction::Back, close),
     ];
     if details.search.is_some() {
-        all.push(Button::of(keys, KeyAction::NextMatch, "Next match"));
+        all.push(Button::of(keys, KeyAction::NextMatch, say!("Next match")));
     }
     if others_wait {
-        all.push(Button::of(keys, KeyAction::NextNeeding, "Next"));
+        all.push(Button::of(keys, KeyAction::NextNeeding, say!("Next")));
     }
     // What gives the task up is the last one.
     let gives_up = |button: &Button| button.press() == Press::Do(KeyAction::Drop);
@@ -276,16 +282,16 @@ fn keys_of(
     all.extend(actions);
     if details.has_other_stream() {
         let other = if details.shows_stderr() {
-            "stdout"
+            say!("stdout")
         } else {
-            "stderr"
+            say!("stderr")
         };
         all.push(Button::of(keys, KeyAction::OtherOutput, other));
     }
     if has_page {
         all.push(Button::of(keys, KeyAction::Page, "GitHub"));
     }
-    all.push(Button::of(keys, KeyAction::Asked, "Task"));
+    all.push(Button::of(keys, KeyAction::Asked, say!("Task")));
     all.extend(last);
     (all, moves)
 }
@@ -327,12 +333,15 @@ fn top_line(ui: &mut Ui<'_>, frame: Rect, head: &Head<'_>, now: SystemTime) {
     // The button of the help and the cross.
     row.take_right(9);
     let age = age(overview.state_since, now);
-    let run = head
-        .run
-        .map_or(String::new(), |run| format!("run {run} · "));
+    let run = head.run.map_or(String::new(), |run| {
+        format!("{} · ", say!("run {run}", run))
+    });
     let project =
         { head.project.as_ref() }.map_or_default(|name| format!("{} · ", fit(name, PROJECT_NAME)));
-    let right = format!(" Task {} · {project}{run}{age} ", overview.id);
+    let right = format!(
+        " {} · {project}{run}{age} ",
+        say!("Task {id}", id = overview.id)
+    );
     // The title keeps ten columns, and the line of the frame is seen around the rest.
     if row.width >= columns(&right) + 15 {
         row.take_right(1);
@@ -403,7 +412,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
     let theme = ui.theme();
     let border = pane_border(theme, details.pane == Pane::List, hue);
     ui.hits.push((area, Does::Pane(Pane::List)));
-    let inside = ui.titled(area, (&THIN, border), ("Task", hue));
+    let inside = ui.titled(area, (&THIN, border), (say!("Task"), hue));
     let height = usize::from(inside.height);
     let room = usize::from(inside.width).saturating_sub(2);
     if height == 0 || room < 4 {
@@ -452,7 +461,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
         match row {
             Row::Heading(title, tone) => {
                 ui.put_next(&mut line, title, theme.bold(tone.hue()));
-                if *title == LOOK_AT {
+                if *title == look_at_heading() {
                     line.take_left(2);
                     draw_seen(ui, line, &details.seen(looked));
                 }
@@ -481,8 +490,8 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
     }
     if rows.is_empty() {
         let text = details.reading.failure.as_ref().map_or_else(
-            || "Reading the results…".to_owned(),
-            |failure| format!("Could not read the results: {failure}"),
+            || say!("Reading the results…").to_owned(),
+            |failure| say!("Could not read the results: {why}", why = failure),
         );
         ui.put_lines(inside.inset(), &text, theme.fg(Hue::Dim));
     }
@@ -494,7 +503,7 @@ fn draw_list(ui: &mut Ui<'_>, area: Rect, details: &mut Details, looked: &Looked
 fn draw_seen(ui: &mut Ui<'_>, mut row: Rect, seen: &[bool]) {
     let theme = ui.theme();
     let count = seen.iter().filter(|seen| **seen).count();
-    let said = format!("{count} of {}", seen.len());
+    let said = say!("{at} of {total}", at = count, total = seen.len());
     let room = usize::from(row.width).saturating_sub(usize::from(columns(&said)) + 2);
     let wide = (1..=2).rev().find(|wide| wide * seen.len() <= room);
     if let Some(wide) = wide {
@@ -548,7 +557,7 @@ fn draw_next(
             ui.put_next(&mut row, key, theme.bold(Hue::Yellow));
             row.take_left(1);
         }
-        ui.put_next(&mut row, "Next", theme.fg(Hue::Dim));
+        ui.put_next(&mut row, say!("Next"), theme.fg(Hue::Dim));
         row.take_left(1);
         ui.put_next(&mut row, "●", theme.fg(Hue::Yellow));
         row.take_left(1);
@@ -562,7 +571,7 @@ fn draw_next(
             ui.put_next(&mut row, &about, theme.fg(Hue::Text));
         }
     } else if let Some(then) = then {
-        ui.put_next(&mut row, "All looked at", theme.fg(Hue::Dim));
+        ui.put_next(&mut row, say!("All looked at"), theme.fg(Hue::Dim));
         if then.fits(row.width.saturating_sub(2)) {
             row.take_left(2);
             then.keys(ui, &mut row);
@@ -631,9 +640,10 @@ fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
 
 pub(crate) fn silence(unreachable: &PullRequestUnreachable, now: SystemTime) -> String {
     let since = age(unreachable.last_answer, now);
-    format!(
-        "GitHub does not answer since {since}: {}",
-        unreachable.detail
+    say!(
+        "GitHub does not answer since {since}: {why}",
+        since,
+        why = unreachable.detail
     )
 }
 
@@ -654,12 +664,11 @@ fn draw_text(
         return String::new();
     };
     let stderr = details.shows_stderr();
-    let stream = match (item.is_log(), stderr) {
-        (false, _) => "",
-        (true, false) => ", standard output",
-        (true, true) => ", standard error",
+    let title = match (item.is_log(), stderr) {
+        (false, _) => item.title.clone(),
+        (true, false) => say!("{title}, standard output", title = item.title),
+        (true, true) => say!("{title}, standard error", title = item.title),
     };
-    let title = format!("{}{stream}", item.title);
     let mut inside = ui.titled(area, (&THIN, border), (&title, Hue::Blue));
     let room = inside.inset();
     if room.is_empty() {
@@ -671,18 +680,18 @@ fn draw_text(
     draw_note(ui, note, &rows, still_in(&mut selection, Place::Note));
 
     let said = match details.text() {
-        None | Some(TextState::Reading) => "Reading…".to_owned(),
-        Some(TextState::Failed(error)) => format!("Could not read it: {error}"),
+        None | Some(TextState::Reading) => say!("Reading…").to_owned(),
+        Some(TextState::Failed(error)) => say!("Could not read it: {why}", why = error),
         Some(TextState::Ready(pagers)) => {
             let is_empty = pagers[usize::from(stderr)].doc.is_empty();
             match (is_empty, item.is_log(), item.grows()) {
                 (false, ..) => String::new(),
-                (true, true, true) => "Nothing was printed yet.".to_owned(),
-                (true, true, false) => "Nothing was printed.".to_owned(),
+                (true, true, true) => say!("Nothing was printed yet.").to_owned(),
+                (true, true, false) => say!("Nothing was printed.").to_owned(),
                 (true, false, _) if item.has_operations() => {
-                    "The agent has reported no operation yet.".to_owned()
+                    say!("The agent has reported no operation yet.").to_owned()
                 }
-                (true, false, _) => "Git shows no difference.".to_owned(),
+                (true, false, _) => say!("Git shows no difference.").to_owned(),
             }
         }
     };
@@ -784,7 +793,12 @@ pub(crate) fn pager_rows(
     let total = pager.doc.len();
     match (rows.first(), rows.last()) {
         (Some(first), Some(last)) if first.line > 0 || last.line + 1 < total => {
-            format!("{}-{} of {total}", first.line + 1, last.line + 1)
+            say!(
+                "{first}-{last} of {total}",
+                first = first.line + 1,
+                last = last.line + 1,
+                total
+            )
         }
         _ => String::new(),
     }

@@ -1,6 +1,7 @@
 use nook_protocol::event::SignalKind;
 use nook_protocol::protocol::Response;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 
 use super::recheck::unfinished;
 use super::{Form, Known, Purpose};
@@ -13,18 +14,39 @@ use crate::machine::ProjectKey;
 use crate::text::{fit, fit_end, width};
 use crate::theme::{Hue, Theme};
 
+/// What a dialog has to have shown before it can be answered.
+#[derive(Clone, Copy)]
+pub(super) enum Seen {
+    Reasons,
+    Results,
+}
+
+impl Seen {
+    fn is_read(self) -> &'static str {
+        match self {
+            Self::Reasons => say!("The reasons are still being read."),
+            Self::Results => say!("The results are still being read."),
+        }
+    }
+
+    fn was_read(self) -> &'static str {
+        match self {
+            Self::Reasons => say!("The reasons have just been read. Look at them first."),
+            Self::Results => say!("The results have just been read. Look at them first."),
+        }
+    }
+}
+
 impl App {
     /// Refuses as long as the dialog has not shown the results of `task`, unless they cannot be
-    /// read. `what` names them.
-    pub(super) fn ensure_seen(&self, form: &Form, task: TaskId, what: &str) -> Result<(), String> {
+    /// read.
+    pub(super) fn ensure_seen(&self, form: &Form, task: TaskId, what: Seen) -> Result<(), String> {
         match self.known(task) {
-            Known::Reading => Err(format!("The {what} are still being read.")),
+            Known::Reading => Err(what.is_read().to_owned()),
             Known::Results(_)
                 if form.shown != self.reading_of(task).map(|reading| reading.revision) =>
             {
-                Err(format!(
-                    "The {what} have just been read. Look at them first."
-                ))
+                Err(what.was_read().to_owned())
             }
             Known::Results(_) | Known::Failed(_) => Ok(()),
         }
@@ -50,12 +72,12 @@ impl App {
 /// Every reason why the task needs the user, and how many they have not looked at.
 pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    says.title = format!("Approve task {task}?");
+    says.title = say!("Approve task {task}?", task);
     let room = says.room;
     match app.known(task) {
-        Known::Reading => says.after("Reading the reasons…", dim),
+        Known::Reading => says.after(say!("Reading the reasons…"), dim),
         Known::Failed(failure) => {
-            let line = format!("The reasons could not be read: {failure}");
+            let line = say!("The reasons could not be read: {why}", why = failure);
             says.after(&line, theme.bold(Hue::Red));
         }
         Known::Results(results) => {
@@ -80,13 +102,17 @@ pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
             }
             let count = signals.len();
             if count > 1 {
-                says.title = format!("Approve task {task} with all {count} reasons?");
+                says.title = say!(
+                    "Approve task {id} with all {count} reasons?",
+                    id = task,
+                    count
+                );
             }
             match (count, left) {
                 (0, _) => {}
-                (_, 0) => says.after("You have looked at every reason.", text),
+                (_, 0) => says.after(say!("You have looked at every reason."), text),
                 _ => {
-                    let line = format!("You have not looked at {left} of {count} (●).");
+                    let line = say!("You have not looked at {left} of {count} (●).", left, count);
                     says.after(&line, theme.bold(Hue::Text));
                 }
             }
@@ -94,21 +120,24 @@ pub(crate) fn says(app: &App, task: TaskId, theme: Theme, says: &mut Says) {
                 .iter()
                 .any(|signal| signal.kind == SignalKind::NoteLeft)
             {
-                says.after("This says that you have read the note of the agent.", text);
+                says.after(
+                    say!("This says that you have read the note of the agent."),
+                    text,
+                );
             }
             let unfinished = unfinished(details);
             for gate in &unfinished {
                 says.after(gate, theme.bold(Hue::Text));
             }
             if !unfinished.is_empty() {
-                let more = "It was not checked to its end. <recheck> gives it more time.";
+                let more = say!("It was not checked to its end. <recheck> gives it more time.");
                 says.after(&fill(&app.keys(), more), text);
             }
         }
     }
-    says.after("Nothing is merged. Merging stays with you.", dim);
+    says.after(say!("Nothing is merged. Merging stays with you."), dim);
     says.after("", text);
-    says.after("Note, if you want to keep one", text);
+    says.after(say!("Note, if you want to keep one"), text);
 }
 
 #[cfg(test)]

@@ -150,8 +150,10 @@ pub fn next_start_within(next: NextStart, now: Now<'_>, room: usize) -> String {
 #[must_use]
 pub fn at(time: SystemTime, now: Now<'_>) -> String {
     match now.clock(time) {
-        Some(with_day) if !now.is_today(time) => format!(" {with_day}"),
-        Some(time) => format!(" at {time}"),
+        Some(with_day) if !now.is_today(time) => {
+            say!(" {time}", as "on another day", time = with_day)
+        }
+        Some(time) => say!(" at {time}", time),
         None => String::new(),
     }
 }

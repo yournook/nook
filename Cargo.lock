@@ -802,7 +802,9 @@ dependencies = [
  "nook-test-support",
  "nook-words",
  "rustix",
+ "serde",
  "serde_json",
+ "toml",
  "unicode-width",
 ]
 
@@ -919,6 +921,7 @@ dependencies = [
  "nook-client",
  "nook-protocol",
  "nook-test-support",
+ "nook-words",
  "proptest",
  "ratatui",
  "serde_json",

@@ -2,7 +2,7 @@ use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
 use super::{
-    fit, fit_end, fit_row, fold, sentence, width, word_rows, wrap, wrap_between_words, wrap_words,
+    beside, fit, fit_end, fit_row, fold, sentence, width, word_rows, wrap, wrap_between_words,
 };
 use crate::fixtures::LANGUAGES;
 
@@ -93,7 +93,7 @@ fn wrapping_fills_the_lines_and_marks_what_does_not_fit() {
 fn a_sentence_is_wrapped_between_words_and_a_word_that_is_too_wide_is_cut() {
     let said = "Nothing is deleted: the repository, and its branches.";
     assert_eq!(
-        wrap_words(said, 24, 3),
+        wrap_between_words(said, 24, 3),
         [
             "Nothing is deleted: the",
             "repository, and its",
@@ -101,17 +101,23 @@ fn a_sentence_is_wrapped_between_words_and_a_word_that_is_too_wide_is_cut() {
         ]
     );
     assert_eq!(
-        wrap_words(said, 24, 2),
+        wrap_between_words(said, 24, 2),
         ["Nothing is deleted: the", "repository, and its…"]
     );
-    assert_eq!(wrap_words("a  b\nc", 5, 2), ["a b c"]);
-    assert_eq!(wrap_words("abcdefgh ij", 5, 3), ["abcd…", "ij"]);
-    assert_eq!(wrap_words("", 5, 2), Vec::<String>::new());
-    assert_eq!(wrap_words("abc", 0, 2), Vec::<String>::new());
-    assert_eq!(wrap_words("abc", 5, 0), Vec::<String>::new());
-    assert_eq!(wrap_words("検索 結果", 4, 3), ["検索", "結果"]);
+    assert_eq!(wrap_between_words("a b\nc", 5, 2), ["a b c"]);
+    assert_eq!(
+        wrap_between_words("abcdefgh ij", 5, 3),
+        ["abcde", "fgh", "ij"]
+    );
+    assert_eq!(wrap_between_words("", 5, 2), Vec::<String>::new());
+    assert_eq!(wrap_between_words("abc", 0, 2), Vec::<String>::new());
+    assert_eq!(wrap_between_words("abc", 5, 0), Vec::<String>::new());
+    assert_eq!(wrap_between_words("検索 結果", 4, 3), ["検索", "結果"]);
     let huge = "word ".repeat(1 << 20);
-    assert_eq!(wrap_words(&huge, 12, 2), ["word word", "word word…"]);
+    assert_eq!(
+        wrap_between_words(&huge, 12, 2),
+        ["word word", "word word…"]
+    );
 }
 
 fn drawn(text: &str, columns: usize) -> Vec<String> {
@@ -252,8 +258,8 @@ fn a_sentence_is_broken_where_a_person_reads_it_as_one() {
 
 #[test]
 fn a_wrapped_text_that_does_not_fit_ends_with_an_ellipsis() {
-    assert_eq!(wrap_between_words("ab cd ef", 3, 3), ["ab ", "cd ", "ef"]);
-    assert_eq!(wrap_between_words("ab cd ef", 3, 2), ["ab ", "cd…"]);
+    assert_eq!(wrap_between_words("ab cd ef", 3, 3), ["ab", "cd", "ef"]);
+    assert_eq!(wrap_between_words("ab cd ef", 3, 2), ["ab", "cd…"]);
     assert_eq!(wrap_between_words("ab cd ef", 2, 2), ["ab", "c…"]);
     assert_eq!(wrap_between_words("ab", 3, 0), Vec::<String>::new());
 }
@@ -337,4 +343,14 @@ fn a_sentence_begins_with_a_capital_letter_unless_its_first_word_is_a_name() {
     for (text, expected) in said {
         assert_eq!(sentence(text), expected);
     }
+}
+
+#[test]
+fn values_begin_below_each_other_behind_the_longest_name() {
+    let row = beside(6, ["In", "Into"]);
+    assert_eq!([row("In", "a"), row("Into", "b")], ["In    a", "Into  b"]);
+
+    let row = beside(6, ["項目", "対象の項目"]);
+    let rows = [row("項目", "a"), row("対象の項目", "b")];
+    assert_eq!(rows, ["項目        a", "対象の項目  b"]);
 }

@@ -1,7 +1,9 @@
 use nook_protocol::commits::TaskCommit;
 use nook_protocol::event::DiffSummary;
 use nook_protocol::status::TaskDetails;
+use nook_words::say;
 
+use super::heading;
 use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, by_hand, section};
 use crate::patch::counts_of;
@@ -28,11 +30,17 @@ pub(super) fn fixed(results: &Results) -> &[TaskCommit] {
 pub(super) fn commits(results: &Results, details: &TaskDetails, fixed: usize) -> Section {
     let commits = match &results.commits {
         Ok(commits) => &commits[..commits.len() - fixed],
-        Err(error) => return section(&format!("Commits  {error}"), Tone::Bad, Vec::new()),
+        Err(error) => {
+            return section(
+                &heading(say!("Commits"), Some(error)),
+                Tone::Bad,
+                Vec::new(),
+            );
+        }
     };
     let title = match commits.len() {
-        0 => "Commits  none".to_owned(),
-        count => format!("Commits  {count}"),
+        0 => heading(say!("Commits"), Some(say!("none"))),
+        count => heading(say!("Commits"), Some(count)),
     };
     section(&title, Tone::Busy, commit_items(commits, details))
 }
@@ -48,7 +56,7 @@ pub(super) fn commit_items(commits: &[TaskCommit], details: &TaskDetails) -> Vec
         };
         Item {
             right: by_hand::made_by(details, &commit.hash).to_owned(),
-            title: format!("Commit {short}"),
+            title: say!("Commit {hash}", hash = short),
             ..Item::new(
                 ItemId::Commit(commit.hash.clone()),
                 format!("{short} {subject}"),
@@ -69,9 +77,11 @@ pub(super) fn changes(details: &TaskDetails, diff: &DiffSummary) -> Section {
         )
     });
     let title = match diff.files.len() {
-        0 => "Changes  none".to_owned(),
-        1 => "Changes  1 file".to_owned(),
-        count => format!("Changes  {count} files"),
+        0 => heading(say!("Changes"), Some(say!("none"))),
+        count => heading(
+            say!("Changes"),
+            Some(say!(one "{count} file", many "{count} files", count = count)),
+        ),
     };
     section(&title, Tone::Busy, files.collect())
 }
@@ -83,6 +93,6 @@ pub(super) fn patch_of(details: &TaskDetails, path: &str) -> Show {
             commit: commit.clone(),
             path: path.to_owned(),
         }),
-        _ => Show::Text("No commit was recorded.".to_owned()),
+        _ => Show::Text(say!("No commit was recorded.").to_owned()),
     }
 }

@@ -3,11 +3,12 @@ use nook_client::text::{quiet, waits_for_you};
 use nook_protocol::event::Verdict;
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::{Task, TaskState};
+use nook_words::say;
 
 use super::item::{Item, ItemId, Show, Tone};
 use super::signals::Looked;
 use super::{Details, Section, section};
-use crate::by_hand::{NEXT, note};
+use crate::by_hand::{self, note};
 use crate::card::{has_other_commits, on_its_own, reason, standing};
 use crate::keys::fill;
 use crate::motion::Mark;
@@ -42,12 +43,16 @@ impl Status {
             }
             TaskState::NeedsReview => {
                 let (total, left) = details.signals(looked);
-                let plural = if total == 1 { "" } else { "s" };
+
                 match (total, left) {
                     // The results were not read yet.
                     (0, _) => String::new(),
-                    (_, 0) => format!("{total} reason{plural}, all looked at"),
-                    _ => format!("{total} reason{plural}, {left} not looked at"),
+                    (_, 0) => {
+                        say!(one "{count} reason, all looked at", many "{count} reasons, all looked at", count = total)
+                    }
+                    _ => {
+                        say!(one "{count} reason, {left} not looked at", many "{count} reasons, {left} not looked at", count = total, left)
+                    }
                 }
             }
             TaskState::Passed
@@ -72,7 +77,7 @@ impl Status {
         let is_put_off = found.filter(|_| overview.next_start().is_none());
         let next = match Then::of(details, overview, looked, false, keys) {
             Some(then) => then.next(),
-            None => fill(keys, is_put_off.map_or(next, |_| NEXT)),
+            None => fill(keys, is_put_off.map_or(next, |_| by_hand::next())),
         };
         Self {
             mark: standing(overview).0,
@@ -88,37 +93,43 @@ fn retries(overview: &Task) -> Option<String> {
     let has_stopped = matches!(overview.state, TaskState::Failed | TaskState::Error);
     let report = { overview.retries.report() }.filter(|_| has_stopped)?;
     let is_new = report.had == 0 && report.same_gate.is_none();
-    (!is_new).then(|| format!("retries: {}", report.describe()))
+    (!is_new).then(|| say!("retries: {retries}", retries = report.describe()))
 }
 
 /// What comes next for a task that needs the user is what [`Then`] says. The text is for [`fill`].
 fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
     let again = if overview.next_start().is_some() {
-        "Next: the agent, by itself"
+        say!("Next: the agent, by itself")
     } else {
         ""
     };
     match overview.state {
-        _ if overview.is_left_in_the_queue() => ("Stuck", ""),
-        TaskState::Waiting if overview.needs_person() => ("Stuck", ""),
-        TaskState::Waiting => ("Waiting", "Next: the agent, once they are done"),
-        TaskState::Queued => ("Queued", "Next: the agent"),
+        _ if overview.is_left_in_the_queue() => (say!("Stuck"), ""),
+        TaskState::Waiting if overview.needs_person() => (say!("Stuck"), ""),
+        TaskState::Waiting => (say!("Waiting"), say!("Next: the agent, once they are done")),
+        TaskState::Queued => (say!("Queued"), say!("Next: the agent")),
         TaskState::Running if overview.waits_for_user() => (waits_for_you(), ""),
-        TaskState::Running if overview.interactive => ("Talking with you", "Next: the gates"),
-        TaskState::Preparing | TaskState::Running => ("Working", "Next: the gates"),
-        TaskState::Verifying if overview.waiting_check.is_some() => {
-            ("The gates wait", "Next: you, if anything is found")
+        TaskState::Running if overview.interactive => {
+            (say!("Talking with you"), say!("Next: the gates"))
         }
-        TaskState::Verifying => ("The gates run", "Next: you, if anything is found"),
-        TaskState::NeedsReview => ("Undecided", ""),
-        TaskState::Passed if overview.needs_person() => ("Undecided", ""),
-        TaskState::Passed => ("Ready", next_of_ready(overview)),
-        TaskState::Failed if overview.rejection().is_some() => ("Rejected by you", again),
-        TaskState::Failed => ("Failed", again),
-        TaskState::Error => ("Stopped", again),
-        TaskState::Cleaned => ("Cleaned", ""),
-        TaskState::Dropped => ("Dropped", "Resume and retry use its branch"),
-        TaskState::Merged => ("Merged", ""),
+        TaskState::Preparing | TaskState::Running => (say!("Working"), say!("Next: the gates")),
+        TaskState::Verifying if overview.waiting_check.is_some() => (
+            say!("The gates wait"),
+            say!("Next: you, if anything is found"),
+        ),
+        TaskState::Verifying => (
+            say!("The gates run"),
+            say!("Next: you, if anything is found"),
+        ),
+        TaskState::NeedsReview => (say!("Undecided"), ""),
+        TaskState::Passed if overview.needs_person() => (say!("Undecided"), ""),
+        TaskState::Passed => (say!("Ready"), next_of_ready(overview)),
+        TaskState::Failed if overview.rejection().is_some() => (say!("Rejected by you"), again),
+        TaskState::Failed => (say!("Failed"), again),
+        TaskState::Error => (say!("Stopped"), again),
+        TaskState::Cleaned => (say!("Cleaned"), ""),
+        TaskState::Dropped => (say!("Dropped"), say!("Resume and retry use its branch")),
+        TaskState::Merged => (say!("Merged"), ""),
     }
 }
 
@@ -126,18 +137,18 @@ fn name_and_next(overview: &Task) -> (&'static str, &'static str) {
 pub(super) fn next_of_ready(overview: &Task) -> &'static str {
     // It was merged, and closing the task failed once.
     if overview.not_closed.is_some() {
-        return "Next: nook tries again to close it";
+        return say!("Next: nook tries again to close it");
     }
     if overview.about_earlier().is_some() {
-        return "Next: a pull request, after the merge";
+        return say!("Next: a pull request, after the merge");
     }
     let can_push = overview.commit_to_push().is_ok();
     match overview.pull_request {
-        Some(_) if can_push => "Next: a push to the pull request",
-        None if can_push => "Next: a pull request",
-        Some(_) if overview.pull_request_to_merge().is_ok() => "<merge> merges it",
-        Some(_) if has_other_commits(overview) => "<page> opens GitHub, to merge it there",
-        Some(_) => "It cannot be merged yet",
+        Some(_) if can_push => say!("Next: a push to the pull request"),
+        None if can_push => say!("Next: a pull request"),
+        Some(_) if overview.pull_request_to_merge().is_ok() => say!("<merge> merges it"),
+        Some(_) if has_other_commits(overview) => say!("<page> opens GitHub, to merge it there"),
+        Some(_) => say!("It cannot be merged yet"),
         None => "",
     }
 }
@@ -145,9 +156,9 @@ pub(super) fn next_of_ready(overview: &Task) -> &'static str {
 pub(super) fn not_pushed(details: &TaskDetails) -> Option<Section> {
     let failed = details.push_failed.as_ref()?;
     let title = if details.pull_request.is_some() {
-        "Not pushed"
+        say!("Not pushed")
     } else {
-        "No pull request"
+        say!("No pull request")
     };
     let item = Item {
         title: title.to_owned(),

@@ -19,16 +19,18 @@ pub fn check_state(state: TaskState) -> Result<(), String> {
 
 #[must_use]
 pub fn refusal(id: TaskId, state: TaskState, why: &str) -> String {
-    let retry = "in a new conversation";
     let instead = match state {
         TaskState::Failed | TaskState::Error | TaskState::Dropped => {
-            format!("; `nook task retry {id}` runs its agent {retry}")
+            format!("; `nook task retry {id}` runs its agent in a new conversation")
         }
         TaskState::NeedsReview => {
-            format!("; to run its agent {retry}, reject it and then use `nook task retry {id}`")
+            format!(
+                "; to run its agent in a new conversation, reject it and then use \
+                 `nook task retry {id}`"
+            )
         }
         TaskState::Passed => {
-            format!("; talk about it in the terminal UI to start an agent {retry}")
+            "; talk about it in the terminal UI to start an agent in a new conversation".to_owned()
         }
         _ => String::new(),
     };

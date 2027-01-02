@@ -9,6 +9,7 @@ use nook_protocol::branch::BranchName;
 use nook_protocol::issue::{Issue, OpenIssue, OpenIssues};
 use nook_protocol::protocol::Request;
 use nook_protocol::text::plain_line;
+use nook_words::say;
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
@@ -198,8 +199,9 @@ impl App {
             return false;
         };
         if form.has_text() {
-            form.error = Some(format!(
-                "It has task {task}. Opening that would lose what you wrote here."
+            form.error = Some(say!(
+                "It has task {task}. Opening that would lose what you wrote here.",
+                task
             ));
             return false;
         }
@@ -215,7 +217,7 @@ impl App {
 
     pub(crate) fn show_asked(&mut self) {
         if self.current().is_none() {
-            self.bottom = Bottom::Wrong("There is no task here.".to_owned());
+            self.bottom = Bottom::Wrong(say!("There is no task here.").to_owned());
             return;
         }
         self.leave_talk();
@@ -235,9 +237,9 @@ impl App {
         let looks_at_it = details.is_some_and(Details::shows_asked);
         let (name, url) = match (&overview.issue, &overview.pull_request) {
             (Some(issue), open) if looks_at_it || open.is_none() => {
-                (format!("issue #{}", issue.number), &issue.url)
+                (say!("issue #{issue}", issue = issue.number), &issue.url)
             }
-            (_, Some(open)) => (format!("PR #{}", open.number), &open.url),
+            (_, Some(open)) => (say!("PR #{number}", number = open.number), &open.url),
             (_, None) => return None,
         };
         // Nothing but a page is ever passed to the program that opens it.
@@ -255,8 +257,8 @@ impl App {
 
     pub(crate) fn say_that_there_is_no_page(&mut self) {
         self.bottom = Bottom::Wrong(match self.current() {
-            Some(id) => format!("Task {id} has no issue and no pull request on GitHub."),
-            None => "There is no task here.".to_owned(),
+            Some(id) => say!("Task {id} has no issue and no pull request on GitHub.", id),
+            None => say!("There is no task here.").to_owned(),
         });
     }
 
@@ -266,12 +268,12 @@ impl App {
         if url.starts_with(GITHUB) {
             self.open_in_the_browser(name, url);
         } else {
-            self.bottom = Bottom::Wrong(format!("The address of {name} is not on GitHub."));
+            self.bottom = Bottom::Wrong(say!("The address of {name} is not on GitHub.", name));
         }
     }
 
     fn open_in_the_browser(&mut self, name: &str, url: String) {
-        self.bottom = Bottom::done(format!("Opening {name} in the browser."));
+        self.bottom = Bottom::done(say!("Opening {name} in the browser.", name));
         self.asks.push(Ask {
             want: Want::Open(url),
             then: Then::Tried,

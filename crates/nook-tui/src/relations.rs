@@ -7,6 +7,7 @@ use nook_protocol::issue::known::KnownIssueState;
 use nook_protocol::queue::Priority;
 use nook_protocol::subscription::LiveTasks;
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_words::{said_by_daemon, say};
 
 use crate::app::App;
 use crate::details::{Details, Item, LeadsTo};
@@ -27,8 +28,8 @@ pub(crate) enum Side {
 impl Side {
     pub(crate) fn word(self) -> &'static str {
         match self {
-            Self::Before => "Before",
-            Self::After => "After",
+            Self::Before => say!("Before", as "beside the chosen task"),
+            Self::After => say!("After", as "beside the chosen task"),
         }
     }
 }
@@ -64,16 +65,20 @@ impl Relations {
         let has_word = task.state.is_pending() && priority != Priority::Normal;
         let priority = has_word.then(|| {
             let taken_over = task.turn.as_ref().and_then(|turn| turn.taken_over);
-            let from = taken_over.map(|over| format!(" for task {}", over.from));
             let word = priority.to_string();
-            [word.clone() + &from.unwrap_or_default(), word]
+            let for_task = |from| say!("{priority} for task {id}", priority = word, id = from);
+            [
+                taken_over.map_or_else(|| word.clone(), |over| for_task(over.from)),
+                word.clone(),
+            ]
         });
-        let waiting = match self.waiting {
-            0 => None,
-            1 => Some("1 waits".to_owned()),
-            count => Some(format!("{count} wait")),
-        };
-        let waiting = waiting.map(|short| [format!("{short} for this"), short]);
+        let count = self.waiting;
+        let waiting = (count > 0).then(|| {
+            [
+                say!(one "{count} waits for this", many "{count} wait for this", count = count),
+                say!(one "{count} waits", many "{count} wait", count = count),
+            ]
+        });
         let all = [changed_issue(task), priority, waiting]
             .into_iter()
             .flatten();
@@ -97,22 +102,22 @@ fn changed_issue(task: &Task) -> Option<[String; 2]> {
     } = &task.issue_change;
     let state = match state {
         KnownIssueState::Open => None,
-        KnownIssueState::Closed => Some("closed"),
-        KnownIssueState::NotPlanned => Some("not planned"),
-        KnownIssueState::Gone => Some("gone"),
+        KnownIssueState::Closed => Some(say!("closed", as "an issue")),
+        KnownIssueState::NotPlanned => Some(say!("not planned", as "an issue")),
+        KnownIssueState::Gone => Some(say!("gone", as "an issue")),
     };
     let blockers = !new_blockers.is_empty() || !lost_blockers.is_empty();
     let changes = [
         state,
-        has_new_text.then_some("new text"),
-        blockers.then_some("other blockers"),
-        lost_label.then_some("no label"),
+        has_new_text.then_some(say!("new text")),
+        blockers.then_some(say!("other blockers")),
+        lost_label.then_some(say!("no label")),
     ];
     let changes: Vec<&str> = changes.into_iter().flatten().collect();
-    let first = changes.first()?;
+    let first = *changes.first()?;
     Some([
-        format!("issue: {}", changes.join(", ")),
-        format!("issue: {first}"),
+        format!("{} {}", say!("issue:"), nook_words::list(changes)),
+        format!("{} {first}", say!("issue:")),
     ])
 }
 
@@ -143,34 +148,33 @@ pub(crate) fn why_it_waits(task: &Task) -> String {
     let mut parts = Vec::new();
     let mut after = Vec::new();
     for holder in holders.iter().chain(behind) {
-        let name = format!("task {}", holder.task);
-        let stopped = match holder.state {
-            TaskState::NeedsReview => "needs review",
-            TaskState::Failed => "failed",
-            TaskState::Error => "had an error",
-            TaskState::Dropped => "was dropped",
-            TaskState::Cleaned => "was cleaned",
+        let id = holder.task;
+        parts.push(match holder.state {
+            TaskState::NeedsReview => say!("task {id} needs review", id),
+            TaskState::Failed => say!("task {id} failed", id),
+            TaskState::Error => say!("task {id} had an error", id),
+            TaskState::Dropped => say!("task {id} was dropped", id),
+            TaskState::Cleaned => say!("task {id} was cleaned", id),
             _ => {
-                after.push(name);
+                after.push(say!("task {id}", id));
                 continue;
             }
-        };
-        parts.push(format!("{name} {stopped}"));
+        });
     }
     for blocker in &task.blocked_by {
         let issue = &blocker.issue;
         match blocker.status {
             BlockerStatus::Open => after.push(issue.to_string()),
-            BlockerStatus::NotPlanned => parts.push(format!("{issue} is not planned")),
-            BlockerStatus::Unreadable { .. } => parts.push(format!("{issue} cannot be read")),
+            BlockerStatus::NotPlanned => parts.push(say!("{issue} is not planned", issue)),
+            BlockerStatus::Unreadable { .. } => parts.push(say!("{issue} cannot be read", issue)),
             BlockerStatus::Task { .. } | BlockerStatus::Completed { .. } => {}
         }
     }
     if !after.is_empty() {
-        parts.push(format!("after {}", after.join(", ")));
+        parts.push(say!("after {tasks}", tasks = nook_words::list(after)));
     }
     if parts.is_empty() {
-        return task.reason.clone();
+        return said_by_daemon(&task.reason).into_owned();
     }
     parts.join(" · ")
 }
@@ -197,7 +201,7 @@ impl App {
         let item = self.details.as_ref().and_then(Details::current);
         match item.and_then(Item::leads_to) {
             Some(LeadsTo::Task(id)) => self.open_related(id),
-            Some(LeadsTo::Page(url)) => self.open_if_on_github("the page", url),
+            Some(LeadsTo::Page(url)) => self.open_if_on_github(say!("the page"), url),
             None => return false,
         }
         true

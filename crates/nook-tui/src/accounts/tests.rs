@@ -358,7 +358,7 @@ fn a_new_account_needs_a_name_that_is_free_for_its_kind() {
 #[test]
 fn a_letter_of_another_script_says_why_nothing_happens() {
     let app = after(default(), "uщ");
-    assert_eq!(wrong(&app), crate::input::LETTER_HINT);
+    assert_eq!(wrong(&app), crate::input::letter_hint());
 }
 
 fn said_with(running: [usize; 2], chosen: AccountKey, keys: &str) -> String {
@@ -720,7 +720,7 @@ fn every_key_but_ctrl_g_goes_to_the_agent_that_signs_in() {
 
     // This is `ctrl+g` on a Russian keyboard.
     press(&mut app, control('п'));
-    assert_eq!(wrong(&app), crate::input::LETTER_HINT);
+    assert_eq!(wrong(&app), crate::input::letter_hint());
     assert_eq!(typed(&mut app), [b""; 0]);
     type_keys(&mut app, "п");
     press(&mut app, control('c'));

@@ -6,9 +6,9 @@
 ╭─ What you can do here ───────────────────────────────────────────────────╮ 2h
 │ Projects                            Go                                   │25m
 │  enter     Go to the board           u         Usage of your plan        │ 1h
-│  esc       Back to the project fro…  ?         What it all means         │
-│  i         Talk to its lead          q q       Leave nook                │ 0s
-│  n         Add a project                                                 │21m
+│  esc       Back to the project fro…  V         Update nook               │
+│  i         Talk to its lead          ?         What it all means         │ 0s
+│  n         Add a project             q q       Leave nook                │21m
 │  e         Its name and its group                                        │ 8m
 │  s         Stop it                                                       │ 1m
 │  D         Remove it from nook                                           │
@@ -32,8 +32,8 @@ mmhnnnnhnnnhnnnhnnhnnnnhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.aa.
 mhddddddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhddhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
 mhjooooojjjjjkkjkkjkkkjkkkkkjjjjjjjjjhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....

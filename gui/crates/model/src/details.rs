@@ -7,8 +7,7 @@ use nook_client::text::{kept_advice, left_command, made_advice, made_rule, not_f
 use nook_protocol::by_hand::{CommitBy, CommitLine, NewCommit};
 use nook_protocol::cause::CauseKind;
 use nook_protocol::commits::TaskCommit;
-use nook_protocol::config::RiskLevel;
-use nook_protocol::event::{CheckOutcome, Risk, SignalKind, Verdict, WaitsFor};
+use nook_protocol::event::{CheckOutcome, Risk, Verdict, WaitsFor};
 use nook_protocol::limit;
 use nook_protocol::requests::AskedBy;
 use nook_protocol::status::{
@@ -276,7 +275,7 @@ fn why_it_needed_you(details: &TaskDetails) -> Option<Section> {
         let detail = sentence(&one_line(&said_by_daemon(&signal.detail)));
         Item {
             more: Some(detail.clone()),
-            ..Item::text(name_of(signal.kind), &detail)
+            ..Item::text(signal.kind.words(), &detail)
         }
     });
     section(say!("Why it needed you"), None, items.collect())
@@ -364,7 +363,7 @@ fn pull_request(details: &TaskDetails, commits: usize) -> Option<Section> {
 
 fn risk(risk: &Risk) -> Option<Section> {
     let rules = risk.rules.iter().map(|rule| {
-        let level = level_of(rule.level);
+        let level = rule.level.words();
         let (reason, files) = (said_by_daemon(&rule.reason), rule.files.join("\n"));
         let text = {
             let changed = say!("These files changed:");
@@ -380,7 +379,7 @@ fn risk(risk: &Risk) -> Option<Section> {
     });
     section(
         say!("Risk"),
-        Some(level_of(risk.level).to_owned()),
+        Some(risk.level.words().to_owned()),
         rules.collect(),
     )
 }
@@ -711,34 +710,6 @@ fn made_by_setup(details: &TaskDetails) -> Option<Section> {
         ..Item::text(say!("Left out of the change"), &text)
     };
     section(say!("Made by the setup"), None, vec![item]).filter(|_| !made.is_empty())
-}
-
-fn level_of(level: RiskLevel) -> &'static str {
-    match level {
-        RiskLevel::High => say!("High", as "a risk"),
-        RiskLevel::Medium => say!("Medium", as "a risk"),
-        RiskLevel::Low => say!("Low", as "a risk"),
-    }
-}
-
-pub(crate) fn name_of(signal: SignalKind) -> &'static str {
-    match signal {
-        SignalKind::NothingChanged => say!("Nothing changed"),
-        SignalKind::NoGate => say!("No gate"),
-        SignalKind::GateNotPassed => say!("Gate not passed"),
-        SignalKind::NoTestRan => say!("No test ran"),
-        SignalKind::ProtectedFileChanged => say!("Protected file changed"),
-        SignalKind::HighRisk => say!("High risk"),
-        SignalKind::ResultChanged => say!("Result changed"),
-        SignalKind::TestWeakened => say!("Test weakened"),
-        SignalKind::TestFocused => say!("Test focused"),
-        SignalKind::TestsNotCompared => say!("Tests not compared"),
-        SignalKind::RefChanged => say!("Branch or tag changed"),
-        SignalKind::NoteLeft => say!("Note left"),
-        SignalKind::AgentUnheard => say!("Agent unheard"),
-        SignalKind::EarlierTaskChanged => say!("Earlier task changed"),
-        SignalKind::BaseConflict => say!("Conflict with the base branch"),
-    }
 }
 
 #[cfg(test)]

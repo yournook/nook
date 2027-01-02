@@ -1,6 +1,6 @@
 # The terminal UI
 
-`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](terminal-ui/projects.md). This page explains how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. The text of the UI is English.
+`nook` without a command opens the board of a project: its tasks, as they change. Beside it is the list of all your [projects](terminal-ui/projects.md). This page explains how the board, the projects, the details of a task, the dialogs, and the text fields work, and what depends on your terminal. It speaks the language of your terminal if nook has it, or [the one that you choose](terminal-ui/settings.md#the-language).
 
 [terminal-ui-design.md](terminal-ui-design.md) describes how the terminal UI is meant to look. Not all of that is built yet. This page describes what is.
 
@@ -19,7 +19,7 @@
 - When the input or the output is not a terminal, `nook` prints the help instead.
 - To leave, press `q` twice, press `ctrl+c` twice, or type `:q`. The tasks keep running.
 - `?` [explains](#help) the words and marks on the current screen.
-- When the connection to the daemon is lost, a line below the first row tells you, and the tasks may be out of date. The terminal UI reconnects when the daemon is back, but doesn't start one. After an update of `nook`, leave the terminal UI and open it again. It tells you when this is needed, and it doesn't disturb the daemon of the new version. To go back to an older version of `nook`, run `nook daemon stop` first.
+- When the connection to the daemon is lost, a line below the first row tells you, and the tasks may be out of date. The terminal UI reconnects when the daemon is back, but doesn't start one. It also [says when there is a new version](install.md#update-in-the-terminal-ui) of nook, and updates it. If you updated `nook` with a command instead, click `nook 0.2.0 is installed` in the first row. If the daemon of the new version doesn't understand the terminal UI anymore, it tells you to open it again, and doesn't disturb that daemon. To go back to an older version of `nook`, run `nook daemon stop` first.
 
 ## Pages
 

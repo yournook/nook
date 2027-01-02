@@ -1,68 +1,66 @@
  app  ? Help                                         6 need you  4 of 4 running
  Needs you 6
  ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
-  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
-╭─ What you can do here ───────────────────────────────────────────────────╮ 1h
-│ Task 18                             Go                                   │ 2h
-│  enter     Open                      i         Talk to an agent or a l…  │25m
-│  a         Approve all 5 reasons     tab       Next that needs you       │ 1h
-│  r         Reject                    shift+tab The one before            │
-│  c         Run the gates again       n         New task                  │ 0s
-│  D         Drop                      / ctrl+f  Find a task               │21m
-│  t         Resume the conversation   :         Type a command            │ 8m
-│  o         What was asked            ?         What it all means         │ 1m
-│  O         Issue #52 on GitHub       v         Closed tasks              │
-│ Move                                 ctrl+p    Projects                  │ 1m
-│  j k       Task                      h         Projects too              │
-│  gg G      First, last task          b         Hide or show the list     │ 5h
-│  ctrl+d/u  3 tasks down, up          ctrl+j/k  Next, previous project    │ 1d
-│  0-9       A task by its number      u         Usage of your plan        │
+╭─ What you can do here ───────────────────────────────────────────────────╮50m
+│ Task 18                             Go                                   │ 1h
+│  enter     Open                      i         Open a conversation       │ 2h
+│  a         Approve all 5 reasons     tab       Next that needs you       │25m
+│  r         Reject                    shift+tab The one before            │ 1h
+│  c         Run the gates again       n         New task                  │
+│  D         Drop                      / ctrl+f  Find a task               │ 0s
+│  t         Resume the conversation   :         Type a command            │21m
+│  o         What was asked            ?         What it all means         │ 8m
+│  O         Issue #52 on GitHub       v         Closed tasks              │ 1m
+│ Move                                 ctrl+p    Projects                  │
+│  j k       Task                      h         Projects too              │ 1m
+│  gg G      First, last task          b         Hide or show the list     │
+│  ctrl+d/u  3 tasks down, up          ctrl+j/k  Next, previous project    │ 5h
+│  0-9       A task by its number      u         Usage of your plan        │ 1d
+│                                      V         Update nook               │
 │                                      q q       Leave nook                │
 │                                                                          │
 │  Press a key, or ↑ ↓ and enter    esc  Close                             │
 ╰──────────────────────────────────────────────────────────────────────────╯
   space More   enter Open   a Approve   r Reject   i Talk…   n New
 --- looks
-hiiihjrjjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflhdhddhdhdddddddh
-.nnnnn.nnn.c....................................................................
-jqrjeejgjeeejkkkjkkkkjkkkkkkkkjkkjkkkjkkkjqqqqqjqqqjqqqqqqqqjqqjqqqqqqjqqjjjeeej
-..n.cc..bbbbbbbbbb.bbb.bbb.bbbbbb.bbbb.bb.mmmmm.mmmmmm.mmmmmmm.mmmm.mmmm.mm.ccc.
-oohpppphppphppphpphpppphoooooooooooooooooooooooooooooooooooooooooooooooooooo.cc.
-ohaaaahaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohjrrrrrjjjjjkkkkjjjjjjjjjjjjjjjjjjjjhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhppppppppphhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphpppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhoccc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohaaaahhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhpppppphhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhphphhhhhhhddddhhhhhhhhhhhhhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohhpphphhhhhhddddddhddddhddddhhhhhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho.cc.
-ohhpppppppphhdhdddddhdddddhddhhhhhhhhhhpppppppphhdddddhddddddddhdddddddhhhho.cc.
-ohhppphhhhhhhdhddddhddhdddhddddddhhhhhhphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhphphhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-ohhdddddhdhddddhddhdhdhdddhdddddhhhhdddhhdddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhho....
-oooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo....
-hjrrrrrjjjjjjhjrrrrrjjjjjjhjrjjjjjjjjjhjrjjjjjjjjhjrjjjjjjjhjrjjjjjhhhhhhhhhhhhh
+ghhhgipiiiiiigggggggggggggggggggggggggggggggggggggggkekeeeekeeekgcgccgcgcccccccg
+.lllll.lll.b....................................................................
+iopiddifidddijjjijjjjijjjjjjjjijjijjjijjjioooooioooiooooooooiooiooooooiooiiidddi
+mmgnnnngnnngnnngnngnnnngmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbbb.
+mgaaaagaagggggggggggggggggggggggggggggaagggggggggggggggggggggggggggggggggggm.bb.
+mgipppppiiiiijjjjiiiiiiiiiiiiiiiiiiiiggngggggggggggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggnnngggggggggggggggggggggggggggggggggmbbb.
+mggngggggggggggggggggggggggggggggggggggnnnnnnnnngggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggngggggggggggggggggggggggggggggggggggngnnnnnnggggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggmbbb.
+mggngggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggngggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mgaaaagggggggggggggggggggggggggggggggggnnnnnnggggggggggggggggggggggggggggggm....
+mggngngggggggccccggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggnngnggggggccccccgccccgccccggggggggggngggggggggggggggggggggggggggggggggggm....
+mggnnnnnnnnggcgcccccgcccccgccggggggggggnnnnnnnnggcccccgccccccccgcccccccggggm.bb.
+mggnnngggggggcgccccgccgcccgccccccggggggngggggggggggggggggggggggggggggggggggm.bb.
+mggggggggggggggggggggggggggggggggggggggngggggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggngngggggggggggggggggggggggggggggggggm....
+mggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggm....
+mggcccccgcgccccgccgcgcgcccgcccccggggcccggcccccgggggggggggggggggggggggggggggm....
+mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm....
+gipppppiiiiiigipppppiiiiiigipiiiiiiiiigipiiiiiiiigipiiiiiiigipiiiiiggggggggggggg
 
 a blue on panel bold
-b bold
-c dim
-d dim on panel
-e dim on surface
-f ink on yellow bold
-g line on surface
-h on panel
-i on panel bold
-j on surface
-k on surface bold
-l on yellow
-m yellow
-n yellow bold
-o yellow on panel
-p yellow on panel bold
-q yellow on surface
-r yellow on surface bold
+b dim
+c dim on panel
+d dim on surface
+e ink on yellow bold
+f line on surface
+g on panel
+h on panel bold
+i on surface
+j on surface bold
+k on yellow
+l yellow bold
+m yellow on panel
+n yellow on panel bold
+o yellow on surface
+p yellow on surface bold

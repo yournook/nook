@@ -1,0 +1,70 @@
+ app  ? Help                    nook 0.2.0 is there  6 need you  4 of 4 running
+ N╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮
+ ▌│ nook 0.2.0 is there. This is nook 0.1.0.                                 │m
+  │                                                                          │m
+  │ 3 tasks or leads are active on this computer. They go on with nook       │h
+  │ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │h
+  │ anymore.                                                                 │m
+  │                                                                          │h
+ W│ What is new in nook 0.2.0:                                               │
+  │                                                                          │s
+  │ ## The terminal UI updates nook                                          │m
+  │                                                                          │m
+  │ - A line in the first row says that there is a new version.              │m
+ Q│ - Agents that stop at a usage limit go on by themselves once the limit   │
+  │ is over, also after a restart of the computer.                           │m
+ R│                                                                          │
+  │ See [the                                                                 │h
+  │                                                                          │d
+  │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
+  │                                                                          │
+  │  enter Update   l Later   O On GitHub   esc Close             j k Scroll │
+  ╰───────────────────────────────────────────────────────────── More below ─╯
+
+  space More   enter Open   i Talk…   n New
+--- looks
+mnnnmotoooooommmmmmmmmmmmmmmmmmmbbbbmbbbbbmbbmbbbbbmqkqkkkkqkkkqmgmggmgmgggggggm
+.rbbmccccccmccccmbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbopobb..
+osbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbho
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+.abmggggmggmgggmggmggggmggggggmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+.fbmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+.ibmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmbe.
+..bmddddddddddddddddddddddddddddddddddddddddddddddddddddmmmmmmmmmmmmmmmmmmmmmb..
+..bmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmb..
+..bmljjjjjljjjjjjlmotooooooomotooooooooooomotttooooooommmmmmmmmmmmgmgmggggggmb..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbmggggmgggggmbb..
+................................................................................
+motttttoooooomotttttoooooomotooooooomotooooommmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d blue on panel underlined
+e dim
+f dim bold
+g dim on panel
+h dim on surface
+i green bold
+j ink on green bold
+k ink on yellow bold
+l on green
+m on panel
+n on panel bold
+o on surface
+p on surface bold
+q on yellow
+r yellow bold
+s yellow on surface
+t yellow on surface bold

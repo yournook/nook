@@ -1,10 +1,11 @@
 use nook_client::text::one_line;
-use nook_protocol::project::group::{GroupId, GroupKey, GroupName, NO_GROUP, ToGroup};
+use nook_protocol::project::group::{GroupId, GroupKey, GroupName, ToGroup};
+use nook_words::say;
 
 use crate::field::Field;
 use crate::machine::ProjectKey;
 use crate::space::Spaces;
-use crate::text::{fold, sentence};
+use crate::text::fold;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Choice {
@@ -120,8 +121,8 @@ impl GroupRow {
                 let found = self.groups.iter().find(|(other, _)| other == id);
                 found.map_or_else(String::new, |(_, name)| one_line(name.as_str()))
             }
-            Choice::New(name) => format!("New group “{}”", one_line(name.as_str())),
-            Choice::None => sentence(NO_GROUP),
+            Choice::New(name) => say!("New group “{name}”", name = one_line(&name.to_string())),
+            Choice::None => say!("No group").to_owned(),
         }
     }
 

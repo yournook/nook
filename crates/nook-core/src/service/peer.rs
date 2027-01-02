@@ -79,6 +79,13 @@ impl Peer {
             })?
     }
 
+    /// For a request that every agent may make, but that does more if a person makes it. `false` if
+    /// nobody knows.
+    pub(crate) async fn is_person(self, supervisor: &Supervisor) -> bool {
+        let asked = self.ensure_may_ask(&Request::RestartDaemon, Vec::new(), supervisor);
+        asked.await.unwrap_or(false)
+    }
+
     fn ensure_is_allowed(
         self,
         (allowed, to_know): (&Allowed, &[String]),
@@ -100,7 +107,7 @@ impl Peer {
             | (Allowed::ToLeads | Allowed::WithYes(_), Role::Lead { asks: true })
             | (Allowed::ToLeads, Role::Lead { .. }) => return Ok(false),
             (Allowed::WithYes(command), Role::Lead { asks: false }) => Some(command),
-            (_, Role::Task) => None,
+            (Allowed::ToPeople, _) | (_, Role::Task) => None,
         };
         Err(Error::other(match (origin, command) {
             (Origin::Unknown, _) => "the program that asked for this has ended, so nook cannot tell \
@@ -117,6 +124,10 @@ impl Peer {
                      them first; they can run `{command}` in another terminal{to_know}"
                 )
             }
+            _ if *allowed == Allowed::ToPeople => "an agent cannot do this, a person has to; the \
+                                                   terminals of nook are for people, so run your \
+                                                   commands where you are"
+                .to_owned(),
             (_, None) => "an agent cannot do this, a person has to; end your work, and nook runs the \
                           checks and pushes what passed"
                 .to_owned(),

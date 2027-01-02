@@ -159,6 +159,7 @@ pub mod samples {
             queue_hold: None,
             stopped_by: Some(StoppedBy::Preparation),
             not_closed: None,
+            has_terminal: true,
             tokens: Box::default(),
             not_merged: None,
             project_is_stopped: false,

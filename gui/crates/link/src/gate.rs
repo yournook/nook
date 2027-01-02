@@ -8,6 +8,8 @@ use nook_protocol::protocol::{
 };
 use serde::Serialize;
 
+use crate::PublicKey;
+
 /// What comes next on the connection. The daemon can still be a step behind, such as when it refuses
 /// to attach, but what may be sent here means nothing else to it then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +22,7 @@ enum Due {
 }
 
 pub(crate) struct Gate {
+    device: PublicKey,
     active_tasks: u32,
     due: Due,
     line: Vec<u8>,
@@ -37,8 +40,9 @@ pub(crate) enum Step {
 impl Gate {
     /// The daemon has to speak [`PROTOCOL_VERSION`], or what is parsed here would not be all that
     /// the device said.
-    pub(crate) fn new(active_tasks: u32) -> Self {
+    pub(crate) fn new(device: PublicKey, active_tasks: u32) -> Self {
         Self {
+            device,
             active_tasks,
             due: Due::Requests,
             line: Vec::new(),
@@ -98,7 +102,7 @@ impl Gate {
             }
             Due::Requests | Due::Subscriptions => {}
         }
-        let request: Request = serde_json::from_slice(line)?;
+        let mut request: Request = serde_json::from_slice(line)?;
         let is_about_subscriptions = matches!(
             request,
             Request::Subscribe { .. } | Request::Unsubscribe { .. }
@@ -125,11 +129,15 @@ impl Gate {
             let why = "only nook on the computer itself does that";
             return answer(&Response::error(ErrorCode::RequestFailed, why)).map(Some);
         }
+        if let Request::OpenTerminal { device, .. } = &mut request {
+            *device = Some(self.device.to_string());
+        }
         self.due = match request {
             Request::Subscribe { .. } => Due::Subscriptions,
-            Request::Attach { .. } | Request::AttachLead { .. } | Request::AddAccount { .. } => {
-                Due::Input
-            }
+            Request::Attach { .. }
+            | Request::AttachLead { .. }
+            | Request::AttachTerminal { .. }
+            | Request::AddAccount { .. } => Due::Input,
             Request::WatchUsage | Request::WatchProjects => Due::Nothing,
             _ => self.due,
         };
@@ -138,9 +146,14 @@ impl Gate {
 }
 
 /// Only the program of an agent says something about itself, and only the computer restarts its
-/// daemon.
+/// daemon and removes a device.
 fn is_for_the_computer(request: &Request) -> bool {
-    matches!(request, Request::HearAgent { .. } | Request::RestartDaemon)
+    matches!(
+        request,
+        Request::HearAgent { .. }
+            | Request::RestartDaemon
+            | Request::CloseTerminalsOfDevices { .. }
+    )
 }
 
 /// What was written shorter than it is written here could become too long for the daemon.

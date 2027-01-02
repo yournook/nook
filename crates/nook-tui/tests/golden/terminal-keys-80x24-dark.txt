@@ -1,0 +1,72 @@
+ shop group of 2  ? Help                             8 need you  5 of 8 running
+ ┏━ >_  Terminal of task 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                    The terminal stays open ┃
+ ┃~/app nook/18 $ git status --short                                          ┃
+ ┃ M src/refund.rs                                                            ┃
+ ┃~/app nook/18 $                                                             ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+╭─ What you can do here ───────────────────────────────────────────────────╮  ┃
+│ Terminal                            Go                                   │  ┃
+│  !         Type again                q         Back, it stays open       │  ┃
+│  f         Close the terminal        ctrl+g    Send ctrl+g, and type     │  ┃
+│ Move                                 ?         What it all means         │  ┃
+│  j k       Scroll the terminal       ctrl+c x2 Leave nook                │  ┃
+│  gg G      To its start, its end                                         │  ┃
+│  ctrl+d/u  By half of its height                                         │  ┃
+│                                                                          │  ┃
+│  Press a key, or ↑ ↓ and enter    esc  Close                             │l ┃
+╰──────────────────────────────────────────────────────────────────────────╯━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+nbbbbnmmmmmnmmnmnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnmnmmnmnmmmmmmmn
+.hh.ii..iiiiiiii.ii.iiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhrvrhrsrhh.
+oh....................................................kkk.kkkkkkkk.kkkkk.kkkk.ho
+.hfffff.ggggggg...............................................................h.
+.h.e..........................................................................h.
+.hfffff.ggggggg...............................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+ttquuuuquuuquuuquuquuuuqtttttttttttttttttttttttttttttttttttttttttttttttttttt..h.
+tqjjjjjjjjqqqqqqqqqqqqqqqqqqqqqqqqqqqqjjqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqrvrrrrrrrrrssssrsssssrrrrrrrrrrrrrrqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqjjjjqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqququqqqqqqqllllllqlllqllllllllqqqqqqquuuuuuquuqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqquuquqqqqqqllqlllqllllllqlllqlllqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqquuuuuuuuqqllqllllqllqlllqllllllqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt..h.
+tqqlllllqlqllllqllqlqlqlllqlllllqqqqlllqqlllllqqqqqqqqqqqqqqqqqqqqqqqqqqqqqtlqh.
+tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttthhh.
+nodddddocccconodddddocccconodoccccccconodocccccconodoccccconodoccconnnnnnnnnnnnn
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e 1
+f 2
+g 6
+h blue
+i blue bold
+j blue on panel bold
+k dim
+l dim on panel
+m hover on #1c1c2b
+n on #1c1c2b
+o on #252536
+p on #6b635b
+q on panel
+r on surface
+s on surface bold
+t yellow on panel
+u yellow on panel bold
+v yellow on surface bold

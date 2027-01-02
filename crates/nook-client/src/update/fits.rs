@@ -35,7 +35,7 @@ fn ensure_fits_within(nook: &NookDir, limit: Duration) -> anyhow::Result<()> {
             // A daemon without active tasks makes place for that of the program.
             ensure!(
                 daemon.protocol == PROTOCOL_VERSION || active == 0,
-                "the daemon is still the version before, and {active} task(s) or lead(s) are \
+                "the daemon is still the version before, and {active} task(s), lead(s), or terminal(s) are \
                  active"
             );
             return Ok(());

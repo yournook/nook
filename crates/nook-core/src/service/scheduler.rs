@@ -13,6 +13,7 @@
 use std::collections::{HashMap, HashSet};
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -34,6 +35,7 @@ use crate::run::interruption::Interruption;
 use crate::run::lead::Leads;
 use crate::run::operation::Hooks;
 use crate::run::recovery::record_kept_end;
+use crate::run::shell::Terminals;
 use crate::run::task_run::{TaskRun, with_store};
 use crate::run::terminal::{self, Host, Terminal};
 use crate::system::environment::Environment;
@@ -81,6 +83,7 @@ mod look_again;
 mod next_start;
 mod note_issue;
 mod old_git;
+mod open_terminal;
 mod passed_over;
 mod project;
 mod projects;
@@ -125,6 +128,10 @@ struct Inner {
     /// close.
     running: Mutex<Option<Running>>,
     leads: Leads,
+    terminals: Arc<Terminals>,
+    terminals_changed: watch::Sender<()>,
+    /// How often the terminals of paired devices were closed.
+    devices_closed: AtomicU64,
     ended: watch::Sender<()>,
     projects_changed: watch::Sender<()>,
     stores: Stores,
@@ -138,7 +145,8 @@ struct Inner {
     deleting: Mutex<()>,
     /// What it says of the queued tasks changes only while `running` is locked.
     held: watch::Sender<Held>,
-    restart: Notify,
+    /// Who wants one.
+    restart: watch::Sender<Option<StartedBy>>,
     /// Locked while the issues of a project are read, so that a client and the loop that follows
     /// GitHub do not make two tasks of one issue.
     issues: Mutex<HashMap<ProjectName, Arc<tokio::sync::Mutex<()>>>>,
@@ -261,6 +269,9 @@ impl Scheduler {
             line: Line::default(),
             running: Mutex::new(Some(Running::default())),
             leads: Leads::default(),
+            terminals: Arc::default(),
+            terminals_changed: watch::Sender::default(),
+            devices_closed: AtomicU64::default(),
             ended: watch::Sender::new(()),
             projects_changed: watch::Sender::new(()),
             looks: Mutex::default(),
@@ -270,7 +281,7 @@ impl Scheduler {
             closed: Notify::new(),
             deleting: Mutex::new(()),
             held: watch::Sender::default(),
-            restart: Notify::new(),
+            restart: watch::Sender::default(),
             issues: Mutex::default(),
             questions: Mutex::default(),
             asking: Mutex::default(),
@@ -607,6 +618,7 @@ impl Scheduler {
             line,
             hooks,
             accounts,
+            terminals,
             ..
         } = &*self.0;
         let temporary = task_dir::create(nook, project, task.id)?;
@@ -617,6 +629,7 @@ impl Scheduler {
             line,
             hooks,
             accounts,
+            terminals,
             interruption,
             project,
             git_dir: registered.git_dir,
@@ -721,7 +734,7 @@ impl Scheduler {
         }
     }
 
-    /// Also counts the leads that work, so all that a stop of the daemon would interrupt.
+    /// Also counts the leads that work, but not the [terminals](Self::busy_terminals).
     pub(crate) fn active_tasks(&self) -> u32 {
         let tasks = self.running().as_mut().map_or(0, |running| {
             while running.tasks.try_join_next().is_some() {}
@@ -733,9 +746,10 @@ impl Scheduler {
     /// Dropping the returned set aborts the running ones.
     pub(crate) fn close(&self) -> JoinSet<()> {
         let mut tasks = self.running().take().unwrap_or_default().tasks;
-        let mut leads = self.0.leads.close();
-        if !leads.is_empty() {
-            tasks.spawn(async move { while leads.join_next().await.is_some() {} });
+        for mut others in [self.0.leads.close(), self.0.terminals.close()] {
+            if !others.is_empty() {
+                tasks.spawn(async move { while others.join_next().await.is_some() {} });
+            }
         }
         tasks
     }

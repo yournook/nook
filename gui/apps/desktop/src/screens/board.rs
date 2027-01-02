@@ -667,7 +667,7 @@ fn misfit(older: Older, waits: Option<Version>) -> (String, Option<&'static str>
         ),
         (Older::Nook, Some(version)) => (
             say!(
-                "The daemon is still the version before, because a task or a lead is active. It changes to nook {version} when nothing is active anymore.",
+                "The daemon is still the version before, because a task, a lead, or a terminal is active. It changes to nook {version} when nothing is active anymore.",
                 version
             ),
             None,

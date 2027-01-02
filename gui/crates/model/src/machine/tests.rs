@@ -2,6 +2,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::sync::mpsc::{Receiver, channel};
 
+use nook_protocol::open_terminal::OpenTerminals;
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::samples::group::sample_group;
 use nook_protocol::protocol::{
@@ -40,6 +41,7 @@ struct FakeState {
     answer: Option<Response>,
     /// Those that follow the projects, to tell them more.
     watchers: Vec<UnixStream>,
+    followers: Vec<UnixStream>,
     streams: Vec<UnixStream>,
     /// The conversations that were opened, and what was typed in each.
     talks: Vec<(UnixStream, Vec<SessionInput>)>,
@@ -66,6 +68,7 @@ impl Fake {
                 answers: VecDeque::new(),
                 answer: None,
                 watchers: Vec::new(),
+                followers: Vec::new(),
                 streams: Vec::new(),
                 talks: Vec::new(),
                 is_stuck: false,
@@ -103,6 +106,13 @@ impl Fake {
         let list = state.list();
         for watcher in &mut state.watchers {
             send(watcher, &list);
+        }
+    }
+
+    /// To whoever follows a project.
+    fn tell(&self, news: &Response) {
+        for follower in &mut self.state().followers {
+            send(follower, news);
         }
     }
 
@@ -191,6 +201,7 @@ impl Fake {
                 }
                 Request::Subscribe { project, after } => {
                     state.subscribed.push((project.to_string(), after));
+                    state.followers.push(stream.try_clone().unwrap());
                     let refuses = state.refuses.contains(project.as_str());
                     let news = if refuses {
                         Response::error(ErrorCode::RequestFailed, "its database is broken")
@@ -203,7 +214,9 @@ impl Fake {
                     let news = Box::new(news);
                     Response::Followed { project, news }
                 }
-                Request::Attach { size, .. } | Request::AttachLead { size, .. }
+                Request::Attach { size, .. }
+                | Request::AttachLead { size, .. }
+                | Request::AttachTerminal { size, .. }
                     if state.answers.is_empty() && state.answer.is_none() =>
                 {
                     state.requests.push(request);
@@ -365,6 +378,19 @@ fn closed_tasks_say_whose_they_are() {
     let of_group = format!("Closed tasks of {}", group.name);
     assert_eq!(title(Scope::Group(group.id)), of_group);
     assert_eq!(title(Scope::All), "Closed tasks");
+}
+
+#[test]
+fn a_daemon_that_never_tells_of_terminals_cannot_open_one() {
+    let fake = Fake::new(vec![task(TaskState::NeedsReview)]);
+    let followed = Followed::new(&fake);
+    assert!(!followed.with_tasks().projects[0].knows_terminals);
+
+    fake.tell(&Response::Followed {
+        project: app().project,
+        news: Box::new(Response::OpenTerminals(OpenTerminals::default())),
+    });
+    followed.until(|it| it.projects[0].knows_terminals);
 }
 
 #[test]

@@ -33,6 +33,7 @@ impl Scheduler {
             let report = |mut task: Task| {
                 task.tell(activities.get(&task.id).copied());
                 task.not_closed = this.why_not_closed(&name, &task);
+                task.has_terminal = this.has_terminal(&name, task.id);
                 task.not_merged = this.why_not_merged(&name, &task);
                 task.project_is_stopped = is_stopped;
                 let needs_you = this.what_it_needs(&name, store, &task, &settings);
@@ -229,6 +230,7 @@ impl Scheduler {
         details.task.activity = activity.filter(|_| runs);
         task.tell(activity);
         task.not_closed = self.why_not_closed(project, &task);
+        details.task.has_terminal = self.has_terminal(project, id);
         task.not_merged = self.why_not_merged(project, &task);
         details.task.merge.merger = task.merger();
         details.task.needs_you = needs_you(&task, &accepted, &details).map(Box::new);

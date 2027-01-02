@@ -6,7 +6,9 @@ use nook_app_model::nook_protocol::task::{Task, TaskState};
 use nook_app_model::{LeadKey, Link, ProjectView, Scope, Snapshot};
 use nook_words::say;
 
+use crate::base::BaseOffer;
 use crate::computer::Computer;
+use crate::shell::{TerminalOffer, says_open};
 
 /// What a color means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -51,7 +53,7 @@ pub enum Place {
 pub struct PlaceView {
     pub place: Place,
     pub name: String,
-    /// Such as that it is stopped.
+    /// Such as that it is stopped, or that its terminal is open.
     pub about: Option<String>,
     /// It belongs to the group above it.
     pub is_under: bool,
@@ -119,6 +121,12 @@ pub struct BoardView {
     pub notice: Option<String>,
     /// The button for a conversation with the lead, if the place has one.
     pub lead: Option<String>,
+    /// For the terminal in the clone, if the place is one project.
+    pub terminal: Option<TerminalOffer>,
+    /// For the base branch of the project.
+    pub base: Option<BaseOffer>,
+    /// The button that takes over the settings of the computer, if its app tells them.
+    pub take_over: Option<String>,
 }
 
 #[uniffi::export]
@@ -170,6 +178,9 @@ impl Computer {
             is_online: snapshot.link.is_online(),
             notice,
             lead,
+            terminal: project.and_then(TerminalOffer::of_project),
+            base: project.and_then(ProjectView::base).map(BaseOffer::from),
+            take_over: self.take_over().filter(|_| snapshot.link.is_online()),
         }
     }
 
@@ -296,6 +307,9 @@ fn places(snapshot: &Snapshot) -> Vec<PlaceView> {
     let works = |project: &ProjectView| project.tasks().any(|task| task.state.is_active());
     let of_project = |project: &ProjectView, is_under| {
         let stopped = project.stop().map(|_| say!("Stopped").to_owned());
+        let terminal = project.has_terminal().then(says_open);
+        let about: Vec<_> = stopped.into_iter().chain(terminal).collect();
+        let about = (!about.is_empty()).then(|| about.join(" · "));
         let refused = project
             .refused
             .as_ref()
@@ -305,7 +319,7 @@ fn places(snapshot: &Snapshot) -> Vec<PlaceView> {
                 name: project.key.project.to_string(),
             },
             name: project.label.clone(),
-            about: refused.or(stopped),
+            about: refused.or(about),
             is_under,
             needs_you: count(project.needs_you()),
             works: works(project),

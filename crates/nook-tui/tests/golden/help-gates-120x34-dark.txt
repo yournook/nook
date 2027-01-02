@@ -14,11 +14,11 @@
           │ Approve, reject, drop  │ exclusive   With true, it waits while another such gate runs, in any    │
           │ Talking to the agent   │             project.                                                    │
           │ Talking to the lead    │ No gate     Nothing was checked: you decide.                            │
-          │ GitHub                 │                                                                         │
-          │ Issues                 │ Settings    ~/.nook/nook.toml is for every project. A project with      │
-          │ Agents                 │             gates of its own uses only those.                           │
+          │ Your terminal          │                                                                         │
+          │ GitHub                 │ Settings    ~/.nook/nook.toml is for every project. A project with      │
+          │ Issues                 │             gates of its own uses only those.                           │
+          │ Agents                 │                                                                         │
           │ Keys                   │                                                                         │
-          │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │

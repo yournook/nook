@@ -2,15 +2,15 @@
                      │
   Projects           │limiting to the lo… Specs are approved by humans +4   12m
                      │ API client from t… lint: passed before, exit code 1… 50m
-  1  shop ▾          │rash when the conf… The task changed nothing           1h
-╭─ What you can do here ───────────────────────────────────────────────────╮ 2h
-│ Projects                            Go                                   │25m
-│  enter     Go to the board           u         Usage of your plan        │ 1h
-│  esc       Back to the project fro…  ,         Settings                  │
-│  i         Talk to its lead          V         Update nook               │ 0s
-│  n         Add a project             ?         What it all means         │21m
-│  e         Its name and its group    q q       Leave nook                │ 8m
-│  s         Stop it                                                       │ 1m
+╭─ What you can do here ───────────────────────────────────────────────────╮ 1h
+│ Projects                            Go                                   │ 2h
+│  enter     Go to the board           u         Usage of your plan        │25m
+│  esc       Back to the project fro…  ,         Settings                  │ 1h
+│  i         Talk to its lead          V         Update nook               │
+│  n         Add a project             ?         What it all means         │ 0s
+│  e         Its name and its group    q q       Leave nook                │21m
+│  s         Stop it                                                       │ 8m
+│  !         Open terminal                                                 │ 1m
 │  D         Remove it from nook                                           │
 │  z         Fold the group                                                │ 1m
 │  1-9       Choose by its number                                          │
@@ -27,14 +27,14 @@ hiiihjojjjjjjhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhlflfffflffflheheeheheeeeeeeh
 hhhhhhhhhhhhhhhhhhhhhn..........................................................
 hhgggggggghhhhhhhhhhhnbbbbbbbb.bb.bbb.bbb.ccccc.ccc.cccccccc.cc.cccccc.cc...aaa.
 hhhhhhhhhhhhhhhhhhhhhn.bbb.bbbbbb.bbbb.bb.ccccc.cccccc.ccccccc.cccc.cccc.cc.aaa.
-hhehhhhhhhehhhhhhhhhhnbbbb.bbbb.bbb.bbbbb.ccc.cccc.ccccccc.ccccccc...........aa.
 mmhnnnnhnnnhnnnhnnhnnnnhmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.aa.
-mhddddddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhddhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
-mhjooooojjjjjkkjkkjkkkjkkkkkjjjjjjjjjhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
-mhhnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
+mhddddddddhhhhhhhhhhhhhhhhhhhhhhhhhhhhddhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
+mhjooooojjjjjkkjkkjkkkjkkkkkjjjjjjjjjhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
+mhhnnnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
-mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhnhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhmaaa.
+mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm....
 mhhnhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhm.aa.

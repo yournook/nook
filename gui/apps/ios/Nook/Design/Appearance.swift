@@ -9,7 +9,7 @@ enum Appearance: String, CaseIterable {
 
     var name: String {
         switch self {
-        case .system: say("As the system")
+        case .system: say("Follow the system")
         case .light: say("Light")
         case .dark: say("Dark")
         }

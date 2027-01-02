@@ -3,12 +3,14 @@ use std::time::Duration;
 use gpui::{TestAppContext, VisualTestContext};
 use nook_app_model::nook_protocol::lead::LeadOf;
 use nook_app_model::nook_protocol::project::group::ProjectGroup;
+use nook_app_model::nook_protocol::task::TaskState;
 use nook_app_model::{LeadKey, MachineId, Scope};
 
 use super::*;
 use crate::fake::{Fake, key, until, window};
 use crate::settings::tests::with_file;
 use crate::shell::Shell;
+use crate::shell::tests::said;
 
 fn lead_of(of: LeadOf) -> LeadKey {
     let machine = MachineId::this_computer();
@@ -160,4 +162,81 @@ fn a_lead_says_that_it_does_not_know_a_change_of_its_group(cx: &mut TestAppConte
 
     cx.update(|window, cx| talk.update(cx, |talk, cx| talk.end(window, cx)));
     assert_eq!(behind(cx), None);
+}
+
+/// Opened in front by these keys, and the keys go to it.
+fn terminal_by(keys: &str, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Entity<Talk> {
+    // What was typed for a terminal that has just closed goes nowhere.
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.simulate_keystrokes(keys);
+    let open = |cx: &mut VisualTestContext| {
+        shell.read_with(cx, |shell, cx| {
+            let talk = shell.front::<Talk>();
+            talk.filter(|talk| {
+                let talk = talk.read(cx);
+                matches!(talk.whom, Whom::Terminal(_)) && talk.phase == Phase::Open
+            })
+        })
+    };
+    until(cx, |cx| open(cx).is_some());
+    open(cx).unwrap()
+}
+
+fn is_board_in_front(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> bool {
+    shell.read_with(cx, |shell, _| shell.is_board_in_front())
+}
+
+const OF_TASK: &str = r#"terminal {"project":"app","task":2}"#;
+const OF_CLONE: &str = r#"terminal {"project":"app"}"#;
+
+#[gpui::test]
+fn the_keys_open_the_terminal_of_the_task_or_the_project_and_close_it(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    for (keys, of, says) in [
+        ("! t", OF_TASK, "The terminal of task 2 is closed."),
+        ("! p", OF_CLONE, "The terminal of App is closed."),
+    ] {
+        let _terminal = terminal_by(keys, &shell, cx);
+        assert_eq!(fake.count(&format!("open {of}")), 1);
+        // The shell gets a letter until the person says that it is for nook.
+        cx.simulate_keystrokes("f");
+        cx.run_until_parked();
+        assert_eq!(fake.count(&format!("close {of}")), 0);
+        cx.simulate_keystrokes("ctrl-g f");
+        until(cx, |cx| is_board_in_front(&shell, cx));
+        assert_eq!(fake.count(&format!("close {of}")), 1);
+        until(cx, |cx| said(&shell, cx) == says);
+    }
+}
+
+#[gpui::test]
+fn a_terminal_goes_on_behind_its_window_and_closes_it_with_its_shell(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    let (shell, _files, cx) = window(&fake, cx);
+    terminal_by("! t", &shell, cx);
+    cx.simulate_keystrokes("ctrl-g escape");
+    until(cx, |cx| is_board_in_front(&shell, cx));
+    assert_eq!(fake.count(&format!("close {OF_TASK}")), 0);
+
+    let terminal = terminal_by("! t", &shell, cx);
+    cx.update(|window, cx| {
+        terminal.update(cx, |talk, cx| talk.hear(Shown::Ended, window, cx));
+    });
+    until(cx, |cx| is_board_in_front(&shell, cx));
+    until(cx, |cx| {
+        said(&shell, cx) == "The terminal of task 2 is closed."
+    });
+    let opened = fake.count(&format!("open {OF_TASK}"));
+    assert_eq!(opened, 2, "it is not opened anew");
+}
+
+#[gpui::test]
+fn a_task_without_a_worktree_says_why_it_has_no_terminal(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().phase = TaskState::Merged;
+    let (shell, _files, cx) = window(&fake, cx);
+    cx.update(|window, cx| open_terminal_of_task(&key(1), window, cx));
+    until(cx, |cx| said(&shell, cx).starts_with("Task 1 is closed"));
+    assert!(is_board_in_front(&shell, cx));
 }

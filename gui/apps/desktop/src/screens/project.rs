@@ -12,16 +12,18 @@ use nook_app_model::nook_client::text::age;
 use nook_app_model::nook_client::unexpected;
 use nook_app_model::nook_protocol::base::BaseStatus;
 use nook_app_model::nook_protocol::init::{Draft, NO_GATE, NookToml};
+use nook_app_model::nook_protocol::open_terminal::{self, TerminalOf};
 use nook_app_model::nook_protocol::project::protocol::{AddedProject, HowAdded, ProposedFile};
 use nook_app_model::nook_protocol::protocol::{Request, Response};
 use nook_app_model::nook_protocol::stop::Stop;
-use nook_app_model::{Failure, Machine, ProjectKey, Scope};
+use nook_app_model::{Failure, Machine, ProjectKey, Scope, TerminalKey};
 use nook_words::{said_by_daemon, say};
 
 use super::decide::cancel;
 use super::issues;
 use super::menu::{Item, Menu};
 use super::sending::{Sending, Sends};
+use super::talk;
 use crate::keys;
 use crate::nook::{Nook, ask, order, said};
 use crate::shell::{self, Shell, close_then, close_view, warn};
@@ -55,6 +57,7 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
         return;
     };
     let (show, of_issues, to_change) = (key.clone(), key.clone(), key.clone());
+    let terminal = key.terminal();
     let (name, about) = if project.stop().is_some() {
         (say!("Start"), say!("Lets agents and gates start again"))
     } else {
@@ -80,6 +83,11 @@ pub fn open_menu(key: &ProjectKey, place: Point<Pixels>, window: &mut Window, cx
             move |window, cx| {
                 issues::open(of_issues.clone(), window, cx);
             },
+        ),
+        Item::new(
+            open_terminal::open(),
+            say!("Your shell, in the clone of the project"),
+            move |window, cx| talk::open_terminal(terminal.clone(), window, cx),
         ),
         change,
     ];
@@ -118,15 +126,31 @@ pub fn update_base(key: &ProjectKey, window: &mut Window, cx: &mut App) {
         || say!("Update the base branch").to_owned(),
         BaseStatus::update,
     );
-    let key = key.clone();
+    let (key, of) = (key.clone(), key.clone());
     shell::say(format!("{}…", one_line(&name)), window, cx);
     shell::with(window, cx, move |_, window, cx| {
         order(
             move |machine| machine.update_base(&key),
-            |_, answer, window, cx| {
+            move |_, answer, window, cx| {
                 let told = match answer {
                     Ok(Ok(updated)) => Told::done(one_line(&updated.to_string())),
-                    Ok(Err(refusal)) => Told::refused(one_line(&refusal.to_string())),
+                    Ok(Err(refusal)) => {
+                        let says = one_line(&refusal.to_string());
+                        let helps = TerminalOf::to_help_after(&refusal, of.project.clone());
+                        match (helps, window) {
+                            (Some(helps), Some(window)) if window.is_visible() => {
+                                let machine = of.machine.clone();
+                                let helps = TerminalKey { machine, of: helps };
+                                let does = move |window: &mut Window, cx: &mut App| {
+                                    talk::open_terminal(helps.clone(), window, cx);
+                                };
+                                let name = open_terminal::open();
+                                shell::warn_and_offer(says, name, does, window, cx);
+                            }
+                            (_, window) => Told::refused(says).tell(window, cx),
+                        }
+                        return;
+                    }
                     Err(failure) => {
                         Told::failed(say!("The base branch was not updated."), &failure)
                     }

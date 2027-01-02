@@ -44,6 +44,7 @@ fn updated(problem: Option<&str>) -> Told {
     Told::Step(Step::Updated {
         version: version("0.2.0"),
         active_tasks: 1,
+        terminals: Vec::new(),
         problem: problem.map(str::to_owned),
     })
 }
@@ -106,7 +107,8 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
     let mut waiting = updating(scheme, size);
     told(&mut waiting, updated(None));
     waiting.go_on_updating();
-    let why = "the daemon is still the version before, and 1 task(s) or lead(s) are active";
+    let why =
+        "the daemon is still the version before, and 1 task(s), lead(s), or terminal(s) are active";
     told(&mut waiting, Told::CanOpen(Err(why.to_owned())));
     waiting.update_told(|dialog| dialog.looked(installed));
     let mut asks = with(scheme, size, installed);

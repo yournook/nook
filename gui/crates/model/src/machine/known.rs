@@ -190,6 +190,7 @@ impl Project {
                 },
                 group: None,
                 live: None,
+                knows_terminals: false,
                 refused: None,
             },
             after: None,
@@ -213,6 +214,8 @@ impl Project {
             // Its snapshot has not come, so this is from before.
             _ if self.after.is_none() => return false,
             Response::Event(recorded) => self.after = Some(recorded.seq),
+            // It comes with the first news of each project, also if none is open.
+            Response::OpenTerminals(_) => self.view.knows_terminals = true,
             _ => {}
         }
         self.view.refused = None;

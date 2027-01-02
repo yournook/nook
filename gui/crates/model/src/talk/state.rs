@@ -6,7 +6,7 @@ use nook_protocol::project::ProjectName;
 use nook_protocol::terminal::{TerminalSize, is_farewell};
 
 use super::{
-    AGAIN_AFTER, LAST_MOMENT, LEAVES_AFTER, LONGEST_PAUSE, LOOK_AGAIN, PICTURE, Phase,
+    AGAIN_AFTER, Direct, LAST_MOMENT, LEAVES_AFTER, LONGEST_PAUSE, LOOK_AGAIN, PICTURE, Phase,
     STEADY_AFTER, Texts, Typed,
 };
 use crate::clean::sentence;
@@ -288,6 +288,15 @@ impl State {
             _ => name.to_owned(),
         };
         self.put(Typed::Key(typed), |session| session.type_in(&bytes))
+    }
+
+    pub(super) fn type_in(&mut self, typed: Direct<'_>, times: usize) -> Option<bool> {
+        let bytes = typed.bytes(&self.terminal)?;
+        let visit = self.visit.as_ref().filter(|_| self.can_type());
+        if let Some(visit) = visit {
+            visit.session.type_in(&bytes.repeat(times));
+        }
+        Some(visit.is_some())
     }
 
     fn put(&mut self, typed: Typed, send: impl FnOnce(&Session)) -> bool {

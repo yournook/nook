@@ -445,8 +445,10 @@ fn a_dialog_names_the_machine_where_it_would_name_this_computer() {
         ),
         (
             "machine-help",
-            "deploy@build-server-17.europe.examp le.com is for every project.".to_owned(),
+            // The rest of the name is in the next row, beside another topic.
+            "deploy@build-server-17.europe.examp".to_owned(),
         ),
+        ("machine-help", "le.com is for every project.".to_owned()),
     ] {
         let screen = shown(name);
         assert!(screen.contains(&says), "no {says:?} on {name}: {screen}");

@@ -11,7 +11,7 @@
   │ by itself as soon as that is possible.                                   │m
   │                                                                          │m
   │ The new version says: the daemon is still the version before, and 1      │m
- Q│ task(s) or lead(s) are active                                            │
+ Q│ task(s), lead(s), or terminal(s) are active                              │
   │                                                                          │m
  R│  esc Close                                                               │
   ╰──────────────────────────────────────────────────────────────────────────╯h

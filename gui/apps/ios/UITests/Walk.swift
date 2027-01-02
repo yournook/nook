@@ -9,7 +9,8 @@ import XCTest
 /// pictures of the screens. `NOOK_LANDSCAPE` turns the device. `NOOK_TASKS` names a pipe whose reader
 /// does what another app would: after the line `retry TITLE`, it runs that task again, and writes the
 /// file with `.done` behind the name of the pipe once the run has ended. `beside TITLE` opens the conversation
-/// about that task on another screen and types there, and `alone TITLE` closes it.
+/// about that task on another screen and types there, and `alone TITLE` closes it. The shell of its
+/// terminals is `/bin/sh`.
 ///
 /// `NOOK_LANGUAGE` is the tag of a language, and `NOOK_WORDS` a JSON file with its texts by the English
 /// ones. Then the app speaks it, and the names in these tests are looked up there.
@@ -389,15 +390,26 @@ final class Walk: XCTestCase {
 
         try begin()
         XCTAssert(try isDark)
-        try appear("As the system")
+        try appear("Follow the system")
         XCTAssertFalse(try isDark)
     }
 
     private func appear(_ name: String) throws {
-        openMore()
+        openSettings()
         press("Appearance")
         press(name)
-        XCTAssert(card(name).waitForNonExistence(timeout: 10))
+        closeSettings()
+    }
+
+    func openSettings() {
+        openMore()
+        press("Settings")
+        XCTAssert(card("Appearance").waitForExistence(timeout: 10))
+    }
+
+    func closeSettings() {
+        button("Close").firstMatch.tap()
+        XCTAssert(card("Appearance").waitForNonExistence(timeout: 10))
     }
 
     /// Of all that is on the screen together.
@@ -419,18 +431,23 @@ final class Walk: XCTestCase {
     func testFollowsTheChosenLanguage() throws {
         try XCTSkipUnless(words.isEmpty, "the language is given")
         try begin()
-        openMore()
+        openSettings()
         press("Language")
         press("日本語")
+        XCTAssert(card("言語").waitForExistence(timeout: 10))
+        picture("language-settings")
+        app.buttons["閉じる"].firstMatch.tap()
         // What comes from the core is said anew too.
-        XCTAssert(card("新しいタスク").waitForExistence(timeout: 10) || app.buttons["その他"].exists)
         wait(for: "が終了コード1で")
         picture("language")
 
         try begin()
         if app.buttons["その他"].exists { app.buttons["その他"].tap() }
+        press("設定")
         press("言語")
         press("システムに合わせる")
+        XCTAssert(card("Language").waitForExistence(timeout: 10))
+        closeSettings()
         XCTAssert(card("Needs you").waitForExistence(timeout: 10))
     }
 
@@ -500,7 +517,7 @@ final class Walk: XCTestCase {
     /// With room for it, what is in there is on the screen already.
     func openMore() {
         XCTAssert(card("Add rate limiting").waitForExistence(timeout: 10))
-        if button("More").exists { button("More").tap() }
+        if !card("Settings").exists { button("More").tap() }
     }
 
     func press(_ label: String) {

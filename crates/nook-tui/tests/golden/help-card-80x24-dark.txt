@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │ ⠹ ▸         Runs now; it turns if nook runs it  │h
  W│ Talking to the agent   │ ?           Waits for you                       │
   │ Talking to the lead    │ ✓           Done                                │s
-  │ GitHub                 │ ✗ !         Did not pass, or had an error       │m
-  │ Issues                 │ · -         Not yet, or not needed              │m
-  │ Agents                 │ ·           No merge: a rule, or other commits  │m
- Q│ Keys                   │                                                 │
-  │                        │ ▌ ▸         In front of a row: it is chosen.    │m
+  │ Your terminal          │ ✗ !         Did not pass, or had an error       │m
+  │ GitHub                 │ · -         Not yet, or not needed              │m
+  │ Issues                 │ ·           No merge: a rule, or other commits  │m
+ Q│ Agents                 │                                                 │
+  │ Keys                   │ ▌ ▸         In front of a row: it is chosen.    │m
  R│                        │ ↑ ↓ …       There is more than fits.            │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

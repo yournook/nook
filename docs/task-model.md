@@ -149,7 +149,7 @@ nook runs `git merge --ff-only` for this, so the branch only moves forward, and 
 
 Git can also stop halfway: a hook refuses, a filter such as that of Git LFS fails, the disk is full, or it takes longer than 10 minutes. Then the branch stays, nook says what Git said, and `git status` shows the files that Git has written already. Remove the cause and press `B` again. nook finds the files that are already as on GitHub, and Git goes on with the others. A file that Git wrote only in part is named as in the way: bring it back with `git restore`, or delete it if it is new. Also delete a new file that is named because it is in the place of a directory. If Git was killed, it can leave a lock such as `.git/index.lock`, and names it the next time, so that you can delete it.
 
-If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. If the daemon stops meanwhile, Git goes on without it. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off.
+If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. If the daemon stops meanwhile, Git goes on without it. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off. If something in the clone is in the way, [a terminal there](terminal-ui/terminal.md) is one key away.
 
 ### When an earlier task changes
 

@@ -15,7 +15,7 @@ use crate::text::fit;
 use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area as _, Does, Hits, Ui};
 use crate::{
-    agree_view, closed, dialog, help_view, lead_view, menu, new_project_view, new_version_view,
+    agree_view, closed, console_view, dialog, help_view, menu, new_project_view, new_version_view,
     notice, project_form_view, projects_view, settings_view, talk_view, usage,
 };
 use nook_client::ui_settings::KeyAction;
@@ -42,7 +42,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
     let board = app.board();
     let theme = app.theme;
     let look = app.look();
-    let is_covered = app.details.is_some() || app.closed.is_some() || app.lead.is_some();
+    let is_covered = app.details.is_some() || app.closed.is_some() || app.console.is_some();
     let mut places = Vec::new();
     let mut ui = Ui {
         canvas: Canvas::new(frame.buffer_mut()),
@@ -90,8 +90,8 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         ui.hits.push((area, Does::Nothing));
         ui.canvas.fade(theme, BEHIND_A_TASK);
         ui.look = look;
-        if app.lead.is_some() {
-            if let Some(drawn) = lead_view::draw(app, &mut ui, area) {
+        if app.console.is_some() {
+            if let Some(drawn) = console_view::draw(app, &mut ui, area) {
                 (last, in_the_terminal) = (drawn.last, drawn.cursor);
             }
         } else if app.details.is_none() {

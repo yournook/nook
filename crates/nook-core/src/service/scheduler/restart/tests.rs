@@ -35,9 +35,10 @@ async fn it_closes_only_if_a_restart_is_planned_and_nothing_is_active() {
         assert!(!closes(&scheduler).await, "nobody has planned it");
         begin(scheduler.running().as_mut().unwrap());
 
-        let tasks = scheduler.plan_restart();
+        let (tasks, terminals) = scheduler.plan_restart().await;
 
         assert_eq!(tasks, u32::from(number == 0), "{number}");
+        assert_eq!(terminals, []);
         assert!(!closes(&scheduler).await, "{number} goes on");
         assert!(scheduler.running().is_some(), "{number}");
 
@@ -46,7 +47,7 @@ async fn it_closes_only_if_a_restart_is_planned_and_nothing_is_active() {
             running.closing.clear();
             running.pushing.clear();
         }
-        scheduler.plan_restart();
+        scheduler.plan_restart().await;
         assert!(closes(&scheduler).await, "{number} is over");
         assert!(scheduler.running().is_none(), "{number}");
     }

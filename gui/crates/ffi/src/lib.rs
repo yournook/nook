@@ -7,13 +7,16 @@
 #![allow(unsafe_code)]
 
 mod act;
+mod base;
 mod board;
 mod computer;
 mod kept;
 mod new_task;
 mod pairing;
 mod sending;
+mod shell;
 mod shown;
+mod take_over;
 mod talk;
 mod task;
 mod words;

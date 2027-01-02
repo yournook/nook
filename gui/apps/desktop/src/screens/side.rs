@@ -5,9 +5,10 @@ use gpui::{
     Window, canvas, div, point, prelude::*, px,
 };
 use nook_app_model::card::Mark;
+use nook_app_model::nook_protocol::open_terminal;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot};
-use nook_words::say;
+use nook_words::{say, sentence};
 
 use super::{project, usage};
 use crate::keys;
@@ -162,6 +163,8 @@ impl Shell {
                 (project.is_some_and(is_busy), stop)
             }
         };
+        let has_terminal = matches!(&scope, Scope::Project(_))
+            && projects().next().is_some_and(ProjectView::has_terminal);
         let name = shell::name_of(&scope, snapshot);
         let hovered = theme.pick.opacity(0.55);
         let fold = match &scope {
@@ -250,6 +253,10 @@ impl Shell {
                     }),
             )
             .children(stop.map(|stop| line(stop, 12., theme.yellow)))
+            .children(has_terminal.then(|| {
+                let says = sentence(open_terminal::is_open());
+                line(says, 12., theme.muted)
+            }))
             .on_click(cx.listener(move |shell, _, window, cx| {
                 shell.go_to(scope.clone(), window, cx);
             }))

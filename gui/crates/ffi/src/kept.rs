@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use nook_app_model::TaskKey;
 use nook_app_model::new_task::Sent;
 use nook_app_model::nook_protocol::lead::LeadOf;
+use nook_app_model::nook_protocol::open_terminal::TerminalOf;
 use nook_app_model::notes::{Notes, Side};
 use nook_app_model::review::Seen;
 use serde::de::DeserializeOwned;
@@ -63,6 +64,18 @@ pub(crate) enum About {
     Lead {
         of: LeadOf,
     },
+    /// What to type next in a terminal. It can be a password, so it is only in memory, and there is
+    /// no form of it for a file.
+    #[serde(skip)]
+    Terminal {
+        of: TerminalOf,
+    },
+}
+
+impl About {
+    fn is_for_the_disk(&self) -> bool {
+        !matches!(self, Self::Terminal { .. })
+    }
 }
 
 /// It is kept with each letter, because a sheet can close at any time: by a tap, with another
@@ -205,14 +218,14 @@ impl Kept {
         }
         let too_many = self.texts.len().saturating_sub(MOST_DRAFTS);
         self.texts.drain(..too_many);
-        let _ = self.write("texts", &self.texts);
+        self.write_texts();
     }
 
     /// What the person has written since then stays.
     pub(crate) fn sent_text(&mut self, about: &About, sent: &str) {
         self.texts
             .retain(|it| it.about != *about || it.text != sent);
-        let _ = self.write("texts", &self.texts);
+        self.write_texts();
     }
 
     /// The oldest first.
@@ -226,7 +239,7 @@ impl Kept {
         self.on_their_way.push(OnItsWay { about, text });
         let too_many = self.on_their_way.len().saturating_sub(MOST_DRAFTS);
         self.on_their_way.drain(..too_many);
-        let _ = self.write("on-their-way", &self.on_their_way);
+        self.write_on_their_way();
     }
 
     pub(crate) fn has_arrived(&mut self, about: &About, text: &str) {
@@ -234,8 +247,18 @@ impl Kept {
         let at = all.position(|it| it.about == *about && it.text == text);
         if let Some(at) = at {
             self.on_their_way.remove(at);
-            let _ = self.write("on-their-way", &self.on_their_way);
+            self.write_on_their_way();
         }
+    }
+
+    fn write_texts(&self) {
+        let texts = self.texts.iter().filter(|it| it.about.is_for_the_disk());
+        let _ = self.write("texts", &texts.collect::<Vec<_>>());
+    }
+
+    fn write_on_their_way(&self) {
+        let texts = { self.on_their_way.iter() }.filter(|it| it.about.is_for_the_disk());
+        let _ = self.write("on-their-way", &texts.collect::<Vec<_>>());
     }
 
     fn write(&self, name: &str, what: &impl Serialize) -> io::Result<()> {
@@ -444,6 +467,39 @@ pub(crate) mod tests {
         }
         assert_eq!(kept.on_their_way(&second).len(), 0);
         assert_eq!(kept.on_their_way(&first).len(), MOST_DRAFTS);
+    }
+
+    #[test]
+    fn what_is_typed_for_a_terminal_is_kept_while_the_app_runs_and_never_on_the_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let (terminal, talk) = (
+            About::Terminal {
+                of: key(1).terminal().of,
+            },
+            About::Talk { task: key(1) },
+        );
+        let mut kept = Kept::read(dir.path().to_owned());
+        for about in [&talk, &terminal] {
+            let text = if *about == talk { "go on" } else { "hunter2" };
+            kept.set_text(about.clone(), None, "", none(), text);
+            kept.is_on_its_way(about.clone(), text);
+        }
+        let files = { fs::read_dir(dir.path()).unwrap() }
+            .map(|file| fs::read_to_string(file.unwrap().path()).unwrap())
+            .collect::<String>();
+        assert!(
+            files.contains("go on") && !files.contains("hunter2"),
+            "{files}"
+        );
+        assert_eq!(kept.text(&terminal, "", &none()), "hunter2");
+        assert_eq!(kept.on_their_way(&terminal), ["hunter2"]);
+
+        // With that of the terminal in between, the others are still written.
+        let kept = Kept::read(dir.path().to_owned());
+        assert_eq!(kept.text(&terminal, "", &none()), "");
+        assert_eq!(kept.on_their_way(&terminal).len(), 0);
+        assert_eq!(kept.text(&talk, "", &none()), "go on");
+        assert_eq!(kept.on_their_way(&talk), ["go on"]);
     }
 
     #[test]

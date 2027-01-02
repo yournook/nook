@@ -186,6 +186,7 @@
         "after_run": true,
         "is_from_run": false
       },
+      "has_terminal": true,
       "needs_you": {
         "causes": [
           {

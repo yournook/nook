@@ -2,7 +2,7 @@
 
 use super::{Task, TaskState};
 use crate::Error;
-use crate::error::describe;
+use crate::error::describe_now;
 use crate::protocol::TaskNotClosed;
 use crate::pull_request::{Problem, Why};
 
@@ -65,7 +65,7 @@ impl From<&Error> for NotClosed {
         } else {
             Self::Fails
         };
-        kind(describe(error))
+        kind(describe_now(error))
     }
 }
 

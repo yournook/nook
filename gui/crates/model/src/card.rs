@@ -192,9 +192,10 @@ pub fn stages(task: &Task) -> [Stage; 4] {
 pub fn reason(task: &Task, now: Now<'_>, names_pull_request: bool) -> String {
     let said = reason_of_state(task, now, names_pull_request);
     // First, because everything else is about the commit from before.
-    let new = task.by_hand.as_ref().and_then(|found| found.note());
-    let said = new.map_or(said.clone(), |new| format!("{new} · {said}"));
-    with_capital(task, &one_line(&said))
+    match task.before_the_reason() {
+        Some(new) => sentence(&one_line(&format!("{new} · {said}"))),
+        None => with_capital(task, &one_line(&said)),
+    }
 }
 
 /// The name of a gate stays as it is, and so does what the person wrote.

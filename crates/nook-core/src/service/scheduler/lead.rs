@@ -21,9 +21,10 @@ use crate::records::task_log::{self, Trimmer};
 use crate::repository::project::group::GroupKey;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::account::{InUse, Wanted};
-use crate::run::lead::{self, Alone, Program, Record, Seat};
+use crate::run::lead::{self, Program, Record, Seat};
 use crate::run::recovery;
 use crate::run::recovery::event::Leader;
+use crate::run::seats::Alone;
 use crate::run::step::TERM;
 use crate::run::terminal::{self, Attachment, Host, Screen, Terminal, TerminalSize};
 use crate::system::boot::boot_id;
@@ -222,7 +223,7 @@ impl Scheduler {
         let command = command_of(&agent, start.args, &environment, of, &dir);
         let boot_id =
             boot_id().map_err(|source| Error::failed("could not read the boot ID", source))?;
-        let (pts, screen) = host.open(&logs, log)?;
+        let (pts, screen) = host.open(&logs, Some(log))?;
         let role = Role::Lead { asks: start.asks };
         let (mut process, launch) =
             supervisor.launch(&command, Output::Terminal(pts), Some(role))?;

@@ -78,6 +78,7 @@ mod resume;
 mod retry;
 mod room;
 mod schedule;
+mod shell;
 mod signals;
 mod stop;
 mod sync;
@@ -241,6 +242,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         queue_hold: None,
         stopped_by: None,
         not_closed: None,
+        has_terminal: false,
         not_merged: None,
         merging: Box::default(),
         project_is_stopped: false,

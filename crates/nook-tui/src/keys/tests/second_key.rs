@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use super::*;
+use crate::console::Whom;
 use crate::input::letter_hint;
 use crate::machine::ProjectKey;
 use crate::project_group::Entry;
@@ -21,9 +22,9 @@ fn waits(app: &App) -> bool {
 }
 
 fn lead(app: &App) -> Option<&ProjectKey> {
-    match &app.lead.as_ref()?.of {
-        Entry::Project(project) => Some(project),
-        Entry::Group(_) => None,
+    match &app.console.as_ref()?.whom {
+        Whom::Lead(Entry::Project(project)) => Some(project),
+        Whom::Lead(Entry::Group(_)) | Whom::Shell(_) => None,
     }
 }
 
@@ -77,6 +78,7 @@ fn it_waits_in_every_window() {
         (Window::Closed, KeyAction::Open),
         (Window::Talk, KeyAction::Finish),
         (Window::Lead, KeyAction::Clear),
+        (Window::Terminal, KeyAction::CloseTerminal),
         (Window::Projects, KeyAction::AddProject),
     ] {
         let mut app = in_window(window);
@@ -226,6 +228,7 @@ fn a_click_into_a_terminal_ends_it_and_the_next_one_types_there() {
     for (window, action) in [
         (Window::Talk, KeyAction::Finish),
         (Window::Lead, KeyAction::Clear),
+        (Window::Terminal, KeyAction::CloseTerminal),
     ] {
         let mut app = in_window(window);
         let (name, verb) = (window.name(), action.verb());
@@ -233,7 +236,7 @@ fn a_click_into_a_terminal_ends_it_and_the_next_one_types_there() {
         render(&mut app, SIZE.0, SIZE.1);
         let area = app.hits.text(Place::Agent).unwrap();
         let at = (area.x + 1, area.y + 1);
-        let types = |app: &App| app.types_to_the_agent() || app.types_to_the_lead();
+        let types = |app: &App| app.types_to_the_agent() || app.types_in_the_console();
         let before = seen(&app);
         type_keys(&mut app, "x");
         mouse(&mut app, MouseEventKind::ScrollUp, at);
@@ -388,7 +391,7 @@ fn in_a_conversation_its_own_keys_come_before_those_of_the_result() {
     assert!(matches!(refused.bottom, Bottom::Wrong(_)));
 }
 
-/// `docs/terminal-ui/keys.md#who-to-talk-to`
+/// `docs/terminal-ui/keys.md#who-to-talk-to-and-where-to-open-a-terminal`
 #[test]
 fn who_to_talk_to_can_have_a_key_of_its_own() {
     let mut app = shop_board(Scheme::Plain, SIZE);
@@ -417,10 +420,10 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     assert_eq!(lead(&clicked), Some(&crate::fixtures::name("app")));
     let mut wrong = app.clone();
     type_keys(&mut wrong, "p");
-    assert!(wrong.lead.is_none() && !waits(&wrong));
+    assert!(wrong.console.is_none() && !waits(&wrong));
     app.asks.clear();
     type_keys(&mut app, "r");
-    assert!(app.lead.is_none() && !app.asks.is_empty() && !waits(&app));
+    assert!(app.console.is_none() && !app.asks.is_empty() && !waits(&app));
 
     // Those who can be talked to and `esc` come before what else follows.
     let mut app = shop_board(Scheme::Plain, SIZE);
@@ -445,6 +448,32 @@ fn who_to_talk_to_can_have_a_key_of_its_own() {
     set(&mut app, "talk_to_project = \"x r\"");
     type_keys(&mut app, "x");
     assert_eq!(last_row(&mut app), " x  r Lead of app   esc Cancel");
+}
+
+#[test]
+fn where_a_terminal_opens_can_have_a_key_of_its_own() {
+    let mut app = shop_board(Scheme::Plain, SIZE);
+    set(
+        &mut app,
+        "terminal_of_project = \"L\"\nwaiting_issues = \"! o\"",
+    );
+    let mut direct = app.clone();
+    type_keys(&mut direct, "L");
+    assert!(direct.console.is_some());
+    type_keys(&mut app, "!");
+    let row = last_row(&mut app);
+    let expected = " Open a terminal in  t Task 18   app   o Waiting issues   esc Cancel";
+    assert_eq!(row, expected);
+    // Nobody is talked to after this key.
+    type_keys(&mut app, "g");
+    assert!(app.console.is_none() && !waits(&app));
+    let place = direct.hits.place(&Does::Action(KeyAction::TalkToProject));
+    assert!(place.is_none());
+
+    let mut app = shop_board(Scheme::Plain, SIZE);
+    set(&mut app, "terminal_of_project = \"x r\"");
+    type_keys(&mut app, "x");
+    assert_eq!(last_row(&mut app), " x  r Terminal of app   esc Cancel");
 }
 
 #[test]
@@ -504,7 +533,7 @@ fn a_key_for_nobody_says_why() {
         set(&mut app, lines);
         press(&mut app, KeyCode::F(key));
         assert_eq!(app.bottom, Bottom::Wrong(says.to_owned()));
-        assert!(app.lead.is_none());
+        assert!(app.console.is_none());
     }
 }
 

@@ -4,15 +4,15 @@
  ┃ ? Undecided  Your turn, 3 files changed                   a It is decided  ┃
  ┃╭─ The terminal of the agent, i to type ───────────────────────────────────╮┃
  ┃│> Keep the limit at 5 attempts, as the spec says.                         │┃
- ┃│                                                                          │┃
 ╭─ What you can do here ───────────────────────────────────────────────────╮ │┃
 │ Task 18                             Go                                   │ │┃
 │  i         Type to the agent         q         Back to the details       │ │┃
 │  a         It is decided             ctrl+g    Send ctrl+g, and type     │ │┃
 │  f         End talk, run gates       n         New task                  │ │┃
 │  s         Stop                      :         Type a command            │ │┃
-│  o         What was asked            ?         What it all means         │ │┃
-│  O         Issue #52 on GitHub       ctrl+c x2 Leave nook                │ │┃
+│  !         Open terminal             ?         What it all means         │ │┃
+│  o         What was asked            ctrl+c x2 Leave nook                │ │┃
+│  O         Issue #52 on GitHub                                           │ │┃
 │ Move                                                                     │ │┃
 │  j k       Scroll the terminal                                           │ │┃
 │  gg G      To its start, its end                                         │ │┃
@@ -29,15 +29,15 @@ nbbbnodocccconnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnpapaaaapaaapnjnjjnjnjjjjjjjn
 .lququuuuuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqrvrrrrrrrrrrrrrrrql.
 .lkk.mmm.mmmmmmmm.mm.mmm.mmmmmm.m.mm.mmmm.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkl.
 .lke.hhhh.hhh.hhhhh.hh.h.hhhhhhhhh.hh.hhh.hhhh.hhhhh.........................kl.
-.lk..........................................................................kl.
 ttquuuuquuuquuuquuquuuuqtttttttttttttttttttttttttttttttttttttttttttttttttttt.kl.
 tqggggqggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqrvrrrrrrrrrssssrssrsssrsssssrrrrrrrqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
-tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.klo
 tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.klo
 tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqquuuuuuquuqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
+tqquqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqggggqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqququqqqqqqqiiiiiiqiiiqiiiiiiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.
 tqquuquqqqqqqiiqiiiqiiiiiiqiiiqiiiqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqt.kl.

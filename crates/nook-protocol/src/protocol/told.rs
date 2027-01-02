@@ -62,6 +62,9 @@ impl Request {
             Self::StartLead { of } | Self::AttachLead { of, .. } | Self::ClearLead { of } => {
                 of.project()
             }
+            Self::OpenTerminal { of, .. }
+            | Self::AttachTerminal { of, .. }
+            | Self::CloseTerminal { of } => Some(&of.project),
             _ => None,
         }
     }

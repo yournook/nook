@@ -148,6 +148,8 @@ mod talk;
 mod task_stop;
 #[path = "../tell.rs"]
 mod tell;
+#[path = "../terminal.rs"]
+mod terminal;
 #[path = "../test_script.rs"]
 mod test_script;
 #[path = "../tokens.rs"]

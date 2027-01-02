@@ -1,4 +1,5 @@
 //! A conversation in the terminal of an agent: that of a task, or the lead of a project or a group.
+//! The terminal of a person is shown in the same way.
 //!
 //! An app shows a [`Talk`] and tells it how much room there is. It finds its way to the agent by
 //! itself, and again whenever the connection is lost. What the person types is sent once at most:
@@ -10,17 +11,19 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+use nook_protocol::project::ProjectName;
 use nook_protocol::task::Task;
 use nook_protocol::terminal::TerminalSize;
 use nook_words::say;
 
 use crate::ask::Answer;
 use crate::card::{Mark, Now, Tone};
+use crate::clean::one_line;
 use crate::session::Shown;
 use crate::status::Status;
 use crate::terminal::keys::{Modifiers, Mouse};
 use crate::terminal::{Colors, Cursor, Place, Row, Terminal, Viewed};
-use crate::{LeadKey, Machine, TaskKey};
+use crate::{LeadKey, Machine, Snapshot, TaskKey, TerminalKey};
 
 mod state;
 
@@ -52,6 +55,8 @@ const LAST_MOMENT: Duration = Duration::from_secs(2);
 pub enum Whom {
     Task(TaskKey),
     Lead(LeadKey),
+    /// Their own shell, and no agent.
+    Terminal(TerminalKey),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +78,31 @@ pub enum Typed {
     Key(String),
 }
 
+/// What the person types straight into the terminal, where they see whether it arrived.
+#[derive(Clone, Copy, Debug)]
+pub enum Direct<'a> {
+    /// As in [`keys::key`](crate::terminal::keys).
+    Key(&'a str, Modifiers),
+    /// From the keyboard or the input method.
+    Text(&'a str),
+    Paste(&'a str),
+    /// In a cell of the screen.
+    Mouse(Mouse, Modifiers, (u16, u16)),
+}
+
+impl Direct<'_> {
+    /// `None` if the program in this terminal has no use for it.
+    #[must_use]
+    pub fn bytes(self, terminal: &Terminal) -> Option<Vec<u8>> {
+        match self {
+            Self::Key(name, modifiers) => terminal.key(name, modifiers),
+            Self::Text(text) => Some(text.as_bytes().to_vec()),
+            Self::Paste(text) => Some(terminal.paste(text)),
+            Self::Mouse(event, modifiers, cell) => terminal.mouse(event, modifiers, cell),
+        }
+    }
+}
+
 /// Everything about the conversation but what the terminal shows.
 #[derive(Clone, Debug)]
 pub struct Stand {
@@ -81,13 +111,14 @@ pub struct Stand {
     pub says: Option<&'static str>,
     /// Why there is no way to the agent, or why the conversation is over.
     pub why: Option<String>,
-    /// That of the project or the group of a lead.
+    /// That of the project or the group of a lead, or of the project of a terminal.
     pub name: String,
-    /// What the program of the lead does not know yet.
-    pub behind: Option<String>,
+    /// What the program of the lead does not know yet, or that an agent works where the terminal
+    /// is.
+    pub note: Option<String>,
     /// What is typed goes to the agent.
     pub can_type: bool,
-    /// Only for a lead.
+    /// Whether [`Talk::clear`] does something now.
     pub can_clear: bool,
     pub can_start_again: bool,
     /// The oldest first.
@@ -184,12 +215,14 @@ impl Shared {
             if state.lost.is_none() {
                 return true;
             }
-            let task = match &self.whom {
+            let is_over = match &self.whom {
                 // One that waits for its start does not talk yet.
-                Whom::Task(key) if state.phase != Phase::Starting => Some(snapshot.task(key)),
-                _ => None,
+                _ if state.phase == Phase::Starting => false,
+                Whom::Task(key) => !snapshot.task(key).is_some_and(Task::has_open_talk),
+                // The daemon says it.
+                Whom::Lead(_) | Whom::Terminal(_) => false,
             };
-            if is_online && task.is_some_and(|task| !task.is_some_and(Task::has_open_talk)) {
+            if is_online && is_over {
                 state.end();
                 return false;
             }
@@ -217,6 +250,8 @@ impl Shared {
             Whom::Task(key) => { self.machine.attach(key, size, show) }.map(|it| (None, it)),
             Whom::Lead(key) => { starts.then(|| self.machine.start_lead(key)).transpose() }
                 .and_then(|with| Ok((with, self.machine.attach_lead(key, size, show)?))),
+            Whom::Terminal(key) => { starts.then(|| self.machine.open_terminal(key)).transpose() }
+                .and_then(|_| Ok((None, self.machine.attach_terminal(key, size, show)?))),
         };
         self.change(|state| {
             // It ended in the meantime, or the person left.
@@ -339,6 +374,12 @@ impl Talk {
         self.shared.change(|state| state.send_key(name, modifiers))
     }
 
+    /// `None` if the program has no use for it. Otherwise whether it goes there.
+    #[must_use]
+    pub fn type_in(&self, typed: Direct<'_>) -> Option<bool> {
+        self.shared.change(|state| state.type_in(typed, 1))
+    }
+
     /// Up if `rows` is negative, at a cell of the screen.
     pub fn turn_wheel(&self, rows: i32, cell: (u16, u16)) {
         let event = if rows < 0 {
@@ -346,14 +387,9 @@ impl Talk {
         } else {
             Mouse::WheelDown
         };
-        self.shared.change(|state| {
-            let turned = state.terminal.mouse(event, Modifiers::default(), cell);
-            let visit = state.visit.as_ref().filter(|_| state.can_type());
-            if let Some((turned, visit)) = turned.zip(visit) {
-                let all = turned.repeat(rows.unsigned_abs().min(100) as usize);
-                visit.session.type_in(&all);
-            }
-        });
+        let turned = Direct::Mouse(event, Modifiers::default(), cell);
+        let times = rows.unsigned_abs().min(100) as usize;
+        self.shared.change(|state| state.type_in(turned, times));
     }
 
     /// The person knows of it now.
@@ -407,44 +443,38 @@ impl Talk {
     #[must_use]
     pub fn stand(&self) -> Stand {
         let snapshot = self.shared.machine.snapshot();
-        let lead = match &self.shared.whom {
-            Whom::Lead(key) => Some(&key.of),
-            Whom::Task(_) => None,
-        };
+        let whom = &self.shared.whom;
         let mut state = self.shared.state();
-        if let Some(of) = lead {
-            state.name = snapshot
-                .name_of_lead(of)
-                .or_else(|| Some(state.name.clone()).filter(|name| !name.is_empty()))
-                .unwrap_or_else(|| of.as_str().to_owned());
-            state.gone = snapshot.lead_is_gone(of, &state.name);
-            if state.gone.is_some() && state.phase != Phase::Ended {
-                state.end();
-                self.shared.moved.notify_all();
-            }
+        whom.name_in(&snapshot, &mut state.name);
+        state.gone = whom.is_gone(&snapshot, &state.name);
+        if state.gone.is_some() && state.phase != Phase::Ended {
+            state.end();
+            self.shared.moved.notify_all();
         }
         let has_ended = state.phase == Phase::Ended;
-        let started_with = state.started_with.as_ref().filter(|_| !has_ended);
         // Without its computer, nothing is tried, and the computer knows why.
         let lost =
             { state.lost.as_ref() }.map(|why| snapshot.link.says().unwrap_or_else(|| why.clone()));
         let why = state.gone.as_ref().or(state.failure.as_ref());
         Stand {
             phase: state.phase,
-            says: says(&state, lead.is_some()),
+            says: says(&state, whom),
             why: why.cloned().or(lost),
             name: state.name.clone(),
-            behind: lead
-                .zip(started_with)
-                .and_then(|(of, with)| snapshot.lead_is_behind(of, with)),
+            note: { (!has_ended).then_some(whom) }
+                .and_then(|whom| whom.note(&snapshot, state.started_with.as_deref())),
             can_type: state.can_type(),
-            can_clear: lead.is_some()
-                && !state.is_connecting
+            can_clear: !state.is_connecting
                 && state.phase != Phase::Starting
-                && state.gone.is_none(),
+                && state.gone.is_none()
+                && match whom {
+                    Whom::Task(_) => false,
+                    Whom::Lead(_) => true,
+                    Whom::Terminal(_) => !has_ended,
+                },
             can_start_again: has_ended
                 && state.gone.is_none()
-                && (lead.is_some() || state.failure.is_some()),
+                && (matches!(whom, Whom::Lead(_)) || state.failure.is_some()),
             unsure: state.unsure.clone(),
         }
     }
@@ -486,10 +516,12 @@ impl Talk {
         answer
     }
 
-    /// Ends the conversation with the lead, and the next one begins anew. It blocks.
+    /// Ends the conversation with the lead, and the next one begins anew. Closes a terminal, with
+    /// everything that runs in it. It blocks.
     pub fn clear(&self) -> Answer<()> {
         match &self.shared.whom {
             Whom::Lead(key) => self.shared.machine.clear_lead(key),
+            Whom::Terminal(key) => self.shared.machine.close_terminal(key),
             Whom::Task(_) => Ok(()),
         }
     }
@@ -502,17 +534,60 @@ impl Drop for Talk {
     }
 }
 
-fn says(state: &State, is_lead: bool) -> Option<&'static str> {
-    let of_whom = |agent, lead| if is_lead { lead } else { agent };
+impl Whom {
+    /// Changes the name to the one of now, and leaves the last one if there is none anymore.
+    fn name_in(&self, snapshot: &Snapshot, name: &mut String) {
+        let (now, id) = match self {
+            Self::Task(_) => return,
+            Self::Lead(key) => (snapshot.name_of_lead(&key.of), key.of.as_str()),
+            Self::Terminal(TerminalKey { of, .. }) => {
+                let project = snapshot.project(&of.project);
+                let label = project.map(|project| one_line(&project.label));
+                (label, of.project.as_str())
+            }
+        };
+        if let Some(now) = now {
+            *name = now;
+        } else if name.is_empty() {
+            id.clone_into(name);
+        }
+    }
+
+    fn is_gone(&self, snapshot: &Snapshot, name: &str) -> Option<String> {
+        match self {
+            Self::Task(_) => None,
+            Self::Lead(key) => snapshot.lead_is_gone(&key.of, name),
+            Self::Terminal(key) => snapshot.terminal_is_gone(&key.of, name),
+        }
+    }
+
+    fn note(&self, snapshot: &Snapshot, started_with: Option<&[ProjectName]>) -> Option<String> {
+        match self {
+            Self::Task(_) => None,
+            Self::Lead(key) => snapshot.lead_is_behind(&key.of, started_with?),
+            Self::Terminal(key) => snapshot.note_about_terminal(&key.of).map(str::to_owned),
+        }
+    }
+}
+
+fn says(state: &State, whom: &Whom) -> Option<&'static str> {
+    let of_whom = |agent, lead, terminal| match whom {
+        Whom::Task(_) => agent,
+        Whom::Lead(_) => lead,
+        Whom::Terminal(_) => terminal,
+    };
+    let ended = say!("The conversation has ended");
     Some(match state.phase {
-        Phase::Ended => say!("The conversation has ended"),
+        Phase::Ended => of_whom(ended, ended, say!("The terminal is closed")),
         _ if state.lost.is_some() => of_whom(
             say!("No way to the agent, trying again"),
             say!("No way to the lead, trying again"),
+            say!("No way to the terminal, trying again"),
         ),
         Phase::Starting => of_whom(
             say!("The agent has not started"),
             say!("The lead has not started"),
+            say!("The terminal is not open yet"),
         ),
         _ if state.replay == Replay::Runs => say!("Catching up"),
         _ if state.visit.is_none() || state.replay == Replay::Expected => say!("Connecting"),

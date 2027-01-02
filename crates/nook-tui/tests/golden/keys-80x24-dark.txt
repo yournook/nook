@@ -8,14 +8,14 @@
 │  c         Run the gates again       n         New task                  │ 1h
 │  D         Drop                      / ctrl+f  Find a task               │
 │  t         Resume the conversation   :         Type a command            │ 0s
-│  o         What was asked            ?         What it all means         │21m
-│  O         Issue #52 on GitHub       v         Closed tasks              │ 8m
-│ Move                                 ctrl+p    Projects                  │ 1m
-│  j k       Task                      h         Projects too              │
-│  gg G      First, last task          b         Hide or show the list     │ 1m
-│  ctrl+d/u  3 tasks down, up          ctrl+j/k  Next, previous project    │
-│  0-9       A task by its number      u         Usage of your plan        │ 5h
-│                                      ,         Settings                  │ 1d
+│  !         Open terminal             ?         What it all means         │21m
+│  o         What was asked            v         Closed tasks              │ 8m
+│  O         Issue #52 on GitHub       ctrl+p    Projects                  │ 1m
+│ Move                                 h         Projects too              │
+│  j k       Task                      b         Hide or show the list     │ 1m
+│  gg G      First, last task          ctrl+j/k  Next, previous project    │
+│  ctrl+d/u  3 tasks down, up          u         Usage of your plan        │ 5h
+│  0-9       A task by its number      ,         Settings                  │ 1d
 │                                      V         Update nook               │
 │                                      q q       Leave nook                │
 │                                                                          │
@@ -35,12 +35,12 @@ lffmfffffffffffffffffffffffffffffffffffmfmmmmmmffffffffffffffffffffffffffffl....
 lffmfffffffffffffffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
 lffmfffffffffffffffffffffffffffffffffffmffffffffffffffffffffffffffffffffffflbbb.
 lffmfffffffffffffffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
-lfaaaafffffffffffffffffffffffffffffffffmmmmmmffffffffffffffffffffffffffffffl.bb.
-lffmfmfffffffccccffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl....
-lffmmfmffffffccccccfccccfccccffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
-lffmmmmmmmmffcfcccccfcccccfccffffffffffmmmmmmmmffcccccfccccccccfcccccccffffl....
+lffmfffffffffffffffffffffffffffffffffffmmmmmmffffffffffffffffffffffffffffffl.bb.
+lfaaaafffffffffffffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl....
+lffmfmfffffffccccffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
+lffmmfmffffffccccccfccccfccccffffffffffmmmmmmmmffcccccfccccccccfcccccccffffl....
+lffmmmmmmmmffcfcccccfcccccfccffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
 lffmmmfffffffcfccccfccfcccfccccccffffffmfffffffffffffffffffffffffffffffffffl.bb.
-lffffffffffffffffffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl.bb.
 lffffffffffffffffffffffffffffffffffffffmfffffffffffffffffffffffffffffffffffl....
 lffffffffffffffffffffffffffffffffffffffmfmfffffffffffffffffffffffffffffffffl....
 lffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffl....

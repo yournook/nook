@@ -6,6 +6,7 @@ The number of tasks that need you has a background unless it is zero. The marks 
 
 - `●` in front of a project: a task there began to need you since you last had its board open. Opening the board removes the mark. Moving past the project in the list doesn't, and neither does the board of its [group](groups.md) while you type the second digit of a number with `ctrl`. Tasks that were already waiting when you started `nook` don't get it.
 - `■` after the name: the project is [stopped](#stopping). The line under its name says since when: `Stopped 09:12`, or `Stopped Dec 27` if that wasn't today, or only the year if it was in another one. If a stopped project is stopped again with another reason, that is a new stop with its own time.
+- `>` after the name: [a terminal of yours](terminal.md) is open in the clone.
 
 From 118 columns on, the list is beside the board, and `b` hides it. In a narrower terminal, `ctrl+p` opens it over the board. While the list is hidden, the first row says how many tasks need you in the other projects, for example `●+2 elsewhere`.
 
@@ -21,6 +22,7 @@ Either the board or the list has the keys. The other one is toned down: the boar
 | `ctrl+j`, `ctrl+k` | The same as `j` and `k`, and they work from the board too |
 | `esc`, `ctrl+p`, `h`, `left` | Goes back to the project from before |
 | `i` | Talks with [the lead](lead.md) of the project or the group on the screen |
+| `!` | [Opens a terminal](terminal.md) in the clone of the project on the screen |
 | `n` | Adds a project |
 | `e` | Changes the name and the [group](groups.md) of the project on the screen |
 | `z` | Hides the projects of a group, or lists them again |
@@ -42,7 +44,7 @@ nook looks beside the repositories of your projects, and in your home directory 
 
 nook reads `nook.toml` only from the default branch and doesn't commit it, because you have to review it first. The dialog ends with the command that commits it.
 
-**Removing.** nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. nook doesn't remove a project with a task that waits, is queued, runs, or is being pushed, and the dialog says which task it is. It doesn't remove one whose lead is working or asking you something either. The same holds for the lead of its group, if the project is the last one there.
+**Removing.** nook no longer shows the project and runs no tasks in it. The repository, its branches, its worktrees, and the tasks stay, and when you add the repository again, its tasks are back. The conversation with [its lead](../lead.md) ends, and a later one is new. nook doesn't remove a project with a task that waits, is queued, runs, or is being pushed, and the dialog says which task it is. It doesn't remove one whose lead is working or asking you something either. The same holds for the lead of its group, if the project is the last one there, and for [a terminal](terminal.md#when-nook-waits-for-it) that is in use.
 
 **A database that can't be read.** nook refuses a `nook.db` that is damaged, from another program, from a newer version of nook, or from before nook 0.1.0, and never changes or deletes it. Other projects are not affected.
 

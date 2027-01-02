@@ -2,14 +2,14 @@
 ╭─ What you can do here ───────────────────────────────────────────────────╮
 │ Task 18                             Go                                   │12m
 │  enter     Open                      i         Open a conversation       │50m
-│  o         What was asked            tab       Next that needs you       │ 1h
-│  O         Issue #52 on GitHub       shift+tab The one before            │ 2h
-│ Move                                 n         New task                  │25m
-│  j k       Task                      / ctrl+f  Find a task               │ 1h
-│  gg G      First, last task          :         Type a command            │
-│  ctrl+d/u  3 tasks down, up          ?         What it all means         │ 0s
-│  0-9       A task by its number      v         Closed tasks              │21m
-│                                      ctrl+p    Projects                  │ 8m
+│  !         Open terminal             tab       Next that needs you       │ 1h
+│  o         What was asked            shift+tab The one before            │ 2h
+│  O         Issue #52 on GitHub       n         New task                  │25m
+│ Move                                 / ctrl+f  Find a task               │ 1h
+│  j k       Task                      :         Type a command            │
+│  gg G      First, last task          ?         What it all means         │ 0s
+│  ctrl+d/u  3 tasks down, up          v         Closed tasks              │21m
+│  0-9       A task by its number      ctrl+p    Projects                  │ 8m
 │                                      h         Projects too              │ 1m
 │                                      b         Hide or show the list     │
 │                                      ctrl+j/k  Next, previous project    │ 1m
@@ -29,12 +29,12 @@ kfaaaafaafffffffffffffffffffffffffffffaafffffffffffffffffffffffffffffffffffkdddh
 kfhmmmmmhhhhhiiiihhhhhhhhhhhhhhhhhhhhfflfffffffffffffffffffffffffffffffffffkbbb.
 kfflffffffffffffffffffffffffffffffffffflllfffffffffffffffffffffffffffffffffk.bb.
 kfflffffffffffffffffffffffffffffffffffflllllllllfffffffffffffffffffffffffffk.bb.
-kfaaaaffffffffffffffffffffffffffffffffflfffffffffffffffffffffffffffffffffffkbbb.
-kfflflfffffffccccfffffffffffffffffffffflfllllllffffffffffffffffffffffffffffk.bb.
-kffllflffffffccccccfccccfccccfffffffffflfffffffffffffffffffffffffffffffffffk....
-kffllllllllffcfcccccfcccccfccfffffffffflfffffffffffffffffffffffffffffffffffk.bb.
-kfflllfffffffcfccccfccfcccfccccccfffffflfffffffffffffffffffffffffffffffffffkbbb.
-kffffffffffffffffffffffffffffffffffffffllllllffffffffffffffffffffffffffffffk.bb.
+kfflffffffffffffffffffffffffffffffffffflfffffffffffffffffffffffffffffffffffkbbb.
+kfaaaaffffffffffffffffffffffffffffffffflfllllllffffffffffffffffffffffffffffk.bb.
+kfflflfffffffccccfffffffffffffffffffffflfffffffffffffffffffffffffffffffffffk....
+kffllflffffffccccccfccccfccccfffffffffflfffffffffffffffffffffffffffffffffffk.bb.
+kffllllllllffcfcccccfcccccfccfffffffffflfffffffffffffffffffffffffffffffffffkbbb.
+kfflllfffffffcfccccfccfcccfccccccffffffllllllffffffffffffffffffffffffffffffk.bb.
 kfffffffffffffffffffffffffffffffffffffflfffffffffffffffffffffffffffffffffffk.bb.
 kfffffffffffffffffffffffffffffffffffffflfffffffffffffffffffffffffffffffffffk....
 kffffffffffffffffffffffffffffffffffffffllllllllffcccccfccccccccfcccccccffffk.bb.

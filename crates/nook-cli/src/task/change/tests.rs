@@ -28,6 +28,7 @@ fn report(state: TaskState, reason: String) -> TaskReport {
         starts: Box::default(),
         merge: Box::default(),
         by_hand: None,
+        has_terminal: false,
         needs_you: None,
     }
 }

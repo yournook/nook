@@ -45,7 +45,7 @@ pub(crate) enum Top {
     /// The first of two keys.
     Waits,
     /// Also over the list of projects.
-    Lead,
+    Console,
     Projects,
     Field,
     Talk,
@@ -117,7 +117,7 @@ impl App {
             _ if self.new_project.is_some() => Top::NewProject,
             _ if self.menu.is_some() => Top::Menu,
             Bottom::Waits(_) => Top::Waits,
-            _ if self.lead.is_some() => Top::Lead,
+            _ if self.console.is_some() => Top::Console,
             _ if self.list_has_keys() => Top::Projects,
             Bottom::Find(_) | Bottom::Command(_) => Top::Field,
             _ if self.talk.is_some() => Top::Talk,
@@ -210,10 +210,10 @@ impl App {
             }
             Top::Projects => self.projects_key(key, digits),
             Top::Field => self.field_key(key),
-            Top::Lead if modified && control => self.lead_control(key.code),
+            Top::Console if modified && control => self.console_control(key.code),
             Top::Talk if modified && control => self.talk_control(key.code),
             _ if modified => {}
-            Top::Lead => self.lead_key(key.code),
+            Top::Console => self.console_key(key.code),
             Top::Talk => self.talk_key(key.code),
             Top::Details => self.details_key(key.code),
             Top::Closed => self.closed_key(key.code),
@@ -552,7 +552,7 @@ impl App {
             Top::Form => self.close_form(),
             Top::ProjectForm => self.project_form = None,
             Top::NewProject => self.new_project_key(KeyCode::Esc.into()),
-            Top::Lead => self.leave_lead(),
+            Top::Console => self.leave_console(),
             _ if self.talk.is_some() => self.leave_talk(),
             _ if self.details.is_some() => self.details = None,
             _ => self.closed = None,

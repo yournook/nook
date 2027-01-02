@@ -100,7 +100,12 @@ fn the_last_row_says_what_came_of_it() {
     let done = Bottom::done("Updated main with 3 commits".to_owned());
     let mut all = vec![(Ok(Response::BaseUpdated(updated)), done)];
     let refused = |refusal: BaseRefusal| {
-        let says = Bottom::Wrong(refusal.to_string());
+        // This task is not the chosen one, and no terminal brings GitHub back.
+        let helps = match refusal.why {
+            WhyNotUpdated::NoAnswer { .. } | WhyNotUpdated::UsedByTask { .. } => "",
+            _ => " ! p opens a terminal there.",
+        };
+        let says = Bottom::Wrong(format!("{refusal}{helps}"));
         (Ok(Response::BaseNotUpdated(refusal)), says)
     };
     all.extend(refusals().into_iter().map(refused));

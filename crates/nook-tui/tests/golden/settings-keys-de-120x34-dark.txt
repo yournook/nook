@@ -29,7 +29,7 @@
                      ││                                                                          │
                      ││                                                                          │
                      ││  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 59 weitere ─╯
+                     │╰────────────────────────────────────────────────────── ↑ 0  ↓ 65 weitere ─╯
   + Neues Projekt    │
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks

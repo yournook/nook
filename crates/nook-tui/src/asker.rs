@@ -17,9 +17,9 @@ use nook_words::{said_by_daemon, say};
 
 use crate::Message;
 use crate::agree::AboutSync;
+use crate::console::AboutConsole;
 use crate::daemon::{Access, Accesses};
 use crate::form::Purpose;
-use crate::lead_talk::AboutLead;
 use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::project_form::{Change, Changed};
 
@@ -82,7 +82,7 @@ pub(crate) enum Then {
     Changes {
         talk: u64,
     },
-    Lead(AboutLead),
+    Console(AboutConsole),
     Sync(AboutSync),
     BaseUpdated(ProjectKey),
     /// Nothing but what went wrong, which is said at the bottom.

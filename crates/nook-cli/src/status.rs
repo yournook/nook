@@ -30,6 +30,7 @@ use nook_protocol::event::{
     CheckOutcome, CheckResult, Decider, Decision, DiffSummary, FileChange, MadeEntry, PullRequest,
     PushFailed, Risk, Signal, Subject, Verdict,
 };
+use nook_protocol::issue::Issue;
 use nook_protocol::limit;
 use nook_protocol::pattern::PathPattern;
 use nook_protocol::requests::AskedPart;
@@ -117,6 +118,8 @@ struct List {
     issues: Option<Box<IssueSync>>,
     stop: Option<Box<Stop>>,
     base: Option<Box<BaseStatus>>,
+    /// Of the clone.
+    has_terminal: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -156,18 +159,19 @@ pub fn status(
         let request = Request::ListTasks {
             project: here.name(),
         };
-        let (mut tasks, next, issues, stop, hints, base) =
-            match here.connection.request(&request)? {
-                Response::Tasks {
-                    tasks,
-                    next,
-                    issues,
-                    stop,
-                    hints,
-                    base,
-                } => (tasks, next, issues, stop, hints, base),
-                other => return Err(client::unexpected(other)),
-            };
+        let response = here.connection.request(&request)?;
+        let Response::Tasks {
+            mut tasks,
+            next,
+            issues,
+            stop,
+            hints,
+            base,
+            has_terminal,
+        } = response
+        else {
+            return Err(client::unexpected(response));
+        };
         if closed {
             tasks.retain(|task| task.state.is_closed());
         }
@@ -178,6 +182,7 @@ pub fn status(
                 issues,
                 stop,
                 base,
+                has_terminal,
             };
             to_json(&here.project, list)?
         } else if closed {
@@ -186,6 +191,13 @@ pub fn status(
             let mut text = { stop.as_deref() }.map_or_default(|stop| stop_text(daemon, stop));
             text += &{ base.as_deref() }.map_or_default(|base| base_text(daemon, base));
             text += &list(daemon, &here.label, &tasks, next.as_ref());
+            if has_terminal {
+                let how = host::command_for(daemon, "terminal");
+                let _ = writeln!(
+                    text,
+                    "\na terminal is open in the clone, `{how}` goes back to it"
+                );
+            }
             if let Some(issues) = issues {
                 let issues = issues_text(&issues, SystemTime::now());
                 let _ = write!(text, "\n{issues}");
@@ -366,7 +378,7 @@ fn short_reason(task: &TaskReport, now: Now<'_>) -> String {
         return waits_for_you().to_owned();
     }
     let about = task.about_earlier.as_deref().map(one_line);
-    let mut parts: Vec<_> = by_hand::note(task).into_iter().collect();
+    let mut parts: Vec<_> = task.before_the_reason().into_iter().collect();
     parts.push(one_line(&task.reason));
     parts.extend(about);
     parts.extend(task.starts.next_start.map(|next| next_start(next, now)));
@@ -611,6 +623,8 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         .filter(|start| start.base.is_some() || start.describe().is_some())
         .map(StartedAt::told);
     let named = |text: String| host::commands_in(daemon, &text);
+    let terminal = { task.has_terminal }
+        .then(|| named(format!("open, `nook terminal {}` goes back to it", task.id)));
     let facts = [
         ("activity", activity(task, now)),
         ("waiting", waits_for(task)),
@@ -630,14 +644,10 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
         // It is about the earlier tasks or the base branch, and names them itself.
         ("built on", task.about_earlier.clone()),
         ("worktree", worktree),
+        ("terminal", terminal),
         ("agent", agent.as_ref().map(|agent| format!("{agent}{how}"))),
         ("resume", details.about_resume()),
-        (
-            "issue",
-            issue
-                .as_ref()
-                .map(|issue| format!("#{} {}, {}", issue.number, issue.title, issue.url)),
-        ),
+        ("issue", issue.as_ref().map(issue_line)),
         ("issue now", details.about_issue()),
         ("not on issue", details.issue_write_failed.clone()),
         ("scope", (!patterns.is_empty()).then(|| patterns.join(", "))),
@@ -673,6 +683,10 @@ fn facts(daemon: &Address, details: &TaskDetails, now: SystemTime) -> Vec<[Strin
     { facts.into_iter() }
         .filter_map(|(name, fact)| Some([name.to_owned(), one_line(&fact?)]))
         .collect()
+}
+
+fn issue_line(issue: &Issue) -> String {
+    format!("#{} {}, {}", issue.number, issue.title, issue.url)
 }
 
 /// How often the task ran, and which run its state is from, if that is not the last.

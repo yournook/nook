@@ -16,6 +16,7 @@ use crate::act::{Action, StepView};
 use crate::board::{CardView, Tone, count};
 use crate::computer::Computer;
 use crate::kept::About;
+use crate::shell::TerminalOffer;
 use crate::shown::{self, LogReader, Shown, Side};
 
 /// Everything that a screen shows of one task, and what was done on it.
@@ -90,6 +91,8 @@ pub struct TaskView {
     pub can_note: bool,
     /// The conversation opens at once. Otherwise it has to be started first.
     pub has_open_talk: bool,
+    /// In its worktree.
+    pub terminal: Option<TerminalOffer>,
     /// On GitHub.
     pub page: Option<String>,
 }
@@ -246,6 +249,7 @@ impl TaskScreen {
                 .collect(),
             can_note: rejects,
             has_open_talk: task.has_open_talk(),
+            terminal: TerminalOffer::of_task(&snapshot, &self.key),
             notes: note_views(&notes),
             page: review.as_ref().and_then(|review| review.page.clone()),
         };

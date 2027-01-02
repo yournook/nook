@@ -76,6 +76,8 @@ impl Talks {
         self.try_start().await.unwrap();
         let started = self.of_run(run, "started");
         until("the script runs", || started.exists()).await;
+        let seat = self.seat();
+        until("the start is over", || seat.try_alone().is_some()).await;
     }
 
     fn of_run(&self, run: usize, name: &str) -> PathBuf {
@@ -367,14 +369,14 @@ async fn a_restart_ends_only_a_lead_that_does_nothing() {
     talks.works().await;
     let seat = talks.seat();
     assert_eq!(talks.app.scheduler.active_tasks(), 1);
-    assert!(!leads.close_unless_busy());
+    assert!(leads.if_quiet(Program::works).is_none());
     assert!(!seat.program().unwrap().is_ending());
 
     assert!(talks.clear().await);
     talks.start(2).await;
     let program = seat.program().unwrap();
     talks.is_quiet();
-    assert!(leads.close_unless_busy());
+    leads.if_quiet(Program::works).unwrap().close(Program::stop);
     assert!(program.attach(TerminalSize::DEFAULT).is_none());
     talks.until_over().await;
 }

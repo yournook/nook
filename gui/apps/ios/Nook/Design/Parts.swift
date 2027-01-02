@@ -3,13 +3,14 @@ import SwiftUI
 /// The mark of a task or a step. Something that runs moves, unless the person wants less motion.
 struct MarkView: View {
     @Environment(\.accessibilityReduceMotion) private var hasLessMotion
+    @AppStorage(Motion.key) private var moves = true
     let symbol: String
     let turns: Bool
     let tone: Tone
     var size: CGFloat = 13
 
     var body: some View {
-        if turns && !hasLessMotion {
+        if turns && moves && !hasLessMotion {
             Turning(color: tone.color, size: size * 0.62)
                 .accessibilityHidden(true)
         } else {

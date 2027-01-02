@@ -39,7 +39,7 @@ pub const TASK_VARIABLES: [&str; 7] = [
 /// start, so the daemon can say that the shell hangs before the client gives up.
 pub(crate) const LOGIN_SHELL_TIMEOUT: Duration = Duration::from_secs(5);
 
-const FALLBACK_SHELL: &str = "/bin/sh";
+pub(crate) const FALLBACK_SHELL: &str = "/bin/sh";
 
 /// The default of `login(1)`, so the daemon's own `PATH` does not leak through a profile that only
 /// appends to it.

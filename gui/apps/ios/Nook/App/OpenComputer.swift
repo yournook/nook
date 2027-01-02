@@ -14,7 +14,9 @@ final class OpenComputer {
     /// What to say for a moment.
     var toast: String?
     /// What failed while the person was somewhere else. It stays until the person has read it.
-    var failure: String?
+    var failure: String? { didSet { helps = nil } }
+    /// The terminal where the person can do what the failure says.
+    private(set) var helps: TerminalPlace?
     /// What is written for a new task.
     var newTask: TaskToStart { didSet { core.keepTaskToStart(new: newTask) } }
 
@@ -92,6 +94,35 @@ final class OpenComputer {
 
     func openLead() {
         openTalk { try core.talkWithLead(place: board.place, listener: $0) }
+    }
+
+    /// In the clone of the project on the board.
+    func openTerminal() {
+        if case .project(let name) = board.place { openTerminal(name, nil) }
+    }
+
+    func openTerminal(_ project: String, _ number: UInt64?) {
+        openTalk { try core.terminal(project: project, number: number, listener: $0) }
+    }
+
+    /// Brings the base branch of the project on the board to what GitHub has.
+    func updateBase() {
+        guard case .project(let name) = board.place, let base = board.base else { return }
+        toast = "\(base.name)…"
+        let core = core
+        Task {
+            do {
+                let answer = try await offMain { try core.updateBase(project: name) }
+                toast = answer.isRefused ? nil : answer.says
+                guard answer.isRefused else { return }
+                failed(answer.says)
+                // The person can be at another computer by now, which says it without a button.
+                if failure == answer.says { helps = answer.helps }
+            } catch {
+                toast = nil
+                failed(error.says)
+            }
+        }
     }
 
     private func openTalk(_ open: (TalkListener) throws -> TalkScreen) {

@@ -27,6 +27,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -55,6 +56,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -83,6 +85,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -111,6 +114,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -139,6 +143,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -167,6 +172,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -265,6 +271,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -327,6 +334,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -355,6 +363,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -440,6 +449,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -468,6 +478,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -524,6 +535,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -598,6 +610,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -668,6 +681,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -757,6 +771,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": {
@@ -798,6 +813,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -834,6 +850,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -862,6 +879,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -890,6 +908,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -958,6 +977,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -1032,6 +1052,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -1081,6 +1102,7 @@ $ nook status --json
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -1129,7 +1151,8 @@ $ nook status --json
     "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
     "on_github": null,
     "settings": null
-  }
+  },
+  "has_terminal": false
 }
 
 $ nook status 1 --json
@@ -1160,6 +1183,7 @@ $ nook status 1 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -1270,6 +1294,7 @@ $ nook status 2 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -1383,6 +1408,7 @@ $ nook status 3 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -1510,6 +1536,7 @@ $ nook status 4 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -1673,6 +1700,7 @@ $ nook status 5 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -1829,6 +1857,7 @@ $ nook status 6 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -2136,6 +2165,7 @@ $ nook status 7 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -2289,6 +2319,7 @@ $ nook status 8 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -2422,6 +2453,7 @@ $ nook status 9 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -2705,6 +2737,7 @@ $ nook status 10 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -2936,6 +2969,7 @@ $ nook status 11 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -3201,6 +3235,7 @@ $ nook status 12 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -3437,6 +3472,7 @@ $ nook status 13 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -3667,6 +3703,7 @@ $ nook status 14 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -3925,6 +3962,7 @@ $ nook status 15 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": {
@@ -4127,6 +4165,7 @@ $ nook status 16 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -4303,6 +4342,7 @@ $ nook status 17 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -4471,6 +4511,7 @@ $ nook status 18 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -4668,6 +4709,7 @@ $ nook status 19 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -4916,6 +4958,7 @@ $ nook status 20 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -5177,6 +5220,7 @@ $ nook status 21 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": null,
     "merger": null,
@@ -5407,6 +5451,7 @@ $ nook status 22 --json
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {

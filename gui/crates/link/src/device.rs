@@ -19,7 +19,7 @@ use crate::key::KEY;
 use crate::noise::{HANDSHAKE_LIMIT, Kind, Opener, SILENCE, Sealer, greet};
 use crate::pump::send_all;
 use crate::words::{FromComputer, FromDevice, Why, clean_name};
-use crate::{Error, PrivateKey, PublicKey, Result};
+use crate::{Chosen, Error, PrivateKey, PublicKey, Result};
 
 /// For all addresses together.
 const REACH_LIMIT: Duration = Duration::from_secs(8);
@@ -93,6 +93,7 @@ pub struct RemoteComputer {
 
 struct Route {
     record: ComputerRecord,
+    chosen: Option<Chosen>,
     /// Whether the first host worked since this app runs.
     is_known: bool,
 }
@@ -109,6 +110,7 @@ impl RemoteComputer {
             key,
             route: Mutex::new(Route {
                 record,
+                chosen: None,
                 is_known: false,
             }),
             looking: Mutex::default(),
@@ -122,6 +124,13 @@ impl RemoteComputer {
     #[must_use]
     pub fn record(&self) -> ComputerRecord {
         self.route().record.clone()
+    }
+
+    /// What the person had chosen in the app there when the last stream was opened. `None` before the
+    /// first one, and if that app does not tell it.
+    #[must_use]
+    pub fn chosen(&self) -> Option<Chosen> {
+        self.route().chosen.clone()
     }
 
     /// A stream that behaves like a new connection to the socket of the daemon, for
@@ -142,7 +151,12 @@ impl RemoteComputer {
             reached
         };
         match reached.hear().map_err(lost)? {
-            FromComputer::Opened { name, hosts } => {
+            FromComputer::Opened {
+                name,
+                hosts,
+                chosen,
+            } => {
+                self.route().chosen = chosen;
                 self.heard(&reached.host, &name, &hosts);
             }
             FromComputer::Refused(why) => return Err(refusal(&why, self.record().name)),

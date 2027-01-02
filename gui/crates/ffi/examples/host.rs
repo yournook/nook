@@ -1,7 +1,8 @@
 //! The side of the computer, to try the app in the simulator: lets devices reach a daemon from this
 //! computer only, and prints a new code for each line that it reads. `off` and `on` are the lines that
 //! stop it and start it again, as if the network was gone. `hold` and `go` keep back what the daemon
-//! answers and let it through again.
+//! answers and let it through again. `chosen TEXT` is as if the person had chosen in the app what is in
+//! the `TEXT` for `ui.toml`, such as `screen = { language = "ja" }`.
 //!
 //! `cargo run -p nook-app-ffi --example host -- DIR SOCKET`
 
@@ -12,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::{fs, thread};
 
-use nook_app_link::{Host, HostSettings};
+use nook_app_link::{Chosen, Host, HostSettings};
+use nook_app_model::nook_client::ui_settings::{InUse, Interface, Look};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -35,7 +37,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("{:?}", host.state());
     println!("{}", host.make_code()?.link());
     for line in io::stdin().lock().lines() {
-        match line?.as_str() {
+        let line = line?;
+        if let Some(text) = line.strip_prefix("chosen ") {
+            let app = InUse::begin(&Look::Text(text.to_owned()), Interface::App).0;
+            host.tell(Chosen::of(&app));
+            continue;
+        }
+        match line.as_str() {
             "off" => host.stop()?,
             "on" => host.start()?,
             "hold" => gate.close(true),

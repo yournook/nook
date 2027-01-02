@@ -9,17 +9,17 @@
  W│ Find  project                                                            │
   │                                                                          │s
   │ On the board and in all windows                                          │m
-  │ To the left, or back from the projects  h, left                          │m
-  │ Go to the list of projects, or back     ctrl+p                           │m
- Q│ The next project                        ctrl+j, ctrl+down                │
-  │ The previous project                    ctrl+k, ctrl+up                  │m
- R│ Hide or show the list of projects       b                                │
-  │ Talk to the lead of the project         i p                              │h
+  │ To the left, or back from the projects       h, left                     │m
+  │ Go to the list of projects, or back          ctrl+p                      │m
+ Q│ The next project                             ctrl+j, ctrl+down           │
+  │ The previous project                         ctrl+k, ctrl+up             │m
+ R│ Hide or show the list of projects            b                           │
+  │ Talk to the lead of the project              i p                         │h
   │                                                                          │d
   │                                                                          │
   │                                                                          │
   │  enter To the keys   esc Back                                            │
-  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 5 more ─╯
+  ╰────────────────────────────────────────────────────────── ↑ 0  ↓ 6 more ─╯
 
   space More   enter Open   i Talk…   n New
 --- looks
@@ -34,7 +34,7 @@ pubnfffffnffffffffnffffnfffnfffnfffnfffnfffnfffffffffnnnnnnnnnnnnnnnnnnnnnnnnbgp
 .abnnnnnnpppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 ..bnccncccncccccncccnccncccncccccccnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
-..bpqqpqqqpqqqqqpqqpqqqqpqqqqpqqqpqqqqqqqqppqqpqqqqppppppppppppppppppppppppppbd.
+..bpqqpqqqpqqqqqpqqpqqqqpqqqqpqqqpqqqqqqqqpppppppqqpqqqqpppppppppppppppppppppbd.
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.
 .ebnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
 ..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbd.

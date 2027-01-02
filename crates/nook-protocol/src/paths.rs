@@ -59,6 +59,7 @@
 //! ├── group-leads/<group>/          # the same for the lead of a group
 //! ├── groups/<group>/               # where the lead of the group runs, with what it put there
 //! │   └── CLAUDE.md, AGENTS.md      # what Nook tells it, written again at each start
+//! ├── terminals/<group>.json        # by which the next daemon finds what runs in an open terminal
 //! └── worktrees/<project>/<dir-name>/
 //! ```
 //!
@@ -324,6 +325,17 @@ impl NookDir {
     #[must_use]
     pub fn group_leads(&self) -> PathBuf {
         self.root.join("group-leads")
+    }
+
+    #[must_use]
+    pub fn terminals(&self) -> PathBuf {
+        self.root.join("terminals")
+    }
+
+    /// Of the terminal whose shell leads this process group.
+    #[must_use]
+    pub fn terminal_record(&self, pgid: u32) -> PathBuf {
+        self.terminals().join(format!("{pgid}.json"))
     }
 
     /// Where the lead of the group runs.

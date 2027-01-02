@@ -30,7 +30,7 @@ This downloads the newest release for your system, verifies its checksum, and re
 
 Your tasks stay. If the new version needs another database, the daemon [converts yours](terminal-ui/projects.md) when it opens it, and keeps a copy from before. Read [the notes](https://github.com/yournook/nook/releases) before you update.
 
-- **If no task is active,** the daemon restarts with the new version. A [lead](lead.md) that is open and not working ends, with what you typed in it and didn't send.
+- **If no task is active,** the daemon restarts with the new version. A [lead](lead.md) that is open and not working ends, with what you typed in it and didn't send. So does [a terminal](terminal-ui/terminal.md) in which no program runs.
 - **If a task is active,** it continues with the previous version, and so does the daemon. The daemon also keeps starting queued tasks until nothing is active anymore, and then restarts with the new version. The command tells you so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. You can only update again after that.
 - **If the terminal UI is open,** it keeps working as long as it understands the daemon, and its first row says `nook 0.2.0 is installed`. Click that, then `Start again`, to open it in the new version.
 - **If another update is running,** the command waits for it, and then finds that there is nothing left to do.

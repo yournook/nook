@@ -34,6 +34,7 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": {
         "causes": [
           {
@@ -182,6 +183,7 @@ If the command fails, for example because the task does not exist, it prints not
       "next_start": null,
       "start_failed": null,
       "by_hand": null,
+      "has_terminal": false,
       "needs_you": null,
       "tokens": null,
       "merger": null,
@@ -203,7 +205,8 @@ If the command fails, for example because the task does not exist, it prints not
     "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
     "on_github": null,
     "settings": null
-  }
+  },
+  "has_terminal": false
 }
 ```
 
@@ -238,6 +241,7 @@ If the command fails, for example because the task does not exist, it prints not
 | [`issues`](status-json/issues.md) | object or null | Next to `tasks`: how far nook has read the issues of the project, or null if it does not read them or has not tried yet. |
 | `stop` | object or null | Next to `tasks`: who [stopped](terminal-ui/projects.md#stopping) the project, why, and when, or null if it is not stopped. |
 | `base` | object or null | Next to `tasks`: the base branch here and on GitHub, as far as nook knows. Null if nook cannot read the branch. |
+| `has_terminal` | boolean | Next to `tasks`: whether [a terminal of the user](terminal-ui/terminal.md) is open in the clone of the project. In a task: whether one is open in its worktree. |
 
 `base`:
 
@@ -295,6 +299,7 @@ If the command fails, for example because the task does not exist, it prints not
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": {
       "causes": [
         {
@@ -796,6 +801,7 @@ Each item of `logs`:
     "next_start": null,
     "start_failed": null,
     "by_hand": null,
+    "has_terminal": false,
     "needs_you": null,
     "tokens": {
       "total": null,

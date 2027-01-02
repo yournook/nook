@@ -48,6 +48,7 @@ use crate::run::recheck;
 use crate::run::refs::{self, pulled};
 use crate::run::resume;
 use crate::run::retry::{self, Found};
+use crate::run::shell::{Terminals, Unused};
 use crate::run::start::base::{Asked, Chosen};
 use crate::run::start::{Start, Starts, unrecorded};
 use crate::run::terminal::Host;
@@ -64,6 +65,7 @@ use nook_protocol::event::{
     CommitRecorded, DiffSummary, RecordedEvent, RefsChanged, StateChanged, WorktreeCreated,
 };
 use nook_protocol::limit::GateLimit;
+use nook_protocol::task::event::StartedBy;
 
 /// How often to look whether something else still works in the repository.
 const POLL: Duration = Duration::from_millis(50);
@@ -78,6 +80,7 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) line: &'a Line,
     pub(crate) hooks: &'a Hooks,
     pub(crate) accounts: &'a Accounts,
+    pub(crate) terminals: &'a Arc<Terminals>,
     pub(crate) interruption: &'a Interruption,
     pub(crate) project: &'a ProjectName,
     pub(crate) git_dir: PathBuf,
@@ -785,11 +788,17 @@ impl TaskRun<'_> {
         match history.if_untouched() {
             _ if compared == Compared::Changed => Left::Changes,
             Some(stop) if compared == Compared::Untouched => {
-                Left::Back(Box::new(if stop.to == TaskState::Dropped {
-                    self.drop_again(task, stop).await
-                } else {
-                    Ok(stop)
-                }))
+                if stop.to != TaskState::Dropped {
+                    return Left::Back(Box::new(Ok(stop)));
+                }
+                match self.hold_unused_terminal(task).await {
+                    Ok(unused) => Left::Back(Box::new(self.drop_again(task, stop, &unused).await)),
+                    Err(error) => {
+                        let error = describe(&error);
+                        tracing::info!(task = %task.id, error, "a dropped task stays open");
+                        Left::NothingKnown
+                    }
+                }
             }
             _ => Left::NothingKnown,
         }
@@ -827,8 +836,22 @@ impl TaskRun<'_> {
         })
     }
 
+    /// A lead can have started or ended the conversation, so each open terminal counts as in use.
+    async fn hold_unused_terminal(&self, task: &Task) -> Result<Unused, Error> {
+        let (terminals, project, id) = (Arc::clone(self.terminals), self.project.clone(), task.id);
+        spawn_blocking(move || terminals.hold_unused(&project, id, StartedBy::Lead))
+            .await
+            .expect("looking into a terminal does not panic")
+    }
+
     /// `task` goes back to `stop`, as with [`worktree::drop_again`].
-    async fn drop_again(&self, task: &Task, stop: StateChanged) -> Result<StateChanged, Error> {
+    async fn drop_again(
+        &self,
+        task: &Task,
+        stop: StateChanged,
+        unused: &Unused,
+    ) -> Result<StateChanged, Error> {
+        let terminal = unused.shell.clone();
         let (id, git_dir, loaded) = (task.id, self.git_dir.clone(), self.loaded.clone());
         let lock = self.nook.project_lock(self.project);
         let index = self.nook.task_index(self.project, id);
@@ -845,6 +868,7 @@ impl TaskRun<'_> {
                 environment,
                 logs,
                 is_empty: AtomicBool::new(false),
+                terminal,
             };
             let place = worktree::Place {
                 lock: &lock,

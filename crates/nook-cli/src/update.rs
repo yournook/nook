@@ -27,6 +27,7 @@ use nook_client::{self as client, Address, Attempt, LockHolder, data_dir, unexpe
 use nook_core::records::store::{ensure_readable, is_too_new, newer};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::{self, DATA_DIR, NookDir};
+use nook_protocol::open_terminal::BusyTerminal;
 use tempfile::TempPath;
 
 use self::app::App;
@@ -176,7 +177,7 @@ enum Done {
 struct Before {
     version: Version,
     /// What [`restart_daemon`] has returned.
-    daemon: anyhow::Result<Option<u32>>,
+    daemon: anyhow::Result<Option<Waits>>,
 }
 
 impl Done {
@@ -208,10 +209,15 @@ impl Done {
                     });
                 }
                 let daemon = program.map_or(Ok(None), |before| before.daemon);
+                let (waits, problem) = match daemon {
+                    Ok(waits) => (waits.unwrap_or_default(), None),
+                    Err(error) => (Waits::default(), Some(format!("{error:#}"))),
+                };
                 Step::Updated {
                     version,
-                    active_tasks: daemon.as_ref().ok().copied().flatten().unwrap_or_default(),
-                    problem: daemon.err().map(|error| format!("{error:#}")),
+                    active_tasks: waits.active,
+                    terminals: waits.terminals,
+                    problem,
                 }
             }
         })
@@ -246,7 +252,7 @@ fn update(nook: &NookDir, app: Option<&Path>, tell: &dyn Fn(Step)) -> anyhow::Re
         } = client::attempt(nook)?
     {
         bail!(
-            "{active} task(s) or lead(s) are still active with the version before this one, so \
+            "{active} task(s), lead(s), or terminal(s) are still active with the version before this one, so \
              nook cannot be updated again yet. Try again when they have ended, or end them with \
              `nook daemon stop`."
         );
@@ -477,23 +483,40 @@ fn replace(nook: &NookDir, program: &Path, new: TempPath) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Lets the daemon start again with `version`, which is in place. Returns how many tasks and leads
-/// it waits for, or `None` if none runs.
-fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<Option<u32>> {
+/// What a daemon waits for before it starts again.
+#[derive(Debug, Default)]
+struct Waits {
+    /// How many tasks, leads, and terminals.
+    active: u32,
+    terminals: Vec<BusyTerminal>,
+}
+
+/// Lets the daemon start again with `version`, which is in place. Returns what it waits for, or
+/// `None` if none runs.
+fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<Option<Waits>> {
     let planned = || match client::attempt(nook)? {
         // The next command starts one.
         Attempt::NotRunning | Attempt::Stopping => Ok(None),
         // It was told before, or it has stopped if no task is active.
-        Attempt::OtherVersion { active_tasks, .. } => Ok(Some(active_tasks)),
+        Attempt::OtherVersion { active_tasks, .. } => Ok(Some(Waits {
+            active: active_tasks,
+            terminals: Vec::new(),
+        })),
         Attempt::Ready(mut connection) => match connection.request(&Request::RestartDaemon)? {
-            Response::RestartPlanned { active_tasks } => Ok(Some(active_tasks)),
+            Response::RestartPlanned {
+                active_tasks,
+                terminals,
+            } => Ok(Some(Waits {
+                active: active_tasks,
+                terminals,
+            })),
             other => Err(unexpected(other)),
         },
     };
     let planned = planned().context(
         "the daemon goes on with the version before. Run `nook daemon stop` when no task is active",
     )?;
-    if planned.is_some_and(|active| active > 0)
+    if planned.as_ref().is_some_and(|waits| waits.active > 0)
         && let Ok(LockHolder::Daemon(Some(daemon))) = LockHolder::find(nook)
     {
         // Without it, only the line on the screens is missing.
@@ -502,16 +525,23 @@ fn restart_daemon(nook: &NookDir, version: Version) -> anyhow::Result<Option<u32
     Ok(planned)
 }
 
-fn say_when_the_daemon_changes(planned: Option<u32>, version: Version) {
-    match planned {
-        None => {}
-        Some(0) => println!("The daemon starts again with nook {version}."),
-        Some(active) => println!(
-            "{active} task(s) or lead(s) are active. The daemon goes on with the version before \
-             until they have ended, and then starts again with nook {version}. If you do not want to \
-             wait for a lead, go to it with `nook lead`, or end its conversation with `nook lead \
-             clear`. If they cannot reach the daemon now, `nook daemon stop` ends all that is \
-             active."
-        ),
+fn say_when_the_daemon_changes(planned: Option<Waits>, version: Version) {
+    let Some(Waits { active, terminals }) = planned else {
+        return;
+    };
+    if active == 0 {
+        println!("The daemon starts again with nook {version}.");
+        return;
+    }
+    println!(
+        "{active} task(s), lead(s), or terminal(s) are active. The daemon goes on with the version \
+         before until they have ended, and then starts again with nook {version}. If you do not \
+         want to wait for a lead, go to it with `nook lead`, or end its conversation with `nook \
+         lead clear`. `nook terminal --close` ends the terminal of a project, and `nook terminal \
+         <task-id> --close` that of a task. If they cannot reach the daemon now, `nook daemon \
+         stop` ends all that is active."
+    );
+    for terminal in terminals {
+        println!("{}.", terminal.waits());
     }
 }

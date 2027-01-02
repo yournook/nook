@@ -26,6 +26,40 @@ fn a_revoked_device_is_cut_off_in_the_middle_of_a_subscription() {
 }
 
 #[test]
+fn a_revoked_device_loses_the_terminals_that_it_opened() {
+    let fake = Fake::new();
+    let host = fake.host();
+    let (key, _) = paired(&host);
+    host.revoke(key.public()).unwrap();
+    assert_eq!(fake.closed.try_recv(), Ok(Some(key.public().to_string())));
+}
+
+#[test]
+fn all_devices_lose_the_terminals_that_they_opened_when_devices_are_turned_off() {
+    let fake = Fake::new();
+    let host = fake.host();
+    paired(&host);
+    host.stop().unwrap();
+    assert_eq!(fake.closed.try_recv(), Ok(None));
+    host.start().unwrap();
+    fake.refuses.store(true, Ordering::Relaxed);
+    let error = host.stop().unwrap_err();
+    assert!(matches!(error, Error::TerminalsStay { .. }), "{error}");
+    assert_eq!(host.state(), State::Off);
+}
+
+#[test]
+fn a_device_is_removed_also_if_its_terminals_stay() {
+    let fake = Fake::new();
+    let host = fake.host();
+    let (key, _) = paired(&host);
+    fake.refuses.store(true, Ordering::Relaxed);
+    let error = host.revoke(key.public()).unwrap_err();
+    assert!(matches!(error, Error::TerminalsStay { .. }), "{error}");
+    assert_eq!(host.devices(), []);
+}
+
+#[test]
 fn a_revoked_device_is_cut_off_in_the_middle_of_the_handshake() {
     let fake = Fake::new();
     let host = fake.host();
@@ -38,7 +72,9 @@ fn a_revoked_device_is_cut_off_in_the_middle_of_the_handshake() {
     // It can fail already, because the other side has closed.
     let _ = sealer.say(&stream, &FromDevice::Open);
     assert!(matches!(stream.read(&mut [0]), Ok(0) | Err(_)));
-    assert!(fake.got.try_recv().is_err(), "the daemon was not asked");
+    let asked = fake.got.try_iter().collect::<Vec<_>>();
+    let greets = |it: &Got| matches!(it, Got::Line(line) if line.contains("hello"));
+    assert!(asked.iter().all(greets), "{asked:?}");
 }
 
 #[test]

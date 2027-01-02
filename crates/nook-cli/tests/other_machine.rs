@@ -323,6 +323,34 @@ fn a_command_that_changes_something_works_on_another_machine() {
     assert!(error.contains("is not registered with nook"), "{error}");
 }
 
+/// The shell runs there, and its files are nowhere else.
+#[test]
+fn a_task_is_corrected_in_a_terminal_on_another_machine() {
+    let fixture = Fixture::new();
+    let _stop = fixture.daemon();
+    fixture.run_a_task();
+    fixture.set_lint("test -e corrected && exit 0");
+
+    let size = TerminalOptions::default().size(40, 132);
+    let command = fixture.command(&["terminal", "1"]);
+    let mut terminal = Terminal::spawn(command, &size);
+    terminal.wait_for_text(LONG, "$");
+    let corrects = "echo x > corrected && git add -A && git commit -qm 'Correct it'";
+    terminal.send(format!("{corrects} && echo do''ne\r").as_bytes());
+    terminal.wait_for_text(LONG, "done");
+    terminal.send(b"\x07q");
+    assert!(terminal.wait_for_exit(LONG).success());
+
+    fixture.nook(&["task", "recheck", "1"]);
+    wait_until(LONG, || {
+        let status = fixture.nook(&["status", "1"]);
+        let has_passed = status.starts_with("task 1 passed");
+        has_passed.then_some(()).ok_or(status)
+    });
+    let closed = fixture.nook(&["terminal", "1", "--close"]);
+    assert_eq!(closed, "the terminal of task 1 is closed\n");
+}
+
 #[test]
 fn the_details_of_a_task_are_shown_on_another_machine() {
     let fixture = Fixture::new();

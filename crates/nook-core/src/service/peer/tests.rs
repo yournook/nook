@@ -1,9 +1,13 @@
 use std::collections::HashMap;
 
+use nook_protocol::open_terminal::TerminalOf;
+use nook_protocol::project::ProjectName;
+use nook_protocol::task::TaskId;
+use nook_protocol::terminal::TerminalSize;
 use tokio::net::UnixStream;
 
 use super::{Peer, groups_of};
-use crate::service::protocol::Allowed;
+use crate::service::protocol::{Allowed, Request};
 use crate::system::supervisor::Role;
 
 const TASK: (i32, Role) = (10, Role::Task);
@@ -108,4 +112,46 @@ fn a_process_has_its_group_and_its_session_until_it_ends() {
     assert_eq!(groups_of(own), [Some(group), Some(session)]);
     // No system gives such a high ID.
     assert_eq!(groups_of(i32::MAX), [None, None]);
+}
+
+/// docs/security-model.md#the-terminal-of-a-person
+#[test]
+fn no_agent_gets_to_a_terminal_of_a_person_and_no_yes_changes_that() {
+    let project = ProjectName::try_from("shop".to_owned()).unwrap();
+    let size = TerminalSize::DEFAULT;
+    for task in [None, TaskId::new(7)] {
+        let of = TerminalOf {
+            project: project.clone(),
+            task,
+        };
+        let requests = [
+            Request::OpenTerminal {
+                of: of.clone(),
+                device: None,
+            },
+            Request::AttachTerminal {
+                of: of.clone(),
+                size,
+            },
+            Request::CloseTerminal { of },
+            Request::CloseTerminalsOfDevices {
+                only: Some("a phone".to_owned()),
+            },
+        ];
+        for allowed in requests.map(|request| request.allowed()) {
+            let does_not_ask = (60, Role::Lead { asks: false });
+            for lead in [LEAD, does_not_ask] {
+                // The agent of a task, a lead, and what they started.
+                for id in [10, 11, 12, 30, 31, 32, 60, 61, 62] {
+                    let error = ask(Some(id), &allowed, &[TASK, lead]).unwrap_err();
+                    assert!(error.contains("a person has to"), "{id}: {error}");
+                }
+                for peer in [Some(99), Some(0), None] {
+                    let error = ask(peer, &allowed, &[lead]).unwrap_err();
+                    assert!(error.contains("has ended"), "{peer:?}: {error}");
+                }
+                assert_eq!(ask(Some(20), &allowed, &[TASK, lead]), Ok(true));
+            }
+        }
+    }
 }

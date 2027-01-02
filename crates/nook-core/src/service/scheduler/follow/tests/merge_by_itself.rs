@@ -680,7 +680,8 @@ async fn after_a_release_nook_tries_at_once() {
     fixture.assert_merged_once("the person released it");
 }
 
-/// The base branch is asked for in each round, and without a connection, each try takes its time.
+/// The base branch is asked for in each round, and without a connection, each try takes its time. One
+/// more is for the next task, which starts from there.
 #[tokio::test]
 async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only() {
     let mut fixture = Fixture::about_to_merge().await;
@@ -692,9 +693,9 @@ async fn without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only
     for (said, expected) in [
         (
             "ssh: connect to host github.com port 22: Connection refused",
-            1,
+            2,
         ),
-        ("git@github.com: Permission denied (publickey).", 2),
+        ("git@github.com: Permission denied (publickey).", 3),
     ] {
         fs::write(&asked, "").unwrap();
         fixture.connect_with(&format!(

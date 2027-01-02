@@ -64,7 +64,7 @@ fn find_with(home: &Path, registered: &[PathBuf], max_directories: usize) -> Vec
     for depth in 1..=MAX_DEPTH {
         let mut next = Vec::new();
         for folder in &level {
-            for child in search.children(folder, depth == 1 && folder == home) {
+            for child in search.children(folder, depth == 1) {
                 if is_repository(&child) {
                     search.found(child);
                 } else {

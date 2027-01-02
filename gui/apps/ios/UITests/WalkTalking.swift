@@ -17,13 +17,15 @@ extension Walk {
         key("enter").tap()
         waitForTerminal("[enter]")
         picture("talk-answered")
-        // The others are further to the side.
-        let control = key("ctrl")
-        for _ in 0..<3 where !control.isHittable { key("enter").swipeLeft() }
+        // With ctrl, a terminal has esc for a 3, which nobody means.
+        let control = tapControl()
+        field.typeText("3")
+        XCTAssertFalse(control.isSelected)
         control.tap()
         XCTAssert(control.isSelected)
         field.typeText("c")
         waitForTerminal("[ctrl+c]")
+        XCTAssertEqual(shown.components(separatedBy: "[esc]").count, 2)
         XCTAssertFalse(control.isSelected)
         XCTAssertEqual(field.value as? String ?? "", "")
     }
@@ -40,6 +42,45 @@ extension Walk {
         field.typeText("One\nTwo")
         button("Send").tap()
         waitForTerminal("You said: One Two")
+    }
+
+    /// It needs a device that has the keyboard with kana too, and has not seen one with real keys.
+    func testSendsWhatIsStillComposedOnce() throws {
+        try talk()
+        field.tap()
+        let (first, second) = (app.keyboards.keys["か"], app.keyboards.keys["さ"])
+        let other = app.buttons["Next keyboard"]
+        for _ in 0..<3 where !first.waitForExistence(timeout: 2) && other.exists { other.tap() }
+        try XCTSkipUnless(first.exists && first.isHittable, "no keyboard on the screen composes")
+        // The system explains the other keyboards once.
+        let explained = app.buttons["Continue"]
+        if explained.waitForExistence(timeout: 2) { explained.tap() }
+        // A tap is too short for these keys.
+        first.press(forDuration: 0.1)
+        second.press(forDuration: 0.1)
+        picture("talk-composed")
+        button("Send").tap()
+        waitForTerminal("You said: かさ")
+        XCTAssertEqual(field.value as? String ?? "", "")
+        second.press(forDuration: 0.1)
+        button("Send").tap()
+        waitForTerminal("You said: さ")
+        // With ctrl, a letter is meant, which this keyboard does not have.
+        let control = tapControl()
+        XCTAssert(app.keyboards.keys["q"].waitForExistence(timeout: 2))
+        XCTAssert(control.isSelected)
+        picture("talk-control")
+        field.typeText("c")
+        waitForTerminal("[ctrl+c]")
+        XCTAssert(first.waitForExistence(timeout: 2))
+    }
+
+    private func tapControl() -> XCUIElement {
+        let control = key("ctrl")
+        // On the phone, it is further to the side.
+        for _ in 0..<3 where !control.isHittable { key("enter").swipeLeft() }
+        control.tap()
+        return control
     }
 
     func testTypesWithAKeyboardBesideTheScreen() throws {
@@ -119,18 +160,26 @@ extension Walk {
 
     func testTurnsAndSharesTheConversation() throws {
         try talk()
-        let before = XCUIDevice.shared.orientation
-        XCUIDevice.shared.orientation = before == .portrait ? .landscapeLeft : .portrait
         waitForTerminal("rows")
+        let (before, size) = (XCUIDevice.shared.orientation, lastSize)
+        let lines = shown.components(separatedBy: "\n").filter { $0.contains(/\w/) && !$0.contains(" columns") }
+        let line = lines[lines.count / 2]
+        // On a large phone, the task below gets another form.
+        XCUIDevice.shared.orientation = before == .portrait ? .landscapeLeft : .portrait
+        XCTAssert(waitUntil { self.terminal.exists && self.lastSize != size })
         picture("talk-turned")
         XCUIDevice.shared.orientation = before
+        XCTAssert(waitUntil { self.terminal.exists && self.lastSize == size })
+        XCTAssert(shown.contains(line), "no \(line) in the terminal: \(shown)")
 
         // Whoever typed last sets the size, and it goes back once they have left.
         try elsewhere("beside Talk about the limit")
         waitForTerminal("110 columns")
         picture("talk-beside")
         try elsewhere("alone Talk about the limit")
-        XCTAssert(waitUntil { !(self.shown.components(separatedBy: "\n").last { $0.contains(" columns") } ?? "").contains("110") })
+        XCTAssert(waitUntil { !self.lastSize.contains("110") })
+        button("Close").firstMatch.tap()
+        XCTAssert(button("Go on talking").waitForExistence(timeout: 10), "the task below is gone")
     }
 
     func testEndsTheConversation() throws {
@@ -161,6 +210,8 @@ extension Walk {
         XCTAssert(button("Send").waitForNonExistence(timeout: 20))
         XCTAssertFalse(key("enter").exists)
         picture("talk-ended")
+        // The agent has read what ended it.
+        XCTAssertFalse(text("This may not have arrived").exists)
         wait(for: "The conversation has ended")
     }
 
@@ -209,6 +260,11 @@ extension Walk {
 
     private var terminal: XCUIElement { app.staticTexts["terminal"] }
     private var shown: String { terminal.value as? String ?? "" }
+
+    /// As the agent has heard it last.
+    private var lastSize: String {
+        shown.components(separatedBy: "\n").last { $0.contains(" columns") } ?? ""
+    }
 
     private func key(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
 

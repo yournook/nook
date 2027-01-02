@@ -174,6 +174,8 @@ struct TalkPage: View {
             ) { key, control in
                 if control { talk.isControl = true }
                 talk.press(key)
+            } onMake: {
+                talk.field = $0
             }
             .frame(maxWidth: .infinity)
             .overlay(alignment: .topLeading) {
@@ -322,10 +324,18 @@ private struct ClearSheet: View {
 extension View {
     /// The conversation over this, if it is what is in front.
     func talk(of computer: OpenComputer, if isInFront: Bool) -> some View {
-        let item = Binding(
-            get: { isInFront ? computer.talk : nil },
-            set: { if isInFront { computer.talk = $0 } }
-        )
-        return fullScreenCover(item: item) { TalkPage(computer: computer, talk: $0).id($0.id) }
+        cover(isInFront ? computer.talk : nil) { computer.talk = nil } page: {
+            TalkPage(computer: computer, talk: $0)
+        }
+    }
+
+    /// Only what it is about opens and closes the page. The system must not: on a large phone that
+    /// turns, it takes the page away with the view below, and the next one opens it again.
+    func cover<Item: Identifiable>(
+        _ item: Item?, close: @escaping () -> Void, page: @escaping (Item) -> some View
+    ) -> some View {
+        fullScreenCover(item: Binding(get: { item }, set: { _ in })) {
+            page($0).accessibilityAction(.escape, close).id($0.id)
+        }
     }
 }

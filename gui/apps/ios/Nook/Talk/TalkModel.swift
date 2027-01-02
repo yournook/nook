@@ -1,5 +1,5 @@
-import Foundation
 import Observation
+import UIKit
 
 /// The conversation on the screen.
 @MainActor @Observable
@@ -8,7 +8,7 @@ final class TalkModel: Identifiable {
     /// What is in the field. It is there again after the conversation was closed.
     var text: String { didSet { if text != oldValue { core.keepDraft(text: text) } } }
     /// The next letter goes with it.
-    var isControl = false
+    var isControl = false { didSet { switchKeyboard() } }
     /// Why something did not work.
     var problem: String?
     private(set) var isBusy = false
@@ -16,6 +16,8 @@ final class TalkModel: Identifiable {
     @ObservationIgnored let core: TalkScreen
     /// It draws what the agent prints, without SwiftUI in between.
     @ObservationIgnored weak var terminal: TerminalScroll?
+    /// It has the text while an input method composes.
+    @ObservationIgnored weak var field: UITextView? { didSet { switchKeyboard() } }
 
     nonisolated var id: ObjectIdentifier { ObjectIdentifier(self) }
 
@@ -34,9 +36,33 @@ final class TalkModel: Identifiable {
     }
 
     func send() {
+        // What is still composed goes along as it is.
+        if let field { write(field.text) }
         guard !text.isEmpty, core.send(text: text) else { return }
-        text = ""
+        write("")
         terminal?.follow()
+    }
+
+    /// Puts it in the field, also if an input method composes there, which then begins anew.
+    private func write(_ new: String) {
+        field?.unmarkText()
+        if let field, field.text != new { field.text = new }
+        text = new
+    }
+
+    /// With ctrl, it is one with letters. SwiftUI must be done by then: if the keyboard comes while
+    /// it changes the views, neither is on the screen afterwards.
+    private func switchKeyboard() {
+        Task {
+            let keyboard: UIKeyboardType = isControl ? .asciiCapable : .default
+            guard let field, field.keyboardType != keyboard else { return }
+            field.keyboardType = keyboard
+            if isControl, !field.isFirstResponder {
+                field.becomeFirstResponder()
+            } else {
+                field.reloadInputViews()
+            }
+        }
     }
 
     func press(_ key: TalkKey) {
@@ -53,7 +79,7 @@ final class TalkModel: Identifiable {
     /// What may not have arrived stands before what was written since.
     func putBack() {
         if let missed = view?.unsure?.text {
-            text = text.isEmpty ? missed : missed + "\n" + text
+            write(text.isEmpty ? missed : missed + "\n" + text)
         }
         forgetUnsure()
     }

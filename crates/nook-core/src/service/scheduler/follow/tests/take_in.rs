@@ -13,6 +13,7 @@ use crate::records::task::history::History;
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::fix::Fault;
 use crate::run::task_run::take_in::LIMIT;
+use crate::service::scheduler::update::Why;
 
 const MINE: &str = "echo mine > code";
 
@@ -782,7 +783,7 @@ async fn an_update_is_refused_if_the_task_runs_again_while_git_merges() {
     };
 
     let scheduler = fixture.scheduler.clone();
-    let updated = scheduler.bring_up_to_date(&project(), seen, "test", runs_again);
+    let updated = scheduler.bring_up_to_date(&project(), seen, Why::Asked, runs_again);
 
     let error = updated.unwrap_err();
     assert!(matches!(error, Error::TaskRanAgain { .. }), "{error}");

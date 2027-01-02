@@ -119,8 +119,11 @@ pub const MAX_LINE_BYTES: usize = 1024 * 1024;
 /// A request that acts on a task has the `run` that the client showed when the person decided, as
 /// in [`Task::runs`]. If the task is at another run by then, the daemon does nothing and answers
 /// [`ErrorCode::TaskRanAgain`]. So a client that sends a request again, because it got no answer,
-/// sends the same `run`. Without a `run`, the request means the task as it is now. A push and a
-/// merge have the commit in their `target` instead, and no other commit is pushed or merged.
+/// sends the same `run`. Without a `run`, the request means the task as it is now.
+///
+/// [`Request::StopTask`] and [`Request::Interrupt`] also end a later run if nook began every run
+/// since by itself, see [`Seen::ensure_same_work`](crate::task::Seen::ensure_same_work). A push and
+/// a merge have the commit in their `target` instead, and no other commit is pushed or merged.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Request {

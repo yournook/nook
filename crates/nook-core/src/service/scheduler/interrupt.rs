@@ -32,7 +32,7 @@ impl Scheduler {
         // Held to the end, so that a queued task does not start meanwhile.
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-        seen.ensure_still(&store.task(id)?)?;
+        seen.ensure_same_work(&store.task(id)?)?;
         if let Some(controls) = running.controls.get(&(project, id))
             // A task that has just ended can still have its controls.
             && { &controls.interruption }.stop_task(|| store.keep_stop(StopOf::User, |of| of == id))
@@ -95,7 +95,7 @@ impl Scheduler {
         let mut store = self.open_store(&project)?;
         let running = self.running();
         let running = running.as_ref().ok_or_else(Error::daemon_stopping)?;
-        seen.ensure_still(&store.task(id)?)?;
+        seen.ensure_same_work(&store.task(id)?)?;
         if let Some(controls) = running.controls.get(&(project, id))
             // A task that has just ended can still have its controls. Its end does not know of this
             // stop, so the user is told.

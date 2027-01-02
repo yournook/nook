@@ -15,14 +15,29 @@ use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
 use crate::run::start::{Start, Starts};
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Why {
+    /// By a person, or a lead for them.
+    Asked,
+    AfterMerge,
+}
+
+impl Why {
+    fn reason(self) -> &'static str {
+        match self {
+            Self::Asked => "the user asked for the new changes of the tasks that it needs",
+            Self::AfterMerge => "its pull request would show changes that were merged already",
+        }
+    }
+}
+
 impl Scheduler {
     pub async fn update(&self, project: ProjectName, seen: impl Into<Seen>) -> Result<Task, Error> {
         let seen = seen.into();
-        let reason = "the user asked for the new changes of the tasks that it needs";
         self.blocking(move |this| {
             let (_, loaded) = load_project(&this.0.nook, &project)?;
             this.ensure_git(&loaded.config)?;
-            this.bring_up_to_date(&project, seen, reason, |_, _, again| Ok(again))
+            this.bring_up_to_date(&project, seen, Why::Asked, |_, _, again| Ok(again))
         })
         .await
     }
@@ -32,7 +47,7 @@ impl Scheduler {
         &self,
         project: &ProjectName,
         seen: impl Into<Seen>,
-        reason: &str,
+        why: Why,
         as_asked: impl Fn(&Task, &History, Again) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let seen = seen.into();
@@ -89,8 +104,8 @@ impl Scheduler {
                 )));
             }
             let again = Again {
-                reason: reason.to_owned(),
-                runs: Runs::Update(update.clone()),
+                reason: why.reason().to_owned(),
+                runs: Runs::Update(update.clone(), why == Why::AfterMerge),
             };
             as_asked(task, history, again)
         })

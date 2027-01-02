@@ -33,6 +33,17 @@ impl Seen {
             _ => Ok(()),
         }
     }
+
+    /// Like [`Self::ensure_still`], for a request that only ends the work on the task. Whoever asks
+    /// for that means also the runs that nook has begun by itself since the one that they saw: to
+    /// them, the task never stopped working.
+    pub fn ensure_same_work(self, now: &Task) -> Result<(), Error> {
+        let asked = now.runs.saturating_sub(now.unasked_runs);
+        match self.run {
+            Some(shown) if (asked..=now.runs).contains(&shown) => Ok(()),
+            _ => self.ensure_still(now),
+        }
+    }
 }
 
 #[cfg(test)]

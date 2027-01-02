@@ -113,6 +113,10 @@ pub struct StateChanged {
     /// how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
+    /// Nook brought in the newer changes of the earlier tasks by itself. An older Nook did not
+    /// record it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_update: bool,
     /// What this change means for the wait for the end of `usage_limit`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit_step: Option<LimitStep>,
@@ -156,6 +160,13 @@ impl StateChanged {
     #[must_use]
     pub fn is_by_nook(&self) -> bool {
         self.auto_retry || self.limit_step == Some(LimitStep::Over)
+    }
+
+    /// Whether neither a person nor a lead began this run. Unlike [`Self::is_by_nook`], that is so
+    /// too if it has no agent, or if its agent goes on with what it did.
+    #[must_use]
+    pub fn is_unasked(&self) -> bool {
+        self.is_by_nook() || self.auto_update || self.asks_to_solve()
     }
 
     /// By a retry, or a resume once the limit of the plan is over. If an agent ran, both need the
@@ -275,6 +286,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -318,6 +330,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -344,6 +357,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -373,6 +387,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -401,6 +416,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -429,6 +445,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -452,6 +469,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -475,6 +493,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -498,6 +517,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -526,6 +546,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -549,6 +570,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -572,6 +594,7 @@ pub mod samples {
                     unused: None,
                     failure: None,
                     auto_retry: false,
+                    auto_update: false,
                     limit_step: None,
                     stopped_by: None,
                 }),
@@ -604,6 +627,7 @@ pub mod samples {
                 Event::StateChanged(StateChanged {
                     resumes: true,
                     auto_retry: true,
+                    auto_update: false,
                     ..change(TaskState::Error, TaskState::Queued, "retried automatically")
                 }),
             ),

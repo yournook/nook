@@ -1,6 +1,7 @@
 use super::{StateChanged, Unused};
 use crate::event::Event;
 use crate::event::samples::{self, created, recorded};
+use crate::limit_wait::LimitStep;
 use crate::task::Task;
 use crate::task::TaskState::{
     self, Error, Failed, NeedsReview, Passed, Preparing, Queued, Running, Verifying,
@@ -63,6 +64,37 @@ fn nook_asks_the_agent_to_solve_a_conflict_from_verifying_and_that_is_no_convers
         let found = (change.asks_to_solve(), change.starts_conversation());
         assert_eq!(found, (asks, talks), "{from} to {to}");
         assert!(!change.is_by_nook(), "{from} to {to}");
+    }
+}
+
+#[test]
+fn a_task_counts_the_last_runs_that_nobody_asked_for() {
+    let retry = StateChanged {
+        auto_retry: true,
+        ..change(Failed, Preparing)
+    };
+    let after_limit = StateChanged {
+        limit_step: Some(LimitStep::Over),
+        ..change(Error, Queued)
+    };
+    let update = StateChanged {
+        auto_update: true,
+        ..change(Passed, Verifying)
+    };
+    let mut task = crate::task::samples::task(Running);
+    for (change, unasked_runs) in [
+        (change(Running, Verifying), 0),
+        (change(Verifying, Running), 1),
+        (change(Running, Verifying), 1),
+        (retry, 2),
+        (after_limit, 3),
+        (change(Queued, Preparing), 3),
+        (update, 4),
+        (change(Passed, Verifying), 0),
+    ] {
+        let event = recorded([Event::StateChanged(change.clone())]);
+        task = Task::after(Some(task), &event[0]).unwrap();
+        assert_eq!(task.unasked_runs, unasked_runs, "{change:?}");
     }
 }
 

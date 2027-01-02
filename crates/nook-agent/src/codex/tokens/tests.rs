@@ -293,6 +293,26 @@ fn the_record_of_the_agent_is_read_before_all_others() {
     assert_eq!(shown(&tokens), AT_LEAST_ONE);
 }
 
+/// Otherwise the second time could use up the limit.
+#[test]
+fn a_record_of_two_conversations_is_read_once() {
+    let dir = Dir::new("codex-same");
+    let own = meta(ROOT) + &answer(11, "resp_1", 1000);
+    let path = dir.write(RECORD, &own);
+    let conversation = || SpokenIn {
+        session: ROOT,
+        transcript: Some(&path),
+    };
+    let limit = ReadLimit {
+        bytes: own.len() as u64,
+        ..WIDE
+    };
+    let once = read_within(limit, &[conversation()], true);
+    let twice = read_within(limit, &[conversation(), conversation()], true);
+    assert_eq!(shown(&twice), shown(&once));
+    assert_ne!(shown(&twice), AT_LEAST_ONE);
+}
+
 #[test]
 fn the_directories_of_the_records_are_not_listed_beyond_the_limit() {
     let dir = Dir::new("codex-limit");

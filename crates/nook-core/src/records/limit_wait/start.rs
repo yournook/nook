@@ -54,8 +54,8 @@ impl EventStore {
         Ok(still_waiting(end))
     }
 
-    /// For a task that is still Running after the store failed for a while, if the error that ends
-    /// it does not say that its agent ran. Without that, the sum of its tokens would pass for all
+    /// For a task whose run ends with an error that does not say that its agent ran, after the store
+    /// failed for a while. Without that, the sum of its tokens would pass for all
     /// of them.
     pub(crate) fn record_missed_start(&mut self, id: TaskId) -> Result<(), Error> {
         let has_run = self.kept(id)?.ended.is_some_and(|it| it.says_agent_ran());

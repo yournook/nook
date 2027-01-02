@@ -672,9 +672,7 @@ impl Scheduler {
             | TaskState::Dropped
             | TaskState::Merged => return Ok(()),
         };
-        if state == TaskState::Running
-            && let Err(error) = store.record_missed_start(id)
-        {
+        if let Err(error) = store.record_missed_start(id) {
             tracing::error!(task = %id, %error, "could not record that the agent ran");
         }
         let logs = crate::records::task_log::run_dir(&self.0.nook.task_logs(project, id), runs);

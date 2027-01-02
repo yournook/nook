@@ -3,19 +3,49 @@
 ## What changed
 
 - **An agent with a kind hears that its time is nearly over**, once in each run, together with the
-  result of an operation: how many minutes are left, what state the worktree should be in, and that
+  result of an operation: at what time the run ends, what state the worktree should be in, and that
   it should end. Claude Code, Codex, and OpenCode 2 can all be told. If the agent ends by itself,
   the gates run as usual.
+- **Work of an agent that was told counts as unfinished until an agent says that all is done,** with
+  the line `<nook-done/>` at the end of its last message. If the gates pass without that line, nook
+  goes on in the same conversation if `[retry]` has `timeout` and a retry is left. Otherwise, the task
+  needs review with the signal `work_unfinished`, which says why and points to the last message.
 - **The reason of a run that its limit ended names the last three operations**, the latest first:
   `the agent timed out after 3600s; what it did last, the latest first: command "cargo test" (no end
   reported), edit "src/a.rs", command "make" (failed)`. Because it is in the reason, it is in the
   details, in `nook status`, in `reason` and `needs_you.causes[].detail` of the JSON, in the history,
   and in what the next agent of the task is told. It is translated into ja, es, fr, and de.
-- **Protocol, additive only:** `can_be_told` in the message of an agent, and `news` in
-  `operation_answered`. A missing `answer` is still an error, and blocks the operation.
+- **Protocol, additive only:** `can_be_told` in the message of an agent, `news` in
+  `operation_answered`, the events `end_announced` and `done_said`, the signal `work_unfinished`, and
+  the trigger `work_unfinished` from Verifying to Error, also in `formal/`. A missing `answer` is still an error, and blocks the operation.
 - **Documents:** `docs/agent-behavior.md` (who can be told, with what, and how it was tried),
-  `docs/terminal-ui/agents.md` ("The time limit"), `docs/security-model.md`, `docs/resume.md`,
-  `docs/how-nook-decides.md`, and `docs/status-json/needs-you.md`.
+  `docs/terminal-ui/agents.md` ("The time limit"), `docs/terminal-ui/notes.md` ("When everything is
+  done"), `docs/task-model.md`, `docs/security-model.md`, `docs/resume.md`, `docs/how-nook-decides.md`,
+  and `docs/status-json/`.
+
+## The six findings of the review
+
+Each correction has a test that fails without it. I took each correction out, some of them in
+the same build, and saw its test fail for that reason. The tests for every kind in `nook-cli` were not
+tried that way.
+
+| Finding | Corrected | The test |
+| --- | --- | --- |
+| 1. Unfinished work passes | nook records that the agent was told, before it is told, and looks only for the line `<nook-done/>` | `an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look` (every kind), `an_agent_that_ends_when_it_is_told_may_not_be_done` (the retry), `a_task_that_would_be_passed_again_is_verified_if_its_work_may_be_unfinished`, and those next to the code |
+| 2. Wrong minutes | The sentence names the time of day. Only Claude Code, which reads it at once, also hears the minutes | `the_time_that_an_agent_hears_is_that_of_the_end_of_its_limit`, and `an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself` (every kind) |
+| 3. No warning for the next agent | The next agent reads that these are the words of the last one, and no instruction of the user | `what_an_agent_did_last_is_marked_as_no_instruction_of_the_user` |
+| 4. Garbled letters, and no real limit | Only quotes, backslashes, control characters, and what nobody sees are escaped. The limit counts what is shown | `what_an_agent_says_stays_in_its_quotes_on_one_short_line` |
+| 5. A first command that hangs | The adapter says whether its kind reports ends (`Hook::tells_ends`) | `the_last_three_operations_are_named_with_how_they_ended` |
+| 6. "No gate runs" | The document names the exception, and the list of operations is always the end of the reason | `what_the_agent_did_last_comes_after_all_that_nook_says_about_its_end` |
+
+**Two things were still wrong in the branch that I took over:**
+
+- Its last commit had lost one condition (`is_unfinished` in `run/agent.rs`), although the comment
+  above still described it. So a task that had Passed, and whose agent ran out of time and changed
+  nothing, was Passed again at once. It is back, and now has a test.
+- The sentence asked the agent for a note about what is missing. A note stays until a person decides,
+  so the task needed review even after a retry had finished the work. The sentence now asks for that in
+  the last message, without a note. The signal has that message in `look_at`.
 
 ## What I decided, and why
 
@@ -24,6 +54,11 @@
   end doesn't grow with a longer limit.
 - **Claude Code hears it from `PostToolUse` and `PostToolUseFailure`**, not from `PreToolUse`. The
   model reads either only next to the result, and a hook after the operation cannot block anything.
+- **Unfinished work stays so** over later runs, until an agent says that all is done, or a person
+  approves or rejects. After a recheck or a conversation, nook does not go on by itself: a person is
+  there. An agent that only solves a conflict is not asked, and what it says changes nothing.
+- **If nook cannot record that the agent is told, it does not tell it.** Otherwise the work would pass
+  as if nobody had asked the agent to end.
 - **Codex hears it from `PreToolUse`**, the hook that nook has already. Another hook would have to
   be trusted by every user again.
 - **OpenCode** asks nook before an operation, and the plugin adds the text to the result.
@@ -43,27 +78,32 @@
 
 ## What I ran
 
-On Linux (x86-64). Some tests fail as root, so the tests ran as another user, and the few that need
-something of the root account (its Rust toolchain, the ownership of the repository) as root.
+On Linux (x86-64), as a normal user, on the commit before this one, which differs only in this file.
+origin/main had nothing new to merge: 1cb6e8ad is the base.
 
 - `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
-- **Every test of the workspace passed**, in one of these two ways. `nook-core`: 2411 unit tests and 271
-  others. `nook-cli`: 758 in the binary `all`, where 57 failed at first. All of those came from this
-  machine and passed once it was right: no `ssh`, hard links to a binary of another user, a umask of
-  002, and no `cargo` for that user.
+- `cargo test --workspace --locked --no-fail-fast`: 5047 passed, 1 failed, 13 ignored. The one that
+  failed is `a_case_that_ends_in_the_middle_counts_once_and_not_also_for_what_it_had_started`. It needs
+  an `sshd`, which this machine did not have. Once that was installed, it passed in the next run:
 - `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, and every one
   of the 30 cases ended as expected, `ssh` too.
-- `gui/` without `nook-app`: clippy clean, every test passed.
-- **The real agents, without an account:** nook ran Claude Code 2.1.358, Codex 0.180.0, and OpenCode
-  2.6.7 from npm with a `timeout` of 24 s, each with an empty home, an invented key, and a fake model
-  server on this machine. The fake model asked for commands until it read the sentence. Each run ended
-  by itself, the gate passed, and the last request had the sentence once. Codex ran with
-  `--dangerously-bypass-hook-trust` in place of the trust of a user.
-- Not run: the ignored tests that only measure time or need the real `cargo-mutants`.
+- `gui/` without `nook-app`: format and clippy clean, 121 tests passed.
+- `formal/check.sh` with Lean 4.37.1: the proofs hold, and `table.txt` is what Lean writes.
+- Not run: the ignored tests that only measure time or need the real `cargo-mutants`, and the mutation
+  tests of CI.
+
+**The real agents, tried by the session before, without an account, and not again since:** nook ran
+Claude Code 2.1.358, Codex 0.180.0, and OpenCode 2.6.7 from npm with a `timeout` of 24 s, each with an
+empty home, an invented key, and a fake model server. The fake model asked for commands until it read
+the sentence. Each run ended by itself, the gate passed, and the last request had the sentence once.
+The way in which the sentence gets to the agent is the same, but its words are new since then. **That
+nook finds `<nook-done/>` in what a real agent prints was not tried.** It reads the last message in the
+same way as for a note.
 
 ## What is missing
 
-- **No real model was asked**, so nobody knows yet how well one follows the sentence.
+- **No real model was asked**, so nobody knows yet how well one follows the sentence, or how often it
+  forgets the line `<nook-done/>`. If it forgets, a retry or a review is the result, never a pass.
 - **An agent that waits for one long command hears nothing** until that command ends. I found
   no way around this in any of the three.
 - **Nothing was run on macOS,** and the app for the Mac was not built. It shows the reason as it is.
@@ -74,9 +114,11 @@ something of the root account (its Rust toolchain, the ownership of the reposito
 
 ## Look at first
 
-1. `crates/nook-core/src/run/operation/ending.rs`: when it is said, and the words.
-2. `crates/nook-core/src/run/operation/latest.rs`: how text of the agent gets into the reason.
-3. `Hooks::hear` in `crates/nook-core/src/run/operation.rs`, and `ask` in `crates/nook-cli/src/hook.rs`:
+1. `unfinished_by_now` in `crates/nook-core/src/records/task/history.rs`, and `unfinished_and_retried`
+   in `crates/nook-core/src/run/check.rs`: when work counts as unfinished, and what follows.
+2. `crates/nook-core/src/run/operation/ending.rs`: when it is said, and the words.
+3. `crates/nook-core/src/run/operation/latest.rs`: how text of the agent gets into the reason.
+4. `Hooks::hear` in `crates/nook-core/src/run/operation.rs`, and `ask` in `crates/nook-cli/src/hook.rs`:
    a refusal always wins over the sentence.
-4. `crates/nook-agent/src/opencode/plugin.js`, the only part that is not Rust.
-5. The two new tests for every kind in `crates/nook-cli/tests/hook.rs`.
+5. `crates/nook-agent/src/opencode/plugin.js`, the only part that is not Rust.
+6. The three new tests for every kind in `crates/nook-cli/tests/hook.rs`.

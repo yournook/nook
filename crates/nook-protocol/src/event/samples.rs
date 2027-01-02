@@ -46,6 +46,7 @@ pub fn change(from: TaskState, to: TaskState, reason: &str) -> StateChanged {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     }

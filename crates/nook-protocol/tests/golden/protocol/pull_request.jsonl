@@ -502,6 +502,7 @@
   "kind": "merge_failed",
   "data": {
     "commit": "c0ffee",
-    "detail": "pull request #40 was not merged: a rule does not allow it"
+    "detail": "pull request #40 was not merged: a rule does not allow it",
+    "was_held": false
   }
 }

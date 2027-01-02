@@ -6,6 +6,7 @@ fn sample_resume(prompt: Option<&str>, or_retry: bool) -> Request {
     Request::ResumeTask {
         project: "app".parse().unwrap(),
         task: TaskId::new(7).unwrap(),
+        run: None,
         prompt: prompt.map(str::to_owned),
         or_retry,
     }

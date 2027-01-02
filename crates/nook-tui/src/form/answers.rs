@@ -6,7 +6,7 @@ use nook_protocol::task::{Task, TaskId};
 use nook_words::{said_by_daemon, say};
 
 use super::said::{but_short, said};
-use super::{Form, Purpose};
+use super::{Form, Purpose, RanAgain};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Got, Then};
@@ -63,20 +63,8 @@ impl App {
                     project,
                     purpose,
                 },
-                Ok(Got::Response(response)),
-            ) => {
-                self.was_done(form, &project, purpose, &response);
-            }
-            (
-                Then::Done {
-                    form,
-                    project,
-                    purpose,
-                },
-                Err(error),
-            ) => {
-                self.was_refused(form, &project, purpose, &error);
-            }
+                got,
+            ) => self.was_answered(form, &project, purpose, got),
             (Then::Repositories { form }, Ok(Got::Repositories(found))) => {
                 self.repositories_found(form, Ok(found));
             }
@@ -121,6 +109,30 @@ impl App {
         self.settle_details();
     }
 
+    fn was_answered(
+        &mut self,
+        form: u64,
+        project: &ProjectKey,
+        purpose: Purpose,
+        got: Result<Got, String>,
+    ) {
+        match got {
+            Ok(Got::Response(response)) => self.was_done(form, project, purpose, &response),
+            Ok(Got::RanAgain { says, last }) => {
+                self.was_refused(form, project, purpose, &says);
+                if let Some(open) = self.form_numbered(form) {
+                    open.ran_again = open.error.take().map(|says| RanAgain {
+                        says,
+                        last,
+                        was_drawn: false,
+                    });
+                }
+            }
+            Ok(other) => self.was_refused(form, project, purpose, &other.unexpected()),
+            Err(error) => self.was_refused(form, project, purpose, &error),
+        }
+    }
+
     /// Closes the dialog if it is still open.
     fn was_done(&mut self, form: u64, project: &ProjectKey, purpose: Purpose, response: &Response) {
         let goes_on = self.can_be_pushed_after(project, purpose, response);
@@ -148,7 +160,6 @@ impl App {
             // A part of it may be done, such as the push, or something else may be
             // wrong by now.
             self.ask_for_plan(&mut open);
-            open.run = self.last_run(&open);
             // The user has read that the task is not as before.
             let space = self.spaces.by_project(&open.project);
             let overview = open.task().and_then(|id| space?.live.task(id));

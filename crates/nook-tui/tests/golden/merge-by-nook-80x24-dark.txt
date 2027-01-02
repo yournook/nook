@@ -7,17 +7,17 @@
  ┃│   Show the plan on the invoice                                    claude │┃
  ┃│ Pull request                                                             │┃
  ┃│ ▸ #40 Fix it                                                             │┃
- ┃│ More                                                                     │┃
- ┃│   Logs                                                                   │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ Commits  1                                                               │┃
+ ┃│   ccccccc Fix it                                                         │┃
+ ┃│ Changes  3 files                                                         │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Fix it                                                                   │┃
- ┃│ ✓ Ready, nook merges it, nook/1 into main                                │┃
+ ┃│ Open, nook/1 into main, 1 commit                                         │┃
  ┃│                                                                          │┃
  ┃│ Checks on GitHub  ✓ test                                                 │┃
  ┃│ Review            None yet                                               │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 9 ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 8 ─╯┃
  ┃                                                                            ┃
  ┃  space More   q Close   m Merge   i Talk   M Hold merge   X Close PR       ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -32,10 +32,10 @@ mg.g.ggggg.k.f.fffff.k.f.fff.k.g.gg......................fffff.ffff.ffffff.ff.gm
 .gg...................................................................ffffff.gg.
 .gg.dddd.ddddddd.............................................................gg.
 .ggoeopppopppoppooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooogg.
-.gg.dddd.....................................................................gg.
+.gg.ddddddd..d...............................................................gg.
 .gg..........................................................................gg.
-.gg..........................................................................gg.
-.gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.
+.gg.ddddddd..d.ddddd.........................................................gg.
+.ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.f.f.ffff.ggg.
 .gkk.dddd.ddddddd.ddd.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkg.
 .gk..........................................................................kg.
 .gk..........................................................................kg.

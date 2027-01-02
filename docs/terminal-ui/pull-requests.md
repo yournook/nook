@@ -146,6 +146,8 @@ nook then merges the pull request of a task into its base branch once every gate
 | `✓ ready: no check ran on GitHub, so you merge it`, or that the change says what GitHub checks | `m` merges it. nook has no proof there |
 | `✓ ready, but nook could not merge it yet and tries again` | Nothing. The details say what went wrong |
 
+If a reason names files, the details show their changes first, and the pull request below them.
+
 If several things hold a task back, the card has the first one and how many more there are, such as `+1`. The details have all of them, in the order in which they came.
 
 **`M` holds a task back, or lets nook merge it again.** Each asks before it does something.

@@ -213,7 +213,7 @@ impl TaskWindow {
             .flat_map(|reason| &reason.evidence)
             .map(|evidence| {
                 let name = match evidence {
-                    Evidence::File { .. } => say!("Code"),
+                    Evidence::File { .. } | Evidence::Files { .. } => say!("Code"),
                     Evidence::Changes => say!("Changes"),
                     Evidence::Log { .. } => say!("Log"),
                     Evidence::Text { .. } => say!("What was said"),

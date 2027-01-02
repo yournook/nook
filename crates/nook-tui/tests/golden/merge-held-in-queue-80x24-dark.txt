@@ -7,17 +7,17 @@
  ┃│   Show the plan on the invoice                                    claude │┃
  ┃│ Pull request                                                             │┃
  ┃│ ▸ #40 Fix it                                                             │┃
- ┃│ More                                                                     │┃
- ┃│   Logs                                                                   │┃
- ┃│                                                                          │┃
- ┃╰──────────────────────────────────────────────────────────────────────────╯┃
+ ┃│ Commits  1                                                               │┃
+ ┃│   ccccccc Fix it                                                         │┃
+ ┃│ Changes  3 files                                                         │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Fix it                                                                   │┃
- ┃│ ▸ In the merge queue, you hold it back, but the merge queue may still    │┃
- ┃│ merge it, nook/1 into main                                               │┃
+ ┃│ In the merge queue, nook/1 into main, 1 commit                           │┃
  ┃│                                                                          │┃
  ┃│ Checks on GitHub  ✓ test                                                 │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-4 of 9 ─╯┃
+ ┃│ Review            None yet                                               │┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-5 of 8 ─╯┃
  ┃                                                                            ┃
  ┃  space More   q Close   i Talk   M Let nook merge   m No merge    j k Move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
@@ -32,10 +32,10 @@ pj.j.jjjjj.n.g.ggggg.n.g.ggg.n.d.dd...................gg.gggggg.gg.gggggg.ggg.jp
 .jj...................................................................gggggg.jj.
 .jj.eeee.eeeeeee.............................................................jj.
 .jjrfrsssrsssrssrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrjj.
-.jj.eeee.....................................................................jj.
+.jj.eeeeeee..e...............................................................jj.
 .jj..........................................................................jj.
-.jj..........................................................................jj.
-.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.
+.jj.eeeeeee..e.eeeee.........................................................jj.
+.jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj.g.g.gggg.jjj.
 .jnn.eeee.eeeeeee.eee.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnj.
 .jn..........................................................................nj.
 .jn..........................................................................nj.

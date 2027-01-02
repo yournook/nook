@@ -9,7 +9,7 @@ use tokio::time::{resume, timeout};
 
 use super::start::{changed, start};
 use super::*;
-use crate::records::task::StoppedBy;
+use crate::records::task::{Seen, StoppedBy};
 use crate::run::by_hand::start::ensure_may_start;
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::fix::Fault;
@@ -181,7 +181,7 @@ async fn asked(solves: &str) -> (Fixture, Task, String) {
 
 const CONFLICTS: &str = "the last changes of main conflict in code";
 const IN_VAIN: &str = "; nook asked its agent once, and that did not solve it";
-/// How the reason ends if the gates run although the agent failed.
+/// What the reason says if the gates run although the agent failed.
 const NOTHING_LEFT: &str = ", and left nothing that is not committed";
 
 #[tokio::test]
@@ -225,6 +225,33 @@ async fn the_agent_solves_it_in_its_conversation_and_the_gates_check_that_once()
     assert_eq!(changed(&details), ["code"]);
     assert_eq!(start(&details), (&*main, vec![]));
     assert_eq!(details.runs, 2);
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`, "A stop is about the
+/// work on the task." Nobody began the run in which the agent solves the conflict.
+#[tokio::test]
+async fn a_stop_that_was_decided_while_the_agent_still_worked_stops_it_while_it_solves() {
+    for waits_for_end in [true, false] {
+        let fixture = Fixture::solving("", "true", "");
+        fixture.solves(&fixture.holds("solving", SOLVES));
+        fixture.conflicts();
+        let new = NewTask::new(project(), Work::Prompt(MINE.to_owned()));
+        let task = fixture.scheduler.request(new).await.unwrap().id;
+        fixture.until_held("solving").await;
+        let run = Some(1);
+        let seen = Seen { task, run };
+
+        if waits_for_end {
+            fixture.scheduler.stop(&project(), seen).await.unwrap();
+        } else {
+            let asked = fixture.scheduler.interrupt(project(), seen);
+            asked.await.unwrap();
+        }
+
+        let task = fixture.end(1).await;
+        assert_eq!((task.runs, task.state), (2, TaskState::Error));
+        assert_eq!(task.stopped_by, Some(StoppedBy::Person), "{}", task.reason);
+    }
 }
 
 #[tokio::test]

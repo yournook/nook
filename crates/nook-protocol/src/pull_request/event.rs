@@ -54,22 +54,20 @@ pub struct MergeHeld {
     /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
-    /// What [`HoldBy::Nobody`] is about.
+    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too. If all of them are over at
+    /// once, this is `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<Origin>,
 }
 
-/// Where the last thing in a task came from that decides who may merge it: what it was asked, or
-/// what was written in its worktree.
+/// Where something in a task came from that is not from a person who asked for it and not from an
+/// agent of Nook who wrote it: what it was asked, or what was written in its worktree.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Origin {
     /// An older Nook did not record it.
     #[default]
     Unknown,
-    /// A person asked for all of it, and only an agent of Nook wrote it, as far as Nook knows. Or a
-    /// person has allowed the merge since.
-    Person,
     /// An issue with a label.
     Issue,
     /// A lead started the task or its agent, or wrote a text for it.
@@ -132,6 +130,10 @@ pub struct MergeStarted {
 pub struct MergeFailed {
     pub commit: String,
     pub detail: String,
+    /// Nobody refused it. The task was held back after Nook had asked for the merge, and GitHub says
+    /// now that the pull request is open. So Nook may ask again once nothing holds the task back.
+    #[serde(default)]
+    pub was_held: bool,
 }
 
 #[cfg(any(test, feature = "samples"))]
@@ -279,6 +281,7 @@ pub mod samples {
         MergeFailed {
             commit: "c0ffee".to_owned(),
             detail: "pull request #40 was not merged: a rule does not allow it".to_owned(),
+            was_held: false,
         }
     }
 

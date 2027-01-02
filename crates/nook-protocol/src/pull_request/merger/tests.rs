@@ -14,7 +14,7 @@ use crate::pull_request::{
     Comment, MergeQueue, NotPassed, PullRequestState, PullRequestStatus, Readiness, Review,
     ReviewVerdict,
 };
-use crate::task::{Need, Task, TaskState};
+use crate::task::{Need, Seen, Task, TaskState};
 
 fn with(task: &Task, events: impl IntoIterator<Item = Event>) -> Task {
     let events = recorded(events);
@@ -133,6 +133,7 @@ fn what_holds_a_task_back_is_said_and_ends_with_a_release() {
     let refused = Event::MergeFailed(MergeFailed {
         commit: sample_pull_request().commit,
         detail: "not allowed".to_owned(),
+        was_held: false,
     });
     let many = || names(&["a", "b"]);
     for (task, says) in vec![
@@ -289,6 +290,7 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     let refused = Event::MergeFailed(MergeFailed {
         commit: sample_pull_request().commit,
         detail: "not allowed".to_owned(),
+        was_held: false,
     });
     let task = with(&because(Origin::Issue), [refused, by_person()]);
     let merger = merger(&task);
@@ -311,12 +313,18 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     let said: Vec<_> = holds.iter().map(MergeHold::why).collect();
     assert_eq!(said, merger.why);
 
-    let Request::HoldMerge { held, shown, .. } =
-        MergeReport::of(&task).release("app".parse().unwrap(), task.id)
+    let seen = Seen {
+        task: task.id,
+        run: Some(3),
+    };
+    let Request::HoldMerge {
+        run, held, shown, ..
+    } = MergeReport::of(&task).release("app".parse().unwrap(), seen)
     else {
         unreachable!();
     };
-    assert_eq!((held, shown.as_deref()), (false, Some(task.others_in_it())));
+    assert_eq!((held, run), (false, Some(3)));
+    assert_eq!(shown.as_deref(), Some(task.others_in_it()));
     let released = { task.change_merge_holds(held, shown.as_deref()) }.into_iter();
     let released = with(&task, released.map(Event::MergeHeld));
     assert_eq!(released.merge_holds(), []);

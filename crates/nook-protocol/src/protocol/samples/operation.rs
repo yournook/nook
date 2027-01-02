@@ -1,7 +1,7 @@
 use nook_agent::Said;
 use serde_json::json;
 
-use crate::operation::{Answer, Message, Operation, OperationEnd, Refusal, event};
+use crate::operation::{Answer, Answered, Message, Operation, OperationEnd, Refusal, event};
 use crate::protocol::samples::Samples;
 use crate::protocol::{Request, Response};
 
@@ -44,15 +44,19 @@ pub fn all() -> Samples {
         message: Message {
             session: Some(text("caca5620")),
             transcript: Some("/u/caca5620.jsonl".into()),
+            can_be_told: matches!(said, Said::Ended { .. }),
             said,
         },
     });
+    let refusal = Refusal {
+        reason: text("It leaves the machine."),
+        instead: text("Commit it."),
+    };
+    let answered = |answer, news| Response::OperationAnswered(Answered { answer, news });
     let mut responses = vec![
-        Response::OperationAnswered(Answer::Allow),
-        Response::OperationAnswered(Answer::Refuse(Refusal {
-            reason: text("It leaves the machine."),
-            instead: text("Commit it."),
-        })),
+        answered(Answer::Allow, None),
+        answered(Answer::Allow, Some(text("It is late."))),
+        answered(Answer::Refuse(refusal), None),
     ];
     responses.extend(event::samples::all());
     Samples {

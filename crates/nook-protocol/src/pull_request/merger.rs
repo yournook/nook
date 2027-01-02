@@ -10,7 +10,7 @@ use super::{ByNook, Never, PullRequestStatus, Wait};
 use crate::event::Origin;
 use crate::project::ProjectName;
 use crate::protocol::Request;
-use crate::task::{Need, Task, TaskId, TaskState};
+use crate::task::{Need, Seen, Task, TaskId, TaskState};
 use crate::worktree::drop_task::short;
 
 /// There is one only if the settings ask Nook to merge the task, or if it is merged.
@@ -149,10 +149,10 @@ impl MergeReport {
         }
     }
 
-    /// Lets Nook merge the task again. `self` is what the person was shown, and only that ends. So
-    /// no client makes this request by itself.
+    /// Lets Nook merge the task again. `self` is what the person was shown, and only that ends, if
+    /// the task is still at the run that they have `seen`. So no client makes this request by itself.
     #[must_use]
-    pub fn release(&self, project: ProjectName, task: TaskId) -> Request {
+    pub fn release(&self, project: ProjectName, seen: Seen) -> Request {
         let shown = self.holds.iter().filter_map(|hold| match hold {
             MergeHold::By(origin) => Some(origin.clone()),
             // They are the person's own, or what GitHub said, and end with any release.
@@ -160,7 +160,8 @@ impl MergeReport {
         });
         Request::HoldMerge {
             project,
-            task,
+            task: seen.task,
+            run: seen.run,
             held: false,
             shown: Some(shown.collect()),
         }
@@ -261,7 +262,7 @@ impl fmt::Display for Why {
 impl From<&Origin> for Why {
     fn from(origin: &Origin) -> Self {
         let (kind, detail) = match origin {
-            Origin::Unknown | Origin::Person => (WhyKind::UnknownOrigin, None),
+            Origin::Unknown => (WhyKind::UnknownOrigin, None),
             Origin::Issue => (WhyKind::StartedByIssue, None),
             Origin::Lead => (WhyKind::ByLead, None),
             Origin::Commit { hash, .. } => (WhyKind::CommitByHand, Some(short(hash).to_owned())),
@@ -369,7 +370,7 @@ impl Task {
         let holds = self.merge_holds();
         let (by, why) = match &by_nook {
             ByNook::Off => return None,
-            ByNook::Never(Never::Refused(_)) | ByNook::Held(_) if !holds.is_empty() => {
+            ByNook::Never(Never::Refused(_)) | ByNook::Held { .. } if !holds.is_empty() => {
                 let why = holds.iter().map(|hold| self.why_held(hold));
                 let why = self.too_late_for(&holds).into_iter().chain(why);
                 (MergedBy::Person, why.collect())
@@ -383,7 +384,7 @@ impl Task {
                     can: None,
                 });
             }
-            ByNook::Held(_) => {
+            ByNook::Held { .. } => {
                 let why = Why::new(WhyKind::ProjectStopped, None);
                 (MergedBy::Nook, vec![why])
             }
@@ -431,7 +432,7 @@ impl Task {
     /// Whether nothing is left to do for the task but the merge, and only a person does that.
     pub(crate) fn need_of_merge(&self) -> Option<Need<'_>> {
         self.pull_request_to_merge().ok()?;
-        if self.is_held_too_late() {
+        if self.is_held_too_late(self.project_is_stopped) {
             // Nook finds out first what became of the merge that it sent.
             return None;
         }
@@ -447,7 +448,10 @@ impl Task {
 
     fn why_held(&self, hold: &MergeHold) -> Why {
         match hold {
-            MergeHold::ByPerson => Why::new(self.kind_if_held(self.is_held_too_late()), None),
+            MergeHold::ByPerson => Why::new(
+                self.kind_if_held(self.is_held_too_late(self.project_is_stopped)),
+                None,
+            ),
             _ => hold.why(),
         }
     }
@@ -458,7 +462,7 @@ impl Task {
             return None;
         } else if self.is_in_merge_queue() {
             WhyKind::QueueMayMerge
-        } else if self.is_held_too_late() {
+        } else if self.is_held_too_late(self.project_is_stopped) {
             WhyKind::GithubMayMerge
         } else {
             return None;

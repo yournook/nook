@@ -66,6 +66,10 @@ pub enum Evidence {
         path: String,
         line: Option<u32>,
     },
+    /// Only the changes of these, see [`Machine::files`](crate::Machine::files).
+    Files {
+        paths: Vec<String>,
+    },
     /// All changes, see [`Machine::diff`](crate::Machine::diff).
     Changes,
     /// See [`Machine::log`](crate::Machine::log).
@@ -92,6 +96,7 @@ impl Evidence {
                 path,
                 line: Some(line),
             } => format!("{}:{line}", one_line(path)),
+            Self::Files { paths } => one_line(&paths.join(", ")),
             Self::Changes => say!("What the task changed").to_owned(),
             Self::Log { name, .. } => say!("Log of {name}", name),
             Self::Text { title, .. } => title.clone(),
@@ -259,10 +264,26 @@ fn reasons(details: &TaskDetails, needs_you: &NeedsYou) -> Vec<Reason> {
             let signals = details.signals.iter();
             reasons.extend(signals.map(|signal| of_signal(details, signal)));
         } else {
-            reasons.push(of_cause(details, cause, places.collect()));
+            reasons.push(of_cause(details, cause, together(places.collect())));
         }
     }
     reasons
+}
+
+/// Several files are shown at once, as those of a commit are.
+fn together(evidence: Vec<Evidence>) -> Vec<Evidence> {
+    let (mut paths, mut others) = (Vec::new(), Vec::new());
+    for it in &evidence {
+        match it {
+            Evidence::File { path, .. } => paths.push(path.clone()),
+            other => others.push(other.clone()),
+        }
+    }
+    if paths.len() < 2 {
+        return evidence;
+    }
+    others.insert(0, Evidence::Files { paths });
+    others
 }
 
 /// A reason is remembered by everything that was said about it.

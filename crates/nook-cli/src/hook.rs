@@ -16,7 +16,7 @@ use clap::Args;
 use nook_client::update::own_program;
 use nook_client::{self as client, Attempt, unexpected};
 use nook_core::records::config::Kind;
-use nook_core::run::operation::{Answer, DIR, Hook, Refusal, SECRET, Said, Told};
+use nook_core::run::operation::{Answer, Answered, DIR, Hook, Refusal, SECRET, Said, Told};
 use nook_core::service::protocol::{Request, Response};
 use nook_core::system::paths::NookDir;
 
@@ -78,8 +78,12 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         Attempt::Stopping => bail!("the daemon is stopping"),
         Attempt::OtherVersion { .. } => return ask_through(&nook.replaced_program(), args, &input),
     };
+    let said = message.said.clone();
     match connection.request(&Request::HearAgent { secret, message })? {
-        Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
+        Response::OperationAnswered(Answered { answer, news }) => Ok(match (&answer, news) {
+            (Answer::Allow, Some(news)) => (hook.inform)(&said, &news),
+            _ => (hook.tell)(&answer),
+        }),
         other => Err(unexpected(other)),
     }
 }

@@ -317,6 +317,7 @@ pub fn close_pull_request(here: &mut Here, args: ClosePrArgs) -> anyhow::Result<
     here.connection.request_task(&Request::ClosePullRequest {
         project: here.name(),
         task: id,
+        run: None,
         number: open.number,
         reason,
     })?;

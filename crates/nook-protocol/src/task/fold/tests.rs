@@ -125,6 +125,7 @@ fn a_change_of_state_ends_what_was_said_about_the_state_before() {
         again,
         Task {
             runs: 2,
+            unasked_runs: 0,
             run_event: 9,
             ..expected
         }

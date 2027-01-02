@@ -23,7 +23,7 @@ use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::{Arc, mpsc};
 use std::thread::{self, sleep};
 use std::time::{Duration, Instant};
@@ -331,6 +331,15 @@ impl SessionWriter {
         })
     }
 
+    /// A pasted text, and an enter after it, see [`SessionInput::Submit`].
+    pub fn submit(&self, text: &[u8]) -> io::Result<()> {
+        let last = text.chunks(Self::MAX_INPUT).next_back().unwrap_or_default();
+        self.input(&text[..text.len() - last.len()])?;
+        self.send(&SessionInput::Submit {
+            bytes: last.to_vec(),
+        })
+    }
+
     pub fn resize(&self, size: TerminalSize) -> io::Result<()> {
         self.send(&SessionInput::Resize(size))
     }
@@ -338,11 +347,19 @@ impl SessionWriter {
     /// The agent goes on and still gets what was typed, unless so much input is waiting that the
     /// daemon does not take the rest soon.
     pub fn detach(&self) {
-        let (done, flushed) = mpsc::channel();
-        // Both fail only if the connection has ended already, or on the timeout.
-        let _ = self.queue.send(Outgoing::Flush(done));
-        let _ = flushed.recv_timeout(Self::LAST_INPUT);
+        // It fails only if the connection has ended already, or on the timeout.
+        let _ = self.written().recv_timeout(Self::LAST_INPUT);
         let _ = self.stream.shutdown(Shutdown::Both);
+    }
+
+    /// Tells once all input before this was written to the connection. It is disconnected instead
+    /// if the connection has ended.
+    #[must_use]
+    pub fn written(&self) -> mpsc::Receiver<()> {
+        let (done, written) = mpsc::channel();
+        // Without the other thread, `done` is dropped here.
+        let _ = self.queue.send(Outgoing::Flush(done));
+        written
     }
 
     fn send(&self, input: &SessionInput) -> io::Result<()> {
@@ -680,12 +697,7 @@ fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection>
                 }
                 Some(child) => match child.try_wait()? {
                     None => {}
-                    Some(status)
-                        if status.success()
-                            || status.code() == Some(i32::from(EXIT_ALREADY_RUNNING)) =>
-                    {
-                        starter = None;
-                    }
+                    Some(status) if is_to_start_again(status) => starter = None,
                     Some(status) => bail!(
                         "could not start the daemon ({status}): {}",
                         stderr_of(child)
@@ -704,6 +716,11 @@ fn connect_within(nook: &NookDir, limit: Duration) -> anyhow::Result<Connection>
         }
         sleep(POLL_INTERVAL);
     }
+}
+
+/// The daemon that exited with `status` was stopped before it answered, or found another one.
+fn is_to_start_again(status: ExitStatus) -> bool {
+    status.success() || status.code() == Some(EXIT_ALREADY_RUNNING.into())
 }
 
 /// A daemon that holds the lock is healthy, but it can have much to do before it opens its socket,
@@ -734,11 +751,12 @@ pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
     let mut found = false;
     let mut signaled: Option<Pid> = None;
     loop {
-        match (LockHolder::find(nook)?, signaled) {
-            (LockHolder::Nobody, _) => return Ok(found),
-            // Another command has already started the next daemon.
-            (LockHolder::Daemon(Some(pid)), Some(stopped)) if pid != stopped => return Ok(true),
-            (LockHolder::Daemon(Some(pid)), None) => match kill_process(pid, Signal::TERM) {
+        let holder = LockHolder::find(nook)?;
+        if has_released(holder, signaled) {
+            return Ok(found);
+        }
+        if let (LockHolder::Daemon(Some(pid)), None) = (holder, signaled) {
+            match kill_process(pid, Signal::TERM) {
                 Ok(()) => signaled = Some(pid),
                 // It has exited since the lock was read.
                 Err(Errno::SRCH) => {}
@@ -746,8 +764,7 @@ pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
                     return Err(error)
                         .with_context(|| format!("could not stop the daemon (process {pid})"));
                 }
-            },
-            (LockHolder::Daemon(_), _) => {}
+            }
         }
         found = true;
         if Instant::now() >= deadline {
@@ -758,6 +775,16 @@ pub fn stop_daemon(nook: &NookDir) -> anyhow::Result<bool> {
             );
         }
         sleep(POLL_INTERVAL);
+    }
+}
+
+/// Whether the daemon that was `signaled`, if any, is not the `holder` of the lock anymore.
+fn has_released(holder: LockHolder, signaled: Option<Pid>) -> bool {
+    match (holder, signaled) {
+        (LockHolder::Nobody, _) => true,
+        // Another command has already started the next daemon.
+        (LockHolder::Daemon(Some(pid)), Some(stopped)) => pid != stopped,
+        (LockHolder::Daemon(_), _) => false,
     }
 }
 

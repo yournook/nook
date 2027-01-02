@@ -311,6 +311,7 @@ impl Project {
         self.request(&Request::StartConversation {
             project: project(),
             task: task_id(id),
+            run: None,
         })
     }
 

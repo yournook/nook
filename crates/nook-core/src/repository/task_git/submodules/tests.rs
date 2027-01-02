@@ -116,6 +116,22 @@ fn changes_are_committed_beside_a_submodule_in_an_ignored_directory() {
 }
 
 #[test]
+fn a_file_that_macos_writes_into_a_submodule_is_no_change() {
+    let fixture = Fixture::new();
+    let (repo, left_out) = (&fixture.repo, LeftOut::default());
+    repo.write("sub/.DS_Store", "x\n")
+        .write("sub/inner/._file", "x\n");
+    fixture
+        .git()
+        .ensure_matches(&repo.head(), &left_out)
+        .unwrap();
+    repo.write("sub/new", "x\n");
+    let found = fixture.git().ensure_matches(&repo.head(), &left_out);
+    let found = describe(&found.unwrap_err());
+    assert!(found.ends_with(":\n?? sub/new"), "{found}");
+}
+
+#[test]
 fn a_submodule_outside_a_sparse_checkout_stays_as_it_is() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;
@@ -183,6 +199,28 @@ fn a_commit_in_a_submodule_that_git_ignores_is_committed() {
             git.ensure_matches(&repo.head(), &left_out).unwrap();
         }
     }
+}
+
+#[test]
+fn only_a_submodule_that_was_filled_in_is_missing_if_it_is_empty() {
+    let fixture = Fixture::new();
+    let repo = &fixture.repo;
+    let empty = |path: &str| {
+        let dir = repo.path().join(path);
+        fs::remove_dir_all(&dir).unwrap();
+        fs::create_dir(dir).unwrap();
+    };
+    empty("sub/inner");
+    let mut git = fixture.git();
+    git.remember_submodules().unwrap();
+    assert_eq!(git.filled_in, [PathBuf::from("sub")]);
+    let (head, left_out) = (repo.head(), LeftOut::default());
+    git.ensure_matches(&head, &left_out).unwrap();
+
+    empty("sub");
+
+    let error = describe(&git.ensure_matches(&head, &left_out).unwrap_err());
+    assert!(error.ends_with("\n D sub/"), "{error}");
 }
 
 #[test]

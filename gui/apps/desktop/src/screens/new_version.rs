@@ -1,8 +1,8 @@
 //! A newer version of nook: what is new in it, and the update.
 
 use gpui::{
-    AnyElement, App, AppContext as _, Context, Div, FocusHandle, Focusable, IntoElement, Render,
-    Subscription, Window, div, prelude::*, px,
+    AnyElement, App, AppContext as _, Context, Div, FocusHandle, Focusable, FontWeight,
+    IntoElement, Render, Subscription, Window, div, prelude::*, px,
 };
 use nook_app_model::card::Mark;
 use nook_app_model::nook_client::update::{
@@ -14,10 +14,11 @@ use super::sending::Drawn;
 use crate::keys;
 use crate::shell::{self, close};
 use crate::ui::button::{Button, button};
+use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::{ActiveTheme as _, Theme};
-use crate::ui::words::{strong, words};
+use crate::ui::words::{told, words};
 use crate::updates::Updates;
 
 /// Says what is known, and looks for a newer version if none is.
@@ -115,15 +116,17 @@ fn notes(newer: &Newer, cx: &App) -> Vec<AnyElement> {
         return vec![words(says, 13.5, theme.muted).into_any_element()];
     };
     let lines = note_lines(notes).into_iter().map(|line| match line {
-        NoteLine::Heading(text) => strong(text, 13.5, theme.ink),
+        NoteLine::Heading(text) => {
+            told(&text, 13.5, theme.ink).font(fonts::sans(FontWeight::SEMIBOLD))
+        }
         NoteLine::Point(text) => div()
             .flex()
             .gap(px(8.))
             .child(words("•", 13.5, theme.muted).flex_none())
-            .child(words(text, 13.5, theme.body).flex_1()),
+            .child(told(&text, 13.5, theme.body).flex_1()),
         // An empty one keeps its height.
         NoteLine::Plain(text) if text.is_empty() => words(" ", 13.5, theme.body),
-        NoteLine::Plain(text) => words(text, 13.5, theme.body),
+        NoteLine::Plain(text) => told(&text, 13.5, theme.body),
     });
     let lines = div().flex().flex_col().children(lines);
     vec![
@@ -151,7 +154,7 @@ impl Render for NewVersion {
         // The red one is what is wrong.
         let colors = std::iter::once(color).chain(std::iter::repeat(theme.body));
         let sentences = updates.sentences(cx).into_iter().zip(colors);
-        dialog = dialog.children(sentences.map(|(says, color)| words(says, 14., color)));
+        dialog = dialog.children(sentences.map(|(says, color)| told(&says, 14., color)));
         match &stage {
             Stage::Updating(now) => {
                 dialog = dialog.children(Part::ALL.map(|it| part(it, *now, &theme)));

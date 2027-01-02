@@ -17,6 +17,10 @@
   "bytes": "/wAN"
 }
 {
+  "type": "submit",
+  "bytes": "G1syMDB+eWVzG1syMDF+"
+}
+{
   "type": "resize",
   "rows": 24,
   "cols": 80
@@ -33,6 +37,9 @@
 {
   "type": "session_output",
   "bytes": "/wAbW20="
+}
+{
+  "type": "session_caught_up"
 }
 {
   "type": "session_ended"

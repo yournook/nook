@@ -77,8 +77,12 @@ pub(super) fn reasons(results: &Results, needs_you: &NeedsYou, told: &Told) -> S
             items.extend(whole);
         }
         for (place, (item, _)) in places {
-            // The list has the files that changed anyway.
-            let is_below = matches!(place, Place::Diff | Place::File { .. });
+            // The list has the files that changed anyway, and each signal has its own already.
+            let is_below = match place {
+                Place::Diff => true,
+                Place::File { .. } => is_about_signals(cause.kind),
+                _ => false,
+            };
             if !is_below && items.iter().all(|other| other.show != item.show) {
                 items.push(item);
             }

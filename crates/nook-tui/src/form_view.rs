@@ -72,6 +72,9 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
         && form.way != Way::Pick
         && ui.hits.len() > places;
     form.said = app.said_in(&form).filter(|_| says_it);
+    if form.said.is_some() {
+        form.was_drawn();
+    }
     let task = form.task().filter(|_| ui.hits.len() > places);
     if let Some(preview) = form.preview_mut() {
         preview.set_drawn(task.is_some());

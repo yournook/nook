@@ -34,7 +34,7 @@ More values of `kind` can be added later:
 | `limit_reached` | The agent reached a limit of its plan, and nook does not resume the task by itself. |
 | `preparation_failed` | The worktree could not be made, or its setup failed. |
 | `agent_failed` | The run failed before its gates. The agent could not start or ended with an error, or nook could not continue. The `detail` says which. |
-| `agent_timed_out` | The agent ran out of time. |
+| `agent_timed_out` | The agent ran out of time. The `detail` also names [the last operations](../terminal-ui/agents.md#the-time-limit) that it told nook of. Or it ended because its time was nearly over, without saying that everything is done, and `[retry]` lets nook go on with it. The `detail` says which. |
 | `stopped_by_person` | A person stopped the task. |
 | `daemon_stopped` | The daemon ended while the task ran. |
 | `git_settings_changed` | A Git setting or a branch changed while the task ran. |
@@ -56,7 +56,7 @@ More values of `kind` can be added later:
 | `changes_requested` | Somebody requested changes on the pull request. |
 | `ci_failed` | Checks of the pull request failed. |
 | `taken_out_of_queue` | GitHub took the pull request out of the merge queue. The `detail` is the reason it gave. |
-| `you_merge` | The pull request is ready, the settings let nook merge by itself, and nook leaves this one to you. The `detail` has [every reason](merger.md). |
+| `you_merge` | The pull request is ready, the settings let nook merge by itself, and nook leaves this one to you. The `detail` has [every reason](merger.md), and `look_at` first the files that a reason names, as far as the task changed them. |
 | `push_failed` | nook could not push the task or open its pull request, and does not try again. The task stays `passed`, and nothing else is wrong with it. |
 
 Each item of `look_at` has a `type`, which determines its other fields. More types can be added later:

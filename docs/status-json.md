@@ -144,6 +144,9 @@ If the command fails, for example because the task does not exist, it prints not
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -365,6 +368,9 @@ If the command fails, for example because the task does not exist, it prints not
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app/nook-1",

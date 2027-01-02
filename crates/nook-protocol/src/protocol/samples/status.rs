@@ -98,7 +98,7 @@ fn sample_merger() -> Merger {
     }
 }
 
-fn sample_details() -> TaskDetails {
+pub(crate) fn sample_details() -> TaskDetails {
     TaskDetails {
         task: sample_task(),
         worktree: "/n/worktrees/app/nook-7".into(),

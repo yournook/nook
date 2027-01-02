@@ -1,6 +1,7 @@
 # nook for the iPhone and the iPad
 
 It follows the daemon of a computer, shows what the tasks do and what needs you, and lets you decide.
+You can also talk with the agent of a task, and with the lead of a project or a group.
 What a state means and what can be done comes from the Rust crates in [`gui/crates`](../../crates),
 so the app says the same as the terminal UI.
 

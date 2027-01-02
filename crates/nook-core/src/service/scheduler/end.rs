@@ -12,7 +12,7 @@ use crate::records::pull_request::{
     MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, no_open_pull_request,
     repository_with,
 };
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::repository::github::GitHub;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
@@ -97,6 +97,7 @@ impl Scheduler {
         let failed = MergeFailed {
             commit: target.commit.clone(),
             detail: "a person merges it now".to_owned(),
+            was_held: false,
         };
         store.record_merge_failed(id, failed)
     }
@@ -106,15 +107,20 @@ impl Scheduler {
     pub async fn close_pull_request(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         number: u64,
         reason: Option<String>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
+            seen.ensure_still(&this.open_store(&project)?.task(id)?)?;
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
                 let _pushing = Pushing::new(this, &project, id)?;
+                // GitHub can take a while to answer.
                 let task = this.open_store(&project)?.task(id)?;
+                seen.ensure_still(&task)?;
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
@@ -129,6 +135,8 @@ impl Scheduler {
                         github.comment(number, &reason)?;
                     }
                 }
+                // The comment takes a while too.
+                seen.ensure_still(&this.open_store(&project)?.task(id)?)?;
                 github.close(number)?;
                 tracing::info!(task = %id, number, "closed the pull request without a merge");
             }

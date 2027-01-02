@@ -54,10 +54,12 @@ pub fn all() -> Samples {
             Request::Interrupt {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                run: None,
             },
             Request::StopTask {
                 project: "app".parse().unwrap(),
                 task: TaskId::new(7).unwrap(),
+                run: None,
             },
         ],
         responses,

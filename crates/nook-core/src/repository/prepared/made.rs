@@ -185,7 +185,7 @@ impl LeftOut {
         unchanged(&self.made, worktree)
     }
 
-    /// What is [below](is_below) one of them is left out too.
+    /// This is not all that [`is_left_out`].
     pub(crate) fn paths_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         let mut paths = self.made_in(worktree);
         paths.extend(self.placed.iter().cloned());
@@ -193,8 +193,23 @@ impl LeftOut {
     }
 }
 
+/// For an untracked `path`: whether it is one of `paths` or below one, or macOS wrote it by itself.
+pub(crate) fn is_left_out(paths: &HashSet<PathBuf>, path: &Path) -> bool {
+    is_below(paths, path) || is_from_system(path)
+}
+
 pub(crate) fn is_below(paths: &HashSet<PathBuf>, path: &Path) -> bool {
     path.ancestors().any(|dir| paths.contains(dir))
+}
+
+/// Files with these names, for `git add`: see [`is_from_system`].
+pub(crate) const FROM_SYSTEM: [&str; 2] = ["**/.DS_Store", "**/._*"];
+
+/// The Finder writes `.DS_Store`, and macOS writes `._name` beside a file on a disk that cannot keep
+/// its attributes.
+fn is_from_system(path: &Path) -> bool {
+    let name = path.file_name().and_then(|name| name.to_str());
+    name.is_some_and(|name| name == ".DS_Store" || name.starts_with("._"))
 }
 
 #[cfg(test)]

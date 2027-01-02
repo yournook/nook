@@ -343,6 +343,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             let task = here.connection.request_task(&Request::RetryTask {
                 project,
                 task: id,
+                run: None,
                 prompt,
                 agent,
             })?;
@@ -368,6 +369,7 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             let request = Request::DropTask {
                 project,
                 task: id,
+                run: None,
                 note,
             };
             match here.connection.request(&request)? {
@@ -377,10 +379,11 @@ pub fn run(daemon: &Address, command: TaskCommand) -> anyhow::Result<()> {
             name_stuck(&mut here, id);
         }
         TaskCommand::Clean { task_id: id } => {
-            match here
-                .connection
-                .request(&Request::CleanTask { project, task: id })?
-            {
+            match here.connection.request(&Request::CleanTask {
+                project,
+                task: id,
+                run: None,
+            })? {
                 Response::TaskCleaned(ended) => print_ended(&ended, clean_summary),
                 other => return Err(client::unexpected(other)),
             }
@@ -529,6 +532,7 @@ fn stop(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
     let task = here.connection.request_task(&Request::StopTask {
         project: here.name(),
         task: id,
+        run: None,
     })?;
     if task.state == TaskState::Verifying {
         println!(
@@ -576,6 +580,7 @@ fn update(here: &mut Here, id: TaskId) -> anyhow::Result<()> {
     here.connection.request_task(&Request::UpdateTask {
         project: here.name(),
         task: id,
+        run: None,
     })?;
     println!("updated task {id}, and its checks run again");
     Ok(())
@@ -611,6 +616,7 @@ fn recheck(
     here.connection.request_task(&Request::RecheckTask {
         project: here.name(),
         task: id,
+        run: None,
         more_time: more_time.clone().unwrap_or_default(),
         seen,
     })?;

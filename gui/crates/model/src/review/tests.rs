@@ -7,7 +7,9 @@ use nook_protocol::cause::{Action, ActionKind, CauseKind, NeedsYou, Place};
 use nook_protocol::event::HoldBy;
 use nook_protocol::protocol::Response;
 use nook_protocol::protocol::samples::status::{all, sample_task};
-use nook_protocol::pull_request::merger::samples::{sample_hold, sample_task_to_merge};
+use nook_protocol::pull_request::merger::samples::{
+    sample_hold, sample_hold_of_gate, sample_task_to_merge,
+};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskState, Tried};
@@ -259,6 +261,40 @@ fn a_merge_that_is_up_to_the_person_says_why_in_their_language() {
     assert_eq!(says(), "You merge it, because you hold it back");
     let in_german = with_language(Language::German, says);
     assert_eq!(in_german, "Du mergst ihn, denn du hältst ihn zurück");
+}
+
+/// The places are from the daemon.
+#[test]
+fn the_files_that_a_reason_names_are_shown_together_and_before_the_pull_request() {
+    let (_, mut details) = needs_review();
+    let task = sample_task_to_merge([sample_hold_of_gate()]);
+    let file = |path: &str| Place::File {
+        path: path.to_owned(),
+        line: None,
+    };
+    let url = "https://github.com/yournook/app/pull/40";
+    let page = || Place::Page {
+        url: url.to_owned(),
+    };
+    let mut shown = |places| {
+        let mut causes = task.causes();
+        causes[0].look_at = places;
+        details.task.needs_you.as_mut().unwrap().causes = causes;
+        Review::of(&task, &details).reasons.remove(0).evidence
+    };
+    let on_github = || Evidence::Page {
+        url: url.to_owned(),
+    };
+    let paths = vec!["a.rs".to_owned(), "b.rs".to_owned()];
+    assert_eq!(
+        shown(vec![file("a.rs"), file("b.rs"), page()]),
+        [Evidence::Files { paths }, on_github()]
+    );
+    let one = Evidence::File {
+        path: "a.rs".to_owned(),
+        line: None,
+    };
+    assert_eq!(shown(vec![file("a.rs"), page()]), [one, on_github()]);
 }
 
 #[test]

@@ -29,6 +29,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -53,6 +56,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -77,6 +83,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -131,6 +140,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -179,6 +191,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -239,6 +254,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -263,6 +281,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -315,6 +336,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -339,6 +363,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -363,6 +390,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -387,6 +417,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -471,6 +504,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -495,6 +531,9 @@
       "merge_holds": [
         {
           "by": "unknown"
+        },
+        {
+          "by": "unwatched"
         }
       ]
     },
@@ -569,6 +608,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-1",
@@ -753,6 +795,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-2",
@@ -933,6 +978,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-3",
@@ -1144,6 +1192,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-4",
@@ -1310,6 +1361,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-5",
@@ -1456,6 +1510,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-6",
@@ -1616,6 +1673,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-7",
@@ -1809,6 +1869,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-8",
@@ -1974,6 +2037,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-9",
@@ -2120,6 +2186,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-10",
@@ -2266,6 +2335,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/write-the-guide",
@@ -2641,6 +2713,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-14",
@@ -2748,6 +2823,9 @@
     "merge_holds": [
       {
         "by": "unknown"
+      },
+      {
+        "by": "unwatched"
       }
     ],
     "worktree": "/home/dev/.nook/worktrees/app-3bj1/nook-15",

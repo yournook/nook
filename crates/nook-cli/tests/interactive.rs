@@ -143,7 +143,7 @@ fn read_until(session: &mut Subscription, until: &[u8]) -> Vec<u8> {
     while !output.windows(until.len()).any(|bytes| bytes == until) {
         match session.next() {
             Ok(Response::SessionOutput(SessionOutput { bytes })) => output.extend(bytes),
-            Ok(Response::SessionResized(_)) => {}
+            Ok(Response::SessionResized(_) | Response::SessionCaughtUp) => {}
             other => panic!("the session ended: {other:?} after {output:?}"),
         }
     }
@@ -499,6 +499,7 @@ fn finishing_a_session_stops_its_processes_and_goes_on_to_the_checks() {
         let finish = Request::FinishSession {
             project: project(),
             task: id(),
+            run: None,
         };
         fixture.connection().request(&finish).expect("it answers")
     };

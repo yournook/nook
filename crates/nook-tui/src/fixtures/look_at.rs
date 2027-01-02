@@ -1,11 +1,12 @@
 use std::sync::LazyLock;
 
+use nook_protocol::cause::place::before_merge;
 use nook_protocol::cause::{Action, ActionKind, Cause, CauseKind, NeedsYou, Place};
 use nook_protocol::event::{CheckOutcome, SignalKind};
 use nook_protocol::protocol::{Response, TaskNotClosed};
 use nook_protocol::pull_request::PullRequestState;
 use nook_protocol::status::TaskDetails;
-use nook_protocol::task::{NotClosed, Task, TaskState};
+use nook_protocol::task::{NotClosed, StoppedBy, Task, TaskState};
 use nook_protocol::usage::LimitKind;
 
 use super::*;
@@ -142,6 +143,7 @@ fn places(kind: CauseKind, details: &TaskDetails) -> Vec<Place> {
             let path = details.worktree.clone();
             [Place::Worktree { path }].into_iter().chain(page).collect()
         }
+        CauseKind::YouMerge => before_merge(details),
         _ if details.task.state == TaskState::Passed => page.collect(),
         _ if details.task.state == TaskState::Error => {
             details.logs.last().map(log).into_iter().collect()
@@ -210,6 +212,19 @@ fn at_a_limit(scheme: Scheme) -> App {
     details_of(scheme, overview, results)
 }
 
+/// The mark goes to the whole reason.
+fn at_its_time_limit(scheme: Scheme) -> App {
+    let why = "the agent timed out after 3600s; what it did last, the latest first: command \
+               \"cargo test --workspace\" (no end reported), edit \"src/export.rs\", command \
+               \"cargo test\" (failed)";
+    let mut overview = task(15, TaskState::Error, why, 25 * 60);
+    overview.stopped_by = Some(StoppedBy::AgentTimeout);
+    let results = results(&overview);
+    let mut app = details_of(scheme, overview, results);
+    press_keys(&mut app, "j");
+    app
+}
+
 pub(crate) fn not_closed(scheme: Scheme) -> App {
     let why = "the worktree has changes that nobody committed: notes.txt";
     let overview = with_status(12, in_state(github(), PullRequestState::Merged), 60);
@@ -227,6 +242,7 @@ pub(crate) fn look_at_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static
         ("look-at-all-seen", all_seen),
         ("look-at-failed-gate", failed_gate(scheme)),
         ("look-at-limit", at_a_limit(scheme)),
+        ("look-at-time-limit", at_its_time_limit(scheme)),
         ("look-at-not-closed", not_closed(scheme)),
     ]
 }

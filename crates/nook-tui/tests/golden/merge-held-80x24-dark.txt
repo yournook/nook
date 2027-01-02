@@ -7,46 +7,46 @@
  ┃│   Show the plan on the invoice                                    claude │┃
  ┃│ Look at  ━━  1 of 1                                                      │┃
  ┃│ ▸ nook leaves the merge to you  a gate was interrupted and left files (… │┃
- ┃│   Pull request #40                                                       │┃
+ ┃│   src/invoice.rs                                                         │┃
  ┃│   The whole reason                                                       │┃
- ┃│ More                                                                     │┃
- ┃╰─────────────────────────────────────────────────────────────── ↓ 1 more ─╯┃
- ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
+ ┃│   src/plan.rs                                                            │┃
+ ┃╰─────────────────────────────────────────────────────────────── ↓ 9 more ─╯┃
+ ┃╭─ src/invoice.rs ─────────────────────────────────────────────────────────╮┃
  ┃│ nook leaves the merge to you: a gate was interrupted and left files      │┃
  ┃│ (src/plan.rs, src/invoice.rs and 1 more)                                 │┃
- ┃│ Fix it                                                                   │┃
- ┃│ ✓ ready: a gate was interrupted and left files, so you merge it, nook/1  │┃
- ┃│ into main                                                                │┃
- ┃╰─ All looked at  Then  m Merge ──────────────────────────────── 1-2 of 9 ─╯┃
+ ┃│ file src/invoice.rs                                                      │┃
+ ┃│ @@ -1,3 +1,3 @@ fn a                                                     │┃
+ ┃│  a line                                                                  │┃
+ ┃╰─ All looked at  Then  m Merge ──────────────────────────────── 1-3 of 5 ─╯┃
  ┃                                                                            ┃
  ┃  Then  m Merge   space More   q Close   i Talk   M Let nook merge          ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
   space More   enter Open   m Merge   i Talk…   n New
 --- looks
-lbbblmdmccccmlllllllllllllllllllllllllllllllllllllllnanaaaanaaanljljjljljjjjjjjl
-.tt.u.uu.u..uuuu.uuu.uuuu.uu.uuu.uuuuuuu.tttttttttttttt.gggg.g.g.ggg.tryrtrsrtt.
-mt.i.iiiii.k.g.ggggg.k.g.ggg.k.i.ii............g.gggggg.ggg.g.gggg.gggg.gg.gg.tm
-.tpwpwwwwwppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppt.
-.ttt.uuuu.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-.tt.eeeee....................................................................tt.
-.tt...................................................................gggggg.tt.
-.tt.uuuu.uu..tt..g.gg.g......................................................tt.
-.ttrxryyyyryyyyyyryyyryyyyyryyryyyrrhrhhhhrhhhrhhhhhhhhhhhrhhhrhhhhrhhhhhrhhrtt.
-.ttrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrtt.
-.tt..........................................................................tt.
-.tt.eeee.....................................................................tt.
-.ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.g.g.gggg.ttt.
-.tkk.eeee.eeeeeee.eee.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkt.
-.tkovvvvovvvvvvovvvovvvvvovvovvvvovovvvvovvvovvvvvvvvvvvovvvovvvvovvvvvooooookt.
-.tkovvvvvvvvvvvvvovvvvvvvvvvvvvvovvvovovvvvvoooooooooooooooooooooooooooooooookt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tk..........................................................................kt.
-.tkk.ggg.gggggg.gg..ffff..u.......kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.ggg.gg.g.kkt.
-.t............................................................................t.
-.tppqqqqppwppppppppryyyyyrrrrrrpryrrrrrrrpryrrrrrrpryrrrrrrrrrrrrrrrrpppppppppt.
-.tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.
-lmdddddmccccmlmdddddmccccmlmdmcccccmlmdmcccccmlmdmcccmllllllllllllllllllllllllll
+mbbbmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomkmkkmkmkkkkkkkm
+.uu.v.vv.v..vvvv.vvv.vvvv.vv.vvv.vvvvvvv.uuuuuuuuuuuuuu.hhhh.h.h.hhh.uszsustsuu.
+nu.j.jjjjj.l.h.hhhhh.l.h.hhh.l.j.jj............h.hhhhhh.hhh.h.hhhh.hhhh.hh.hh.un
+.uqxqxxxxxqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqu.
+.uuu.vvvv.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+.uu.eeeee....................................................................uu.
+.uu...................................................................hhhhhh.uu.
+.uu.vvvv.vv..uu..h.hh.h......................................................uu.
+.uusyszzzzszzzzzzszzzszzzzzszzszzzssisiiiisiiisiiiiiiiiiiisiiisiiiisiiiiisiisuu.
+.uussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssuu.
+.uu..........................................................................uu.
+.uu..........................................................................uu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.h.h.hhhh.uuu.
+.ull.eeeeeeeeeeeeee.llllllllllllllllllllllllllllllllllllllllllllllllllllllllllu.
+.ulpwwwwpwwwwwwpwwwpwwwwwpwwpwwwwpwpwwwwpwwwpwwwwwwwwwwwpwwwpwwwwpwwwwwpppppplu.
+.ulpwwwwwwwwwwwwwpwwwwwwwwwwwwwwpwwwpwpwwwwwppppppppppppppppppppppppppppppppplu.
+.ul.eeee.eeeeeeeeeeeeee......................................................lu.
+.ul.gg.gggg.gggg.gg.gg.g.....................................................lu.
+.ul..........................................................................lu.
+.ull.hhh.hhhhhh.hh..ffff..v.......llllllllllllllllllllllllllllllll.hhh.hh.h.llu.
+.u............................................................................u.
+.uqqrrrrqqxqqqqqqqqszzzzzssssssqszsssssssqszssssssqszssssssssssssssssqqqqqqqqqu.
+.uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu.
+mndddddnccccnmndddddnccccnmndncccccnmndncccccnmndncccnmmmmmmmmmmmmmmmmmmmmmmmmmm
 
 a #191927 on #6b635b bold
 b #5b5e73 on #1c1c2b bold
@@ -54,22 +54,23 @@ c #5b5e73 on #252536
 d #6b635b on #252536 bold
 e blue bold
 f bold
-g dim
-h dim on surface
-i green
-j hover on #1c1c2b
-k line
-l on #1c1c2b
-m on #252536
-n on #6b635b
-o on note
-p on panel
-q on panel bold
-r on surface
-s on surface bold
-t yellow
-u yellow bold
-v yellow on note bold
-w yellow on panel bold
-x yellow on surface
-y yellow on surface bold
+g cyan
+h dim
+i dim on surface
+j green
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on note
+q on panel
+r on panel bold
+s on surface
+t on surface bold
+u yellow
+v yellow bold
+w yellow on note bold
+x yellow on panel bold
+y yellow on surface
+z yellow on surface bold

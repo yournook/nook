@@ -3471,6 +3471,7 @@ dependencies = [
  "base64 0.22.1",
  "getrandom 0.4.4",
  "if-addrs",
+ "libc",
  "nook-app-model",
  "nook-client",
  "nook-protocol",
@@ -3495,6 +3496,8 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "unicode-segmentation",
+ "vt100",
 ]
 
 [[package]]

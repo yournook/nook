@@ -2,7 +2,7 @@
 
 use clap::Args;
 use nook_client::text::one_line;
-use nook_core::records::task::TaskId;
+use nook_core::records::task::{Seen, TaskId};
 use nook_core::service::protocol::Request;
 use nook_protocol::pull_request::{MergeHold, Merger};
 use nook_protocol::status::TaskReport;
@@ -37,17 +37,23 @@ pub fn hold_merge(here: &mut Here, args: &HoldMergeArgs) -> anyhow::Result<()> {
         let now = here.connection.request_task(&Request::HoldMerge {
             project,
             task,
+            run: None,
             held: true,
             shown: None,
         })?;
         println!("{}", held(&now));
         return Ok(());
     }
-    let shown = here.recorded(task)?.task.merge;
+    let now = here.recorded(task)?;
+    let seen = Seen {
+        task,
+        run: Some(now.runs),
+    };
+    let shown = now.task.merge;
     let ended = ends(task, &shown.holds);
     let now = here
         .connection
-        .request_task(&shown.release(project, task))?;
+        .request_task(&shown.release(project, seen))?;
     println!("{ended}{}", released(&now));
     Ok(())
 }

@@ -27,7 +27,12 @@ fn on_board(scheme: Scheme, (width, height): (u16, u16), task: Task) -> App {
 
 fn opened(scheme: Scheme, size: (u16, u16), task: &Task) -> App {
     let mut app = on_board(scheme, size, task.clone());
-    open(&mut app, results(task), &named);
+    let files = ["README.md", "src/invoice.rs", "src/plan.rs"].map(|path| (path, Some((1, 1))));
+    open(
+        &mut app,
+        changed(results(task), &["Fix it"], &files),
+        &named,
+    );
     app
 }
 
@@ -39,6 +44,7 @@ fn refused() -> Recorded {
     Recorded::MergeFailed(MergeFailed {
         commit: sample_pull_request().commit,
         detail: "the branch is \u{1b}[31mprotected".to_owned(),
+        was_held: false,
     })
 }
 
@@ -105,12 +111,15 @@ fn a_release_sends_only_what_the_dialog_showed() {
     put(&mut app, to_merge(1, [sample_hold_of_gate(), by_person()]));
     press(&mut app, KeyCode::Enter);
     let (.., request) = only_request(&mut app);
-    let Request::HoldMerge { held, shown, .. } = request else {
+    let Request::HoldMerge {
+        run, held, shown, ..
+    } = request
+    else {
         panic!("{request:?}");
     };
     let shown = shown.unwrap();
     assert!(
-        matches!(shown[..], [Origin::InGates { .. }]) && !held,
+        matches!(shown[..], [Origin::InGates { .. }]) && !held && run.is_some(),
         "{shown:?}"
     );
 }

@@ -12,7 +12,9 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::Arc;
 
-use nook_protocol::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
+use nook_protocol::event::{
+    BuiltOn, CommitRecorded, DiffSummary, FileChange, Origin, StateChanged,
+};
 use tokio::task::spawn_blocking;
 
 use self::messages::{Most, tells_to_skip_ci};
@@ -27,6 +29,7 @@ use crate::records::transition::Trigger;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
+use crate::run::by_hand::files::{self, Files, FilesAt};
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::earlier::taken::taken_since;
 use crate::system::error::describe;
@@ -47,6 +50,9 @@ pub(crate) const ALL_SUBMODULES: &str = "--ignore-submodules=none";
 /// that the task has merged since, see `bases.rs`. `config` is the configuration the worktree was
 /// prepared with, and `git` the one that was opened before the agent started.
 ///
+/// With `place`, the task is held back from the merge by Nook if what is committed is not as the
+/// agent left it, and the files are kept for the next comparison.
+///
 /// If a step fails, the task moves to Error, and the failure is returned. On success the state does
 /// not change.
 pub async fn run(
@@ -56,8 +62,9 @@ pub async fn run(
     config: &config::Worktree,
     git: &Arc<TaskGit>,
     diff: &Path,
+    place: Option<&FilesAt<'_>>,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
-    let result = commit_and_record(store, task, base_commit, config, git, diff).await;
+    let result = commit_and_record(store, task, base_commit, config, git, diff, place).await;
     if let Err(error) = &result {
         let history = store.history(task.id)?;
         let step = match history
@@ -86,6 +93,7 @@ async fn commit_and_record(
     config: &config::Worktree,
     git: &Arc<TaskGit>,
     diff: &Path,
+    place: Option<&FilesAt<'_>>,
 ) -> Result<(CommitRecorded, DiffSummary), Error> {
     let comparison = Comparison::read(store, task.id, base_commit, config)?;
     let (comparison, open, undecided) = {
@@ -103,18 +111,20 @@ async fn commit_and_record(
     if let Some(undecided) = undecided {
         store.record(task.id, undecided)?;
     }
-    let (recorded, summary, taken, found) = {
+    let files = files::find(store, task.id, place)?;
+    let (recorded, others, summary, taken, found) = {
         let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
         spawn_blocking(move || {
             let (taken, base_commit) = comparison.start(&git)?;
             let left_out = &comparison.left_out;
-            let recorded = if let Some(taken) = &comparison.history.taken {
+            let (recorded, others) = if let Some(taken) = &comparison.history.taken {
                 by_hand::ensure_all_committed(&git, &task.branch, &taken.commit, left_out)?;
                 git.refuse_new_repositories(&base_commit)?;
-                CommitRecorded {
+                let recorded = CommitRecorded {
                     commit: taken.commit.clone(),
                     created: false,
-                }
+                };
+                (recorded, Vec::new())
             } else if let Some(update) = &comparison.history.update
                 && update.base.is_some()
             {
@@ -127,12 +137,18 @@ async fn commit_and_record(
                             describe(&error)
                         ))
                     })?;
-                CommitRecorded {
+                let recorded = CommitRecorded {
                     commit: update.merged.clone(),
                     created: false,
-                }
+                };
+                (recorded, Vec::new())
             } else {
-                commit(&git, &task, &base_commit, left_out, &comparison.history)?
+                let (history, files) = (&comparison.history, files.as_ref());
+                commit(&git, &task, &base_commit, left_out, history, files)?
+            };
+            let others = match &files {
+                Some(files) if others.is_empty() => files.follow(&recorded.commit),
+                _ => others,
             };
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
@@ -151,7 +167,7 @@ async fn commit_and_record(
                 }
                 None => None,
             };
-            Ok::<_, Error>((recorded, summary, taken, found))
+            Ok::<_, Error>((recorded, others, summary, taken, found))
         })
         .await
         .expect("committing does not panic")?
@@ -163,6 +179,8 @@ async fn commit_and_record(
         files = summary.files.len(),
         "recorded the commit to verify"
     );
+    // First, because what follows can merge the task.
+    files::hold(store, task.id, others)?;
     store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
 }
@@ -239,18 +257,22 @@ fn write_diff(git: &TaskGit, base_commit: &str, now: &str, diff: &Path) -> Resul
     })
 }
 
+/// Returns also what of it is from somebody else, if there are `files` to compare.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
     base_commit: &str,
     left_out: &LeftOut,
     history: &History,
-) -> Result<CommitRecorded, Error> {
+    files: Option<&Files>,
+) -> Result<(CommitRecorded, Vec<Origin>), Error> {
     git.ensure_on_branch(&task.branch)?;
     let expected = history.expected();
     git.read_to_replace(&expected)?;
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
+    // What somebody changes from now on is not in the commit.
+    let others = files.map_or_default(Files::in_commit_by_others);
 
     let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
     // Without a commit now, the next commit would take the merge in.
@@ -270,7 +292,7 @@ pub(crate) fn commit(
     }
     git.publish_index()?;
     let commit = git.head()?;
-    Ok(CommitRecorded { commit, created })
+    Ok((CommitRecorded { commit, created }, others))
 }
 
 /// If it `solves` a conflict, it is the merge with the base branch.

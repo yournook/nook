@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nook_app_model::TaskKey;
-use nook_app_model::action::{Do, Step, possible};
+use nook_app_model::action::{Step, possible};
 use nook_app_model::details::{self, Item, Look, Section};
 use nook_app_model::nook_protocol::commits::TaskCommit;
 use nook_app_model::nook_protocol::status::TaskDetails;
@@ -53,6 +53,10 @@ impl From<review::Attempt> for Attempt {
     }
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is about something else"
+)]
 #[derive(Debug, uniffi::Record)]
 pub struct TaskView {
     pub card: CardView,
@@ -84,6 +88,8 @@ pub struct TaskView {
     pub sections: Vec<SectionView>,
     pub notes: Vec<NoteView>,
     pub can_note: bool,
+    /// The conversation opens at once. Otherwise it has to be started first.
+    pub has_open_talk: bool,
     /// On GitHub.
     pub page: Option<String>,
 }
@@ -239,13 +245,14 @@ impl TaskScreen {
                 .map(|section| section_view(section, &notes))
                 .collect(),
             can_note: rejects,
+            has_open_talk: task.has_open_talk(),
             notes: note_views(&notes),
             page: review.as_ref().and_then(|review| review.page.clone()),
         };
         if let Some(review) = &review {
             self.take_review(&mut view, task, review, state.current, &notes);
         } else {
-            view.steps = steps_here(&possible(task), None);
+            view.steps = step_views(&possible(task), None);
         }
         Some(view)
     }
@@ -433,6 +440,7 @@ impl TaskScreen {
         let machine = &self.computer.machine;
         Ok(match evidence {
             Evidence::File { path, line } => shown::changes(&machine.file(&self.key, path)?, *line),
+            Evidence::Files { paths } => shown::changes(&machine.files(&self.key, paths)?, None),
             Evidence::Changes => shown::changes(&machine.diff(&self.key)?, None),
             Evidence::Log { step, .. } => shown::log(machine, &self.key, step)?,
             Evidence::Text { text, .. } => Shown::Text { text: text.clone() },
@@ -491,37 +499,30 @@ impl TaskScreen {
         view.seen = count(view.reasons.len() - left);
         view.next = next.map(count);
         drop(kept);
-        view.steps = steps_here(&review.steps, lead.as_ref());
+        view.steps = step_views(&review.steps, lead.as_ref());
         if !view.reasons.is_empty() {
-            view.then = then(&view.steps, &review.steps, left);
+            view.then = then(&view.steps, left);
         }
     }
 }
 
-/// The conversation is in the apps of the computer.
-fn steps_here(steps: &[Step], lead: Option<&Lead<'_>>) -> Vec<StepView> {
-    let here = steps.iter().filter(|step| step.by != Some(Do::Talk));
-    here.map(|step| StepView::of(step, lead)).collect()
+fn step_views(steps: &[Step], lead: Option<&Lead<'_>>) -> Vec<StepView> {
+    steps.iter().map(|step| StepView::of(step, lead)).collect()
 }
 
 /// What comes of the first button that takes the task on.
-fn then(here: &[StepView], all: &[Step], left: usize) -> Option<ThenView> {
-    let says = |text: String| ThenView {
-        text,
-        is_early: false,
-    };
-    let Some(first) = here.iter().find(|step| step.goes_on) else {
-        let talks = |step: &Step| step.goes_on && step.by == Some(Do::Talk);
-        let talks = all.iter().any(talks);
-        return talks.then(|| says(say!("Answer it on the computer").to_owned()));
-    };
+fn then(steps: &[StepView], left: usize) -> Option<ThenView> {
+    let first = steps.iter().find(|step| step.goes_on)?;
     if left > 0 && first.action == Some(Action::Approve) {
         return Some(ThenView {
             text: say!("{left} not looked at yet", left),
             is_early: true,
         });
     }
-    Some(says(first.does.clone()))
+    Some(ThenView {
+        text: first.does.clone(),
+        is_early: false,
+    })
 }
 
 fn section_view(section: Section, notes: &Notes) -> SectionView {
@@ -707,9 +708,8 @@ mod tests {
         assert_eq!(old.remark.unwrap(), "Written about an earlier run.");
     }
 
-    /// The conversation is only on the computer.
     #[test]
-    fn a_task_that_waits_for_an_answer_says_where_to_give_it() {
+    fn a_task_that_waits_for_an_answer_has_a_button_for_it() {
         let mut task = task(TaskState::Running);
         task.interactive = true;
         let needs_you = NeedsYou {
@@ -722,10 +722,8 @@ mod tests {
             }],
         };
         let steps = that_help(&task, &needs_you, 0);
-        let here = steps_here(&steps, None);
-        let actions: Vec<_> = here.iter().map(|step| step.action).collect();
-        assert_eq!(actions, [Some(Action::Stop)]);
-        let says = then(&here, &steps, 0).unwrap();
-        assert_eq!(says.text, "Answer it on the computer");
+        let views = step_views(&steps, None);
+        assert!(views[0].goes_on && views[0].action == Some(Action::Talk));
+        assert_eq!(then(&views, 0).unwrap().text, views[0].does);
     }
 }

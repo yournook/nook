@@ -37,7 +37,7 @@ nook starts the agent as its own process, so the system tells it at once when th
 
 - **A task that runs alone:** the agent works through its prompt and exits. That is the end.
 - **[A conversation](terminal-ui/talking.md):** an answer isn't the end. It ends when you finish it, or when the agent exits.
-- **An agent that doesn't end:** nook stops it after the `timeout` of its `[[agent]]`.
+- **An agent that doesn't end:** nook stops it after the `timeout` of its `[[agent]]`. [It is told before](terminal-ui/agents.md#the-time-limit), so that it can end by itself. Its work then counts as unfinished until it says that everything is done.
 
 GitHub is another machine, so nook asks it about the checks and reviews of a pull request again and again, about once a minute.
 
@@ -68,7 +68,7 @@ When a gate failed, the agent failed, or its pull request has a problem. And, ev
 | The tests | One was removed, is skipped, or checks less. One is focused, so that the others don't run. Or they can't be read |
 | The gates | There is none, one ran no test, one with `on_fail = "review"` didn't pass, or one gave another result on the same commit before |
 | Git | Nothing changed, another branch or a tag moved, or the change conflicts with the base branch |
-| The agent | It left [a note](terminal-ui/notes.md) for you, or it never told nook that it had started |
+| The agent | It left [a note](terminal-ui/notes.md) for you, or it never told nook that it had started. Or it ended because its time was nearly over, and [did not say that everything is done](terminal-ui/agents.md#the-time-limit) |
 | Earlier tasks | One that this task [started from](task-model.md#where-a-task-starts) has changed since |
 
 The risk isn't a score. The highest rule that matches decides, so nook can always name the rule and the files.

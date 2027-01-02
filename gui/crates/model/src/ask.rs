@@ -21,6 +21,7 @@ use nook_protocol::queue::Reschedule;
 use nook_protocol::scheduler::NewTask;
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::stop::Stop;
+use nook_protocol::task::Seen;
 use nook_protocol::task_text::{Stream, TaskText};
 use nook_protocol::timeline::Timeline;
 use nook_protocol::worktree::{DropOutcome, Outcome};
@@ -66,7 +67,7 @@ impl Failure {
         self.is_refusal
     }
 
-    /// Whether the task is not what the person was asked about anymore. Nothing was sent. The
+    /// Whether the task is not what the person was asked about anymore. Nothing was done. The
     /// question has to be asked again about the task as it is now, with what the person wrote.
     #[must_use]
     pub fn asks_anew(&self) -> bool {
@@ -78,6 +79,7 @@ impl From<anyhow::Error> for Failure {
     fn from(error: anyhow::Error) -> Self {
         Self {
             is_refusal: Refusal::is_reason_of(&error),
+            asks_anew: Refusal::ran_again(&error).is_some(),
             // Nook says first what to do, and then what the system said about it.
             ..Self::new(format!("{error:#}"))
         }
@@ -112,14 +114,24 @@ macro_rules! expect {
     };
 }
 
+/// Each method that acts on a task gets the `run` that the person saw, as in
+/// [`Task::runs`](nook_protocol::task::Task::runs). It is refused if the task ran again since, and
+/// the [`Failure`] then [asks anew](Failure::asks_anew). A push and a merge have the commit of their
+/// plan instead.
 impl Machine {
     /// Only for the machine that the key names, so that nothing is done to a task of another one
     /// that has the same number.
     fn connect_for(&self, machine: &MachineId) -> Answer<Connection> {
-        if self.id() != *machine {
-            return Err(Failure::new(say!("this is a task of another computer")));
-        }
+        self.must_be(machine)?;
         self.connect()
+    }
+
+    pub(crate) fn must_be(&self, machine: &MachineId) -> Answer<()> {
+        if self.id() == *machine {
+            Ok(())
+        } else {
+            Err(Failure::new(say!("this is a task of another computer")))
+        }
     }
 
     fn ask(&self, machine: &MachineId, request: &Request) -> Answer<Response> {
@@ -182,6 +194,15 @@ impl Machine {
         Ok(Patch::parse(&text.bytes))
     }
 
+    pub fn files(&self, key: &TaskKey, paths: &[String]) -> Answer<Patch> {
+        let patches = paths.iter().map(|path| self.file(key, path));
+        let patches = patches.collect::<Answer<Vec<_>>>()?;
+        let files = patches.into_iter().flat_map(|patch| patch.files);
+        Ok(Patch {
+            files: files.collect(),
+        })
+    }
+
     pub fn commit(&self, key: &TaskKey, hash: &str) -> Answer<Patch> {
         let hash = hash.to_owned();
         let text = self.text(key, TaskText::Commit { hash })?;
@@ -216,14 +237,12 @@ impl Machine {
         )
     }
 
-    /// The `run` is that of the details that the person saw. It is refused if the task ran again
-    /// since.
+    /// The `run` is that of the details.
     pub fn approve(&self, key: &TaskKey, run: u32, reason: &str) -> Answer<Decided> {
         let reason = some(reason);
         self.decide(key, run, Verdict::Approved { reason })
     }
 
-    /// The `run` is as for [`Machine::approve`].
     pub fn reject(&self, key: &TaskKey, run: u32, reason: &str) -> Answer<Decided> {
         let Some(reason) = some(reason) else {
             return Err(Failure::new(say!(
@@ -235,12 +254,19 @@ impl Machine {
 
     /// Starts the agent anew. [`Task::text_for_retry`](nook_protocol::task::Task::text_for_retry) is
     /// what to propose as the text. Without an `agent`, it is the one of the last run.
-    pub fn retry(&self, key: &TaskKey, text: &str, agent: Option<String>) -> Answer<TaskReport> {
+    pub fn retry(
+        &self,
+        key: &TaskKey,
+        run: u32,
+        text: &str,
+        agent: Option<String>,
+    ) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::RetryTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 prompt: whole(text),
                 agent,
             },
@@ -248,12 +274,13 @@ impl Machine {
     }
 
     /// The agent goes on in its conversation. Without a text, it is told to go on.
-    pub fn resume(&self, key: &TaskKey, text: &str) -> Answer<TaskReport> {
+    pub fn resume(&self, key: &TaskKey, run: u32, text: &str) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::ResumeTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 prompt: whole(text),
                 or_retry: false,
             },
@@ -273,6 +300,7 @@ impl Machine {
     pub fn fix(
         &self,
         key: &TaskKey,
+        run: u32,
         plan: &FixPlan,
         prompt: &str,
         agent: Option<String>,
@@ -285,6 +313,7 @@ impl Machine {
             &Request::FixTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 faults: plan.faults(),
                 prompt: prompt.to_owned(),
                 as_of: plan.as_of,
@@ -299,6 +328,7 @@ impl Machine {
     pub fn recheck(
         &self,
         key: &TaskKey,
+        run: u32,
         more_time: Vec<GateLimit>,
         seen: Option<String>,
     ) -> Answer<TaskReport> {
@@ -307,6 +337,7 @@ impl Machine {
             &Request::RecheckTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 more_time,
                 seen,
             },
@@ -314,75 +345,82 @@ impl Machine {
     }
 
     /// Brings in the last changes of the earlier tasks.
-    pub fn update(&self, key: &TaskKey) -> Answer<TaskReport> {
+    pub fn update(&self, key: &TaskKey, run: u32) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::UpdateTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
             },
         )
     }
 
     /// Returns before the task has ended, which the snapshot shows.
-    pub fn stop(&self, key: &TaskKey) -> Answer<()> {
+    pub fn stop(&self, key: &TaskKey, run: u32) -> Answer<()> {
         let request = Request::Interrupt {
             project: key.project.clone(),
             task: key.task,
+            run: Some(run),
         };
         expect!(self.ask(&key.machine, &request), Response::InterruptRequested => ())
     }
 
     /// Gives the task up. Its branch stays.
-    pub fn drop_task(&self, key: &TaskKey, note: &str) -> Answer<Ended<DropOutcome>> {
+    pub fn drop_task(&self, key: &TaskKey, run: u32, note: &str) -> Answer<Ended<DropOutcome>> {
         let request = Request::DropTask {
             project: key.project.clone(),
             task: key.task,
+            run: Some(run),
             note: some(note),
         };
         expect!(self.ask(&key.machine, &request), Response::TaskDropped(ended) => ended)
     }
 
     /// Removes the worktree of a finished task, and its branch if that is merged.
-    pub fn clean(&self, key: &TaskKey) -> Answer<Ended<Outcome>> {
+    pub fn clean(&self, key: &TaskKey, run: u32) -> Answer<Ended<Outcome>> {
         let request = Request::CleanTask {
             project: key.project.clone(),
             task: key.task,
+            run: Some(run),
         };
         expect!(self.ask(&key.machine, &request), Response::TaskCleaned(ended) => ended)
     }
 
     /// The priority, the agent, and what it waits for, of a task that has not started.
-    pub fn change(&self, key: &TaskKey, change: Reschedule) -> Answer<TaskReport> {
+    pub fn change(&self, key: &TaskKey, run: u32, change: Reschedule) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::ChangeTask {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 change,
             },
         )
     }
 
     /// See [`Task::prompt_edit`](nook_protocol::task::Task::prompt_edit).
-    pub fn edit_prompt(&self, key: &TaskKey, new: NewPrompt) -> Answer<TaskReport> {
+    pub fn edit_prompt(&self, key: &TaskKey, run: u32, new: NewPrompt) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::EditPrompt {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 new,
             },
         )
     }
 
     /// Keeps nook from resuming the task by itself once the limit of the plan is over.
-    pub fn decline_resume(&self, key: &TaskKey) -> Answer<TaskReport> {
+    pub fn decline_resume(&self, key: &TaskKey, run: u32) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::DeclineResume {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
             },
         )
     }
@@ -473,6 +511,7 @@ impl Machine {
             &Request::HoldMerge {
                 project: key.project.clone(),
                 task: key.task,
+                run: None,
                 held: true,
                 shown: None,
             },
@@ -480,14 +519,24 @@ impl Machine {
     }
 
     /// Ends what the person was `shown`, and not what came after that.
-    pub fn let_nook_merge(&self, key: &TaskKey, shown: &MergeReport) -> Answer<TaskReport> {
-        self.ask_task(key, &shown.release(key.project.clone(), key.task))
+    pub fn let_nook_merge(
+        &self,
+        key: &TaskKey,
+        run: u32,
+        shown: &MergeReport,
+    ) -> Answer<TaskReport> {
+        let seen = Seen {
+            task: key.task,
+            run: Some(run),
+        };
+        self.ask_task(key, &shown.release(key.project.clone(), seen))
     }
 
     /// Closes it without a merge. The `reason` becomes a comment.
     pub fn close_pull_request(
         &self,
         key: &TaskKey,
+        run: u32,
         number: u64,
         reason: &str,
     ) -> Answer<TaskReport> {
@@ -496,6 +545,7 @@ impl Machine {
             &Request::ClosePullRequest {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
                 number,
                 reason: some(reason),
             },
@@ -541,21 +591,26 @@ impl Machine {
     }
 
     /// Starts a conversation about a task that has stopped. [`Machine::attach`] then shows it.
-    pub fn start_conversation(&self, key: &TaskKey) -> Answer<TaskReport> {
+    pub fn start_conversation(&self, key: &TaskKey, run: u32) -> Answer<TaskReport> {
         self.ask_task(
             key,
             &Request::StartConversation {
                 project: key.project.clone(),
                 task: key.task,
+                run: Some(run),
             },
         )
     }
 
-    /// Ends the conversation, and then the gates run.
+    /// Ends the conversation that is open here, and then the gates run.
     pub fn finish_conversation(&self, key: &TaskKey) -> Answer<()> {
+        let snapshot = self.snapshot();
+        // The daemon can have begun it before this has heard of that.
+        let open = snapshot.task(key).filter(|task| task.has_open_talk());
         let request = Request::FinishSession {
             project: key.project.clone(),
             task: key.task,
+            run: open.map(|task| task.runs),
         };
         expect!(self.ask(&key.machine, &request), Response::FinishRequested => ())
     }
@@ -589,10 +644,6 @@ impl Machine {
     pub fn clear_lead(&self, key: &LeadKey) -> Answer<()> {
         let request = Request::ClearLead { of: key.of.clone() };
         expect!(self.ask(&key.machine, &request), Response::LeadCleared { .. } => ())
-    }
-
-    pub(crate) fn connect_to(&self, machine: &MachineId) -> Answer<Connection> {
-        self.connect_for(machine)
     }
 }
 

@@ -24,7 +24,7 @@ use crate::ui::field::{Field, FieldEvent};
 use crate::ui::sheet::{cross, sheet, well};
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::toggle::knob;
-use crate::ui::words::{line, mono, strong, words};
+use crate::ui::words::{line, mono, strong, told, words};
 
 const WIDTH: f32 = 720.;
 const HEIGHT: f32 = 620.;
@@ -649,8 +649,8 @@ impl SettingsWindow {
             _ => "",
         };
         let about = match now {
-            Some(Err(why)) => words(format!("{why}."), 12.5, theme.red),
-            _ => words(auto_merge::about(), 12.5, theme.muted),
+            Some(Err(why)) => told(&format!("{why}."), 12.5, theme.red),
+            _ => told(auto_merge::about(), 12.5, theme.muted),
         };
         let says = div()
             .flex_1()
@@ -780,7 +780,7 @@ impl SettingsWindow {
                             .flex_1()
                             .min_w_0()
                             .child(words(row.name.clone(), 14., theme.ink))
-                            .children(row.about.clone().map(|it| words(it, 12.5, theme.muted))),
+                            .children(row.about.clone().map(|it| told(&it, 12.5, theme.muted))),
                     )
                     .child(value.flex_none())
                     .child(div().flex_none().w(px(24.)).children(more)),
@@ -798,13 +798,13 @@ impl SettingsWindow {
                 let refused = refused.as_ref().map(|why| format!("{why}."));
                 let esc = words(say!("esc gives up"), 12.5, theme.muted);
                 below
-                    .children(refused.map(|why| words(why, 13., theme.red)))
+                    .children(refused.map(|why| told(&why, 13., theme.red)))
                     .child(esc)
             }
             Over::Taken { says, drawn, .. } => {
                 drawn.draw(cx);
                 below
-                    .child(words(says.clone(), 13., theme.yellow))
+                    .child(told(says, 13., theme.yellow))
                     .child(Self::buttons(say!("Take it from there"), cx))
             }
             Over::Shows { .. } => below,
@@ -898,7 +898,7 @@ impl SettingsWindow {
         });
         let wrong = self.settings.wrong().iter();
         let wrong: Vec<_> = wrong
-            .map(|it| words(format!("{it}."), 13., theme.red))
+            .map(|it| told(&format!("{it}."), 13., theme.red))
             .collect();
         div()
             .flex()
@@ -969,7 +969,7 @@ impl Render for SettingsWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let parts = Part::ALL.map(|part| self.part(part, cx));
-        let problem = settings::problem(cx).map(|why| words(why.to_owned(), 13., theme.red));
+        let problem = settings::problem(cx).map(|why| told(why, 13., theme.red));
         let content = if let Some(Over::Shows {
             change,
             differs,

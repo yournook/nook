@@ -7,7 +7,9 @@ use nook_words::say;
 
 use super::approve::Seen;
 use super::recheck::more_time;
-use super::{Form, Known, Place, Purpose, Row, fix, issue, merge, new_task, pull_request};
+use super::{
+    Form, Known, Place, Purpose, Row, fix, issue, merge, merge_hold, new_task, pull_request,
+};
 use crate::action::Action;
 use crate::app::{App, Link};
 use crate::asker::{Ask, Then, Want};
@@ -79,9 +81,10 @@ impl App {
 
     /// Only what the user has to fill in is checked here.
     pub(super) fn confirm(&mut self, form: &mut Form) {
-        if form.sending || form.waits_for_plan() {
+        if form.sending || form.waits_for_plan() || form.hides_that_it_ran_again() {
             return;
         }
+        form.ran_again = None;
         if form.lacks_something() {
             // What was missing may be there now.
             form.error = None;
@@ -134,6 +137,7 @@ impl App {
         let project = form.project.name.clone();
         let text = form.text.text();
         let is_empty = text.trim().is_empty();
+        let run = form.run;
         let agent = || {
             let last = self.last_agent(form);
             form.agent(last.as_deref()).map(str::to_owned)
@@ -154,22 +158,23 @@ impl App {
             Action::Reject => Request::DecideTask {
                 project,
                 task,
-                run: form.run,
+                run,
                 verdict: Verdict::Rejected {
                     reason: text.trim().to_owned(),
                 },
             },
-            Action::Stop => Request::StopTask { project, task },
-            Action::NoResume => Request::DeclineResume { project, task },
+            Action::Stop => Request::StopTask { project, task, run },
+            Action::NoResume => Request::DeclineResume { project, task, run },
             Action::Change => Request::ChangeTask {
                 project,
                 task,
+                run,
                 change: form
                     .schedule
                     .change()
                     .ok_or(say!("Nothing is changed yet."))?,
             },
-            Action::Update => Request::UpdateTask { project, task },
+            Action::Update => Request::UpdateTask { project, task, run },
             Action::Recheck => {
                 self.ensure_seen(form, task, Seen::Results)?;
                 let more_time = if form.more_time {
@@ -180,6 +185,7 @@ impl App {
                 Request::RecheckTask {
                     project,
                     task,
+                    run,
                     more_time,
                     seen: form.take_over.drawn.clone(),
                 }
@@ -189,6 +195,7 @@ impl App {
                 Request::ResumeTask {
                     project,
                     task,
+                    run,
                     prompt: (!is_empty).then(|| text.to_owned()),
                     // The dialog says which of the two it is before.
                     or_retry: false,
@@ -200,6 +207,7 @@ impl App {
                 Request::RetryTask {
                     project,
                     task,
+                    run,
                     prompt: (!is_empty).then(|| text.to_owned()),
                     agent: agent(),
                 }
@@ -207,22 +215,18 @@ impl App {
             Action::Fix => return fix::request(form, project, task, agent()),
             Action::PullRequest => return pull_request::request(form, project, task),
             Action::Merge => return merge::request(form, project, task),
-            Action::HoldMerge => Request::HoldMerge {
-                project,
-                task,
-                held: true,
-                shown: None,
-            },
-            Action::LetNookMerge => form.releases.release(project, task),
+            Action::HoldMerge | Action::LetNookMerge => merge_hold::request(form, project, task),
             Action::Close => Request::ClosePullRequest {
                 project,
                 task,
+                run,
                 number: form.closes.ok_or(say!("There is no pull request."))?,
                 reason: (!is_empty).then(|| text.trim().to_owned()),
             },
             Action::Drop => Request::DropTask {
                 project,
                 task,
+                run,
                 note: (!is_empty).then(|| text.trim().to_owned()),
             },
         })

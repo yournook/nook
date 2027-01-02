@@ -3,9 +3,11 @@
 
 use nook_client::merge_hold;
 use nook_client::ui_settings::Keys;
+use nook_protocol::project::ProjectName;
+use nook_protocol::protocol::Request;
 use nook_protocol::pull_request::{HoldChange, MergeHold};
 use nook_protocol::status::TaskReport;
-use nook_protocol::task::{Task, TaskId};
+use nook_protocol::task::{Seen, Task, TaskId};
 use nook_words::say;
 
 use super::{Form, Purpose};
@@ -19,6 +21,20 @@ fn change_of(action: Action) -> HoldChange {
         HoldChange::Release
     } else {
         HoldChange::Hold
+    }
+}
+
+pub(super) fn request(form: &Form, project: ProjectName, task: TaskId) -> Request {
+    let run = form.run;
+    if form.purpose == Purpose::Act(Action::LetNookMerge, task) {
+        return form.releases.release(project, Seen { task, run });
+    }
+    Request::HoldMerge {
+        project,
+        task,
+        run,
+        held: true,
+        shown: None,
     }
 }
 

@@ -79,7 +79,7 @@ use crate::issue::{Issue, NamedIssue, OpenIssues};
 use crate::lead::LeadOf;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
-use crate::operation::{Answer, Message};
+use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
@@ -585,8 +585,8 @@ pub enum Request {
     },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
-    /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
-    /// gets too.
+    /// after an error or any answer other than [`Answer::Allow`](crate::operation::Answer::Allow),
+    /// which a message that asks nothing gets too.
     HearAgent {
         /// The secret of the run, see [`crate::operation`].
         secret: String,
@@ -867,7 +867,7 @@ pub enum Response {
     LeadCleared {
         was_there: bool,
     },
-    OperationAnswered(Answer),
+    OperationAnswered(Answered),
     RestartPlanned {
         /// The active tasks and the leads that work, whose end the daemon waits for.
         active_tasks: u32,

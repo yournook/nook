@@ -1,18 +1,23 @@
 //! What `plugin.js` sends to `nook hook opencode`, see section 4.2 of `docs/agent-behavior.md`.
 //!
-//! `OpenCode` also has a hook after an operation, which Nook does not use, so it does not say how
-//! an operation ended.
+//! The plugin uses the hook after an operation only to give the agent what Nook told it before, so
+//! it does not say how an operation ended.
 
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::OpenCode;
 use crate::operation::{path_in, tell_by_code, text_of};
-use crate::{Hook, MCP, Message, Operation, Said};
+use crate::{Hook, MCP, Message, Operation, Said, Told};
 
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    // The plugin does the rest.
+    inform: |_, news| Told {
+        stdout: news.to_owned(),
+        ..Told::default()
+    },
     is_often_silent: true,
 };
 
@@ -29,7 +34,13 @@ enum Event {
     #[serde(rename = "started")]
     Started,
     #[serde(rename = "execute.before")]
-    Before(Call),
+    Before {
+        /// Whether it is the agent of the task, and not one of its subagents.
+        #[serde(default)]
+        is_main: bool,
+        #[serde(flatten)]
+        call: Call,
+    },
 }
 
 #[derive(Debug, Deserialize)]
@@ -43,16 +54,20 @@ struct Call {
 fn read(input: &[u8]) -> Result<Message, String> {
     let input: Input = serde_json::from_slice(input)
         .map_err(|error| format!("what OpenCode sent has an unknown form: {error}"))?;
-    let said = match input.event {
-        Event::Started => Said::Started,
-        Event::Before(call) => Said::Asks {
-            call: call.id.clone(),
-            operation: operation(call)?,
-        },
+    let (can_be_told, said) = match input.event {
+        Event::Started => (false, Said::Started),
+        Event::Before { is_main, call } => {
+            let asks = Said::Asks {
+                call: call.id.clone(),
+                operation: operation(call)?,
+            };
+            (is_main, asks)
+        }
     };
     Ok(Message {
         session: input.session,
         transcript: None,
+        can_be_told,
         said,
     })
 }

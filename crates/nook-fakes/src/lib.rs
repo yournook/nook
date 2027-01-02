@@ -3,6 +3,7 @@
 //!
 //! It depends on no crate of Nook, see `Cargo.toml`.
 
+mod calls;
 mod claude;
 mod codex;
 mod files;

@@ -134,6 +134,7 @@ fn each_event_says_which_conversation_and_which_operation_it_is_about() {
         let message = Message {
             session: Some("s".to_owned()),
             transcript: Some("/t/s.jsonl".into()),
+            can_be_told: event == "PreToolUse",
             said,
         };
         assert_eq!(read_with(&json!({ "hook_event_name": event })), Ok(message));
@@ -144,7 +145,18 @@ fn each_event_says_which_conversation_and_which_operation_it_is_about() {
 fn an_agent_that_codex_started_does_not_name_the_conversation_of_the_task() {
     let message = read_with(&json!({ "agent_id": "a", "agent_type": "worker" })).unwrap();
     assert_eq!((message.session, message.transcript), (None, None));
+    assert!(!message.can_be_told);
     assert!(matches!(message.said, Said::Asks { .. }));
+}
+
+#[test]
+fn news_come_without_a_decision_about_the_operation() {
+    let asks = read_with(&json!({})).unwrap();
+    let told = (HOOK.inform)(&asks.said, "It is late.");
+    assert_eq!((told.code, &*told.stderr), (0, ""));
+    let output = json!({ "hookEventName": "PreToolUse", "additionalContext": "It is late." });
+    let stdout: Value = serde_json::from_str(&told.stdout).unwrap();
+    assert_eq!(stdout, json!({ "hookSpecificOutput": output }));
 }
 
 #[test]

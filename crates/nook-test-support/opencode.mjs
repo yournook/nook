@@ -110,14 +110,30 @@ function plugins() {
   return settings.flatMap((text) => JSON.parse(text).plugins ?? []);
 }
 
+// As in `Calls` in nook-fakes.
+function* calls() {
+  const all = JSON.parse(readFileSync(join(dir, "calls.json"), "utf8"));
+  yield* all;
+  const file = join(dir, "told");
+  const told = () => (existsSync(file) ? readFileSync(file, "utf8").length : 0);
+  const before = told();
+  if (!existsSync(join(dir, "works-until-told"))) return;
+  for (let more = 3; more > 0; ) {
+    if (told() > before) more -= 1;
+    yield all.at(-1);
+  }
+}
+
 async function run() {
   converse();
   const hooks = [];
   const shellHooks = [];
+  const after = [];
   const ctx = {
     tool: {
       hook: async (name, hook) => {
         if (name === "execute.before") hooks.push(hook);
+        if (name === "execute.after") after.push(hook);
       },
     },
     shell: {
@@ -136,18 +152,31 @@ async function run() {
     } catch {}
   }
   const results = [];
-  for (const [name, input] of JSON.parse(readFileSync(join(dir, "calls.json"), "utf8"))) {
+  for (const [name, input] of calls()) {
     const tool = name === "Bash" ? "shell" : name;
     const id = `call-${results.length + 1}`;
     let refusal = null;
+    const call = { tool, codemode: false, sessionID: "fake", agent: "build", id, input };
     try {
-      const call = { tool, codemode: false, sessionID: "fake", agent: "build", id, input };
       for (const hook of hooks) await hook(call);
     } catch (error) {
       refusal = error.message;
     }
     results.push([name, refusal]);
-    if (refusal === null && tool === "shell") await shell(input.command, shellHooks);
+    if (refusal !== null) continue;
+    if (tool === "shell") await shell(input.command, shellHooks);
+    // A subagent that works meanwhile has a conversation of its own, and a call can fail as a whole.
+    // Neither gives the agent anything.
+    const printed = { type: "text", text: "what the tool printed" };
+    const give = async (sessionID, result) => {
+      for (const hook of after) await hook({ ...call, sessionID, ...result });
+      return result.result?.content.slice(1).map(({ text }) => text) ?? [];
+    };
+    const completed = () => ({ status: "completed", result: { content: [printed] } });
+    const lost = await give("fake-subagent", completed());
+    if (lost.length > 0) throw new Error("a subagent got what is for the agent");
+    await give("fake", { status: "error", error: new Error("it failed") });
+    for (const text of await give("fake", completed())) note("told", text);
   }
   // The file gets its name once it is whole, because a test may read it at any moment.
   const file = join(dir, "results.json");

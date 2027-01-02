@@ -250,8 +250,8 @@ fn each_of_list(text: &str) -> Cow<'_, str> {
     Cow::Owned(crate::list(all))
 }
 
-/// The names of the values that are sentences.
-const SENTENCES: [&str; 5] = ["how", "why", "change", "note", "reason"];
+/// The names of the values that are sentences, or that can have a command with a `; ` in them.
+const SENTENCES: [&str; 6] = ["how", "why", "change", "note", "reason", "did"];
 
 /// Some values are words of the daemon too, and their names say which.
 fn again(name: &str, value: &str) -> String {

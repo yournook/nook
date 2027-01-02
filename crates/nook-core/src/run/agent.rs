@@ -215,6 +215,9 @@ pub async fn run(
                     }
                 }
             };
+            if let Some(asking) = &asking {
+                asking.ends_in(timeout);
+            }
             // In a box, because each of those around it would hold a copy.
             let working = Box::pin(step::run(supervisor, store, id, command, timeout, is_over));
             let ended = printed::follow(asking.as_ref(), run.logs, working).await;
@@ -227,6 +230,7 @@ pub async fn run(
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
+    let latest = asking.as_ref().and_then(Asking::latest);
     drop(asking);
     if let Some(reason) = lost {
         // Another run in the same conversation would do no better.
@@ -245,7 +249,8 @@ pub async fn run(
     let is_over = ended.as_ref().is_ok_and(|ended| ended.stopped.is_ok());
     let is_gone = is_over || ended.is_err();
     let mut cause = Cause::of(&ended, limit);
-    let (mut trigger, mut reason) = outcome(ended, limit, &format!("{timeout:?}"));
+    let (mut trigger, mut reason) =
+        outcome(ended, limit, &timed_out(&format!("{timeout:?}"), latest));
     let ends = end(trigger, reason.clone(), cause)?;
     if let Err(error) = record_said(store, id, unheard, note) {
         // Nobody records anymore whether the agent was heard.
@@ -454,6 +459,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     left::note(store, run.repo, id).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
+    let latest = asking.as_ref().and_then(Asking::latest);
     drop(asking);
     let has_message = host.watch.end_session();
     if let Some(reason) = lost {
@@ -467,7 +473,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
     let is_over = ended.as_ref().map_or(true, |ended| ended.stopped.is_ok());
     let not_started = ended.is_err();
     let waited = format!("{timeout:?} without input or output");
-    let (mut trigger, mut reason) = outcome(ended, None, &waited);
+    let (mut trigger, mut reason) = outcome(ended, None, &timed_out(&waited, latest));
     let mut unused = None;
     if is_over && !has_message {
         let left = untouched().await;
@@ -822,14 +828,24 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
     })
 }
 
-/// `waited` says how long an agent that timed out ran.
+/// The reason of an agent that was stopped at its limit. `waited` says how long it ran, and `latest`
+/// what it did last.
+fn timed_out(waited: &str, latest: Option<String>) -> String {
+    let reason = format!("the agent timed out after {waited}");
+    match latest {
+        Some(latest) => format!("{reason}; what it did last, the latest first: {latest}"),
+        None => reason,
+    }
+}
+
+/// `timed_out` is the reason if the agent did.
 fn outcome(
     ended: Result<Ended, Error>,
     limit: Option<ReachedLimit>,
-    waited: &str,
+    timed_out: &str,
 ) -> (Trigger, String) {
     match ended {
-        Ok(ended) => judge(ended, limit, waited),
+        Ok(ended) => judge(ended, limit, timed_out),
         Err(error @ Error::Interrupted { .. }) => (Trigger::Interrupted, describe(&error)),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     }
@@ -1055,7 +1071,7 @@ async fn guard(
     }
 }
 
-fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, String) {
+fn judge(ended: Ended, limit: Option<ReachedLimit>, timed_out: &str) -> (Trigger, String) {
     let (trigger, reason) = match ended.end {
         // It can exit with code 0 because the daemon told it to end.
         Ok(End::Exited(status)) if status.success() && ended.daemon_stopping => (
@@ -1085,10 +1101,7 @@ fn judge(ended: Ended, limit: Option<ReachedLimit>, waited: &str) -> (Trigger, S
             Trigger::AgentSucceeded,
             "the user finished the conversation".to_owned(),
         ),
-        Ok(End::TimedOut) => (
-            Trigger::AgentTimedOut,
-            format!("the agent timed out after {waited}"),
-        ),
+        Ok(End::TimedOut) => (Trigger::AgentTimedOut, timed_out.to_owned()),
         Err(error) => (Trigger::AgentFailed, describe(&error)),
     };
     match ended.stopped {

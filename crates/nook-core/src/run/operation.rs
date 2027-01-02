@@ -14,7 +14,7 @@ use std::fs::File;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::SystemTime;
+use std::time::{Duration, Instant, SystemTime};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -36,8 +36,13 @@ pub use nook_protocol::operation::*;
 
 pub(crate) use guard::Guard;
 
+use ending::Ending;
+use latest::Latest;
+
+mod ending;
 pub mod event;
 mod guard;
+mod latest;
 
 /// Those of the agents have about 30 bytes.
 const ID_LIMIT: usize = 128;
@@ -84,6 +89,9 @@ struct Run {
     /// Asked without the lock of the run, because it can wait for a disk.
     guard: Arc<Guard>,
     log: OperationLog,
+    latest: Latest,
+    /// `None` if nobody stops the agent at a known time.
+    ending: Option<Ending>,
     /// The ID that the agent gave last.
     session: Option<String>,
     /// The file that the agent named last.
@@ -133,6 +141,8 @@ impl Hooks {
             number: task.runs,
             guard: Arc::new(guard),
             log: OperationLog::create(logs)?,
+            latest: Latest::new(&task.worktree),
+            ending: None,
             session: None,
             transcript: None,
             is_heard: false,
@@ -150,12 +160,13 @@ impl Hooks {
         })
     }
 
-    /// What asks nothing is answered with [`Answer::Allow`]. What cannot be kept is only logged,
+    /// What asks nothing is answered with [`Answer::Allow`]. An agent whose run is nearly over is
+    /// told so with the first answer of which it reads the news. What cannot be kept is only logged,
     /// and the agent can go on.
     ///
     /// This blocks. An operation can name a file on a disk that does not answer. Only its own
     /// answer waits for that then. The run can end meanwhile, and nothing of the operation is kept.
-    pub fn hear(&self, secret: &str, message: Message) -> Result<Answer, Error> {
+    pub fn hear(&self, secret: &str, message: Message) -> Result<Answered, Error> {
         let asked = { lock(&self.runs).get(secret).cloned() }.ok_or_else(unknown_secret)?;
         let mut run = lock(&asked);
         run.refs.hear(false);
@@ -176,8 +187,12 @@ impl Hooks {
             return Err(unknown_secret());
         }
         let (line, answer) = match message.said {
-            Said::Started => return Ok(Answer::Allow),
+            Said::Started => {
+                let (answer, news) = (Answer::Allow, None);
+                return Ok(Answered { answer, news });
+            }
             Said::Ended { call, end } => {
+                run.latest.ended(&call, end);
                 let ended = Line::Ended {
                     run: number,
                     at,
@@ -192,6 +207,7 @@ impl Hooks {
                     run.refs.hear(true);
                 }
                 let operation = operation.to_keep();
+                run.latest.add(call.clone(), &operation, &answer);
                 if let Answer::Refuse(refusal) = &answer {
                     let refused = OperationRefused {
                         operation: operation.clone(),
@@ -216,7 +232,13 @@ impl Hooks {
         if let Err(error) = run.log.add(&line) {
             run.not_kept(&error);
         }
-        Ok(answer)
+        let can_be_told = message.can_be_told && answer == Answer::Allow;
+        let ending = { run.ending.as_mut() }.filter(|_| can_be_told);
+        let news = ending.and_then(|ending| ending.to_tell(Instant::now()));
+        if news.is_some() {
+            tracing::info!(%task, "told the agent that its time is nearly over");
+        }
+        Ok(Answered { answer, news })
     }
 
     fn record(&self, run: &Run, record: impl FnOnce(&mut EventStore) -> Result<(), Error>) -> bool {
@@ -293,6 +315,17 @@ impl Asking<'_> {
             (SECRET.to_owned(), self.secret.clone()),
             (DIR.to_owned(), dir),
         ])
+    }
+
+    /// The agent is stopped after `limit` from now on. It is told so shortly before, once for each
+    /// call of this.
+    pub(crate) fn ends_in(&self, limit: Duration) {
+        lock(&self.run).ending = Some(Ending::new(Instant::now(), limit));
+    }
+
+    /// What the agent did last, for a person. `None` if it told of no operation.
+    pub(crate) fn latest(&self) -> Option<String> {
+        lock(&self.run).latest.describe()
     }
 
     /// `known` is recorded already.

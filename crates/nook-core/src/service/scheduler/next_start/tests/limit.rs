@@ -111,6 +111,7 @@ impl App {
         let message = Message {
             session: Some("0a218508-f669-482b-ad25-ea58910aeb76".to_owned()),
             transcript: Some(record.to_owned()),
+            can_be_told: false,
             said: Said::Started,
         };
         self.scheduler.hooks().hear(&secret, message).unwrap();

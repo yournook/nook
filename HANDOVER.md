@@ -33,6 +33,10 @@ Paths without a crate are in `crates/nook-core/src`; `sched/` is `service/schedu
 - The tests in `run/shell/programs/tests.rs` ended each process that the list of a session names. With
   a mutant in that list, that is every process of the user: here it ended the whole run of
   cargo-mutants, and it would have ended a runner of CI or a Mac. They now ask about each one first.
+- Tests for what only the mutants showed: a process that runs right now, a text that the terminal has
+  no room for yet, a restart that only a lead plans, a shell that ends while somebody looks at it, and
+  why a recording cannot be created.
+- `hello` itself asks whether a person or a lead is there, and only for a client with another protocol.
 - The documents say what can still end a terminal for a lead, and that `ctrl+c` waits behind what was
   typed before it while the profile runs.
 
@@ -89,13 +93,21 @@ On Linux x86-64 with Git 2.43, in a container with 4 cores. "As a user" means a 
   with `--exclude nook-app`: no warning.
 - `gui` without `nook-app`, as root: 168 of 170 tests passed. The other two need a directory that
   cannot be written, which root always can; as a user, all 45 tests of their crate passed.
-- All tests of the workspace as a user, at `9b517b65`: 6088 of 6146 passed. One of the 58 failures was a
-  rule about the scripts of tests, which `09b7d933` follows. One is not from this branch (below).
-  The others came from the container: no `sshd` and no `cargo` in the path, a binary owned by root,
-  a umask of 002, and a clone with another owner.
-- `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only` fails
-  here every time, also at `a6dfef9a`, before all corrections (4 of 4 runs). I did not look for
-  the cause.
-- `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`, as a user: all 5
-  tests passed, with 30 of 30 cases.
-- **Not finished yet:** all tests again at the last commit, and cargo-mutants.
+- At `4ce5dbf3`, the last commit with code, as a user: `cargo nextest run --workspace`, 6150 of 6151
+  tests passed, and the end-to-end cases (`e2e_script -- --include-ignored`) passed, 30 of 30.
+- The one that failed is
+  `merge_by_itself::without_a_connection_a_round_looks_at_the_base_branch_for_one_task_only`. It fails
+  here every time, also at `a6dfef9a`, before all corrections (4 of 4 runs). I did not look for the
+  cause. In the run of cargo-mutants, it counts as a test that fails without a mutant.
+- cargo-mutants with `scripts/mutants.py`, for all lines since `a6dfef9a`, at `4ce5dbf3`: 249 mutants,
+  196 caught, none missed, 50 do not compile, and 3 are only for macOS and were not tried. Two of
+  these are in `list` in `system/supervisor.rs`.
+- Two tests failed once each while the computer had far too much to do:
+  `daemon::a_killed_daemon_leaves_no_stale_lock` and
+  `status::the_tasks_of_each_release_are_the_same_after_an_update`. Both passed in the full run, and
+  8 more times in a row. I changed neither.
+
+## What is missing
+
+- Nothing ran on macOS, and `nook-app` was not compiled.
+- T6 and `gui/apps/ios`, as agreed.

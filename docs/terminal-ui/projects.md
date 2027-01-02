@@ -85,7 +85,7 @@ In a stopped project, no agent and no gate starts until you start the project ag
 
 **nook stops a project by itself in two cases.** If [the Git settings, a hook, or the default branch](../security-model.md#what-nook-protects) change while a task runs, the task ends in an Error. Every later task would run with the change, so nook also stops the project, and the reason names what changed. Look at the change, undo it if you didn't want it, and start the project. Until then, the reason stays, even if you stop the project yourself. A setting of only the worktree of the task doesn't stop the project.
 
-The other case is a `nook.toml` that [changed in your clone](../security-model.md#what-nook-protects) while an agent or a lead worked there, and that GitHub doesn't have. No task starts with it before you have looked at it and started the project.
+In the other case, something that [decides the gates of later tasks](../security-model.md#what-nook-protects) changed while an agent or a lead worked there, and it is neither on GitHub nor did you change it through nook. The reason names each difference, with what it was and what it is. No task starts before you have looked at that and started the project.
 
 If you change such a setting yourself while a task waits before a gate, nook can't tell that from a change by the gate before it. The task ends in an Error.
 

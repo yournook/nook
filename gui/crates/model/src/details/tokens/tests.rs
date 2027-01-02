@@ -7,7 +7,7 @@ use nook_protocol::purpose::Purpose;
 use nook_protocol::status::{AgentReport, TaskDetails};
 use nook_protocol::task::TaskState;
 use nook_protocol::task::samples::task;
-use nook_protocol::tokens::{Amount, Tokens};
+use nook_protocol::tokens::{Amount, Tokens, TokensSoFar};
 
 use super::tokens;
 use crate::card::{Card, Now};
@@ -69,7 +69,7 @@ fn a_card_says_how_many_tokens_its_task_used_if_that_is_known() {
         zone: &zone,
     };
     let mut task = task(TaskState::Running);
-    task.tokens = Box::default();
+    *task.tokens = TokensSoFar::default();
     task.tokens.start();
     assert_eq!(Card::of(&task, now).tokens, None);
     task.tokens.add(of(2_500));

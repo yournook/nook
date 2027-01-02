@@ -635,6 +635,7 @@ fn line_style(theme: Theme, kind: LineKind) -> (Style, Option<Hue>) {
         LineKind::Waits => (theme.fg(Hue::Yellow), None),
         LineKind::Author => (theme.fg(Hue::Mauve), None),
         LineKind::Quiet => (theme.fg(Hue::Dim), None),
+        LineKind::Heading => (theme.bold(Hue::Text), None),
     }
 }
 

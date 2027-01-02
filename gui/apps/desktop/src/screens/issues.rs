@@ -57,7 +57,7 @@ pub fn open(key: ProjectKey, window: &mut Window, cx: &mut App) {
     shell::open(view, window, cx);
 }
 
-struct Issues {
+pub(crate) struct Issues {
     key: ProjectKey,
     find: Entity<Field>,
     open: Option<OpenIssues>,

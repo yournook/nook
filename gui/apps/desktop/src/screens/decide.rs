@@ -147,9 +147,9 @@ impl Made {
     }
 }
 
-pub(super) struct Asking {
+pub(crate) struct Asking {
     pub(super) key: TaskKey,
-    pub(super) by: Do,
+    pub(crate) by: Do,
     /// The window of the task, if that asks and the person is done with the task then.
     pub(super) from: Option<WeakEntity<TaskWindow>>,
     title: SharedString,

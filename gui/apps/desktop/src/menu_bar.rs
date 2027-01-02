@@ -2,22 +2,21 @@
 //! window, unless the person does not want it.
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::{fs, io};
 
-use gpui::{App, AppContext as _, Context, Entity, Global, QuitMode, Window};
+use gpui::{App, AppContext as _, Context, Entity, Global, Window};
 use nook_app_model::TaskKey;
 use nook_app_model::card::Card;
 use nook_app_model::clean::one_line;
+use nook_app_model::nook_client::ui_settings::Setting;
 use nook_words::say;
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use crate::home;
 use crate::mac::{Item, Row};
 use crate::nook::Nook;
 use crate::screens::new_task::NewTaskDialog;
 use crate::screens::quit::quit;
+use crate::settings::{Chosen, is_on};
 use crate::shell::{self, Shell};
 use crate::window;
 
@@ -26,46 +25,10 @@ const MOST: usize = 8;
 /// How many letters of a title or a reason, because a menu is as wide as its longest row.
 const WIDEST: usize = 60;
 
-const KEEPS: &str = "on";
-const KEEPS_NOT: &str = "off";
-
-struct Kept {
-    keeps: bool,
-    file: PathBuf,
-}
-
-impl Global for Kept {}
-
-/// As the person chose it the last time. These are the own files of the app.
-pub fn start(files: &Path, cx: &mut App) {
-    let file = files.join("menu-bar");
-    let text = fs::read_to_string(&file).unwrap_or_default();
-    let keeps = text.trim() != KEEPS_NOT;
-    cx.set_global(Kept { keeps, file });
-    let_end(cx);
-}
-
 /// Whether nook stays in the menu bar.
 #[must_use]
 pub fn keeps(cx: &App) -> bool {
-    cx.global::<Kept>().keeps
-}
-
-/// From now on. It fails if it is not kept for the next time.
-pub fn keep(keeps: bool, cx: &mut App) -> io::Result<()> {
-    cx.global_mut::<Kept>().keeps = keeps;
-    let_end(cx);
-    let word = if keeps { KEEPS } else { KEEPS_NOT };
-    home::keep(&cx.global::<Kept>().file, word)
-}
-
-/// Nobody finds an app that has neither a window nor an item.
-fn let_end(cx: &mut App) {
-    cx.set_quit_mode(if keeps(cx) {
-        QuitMode::Explicit
-    } else {
-        QuitMode::LastWindowClosed
-    });
+    is_on(Setting::MenuBar, cx)
 }
 
 struct MenuBar {
@@ -82,7 +45,7 @@ pub fn follow(cx: &mut App) {
     let menu_bar = cx.new(|cx: &mut Context<MenuBar>| {
         cx.observe(&Nook::of(cx), |it, _, cx| it.settle(cx))
             .detach();
-        cx.observe_global::<Kept>(MenuBar::settle).detach();
+        cx.observe_global::<Chosen>(MenuBar::settle).detach();
         let mut menu_bar = MenuBar { item: None };
         menu_bar.settle(cx);
         menu_bar

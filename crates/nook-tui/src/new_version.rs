@@ -9,7 +9,8 @@ use std::time::{Duration, SystemTime};
 
 use nook_client::Address;
 use nook_client::update::{
-    Choice, Dialog, LOOK_EVERY, Next, Part, Program, Progress, Stage, Version, Watch, Work, Worker,
+    Choice, Dialog, LOOK_EVERY, Next, NoteLine, Part, Program, Progress, Stage, Version, Watch,
+    Work, Worker, note_lines,
 };
 use nook_protocol::paths::NookDir;
 use nook_protocol::protocol::GroupId;
@@ -18,7 +19,7 @@ use nook_words::say;
 
 use crate::Message;
 use crate::app::{App, Bottom};
-use crate::doc::{Doc, LineKind, Pager};
+use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
 use crate::input::{WHEEL_ROWS, letter_hint};
 use crate::last::Last;
 use crate::machine::MachineId;
@@ -55,6 +56,7 @@ impl NewVersion {
 
     fn write(&mut self) {
         let mut lines = Vec::new();
+        let mut of_release = Vec::new();
         for sentence in self.dialog.sentences() {
             if !lines.is_empty() {
                 lines.push((LineKind::Plain, String::new()));
@@ -79,8 +81,7 @@ impl NewVersion {
                         say!("What is new in nook {version}:", version),
                     ));
                     lines.push((LineKind::Plain, String::new()));
-                    let notes = notes.lines().map(str::to_owned);
-                    lines.extend(notes.map(|line| (LineKind::Plain, line)));
+                    of_release = note_lines(notes);
                 } else {
                     let says = say!("The page of nook {version} says what is new.", version);
                     lines.push((LineKind::Quiet, says));
@@ -88,7 +89,18 @@ impl NewVersion {
             }
             _ => {}
         }
-        self.pager.replace(Doc::written(&lines));
+        let mut doc = Doc::new(Kind::Styled).broken(Breaks::BetweenWords);
+        for (kind, text) in lines {
+            doc.add(kind, &text);
+        }
+        for line in of_release {
+            match line {
+                NoteLine::Heading(text) => doc.add(LineKind::Heading, &text),
+                NoteLine::Point(text) => doc.add_hanging(LineKind::Plain, 2, &format!("• {text}")),
+                NoteLine::Plain(text) => doc.add(LineKind::Plain, &text),
+            }
+        }
+        self.pager.replace(doc);
     }
 }
 

@@ -77,6 +77,43 @@ pub struct Newer {
     pub notes: Option<String>,
 }
 
+/// A line of [`Newer::notes`] without its marks. A link in it stays what somebody wrote.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NoteLine {
+    Heading(String),
+    Point(String),
+    Plain(String),
+}
+
+/// For [`Newer::notes`].
+#[must_use]
+pub fn note_lines(notes: &str) -> Vec<NoteLine> {
+    let line = |line: &str| {
+        let text = line.trim();
+        let after_marks = text.trim_start_matches('#');
+        let marks = text.len() - after_marks.len();
+        let point = text.strip_prefix("- ").or_else(|| text.strip_prefix("* "));
+        if let Some(point) = point {
+            NoteLine::Point(without_bold(point.trim_start()))
+        } else if (1..=6).contains(&marks) && after_marks.starts_with(' ') {
+            NoteLine::Heading(without_bold(after_marks.trim_start()))
+        } else {
+            NoteLine::Plain(without_bold(line))
+        }
+    };
+    notes.lines().map(line).collect()
+}
+
+/// Leaves what is between two \` as it is: `**` can be a part of a path there.
+fn without_bold(text: &str) -> String {
+    let parts = text.split('`').enumerate();
+    let parts = parts.map(|(at, part)| match at % 2 {
+        0 => part.replace("**", ""),
+        _ => part.to_owned(),
+    });
+    parts.collect::<Vec<_>>().join("`")
+}
+
 /// What a screen shows at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Line {

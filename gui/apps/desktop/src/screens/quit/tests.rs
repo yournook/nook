@@ -5,8 +5,8 @@ use nook_app_model::review::Attempt;
 
 use super::*;
 use crate::fake::{Fake, key, until, window as window_of};
-use crate::menu_bar;
 use crate::screens::new_task::NewTaskDialog;
+use crate::settings::tests::with_file;
 
 fn press(keys: &str, cx: &mut VisualTestContext) {
     cx.simulate_keystrokes(keys);
@@ -121,11 +121,8 @@ fn only_what_can_still_be_sent_is_asked_about(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn without_the_menu_bar_closing_the_window_asks_too(cx: &mut TestAppContext) {
-    let (shell, files, cx) = window_of(&Fake::new(), cx);
-    cx.update(|_, cx| {
-        menu_bar::start(files.path(), cx);
-        menu_bar::keep(false, cx).unwrap();
-    });
+    let (shell, _files, cx) = window_of(&Fake::new(), cx);
+    let _home = with_file("[menu_bar]\nkeep = false\n", cx);
     press("cmd-n", cx);
     cx.simulate_input("Write this");
     assert!(!cx.simulate_close());

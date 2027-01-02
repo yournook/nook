@@ -6,7 +6,8 @@ use nook_app_model::nook_protocol::project::group::ProjectGroup;
 use nook_app_model::{LeadKey, MachineId, Scope};
 
 use super::*;
-use crate::fake::{Fake, until, window};
+use crate::fake::{Fake, key, until, window};
+use crate::settings::tests::with_file;
 use crate::shell::Shell;
 
 fn lead_of(of: LeadOf) -> LeadKey {
@@ -82,6 +83,39 @@ fn the_lead_of_a_group_is_started_and_cleared_as_that_of_the_group(cx: &mut Test
         cx.simulate_keystrokes("cmd-enter");
         fake.count(r#"clear lead {"group":"shop"}"#) > 0
     });
+}
+
+/// Once the agent is gone, nobody types to it.
+#[gpui::test]
+fn the_key_for_typing_can_decide_after_the_conversation(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let _home = with_file("[keys.talk]\napprove = \"enter\"\n", cx);
+    cx.update(|window, cx| open(key(1), window, cx));
+    cx.run_until_parked();
+    let talk = shell.read_with(cx, |shell, _| shell.front::<Talk>().unwrap());
+    cx.update(|window, cx| {
+        talk.update(cx, |talk, cx| {
+            talk.phase = Phase::Ended;
+            window.focus(&talk.focus, cx);
+        });
+    });
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let asks = shell.read_with(cx, |shell, _| shell.front::<decide::Asking>());
+    let by = asks.map(|asks| asks.read_with(cx, |asks, _| asks.by));
+    assert_eq!(by, Some(Do::Approve));
+}
+
+#[gpui::test]
+fn how_to_type_names_the_key_in_use(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let talk = with_lead_of_shop(&shell, cx);
+    let hint = |cx: &mut VisualTestContext| cx.update(|_, cx| talk.read(cx).how_to_type(cx));
+    assert_eq!(hint(cx).as_deref(), Some("enter to type"));
+    let text = "[keys.lead]\nopen = \"x\"\n[keys.talk]\nopen = \"y\"\n";
+    let _home = with_file(text, cx);
+    assert_eq!(hint(cx).as_deref(), Some("x to type"));
 }
 
 #[gpui::test]

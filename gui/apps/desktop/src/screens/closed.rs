@@ -10,7 +10,7 @@ use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::{ProjectView, Scope, Snapshot, TaskKey};
 use nook_words::say;
 
-use super::task;
+use super::{decide, issues, task};
 use crate::keys;
 use crate::nook::Nook;
 use crate::shell::{self, close};
@@ -158,7 +158,7 @@ impl Render for Closed {
             _ => say!("Their worktrees are gone. A dropped task can run again from its branch."),
         };
         sheet(cx)
-            .key_context("List")
+            .key_context("Closed")
             .track_focus(&self.focus)
             .w(px(1080.))
             .max_h(px(712.))
@@ -166,9 +166,26 @@ impl Render for Closed {
             .on_action(cx.listener(|view, _: &keys::Down, _, cx| view.step(1, cx)))
             .on_action(cx.listener(|view, _: &keys::First, _, cx| view.step(isize::MIN, cx)))
             .on_action(cx.listener(|view, _: &keys::Last, _, cx| view.step(isize::MAX, cx)))
+            .on_action(cx.listener(|view, _: &keys::PageUp, _, cx| view.step(-3, cx)))
+            .on_action(cx.listener(|view, _: &keys::PageDown, _, cx| view.step(3, cx)))
             .on_action(
                 cx.listener(|view, _: &keys::Confirm, window, cx| view.open_task(window, cx)),
             )
+            .on_action(cx.listener(|view, act: &keys::Act, window, cx| {
+                if let Some(key) = view.keys(cx).get(view.at) {
+                    decide::start(key, act.0, None, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|view, _: &keys::ReadIssue, window, cx| {
+                if let Some(key) = view.keys(cx).get(view.at) {
+                    issues::read_of_task(key, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|view, _: &keys::OpenOnGitHub, window, cx| {
+                if let Some(key) = view.keys(cx).get(view.at) {
+                    decide::open_on_github(key, window, cx);
+                }
+            }))
             .child(
                 div()
                     .flex()

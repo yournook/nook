@@ -14,6 +14,7 @@ use gpui::{
     SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, outline, point, prelude::*, px, size,
 };
+use nook_app_model::nook_client::ui_settings::Setting;
 use nook_app_model::nook_protocol::terminal::TerminalSize;
 use nook_app_model::nook_protocol::text::plain;
 use nook_words::say;
@@ -23,6 +24,7 @@ use super::buffer::{from_utf16, word_at};
 use super::field::{Copy, Paste, SelectAll};
 use super::fonts;
 use super::theme::{ActiveTheme as _, Theme};
+use crate::settings::is_on;
 
 pub mod encode;
 mod palette;
@@ -162,7 +164,7 @@ impl Terminal {
         let may_copy = self
             .released_at
             .is_some_and(|at| at.elapsed() < COPIES_WITHIN);
-        if let Some(text) = copied.filter(|_| may_copy) {
+        if let Some(text) = copied.filter(|_| may_copy && is_on(Setting::Copy, cx)) {
             self.released_at = None;
             cx.write_to_clipboard(ClipboardItem::new_string(plain(&text)));
         }
@@ -185,6 +187,7 @@ impl Terminal {
     /// Back in what was printed, or forth.
     pub fn scroll_by(&mut self, rows: isize, cx: &mut Context<Self>) {
         let screen = self.parser.screen_mut();
+        // The screen stops at the first row that it has.
         screen.set_scrollback(screen.scrollback().saturating_add_signed(rows));
         cx.notify();
     }
@@ -893,6 +896,7 @@ mod tests {
     use gpui::{Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px};
 
     use super::{Terminal, TerminalEvent, bindings};
+    use crate::settings::tests::with_file;
     use crate::ui::theme::Theme;
 
     type Told = Rc<RefCell<Vec<TerminalEvent>>>;
@@ -994,5 +998,30 @@ mod tests {
         cx.simulate_keystrokes("cmd-c");
         let copied = cx.read_from_clipboard().and_then(|item| item.text());
         assert_eq!(copied.as_deref(), Some("日本 and"));
+    }
+
+    #[gpui::test]
+    fn an_agent_writes_the_clipboard_only_if_the_person_lets_it(cx: &mut TestAppContext) {
+        cx.executor().allow_parking();
+        cx.update(crate::set_up);
+        let (terminal, _, cx) = open(cx);
+        // It takes the mouse.
+        terminal.update(cx, |terminal, cx| {
+            terminal.print(b"\x1b[?1000h\x1b[?1006h", cx);
+        });
+        let copies = |cx: &mut VisualTestContext| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string("mine".to_owned()));
+            let at = terminal.read_with(cx, |terminal, _| terminal.origin);
+            cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
+            cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::none());
+            // `hi`, as a program in the terminal writes it.
+            terminal.update(cx, |terminal, cx| {
+                terminal.print(b"\x1b]52;c;aGk=\x07", cx);
+            });
+            cx.read_from_clipboard().and_then(|item| item.text())
+        };
+        assert_eq!(copies(cx).as_deref(), Some("hi"));
+        let _home = with_file("[clipboard]\ncopy = false\n", cx);
+        assert_eq!(copies(cx).as_deref(), Some("mine"));
     }
 }

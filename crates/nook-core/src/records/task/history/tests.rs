@@ -1227,7 +1227,8 @@ fn work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that
     use TaskState::{Error, NeedsReview, Preparing, Running, Verifying};
     let told = || Event::EndAnnounced(EndAnnounced {});
     let done = || Event::DoneSaid(DoneSaid {});
-    let ends = || step(Running, Trigger::AgentSucceeded);
+    let by = |trigger| step(Running, trigger);
+    let ends = || by(Trigger::AgentSucceeded);
     let goes_on = || {
         [
             step(Verifying, Trigger::WorkUnfinished),
@@ -1251,9 +1252,19 @@ fn work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that
         (vec![vec![told()]], None),
         (vec![vec![told(), ends()]], Some(1)),
         (vec![vec![told(), done(), ends()]], None),
-        // Its limit ended it, so it is known anyway that there can be more to do.
+        (vec![vec![told(), done(), by(Trigger::AgentFailed)]], None),
         (
-            vec![vec![told(), step(Running, Trigger::AgentTimedOut)]],
+            vec![vec![
+                told(),
+                ends(),
+                solves(),
+                told(),
+                by(Trigger::AgentFailed),
+            ]],
+            Some(1),
+        ),
+        (
+            vec![vec![ends(), solves(), told(), by(Trigger::DaemonCrashed)]],
             None,
         ),
         (vec![vec![told(), ends()], goes_on().into()], Some(1)),
@@ -1283,5 +1294,14 @@ fn work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that
         ),
     ] {
         assert_eq!(unfinished(&more), expected, "{more:?}");
+    }
+    for end in [
+        Trigger::AgentFailed,
+        Trigger::AgentTimedOut,
+        Trigger::Interrupted,
+        Trigger::DaemonCrashed,
+    ] {
+        let ended = vec![told(), by(end)];
+        assert_eq!(unfinished(&[ended]), Some(1), "{end}");
     }
 }

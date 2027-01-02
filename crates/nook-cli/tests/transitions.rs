@@ -836,6 +836,28 @@ fn an_agent_that_ends_when_it_is_told_may_not_be_done() {
     fixture.assert_caused("an_agent_that_ends_when_it_is_told_may_not_be_done");
 }
 
+/// It was told in the first run, which then failed. The second one has time, and its gate passes, but
+/// it does not say that nothing is missing.
+#[test]
+fn work_stays_unfinished_if_the_agent_that_was_told_fails() {
+    let home = TempHome::new();
+    let claude = FakeCli::write_to(&home.path().join("agent"), Cli::ClaudeCode);
+    claude.will_call(&[bash("echo x >> added")]);
+    claude.will_work_until_told();
+    claude.will_fail("The second half is missing.", "");
+    let config = format!(
+        "kind = \"claude-code\"\nargs = [\"{{prompt}}\"]\ntimeout = \"10s\"\n{PASSING}\
+         [retry]\nmax = 1\nwait = \"1s\"\non = [\"agent\"]\n"
+    );
+    let fixture = Project::with_command(home, &claude.path(), &config);
+
+    fixture.nook(&["run", "a prompt", "--wait"], 5);
+    claude.will_succeed();
+
+    let stopped = fixture.wait_for_state(1, NeedsReview.as_str());
+    assert_eq!(stopped["signals"][0]["kind"], "work_unfinished");
+}
+
 /// The agent of task 2 does not know its conversation anymore, so the gates run without the merge.
 #[test]
 fn the_agent_is_asked_to_solve_a_conflict_before_the_gates() {

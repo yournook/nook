@@ -130,6 +130,8 @@ fn a_line_is_there_until_the_person_wants_to_hear_of_it_later() {
 #[test]
 fn another_program_in_the_place_is_found_and_an_older_one_is_no_news() {
     let here = Here::new();
+    keep_answer(&here.nook, Version::own(), None).unwrap();
+    assert_eq!(newer_than(&here.nook, Version::own()), None);
     keep_answer(&here.nook, version("99.0.0"), None).unwrap();
     let mut watch = here.watch();
     here.install(&Version::own().to_string());

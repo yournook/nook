@@ -115,6 +115,12 @@ fn what_was_cut_off_makes_the_numbers_a_lower_bound() {
             true,
             "221+ 101+ 20+ 40+ 60+ 8+",
         ),
+        // The sums are larger all the same, because a compaction is only in them.
+        (
+            vec![begin.clone(), one.clone(), sums(3, 300), two.clone()],
+            true,
+            "480+ 300+ 30+ 60+ 90+ 12+",
+        ),
         // The sums lack one.
         (
             vec![begin.clone(), one.clone(), two, sums(1, 100)],
@@ -180,7 +186,8 @@ fn an_answer_in_two_conversations_of_a_run_counts_once() {
     let dir = Dir::new("claude-two");
     let one = user(11) + &answer(11, "msg_1", "m", 100);
     dir.write(ONE, &(one.clone() + &sums(1, 100, 0.5)));
-    dir.write("8a1d.jsonl", &(one + &answer(12, "msg_2", "m", 1)));
+    let sums = sums(2, 101, 0.5);
+    dir.write("8a1d.jsonl", &(one + &answer(12, "msg_2", "m", 1) + &sums));
     let tokens = read(&dir, &[ONE, "8a1d.jsonl"], true);
     assert_eq!(shown(&tokens), "221+ 101+ 20+ 40+ 60+ 8+");
 }

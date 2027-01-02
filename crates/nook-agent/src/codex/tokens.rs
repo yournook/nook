@@ -106,8 +106,7 @@ struct Meta {
 struct Requests {
     has_answer: bool,
     unanswered: u32,
-    /// Whether the last end was one of them, and whether the last answer came right after such an
-    /// end.
+    /// Whether the last end was one of them, and whether the last answer came after such an end.
     is_last_unanswered: bool,
     follows_unanswered: bool,
 }
@@ -115,7 +114,7 @@ struct Requests {
 impl Requests {
     fn answer(&mut self) {
         self.has_answer = true;
-        self.follows_unanswered = take(&mut self.is_last_unanswered);
+        self.follows_unanswered = self.is_last_unanswered;
     }
 
     fn end(&mut self) {

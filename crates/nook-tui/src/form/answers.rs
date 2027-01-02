@@ -110,6 +110,7 @@ impl App {
             (Then::Changes { talk }, Err(error)) => self.changes_answered(talk, Err(error)),
             (Then::Lead(about), got) => self.lead_answered(about, got),
             (Then::Sync(about), got) => self.sync_answered(about, got),
+            (Then::BaseUpdated(project), got) => self.base_updated(&project, got),
             (Then::Tried, Ok(got)) if got.is_done() => {}
             (Then::Tried, Err(error)) => self.tell(Bottom::Wrong(one_line(&error))),
             // An answer of another kind than was asked for is said as an error.

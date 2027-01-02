@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use nook_protocol::account::AccountList;
+use nook_protocol::base::BaseStatus;
 use nook_protocol::board::{Board, Group};
 use nook_protocol::lead::LeadOf;
 use nook_protocol::project::ProjectName;
@@ -188,6 +189,12 @@ impl ProjectView {
     #[must_use]
     pub fn stop(&self) -> Option<&Stop> {
         self.live.as_ref()?.stop()
+    }
+
+    /// `None` until the daemon has said it, or if it cannot read the branch.
+    #[must_use]
+    pub fn base(&self) -> Option<&BaseStatus> {
+        self.live.as_ref()?.base()
     }
 }
 

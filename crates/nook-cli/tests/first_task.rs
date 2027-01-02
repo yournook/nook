@@ -199,7 +199,7 @@ fn a_task_that_passes_gets_a_pull_request() -> Commands {
     assert!(diff.contains(&format!("+{GOOD}")), "{diff}");
 
     project.github.merge(1, Merge::Commit);
-    project.run("git pull");
+    project.run("nook project update-base");
     project.assert_main_has_the_change();
     project.ran.take()
 }

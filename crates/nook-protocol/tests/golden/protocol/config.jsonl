@@ -6,6 +6,11 @@
   "kind": "config_recorded",
   "data": {
     "config_commit": "c0f1",
+    "settings_from": {
+      "from": "github",
+      "branch": "main",
+      "newer": 3
+    },
     "max_parallel": 1,
     "agents": [
       {

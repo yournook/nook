@@ -30,6 +30,8 @@ It can use the `nook` commands just as you do, such as `nook status`, `nook run 
 | Claude Code with `--permission-mode dontAsk`, that mode in its `--settings`, or `--print` | It would not ask, so nook refuses the command and shows it to you to run yourself |
 | Every other agent | nook knows no way to make it always ask, so it refuses the command and shows it to you to run yourself |
 
+**A project that nook stopped** can only be started by you, because [what the lead did](security-model.md#what-nook-protects) can be the reason. nook refuses `nook project start` to every lead then, and shows it to you.
+
 The commands are `nook task approve`, `reject`, `merge`, `close-pr`, and `drop`, and `nook issue agree`. With `nook --host`, only the questions of Claude Code protect you. The daemon on the other machine [doesn't know that an agent is asking](security-model.md#what-nook-protects), so it refuses nothing.
 
 ## The lead of a group

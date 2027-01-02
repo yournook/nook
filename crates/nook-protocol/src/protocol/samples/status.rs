@@ -2,6 +2,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use crate::account::event::samples::sample_account;
 use crate::agent::event::samples::sample_extended;
+use crate::base::{SettingsFrom, StartedBase, StartedFrom, WhyHere};
 use crate::by_hand::WorktreeNow;
 use crate::by_hand::samples::sample_by_hand;
 use crate::cause::samples::sample_needs_you;
@@ -129,6 +130,16 @@ fn sample_details() -> TaskDetails {
         start: Some(StartedAt {
             commit: "ba5e".to_owned(),
             contains: vec![TaskId::new(5).unwrap(), TaskId::new(6).unwrap()],
+            base: Some(StartedBase {
+                branch: "main".to_owned(),
+                from: StartedFrom::Here {
+                    why: WhyHere::OwnCommits { count: 2 },
+                },
+            }),
+        }),
+        settings_from: Some(SettingsFrom::Here {
+            branch: "main".to_owned(),
+            own: 2,
         }),
         commit: Some("c0ffee".to_owned()),
         commits_by_hand: sample_by_hand().commits,
@@ -289,6 +300,7 @@ pub fn all() -> Samples {
                 }),
                 issues: Some(Box::new(sample_sync())),
                 stop: Some(Box::new(sample_stop())),
+                base: Some(Box::new(crate::base::samples::base(0, 3))),
                 hints: vec!["the agent \"main\" has no `kind`".to_owned()],
             },
             Response::TaskDetails(Box::new(sample_details())),

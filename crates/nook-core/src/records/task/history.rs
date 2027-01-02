@@ -28,6 +28,7 @@ use crate::records::task_log;
 use crate::records::transition::Trigger;
 use crate::repository::bases::Bases;
 use crate::repository::task_git::sparse::staged::Expected;
+use nook_protocol::base::{SettingsFrom, StartedBase};
 use nook_protocol::by_hand::{ByHand, CommitBy, NewCommit};
 use nook_protocol::fix::Fault;
 
@@ -77,6 +78,8 @@ pub(crate) struct History {
     pub(crate) base_commit: Option<String>,
     /// The tasks whose changes `base_commit` has.
     pub(crate) contains: Vec<TaskId>,
+    /// Why the first worktree started where it did.
+    pub(crate) started_base: Option<StartedBase>,
     /// The commits that the task started with or may have merged since.
     pub(crate) bases: Bases,
     /// The update that the run brings in, until the branch has it or the run has ended.
@@ -325,6 +328,7 @@ impl History {
             Event::WorktreeCreated(created) => {
                 self.base_commit = Some(created.base_commit);
                 self.contains = created.contains;
+                self.started_base = created.base;
                 self.bases.add(created.from_github);
                 if self.readiness == Readiness::Removed {
                     self.readiness = Readiness::Unprepared;
@@ -866,6 +870,11 @@ impl History {
         self.found.run = run;
         self.found.risk = None;
         self.found.signals.clear();
+    }
+
+    /// Of the last run that has recorded its settings.
+    pub(crate) fn settings_from(&self) -> Option<&SettingsFrom> {
+        self.config.as_ref()?.settings_from.as_ref()
     }
 
     fn take_config(&mut self, config: ConfigRecorded) {

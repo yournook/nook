@@ -17,6 +17,7 @@ use super::Scheduler;
 use super::fixture::{App, until};
 use crate::records::status::TaskDetails;
 use crate::records::task::{TaskId, TaskState};
+use crate::repository::project::ProjectName;
 use crate::run::recovery::recover;
 use crate::system::lock::ProjectLock;
 use crate::system::supervisor::Supervisor;
@@ -91,6 +92,14 @@ pub(super) async fn restart(app: &mut App) {
 async fn check_again(app: &mut App, id: TaskId) -> TaskDetails {
     restart(app).await;
     ended_details(app, id).await
+}
+
+/// The person changed the `nook.toml` while a task worked, and starts the project that was stopped
+/// for this.
+pub(super) async fn agree_to_settings(scheduler: &Scheduler, project: &ProjectName) {
+    let store = scheduler.open_store(project).unwrap();
+    until("the project is stopped", || store.stop().unwrap().is_some()).await;
+    scheduler.start_project(project.clone()).await.unwrap();
 }
 
 async fn ended_details(app: &App, id: TaskId) -> TaskDetails {
@@ -490,7 +499,9 @@ async fn a_gate_that_timed_out_before_the_daemon_stopped_gets_its_files_after_it
     app.repo.write_nook_toml(&toml);
     app.repo.commit("more time");
     fs::write(app.home.path().join("go"), "now").unwrap();
-    let details = check_again(&mut app, id).await;
+    restart(&mut app).await;
+    agree_to_settings(&app.scheduler, &app.project).await;
+    let details = ended_details(&app, id).await;
 
     let outcomes = [CheckOutcome::TimedOut, CheckOutcome::Passed];
     assert_eq!(ended(&app, id), outcomes);

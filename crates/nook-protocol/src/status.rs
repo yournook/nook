@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::account::DEFAULT;
 use crate::activity::Activity;
+use crate::base::{SettingsFrom, StartedBase};
 use crate::by_hand::{ByHand, NewCommit, WorktreeNow};
 use crate::cause::NeedsYou;
 use crate::dependency::{Blocker, Holder};
@@ -105,6 +106,10 @@ pub struct TaskDetails {
     #[serde(default)]
     pub asked: Vec<AskedPart>,
     pub start: Option<StartedAt>,
+    /// Which `nook.toml` of the repository the last run has, if that is not the same here and on
+    /// GitHub.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_from: Option<SettingsFrom>,
     /// The one to verify, once the agent has ended. A retry starts without one.
     pub commit: Option<String>,
     /// Those that a person added and with which a run went on, and those of which Nook cannot tell
@@ -276,6 +281,9 @@ pub fn did_not_finish(checks: &[CheckReport], run: u32) -> Vec<GateLimit> {
 pub struct StartedAt {
     pub commit: String,
     pub contains: Vec<TaskId>,
+    /// Why there, if it is a commit of the base branch. An older nook did not record it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<StartedBase>,
 }
 
 impl StartedAt {
@@ -296,6 +304,30 @@ impl StartedAt {
                 tasks = list(tasks)
             )
         })
+    }
+
+    /// What is special about the start, in a few words.
+    #[must_use]
+    pub fn told(&self) -> String {
+        let base = || self.base.as_ref().map(StartedBase::to_string);
+        { self.describe().or_else(base) }.unwrap_or_else(|| {
+            let commit = self.commit.get(..7).unwrap_or(&self.commit);
+            say!("{commit} without changes of other tasks", commit)
+        })
+    }
+
+    /// All of it in sentences, with the whole commit, and with which `nook.toml` the last run had.
+    #[must_use]
+    pub fn explain(&self, settings: Option<&SettingsFrom>) -> String {
+        let base = self.base.as_ref().map(|base| format!("{base}."));
+        let start = self
+            .describe()
+            .or_else(|| base.is_none().then(|| self.told()));
+        let start = start.map(|said| say!("Its branch started at {said}.", said));
+        let settings = settings.map(|settings| format!("{settings}."));
+        let commit = Some(self.commit.clone());
+        let all = [base, start, settings, commit].into_iter().flatten();
+        all.collect::<Vec<_>>().join("\n\n")
     }
 }
 

@@ -1,0 +1,310 @@
+//! Protects `docs/task-model.md#where-a-task-starts`.
+
+mod settings;
+mod update;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::time::{Duration, UNIX_EPOCH};
+
+use nook_protocol::base::{SettingsFrom, StartedFrom, WhyHere};
+use nook_test_support::{git, wait_until_exists};
+use tokio::time::{advance, pause, resume};
+
+use super::fixture::{OnGitHub, TOML, home_settings, start_of};
+use super::{Answer, LIMIT};
+use crate::records::github_base::{Known, heard};
+use crate::records::status::TaskDetails;
+use crate::records::task::TaskState;
+use crate::run::start::base::Asked;
+use crate::service::scheduler::Work;
+use crate::service::scheduler::fixture::until;
+
+const WRITES: &str = "echo mine > added";
+
+fn here(why: WhyHere) -> StartedFrom {
+    StartedFrom::Here { why }
+}
+
+const fn on_github(newer: u32, is_from_now: bool) -> StartedFrom {
+    StartedFrom::GitHub { newer, is_from_now }
+}
+
+#[track_caller]
+fn started(details: &TaskDetails, commit: &str, from: &StartedFrom) {
+    assert_eq!(details.task.state, TaskState::Passed, "{details:?}");
+    assert_eq!(start_of(details), (commit, Some(from)));
+}
+
+#[tokio::test]
+async fn a_task_starts_at_what_github_has_if_the_branch_here_is_a_part_of_that() {
+    let on = OnGitHub::new();
+    let same = on.main();
+    started(&on.run(WRITES).await, &same, &on_github(0, true));
+
+    let theirs = on.others_push("code", "theirs\n");
+    let task = on
+        .run("test \"$(cat code)\" = theirs; echo mine > added")
+        .await;
+    started(&task, &theirs, &on_github(1, true));
+    assert_eq!(on.main(), same, "the branch here never moves by itself");
+}
+
+#[tokio::test]
+async fn a_default_branch_with_another_name_than_main_is_used_and_named() {
+    let on = OnGitHub::with_default_branch("develop");
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let develop = || on.app.repo.git(&["rev-parse", "develop"]);
+    let here = develop();
+    let theirs = on.others_push("code", "theirs\n");
+
+    let task = on.run(WRITES).await;
+    started(&task, &theirs, &on_github(1, true));
+    let base = task.start.as_ref().unwrap().base.as_ref().unwrap();
+    assert_eq!(base.branch, "develop");
+    let told = task.start.as_ref().unwrap().explain(None);
+    assert!(told.contains("Started at develop on GitHub"), "{told}");
+    assert_eq!(develop(), here);
+
+    let status = scheduler.base_status(project).await.unwrap();
+    assert_eq!(status.update(), "Update develop");
+    let updated = on.update().await.unwrap();
+    assert_eq!(updated.to_string(), "Updated develop with 1 commit");
+    assert_eq!(develop(), theirs);
+    let status = scheduler.base_status(project).await.unwrap();
+    assert!(!status.can_update());
+}
+
+#[tokio::test]
+async fn commits_of_the_person_that_github_does_not_have_count() {
+    for theirs in [false, true] {
+        let on = OnGitHub::new();
+        if theirs {
+            on.others_push("code", "theirs\n");
+        }
+        let mine = on.app.repo.write("mine", "").commit("not pushed");
+        let own = here(WhyHere::OwnCommits { count: 1 });
+        started(&on.run(WRITES).await, &mine, &own);
+    }
+}
+
+#[tokio::test]
+async fn a_task_starts_here_if_github_has_no_such_branch_or_is_not_asked() {
+    type Change = fn(&OnGitHub);
+    let changes: [(Change, WhyHere); 3] = [
+        (
+            |on| {
+                on.app.repo.git(&["remote", "remove", "origin"]);
+            },
+            WhyHere::NotOnGitHub,
+        ),
+        (OnGitHub::has_no_main, WhyHere::NoBranch),
+        (
+            |on| home_settings(&on.app.home, "[worktree]\ntake_in_base = false\n"),
+            WhyHere::TurnedOff,
+        ),
+    ];
+    for (change, why) in changes {
+        let on = OnGitHub::new();
+        on.others_push("code", "theirs\n");
+        let asks = why != WhyHere::TurnedOff;
+        change(&on);
+        let before = on.questions();
+        let task = on.run(WRITES).await;
+        started(&task, &on.main(), &here(why));
+        assert!(asks || on.questions() == before, "nobody is asked");
+    }
+}
+
+#[tokio::test]
+async fn a_github_that_does_not_answer_stops_no_start() {
+    let on = OnGitHub::new();
+    let first = on.main();
+    on.is_offline();
+    started(&on.run(WRITES).await, &first, &here(WhyHere::NoAnswer));
+
+    on.answers();
+    let theirs = on.others_push("code", "theirs\n");
+    started(&on.run(WRITES).await, &theirs, &on_github(1, true));
+    on.is_offline();
+    on.others_push("code", "later\n");
+    // What it said before is still newer than the branch here.
+    started(&on.run(WRITES).await, &theirs, &on_github(1, false));
+}
+
+#[tokio::test]
+async fn a_start_waits_no_longer_than_the_limit_and_the_next_one_has_the_answer() {
+    let on = OnGitHub::new();
+    let theirs = on.others_push("code", "theirs\n");
+    on.hangs_once();
+    let mut new = on.app.new_task();
+    new.work = Work::Prompt(WRITES.to_owned());
+    let id = on.app.scheduler.request(new).await.unwrap().id;
+    on.until_it_hangs().await;
+
+    pause();
+    advance(LIMIT).await;
+    resume();
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    // Before its gates, it has taken in what GitHub answered in the end.
+    let details = on.details(id).await;
+    assert_eq!(start_of(&details).1, Some(&here(WhyHere::NoAnswer)));
+
+    on.goes_on();
+    // Until then, the next run would join the question.
+    let is_over = || !on.app.scheduler.asking().contains_key(&on.app.project);
+    until("the question is over", is_over).await;
+    assert!(Known::read(&on.app.nook, &on.app.project).has_named("main", &theirs));
+    on.is_offline();
+    started(&on.run(WRITES).await, &theirs, &on_github(1, false));
+}
+
+#[tokio::test]
+async fn runs_that_start_at_the_same_time_share_one_question() {
+    let on = OnGitHub::new();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    on.hangs_once();
+    let mut questions = [(); 5].map(|()| scheduler.ask_for_base(project));
+    on.until_it_hangs().await;
+    questions[4] = scheduler.ask_for_base(project);
+    on.goes_on();
+    for mut question in questions {
+        let answer = question.wait_for(Option::is_some).await.unwrap().clone();
+        assert!(matches!(answer, Some(Answer::Kept)), "{answer:?}");
+    }
+    assert_eq!(on.questions(), 1);
+
+    let asked = scheduler.ask_before_a_run(project).await;
+    assert_eq!((asked, on.questions()), (Asked::Answered, 2));
+}
+
+#[tokio::test]
+async fn a_task_that_needs_another_one_starts_as_before() {
+    let on = OnGitHub::new();
+    let first = on.app.run(WRITES).await;
+    on.others_push("code", "theirs\n");
+    let mut new = on.app.new_task();
+    new.after = vec![first.id];
+    let id = on.app.scheduler.request(new).await.unwrap().id;
+    on.app.end(id).await;
+    let details = on.details(id).await;
+    assert_eq!(start_of(&details).1, None, "{details:?}");
+    assert_eq!(details.start.unwrap().contains, [first.id]);
+}
+
+#[tokio::test]
+async fn a_start_a_retry_and_a_recheck_have_the_gates_of_github() {
+    let on = OnGitHub::new();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let theirs = TOML.replace("\"test\"", "\"theirs\"");
+    on.others_push("nook.toml", &theirs.replace("\"true\"", "\"false\""));
+    let has_theirs = |details: &TaskDetails| {
+        let last = details.checks.last().unwrap();
+        assert_eq!(last.result.name, "theirs", "{details:?}");
+        let from = SettingsFrom::GitHub {
+            branch: "main".to_owned(),
+            newer: 1,
+        };
+        assert_eq!(details.settings_from, Some(from));
+    };
+    let first = on.run(WRITES).await;
+    let id = first.task.id;
+    has_theirs(&first);
+
+    scheduler
+        .recheck(project.clone(), id, Vec::new())
+        .await
+        .unwrap();
+    on.app.end(id).await;
+    has_theirs(&on.details(id).await);
+
+    scheduler
+        .retry(project.clone(), id, None, None)
+        .await
+        .unwrap();
+    on.app.end(id).await;
+    has_theirs(&on.details(id).await);
+
+    let status = scheduler.base_status(project).await.unwrap();
+    assert_eq!(
+        status.on_github.map(|it| (it.ahead, it.behind)),
+        Some((0, 1))
+    );
+    assert!(status.settings.is_some());
+}
+
+#[tokio::test]
+async fn a_task_passes_if_the_base_branch_is_updated_meanwhile() {
+    let on = OnGitHub::new();
+    let theirs = on.others_push("code", "theirs\n");
+    for is_online in [true, false] {
+        let go = on.app.home.path().join("go");
+        let waits = wait_until_exists(&format!("'{}'", go.display()));
+        let id = {
+            let mut new = on.app.new_task();
+            new.work = Work::Prompt(format!(
+                "echo {is_online} > added; : > '{}/runs'; {waits}",
+                on.app.home.path().display()
+            ));
+            on.app.scheduler.request(new).await.unwrap().id
+        };
+        let runs = on.app.home.path().join("runs");
+        until("the agent runs", || runs.exists()).await;
+        let to = if is_online {
+            theirs.clone()
+        } else {
+            on.others_push("code", "later\n")
+        };
+        assert_eq!(on.update().await.unwrap().to, to);
+        assert_eq!(on.main(), to);
+        if !is_online {
+            on.is_offline();
+        }
+        fs::write(&go, "").unwrap();
+        let task = on.app.end(id).await;
+        assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+        fs::remove_file(&go).unwrap();
+        fs::remove_file(&runs).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_agent_that_moves_an_updated_branch_further_needs_a_person() {
+    let on = OnGitHub::new();
+    let theirs = on.others_push("code", "theirs\n");
+    on.update().await.unwrap();
+    assert_eq!(on.main(), theirs);
+    let task = on
+        .run("echo mine > added; git -C \"$repo\" commit -q --allow-empty -m own")
+        .await;
+    assert_eq!(
+        task.task.state,
+        TaskState::NeedsReview,
+        "{}",
+        task.task.reason
+    );
+    let signals: Vec<_> = task.signals.iter().map(|it| &*it.detail).collect();
+    assert!(signals.iter().any(|it| it.contains("main")), "{signals:?}");
+}
+
+#[test]
+fn nothing_that_was_asked_before_counts_after_a_later_answer() {
+    let on = OnGitHub::new();
+    let (nook, project) = (&on.app.nook, &on.app.project);
+    let old = on.main();
+    let new = on.others_push("code", "theirs\n");
+    let repo = on.app.repo.path();
+    git(repo, &["fetch", "-q", "../others", "main"]);
+    for (commit, seconds) in [(&new, 2), (&old, 1)] {
+        let named = BTreeMap::from([("main".to_owned(), commit.clone())]);
+        heard(
+            nook,
+            project,
+            &named,
+            UNIX_EPOCH + Duration::from_secs(seconds),
+        )
+        .unwrap();
+    }
+    let known = Known::read(nook, project).on_github(repo, "main", &old);
+    assert_eq!(known.unwrap().unwrap().commit, new);
+}

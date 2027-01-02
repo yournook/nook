@@ -8,6 +8,7 @@ fn a_start_names_the_tasks_whose_changes_it_has_if_there_are_any() {
         let start = StartedAt {
             commit: "1f3c5a7d9b".to_owned(),
             contains: contains.collect(),
+            base: None,
         };
         start.describe()
     };

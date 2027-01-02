@@ -268,6 +268,7 @@ fn described(runs: u32, agent_runs: Vec<AgentReport>, issue: Option<Issue>) -> T
         kept_output: Vec::new(),
         logs: Vec::new(),
         gate_runs_since: None,
+        settings_from: None,
     }
 }
 

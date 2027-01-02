@@ -21,6 +21,7 @@ use crate::Error;
 use crate::records::activity::Watch;
 use crate::records::config::{self, LoadedConfig};
 use crate::records::conversation;
+use crate::records::github_base::Known;
 use crate::records::stop;
 use crate::records::store::{EventStore, Stores};
 use crate::records::task::earlier_checks::EarlierChecks;
@@ -43,9 +44,10 @@ use crate::run::commit;
 use crate::run::interruption::Interruption;
 use crate::run::operation::{Hooks, RefWatch};
 use crate::run::recheck;
-use crate::run::refs;
+use crate::run::refs::{self, pulled};
 use crate::run::resume;
 use crate::run::retry::{self, Found};
+use crate::run::start::base::{Asked, Chosen};
 use crate::run::start::{Start, Starts, unrecorded};
 use crate::run::terminal::Host;
 use crate::run::worktree::making::Making;
@@ -84,6 +86,8 @@ pub(crate) struct TaskRun<'a> {
     pub(crate) environment: Environment,
     /// The one of the daemon, for talking to GitHub.
     pub(crate) daemon_environment: &'a Environment,
+    /// What came of asking GitHub for the base branch before the settings were read.
+    pub(crate) asked: Asked,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -505,6 +509,7 @@ impl TaskRun<'_> {
         let (nook, project) = (self.nook.clone(), self.project.clone());
         let supervisor = Arc::clone(self.supervisor);
         let interruption = self.interruption.clone();
+        let (loaded, asked) = (self.loaded.clone(), self.asked);
         with_store(self.stores, self.project, move |store| {
             let making = Making {
                 lock: &lock,
@@ -538,9 +543,11 @@ impl TaskRun<'_> {
                     base_commit
                 }
                 Found::Nothing => {
+                    let chosen = Chosen::find(&nook, &project, &git_dir, &loaded, asked)?;
                     let starts = Starts {
                         repo: &git_dir,
                         base: &base,
+                        on_github: chosen.on_github(),
                         environment: &environment,
                     };
                     let built_on = match starts.find(store, &task)? {
@@ -551,7 +558,7 @@ impl TaskRun<'_> {
                         Start::At(built_on) => built_on,
                     };
                     let start = built_on.start.clone();
-                    unrecorded::create(store, &making, built_on)?;
+                    unrecorded::create(store, &making, built_on, chosen.why(&start))?;
                     return Ok(Some(start));
                 }
             };
@@ -559,6 +566,7 @@ impl TaskRun<'_> {
                 base_commit: base_commit.clone(),
                 contains: history.contains,
                 from_github: None,
+                base: None,
             };
             store.record_worktree_created(task.id, created)?;
             Ok(Some(base_commit))
@@ -922,9 +930,15 @@ impl TaskRun<'_> {
         let (lock, git_dir) = (self.nook.project_lock(self.project), self.git_dir.clone());
         let (refs, git) = (before.refs.clone(), before.git.clone());
         let (heard, environment) = (before.heard.heard(), self.daemon_environment.clone());
+        let (nook, project) = (self.nook.clone(), self.project.clone());
         with_store(self.stores, self.project, move |store| {
             let changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
-            Ok(refs.sort_out(changes, heard, &git_dir, &environment))
+            let known = Known::read(&nook, &project);
+            let (pulled, changes) = pulled::known(&git_dir, &known, changes);
+            let mut sorted = refs.sort_out(changes, heard, &git_dir, &environment);
+            sorted.pulled.extend(pulled);
+            sorted.pulled.sort_by(|a, b| a.name.cmp(&b.name));
+            Ok(sorted)
         })
         .await
         .inspect_err(|error| {

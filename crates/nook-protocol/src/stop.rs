@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::SystemTime;
 
-use nook_words::say;
+use nook_words::{said_by_daemon, say};
 use serde::{Deserialize, Serialize};
 
 use crate::event::{Event, unix_millis};
@@ -11,6 +11,16 @@ use crate::task::TaskState;
 
 /// It is the end of a sentence about the stop.
 pub const HOW_TO_START: &str = "`nook project start` starts it again";
+
+/// Why nook has stopped a project whose `nook.toml` is no longer that of GitHub in the `branch`.
+#[must_use]
+pub fn gates_changed(branch: &str) -> String {
+    say!(
+        "while an agent or a lead worked, the nook.toml in the branch {branch} here changed, and \
+         GitHub does not have that change",
+        branch
+    )
+}
 
 /// As text, it is one sentence without its end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,6 +46,9 @@ impl fmt::Display for Stop {
             StoppedBy::Nook => say!("nook stopped the project"),
         })?;
         match &self.reason {
+            Some(reason) if self.by == StoppedBy::Nook => {
+                write!(f, ": {}", said_by_daemon(reason))
+            }
             Some(reason) => write!(f, ": {reason}"),
             None => Ok(()),
         }

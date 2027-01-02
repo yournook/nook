@@ -8,10 +8,10 @@
 //! the gates run on its commit. If the daemon ends in between, the next one goes on from where the
 //! branch is, see [`recovery`](crate::run::recovery).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use nook_protocol::event::{CommitRecorded, DiffSummary, Event};
 use tokio::task::spawn_blocking;
@@ -22,6 +22,7 @@ use super::plain::ensure_plain;
 use super::{Before, TaskRun};
 use crate::Error;
 use crate::records::config::LoadedConfig;
+use crate::records::github_base;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
@@ -194,6 +195,7 @@ impl TaskRun<'_> {
         let end = Instant::now() + LIMIT;
         let id = look.id;
         let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
+        let at = SystemTime::now();
         let asked = spawn_blocking(move || look.newest().map(|newest| (look, newest)));
         // The question to GitHub has limits of its own.
         let asked = tokio::select! {
@@ -205,6 +207,12 @@ impl TaskRun<'_> {
         let (look, Some(newest)) = asked else {
             return Ok(Merged::Nothing);
         };
+        if newest.is_from_now {
+            let named = BTreeMap::from([(look.base.clone(), newest.commit.clone())]);
+            if let Err(error) = github_base::heard(self.nook, self.project, &named, at) {
+                not_kept(&error);
+            }
+        }
         let same = git.clone();
         let left = end.saturating_duration_since(Instant::now());
         let work = move |dir: &Path| look.take_in(&same, newest, dir);
@@ -379,6 +387,11 @@ fn newest_known(
     let newest = newest.text()?;
     let is_only = newest.lines().count() == 1;
     Ok(is_only.then(|| newest.trim().to_owned()))
+}
+
+fn not_kept(error: &Error) {
+    let error = describe(error);
+    tracing::warn!(error, "could not keep what GitHub has in the base branch");
 }
 
 fn not_taken_in(id: TaskId, why: &Error) {

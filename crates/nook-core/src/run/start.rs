@@ -25,6 +25,7 @@ use crate::system::environment::Environment;
 
 use event::{Conflicting, StartConflict};
 
+pub(crate) mod base;
 pub(crate) mod event;
 pub(crate) mod unrecorded;
 
@@ -56,6 +57,9 @@ struct Part<'a> {
 pub(crate) struct Starts<'a> {
     pub(crate) repo: &'a Path,
     pub(crate) base: &'a str,
+    /// The commit of it on GitHub, if the branch here is a part of that. It counts instead of the
+    /// one here.
+    pub(crate) on_github: Option<&'a str>,
     /// The environment that talks to GitHub.
     pub(crate) environment: &'a Environment,
 }
@@ -174,7 +178,8 @@ impl Starts<'_> {
         needs_base: bool,
     ) -> Result<(Vec<Part<'a>>, Option<String>), Error> {
         let here = resolve_branch(self.repo, self.base)?;
-        let mut on_github: Option<String> = None;
+        let mut on_github = self.on_github.map(str::to_owned);
+        let newest = on_github.clone().unwrap_or_else(|| here.clone());
         for named in named {
             self.take_newer(&mut on_github, named)?;
         }
@@ -185,7 +190,7 @@ impl Starts<'_> {
                 in_base.push(task);
             } else if let Some(commit) = &task.has {
                 fetch(self.repo, self.environment, commit)?;
-                if is_ancestor(self.repo, commit, &here)? {
+                if is_ancestor(self.repo, commit, &newest)? {
                     in_base.push(task);
                 } else {
                     let of = vec![task];

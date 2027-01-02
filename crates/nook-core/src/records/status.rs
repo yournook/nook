@@ -62,6 +62,7 @@ pub(crate) fn describe(task: Task, logs: &Path, history: History) -> TaskDetails
 pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails {
     let (runs, interactive) = (history.run(), history.talks());
     let began_again = history.began_again();
+    let settings_from = history.settings_from().cloned();
     let (unfinished_checks, logs) = by_run(&history, logs, &task);
     let agent_runs = history.agent_runs;
     let last = agent_runs.last().cloned();
@@ -96,9 +97,11 @@ pub(crate) fn outline(task: Task, logs: &Path, history: History) -> TaskDetails 
         agent_prompt,
         agent_runs,
         asked: history.asked,
+        settings_from,
         start: history.base_commit.map(|commit| StartedAt {
             commit,
             contains: history.contains,
+            base: history.started_base,
         }),
         commit: found.commit,
         commits_by_hand: history.commits_by_hand,

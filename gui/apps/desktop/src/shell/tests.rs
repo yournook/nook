@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use gpui::{Modifiers, TestAppContext, VisualTestContext, WindowVisibility, point};
 use nook_app_model::action::Do;
+use nook_app_model::nook_protocol::base::BaseStatus;
+use nook_app_model::nook_protocol::base::samples::{base, refusals};
 
 use super::*;
 use crate::fake::{Fake, key, key_in, until, window};
@@ -376,4 +378,30 @@ fn the_keys_in_the_sidebar_are_about_the_project_there(cx: &mut TestAppContext) 
     let before = place(&shell, cx);
     press(cx, "j");
     assert_ne!(place(&shell, cx), before);
+}
+
+#[gpui::test]
+fn the_key_updates_the_base_branch_and_says_what_came_of_it(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().base = Some(base(0, 3));
+    let (shell, _files, cx) = window(&fake, cx);
+    let knows = |cx: &mut VisualTestContext, base: &BaseStatus| {
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let snapshot = Nook::read(cx).snapshot();
+            let project = snapshot.project(&"app".parse().unwrap());
+            project.and_then(|it| it.base()) == Some(base)
+        })
+    };
+    until(cx, |cx| knows(cx, &base(0, 3)));
+    for (is, says) in [
+        (base(0, 3), "Updated main with 3 commits".to_owned()),
+        (base(2, 0), refusals().swap_remove(0).to_string()),
+    ] {
+        fake.change(|state| state.base = Some(is.clone()));
+        until(cx, |cx| knows(cx, &is));
+        press(cx, "B");
+        until(cx, |cx| said(&shell, cx) == says);
+    }
+    assert_eq!(fake.count("update base"), 2);
 }

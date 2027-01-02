@@ -177,7 +177,7 @@ async fn without_both_files_nothing_is_asked_for_or_merged() {
         assert_eq!(asked, vec![asked[0].clone(); 2], "{why}");
         assert!(asked[0].contains("graphql"), "{why}");
         assert_eq!(fixture.github.suites_asked(), Vec::<String>::new(), "{why}");
-        assert!(!fetched(&fixture), "{why}");
+        assert!(fetched(&fixture), "the next task starts from it: {why}");
         assert_eq!(fixture.status().base_now, None, "{why}");
         assert_eq!(fixture.changed_holds(), [], "{why}");
         // That the base branch has moved.

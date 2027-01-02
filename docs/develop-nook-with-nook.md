@@ -21,9 +21,8 @@ The daemon reads your login shell when it starts. If you change your `PATH` or y
 
 ## Run a task
 
-1. Update your local `main`. nook doesn't fetch anything: a task starts from the local branch and uses the `nook.toml` committed there.
-2. Start the task in one of the two ways below. As the scope, name the files you expect to change. nook names the branch after the issue.
-3. Follow the task on the board, or with `nook status <task-id>`.
+1. Start the task in one of the two ways below. As the scope, name the files you expect to change. nook names the branch after the issue. The task starts from `main` on GitHub and uses the `nook.toml` there, unless your local `main` has commits of its own.
+2. Follow the task on the board, or with `nook status <task-id>`.
 
 This repository has no changelog, so do not add a `CHANGELOG.md`. Release notes are written from the subjects of the commits, so each subject has to say what changed for a user. The commit that nook makes gets the title of the task as its subject.
 
@@ -89,7 +88,7 @@ nook opens [the pull request](first-task.md#the-pull-request) on its own. [Pull 
 
    If the check "Mutants" failed, see [The mutation tests](#the-mutation-tests).
 
-4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. In that case, the reason in `nook status <task-id>` says why the branch is still there. Update your local `main`.
+4. Merge the pull request with `m` in the terminal UI, with `nook task merge <task-id> --pr <number>`, or on GitHub. After the merge, nook closes the task on its own and removes its worktree, which holds several gigabytes of build output. It deletes the local branch too, unless the branch has something that was not merged. In that case, the reason in `nook status <task-id>` says why the branch is still there. `B` or `nook project update-base` updates your local `main`.
 
 ## Try a build
 

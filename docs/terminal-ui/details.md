@@ -63,7 +63,7 @@ If a task needs you, `Look at` lists the reasons, and [`Then`](actions.md#what-h
 
 - **Go to another task** with `enter` or a click. This also works for a closed task. `esc` goes back to the task before, with the same item chosen, through as many tasks as you opened. `✕` closes all of them, and `tab` goes to a task that needs you without a way back.
 - **An issue that blocks the task's issue** and has no task is in `Depends on` as `Issue #9`.
-- **`Where it started`** names the commit that the branch of the task started at and [the tasks whose changes that commit has](../task-model.md#where-a-task-starts). It is missing until the task has started.
+- **`Where it started`** names the commit that the branch of the task started at and [the tasks whose changes that commit has](../task-model.md#where-a-task-starts). If it started at the base branch, it also says whether that was the one on GitHub or the one here, and why. It is missing until the task has started.
 
 ## What the agent did
 

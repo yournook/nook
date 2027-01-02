@@ -32,10 +32,19 @@ impl Scheduler {
         .await
     }
 
+    /// A lead cannot start one that Nook stopped, because the lead itself can be the reason.
     pub async fn start_project(&self, project: ProjectName) -> Result<(), Error> {
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
-            this.open_store(&project)?.start_project()?;
+            let mut store = this.open_store(&project)?;
+            let stop = store.stop()?.filter(|stop| stop.by == StoppedBy::Nook);
+            if let Some(stop) = stop.filter(|_| this.is_for_a_lead()) {
+                return Err(Error::other(format!(
+                    "a person has to start the project, because {stop}; they can run `nook \
+                     project start` in another terminal"
+                )));
+            }
+            store.start_project()?;
             // A task may wait for an update before it is pushed.
             this.0.to_push.notify_one();
             this.0.to_start.notify_one();

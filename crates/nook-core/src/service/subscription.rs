@@ -6,8 +6,9 @@
 //! The order: the tasks as of a sequence number, or nothing if the client resumes; then every event
 //! after that number; and the slots after each of these steps that changed them, but not before the
 //! client has every event that there is. Whether the project is stopped, whether its automatic
-//! retries are, how far its issues are read, and whether its queued tasks wait for room come after
-//! the first of these, in this order, and again whenever they change.
+//! retries are, how far its issues are read, how far its base branch is behind GitHub, and whether its
+//! queued tasks wait for room come after the first of these, in this order, and again whenever they
+//! change.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never shows a task
@@ -44,6 +45,8 @@ pub struct Subscription {
     after: Option<u64>,
     slots: Option<Slots>,
     stop: Option<Box<Response>>,
+    base: Option<Box<Response>>,
+    base_changes: watch::Receiver<()>,
     issues: Option<Box<Response>>,
     held: watch::Receiver<Held>,
     no_room: Option<Box<Response>>,
@@ -62,12 +65,14 @@ impl Subscription {
         Self {
             held: scheduler.held(),
             unclosed: scheduler.unclosed(),
+            base_changes: scheduler.base_changes(),
             scheduler,
             project,
             recorded,
             after,
             slots: None,
             stop: None,
+            base: None,
             issues: None,
             no_room: None,
             not_closed: None,
@@ -135,12 +140,15 @@ impl Subscription {
                     Ok((store.stop()?, store.issue_sync()?))
                 })
                 .await?;
+            self.base_changes.borrow_and_update();
+            let base = self.scheduler.base_status(&self.project).await;
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
             for (message, last) in [
                 (Response::ProjectStop { stop }, &mut self.stop),
                 (Response::IssueSync { issues }, &mut self.issues),
+                (Response::ProjectBase { base }, &mut self.base),
                 (Response::NoRoom { no_room }, &mut self.no_room),
             ] {
                 if last.as_deref() != Some(&message) {
@@ -168,6 +176,7 @@ impl Subscription {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
                 tried = self.unclosed.changed() => tried,
+                moved = self.base_changes.changed() => moved,
             };
             changed.expect("the scheduler keeps the senders");
         };

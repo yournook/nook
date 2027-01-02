@@ -21,6 +21,7 @@ use nook_protocol::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
 use super::REASON;
 use crate::Error;
 use crate::records::config::Failure;
+use crate::records::github_base::Known;
 use crate::records::pull_request::BaseBranch;
 use crate::records::store::EventStore;
 use crate::records::store::kept::{Kept, StopOf};
@@ -33,7 +34,7 @@ use crate::repository::project::ProjectName;
 use crate::repository::task_git::{TaskGit, worktree_gone};
 use crate::run::earlier::event::Update;
 use crate::run::recheck;
-use crate::run::refs::{self, Snapshot, why_not_compared};
+use crate::run::refs::{self, Snapshot, pulled, why_not_compared};
 use crate::run::worktree::has_worktree;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
@@ -177,8 +178,11 @@ impl Left<'_> {
             // The refs can still be compared if the agent removed the worktree.
             let git = self.reopen();
             let changes = snapshot.changes(store, &lock, self.git_dir, git.as_ref().ok())?;
-            let (pulled, changes): (Vec<_>, Vec<_>) =
+            let (mut pulled, changes): (Vec<_>, Vec<_>) =
                 { changes.into_iter() }.partition(|change| known.clone().any(|it| it == change));
+            let named = Known::read(self.nook, project);
+            let (moved, changes) = pulled::known(self.git_dir, &named, changes);
+            pulled.extend(moved);
             Ok((git, pulled, changes))
         };
         let (mut git, mut pulled, mut changes) = compare(store)?;

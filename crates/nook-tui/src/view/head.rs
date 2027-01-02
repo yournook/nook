@@ -7,6 +7,7 @@ use crate::parts::{Button, columns};
 use crate::project_group::Card;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
+use crate::update_base;
 use nook_client::ui_settings::KeyAction;
 
 use ratatui::layout::Rect;
@@ -146,4 +147,5 @@ pub(super) fn head(app: &App, board: &Board<Card>, ui: &mut Ui<'_>, row: Rect) {
         rest.take_left(used);
     }
     new_version_view::line(app, ui, &mut rest);
+    update_base::line(app, ui, &mut rest);
 }

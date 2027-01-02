@@ -101,6 +101,7 @@ impl Fixture {
             base_commit: worktree::create(&self.lock(), self.repo.path(), &task, &base).unwrap(),
             contains: Vec::new(),
             from_github: None,
+            base: None,
         };
         self.store
             .record_worktree_created(task.id, created)

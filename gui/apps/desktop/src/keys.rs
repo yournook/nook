@@ -40,6 +40,7 @@ actions!(
         Leave,
         AddProject,
         StopProject,
+        UpdateBase,
         Fold,
         GoToBoard,
         NextReason,
@@ -171,6 +172,7 @@ pub fn help(keys: &ui_settings::Keys) -> [Keys; 5] {
                 places(&[Key::Open], say!("Go from there to its board")),
                 places(&[Key::Left], say!("Go back to the one from before")),
                 board(&[Key::SwitchList], say!("Hide or show the sidebar")),
+                board(&[Key::UpdateBase], say!("Update the base branch")),
             ],
         },
         Keys {

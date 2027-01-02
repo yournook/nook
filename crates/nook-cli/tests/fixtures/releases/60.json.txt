@@ -436,7 +436,13 @@
     "reason": "all 3 slots are in use"
   },
   "issues": null,
-  "stop": null
+  "stop": null,
+  "base": {
+    "branch": "main",
+    "here": "fdc45f2b39e09c11e9dc2da88a5ce0b4be1b25dd",
+    "on_github": null,
+    "settings": null
+  }
 }
 {
   "version": 2,

@@ -3,6 +3,7 @@ use std::num::NonZeroUsize;
 use nook_shell::Rules;
 use serde::{Deserialize, Serialize};
 
+use crate::base::SettingsFrom;
 use crate::config::{Agent, Gate, LoadedConfig, Protect, RetryRule, RiskRule, Worktree};
 
 /// The data of [`Event::ConfigRecorded`](crate::event::Event::ConfigRecorded), recorded right after
@@ -12,6 +13,9 @@ pub struct ConfigRecorded {
     /// The commit that the `nook.toml` of the repository was read from, or that
     /// has none.
     pub config_commit: String,
+    /// `None` if the commit here and the one on GitHub were the same, or the one there not known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_from: Option<SettingsFrom>,
     pub max_parallel: NonZeroUsize,
     /// The first is the default.
     pub agents: Vec<Agent>,
@@ -40,6 +44,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
         let config = &loaded.config;
         Self {
             config_commit: loaded.config_commit.clone(),
+            settings_from: loaded.settings_from.clone(),
             max_parallel: config.max_parallel,
             agents: config.agents.clone(),
             gates: config.gates.clone(),
@@ -59,6 +64,7 @@ impl From<&LoadedConfig> for ConfigRecorded {
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
     use super::ConfigRecorded;
+    use crate::base::SettingsFrom;
     use crate::config::{
         Agent, ConfigFile, Failure, Gate, OnFail, Protect, RetryRule, RiskLevel, RiskRule, Worktree,
     };
@@ -74,6 +80,10 @@ pub mod samples {
     pub fn sample_config() -> ConfigRecorded {
         ConfigRecorded {
             config_commit: "c0f1".to_owned(),
+            settings_from: Some(SettingsFrom::GitHub {
+                branch: "main".to_owned(),
+                newer: 3,
+            }),
             max_parallel: NonZeroUsize::MIN,
             agents: vec![Agent {
                 name: "plain".to_owned(),

@@ -148,11 +148,26 @@ impl Scheduler {
             }
         };
         let _ = tell.send(Ok(running.program.projects.clone()));
+        let projects = works_in(&of, &running.program.projects);
+        // A task that ended meanwhile did not know of this lead yet.
+        self.watch_gates(projects.clone()).await;
         drop(alone);
         let program = Arc::clone(&running.program);
         Box::pin(self.run_to_its_end(&of, running)).await;
         seat.set_program(None);
+        for project in &projects {
+            self.look_at_gates_after(project).await;
+        }
         program.set_over();
+    }
+
+    /// What the lead finds in the `nook.toml` of its projects is what counts.
+    async fn plan_and_watch(&self, of: &LeadOf) -> Result<Plan, Error> {
+        let wanted = of.clone();
+        let plan = self.blocking(move |this| this.plan_lead(&wanted));
+        let plan = plan.await?;
+        self.watch_gates(works_in(of, &plan.projects)).await;
+        Ok(plan)
     }
 
     async fn start_program<'h>(
@@ -162,9 +177,7 @@ impl Scheduler {
         (host, terminal): (&'h mut Host, Terminal),
     ) -> Result<Running<'h>, Error> {
         self.stop_left(of).await?;
-        let wanted = of.clone();
-        let plan = self.blocking(move |this| this.plan_lead(&wanted));
-        let plan = plan.await?;
+        let plan = self.plan_and_watch(of).await?;
         let account = self.account_of(&plan).await?;
         let logs = self.0.nook.lead(of);
         let start = plan.start(&logs)?;
@@ -373,6 +386,14 @@ impl Scheduler {
                  that this is the program, or could not stop it; end it yourself and try again"
             ))),
         }
+    }
+}
+
+/// The projects whose clones it has.
+fn works_in(of: &LeadOf, of_group: &[ProjectName]) -> Vec<ProjectName> {
+    match of {
+        LeadOf::Project(name) => vec![name.clone()],
+        LeadOf::Group(_) => of_group.to_vec(),
     }
 }
 

@@ -47,6 +47,7 @@ impl Branch {
             base_commit,
             contains: Vec::new(),
             from_github: None,
+            base: None,
         };
         Self {
             _home: home,

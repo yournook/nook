@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use nook_protocol::event::RefChange;
 
 use crate::Error;
+use crate::records::github_base::Known;
 use crate::records::pull_request::{fetch, fetch_within};
 use crate::repository::bases::is_ancestor;
 use crate::repository::git::{Git, Hooks, git_with_remote, without_logins};
@@ -25,14 +26,30 @@ const PAUSE: Duration = Duration::from_secs(60);
 /// Fetches the commit, but changes no ref. This blocks for at most twice [`TIMEOUT`]. If the remote
 /// was silent just now, it is not asked, and this fails at once.
 pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Result<String, Error> {
+    let mut newest = newest_of(repo, environment, &[base])?;
+    let newest = newest.remove(base);
+    newest.ok_or_else(|| Error::other(format!("{REMOTE} has no branch {base:?}")))
+}
+
+/// The same for several `branches`, in one question. Those that are not there are left out.
+pub(crate) fn newest_of(
+    repo: &Path,
+    environment: &Environment,
+    branches: &[&str],
+) -> Result<BTreeMap<String, String>, Error> {
     unless_silent(repo, (TIMEOUT, PAUSE), || {
-        let name = format!("refs/heads/{base}");
-        let mut tips = tips(repo, environment, std::iter::once(name.as_str()))?;
-        let Some(tip) = tips.remove(&name) else {
-            return Err(Error::other(format!("{REMOTE} has no branch {base:?}")));
-        };
-        fetch_within(TIMEOUT, repo, environment, &tip)?;
-        Ok(tip)
+        let names: Vec<_> = { branches.iter() }
+            .map(|branch| format!("refs/heads/{branch}"))
+            .collect();
+        let mut tips = tips(repo, environment, names.iter().map(String::as_str))?;
+        let mut newest = BTreeMap::new();
+        for (branch, name) in branches.iter().zip(&names) {
+            if let Some(tip) = tips.remove(name) {
+                fetch_within(TIMEOUT, repo, environment, &tip)?;
+                newest.insert((*branch).to_owned(), tip);
+            }
+        }
+        Ok(newest)
     })
 }
 
@@ -82,6 +99,23 @@ pub(super) fn moved_forward<'a>(repo: &Path, change: &'a RefChange) -> Option<&'
     let is_forward =
         change.name.starts_with("refs/heads/") && or_not_known(change, is_ancestor(repo, old, new));
     is_forward.then_some(new)
+}
+
+/// Splits off the changes that moved a branch forward to a commit that GitHub has named for it
+/// [before](crate::records::github_base). So nook needs not ask, and its own [update](crate::run::update_base)
+/// counts as a pull also if GitHub is silent by now.
+pub(crate) fn known(
+    repo: &Path,
+    known: &Known,
+    changes: Vec<RefChange>,
+) -> (Vec<RefChange>, Vec<RefChange>) {
+    { changes.into_iter() }.partition(|change| {
+        let branch = change.name.strip_prefix("refs/heads/");
+        let new = change.new.as_deref();
+        branch.zip(new).is_some_and(|(branch, new)| {
+            known.has_named(branch, new) && moved_forward(repo, change).is_some()
+        })
+    })
 }
 
 /// The changes that [`moved`](moved_forward) to a commit that the branch has on the remote now. If

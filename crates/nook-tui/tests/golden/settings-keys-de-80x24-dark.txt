@@ -19,7 +19,7 @@
   │                                                                          │
   │                                                                          │
   │  enter Setzen   + Dazu   o Nur hier   esc Schließen           tab Weiter │
-  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 67 weitere ─╯
+  ╰────────────────────────────────────────────────────── ↑ 0  ↓ 68 weitere ─╯
 
   space Mehr   enter Öffnen   i Sprechen…   n Neu
 --- looks

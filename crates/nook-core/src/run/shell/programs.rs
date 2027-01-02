@@ -153,17 +153,24 @@ impl AtPrompt {
         }
     }
 
+    fn is_of_profile(&self, id: i32) -> bool {
+        let of_profile = self.of_profile.get();
+        of_profile.is_some_and(|ids| lock(ids).contains(&id))
+    }
+
     fn look_at(&self, open: &Open) -> io::Result<Doing> {
         let (shell, line) = (open.shell, &open.line);
         if unread(&line.of_shell)? > 0 {
             return Ok(Doing::Works);
         }
         let modes = tcgetattr(&line.of_nook)?.local_modes;
-        let is_in_front = tcgetpgrp(&line.of_nook)?.as_raw_pid() == shell;
+        let front = tcgetpgrp(&line.of_nook)?.as_raw_pid();
+        let is_in_front = front == shell;
         let is_line = modes.contains(LocalModes::ICANON);
         let echoes = modes.contains(LocalModes::ECHO);
         Ok(match (is_line, echoes) {
-            (false, false) if is_in_front => {
+            // The profile can start another shell in this one.
+            (false, false) if is_in_front || self.is_of_profile(front) => {
                 self.edits_lines.store(true, Ordering::SeqCst);
                 Doing::Nothing
             }

@@ -109,6 +109,10 @@ impl Runs {
         waited.expect("something starts, or ends")
     }
 
+    fn open(&self) -> Arc<Open> {
+        lock(&self.shell.at_prompt.open).clone().unwrap()
+    }
+
     fn of_profile(&self) -> HashSet<i32> {
         let noted = self.shell.at_prompt.of_profile.get();
         noted.map_or_default(|ids| lock(ids).clone())
@@ -216,6 +220,38 @@ async fn a_shell_in_the_place_of_the_first_one_is_no_program() {
     runs.is_used_by(0).await;
 }
 
+/// Otherwise a terminal would be in use for ever whose profile starts the shell that the person likes.
+#[tokio::test]
+async fn a_shell_that_the_profile_starts_in_the_first_one_waits_and_works_like_that() {
+    let runs = Runs::new("/bin/bash", "bash --norc\n").await;
+    runs.types("echo > began\n").await;
+    runs.is_there("began").await;
+    runs.is_used_by(0).await;
+    assert_eq!(runs.of_profile().len(), 1);
+
+    runs.types("while :; do echo > loops; done\n").await;
+    runs.is_there("loops").await;
+    assert_eq!(runs.programs().await, ["bash"]);
+    runs.types("\x03").await;
+    runs.is_used_by(0).await;
+    runs.types("sh ~/program\n").await;
+    runs.is_there("program-runs").await;
+    let programs = runs.programs().await;
+    assert!(programs.len() == 1 && programs != ["bash"], "{programs:?}");
+}
+
+/// It can start right after the processes were listed.
+#[tokio::test]
+async fn a_program_that_reads_each_key_is_no_shell_that_waits() {
+    let runs = Runs::new("/bin/bash", "").await;
+    runs.types("sh -c 'stty -icanon -echo; echo > raw; exec cat'\n")
+        .await;
+    runs.is_there("raw").await;
+    let (at_prompt, open) = (Arc::clone(&runs.shell.at_prompt), runs.open());
+    let doing = spawn_blocking(move || at_prompt.look_at(&open).unwrap());
+    assert_eq!(doing.await.unwrap(), Doing::WaitsForKey);
+}
+
 /// The profile waits for a program in its own group then.
 #[tokio::test]
 async fn a_profile_without_an_editor_is_over_only_once_its_programs_are() {
@@ -232,8 +268,7 @@ async fn a_profile_without_an_editor_is_over_only_once_its_programs_are() {
 }
 
 async fn is_over(runs: &Runs) -> bool {
-    let open = lock(&runs.shell.at_prompt.open).clone().unwrap();
-    runs.shell.at_prompt.profile_is_over(&open).await
+    runs.shell.at_prompt.profile_is_over(&runs.open()).await
 }
 
 #[tokio::test]

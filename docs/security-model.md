@@ -314,7 +314,7 @@ This prevents mistakes. It is not a security boundary. The first row says what e
 
 **Only a person can open [a terminal](terminal-ui/terminal.md) of nook, show it, type into it, or close it.** Your shell runs in it without the limits of an agent, so whoever types there acts as you. The daemon therefore refuses all of this to the agent of a task and to [a lead](#the-lead-of-a-project-or-a-group), in the same way in which it [refuses a decision to an agent](#what-nook-protects): also through a script, and also for the lead of a group. A refusal says nothing about what is on the screen. `nook status` says only that a terminal is open.
 
-**A lead doesn't end one in another way either.** Whatever else it asks for, such as to clean a task, to remove the project, or to restart the daemon, is refused or waits while a terminal is open that this would end, also if nothing runs in it.
+**A lead doesn't end one in another way either.** Whatever else it asks for, such as to clean a task, to remove the project, or to restart the daemon, is refused or waits while a terminal is open that this would end, also if nothing runs in it. `nook daemon stop` doesn't go through the daemon, so [nothing refuses it](#what-nook-does-not-protect-against).
 
 - **The shell is no agent.** What you run in it, such as `nook task approve`, counts as yours. So does everything that a program does which you start there. If you start an agent there yourself, nook doesn't know it as one, as in any other terminal.
 - **The shell gets nothing from an agent.** It has the environment of your login shell, without `[env]` of `nook.toml`, without the variables of the task, and without the Git options that keep an agent from pushing.

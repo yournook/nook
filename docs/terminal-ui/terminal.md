@@ -59,7 +59,7 @@ A terminal is in use while one of these is true:
 - A program that you started runs in it, also in the background.
 - The shell itself works, such as in a loop. A shell that lets you edit the line, such as `zsh`, `bash`, or `fish`, waits for a command only while it edits one. Of another one, such as `sh`, nook looks whether it did anything in the last moment.
 
-What the profile of your shell starts, such as a helper for the prompt, doesn't count. nook notes it once the profile is over, so what you type before that waits until then, for at most 3 seconds. `ctrl+c` doesn't wait. If nook can't find out whether something runs, the terminal is in use.
+What the profile of your shell starts, such as a helper for the prompt, doesn't count. If it starts another shell, that one counts like the first. nook notes it once the profile is over, so what you type before that waits until then, for at most 3 seconds. `ctrl+c` doesn't wait, unless you typed something else before it. If nook can't find out whether something runs, the terminal is in use.
 
 For [a lead](../lead.md), each open terminal is in use: whatever it asks nook for, none closes.
 

@@ -111,14 +111,15 @@ impl Follower {
             }
         }
         let changed = followed.entries.take_changed();
-        if is_other {
-            followed.has_earlier |= changed.as_ref().is_some_and(|(first, _)| *first > 0);
-        }
         let messages = match changed {
             None if !is_other => Vec::new(),
             changed => {
-                let (first, entries) = changed.unwrap_or_default();
-                let from = if is_other { 0 } else { first };
+                let (mut from, entries) = changed.unwrap_or_default();
+                let first = entries.first().map_or(from, |entry| entry.number);
+                if first > from {
+                    // What the client has does not go on here.
+                    (from, followed.has_earlier) = (0, true);
+                }
                 messages(from, entries, followed.has_earlier)
             }
         };

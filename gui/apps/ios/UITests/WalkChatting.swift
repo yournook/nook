@@ -84,7 +84,7 @@ extension Walk {
         XCTAssertEqual(field.value as? String ?? "", "")
 
         // The next conversation begins as this one was left.
-        button("Close").firstMatch.tap()
+        closeTalk()
         pressOnceReady("Go on talking")
         wait(for: "You said: Not sent yet")
     }
@@ -95,7 +95,7 @@ extension Walk {
         wait(for: "Answer 260", timeout: 60)
         XCTAssertFalse(button("Latest").exists)
         // Who comes later gets the last ones first.
-        button("Close").firstMatch.tap()
+        closeTalk()
         pressOnceReady("Go on talking")
         wait(for: "Answer 260")
         picture("chat-end")

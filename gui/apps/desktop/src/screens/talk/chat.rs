@@ -8,8 +8,8 @@ use std::sync::Arc;
 use gpui::{
     AnyElement, App, AppContext as _, ClipboardItem, Context, Div, Entity, EventEmitter,
     FocusHandle, Focusable, FollowMode, Font, FontWeight, HighlightStyle, ListAlignment,
-    ListOffset, ListState, Render, ScrollHandle, SharedString, StyledText, Subscription, Window,
-    div, list, prelude::*, px,
+    ListOffset, ListState, MouseButton, Render, ScrollHandle, SharedString, StyledText,
+    Subscription, Window, div, list, prelude::*, px,
 };
 use nook_app_model::chat::markdown::{self, Block, Look, Span};
 use nook_app_model::chat::{Asks, ChatStand, Choice, Help, Part, Press, Row, Step};
@@ -323,7 +323,7 @@ impl Chat {
         let choices: Vec<_> = choices.collect();
         let buttons = asks.buttons.iter().enumerate().map(|(at, it)| {
             let (id, press) = (asks.id.clone(), it.press);
-            let button = button(("press", at), it.label).main(at == 0);
+            let button = button(("press", at), it.label).main(it.is_main);
             let button = button.on_click(cx.listener(move |chat, _, _, cx| {
                 chat.press(&id, press, cx);
             }));
@@ -514,7 +514,13 @@ impl Focusable for Chat {
 impl Render for Chat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
+        let typing = self.field.focus_handle(cx);
         let all = div().flex().flex_col().size_full().gap(px(10.));
+        // Whoever presses an answer and writes on has not left the field. Else each letter is a key.
+        let all = all.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+            window.focus(&typing, cx);
+            window.prevent_default();
+        });
         let Some(stand) = self.stand.clone() else {
             return all;
         };

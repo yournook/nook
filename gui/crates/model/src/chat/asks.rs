@@ -19,7 +19,6 @@ pub struct Asks {
     pub choices: Vec<Choice>,
     /// More than one choice can be picked.
     pub several: bool,
-    /// The first one is what most people want.
     pub buttons: Vec<Button>,
     /// Why nobody can answer here now.
     pub says: Option<&'static str>,
@@ -49,6 +48,8 @@ pub struct Button {
     pub label: &'static str,
     /// What it covers.
     pub about: Option<String>,
+    /// What most people want.
+    pub is_main: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +83,7 @@ impl Asks {
             press,
             label,
             about: None,
+            is_main: self.buttons.is_empty() && press != Press::Back,
         });
     }
 }
@@ -205,6 +207,7 @@ impl Picks {
                         press: Press::YesForConversation,
                         label: say!("Yes, for this conversation"),
                         about: Some(all),
+                        is_main: false,
                     });
                 }
                 asks.button(Press::No, say!("No"));

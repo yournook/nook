@@ -104,6 +104,14 @@ fn presses(chat: &Chat) -> Vec<Press> {
     asks.buttons.iter().map(|button| button.press).collect()
 }
 
+fn main(chat: &Chat) -> Option<Press> {
+    let buttons = chat.stand(true).asks.unwrap().buttons;
+    let mut main = buttons.iter().filter(|button| button.is_main);
+    let first = main.next();
+    assert_eq!(main.next(), None);
+    first.map(|button| button.press)
+}
+
 fn says(chat: &Chat) -> (String, Help) {
     let notice = chat.stand(true).notice.unwrap();
     (notice.says, notice.help)
@@ -200,6 +208,7 @@ fn a_permission_shows_all_of_what_it_allows() {
     }
     let all = [Press::Yes, Press::YesForConversation, Press::No];
     assert_eq!(presses(&chat), all);
+    assert_eq!(main(&chat), Some(Press::Yes));
     let chat = heard(super::tests::asks("q", permit(&[])));
     assert_eq!(presses(&chat), [Press::Yes, Press::No]);
 }
@@ -349,6 +358,7 @@ fn of_several_questions_all_answers_are_shown_before_they_are_sent() {
     // The field is for the next one now.
     assert_eq!(chat.stand(true).field.sent, 1);
     assert_eq!(presses(&chat), [Press::Back]);
+    assert_eq!(main(&chat), None);
     assert_eq!(chat.press("q", Press::Back, ""), None);
     assert_eq!(presses(&chat), [Press::Next]);
     assert_eq!(chat.press("q", Press::Choice(0), ""), None);
@@ -362,6 +372,7 @@ fn of_several_questions_all_answers_are_shown_before_they_are_sent() {
     assert_eq!((&asks.parts[..], asks.step), (&all[..], None));
     assert!(!shown.field.can_send);
     assert_eq!(presses(&chat), [Press::Next, Press::Back]);
+    assert_eq!(main(&chat), Some(Press::Next));
     let items = vec![picked(&[0], None), picked(&[1], None)];
     let wish = chat.press("q", Press::Next, "");
     assert_eq!(wish, Some(answer("q", Reply::Choose { items })));

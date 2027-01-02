@@ -55,7 +55,6 @@ pub struct AsksView {
     pub step: Option<String>,
     pub choices: Vec<AskedChoice>,
     pub several: bool,
-    /// The first one is what most people want.
     pub buttons: Vec<PressView>,
     /// Why nobody can answer here now.
     pub says: Option<String>,
@@ -82,6 +81,8 @@ pub struct PressView {
     pub label: String,
     /// What it covers.
     pub about: Option<String>,
+    /// What most people want.
+    pub is_main: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -244,6 +245,7 @@ impl From<Asks> for AsksView {
             press: button.press.into(),
             label: button.label.to_owned(),
             about: button.about,
+            is_main: button.is_main,
         });
         Self {
             id: asks.id,

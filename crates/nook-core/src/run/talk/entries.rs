@@ -165,11 +165,11 @@ impl Entries {
         self.changed_from = Some(from.min(number));
     }
 
-    /// What is new or has changed since the last time, with the number of the first one.
+    /// What is new or has changed since the last time, with the number of the first one. That can be
+    /// too old to be kept. Then the first entry has a greater number, and some are missing.
     pub(super) fn take_changed(&mut self) -> Option<(u64, Vec<Entry>)> {
         let from = mem::take(&mut self.changed_from)?;
         self.trim();
-        let first = self.all.iter().find(|entry| entry.number >= from)?.number;
         let changed = self.all.iter().filter(|entry| entry.number >= from);
         let changed = changed.map(|entry| {
             let is_too_long = length(entry) > ENTRY_LIMIT;
@@ -180,7 +180,7 @@ impl Entries {
             };
             Entry { what, ..*entry }
         });
-        Some((first, changed.collect()))
+        Some((from, changed.collect()))
     }
 }
 

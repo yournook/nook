@@ -244,6 +244,23 @@ fn a_chat_sends_what_is_written_and_the_next_conversation_is_one_too(cx: &mut Te
     talk.read_with(cx, |talk, _| assert_eq!(talk.stand.view, View::Terminal));
 }
 
+#[gpui::test]
+fn who_presses_something_in_the_chat_goes_on_writing(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&with_chat(), cx);
+    let talk = open_when(&shell, |talk, _| talk.stand.has_chat, cx);
+    talk.update_in(cx, |talk, window, cx| talk.show(View::Chat, window, cx));
+    until(cx, |cx| {
+        talk.read_with(cx, |talk, cx| talk.chat.read(cx).count() == 2)
+    });
+
+    let size = cx.update(|window, _| window.viewport_size());
+    let among_rows = gpui::point(size.width * 0.3, size.height * 0.5);
+    cx.simulate_click(among_rows, gpui::Modifiers::none());
+    cx.simulate_input("next");
+    let written = talk.read_with(cx, |talk, cx| talk.chat.read(cx).written(cx).to_owned());
+    assert_eq!(written, "next");
+}
+
 /// The rows that were there are others by number once there are earlier ones.
 #[gpui::test]
 fn what_is_opened_in_a_chat_stays_open_when_earlier_rows_come(cx: &mut TestAppContext) {

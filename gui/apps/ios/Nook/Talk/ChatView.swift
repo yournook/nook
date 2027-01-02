@@ -6,10 +6,14 @@ struct ChatRows: View {
     let chat: ChatView
     @Binding var isFollowing: Bool
     @State private var position = ScrollPosition(edge: .bottom)
-    /// Until they are there, what is on the screen stays where it is.
+    /// What was the first row stays at the top when they come.
     @State private var awaitsEarlier = false
 
     var body: some View {
+        ScrollViewReader { reader in rows(reader) }
+    }
+
+    private func rows(_ reader: ScrollViewProxy) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if chat.hasEarlier {
@@ -32,7 +36,7 @@ struct ChatRows: View {
         }
         .scrollPosition($position)
         .defaultScrollAnchor(.top, for: .alignment)
-        .defaultScrollAnchor(isFollowing || awaitsEarlier ? .bottom : .top, for: .sizeChanges)
+        .defaultScrollAnchor(isFollowing ? .bottom : .top, for: .sizeChanges)
         .onScrollGeometryChange(for: Place.self, of: Place.init) { old, new in
             if new.isAtEnd || new.hasSizes(of: old) {
                 isFollowing = new.isAtEnd
@@ -41,7 +45,10 @@ struct ChatRows: View {
                 position.scrollTo(edge: .bottom)
             }
         }
-        .onChange(of: talk.rows.first?.id) { awaitsEarlier = false }
+        .onChange(of: talk.rows.first?.id) { first, _ in
+            if awaitsEarlier, let first { reader.scrollTo(first, anchor: .top) }
+            awaitsEarlier = false
+        }
         .onChange(of: chat.waiting) { goToEnd() }
         .overlay(alignment: .bottomTrailing) {
             if !isFollowing { LatestButton(action: goToEnd) }
@@ -290,10 +297,10 @@ struct AsksCard: View {
             if let says = asks.says {
                 Text(says).face(.regular, 15).foregroundStyle(Palette.muted)
             }
-            ForEach(Array(asks.buttons.enumerated()), id: \.offset) { at, button in
+            ForEach(Array(asks.buttons.enumerated()), id: \.offset) { _, button in
                 VStack(alignment: .leading, spacing: 4) {
                     Button(button.label) { press(button.press) }
-                        .buttonStyle(WideButton(weight: at == 0 ? .strong : .normal))
+                        .buttonStyle(WideButton(weight: button.isMain ? .strong : .normal))
                     if let about = button.about {
                         Text(about).face(.regular, 13).foregroundStyle(Palette.dim)
                     }

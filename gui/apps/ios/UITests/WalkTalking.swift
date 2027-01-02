@@ -150,7 +150,7 @@ extension Walk {
 
         // It is also there after the conversation was closed.
         write("Later")
-        button("Close").firstMatch.tap()
+        closeTalk()
         openTalk()
         waitForTerminal("You said: Not sent yet")
         XCTAssertEqual(field.value as? String, "Later")
@@ -178,7 +178,7 @@ extension Walk {
         picture("talk-beside")
         try elsewhere("alone Talk about the limit")
         XCTAssert(waitUntil { !self.lastSize.contains("110") })
-        button("Close").firstMatch.tap()
+        closeTalk()
         XCTAssert(button("Go on talking").waitForExistence(timeout: 10), "the task below is gone")
     }
 

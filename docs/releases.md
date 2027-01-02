@@ -87,7 +87,7 @@ git push origin --delete release-test/1
 ## Check the draft
 
 1. The draft has seven files: three archives of `nook`, the archive of the app, `install.sh`, `nook.rb`, and `SHA256SUMS`. Each archive of `nook` contains `nook`, `LICENSE`, and `THIRD-PARTY-LICENSES.txt`, which begins with the C code, such as SQLite. `nook-app-aarch64-apple-darwin.tar.gz` contains only `nook.app`, which has its own two files with licenses in `Contents/Resources`.
-2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what users won't notice, combine what belongs together, and begin with anything people have to do after the update. If `VERSION` was raised, say that an older `nook` can't read the tasks after the update, and [how to go back](install.md#go-back). For the first release, write the notes yourself.
+2. Edit the notes. The workflow writes the subject of each commit since the last release, without merges. Take out what users won't notice, combine what belongs together, and begin with anything people have to do after the update. For the first release after 0.1.2, say that a gate, a setup, and a teardown can't do what only a person can, such as `nook run` and `nook task approve`, and that nook refuses it. If `VERSION` was raised, say that an older `nook` can't read the tasks after the update, and [how to go back](install.md#go-back). For the first release, write the notes yourself.
 3. Install from the files of the draft on your own machine, and run a task:
 
    ```sh

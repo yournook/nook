@@ -431,7 +431,9 @@ fn assert_can_leave_a_busy_agent(leave: impl FnOnce(&Terminal)) {
     leave(&terminal);
 
     assert!(terminal.wait_for_exit(LONG).success());
-    terminal.wait_for_text(LONG, "left the agent of task 1");
+    // The system can echo the rest of the paste after that, and it does not stay on the screen.
+    let printed = String::from_utf8_lossy(&terminal.output()).into_owned();
+    assert!(printed.contains("left the agent of task 1"), "{printed:?}");
     assert_eq!(terminal.modes(), Modes::PLAIN);
     assert_eq!(fixture.task(1).state, TaskState::Running);
 }

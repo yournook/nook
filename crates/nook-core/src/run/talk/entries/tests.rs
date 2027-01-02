@@ -122,16 +122,18 @@ fn a_question_and_a_plan_come_once_it_is_known_what_became_of_them() {
 #[test]
 fn only_the_newest_entries_are_kept() {
     let mut entries = Entries::new(2);
-    let changed = add(&mut entries, (0..9).map(|it| person(&it.to_string())));
-    let text = |text: &str| EntryKind::Person {
-        text: text.to_owned(),
+    let numbers = |changed: Option<(u64, Vec<Entry>)>| {
+        let (from, entries) = changed.unwrap();
+        let numbers: Vec<_> = entries.iter().map(|it| it.number).collect();
+        (from, numbers)
     };
-    assert_eq!(kinds(changed), (7, vec![text("7"), text("8")]));
+    let changed = add(&mut entries, (0..9).map(|_| person("x")));
+    assert_eq!(numbers(changed), (0, vec![7, 8]));
     let changed = add(
         &mut entries,
         [does("ls")].into_iter().chain((0..5).map(|_| person("x"))),
     );
-    assert_eq!(changed.unwrap().0, 13);
+    assert_eq!(numbers(changed), (9, vec![13, 14]));
     assert_eq!(add(&mut entries, [ends("ls", CallEnd::Failed, &[])]), None);
 }
 

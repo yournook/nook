@@ -517,6 +517,18 @@ final class Walk: XCTestCase {
         button.tap()
     }
 
+    /// The task below a conversation has a button to close it too, and one to go on talking.
+    func closeTalk() {
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", said("Close")))
+        guard let own = all.allElementsBoundByIndex.last(where: \.isHittable) else {
+            return XCTFail("nothing closes the conversation")
+        }
+        own.tap()
+        let isTalk = NSPredicate(format: "identifier IN %@", ["terminal", "chat"])
+        let talk = app.descendants(matching: .any).matching(isTalk).firstMatch
+        XCTAssert(talk.waitForNonExistence(timeout: 10), "the conversation is still there")
+    }
+
     /// Does what is at the bottom of a task, or behind the button for the rest.
     func choose(_ name: String) {
         XCTAssert(moreOfTask.waitForExistence(timeout: 10))

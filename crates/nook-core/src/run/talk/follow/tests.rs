@@ -53,6 +53,13 @@ async fn a_client_gets_the_conversation_and_then_what_is_new() {
     assert_eq!(next.len(), 1);
     assert_eq!(entries(&next[0]), (3, vec!["4"], true));
 
+    // More than it follows comes at once, and the client may not think that nothing is between.
+    for text in ["5", "6", "7"] {
+        conversation.writes(&said("assistant", text));
+    }
+    let next = follower.next().await.unwrap();
+    assert_eq!(entries(&next[0]), (0, vec!["6", "7"], true));
+
     conversation.is_prompted("Go on.");
     assert_eq!(
         follower.next().await.unwrap(),
@@ -60,9 +67,9 @@ async fn a_client_gets_the_conversation_and_then_what_is_new() {
     );
 
     // What the agent wrote last still comes.
-    conversation.writes(&said("assistant", "5"));
+    conversation.writes(&said("assistant", "8"));
     drop(host);
-    assert_eq!(entries(&follower.next().await.unwrap()[0]).1, ["5"]);
+    assert_eq!(entries(&follower.next().await.unwrap()[0]).1, ["8"]);
     assert!(follower.next().await.is_none());
 }
 

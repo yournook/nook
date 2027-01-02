@@ -27,11 +27,12 @@
 
 ## The seven findings of the second review
 
-`REVIEW.md` is on `claude/nook-review-06qhls`. The full tests and the mutation tests of these corrections still run as I write this.
+`REVIEW.md` is on `claude/nook-review-06qhls`. I took each
+correction out, all in one build, and saw every test in this table fail for its reason.
 
 | Finding | Corrected | Commit | The test |
 | --- | --- | --- | --- |
-| 1. Unfinished work passes if the run did not end with success | `change_state` in `history.rs` sets `unfinished` at every change out of Running. An agent that only solves a conflict changes nothing, as before | 55f12a48 | `work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that_it_is_done` (the case after a limit expects the opposite now), and `work_stays_unfinished_if_the_agent_that_was_told_fails` with a daemon and a fake Claude Code |
+| 1. Unfinished work passes if the run did not end with success | `change_state` in `history.rs` sets `unfinished` at every change out of Running. An agent that only solves a conflict changes nothing, as before | 55f12a48 | `work_is_unfinished_from_the_end_of_an_agent_that_was_told_until_one_says_that_it_is_done` (the case after a limit expects the opposite now), and `work_stays_unfinished_if_the_agent_that_was_told_fails` with a daemon and a fake Claude Code (corrected in b2ddf6d8: it had passed without the correction) |
 | 2. A locked database refuses allowed operations | The record waits for at most 0.5 s (`PATIENCE`), also while it opens the database. After a failure, nook tries again 30 s later (`PAUSE`) | 16380a49 | `a_locked_database_holds_up_one_operation_for_a_moment_and_refuses_none`, `an_agent_that_could_not_be_told_hears_it_half_a_minute_later` |
 | 3. nook retries although a person is needed | `unfinished_and_retried` also asks for unread notes and for gates with `on_fail = "review"` that did not pass | 28568c0e | `nook_does_not_go_on_with_unfinished_work_if_something_waits_for_a_person` |
 | 4. An Error that nothing retries | `Task::would_be_retried`, next to `planned_start`, asks the task and its retries. `AutoRetries::would_follow` is no longer public | 4035759b | `a_task_would_be_retried_only_if_that_is_planned_once_it_has_stopped`, `nook_does_not_go_on_with_unfinished_work_once_the_pull_request_was_closed` |
@@ -117,7 +118,34 @@ tried that way.
 
 ## What I ran
 
-On Linux (x86-64), as a normal user. origin/main is merged up to 8795d8f6.
+**For the corrections of the second review,** on Linux (x86-64), with origin/main merged up to 728802e5.
+
+On e6a19d8a, which has every correction and main, as a normal user:
+
+- `cargo nextest run --workspace --locked --no-fail-fast`: 5974 tests, 5970 passed, 4 failed, 22 skipped.
+  The 4 are in `update::app`. They compare the permissions of files, and my user had the umask 002. With
+  022, all 8 tests of `update::app` pass.
+- `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`: 5 passed, with `ssh` and
+  `sshd`.
+- `gui/` without `nook-app`: format and clippy clean, 160 tests passed.
+- `scripts/mutants.py 67a8cc11` (the changed lines of the corrections): still running
+  as I write this, so there is no result yet.
+
+On b2ddf6d8, which changes only one test and its fake agent:
+
+- `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings`: clean.
+- As root: the 45 tests of `transitions` in `nook-cli`, and every test of `nook-test-support` that is not
+  ignored, passed. I did not run the whole workspace again.
+
+As root, three tests fail that need a folder in which one cannot write:
+`a_database_that_cannot_be_made_is_named` and two of `store` in `gui/crates/link`. They pass as a normal
+user.
+
+Not run for the corrections: `formal/check.sh` (no state or trigger changed), anything on macOS, the app
+for the Mac, and the real agents.
+
+**By the author, before the corrections,** on Linux (x86-64), as a normal user, with origin/main merged up
+to 8795d8f6.
 
 On 62ea8c0f, which has all code of this branch and main up to 36dc93c8:
 
@@ -138,14 +166,14 @@ Before the merge of main, which did not change `formal/` or the table in Rust:
 - `formal/check.sh` with Lean 4.37.1: the proofs hold, and `table.txt` is what Lean writes.
 
 Two tests of `nook-cli` that list every kind of signal had failed on the branch as I took it over,
-because they did not know `work_unfinished`. They are corrected. In my first run, the tests of
-`nook-cli` ended without a result, and I did not find out why: that log is gone. It did not happen in
+because they did not know `work_unfinished`. They are corrected. In the first run of the author, the tests
+of `nook-cli` ended without a result, and the reason was not found: that log is gone. It did not happen in
 the two later runs.
 
-Not run: the ignored tests that only measure time or need the real `cargo-mutants`, and the mutation
-tests of CI.
+Not run by the author: the ignored tests that only measure time or need the real `cargo-mutants`, and the
+mutation tests of CI.
 
-**The real agents, tried by the session before, without an account, and not again since:** nook ran
+**The real agents, tried by the session before that of the author, without an account, and not again since:** nook ran
 Claude Code 2.1.358, Codex 0.180.0, and OpenCode 2.6.7 from npm with a `timeout` of 24 s, each with an
 empty home, an invented key, and a fake model server. The fake model asked for commands until it read
 the sentence. Each run ended by itself, the gate passed, and the last request had the sentence once.
@@ -155,6 +183,8 @@ same way as for a note.
 
 ## What is missing
 
+- **OpenCode may never hear that its time is nearly over,** if the operation that would bring the
+  sentence fails as a whole and no other one follows (finding 6). The documents say so. It is not solved.
 - **No real model was asked**, so nobody knows yet how well one follows the sentence, or how often it
   forgets the line `<nook-done/>`. If it forgets, a retry or a review is the result, never a pass.
 - **An agent that waits for one long command hears nothing** until that command ends. I found
@@ -166,6 +196,11 @@ same way as for a note.
   Code tells nook of no end for it.
 
 ## Look at first
+
+For the corrections: `change_state` in `crates/nook-core/src/records/task/history.rs`,
+`unfinished_and_retried` in `crates/nook-core/src/run/check.rs` with `Task::would_be_retried` in
+`crates/nook-protocol/src/next_start.rs`, `put_off` in `crates/nook-core/src/run/operation/ending.rs`, and
+`StateChanged::add_to_reason` in `crates/nook-protocol/src/task/event.rs`. For the whole:
 
 1. `unfinished_by_now` in `crates/nook-core/src/records/task/history.rs`, and `unfinished_and_retried`
    in `crates/nook-core/src/run/check.rs`: when work counts as unfinished, and what follows.

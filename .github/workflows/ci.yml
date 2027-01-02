@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # A branch below `try/` is one commit on top of main, with work that has no pull request yet.
+    # It gets every check but the mutation tests, and is deleted afterwards.
+    branches: [main, "try/**"]
   pull_request:
   # The pull requests that the merge queue of GitHub tests together. It waits for the required jobs.
   merge_group:
@@ -35,12 +37,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          # The base branch is the first parent of the merge that GitHub makes of a pull request.
+          # The base branch is the first parent of the merge that GitHub makes of a pull request,
+          # and of the commit on a branch below `try/`.
           fetch-depth: 2
       - name: Find what changed
         id: find
         env:
-          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+          BASE: ${{ (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/try/')) && 'HEAD^1' || '' }}
         run: scripts/changed-parts.sh "$BASE" >> "$GITHUB_OUTPUT"
 
   lint:
@@ -88,7 +91,8 @@ jobs:
   # Together, these run every test once. For a pull request, "Test the change" does that.
   test:
     name: Test (${{ matrix.part }} of 3)
-    if: github.event_name != 'pull_request'
+    needs: changes
+    if: github.event_name != 'pull_request' && needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     strategy:
       # One run names every test that fails.
@@ -181,11 +185,11 @@ jobs:
           GUI_TEST: ${{ needs.gui.result }}
         run: test "$CHANGES $LINT $E2E $TEST $GUI_TEST" = "success $CORE $CORE $CORE $GUI"
 
-  # Only every night, on main: GitHub runs at most five jobs with macOS at the same time, and no
-  # pull request waits for them.
+  # Only every night, on main, by hand, or for a branch below `try/macos/`: GitHub runs at most five
+  # jobs with macOS at the same time, and no pull request waits for them.
   macos-lint:
     name: Lint and try end to end (macOS)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/try/macos/')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -210,7 +214,7 @@ jobs:
 
   macos-test:
     name: Test (macOS, ${{ matrix.part }} of 4)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/try/macos/')
     runs-on: macos-latest
     strategy:
       fail-fast: false
@@ -376,7 +380,7 @@ jobs:
         env:
           # The commit before the push, what the merge queue puts its group on, or the base
           # branch, which is the first parent of the merge that GitHub makes of a pull request.
-          BASE: ${{ github.event_name == 'push' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
+          BASE: ${{ github.ref == 'refs/heads/main' && github.event.before || github.event.merge_group.base_sha || 'HEAD^1' }}
         run: bash formal/ci.sh "$BASE"
 
   # Nobody waits for the nightly run, so its failure becomes an issue. nook makes a task of it

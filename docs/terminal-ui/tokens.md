@@ -40,7 +40,9 @@ nook reads them once the agent has ended, also if it failed, was stopped, or rea
 | None, or another one | Nowhere, so they are unknown | |
 
 - **What an agent does not tell is `unknown`, never 0.** A sum with something unknown in it says `at least`.
-- **An agent that did not end by itself** may have used more than it wrote down. This is also so if you stopped it, its time was up, or the daemon crashed. Its numbers say `at least`.
+- **An agent that did not end by itself** may have used more than it wrote down. This is also so if you stopped it, its time was up, a signal ended it, or the daemon stopped or crashed. Its numbers say `at least`.
+- **An answer that broke off** may have used tokens that no agent knows, so the numbers of that run say `at least`, also if the agent asked again and got the whole answer.
+- **A number without `at least` can still lack a little:** Codex can leave no trace of an answer that broke off right at its beginning, Claude Code leaves none of a summary that broke off and was asked for again, and OpenCode leaves none of a title that it had to ask for twice or of a summary that it had not finished.
 - **Counting never holds up a task.** nook reads at most 512 MiB and for at most 2 seconds for a run, and when the daemon starts after a crash, for at most 1 second for all runs together. If that is not enough, the numbers say `at least` or `unknown`.
 - **A run that continues a conversation** has only what was used in that run, although the file of the conversation has the earlier runs too.
 - **Runs from before nook recorded tokens** are unknown.

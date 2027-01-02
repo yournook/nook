@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
 use std::io;
+use std::mem::take;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -24,6 +25,12 @@ const EVENT: &str = "event_msg";
 /// Of an event: an answer to the model that reviews operations for the agent. Codex writes it into
 /// the record of the agent.
 const OF_REVIEW: &str = "raw_response_completed";
+/// Of an event: a request is over, also if its answer broke off or told no usage.
+const END: &str = "token_count";
+/// Of an event: somebody stopped the agent, which ends by itself then.
+const ABORTED: &str = "turn_aborted";
+/// A summary takes the place of the conversation.
+const COMPACTED: &str = "compacted";
 
 #[derive(Debug, Deserialize)]
 struct Line {
@@ -94,6 +101,37 @@ struct Meta {
     session_id: String,
 }
 
+/// Which requests of one record have ended without an answer that is in it.
+#[derive(Debug, Default)]
+struct Requests {
+    has_answer: bool,
+    unanswered: u32,
+    /// Whether the last end was one of them, and whether the last answer came right after such an
+    /// end.
+    is_last_unanswered: bool,
+    follows_unanswered: bool,
+}
+
+impl Requests {
+    fn answer(&mut self) {
+        self.has_answer = true;
+        self.follows_unanswered = take(&mut self.is_last_unanswered);
+    }
+
+    fn end(&mut self) {
+        self.is_last_unanswered = !take(&mut self.has_answer);
+        self.unanswered += u32::from(self.is_last_unanswered);
+    }
+
+    /// If Codex itself asks for the summary, and not the server, it writes an end before that answer
+    /// and one behind it. In both cases, another one comes after this.
+    fn compact(&mut self) {
+        let is_extra = take(&mut self.follows_unanswered) && !self.has_answer;
+        self.unanswered -= u32::from(is_extra);
+        self.has_answer = true;
+    }
+}
+
 pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut records: HashSet<PathBuf> = HashSet::new();
     let reading = Reading::within(run.limit);
@@ -117,6 +155,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut has_answers = false;
     let mut known = HashSet::new();
     for record in records {
+        let mut requests = Requests::default();
         reading.each_line(&record, |line| {
             let Ok(Line {
                 kind,
@@ -130,7 +169,11 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
                 return;
             }
             match (kind.as_str(), payload.kind.as_deref()) {
-                (ANSWER, _) | (EVENT, Some(OF_REVIEW)) => {}
+                (ANSWER, _) => requests.answer(),
+                (EVENT, Some(OF_REVIEW)) => {}
+                (EVENT, Some(END)) => return requests.end(),
+                (EVENT, Some(ABORTED)) => return reading.lack(),
+                (COMPACTED, _) => return requests.compact(),
                 _ => return,
             }
             let Ok(Recorded { payload }) = serde_json::from_slice(line) else {
@@ -141,6 +184,9 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
                 has_answers = true;
             }
         })?;
+        if requests.unanswered > 0 {
+            reading.lack();
+        }
     }
     if !has_answers {
         // Versions that do not write such lines are still in use.

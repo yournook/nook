@@ -26,6 +26,23 @@ fn answer(minute: u32, id: &str, input: u64) -> String {
     ) + "\n"
 }
 
+fn event(minute: u32, kind: &str) -> String {
+    format!(
+        r#"{{"timestamp":"2027-01-02T08:{minute:02}:00.000Z","type":"event_msg","payload":{{"type":"{kind}"}}}}"#
+    ) + "\n"
+}
+
+/// A request is over.
+fn end(minute: u32) -> String {
+    event(minute, "token_count")
+}
+
+fn compacted(minute: u32) -> String {
+    format!(
+        r#"{{"timestamp":"2027-01-02T08:{minute:02}:00.000Z","type":"compacted","payload":{{"message":"all"}}}}"#
+    ) + "\n"
+}
+
 /// `read` of the record of the agent with these lines.
 fn read_lines(lines: &[String]) -> Tokens {
     let dir = Dir::new("codex-lines");
@@ -155,6 +172,48 @@ fn a_conversation_without_a_transcript_makes_the_numbers_a_lower_bound() {
     assert_eq!(read_in(&[unknown], true), Tokens::UNKNOWN);
     let tokens = read_in(&[known, unknown], true);
     assert_eq!(shown(&tokens), AT_LEAST_ONE);
+}
+
+#[test]
+fn a_request_without_an_answer_makes_the_numbers_a_lower_bound() {
+    let one = || answer(11, "resp_1", 1000);
+    for (lines, expected) in [
+        (vec![one(), end(11)], ONE),
+        (vec![end(9), one(), end(11)], ONE),
+        // It was tried again, or not.
+        (vec![end(11), one(), end(12)], AT_LEAST_ONE),
+        (vec![one(), end(11), end(12)], AT_LEAST_ONE),
+        // Somebody stopped Codex, which ends by itself then.
+        (
+            vec![one(), end(11), event(12, "turn_aborted")],
+            AT_LEAST_ONE,
+        ),
+        (vec![end(11)], "- - - - - -"),
+    ] {
+        assert_eq!(shown(&read_lines(&lines)), expected, "{lines:?}");
+    }
+}
+
+/// Otherwise no run with one is exact.
+#[test]
+fn the_ends_around_a_summary_are_no_requests_without_an_answer() {
+    let summary = || answer(12, "resp_2", 1000);
+    let by_codex = || vec![end(12), summary(), end(12), compacted(12), end(12)];
+    let by_server = || vec![summary(), compacted(12), end(12)];
+    let (whole, at_least) = ("2100 600 1200 200 100 40", "2100+ 600+ 1200+ 200+ 100+ 40+");
+    for (compaction, before, after, expected) in [
+        (by_codex(), vec![], vec![], whole),
+        (by_server(), vec![], vec![], whole),
+        // A request before it, the one for the summary, or one after it broke off.
+        (by_codex(), vec![end(11)], vec![], at_least),
+        (by_server(), vec![end(11)], vec![], at_least),
+        (by_codex(), vec![], vec![end(13)], at_least),
+        (by_server(), vec![], vec![end(13)], at_least),
+    ] {
+        let first = vec![answer(11, "resp_1", 1000), end(11)];
+        let lines = [first, before, compaction, after].concat();
+        assert_eq!(shown(&read_lines(&lines)), expected, "{lines:?}");
+    }
 }
 
 #[test]

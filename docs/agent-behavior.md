@@ -804,11 +804,21 @@ numbers. "Tried" in this section means that.
   and its own run, but not the killed one. So the difference stays right for that run. **tried**.
 - Claude Code also writes `assistant` lines itself, such as for an error. Their `model` is
   `<synthetic>`, their `id` is a UUID, and all of their numbers are 0. **tried**.
+- **Each attempt to get an answer has a line `api-request`** with an `id` and a `timestamp`, also in
+  the files of subagents. The `assistant` lines of its answer name it as `requestRef`. An attempt
+  that failed or broke off and was tried again keeps its line, and no answer names it. The sums have
+  only an estimate of what it put out, or nothing of it. The requests that compact a conversation
+  have no such line. So one that broke off and was tried again leaves no trace, and its output is
+  only estimated in the sums. **tried**.
+- **An answer that was cut off can have a line too**, after a SIGINT, or after `esc` in a
+  conversation, which then ends with exit code 0 at `/exit`. Its `message.stop_reason` is null, and
+  its `usage` is that of its beginning. In whole answers, no line has null there. **tried**.
 
 So nook takes the last `cost-state` of the run without the last one before it. The numbers are exact
-if Claude Code ended by itself and no answer came after that line. Otherwise nook adds up the answers
+if Claude Code ended by itself, no answer came after that line, each `api-request` of the run has a
+whole answer, and nook could read everything. Otherwise nook adds up the answers
 in the transcript and in those of the subagents, each `message.id` once and only those of this run,
-and says "at least". The cost is `totalCostUSD`, which Claude Code computes from the prices of the
+takes the larger one of the two sums, and says "at least". The cost is `totalCostUSD`, which Claude Code computes from the prices of the
 API, also for a login with a plan. 0 for the thinking is "unknown".
 
 ## 2. Codex
@@ -1282,9 +1292,26 @@ fake server, as in section 1.14. The source is that of tag `rust-v0.180.0`.
   `token_usage` with the same numbers as `usage`. Codex writes such an event only for a review.
   **source** (`core/src/session/mod.rs`, `forward_guardian_usage`, and `rollout/src/policy.rs`), not
   tried.
+- **A stream that broke off and was tried again is not in the transcript as such.** Codex prints it
+  (`Reconnecting... 1/2`, or with `--json` an `error`), but not the first attempt over a WebSocket,
+  and it prints the same if it could not even connect. **tried**, source (`rollout/src/policy.rs`).
+- But each request whose answer began ends with an `event_msg` whose `payload` has the `type`
+  `token_count`, also if the answer broke off or told no usage. So **a `token_count` without a
+  `token_usage_record` since the one before is an answer that is missing**. **tried** over HTTP: with
+  streams that broke off at different places, without `usage`, and after the last attempt. A request
+  that the server refused, such as with the status 500, leaves nothing. Over a WebSocket, the
+  `token_count` can come from what the server says about the limits of the plan, so nobody knows
+  whether one is there if the connection breaks before that.
+- If Codex itself writes the summary of a conversation, it writes a `token_count` before the
+  `token_usage_record` of that request, one after it, then the line `compacted`, and one more
+  `token_count`. **tried**. If the server writes the summary, `compacted` follows the
+  `token_usage_record`. **source** (`core/src/compact_remote_v2.rs`), not tried.
+- **After a SIGTERM or a SIGINT, Codex ends by itself with exit code 1.** The transcript then has an
+  `event_msg` with the `type` `turn_aborted`. **tried**.
 
 So nook adds up the `token_usage_record` and the reviews of this run in all transcripts below
-`sessions` that belong to the conversation, each `response_id` once. The numbers are exact if Codex ended by itself. What
+`sessions` that belong to the conversation, each `response_id` once. The numbers are exact if Codex
+ended by itself and was not stopped, no answer is missing, and nook could read everything. What
 was read from the cache and what was written to it is taken off the input. 0 for one of these two or
 for the reasoning is "unknown", and then the input can have it. The total is known all the same.
 
@@ -1840,7 +1867,17 @@ fake server, as in section 1.14. The source is that of tag `v2.6.7`.
 - The cost is what the provider says, or else is computed from the prices that OpenCode knows, and
   0 without them. **source** (the same file).
 - The same sums are in the table `session` of the database. **source** (`core/src/session/sql.ts`).
-- All of these events came before `location.shutdown`, with which OpenCode ends. The plugin gets
+- **OpenCode asks for the title beside the first answer, and ends without waiting for it.** What
+  the title used is in `session.usage.updated`, and `session.renamed` follows once it is there. If the
+  request still runs at the end, neither comes, and the sum is that of the steps. With `--title`,
+  there is no such request and no `session.renamed`. **tried**.
+- A step that broke off ends with `session.step.failed` without `tokens`, and the next attempt has
+  another `assistantMessageID`. After the status 500 of a server, `session.step.started` comes again
+  with the same one. **tried**.
+- **A request for the title that broke off and was tried again leaves no trace**, and neither does a
+  summary that OpenCode writes in the background and that is not ready at the end. **tried** for the
+  title, source for the summary.
+- Apart from these, the events came before `location.shutdown`, with which OpenCode ends. The plugin gets
   `session.created` for a subagent, but not for the session of the agent, which is there before the
   plugin is. The plugin of nook, in 2.6.7, wrote down a new session and a second run in it, and what
   nook read from that was what the server had given. **tried**.
@@ -1849,7 +1886,10 @@ So the plugin of nook writes these events into `tokens.jsonl` next to itself, an
 `session.usage.updated` of each session. If the session can be older than the run (the arguments name
 one, or a person talks to the agent), nook takes off the first sum without the steps in front of it.
 The title and a compaction before the first answer can be missing then, so the numbers say "at
-least". They do so too if a step did not end. 0 is always "unknown".
+least". They do so too if a step did not end, told nothing, or was tried again, if the last sum came
+before the end of the last step or is less than all steps together, and if the session of the agent
+has no `session.renamed` or nothing in its sum beside the steps. So they always do with `--title`. 0
+is always "unknown".
 
 ## 5. How herdr and Orca do it
 

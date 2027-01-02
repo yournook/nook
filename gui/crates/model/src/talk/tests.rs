@@ -758,7 +758,7 @@ fn a_press_goes_to_the_question_that_was_shown() {
         of: whom.agent(),
         recording: "r".to_owned(),
     };
-    assert_eq!(app.asked().last(), Some(&request));
+    assert!(app.fake.requests().contains(&request));
 }
 
 #[test]

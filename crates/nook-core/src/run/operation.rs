@@ -345,9 +345,9 @@ impl Asking<'_> {
     }
 
     /// The agent is stopped after `limit` from now on. It is told so shortly before, once for each
-    /// call of this.
-    pub(crate) fn ends_in(&self, limit: Duration) {
-        lock(&self.run).ending = Some(Ending::new(Instant::now(), limit));
+    /// call of this. `only_solves` is whether it was only asked to solve a conflict.
+    pub(crate) fn ends_in(&self, limit: Duration, only_solves: bool) {
+        lock(&self.run).ending = Some(Ending::new(Instant::now(), limit, only_solves));
     }
 
     /// What the agent did last, for a person. `tells_ends` is that of its [`Hook`]. `None` if it

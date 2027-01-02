@@ -235,10 +235,10 @@ fn an_agent_hears_once_for_each_end_that_its_time_is_nearly_over() {
     };
 
     assert!(!is_told(true, "ls"), "nobody stops it at a known time");
-    asking.ends_in(Duration::from_secs(3600));
+    asking.ends_in(Duration::from_secs(3600), false);
     assert!(!is_told(true, "ls"), "there is time");
     for _ in 0..2 {
-        asking.ends_in(Duration::ZERO);
+        asking.ends_in(Duration::ZERO, false);
         assert!(!is_told(false, "ls"), "it would not read it");
         assert!(!is_told(true, "git push"), "the refusal is all it reads");
         assert!(is_told(true, "ls"));
@@ -262,7 +262,7 @@ fn an_agent_is_not_told_that_its_time_is_nearly_over_if_that_cannot_be_recorded(
     let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
     for (task, is_recorded) in [(task, true), (unknown, false)] {
         let asking = begin(&hooks, &fixture, &task, &Watch::default());
-        asking.ends_in(Duration::ZERO);
+        asking.ends_in(Duration::ZERO, false);
         let message = Message {
             session: None,
             transcript: None,
@@ -286,7 +286,7 @@ fn a_locked_database_holds_up_one_operation_for_a_moment_and_refuses_none() {
     let task = store.create_task(|_| created("nook/1")).unwrap();
     let hooks = Hooks::new(&fixture.nook, Stores::new(fixture.nook.clone()));
     let asking = begin(&hooks, &fixture, &task, &Watch::default());
-    asking.ends_in(Duration::ZERO);
+    asking.ends_in(Duration::ZERO, false);
     let other = Connection::open(fixture.nook.database(&fixture.project)).unwrap();
     other.execute_batch("BEGIN IMMEDIATE").unwrap();
 

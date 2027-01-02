@@ -23,7 +23,7 @@ fn an_agent_has_a_sixth_of_its_limit_to_end_but_neither_too_little_nor_too_much(
         (86_400, 900),
     ] {
         let from = secs(limit - before);
-        let ending = Ending::new(now, secs(limit));
+        let ending = Ending::new(now, secs(limit), false);
         let too_early = ending.tells(now + from.saturating_sub(Duration::from_millis(1)), true);
         assert_eq!(too_early, None, "{limit}");
         assert!(ending.tells(now + from, true).is_some(), "{limit}");
@@ -33,7 +33,7 @@ fn an_agent_has_a_sixth_of_its_limit_to_end_but_neither_too_little_nor_too_much(
 #[test]
 fn an_agent_hears_it_until_it_is_told() {
     let now = Instant::now();
-    let mut ending = Ending::new(now, secs(3600));
+    let mut ending = Ending::new(now, secs(3600), false);
     for _ in 0..2 {
         assert!(ending.tells(now + secs(3300), true).is_some());
     }
@@ -46,7 +46,7 @@ fn an_agent_hears_it_until_it_is_told() {
 #[test]
 fn an_agent_that_could_not_be_told_hears_it_half_a_minute_later() {
     let now = Instant::now();
-    let mut ending = Ending::new(now, secs(3600));
+    let mut ending = Ending::new(now, secs(3600), false);
     ending.put_off(now + secs(3300));
     assert_eq!(ending.tells(now + secs(3329), true), None);
     assert!(ending.tells(now + secs(3330), true).is_some());
@@ -54,12 +54,29 @@ fn an_agent_that_could_not_be_told_hears_it_half_a_minute_later() {
 
 #[test]
 fn an_agent_hears_how_to_say_that_everything_is_done_and_that_what_is_missing_is_no_note() {
-    let told = text(&"2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap(), None);
+    let told = text(
+        &"2027-01-02T14:05:09+02:00[+02:00]".parse().unwrap(),
+        None,
+        false,
+    );
     for form in [
         "say there what is missing. That needs no note.",
         "a line that has only <nook-done/>",
     ] {
         assert!(told.contains(form), "{form}: {told}");
+    }
+}
+
+/// Whether it solved the conflict shows without its words.
+#[test]
+fn an_agent_that_only_solves_a_conflict_does_not_hear_that_its_work_can_count_as_unfinished() {
+    let now = Instant::now();
+    for only_solves in [false, true] {
+        let ending = Ending::new(now, secs(3600), only_solves);
+        let told = ending.tells(now + secs(3300), true).unwrap();
+        let says_so = told.contains("nook takes the work as unfinished");
+        assert_eq!(says_so, !only_solves, "{told}");
+        assert!(told.ends_with(" Your work is checked after you end by yourself."));
     }
 }
 
@@ -75,7 +92,7 @@ fn an_agent_hears_when_its_run_ends_and_how_soon_only_if_it_reads_that_at_once()
         (Some(59), ", in less than a minute"),
         (Some(0), ", in less than a minute"),
     ] {
-        let told = text(&end, left.map(secs));
+        let told = text(&end, left.map(secs), false);
         let says = format!("stops this run at 14:05:09 (UTC+02:00){says}, when");
         assert!(told.contains(&says), "{left:?}: {told}");
     }
@@ -85,7 +102,7 @@ fn an_agent_hears_when_its_run_ends_and_how_soon_only_if_it_reads_that_at_once()
 fn the_time_that_an_agent_hears_is_that_of_the_end_of_its_limit() {
     for at_once in [true, false] {
         let (now, before) = (Instant::now(), Zoned::now());
-        let ending = Ending::new(now, secs(3600));
+        let ending = Ending::new(now, secs(3600), false);
         let told = ending.tells(now + secs(3300), at_once).unwrap();
         let after = Zoned::now();
         // It can be told in any second from before to after.

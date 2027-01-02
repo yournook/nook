@@ -23,14 +23,17 @@ pub(super) struct Ending {
     tell_from: Instant,
     /// It hears it once.
     pub(super) is_told: bool,
+    /// Its work never counts as unfinished.
+    only_solves: bool,
 }
 
 impl Ending {
-    pub(super) fn new(now: Instant, limit: Duration) -> Self {
+    pub(super) fn new(now: Instant, limit: Duration, only_solves: bool) -> Self {
         Self {
             at: now + limit,
             tell_from: now + limit.saturating_sub(before_the_end(limit)),
             is_told: false,
+            only_solves,
         }
     }
 
@@ -46,7 +49,8 @@ impl Ending {
             return None;
         }
         let left = self.at.saturating_duration_since(now);
-        Some(text(&(Zoned::now() + left), at_once.then_some(left)))
+        let end = Zoned::now() + left;
+        Some(text(&end, at_once.then_some(left), self.only_solves))
     }
 }
 
@@ -60,13 +64,18 @@ fn before_the_end(limit: Duration) -> Duration {
 ///
 /// It does not ask for a note about what is missing: a note stays until a person decides, so it
 /// would hold the task back even after another run has finished the work.
-fn text(end: &Zoned, left: Option<Duration>) -> String {
+fn text(end: &Zoned, left: Option<Duration>, only_solves: bool) -> String {
     let left = left.map_or_else(String::new, |left| match left.as_secs() / 60 {
         0 => ", in less than a minute".to_owned(),
         1 => ", in about 1 minute".to_owned(),
         minutes => format!(", in about {minutes} minutes"),
     });
     let end = end.strftime("%H:%M:%S (UTC%:z)");
+    let without = if only_solves {
+        ""
+    } else {
+        " Without that line, nook takes the work as unfinished."
+    };
     format!(
         "nook, which runs you for the user, stops this run at {end}{left}, when its time limit is \
          over, also in the middle of an edit or a command. The worktree then stays as it is. So \
@@ -74,7 +83,7 @@ fn text(end: &Zoned, left: Option<Duration>) -> String {
          and repair what you broke on purpose, such as for a test. Then end your work with your \
          last message. If anything of your task is not done, say there what is missing. That needs \
          no note. If all of it is done, end the message with a line that has only {DONE}, after a \
-         note if you leave one. Without that line, nook takes the work as unfinished. Your work is \
+         note if you leave one.{without} Your work is \
          checked after you end by yourself."
     )
 }

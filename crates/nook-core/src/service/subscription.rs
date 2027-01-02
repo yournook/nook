@@ -184,7 +184,14 @@ impl Subscription {
             // Looks again then, also if nothing was recorded.
             let _ = timeout(INTERVAL, news).await;
         } else {
-            news.await;
+            let base = match self.base.as_deref() {
+                Some(Response::ProjectBase { base }) => base.as_ref(),
+                _ => None,
+            };
+            tokio::select! {
+                () = news => {}
+                () = self.scheduler.until_base_moves(&self.project, base) => {}
+            }
         }
     }
 

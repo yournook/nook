@@ -60,6 +60,12 @@ pub(crate) enum Hooks {
     On,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Of this thread, for the tests of what the daemon looks at again and again.
+    pub(crate) static STARTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// Every process of git that nook starts is made in [`Git::new`], which decides what it gets to
 /// see.
 #[derive(Debug)]
@@ -208,6 +214,8 @@ impl Git {
 
     /// Fails only if git cannot be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
+        #[cfg(test)]
+        STARTS.set(STARTS.get() + 1);
         let reads_worktrees = self.reads_worktrees;
         let run = || {
             let input = self.input.take().map_or_else(Stdio::null, Stdio::from);

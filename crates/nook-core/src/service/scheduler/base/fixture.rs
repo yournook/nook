@@ -127,6 +127,28 @@ impl OnGitHub {
         commit
     }
 
+    /// Somebody pushes the commit of a task by hand, and the others go on from there.
+    pub(in super::super) fn pushed_as_main(&self, commit: &str) {
+        let (to, remote) = (
+            format!("{commit}:refs/heads/main"),
+            self.github.repository(),
+        );
+        { &self.app.repo }.git(&["push", "-q", remote.to_str().unwrap(), &to]);
+        self.others_pull();
+    }
+
+    /// As after `git clone --filter=blob:none`.
+    pub(in super::super) fn is_partial(&self) {
+        for key in ["allowFilter", "allowAnySHA1InWant"] {
+            let key = format!("uploadpack.{key}");
+            git(&self.github.repository(), &["config", &key, "true"]);
+        }
+        for (key, value) in [("promisor", "true"), ("partialclonefilter", "blob:none")] {
+            let key = format!("remote.origin.{key}");
+            self.app.repo.git(&["config", &key, value]);
+        }
+    }
+
     pub(in super::super) fn others_pull(&self) {
         self.others.git(&["pull", "-q"]);
     }

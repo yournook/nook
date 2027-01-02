@@ -10,16 +10,21 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use nook_protocol::base::{SettingsFrom, StartedFrom, WhyHere};
 use nook_protocol::worktree::{KeptBecause, Outcome};
 use nook_test_support::{git, wait_until_exists};
-use tokio::time::{advance, pause, resume};
+use tokio::time::{Instant, advance, pause, resume, timeout};
 
 use super::fixture::{OnGitHub, TOML, home_settings, start_of};
 use super::{Answer, LIMIT};
 use crate::records::github_base::{Known, heard, whom_to_ask};
+use crate::records::pull_request::event::samples::sample_status;
 use crate::records::status::TaskDetails;
 use crate::records::task::TaskState;
+use crate::repository::bases::has_commit;
+use crate::repository::git::STARTS;
+use crate::run::refs::pulled::newest_of;
 use crate::run::start::base::Asked;
-use crate::service::scheduler::Work;
+use crate::service::protocol::Response;
 use crate::service::scheduler::fixture::until;
+use crate::service::scheduler::{Scheduler, Work};
 use crate::system::environment::Environment;
 
 const WRITES: &str = "echo mine > added";
@@ -309,6 +314,55 @@ async fn a_task_passes_if_the_base_branch_is_updated_meanwhile() {
     }
 }
 
+/// Here, the branch does not have it yet.
+#[tokio::test]
+async fn what_others_pushed_of_an_earlier_task_is_not_merged_again() {
+    let on = OnGitHub::new();
+    let first = on.app.run(WRITES).await;
+    on.pushed_as_main(first.commit.as_deref().unwrap());
+    let theirs = on.others_push("code", "theirs\n");
+    let mut new = on.app.new_task();
+    new.after = vec![first.id];
+    let id = on.app.scheduler.request(new).await.unwrap().id;
+    on.app.end(id).await;
+    assert_eq!(start_of(&on.details(id).await).0, theirs);
+}
+
+#[tokio::test]
+async fn an_update_of_a_task_brings_what_github_has_now() {
+    let on = OnGitHub::new();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let first = on.app.run(WRITES).await;
+    on.pushed_as_main(first.commit.as_deref().unwrap());
+    let (first, worktree) = (first.id, first.worktree);
+    on.others_push("code", "theirs\n");
+    on.update().await.unwrap();
+    let mut new = on.app.new_task();
+    new.work = Work::Prompt("echo second > second".to_owned());
+    new.after = vec![first];
+    let second = scheduler.request(new).await.unwrap().id;
+    assert_eq!(on.app.end(second).await.state, TaskState::Passed);
+
+    // Without an answer, the first one does not get what the second one has started with.
+    on.is_offline();
+    let adds = ["commit", "-q", "--allow-empty", "-m", "by a person"];
+    git(&worktree, &adds);
+    let seen = Some(git(&worktree, &["rev-parse", "HEAD"]));
+    let again = scheduler.recheck_seen(project.clone(), first, Vec::new(), seen);
+    again.await.unwrap();
+    assert_eq!(on.app.end(first).await.state, TaskState::Passed);
+    on.answers();
+    let later = on.others_push("code", "later\n");
+    scheduler.ask_github(project).await;
+
+    scheduler.update(project.clone(), second).await.unwrap();
+    assert_eq!(on.app.end(second).await.state, TaskState::Passed);
+    let start = on.details(second).await.start.unwrap().commit;
+    let repo = on.app.repo.path();
+    let base = git(repo, &["merge-base", &start, &later]);
+    assert_eq!(base, later);
+}
+
 /// What is said of the start is about the commit of that time.
 #[tokio::test]
 async fn the_details_keep_the_first_commit_if_a_newer_one_was_taken_in() {
@@ -331,6 +385,105 @@ async fn the_details_keep_the_first_commit_if_a_newer_one_was_taken_in() {
 
     let next = on.run(WRITES).await;
     assert_eq!(next.start.unwrap().first, None);
+}
+
+#[tokio::test]
+async fn a_client_hears_of_a_pull_also_if_nothing_runs() {
+    let on = OnGitHub::new();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let theirs = on.others_push("code", "theirs\n");
+    on.run(WRITES).await;
+    let mut client = scheduler.subscribe(project.clone(), None).await.unwrap();
+    let limit = Duration::from_secs(30);
+    // Until nothing more is told, so that the client waits when the branch moves.
+    while timeout(Duration::from_secs(1), client.next()).await.is_ok() {}
+
+    on.app.repo.git(&["update-ref", "refs/heads/main", &theirs]);
+    let told = timeout(limit, client.next()).await.expect("it is told");
+    let told = told.unwrap();
+    let [Response::ProjectBase { base: Some(base) }] = &*told else {
+        panic!("{told:?}");
+    };
+    assert_eq!((&base.here, base.behind()), (&theirs, None));
+}
+
+/// Time passes only while nobody has anything to do.
+#[tokio::test]
+async fn a_client_hears_of_an_update_at_once() {
+    let on = OnGitHub::new();
+    let theirs = on.others_push("code", "theirs\n");
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let mut client = scheduler.subscribe(project.clone(), None).await.unwrap();
+    let is_theirs = |told: &Response| matches!(told, Response::ProjectBase { base: Some(base) } if base.here == theirs);
+    client.next().await.unwrap();
+    pause();
+    let mut since = None;
+    let update = async {
+        on.update().await.unwrap();
+        since = Some(Instant::now());
+    };
+    let hears = async {
+        while !client.next().await.unwrap().iter().any(is_theirs) {}
+        Instant::now()
+    };
+    let ((), heard) = tokio::join!(update, hears);
+    assert_eq!(heard, since.unwrap());
+}
+
+/// Every client has it read every second while a task runs.
+#[tokio::test]
+async fn to_read_the_base_branch_again_starts_no_git() {
+    let on = OnGitHub::new();
+    on.others_push("code", "theirs\n");
+    on.run(WRITES).await;
+    let read = || {
+        let before = STARTS.get();
+        let scheduler = &on.app.scheduler;
+        let status = scheduler.read_base_status(&on.app.project).unwrap();
+        (status, STARTS.get() - before)
+    };
+    let (first, _) = read();
+    assert!(first.can_update());
+    assert_eq!(read(), (first, 0));
+}
+
+/// There, Git gets what is missing as soon as something asks for it.
+#[tokio::test]
+async fn a_look_at_a_partial_clone_never_waits_for_github() {
+    let on = OnGitHub::new();
+    on.is_partial();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let here = on.main();
+    for is_asked in [true, false] {
+        let theirs = on.others_push("nook.toml", &format!("{TOML}# {is_asked}\n"));
+        if is_asked {
+            let (name, git_dir) = (project.clone(), on.app.repo.path().join(".git"));
+            let asks = move |this: &Scheduler| {
+                let (nook, environment) = (&this.0.nook, &this.0.environment);
+                let remote = whom_to_ask(nook, &name, &git_dir, environment).unwrap();
+                newest_of(&remote.unwrap(), &["main"]).unwrap();
+            };
+            scheduler.blocking(asks).await;
+        } else {
+            let mut status = sample_status();
+            status.base = "main".into();
+            status.base_commit = Some(theirs.clone());
+            let name = project.clone();
+            let hears = move |this: &Scheduler| {
+                this.try_hear_base(&name, "yournook/app", &status, SystemTime::now());
+            };
+            scheduler.blocking(hears).await;
+        }
+        let later = on.others_push("code", &format!("{is_asked}\n"));
+        let asked = on.questions();
+        let has = |what: &str| has_commit(&on.app.repo.path().join(".git"), what).unwrap();
+        assert!(has(&format!("{theirs}:nook.toml")), "{is_asked}");
+        assert!(!has(&later));
+        assert_eq!(on.questions(), asked);
+    }
+    let status = scheduler.base_status(project).await.unwrap();
+    assert_eq!(status.here, here);
+    assert!(status.can_update());
 }
 
 #[tokio::test]

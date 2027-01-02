@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::Error;
 use crate::records::config::LoadedConfig;
 use crate::records::gates::Counted;
-use crate::repository::bases::has_commit;
+use crate::repository::bases::{has_commit, has_commit_still};
 use crate::repository::git::git;
 use crate::repository::project::ProjectName;
 use crate::repository::remote::{Origin, Remote};
@@ -125,7 +125,7 @@ impl Known {
         let Some(Named { commit, at }) = self.branches.get(branch).and_then(|it| it.last()) else {
             return Ok(None);
         };
-        if commit != here && !has_commit(repo, commit)? {
+        if commit != here && !has_commit_still(repo, commit)? {
             return Ok(None);
         }
         let (ahead, behind) = apart(repo, here, commit)?;

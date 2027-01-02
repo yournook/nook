@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use nook_test_support::{TempHome, TestRepo};
 
-use super::{default_branch, default_branch_at};
+use super::{commit_at, default_branch, default_branch_at};
 use crate::Error;
 
 const TO_DEVELOP: [&str; 3] = [
@@ -215,5 +215,26 @@ fn a_file_that_only_git_can_name_is_not_kept() {
         fixture.repo.git(&["config", "include.path", path]);
         assert_eq!(fixture.find(), "main", "{path}");
         assert_eq!(fixture.known().is_some(), is_kept, "{path}");
+    }
+}
+
+#[test]
+fn every_change_of_a_branch_that_is_kept_is_seen() {
+    let fixture = Fixture::new(&["main"]);
+    let (repo, git_dir) = (&fixture.repo, &fixture.git_dir);
+    let changes: [&[&str]; 6] = [
+        &["branch", "a/b"],
+        &["commit", "-q", "--allow-empty", "-m", "more"],
+        &["branch", "-f", "a/b", "HEAD"],
+        &["pack-refs", "--all"],
+        &["update-ref", "refs/heads/a/b", "HEAD~1"],
+        &["branch", "-q", "-D", "a/b"],
+    ];
+    assert_eq!(commit_at(git_dir, "a/b").unwrap(), None);
+    for change in changes {
+        repo.git(change);
+        let now = repo.git(&["for-each-ref", "--format=%(objectname)", "refs/heads/a/b"]);
+        let now = Some(now).filter(|now| !now.is_empty());
+        assert_eq!(commit_at(git_dir, "a/b").unwrap(), now, "{change:?}");
     }
 }

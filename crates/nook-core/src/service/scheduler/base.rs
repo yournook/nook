@@ -10,16 +10,15 @@ use std::time::{Duration, SystemTime};
 
 use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use super::Scheduler;
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::gates::Heard;
 use crate::records::github_base::{self, Known};
-use crate::records::pull_request::{PullRequestStatus, fetch};
-use crate::repository::bases::has_commit;
-use crate::repository::branch::resolve_branch;
+use crate::records::pull_request::{FETCH_TIMEOUT, PullRequestStatus, fetch_base};
+use crate::repository::branch::{commit_at, resolve_branch};
 use crate::repository::project::ProjectName;
 use crate::repository::remote::Remote;
 use crate::run::refs::pulled;
@@ -29,6 +28,9 @@ use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
 const LIMIT: Duration = Duration::from_secs(10);
+
+/// How often nook looks whether a person has moved the branch. That reads a few files.
+const LOOKS: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub(super) enum Answer {
@@ -162,9 +164,7 @@ impl Scheduler {
         let Some(remote) = remote.filter(is_there) else {
             return Ok(());
         };
-        if !has_commit(repo, commit)? {
-            fetch(repo, environment, commit)?;
-        }
+        fetch_base(FETCH_TIMEOUT, repo, environment, commit)?;
         let named = BTreeMap::from([(branch.to_owned(), commit.clone())]);
         github_base::heard(nook, project, &remote.origin, &named, at)?;
         self.0.base_changed.send_replace(());
@@ -187,7 +187,9 @@ impl Scheduler {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let (repo, branch) = (&registered.git_dir, loaded.base_branch());
-        let here = resolve_branch(repo, branch)?;
+        let here = commit_at(repo, branch)?.ok_or_else(|| Error::BranchNotFound {
+            branch: branch.to_owned(),
+        })?;
         let on_github = if loaded.config.take_in_base {
             Known::read(nook, project).on_github(repo, branch, &here)?
         } else {
@@ -199,6 +201,16 @@ impl Scheduler {
             on_github,
             settings: loaded.settings_from,
         })
+    }
+
+    /// Ends once the status is another one than `last`. Nobody tells nook of a `git pull`.
+    pub(crate) async fn until_base_moves(&self, project: &ProjectName, last: Option<&BaseStatus>) {
+        loop {
+            sleep(LOOKS).await;
+            if self.base_status(project).await.as_ref() != last {
+                return;
+            }
+        }
     }
 
     pub(crate) fn base_changes(&self) -> watch::Receiver<()> {

@@ -10,7 +10,7 @@ use nook_protocol::task::TaskId;
 pub use nook_protocol::branch::*;
 
 pub use default::default_branch;
-pub(crate) use default::default_branch_at;
+pub(crate) use default::{commit_at, default_branch_at};
 
 mod default;
 

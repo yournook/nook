@@ -5,10 +5,14 @@
 //! the base branch, only the hashes that GitHub named, so a change of the agent is always counted.
 //! The exception is the commits of earlier tasks that the task needs, which nook recorded itself.
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use crate::Error;
-use crate::repository::git::{Git, git, merge_tree};
+use crate::repository::git::{Git, PROTOCOLS, git, merge_tree};
 use crate::repository::task_git::TaskGit;
 
 /// The commits that GitHub named while the task had a pull request.
@@ -119,8 +123,51 @@ pub(crate) fn there(repo: &Path, commits: &[String]) -> Result<Vec<String>, Erro
     Ok(found)
 }
 
+/// In a partial clone, Git would otherwise fetch the commit to look whether it is there.
 pub(crate) fn has_commit(repo: &Path, commit: &str) -> Result<bool, Error> {
-    git(repo, ["cat-file", "-e", commit]).succeeds()
+    let look = git(repo, ["cat-file", "-e", commit]);
+    look.env(PROTOCOLS, "").succeeds()
+}
+
+/// As [`has_commit`], for who asks again and again. It takes no Git as long as nothing was deleted
+/// from where the commit can be.
+pub(crate) fn has_commit_still(repo: &Path, commit: &str) -> Result<bool, Error> {
+    type Seen = BTreeMap<(PathBuf, String), Places>;
+    const LAST: usize = 64;
+    static SEEN: Mutex<Seen> = Mutex::new(BTreeMap::new());
+    let seen = || SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+    let Some(places) = places_of(repo, commit) else {
+        return has_commit(repo, commit);
+    };
+    let key = (repo.to_owned(), commit.to_owned());
+    if seen().get(&key) == Some(&places) {
+        return Ok(true);
+    }
+    let is_there = has_commit(repo, commit)?;
+    if is_there {
+        let mut seen = seen();
+        if seen.len() == LAST {
+            seen.clear();
+        }
+        seen.insert(key, places);
+    }
+    Ok(is_there)
+}
+
+/// When the two directories that can have the commit changed last.
+type Places = [Option<(u64, i64, i64)>; 2];
+
+/// `None` if the commit can also be in another repository.
+fn places_of(repo: &Path, commit: &str) -> Option<Places> {
+    let objects = repo.join("objects");
+    if objects.join("info/alternates").exists() {
+        return None;
+    }
+    let changed = |dir: &str| {
+        let dir = fs::metadata(objects.join(dir)).ok()?;
+        Some((dir.ino(), dir.ctime(), dir.ctime_nsec()))
+    };
+    Some([changed("pack"), changed(commit.get(..2)?)])
 }
 
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {

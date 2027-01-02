@@ -11,7 +11,7 @@ use nook_protocol::event::RefChange;
 
 use crate::Error;
 use crate::records::github_base::{self, Known};
-use crate::records::pull_request::{fetch, fetch_within};
+use crate::records::pull_request::{fetch, fetch_base};
 use crate::repository::bases::is_ancestor;
 use crate::repository::github::REMOTE;
 use crate::repository::project::ProjectName;
@@ -43,7 +43,7 @@ pub(crate) fn newest_of(
         let mut newest = BTreeMap::new();
         for (branch, name) in branches.iter().zip(&names) {
             if let Some(tip) = tips.remove(name) {
-                fetch_within(TIMEOUT, remote.repo, remote.environment, &tip)?;
+                fetch_base(TIMEOUT, remote.repo, remote.environment, &tip)?;
                 newest.insert((*branch).to_owned(), tip);
             }
         }

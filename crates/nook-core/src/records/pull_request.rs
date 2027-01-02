@@ -19,6 +19,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::Error;
+use crate::records::config::CONFIG_FILE;
 use crate::records::conversation::quote;
 use crate::records::issue::Issue;
 use crate::records::status::TaskDetails;
@@ -52,7 +53,7 @@ pub(crate) mod merged;
 /// A hook of the repository can run meanwhile.
 const PUSH_TIMEOUT: Duration = Duration::from_mins(10);
 
-const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
+pub(crate) const FETCH_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// GitHub refuses a pull request whose text has more characters.
 const LONGEST_BODY: usize = 65_536;
@@ -381,6 +382,22 @@ pub(crate) fn repository_with(pull_request: &PullRequest) -> Option<String> {
 /// Does nothing if `repo` has the commit. No ref of the repository changes.
 pub(crate) fn fetch(repo: &Path, environment: &Environment, commit: &str) -> Result<(), Error> {
     fetch_within(FETCH_TIMEOUT, repo, environment, commit)
+}
+
+/// Like [`fetch_within`], and with the nook.toml of the commit. A partial clone does not get that
+/// with the commit, so the board would wait for the network to read it.
+pub(crate) fn fetch_base(
+    limit: Duration,
+    repo: &Path,
+    environment: &Environment,
+    commit: &str,
+) -> Result<(), Error> {
+    fetch_within(limit, repo, environment, commit)?;
+    let settings = format!("{commit}:{CONFIG_FILE}");
+    let git = git_with_remote(Hooks::Off, environment, repo, ["cat-file", "-e", &settings]);
+    // It fails too if the commit has no such file. Whoever needs the file reads it again.
+    run(git, &[], limit).map_err(|error| Error::git("cat-file", error.to_string()))?;
+    Ok(())
 }
 
 /// Has another limit than [`FETCH_TIMEOUT`].

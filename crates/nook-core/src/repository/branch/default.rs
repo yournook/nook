@@ -13,12 +13,13 @@ use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use super::resolve_branch;
+use super::{find_branch, resolve_branch};
 use crate::Error;
 use crate::repository::git::git;
 use crate::system::files::{file_error, read_if_exists};
 
 const ORIGIN_HEAD: &str = "refs/remotes/origin/HEAD";
+const PACKED_REFS: &str = "packed-refs";
 
 /// The first that exists as a local branch: what `origin/HEAD` points to, `init.defaultBranch`,
 /// `main`, `master`. Nothing is fetched.
@@ -42,6 +43,34 @@ pub(crate) fn default_branch_at(repo: &Path) -> Result<(String, String), Error> 
         last().insert(repo.to_owned(), Arc::new(Kept { found, files }));
     }
     Ok(found)
+}
+
+/// As [`find_branch`], kept in the same way.
+pub(crate) fn commit_at(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+    type Last = BTreeMap<(PathBuf, String), Arc<(Option<String>, Files)>>;
+    const LAST: usize = 64;
+    static COMMITS: Mutex<Last> = Mutex::new(BTreeMap::new());
+    let last = || COMMITS.lock().unwrap_or_else(PoisonError::into_inner);
+    let key = (repo.to_owned(), branch.to_owned());
+    let kept = last().get(&key).cloned();
+    if let Some(kept) = kept
+        && kept.1.are_unchanged()
+    {
+        return Ok(kept.0.clone());
+    }
+    let commit = find_branch(repo, branch)?;
+    let name = format!("refs/heads/{branch}");
+    let files = Files::read([&*name, PACKED_REFS].map(|name| repo.join(name)));
+    if let Ok(files) = files
+        && files.commit_of(repo, &name) == commit
+    {
+        let mut last = last();
+        if last.len() == LAST {
+            last.clear();
+        }
+        last.insert(key, Arc::new((commit.clone(), files)));
+    }
+    Ok(commit)
 }
 
 struct Kept {
@@ -89,22 +118,15 @@ fn refs_that_explain(
     let names = [ORIGIN_HEAD].into_iter().chain(target);
     let names = names.chain(tried.iter().map(String::as_str));
     // `packed-refs` is last: git writes a ref there before it deletes its file.
-    let names = names.chain(["packed-refs"]);
+    let names = names.chain([PACKED_REFS]);
     let files = Files::read(names.map(|name| repo.join(name))).ok()?;
 
-    let text = |name: &str| files.text(&repo.join(name));
-    let origin_head = text(ORIGIN_HEAD);
+    let origin_head = files.text(&repo.join(ORIGIN_HEAD));
     let points_to = origin_head.as_deref().and_then(|text| {
         let target = text.strip_prefix("ref:")?;
         Some(target.trim())
     });
-    let packed = text("packed-refs").unwrap_or_default();
-    let commit_of = |name: &String| {
-        text(name).or_else(|| {
-            let mut refs = packed.lines().filter_map(|line| line.split_once(' '));
-            refs.find_map(|(commit, of)| (of == name).then(|| commit.to_owned()))
-        })
-    };
+    let commit_of = |name: &String| files.commit_of(repo, name);
     let (last, earlier) = tried.split_last()?;
     let is_explained = points_to == target
         && commit_of(last).as_deref() == Some(commit)
@@ -228,6 +250,15 @@ impl Files {
         self.0
             .iter()
             .all(|(path, content)| Content::read(path).is_ok_and(|now| now == *content))
+    }
+
+    /// What the file of the ref `name` says, or else `packed-refs`.
+    fn commit_of(&self, repo: &Path, name: &str) -> Option<String> {
+        self.text(&repo.join(name)).or_else(|| {
+            let packed = self.text(&repo.join(PACKED_REFS))?;
+            let mut refs = packed.lines().filter_map(|line| line.split_once(' '));
+            refs.find_map(|(commit, of)| (of == name).then(|| commit.to_owned()))
+        })
     }
 
     fn text(&self, path: &Path) -> Option<String> {

@@ -32,9 +32,9 @@ struct Runs {
 impl Drop for Runs {
     fn drop(&mut self) {
         for id in others_in_session(self.id).unwrap().into_keys() {
-            signal(id, Signal::KILL);
+            self.signal(id, Signal::KILL);
         }
-        signal(self.id, Signal::KILL);
+        self.signal(self.id, Signal::KILL);
     }
 }
 
@@ -111,6 +111,15 @@ impl Runs {
         waited.expect("something starts, or ends")
     }
 
+    /// Only in the session of this shell. A mutant of the list that an ID is from names `-1` or what
+    /// is in no session of the test, and that would end everything that the user has open.
+    fn signal(&self, id: i32, signal: Signal) {
+        if getsid(Some(Pid::from_raw(id))).map(Pid::as_raw) == Ok(self.id) {
+            let id = rustix::process::Pid::from_raw(id).unwrap();
+            let _ = kill_process(id, signal);
+        }
+    }
+
     fn open(&self) -> Arc<Open> {
         lock(&self.shell.at_prompt.open).clone().unwrap()
     }
@@ -119,11 +128,6 @@ impl Runs {
         let noted = self.shell.at_prompt.of_profile.get();
         noted.map_or_default(|ids| lock(ids).clone())
     }
-}
-
-fn signal(id: i32, signal: Signal) {
-    let id = rustix::process::Pid::from_raw(id).unwrap();
-    let _ = kill_process(id, signal);
 }
 
 fn name_of(program: &str) -> String {
@@ -207,7 +211,7 @@ async fn what_the_profile_starts_is_no_program_of_the_person_also_if_they_type_b
 
         runs.types("kill %2\n").await;
         runs.is_used_by(0).await;
-        signal(helper, Signal::KILL);
+        runs.signal(helper, Signal::KILL);
         // Another program can get its ID.
         let forgotten = async {
             while !runs.of_profile().is_empty() {
@@ -269,7 +273,7 @@ async fn a_profile_without_an_editor_is_over_only_once_its_programs_are() {
     runs.is_there("helper-runs").await;
     assert!(!is_over(&runs).await);
     for id in others_in_session(runs.id).unwrap().into_keys() {
-        signal(id, Signal::KILL);
+        runs.signal(id, Signal::KILL);
     }
     let over = async { while !is_over(&runs).await {} };
     timeout(DEADLINE, over).await.expect("the profile ends");
@@ -321,13 +325,13 @@ async fn what_is_typed_counts_until_the_shell_has_read_it() {
     runs.is_there("began").await;
     runs.is_used_by(0).await;
 
-    signal(runs.id, Signal::STOP);
+    runs.signal(runs.id, Signal::STOP);
     runs.types("x").await;
     while runs.shell.terminal.is_typed() {
         sleep(LOOK_AGAIN).await;
     }
     assert_eq!(runs.programs().await, ["bash"]);
-    signal(runs.id, Signal::CONT);
+    runs.signal(runs.id, Signal::CONT);
     runs.is_used_by(0).await;
 }
 

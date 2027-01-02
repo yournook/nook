@@ -106,7 +106,7 @@ mod told;
 
 /// The handshake fails if the two sides differ. Only a release raises it, once for everything that
 /// changed since the last one, see `docs/releases.md`.
-pub const PROTOCOL_VERSION: u32 = 81;
+pub const PROTOCOL_VERSION: u32 = 82;
 
 /// In bytes without the newline. A longer line is discarded and answered with
 /// [`ErrorCode::LineTooLong`].

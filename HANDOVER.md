@@ -59,7 +59,7 @@ I also took out other corrections by hand, about 55 in the code that reads the a
 
 `Adapter::tokens` has no default any more. Only two adapters in tests used it, and no test could notice a change of it.
 
-`scripts/mutants.py` ran on the state before the last merge and found 8 of 252 changes without a test. All 8 are corrected (`e3f4a00d`). The run on the last state is not finished.
+`scripts/mutants.py 28606534` tried 281 changes at `bbb7da33`: 251 were caught, none was missed, 13 do not compile, and 17 cannot be tried on Linux or in a `const` function. A run before had found 8 without a test, and `e3f4a00d` corrects them.
 
 ## Decided before, and still true
 
@@ -82,6 +82,7 @@ On Linux x86-64. "As a user" means as the user `ubuntu`, because some tests need
 | The same in `gui/` with `--exclude nook-app` | passed |
 | All tests without `nook-cli`, as a user | 5222 of 5224 passed. The two others, in `repository_config`, fail because Git refuses a checkout of another user. They passed as root. |
 | All tests of `nook-cli`, as a user | 806 of 839 passed. Of the 33 others, 28 in `update` and 4 in `hook` need the built files to belong to that user, and passed once they did. `init::the_first_task_of_a_rust_project_...` needs the Rust of root, and passed as root. |
+| All 6063 tests in a checkout that belongs to a user, with the Rust of that user (the first step of `scripts/mutants.py`) | passed |
 | `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`, as a user | 5 of 5 passed |
 | `cargo test --workspace --doc --locked` | passed |
 | `cargo test --workspace --exclude nook-app --locked` in `gui/`, as a user | passed |

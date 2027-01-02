@@ -45,3 +45,34 @@ Paths without a crate are in `crates/nook-core/src`; `sched/` is `service/schedu
   counts as a program of the person: if in doubt, it is in use.
 - **A new terminal needs its record.** If that cannot be written, no terminal opens.
 - **The end of a conversation closes no terminal that is open,** because a lead can have ended it.
+
+## To try on a Mac
+
+Nothing of this ran on macOS. What differs there:
+
+- **The tests first:** `cargo test -p nook-core --lib --locked -- run::shell run::recovery::terminal
+  open_terminal` and `cargo test -p nook-cli --test all --locked terminal`.
+- **What the terminal says:** `tcgetattr` and `tcgetpgrp` ask the end of nook, `FIONREAD` the end of
+  the shell. In `zsh`, open a terminal, leave it at its prompt, and drop the task: it goes. Then do
+  the same with `while :; do :; done` running: nook refuses and names `zsh`.
+- **A shell without a line editor:** nook asks `ps -o state=,time= -p <id>` twice. `/bin/sh` on macOS
+  edits lines, so try it with `SHELL=/bin/dash`.
+- **A real profile:** one with a prompt such as powerlevel10k, whose helper must not count.
+- **A killed daemon:** run `nohup sleep 1000 &` in a terminal, leave, `kill -9` the daemon, and start
+  it again: `sleep` has to be gone.
+- **`gui/apps/desktop`** was changed and not even compiled: the two new texts in
+  `screens/devices.rs`, and turning devices off while a phone has a terminal open.
+
+## What to look at first
+
+1. `crates/nook-core/src/run/shell/programs.rs`: when a terminal is in use. Everything else trusts it.
+2. `Terminals::hold` and `Shell::ensure_unused` in `run/shell.rs`, and `StartedBy` in `sched/clean.rs`,
+   `sched/project.rs`, and `sched/restart.rs`: who may end one.
+3. `run_shell` in `sched/open_terminal.rs`: what opens while devices are removed.
+
+## Known and left
+
+- A device whose connection is cut in the very moment in which it asks for a terminal: if the daemon
+  reads that request only after the one that closes its terminals, a shell opens. It is in
+  `open_terminals`, and the next removal or switch closes it. The README of `gui/crates/link` says
+  already that what was passed on before still counts.

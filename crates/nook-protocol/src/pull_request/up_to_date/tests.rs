@@ -310,7 +310,8 @@ fn what_nook_merges_by_itself_does_not_wait_for_a_person() {
 
     let held = held(&task(1, Rules::Behind, true));
     assert_eq!(turns(std::slice::from_ref(&held)), [NEXT]);
-    assert_eq!(turns(&[held, by_nook]), [Some(after(2)), NEXT]);
+    assert_eq!(turns(&[held.clone(), by_nook]), [Some(after(2)), NEXT]);
+    assert_eq!(turns(&[held, behind(2)]), [Some(after(2)), NEXT]);
 }
 
 #[test]

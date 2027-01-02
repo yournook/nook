@@ -21,7 +21,7 @@ use crate::Error;
 use crate::system::private;
 
 /// Held until the guard is dropped, or until the process dies. The standard library opens files
-/// with `O_CLOEXEC`, so a child cannot keep the lock after its holder is gone.
+/// with `O_CLOEXEC`, so a child keeps the lock at most until its program starts.
 ///
 /// The project registry and the daemon of a data directory have such a lock too.
 #[derive(Debug)]
@@ -63,6 +63,15 @@ impl ProjectLock {
     pub(crate) fn write(&mut self, text: &str) -> io::Result<()> {
         self.0.set_len(0)?;
         self.0.write_all(text.as_bytes())
+    }
+}
+
+/// Closing the file is not enough. A child that another thread starts at this moment has a copy of
+/// it until its program starts, and the lock would be held as long.
+impl Drop for ProjectLock {
+    fn drop(&mut self) {
+        // If this fails, closing the file is what is left.
+        let _ = self.0.unlock();
     }
 }
 

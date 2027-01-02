@@ -27,7 +27,12 @@ impl LockHolder {
             Err(error) => return Err(lock_error(&path)(error)),
         };
         match file.try_lock_shared() {
-            Ok(()) => return Ok(Self::Nobody),
+            Ok(()) => {
+                // A child that another thread starts now would keep the lock for a moment, and a
+                // daemon would take that for another one.
+                file.unlock().map_err(lock_error(&path))?;
+                return Ok(Self::Nobody);
+            }
             Err(TryLockError::WouldBlock) => {}
             Err(TryLockError::Error(source)) => return Err(lock_error(&path)(source)),
         }

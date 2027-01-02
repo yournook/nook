@@ -73,10 +73,15 @@ both platforms). The test checks that the lock is held, kills the process with
 | First `try_lock` after `SIGKILL` | succeeds (1 to 2 µs) | succeeds (about 2 µs) |
 | Holder started a child in its own process group before it was killed | lock still free; the child keeps running | same |
 
-The lock is released when the last file descriptor of the lock file closes. A
-child started with `std::process::Command` does not inherit the descriptor,
-because Rust opens files with `O_CLOEXEC`, so an agent that outlives the daemon
-does not keep the daemon's lock.
+The lock is released when the last file descriptor of the lock file closes. Rust
+opens files with `O_CLOEXEC`, so the program of a child that was started with
+`std::process::Command` does not have the descriptor, and an agent that outlives
+the daemon does not keep the daemon's lock.
+
+But the child has a copy of it until its program starts. While other threads start
+programs, a lock whose file is only closed can therefore stay held for a moment:
+on macOS, in 372 of 20,000 tries while four threads started `/usr/bin/true`. With
+`File::unlock` before, in none. Nook therefore unlocks before it closes the file.
 
 **Decision.** #9 takes its single-instance lock with `File::try_lock` from the
 standard library, with no extra crate and no `unsafe`. A crashed daemon never

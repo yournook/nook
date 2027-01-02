@@ -1,7 +1,6 @@
 //! The dialog about an update, without its drawing: what it says, which buttons it has, and what
 //! happens next. It does nothing by itself: a [`Worker`](super::Worker) does the [`Work`].
 
-use std::borrow::Cow;
 
 use nook_words::{said_by_daemon, say};
 

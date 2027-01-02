@@ -174,7 +174,7 @@ impl Restore<'_> {
                 Ok(Now::ByGit(stamp)) => by_git.push((number, stamp)),
                 Ok(Now::ByOthers) => left.push(number),
                 Err(error) => {
-                    warn(file, &error);
+                    tracing::warn!(path = %file.path.display(), %error, "could not put a file back");
                     left.push(number);
                 }
             }
@@ -205,7 +205,7 @@ impl Restore<'_> {
                 Ok(true) => {}
                 Ok(false) => left.push(number),
                 Err(error) => {
-                    warn(file, &error);
+                    tracing::warn!(path = %file.path.display(), %error, "could not put a file back");
                     left.push(number);
                 }
             }
@@ -434,10 +434,6 @@ impl Restore<'_> {
 fn create_above(place: &Below, path: &Path) -> io::Result<()> {
     path.parent()
         .map_or(Ok(()), |above| place.create_dir(above))
-}
-
-fn warn(file: &Touched, error: &io::Error) {
-    tracing::warn!(path = %file.path.display(), %error, "could not put a file back");
 }
 
 pub(super) fn lock_of(index: &Path) -> PathBuf {

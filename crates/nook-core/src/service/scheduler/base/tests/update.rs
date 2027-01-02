@@ -218,6 +218,18 @@ async fn the_worktree_of_a_task_is_not_changed() {
     assert_eq!(refused(&on).await, WhyNotUpdated::UsedByTask { task });
 }
 
+/// Nobody is in the way of an update that has nothing to do.
+#[tokio::test]
+async fn a_branch_that_is_as_on_github_is_no_reason_to_refuse() {
+    let on = OnGitHub::new();
+    let task = on.app.run("echo mine > added").await;
+    on.others_push("code", "theirs\n");
+    assert_eq!(updated(&on).await.commits, 1);
+    on.app.repo.git(&["checkout", "-q", "--detach"]);
+    git(&task.worktree, &["checkout", "-q", "main"]);
+    assert_eq!(updated(&on).await.commits, 0);
+}
+
 #[tokio::test]
 async fn without_an_answer_of_github_nothing_changes() {
     let on = OnGitHub::new();

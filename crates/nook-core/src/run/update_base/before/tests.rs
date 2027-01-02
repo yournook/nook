@@ -4,7 +4,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::process::Command;
 use std::time::Duration;
 
-use nook_test_support::{TestRepo, run_until_stopped, wait_until, write_executable};
+use nook_test_support::{TempHome, TestRepo, run_until_stopped, wait_until, write_executable};
 
 use crate::run::update_base::LIMIT;
 use crate::run::update_base::record::Name;
@@ -190,6 +190,26 @@ async fn nothing_is_put_back_once_the_branch_is_elsewhere() {
         assert_eq!(fixture.finish().await.unwrap().files, ["new"]);
         assert!(fixture.dir().join("copies/0").exists());
     }
+}
+
+#[tokio::test]
+async fn a_new_file_that_somebody_deletes_on_another_branch_is_not_left_by_the_update() {
+    let fixture = Fixture::new();
+    in_the_middle(&fixture).await;
+    let repo = &fixture.repo;
+    repo.git(&["symbolic-ref", "HEAD", "refs/heads/theirs"]);
+    fs::remove_file(repo.path().join("new")).unwrap();
+    assert!(fixture.status().contains("new"), "{}", fixture.status());
+    assert_eq!(fixture.finish().await, None);
+}
+
+#[tokio::test]
+async fn a_directory_that_somebody_makes_in_the_place_of_a_new_file_stays() {
+    let fixture = Fixture::new();
+    fixture.before_it_moves("rm new; mkdir new; exit 1");
+    assert_eq!(fixture.leaves().await.files, ["new"]);
+    assert!(fixture.repo.path().join("new").is_dir());
+    assert_eq!(fixture.read("code"), "ours\n");
 }
 
 #[tokio::test]
@@ -424,4 +444,37 @@ fn a_path_that_is_not_utf_8_is_written_down_as_it_is() {
         let json = serde_json::to_string(&name).unwrap();
         assert_eq!(serde_json::from_str::<Name>(&json).unwrap(), name);
     }
+}
+
+/// Somebody can write the file while nook copies the old one beside it.
+#[tokio::test]
+async fn a_file_that_changes_right_before_the_rename_stays_and_nothing_is_left_beside_it() {
+    let fixture = Fixture::new();
+    in_the_middle(&fixture).await;
+    let dir = fixture.dir();
+    let restore = Restore {
+        record: &Record::read(&dir).unwrap().unwrap(),
+        dir: &dir,
+        environment: &Environment::from_iter::<[(String, String); 0]>([]),
+        end: Instant::now(),
+        was_killed: false,
+    };
+    let files = &restore.record.files;
+    let code = files.iter().position(|it| &*it.path == Path::new("code"));
+    let place = restore.place().unwrap();
+    // No other file is the one that was seen.
+    assert!(!restore.put_back(&place, code.unwrap(), None).unwrap());
+    assert_eq!(fixture.read("code"), "theirs\n");
+    assert!(!fixture.status().contains(".nook-"), "{}", fixture.status());
+}
+
+#[test]
+fn an_index_that_is_missing_is_no_error_and_one_that_cannot_be_read_is() {
+    let home = TempHome::new();
+    let (index, copied) = (home.path().join("index"), home.path().join("copied"));
+    assert!(keep_index(&index, &copied).unwrap().is_none());
+    fs::write(&index, "").unwrap();
+    let error = keep_index(&index.join("index"), &copied).err().unwrap();
+    assert!(error.to_string().contains("index/index"), "{error}");
+    assert!(!copied.exists());
 }

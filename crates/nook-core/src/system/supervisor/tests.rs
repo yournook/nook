@@ -131,6 +131,19 @@ async fn spawn_after_shutdown_is_refused() {
 }
 
 #[tokio::test]
+async fn a_shutdown_stops_nothing_of_a_group_that_is_let_be() {
+    let supervisor = Supervisor::new();
+    let start = || KillGroup(supervisor.spawn(endless_command(), None).unwrap().pgid);
+    let (let_be, other) = (start(), start());
+
+    supervisor.let_be(let_be.0);
+    supervisor.shutdown().await.unwrap();
+
+    assert_eq!(live_processes_in_group(other.0), Vec::<u32>::new());
+    assert_eq!(live_processes_in_group(let_be.0), [let_be.0]);
+}
+
+#[tokio::test]
 async fn a_process_joins_only_a_group_of_the_supervisor_that_goes_on() {
     let supervisor = Supervisor::new();
     let start = || {

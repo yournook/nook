@@ -179,7 +179,8 @@ fn no_program_of_a_submodule_runs_to_find_those_in_it() {
 
     assert_eq!(git.filled_in, [PathBuf::from("sub")]);
     assert!(!fixture.has_run());
-    let _ = crate::repository::bases::has_commit(&fixture.repo.path().join("sub"), &missing);
+    let look = ["cat-file", "-e", &missing];
+    let _ = crate::repository::git::git(&fixture.repo.path().join("sub"), look).succeeds();
     assert!(fixture.has_run(), "to look for the commit runs it");
 }
 
@@ -204,6 +205,7 @@ fn nothing_is_fetched_for_a_submodule_also_if_the_repository_around_it_would() {
     assert!(error.starts_with(says), "{error}");
     git.staged_in(Path::new("sub"), &missing).unwrap_err();
     assert!(!fixture.has_run());
-    let _ = crate::repository::bases::has_commit(fixture.repo.path(), &missing);
+    let look = ["cat-file", "-e", &missing];
+    let _ = crate::repository::git::git(fixture.repo.path(), look).succeeds();
     assert!(fixture.has_run(), "to look for the commit runs it");
 }

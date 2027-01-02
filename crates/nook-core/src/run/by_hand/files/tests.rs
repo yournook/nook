@@ -169,3 +169,25 @@ fn a_file_is_read_again_only_if_it_can_have_changed_since() {
     let now = files.look(&before).unwrap();
     assert_eq!(now.files["code"].as_ref().unwrap().hash, hash);
 }
+
+#[test]
+fn only_files_and_links_have_a_content_and_what_cannot_be_looked_at_is_not_gone() {
+    let (_fixture, files) = looked();
+    let before = files.now().unwrap();
+    let see = |name: &str| see(&files.worktree.join(name), &before, name);
+
+    let link = files.worktree.join("link");
+    symlink("code", &link).unwrap();
+    let to_code = see("link").unwrap().unwrap().hash;
+    fs::remove_file(&link).unwrap();
+    symlink(".gitignore", &link).unwrap();
+    assert_ne!(see("link").unwrap().unwrap().hash, to_code);
+    // It can have become one since.
+    assert!(hash_of(&link).is_err());
+
+    for name in ["sub", "gone", "code/gone"] {
+        assert!(see(name).unwrap().is_none(), "{name}");
+    }
+    // No system has names that are this long.
+    assert!(see(&"n".repeat(300)).is_err());
+}

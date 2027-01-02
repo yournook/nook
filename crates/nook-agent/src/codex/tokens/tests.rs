@@ -81,7 +81,8 @@ fn only_the_answers_of_this_run_count_and_the_cache_is_no_input() {
     let lines = [
         meta(ROOT),
         earlier,
-        answer(11, "resp_2", 1000),
+        // In the moment in which the run began.
+        answer(10, "resp_2", 1000),
         answer(12, "resp_3", 800),
     ];
     dir.write(RECORD, &lines.concat());

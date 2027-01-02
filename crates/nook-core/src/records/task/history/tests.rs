@@ -1,6 +1,7 @@
+use std::io;
 use std::path::PathBuf;
 
-use nook_agent::{Adapter, Kind, Sandbox, Start, StartContext};
+use nook_agent::{Adapter, Kind, RunRecords, Sandbox, Start, StartContext};
 use nook_protocol::event::{
     AgentPrompted, AgentStarted, AgentUnheard, CheckOutcome, CheckResult, CommitRecorded,
     ConversationLeft, CopiedFile, Decider, Decision, DoneSaid, EndAnnounced, Event,
@@ -786,6 +787,10 @@ impl Adapter for Mute {
 
     fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
         Ok(Start::unchanged(context.args))
+    }
+
+    fn tokens(&self, _: &RunRecords<'_>) -> io::Result<Tokens> {
+        Ok(Tokens::UNKNOWN)
     }
 }
 

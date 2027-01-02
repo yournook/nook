@@ -217,3 +217,13 @@ fn an_old_session_whose_first_sum_lacks_the_step_does_not_count_as_a_whole() {
     let tokens = read(&OLD, &lines, true);
     assert_eq!(shown(&tokens), "20+ 10+ 2+ 3+ 5+ 1+");
 }
+
+#[test]
+fn a_step_without_a_price_makes_only_the_cost_a_lower_bound() {
+    let mut lines = whole_run();
+    // Another one with a price follows.
+    lines[4] = ended("ses_1", "msg_1", (10, 1), 0.0);
+    let tokens = read(&NEW, &lines, true);
+    assert_eq!(shown(&tokens), "175 135 8 12 20 4");
+    assert_eq!(tokens.cost_micro_usd, Amount::at_least(1_500_000));
+}

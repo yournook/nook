@@ -79,9 +79,7 @@ pub trait Adapter: Debug + Sync {
     /// What the agent and its subagents used in one run, as far as they say it. An earlier run in
     /// the same conversation never counts. [`Tokens::UNKNOWN`] if nobody knows where an agent of
     /// this kind says it.
-    fn tokens(&self, _run: &RunRecords<'_>) -> io::Result<Tokens> {
-        Ok(Tokens::UNKNOWN)
-    }
+    fn tokens(&self, run: &RunRecords<'_>) -> io::Result<Tokens>;
 
     /// `printed` is the end of its standard output. `None` if the agent cannot print its messages
     /// in a format for programs.

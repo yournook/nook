@@ -1,6 +1,6 @@
 use super::Purpose;
 use crate::event::Retry;
-use crate::event::samples::change;
+use crate::event::samples::{change, created};
 use crate::fix::Fault;
 use crate::limit_wait::LimitStep;
 use crate::task::TaskState;
@@ -69,4 +69,12 @@ fn who_began_a_run_comes_before_what_it_repeats() {
     let mut by_nook = change(TaskState::Verifying, TaskState::Running, "");
     by_nook.retry = Some(retry(Vec::new()));
     assert_eq!(Purpose::of(&by_nook), Purpose::FixConflict);
+}
+
+#[test]
+fn the_first_run_is_a_conversation_if_the_user_talks() {
+    let mut first = created("nook/1");
+    assert_eq!(Purpose::of_first(&first), Purpose::First);
+    first.interactive = true;
+    assert_eq!(Purpose::of_first(&first), Purpose::Talk);
 }

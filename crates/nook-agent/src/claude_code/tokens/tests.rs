@@ -1,5 +1,6 @@
 //! The lines are as Claude Code 2.1.358 wrote them, without what nobody reads here.
 
+use std::os::unix::fs::symlink;
 use std::path::Path;
 
 use crate::claude_code::ClaudeCode;
@@ -247,4 +248,16 @@ fn a_directory_of_subagents_is_not_listed_beyond_the_limit() {
     };
     assert_eq!(found(1), (1, true));
     assert_eq!(found(0), (0, false));
+}
+
+#[test]
+fn subagents_that_cannot_be_listed_are_an_error() {
+    let dir = Dir::new("claude-loop");
+    let transcript = dir.write(ONE, &user(11));
+    std::fs::create_dir(dir.path().join("7f0c")).unwrap();
+    let list = || subagents(&transcript, &Reading::within(WIDE));
+    assert!(list().unwrap().is_empty());
+    let itself = dir.path().join("7f0c/subagents");
+    symlink(&itself, &itself).unwrap();
+    assert!(list().is_err());
 }

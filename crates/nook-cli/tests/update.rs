@@ -889,8 +889,13 @@ fn there_is_no_second_update_while_tasks_run_with_the_version_before() {
 
     machine.place_nook(&machine.installed());
     other_daemon(&machine.home, 0);
+    let mut lock = File::create(machine.home.nook_dir().join("daemon.lock")).unwrap();
+    lock.lock().expect("nobody else has the lock");
+    write!(lock, "4711").expect("the number should be written");
     let said = succeeded(&machine.nook(&["self", "update"]));
     assert!(said.contains("The daemon starts again"), "{said}");
+    // It has nothing to wait for.
+    assert_eq!(machine.known()["waits"], Value::Null);
 }
 
 #[test]
@@ -1171,6 +1176,16 @@ fn the_words_of_a_release_come_from_its_page_on_github() {
     let page = "https://api.github.com/repos/yournook/nook/releases/tags/v99.0.0";
     assert!(requests[1].ends_with(page), "{requests:?}");
     assert!(requests[1].contains("--max-filesize"), "{requests:?}");
+
+    machine.publish(VERSION, &Machine::fake_nook(VERSION));
+    let output = machine
+        .command(machine.installed())
+        .args(["self", "ask"])
+        .env_remove("NOOK_DOWNLOAD_URL")
+        .output();
+    succeeded(&output.expect("nook should run"));
+    // It is here already, so nobody has to read what is new in it.
+    assert_eq!(person.requests().len(), requests.len() + 1);
 }
 
 fn steps_of(output: &Output) -> Vec<Value> {

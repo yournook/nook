@@ -1,8 +1,9 @@
 //! Groups of projects, and the numbers that choose a group or a project.
 
 use std::cmp::Reverse;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
+use nook_client::places::{self, DIGITS_GO_ON, Place};
 use nook_protocol::board::{Board, Group};
 use nook_protocol::lead::LeadOf;
 use nook_protocol::project::{Project, ProjectName};
@@ -14,9 +15,6 @@ use crate::keys::fill;
 use crate::last::Last;
 use crate::machine::{MachineGroup, MachineId, ProjectKey};
 use crate::space::{Counts, Space, Spaces};
-
-/// A digit that is typed later begins a new number.
-const DIGITS_GO_ON: Duration = Duration::from_secs(2);
 
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
@@ -396,32 +394,19 @@ impl Spaces {
     }
 
     fn all_rows(&self) -> Vec<EntryRow> {
-        let mut rows = Vec::new();
-        let mut entries = 0;
-        for space in self.iter() {
-            let project = &space.project;
-            let group = self.group_of(project);
-            // A group stands where its first project would.
-            if group.is_some_and(|group| group.members[0] != *project) {
-                continue;
-            }
-            entries += 1;
-            rows.push(EntryRow {
-                entry: match group {
-                    Some(group) => Entry::Group(group.id.clone()),
-                    None => Entry::Project(project.clone()),
-                },
-                number: number(entries, None),
-                is_member: false,
-            });
-            let members = group.into_iter().flat_map(|group| &group.members);
-            rows.extend((1..).zip(members).map(|(at, member)| EntryRow {
-                entry: Entry::Project(member.clone()),
-                number: number(entries, Some(at)),
-                is_member: true,
-            }));
-        }
-        rows
+        let projects = self.iter().map(|space| &space.project);
+        let rows = places::rows(projects, |project| {
+            { self.group_of(project) }.map(|group| (group.id.clone(), &group.members[..]))
+        });
+        let rows = rows.into_iter().map(|row| EntryRow {
+            entry: match row.place {
+                Place::Group(id) => Entry::Group(id),
+                Place::Project(project) => Entry::Project(project),
+            },
+            number: row.number,
+            is_member: row.is_member,
+        });
+        rows.collect()
     }
 
     pub(crate) fn rows(&self) -> Vec<EntryRow> {
@@ -444,16 +429,6 @@ impl Spaces {
     pub(crate) fn counts_of(&self, entry: &Entry) -> Counts {
         let spaces = self.spaces_of(entry).into_iter();
         spaces.fold(Counts::default(), |sum, space| sum.plus(space.counts()))
-    }
-}
-
-/// Both `entry` and `member` count from 1.
-fn number(entry: u8, member: Option<u8>) -> Option<u8> {
-    match member {
-        _ if entry > 9 => None,
-        None => Some(entry),
-        Some(member) if member > 9 => None,
-        Some(member) => Some(entry * 10 + member),
     }
 }
 

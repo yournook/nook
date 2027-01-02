@@ -252,6 +252,7 @@ fn an_open_note_is_kept_when_another_one_is_opened_and_none_is_on_a_commit(
     let rows = rows(cx);
     assert!(write(rows[0], "first", cx));
     assert!(write(rows[1], "second", cx));
+    assert!(shell.read_with(cx, crate::shell::Shell::has_text));
     assert!(notes(cx).contains("first"));
     // So does another thing that is shown.
     let (hash, title) = ("c0ffee".to_owned(), "A commit".to_owned());

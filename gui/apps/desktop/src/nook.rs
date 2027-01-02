@@ -17,9 +17,9 @@ use nook_app_model::usage::whole;
 use nook_app_model::{Failure, Follow, LocalDaemon, Machine, MachineId, Open, Snapshot, TaskKey};
 use nook_words::say;
 
-use crate::appearance;
 use crate::home::own_files;
 use crate::screens::project::stopped;
+use crate::{appearance, menu_bar};
 
 #[derive(Debug, Clone)]
 pub enum NookEvent {
@@ -133,6 +133,7 @@ impl Nook {
         });
         cx.set_global(TheNook(nook.clone()));
         appearance::start(files, cx);
+        menu_bar::start(files, cx);
         nook
     }
 
@@ -317,6 +318,14 @@ impl Nook {
             || notes.any(|((of, attempt), notes)| {
                 of == task && Some(attempt.run) == runs && !notes.is_empty()
             })
+    }
+
+    /// The same about any task.
+    #[must_use]
+    pub fn has_unsent(&self) -> bool {
+        let with_notes = self.notes.keys().map(|(task, _)| task);
+        let mut tasks = self.drafts.keys().chain(with_notes);
+        tasks.any(|task| self.has_written(task))
     }
 
     /// Whether the [draft](Self::draft) was begun in a run before `now`.

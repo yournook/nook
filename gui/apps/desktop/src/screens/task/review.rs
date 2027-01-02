@@ -88,7 +88,7 @@ impl TaskWindow {
     ) -> Stateful<Div> {
         let theme = cx.theme().clone();
         let is_shown = self.reason == Some(at);
-        let about = reason.about.clone().or_else(|| reason.says.clone());
+        let about = reason.about.clone().or_else(|| self.says(reason, cx));
         let hovered = theme.pick.opacity(0.55);
         let color = if is_seen && !is_shown {
             theme.line
@@ -177,9 +177,7 @@ impl TaskWindow {
                         .children(about),
                 )
                 .children(
-                    reason
-                        .says
-                        .clone()
+                    self.says(reason, cx)
                         .map(|says| words(says, 14.5, theme.body).line_clamp(3)),
                 )
         });

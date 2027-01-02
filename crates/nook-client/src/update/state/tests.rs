@@ -72,6 +72,16 @@ fn an_answer_is_kept_for_the_next_command_and_a_damaged_file_is_as_none() {
 }
 
 #[test]
+fn only_a_file_that_is_not_there_is_as_none() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path().join("none"));
+    assert_eq!(read(&nook).unwrap(), State::default());
+    let file = home.path().join("file");
+    fs::write(&file, "").unwrap();
+    assert!(read(&NookDir::new(file)).is_err(), "it is no directory");
+}
+
+#[test]
 fn a_command_does_not_wait_for_another_one_that_looks() {
     let home = TempHome::new();
     let nook = NookDir::new(home.nook_dir());

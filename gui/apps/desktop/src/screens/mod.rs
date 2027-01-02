@@ -10,6 +10,7 @@ pub mod issues;
 pub mod menu;
 pub mod new_task;
 pub mod project;
+pub mod quit;
 pub mod sending;
 pub mod side;
 pub mod talk;

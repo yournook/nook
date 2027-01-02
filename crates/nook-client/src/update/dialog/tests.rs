@@ -185,6 +185,16 @@ fn another_screen_can_be_faster() {
 }
 
 #[test]
+fn an_answer_that_comes_after_the_press_does_not_end_the_update() {
+    let mut dialog = updating();
+    let before = dialog.clone();
+    for late in [Ok(None), Ok(Some(newer())), Err("no network".to_owned())] {
+        dialog.told(Told::Newer(late));
+        assert_eq!(dialog, before);
+    }
+}
+
+#[test]
 fn later_hides_the_version_that_was_shown() {
     let mut dialog = offered(None);
     let hides = Some(Next::Work(Work::Hide(new())));

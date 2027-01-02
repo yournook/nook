@@ -37,7 +37,7 @@ const SAID: [(&str, usize); 20] = [
     // A merged task that could not be closed.
     ("/tasks/0/why", 2),
     ("/message", 8),
-    ("/data/detail", 4),
+    ("/data/detail", 5),
     ("/issues/problem", 3),
     ("/issues/no_tasks", 3),
     ("/issues/left_out/0/reason", 3),

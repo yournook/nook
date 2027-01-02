@@ -429,7 +429,7 @@ pub enum Request {
     },
     /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
     /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
-    /// A hold is about every run of the task, so its `run` does not count.
+    /// To hold the task back is about every run of it, so the `run` counts only if `held` is false.
     /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
     HoldMerge {
         project: ProjectName,

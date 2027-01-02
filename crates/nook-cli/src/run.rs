@@ -318,7 +318,8 @@ async fn create_and_wait(mut here: Here, request: &Request) -> anyhow::Result<Ta
                 // The daemon answers nothing else on the waiting connection.
                 let interrupt = Request::Interrupt {
                     project: project.clone(),
-                    task: id, run: None,
+                    task: id,
+                    run: None,
                 };
                 let daemon = here.daemon.clone();
                 let ask = move || host::interrupt(&daemon, &interrupt);

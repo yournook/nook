@@ -27,10 +27,10 @@ impl Scheduler {
     pub async fn recheck(
         &self,
         project: ProjectName,
-        id: impl Into<Seen>,
+        seen: impl Into<Seen>,
         more_time: Vec<GateLimit>,
     ) -> Result<Task, Error> {
-        self.recheck_seen(project, id, more_time, None).await
+        self.recheck_seen(project, seen, more_time, None).await
     }
 
     /// Like [`recheck`](Self::recheck), or takes over what the branch has as the commit of the

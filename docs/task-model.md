@@ -93,7 +93,7 @@ The proofs hold only with these details:
 Between what you read and what you press, a task can run again: nook retries it, or you or somebody else does that in another window or on another device. So the terminal UI and the apps send the run that they showed with everything that you decide about a task, such as to drop, clean, stop, retry, or update it. If the task is at another run by then, nook does nothing and says what the task does now, so that you can look at it and decide again. A run that waits in the queue is already another one. If the connection is lost before the answer comes, you can confirm the same again: a retry that nook has started already is not started twice.
 
 - **A push and a merge are about a commit.** nook pushes and merges the commit that you confirmed, and no other one.
-- **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it.
+- **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it. To end it is about the run that you saw, because nook can then merge what the task has.
 - **On the command line, you name only the task.** That means the task as it is when the command runs.
 
 ## Where a task starts

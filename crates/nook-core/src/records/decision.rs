@@ -12,8 +12,8 @@ use crate::system::lock::ProjectLock;
 pub(crate) mod event;
 
 /// `shown` is the run whose results the person saw, as in [`Task::runs`], and the decision is
-/// refused if it is not the last one, whatever the task does in that. The commit would not tell, because a recheck judges the same
-/// one again.
+/// refused if it is not the last one, whatever the task does in that. The commit would not tell,
+/// because a recheck judges the same one again.
 ///
 /// An approval also needs the task branch to still point to the last recorded commit, so that
 /// nothing that was not checked is approved.

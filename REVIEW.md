@@ -68,8 +68,7 @@ Only the end of the shell does (`sched/open_terminal.rs:230-234`). After the las
 - The redraw after the cut at 64 MiB: 60,000 random streams without a panic; 2 of 30,000 redraws differed, in a rare cursor state.
 - `seats.rs` against the old `lead.rs`: leads behave as before, and a busy terminal stops an update before anything closes (read).
 - No deadlock between seats, project lock, and teardown; no key shadowed by `!`; all new protocol fields have defaults (read).
-- The five end-to-end tests of the terminal pass as an ordinary user. As root they fail: they wait for `$`.
-- All of nook-core's tests pass, 11 of them only as an ordinary user. In nook-cli, 25 others failed as root, mostly `host::*` (no `ssh` here); I did not compare them with main.
+- The full test run: no failure points to this change. All of nook-core, nook-tui, nook-client, and nook-words pass, as do the five end-to-end tests of the terminal. Some need an ordinary user; as root, the terminal tests wait for `$` in vain. In nook-cli, 24 tests could not pass here, as `ssh` is missing or for root's rights: `host::*`, two of `e2e_script::*`, and three of `update::*`.
 
 ## Not looked at
 

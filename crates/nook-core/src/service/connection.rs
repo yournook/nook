@@ -314,6 +314,7 @@ async fn converse<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(
             }
             match serde_json::from_slice(&line)? {
                 SessionInput::Input { bytes } => keyboard.send(bytes).await,
+                SessionInput::Submit { bytes } => keyboard.submit(bytes).await,
                 SessionInput::Resize(size) => keyboard.resize(size),
             }
         }

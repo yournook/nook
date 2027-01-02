@@ -52,12 +52,13 @@ impl Aside {
 }
 
 /// Until `from` ends, which it tells the other side. This is the only one that writes to the
-/// connection.
+/// connection. It holds `in_hand` as long as it has something of `from` that it has not sent.
 pub(crate) fn send_all(
     from: &UnixStream,
     to: &TcpStream,
     sealer: &mut Sealer,
     aside: Option<&Aside>,
+    in_hand: &Mutex<()>,
 ) -> io::Result<()> {
     let mut chunk = vec![0; MOST_DATA];
     let mut in_a_line = false;
@@ -76,6 +77,7 @@ pub(crate) fn send_all(
         if !readable {
             continue;
         }
+        let _in_hand = in_hand.lock().unwrap_or_else(PoisonError::into_inner);
         let read = match (&*from).read(&mut chunk) {
             Ok(0) => return sealer.send(to, Kind::End, &[]),
             Ok(read) => &chunk[..read],

@@ -116,10 +116,16 @@ impl Machine {
     /// Only for the machine that the key names, so that nothing is done to a task of another one
     /// that has the same number.
     fn connect_for(&self, machine: &MachineId) -> Answer<Connection> {
-        if self.id() != *machine {
-            return Err(Failure::new(say!("this is a task of another computer")));
-        }
+        self.must_be(machine)?;
         self.connect()
+    }
+
+    pub(crate) fn must_be(&self, machine: &MachineId) -> Answer<()> {
+        if self.id() == *machine {
+            Ok(())
+        } else {
+            Err(Failure::new(say!("this is a task of another computer")))
+        }
     }
 
     fn ask(&self, machine: &MachineId, request: &Request) -> Answer<Response> {
@@ -571,10 +577,6 @@ impl Machine {
     pub fn clear_lead(&self, key: &LeadKey) -> Answer<()> {
         let request = Request::ClearLead { of: key.of.clone() };
         expect!(self.ask(&key.machine, &request), Response::LeadCleared { .. } => ())
-    }
-
-    pub(crate) fn connect_to(&self, machine: &MachineId) -> Answer<Connection> {
-        self.connect_for(machine)
     }
 }
 

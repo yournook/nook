@@ -56,6 +56,7 @@ struct PhoneBoard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("places")
             .accessibilityHint(say("Opens the list of projects"))
             Spacer()
             MoreMenu(computer: computer, extra: $extra)

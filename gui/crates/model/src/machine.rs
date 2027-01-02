@@ -14,7 +14,7 @@ use nook_words::say;
 
 use crate::ask::Failure;
 use crate::clean::one_line;
-use crate::open::{NoWay, Open};
+use crate::open::{Carrier, NoWay, Open};
 use crate::snapshot::{Link, MachineId, Older, Snapshot};
 
 mod known;
@@ -100,17 +100,23 @@ impl Machine {
 
     /// For one request. It never makes a daemon stop.
     pub(crate) fn connect(&self) -> Result<Connection, Failure> {
+        Ok(self.connect_carried()?.0)
+    }
+
+    pub(crate) fn connect_carried(
+        &self,
+    ) -> Result<(Connection, Option<Arc<dyn Carrier>>), Failure> {
         let (id, name) = {
             let state = self.shared.state();
             (state.known.id.clone(), state.known.name.clone())
         };
         let way = &*self.shared.way;
-        let stream = way.open().map_err(|no_way| match no_way {
+        let (stream, carrier) = way.open_carried().map_err(|no_way| match no_way {
             NoWay::NotRunning => Failure::new(say!("the nook daemon does not run")),
             NoWay::Failed(why) | NoWay::Refused(why) => Failure::new(why),
         })?;
         match attempt_over(stream, START_TIMEOUT) {
-            Ok(Attempt::Ready(connection)) => Ok(connection),
+            Ok(Attempt::Ready(connection)) => Ok((connection, carrier)),
             Ok(Attempt::OtherVersion {
                 daemon_protocol, ..
             }) => Err(Failure::new(other_version(&id, &name, daemon_protocol))),

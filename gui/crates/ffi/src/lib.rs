@@ -14,6 +14,7 @@ mod new_task;
 mod pairing;
 mod sending;
 mod shown;
+mod talk;
 mod task;
 mod words;
 

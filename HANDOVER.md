@@ -1,6 +1,6 @@
 # Handover: the tokens of each run (#607)
 
-Everything of #607 is built except the screens of the app in `gui/apps`. Two sessions wrote it, another one reviewed it, and this one corrected the six findings of the review. The branch has the author's branch (`claude/nook-solo-work-du32h9`) and the main branch of 2027-01-02 in one merge (`0a8e336a`), and after that only the corrections.
+Everything of #607 is built except the screens of the app in `gui/apps`. Two sessions wrote it, another one reviewed it, and this one corrected the six findings of the review. The branch has the author's branch (`claude/nook-solo-work-du32h9`) and the main branch in one merge (`0a8e336a`). After that come only the corrections and two more merges of the main branch, `5d16b0f1` (#747, conflicts in six files, both sides kept) and `62ea8ff9` (#750, a conflict only in `ways.jsonl`, which was made again). The branch contains main at `28606534`.
 
 ## What #607 changed
 
@@ -14,7 +14,7 @@ Everything of #607 is built except the screens of the app in `gui/apps`. Two ses
 
 ### 1. Counting holds nothing up (`58151cca`)
 
-All that is read for a run shares one limit, with the files of subagents and the directories that are listed: 512 MiB and 2 seconds (`Reading` in `nook-agent/src/file.rs`, the numbers in `nook-core/src/run/tokens.rs`). All tasks that a starting daemon finds share 1 second. What was not read makes the numbers "at least", and so does a line that nobody can read.
+All that is read for a run shares one limit, with the files of subagents and the directories that are listed: 512 MiB and 2 seconds (`Reading` in `nook-agent/src/file.rs`, the numbers in `nook-core/src/run/tokens.rs`). All tasks that a starting daemon finds share 1 second. What was not read makes the numbers "at least", and so does a line that nobody can read, or a directory with records of Codex that cannot be listed (`c3a2caa5`).
 
 **The task and the starting daemon still wait for it, within that limit.** Once a task has left Running, its next run can begin at once. It would write into the same conversation, where `cost-state` of Claude Code has no time, and `TokensUsed` counts for the agent that started last, which would then be the wrong one. So the order of the events would not stay right. The limit at the start is half of the 2 seconds that the start keeps for work without a limit (`system/start_time.rs`).
 
@@ -55,7 +55,11 @@ Only a `resume` becomes a `retry` when another agent takes it over in the queue.
 - `an_agent_whose_conversation_is_gone_has_used_what_it_told`: the record in the branch `lost`.
 - `the_agent_that_started_last_is_counted_once_and_with_its_own_conversations`, the end of it: `sessions.clear()`.
 
-MUTANTS
+I also took out other corrections by hand, about 55 in the code that reads the agents, in `run/agent.rs`, `run/tokens.rs`, `run/recovery.rs`, and `records/task/history.rs`. Those that no test noticed have one now (`e3f4a00d`, `973c2596`, `6700c0bf`): among them sums of Claude Code from before the last answer, two conversations in one run, a second agent in a run whose first one was counted, and a step of OpenCode without a price.
+
+`Adapter::tokens` has no default any more. Only two adapters in tests used it, and no test could notice a change of it.
+
+`scripts/mutants.py` ran on the state before the last merge and found 8 of 252 changes without a test. All 8 are corrected (`e3f4a00d`). The run on the last state is not finished.
 
 ## Decided before, and still true
 
@@ -69,7 +73,22 @@ MUTANTS
 
 ## What was run
 
-RUN
+On Linux x86-64. "As a user" means as the user `ubuntu`, because some tests need one without the rights of root. The code was at `bbb7da33`. After that only a test in `gui/` and this file changed.
+
+| What | Result |
+| --- | --- |
+| `cargo fmt --all --check`, here and in `gui/` | passed |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
+| The same in `gui/` with `--exclude nook-app` | passed |
+| All tests without `nook-cli`, as a user | 5222 of 5224 passed. The two others, in `repository_config`, fail because Git refuses a checkout of another user. They passed as root. |
+| All tests of `nook-cli`, as a user | 806 of 839 passed. Of the 33 others, 28 in `update` and 4 in `hook` need the built files to belong to that user, and passed once they did. `init::the_first_task_of_a_rust_project_...` needs the Rust of root, and passed as root. |
+| `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored`, as a user | 5 of 5 passed |
+| `cargo test --workspace --doc --locked` | passed |
+| `cargo test --workspace --exclude nook-app --locked` in `gui/`, as a user | passed |
+
+11 tests in each of the two large runs are ignored by default. Of these, only the end-to-end cases were run.
+
+**How long a task waits**, measured before the last two merges with a debug build, a transcript of 60 GB, and a test that is not in the branch: the task left Running 0.27 s after its agent could end (0.12 s without that file). After a daemon that was killed, `nook status` answered in 2.18 s (2.04 s without that file). The review had measured 20 s and 22 s.
 
 ## What is missing or not checked
 

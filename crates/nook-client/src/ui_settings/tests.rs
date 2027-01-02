@@ -94,7 +94,7 @@ fn the_appearance_is_that_of_the_system_or_the_one_in_the_file() {
 }
 
 #[test]
-fn a_value_comes_from_the_file_then_from_the_default() {
+fn a_value_comes_of_the_file_then_from_the_default() {
     let file = text("[notify]\nsound = true\n\n[screen]\nhints = false\n");
     let (settings, wrong) = InUse::begin(&file, Interface::Terminal);
     assert_eq!(wrong, [""; 0]);

@@ -757,7 +757,7 @@ dependencies = [
 
 [[package]]
 name = "nook-agent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jiff",
  "rustix",
@@ -769,7 +769,7 @@ dependencies = [
 
 [[package]]
 name = "nook-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "clap",
@@ -793,7 +793,7 @@ dependencies = [
 
 [[package]]
 name = "nook-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "jiff",
@@ -811,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "nook-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "fastrand",
@@ -841,7 +841,7 @@ dependencies = [
 
 [[package]]
 name = "nook-fakes"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rustix",
  "serde_json",
@@ -852,7 +852,7 @@ dependencies = [
 
 [[package]]
 name = "nook-presets"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -862,7 +862,7 @@ dependencies = [
 
 [[package]]
 name = "nook-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64",
  "glob",
@@ -881,7 +881,7 @@ dependencies = [
 
 [[package]]
 name = "nook-shell"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proptest",
  "serde",
@@ -889,7 +889,7 @@ dependencies = [
 
 [[package]]
 name = "nook-test-reader"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "tree-sitter",
  "tree-sitter-go",
@@ -901,7 +901,7 @@ dependencies = [
 
 [[package]]
 name = "nook-test-support"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "nook-agent",
  "nook-fakes",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "nook-tui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64",
@@ -938,7 +938,7 @@ dependencies = [
 
 [[package]]
 name = "nook-words"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proc-macro2",
  "serde",

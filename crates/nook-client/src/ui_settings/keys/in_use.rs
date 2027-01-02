@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use nook_words::say;
 
-use super::{EVERYWHERE, Found, Key, KeyAction, Line, Screen, Sequence, as_written};
+use super::{EVERYWHERE, Found, Key, KeyAction, Line, Screen, Sequence, as_written, besides};
 use crate::ui_settings::{For, Interface, Source};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +162,25 @@ impl KeyName {
             .filter(|other| !is_hidden(*other, self) && !is_hidden(self, *other))
             .filter(has)
             .collect()
+    }
+
+    /// What the app does with one of `keys` as long as no action has it.
+    pub(in crate::ui_settings) fn besides(
+        self,
+        keys: &[Sequence],
+        used: &Keys,
+    ) -> Vec<&'static str> {
+        let windows = match self.window {
+            Window::Board => self.action.windows(),
+            only => vec![only],
+        };
+        let mut all = Vec::new();
+        for (key, does) in windows.into_iter().flat_map(|it| used.on(it).besides()) {
+            if keys.iter().any(|keys| keys.first == key) && !all.contains(&does) {
+                all.push(does);
+            }
+        }
+        all
     }
 
     /// What nobody can change uses the key there.
@@ -511,6 +530,21 @@ impl Keys {
             .map(|(_, action)| action)
     }
 
+    /// What the app has in this window for a key that no action has and no two keys begin with, and
+    /// what it does.
+    #[must_use]
+    pub fn besides(&self) -> Vec<(Key, &'static str)> {
+        let all = KeyAction::ALL.iter().copied();
+        let all = all.filter(|it| self.here.has(*it) && it.is_for(Interface::App));
+        let used: Vec<Key> = all
+            .flat_map(|it| self.of(it))
+            .map(|keys| keys.first)
+            .collect();
+        let mut besides = besides(self.here);
+        besides.retain(|(key, _)| !used.contains(key));
+        besides
+    }
+
     /// Nothing can, if `first` is not the beginning of two keys there.
     #[must_use]
     pub fn after(&self, screen: Screen, first: Key, searches: bool) -> Vec<(Key, KeyAction)> {
@@ -533,6 +567,17 @@ impl Keys {
             .filter(|&name| keys(self, name) != keys(now, name))
             .map(|name| (name, keys(now, name)))
             .collect()
+    }
+
+    /// What no window but its own says is there once.
+    pub(in crate::ui_settings) fn of_the_file(
+        &self,
+    ) -> impl Iterator<Item = (KeyName, &[Sequence])> {
+        let names = Self::names().filter(|name| self.differs(*name));
+        names.filter_map(|name| {
+            let (keys, source) = self.used(name.window, name.action);
+            matches!(source, Source::File(_)).then_some((name, &keys[..]))
+        })
     }
 
     pub(in crate::ui_settings) fn use_the_file(&self) -> bool {

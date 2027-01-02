@@ -61,6 +61,28 @@ impl Shell {
             .on_action(cx.listener(|it, _: &keys::GoToBoard, window, cx| {
                 it.go_to(it.scope().clone(), window, cx);
             }))
+            .on_action(|_: &keys::AddProject, window, cx| project::add(window, cx))
+            .on_action(cx.listener(|it, _: &keys::StopProject, window, cx| {
+                if let Scope::Project(name) = it.scope() {
+                    let key = { Nook::read(cx).snapshot().project(name) }.map(|it| it.key.clone());
+                    if let Some(key) = key {
+                        project::stop_or_start(&key, window, cx);
+                    }
+                }
+            }))
+            .on_action(cx.listener(|it, _: &keys::Fold, window, cx| {
+                let snapshot = Nook::read(cx).snapshot();
+                let group = match it.scope() {
+                    Scope::Group(id) => Some(id.clone()),
+                    Scope::Project(name) => {
+                        { snapshot.project(name) }.and_then(|it| it.group.clone())
+                    }
+                    Scope::All => None,
+                };
+                if let Some(group) = group {
+                    it.fold(&group, window, cx);
+                }
+            }))
             .flex()
             .flex_col()
             .flex_none()

@@ -21,7 +21,7 @@ use nook_app::screens::quit::quit;
 use nook_app::shell::Shell;
 use nook_app::ui::theme::Theme;
 use nook_app::updates::{self, Installed};
-use nook_app::{keys, language, set_up};
+use nook_app::{keys, set_up, settings};
 use nook_app_link::{PrivateKey, RemoteComputer};
 use nook_app_model::LocalDaemon;
 use nook_app_model::nook_client::update::{Program, Version};
@@ -51,7 +51,7 @@ fn main() -> anyhow::Result<()> {
     );
     cx.update(|cx| {
         set_up(cx);
-        language::start(&own_files(&home), cx);
+        settings::start(LocalDaemon::new(&home).nook(), &own_files(&home), cx);
         Nook::start(&home, cx);
         nook_app::devices::start(&home, cx);
         updates::start_with(installed(&home), cx);

@@ -42,6 +42,8 @@ fn set(app: &mut App, lines: &str) {
     // A table can be there only once.
     let own = lines.strip_prefix("[keys.board]\n");
     *app.settings = with_lines(own.unwrap_or(lines));
+    // The window for the settings knows only a file that is there.
+    app.settings_window.file = Some(Look::Text("[keys]\n".to_owned()));
 }
 
 fn keys(lines: &str) -> Keys {

@@ -2,12 +2,13 @@ use std::cell::Cell;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
+use std::time::Instant;
 
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
 
-use super::super::edit;
-use super::{Look, Watch, lock, look, watch, write};
+use super::super::{Setting, Settings, Value, edit};
+use super::{LOCK_WAIT, Look, Watch, lock, look, watch, write};
 
 fn text(text: &str) -> Look {
     Look::Text(text.to_owned())
@@ -95,13 +96,13 @@ fn a_file_is_made_if_there_is_none_and_keeps_its_mode() {
     let nook = NookDir::new(home.path().join("not there yet"));
     let file = nook.ui_file();
     let written = "[notify]\nsound = false\n";
-    assert_eq!(write(&nook, sound_off), Ok(text(written)));
+    assert_eq!(write(&nook, LOCK_WAIT, sound_off), Ok(text(written)));
     assert_eq!(fs::read_to_string(&file).unwrap(), written);
     assert_eq!((mode(&file), mode(nook.root())), (0o600, 0o700));
 
     fs::write(&file, "[notify]\nsound = true # loud\n").unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o640)).unwrap();
-    write(&nook, sound_off).unwrap();
+    write(&nook, LOCK_WAIT, sound_off).unwrap();
     assert_eq!(look(&nook), text("[notify]\nsound = false # loud\n"));
     assert_eq!(mode(&file), 0o640);
     let mut left: Vec<_> = fs::read_dir(nook.root())
@@ -121,7 +122,7 @@ fn a_link_stays_and_the_file_behind_it_changes() {
     let kept = home.path().join("kept.toml");
     fs::write(&kept, "[notify]\nsound = true\n").unwrap();
     symlink("../kept.toml", nook.ui_file()).unwrap();
-    write(&nook, sound_off).unwrap();
+    write(&nook, LOCK_WAIT, sound_off).unwrap();
     assert!(nook.ui_file().is_symlink());
     assert_eq!(
         fs::read_to_string(&kept).unwrap(),
@@ -134,7 +135,7 @@ fn what_cannot_be_read_or_written_stays_and_the_error_says_why() {
     let home = TempHome::new();
     let nook = NookDir::new(home.path());
     let file = nook.ui_file();
-    let why = || write(&nook, sound_off).unwrap_err();
+    let why = || write(&nook, LOCK_WAIT, sound_off).unwrap_err();
 
     fs::write(&file, "[notify]\nsound = true\n").unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o400)).unwrap();
@@ -169,7 +170,7 @@ fn what_an_editor_writes_in_between_is_kept() {
     let times = Cell::new(0);
     let change = |at_most: u32| {
         times.set(0);
-        write(&nook, |text| {
+        write(&nook, LOCK_WAIT, |text| {
             times.set(times.get() + 1);
             if times.get() <= at_most {
                 let more = format!("{text}# {}\n", times.get());
@@ -192,8 +193,8 @@ fn what_an_editor_writes_in_between_is_kept() {
 fn a_lock_that_stays_is_said() {
     let home = TempHome::new();
     let nook = NookDir::new(home.path());
-    let _stuck = lock(&nook).unwrap().unwrap();
-    let why = write(&nook, sound_off).unwrap_err();
+    let _stuck = lock(&nook, LOCK_WAIT).unwrap().unwrap();
+    let why = write(&nook, LOCK_WAIT, sound_off).unwrap_err();
     assert!(why.starts_with("Something else is writing"), "{why}");
     assert_eq!(look(&nook), Look::Missing);
 }
@@ -210,7 +211,7 @@ fn nothing_is_lost_if_the_terminal_and_the_app_write_at_once() {
                 for name in names {
                     let path = ["notify", name];
                     let add = |text: &str| Ok(edit::with(text, &path, Some("1")).unwrap());
-                    write(nook, add).unwrap();
+                    write(nook, LOCK_WAIT, add).unwrap();
                 }
             });
         }
@@ -219,4 +220,19 @@ fn nothing_is_lost_if_the_terminal_and_the_app_write_at_once() {
         panic!("it is written");
     };
     assert_eq!(written.lines().count(), 1 + names.len(), "{written}");
+}
+
+/// The app has no window yet while it waits for this.
+#[test]
+fn what_an_older_app_kept_waits_for_a_second_at_most() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path());
+    let _stuck = lock(&nook, LOCK_WAIT).unwrap().unwrap();
+    let begins = Instant::now();
+    let kept = [
+        (Setting::MenuBar, Value::On(false)),
+        (Setting::Sound, Value::On(false)),
+    ];
+    assert!(Settings::take_kept(&nook, &kept).is_err());
+    assert!(begins.elapsed() < LOCK_WAIT);
 }

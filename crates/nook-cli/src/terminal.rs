@@ -22,6 +22,16 @@ fn write(out: &mut impl Write, bytes: &[u8]) -> anyhow::Result<ControlFlow<()>> 
     }
 }
 
+/// Like [`Read::read`], but a signal does not end it.
+pub fn read(from: &mut impl Read, buffer: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match from.read(buffer) {
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            read => return read,
+        }
+    }
+}
+
 /// An empty answer means no.
 pub fn confirm(says: &str) -> anyhow::Result<bool> {
     if !(io::stdin().is_terminal() && io::stdout().is_terminal()) {
@@ -44,8 +54,8 @@ pub fn confirm(says: &str) -> anyhow::Result<bool> {
 
 /// Copies files that nook did not write: escaped if the output is a terminal, and byte for byte if
 /// not.
-pub struct Copier {
-    out: StdoutLock<'static>,
+pub struct Copier<W = StdoutLock<'static>> {
+    out: W,
     /// `None` if the output is not a terminal.
     escaper: Option<Escaper>,
 }
@@ -56,15 +66,15 @@ impl Copier {
         let escaper = out.is_terminal().then(Escaper::default);
         Self { out, escaper }
     }
+}
 
+impl<W: Write> Copier<W> {
     pub fn copy(&mut self, mut from: impl Read) -> anyhow::Result<ControlFlow<()>> {
         let mut buffer = vec![0; 64 * 1024];
         loop {
-            let read = match from.read(&mut buffer) {
-                Ok(0) => return Ok(ControlFlow::Continue(())),
-                Ok(read) => &buffer[..read],
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
-                Err(error) => return Err(error).context("could not read the file"),
+            let read = match read(&mut from, &mut buffer).context("could not read the file")? {
+                0 => return Ok(ControlFlow::Continue(())),
+                read => &buffer[..read],
             };
             let written = match &mut self.escaper {
                 Some(escaper) => write(&mut self.out, escaper.escape(read).as_bytes())?,

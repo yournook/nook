@@ -614,8 +614,9 @@ fn each_action_names_the_run_that_was_shown_until_the_user_hears_of_another() {
         app.answered(answers::done(form, project.clone(), purpose, lost));
         let (form, purpose, run) = confirm(&mut app);
         assert_eq!(run, Some(3), "{action:?}");
-        app.answered(answers::ran_again(form, project, purpose));
-        assert_eq!(confirm(&mut app).2, Some(4), "{action:?}");
+        // The board is not as far as the refusal.
+        app.answered(answers::ran_again((form, purpose), project, 5));
+        assert_eq!(confirm(&mut app).2, Some(5), "{action:?}");
     }
 }
 
@@ -679,6 +680,58 @@ fn a_dialog_over_the_details_is_about_the_run_that_they_show() {
         Some(7),
         "the details show another"
     );
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+#[test]
+fn what_is_pressed_before_the_refusal_was_drawn_does_nothing_and_does_not_hide_it() {
+    const SAYS: &str = "Task 1 ran again since you looked at it";
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, _) = only_request(&mut app);
+    let project = app.spaces.shown().project.clone();
+    put(&mut app, at_run(4));
+    app.answered(answers::ran_again((form, purpose), project, 4));
+
+    press(&mut app, KeyCode::Enter);
+    type_keys(&mut app, "!");
+    press(&mut app, KeyCode::Enter);
+
+    nothing_sent(&mut app);
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains(SAYS), "{shown}");
+    assert!(shown.contains("Too slow!"), "{shown}");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, sent) = only_request(&mut app);
+    assert!(
+        matches!(sent, Request::DecideTask { run: Some(4), .. }),
+        "{sent:?}"
+    );
+
+    let project = app.spaces.shown().project.clone();
+    let lost = Err("the connection was lost".to_owned());
+    app.answered(answers::done(form, project, purpose, lost));
+    let shown = screen(&mut app, (120, 34));
+    assert!(shown.contains("The connection was lost"), "{shown}");
+    assert!(!shown.contains(SAYS), "{shown}");
+}
+
+#[test]
+fn that_the_task_ran_again_goes_away_once_the_user_goes_on() {
+    let mut app = app(Scheme::Plain, vec![at_run(3)]);
+    render(&mut app, 120, 34);
+    type_keys(&mut app, "rToo slow");
+    press(&mut app, KeyCode::Enter);
+    let (form, purpose, _) = only_request(&mut app);
+    let project = app.spaces.shown().project.clone();
+    app.answered(answers::ran_again((form, purpose), project, 4));
+    assert!(screen(&mut app, (120, 34)).contains("ran again"));
+
+    type_keys(&mut app, "!");
+
+    assert!(!screen(&mut app, (120, 34)).contains("ran again"));
 }
 
 #[test]

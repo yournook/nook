@@ -34,14 +34,15 @@ pub(crate) fn done(
     answer(then, result.map(|response| Got::Response(*response)))
 }
 
-pub(crate) fn ran_again(form: u64, project: ProjectKey, purpose: Purpose) -> Answer {
+/// The task is at the run `last` now.
+pub(crate) fn ran_again((form, purpose): (u64, Purpose), project: ProjectKey, last: u32) -> Answer {
     let then = Then::Done {
         form,
         project,
         purpose,
     };
-    let error = "task 1 ran again since you looked at it".to_owned();
-    answer(then, Ok(Got::RanAgain(error)))
+    let says = "task 1 ran again since you looked at it".to_owned();
+    answer(then, Ok(Got::RanAgain { says, last }))
 }
 
 #[track_caller]

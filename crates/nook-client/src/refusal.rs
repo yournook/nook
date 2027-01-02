@@ -14,7 +14,7 @@ pub fn unexpected(response: Response) -> anyhow::Error {
 #[derive(Debug)]
 pub struct Refusal {
     message: String,
-    is_ran_again: bool,
+    ran_again: Option<u32>,
 }
 
 impl Refusal {
@@ -33,31 +33,28 @@ impl Refusal {
         })
     }
 
-    /// Whether the daemon did nothing because the task ran again since the person looked at it.
+    /// The run that the task is at, if the daemon did nothing because the task ran again since the
+    /// person looked at it.
     #[must_use]
-    pub fn is_ran_again(error: &anyhow::Error) -> bool {
-        let refusal = error.downcast_ref::<Self>();
-        refusal.is_some_and(|refusal| refusal.is_ran_again)
+    pub fn ran_again(error: &anyhow::Error) -> Option<u32> {
+        error.downcast_ref::<Self>()?.ran_again
     }
 }
 
 impl From<Response> for Refusal {
     fn from(response: Response) -> Self {
-        let is_ran_again = matches!(
-            response,
+        let ran_again = match response {
             Response::Error {
-                code: ErrorCode::TaskRanAgain,
+                code: ErrorCode::TaskRanAgain { last },
                 ..
-            }
-        );
+            } => Some(last),
+            _ => None,
+        };
         let message = match response {
             Response::Error { message, .. } => message,
             other => format!("the daemon gave an unexpected answer: {other:?}"),
         };
-        Self {
-            message,
-            is_ran_again,
-        }
+        Self { message, ran_again }
     }
 }
 

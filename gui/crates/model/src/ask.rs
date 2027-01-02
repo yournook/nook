@@ -78,7 +78,7 @@ impl From<anyhow::Error> for Failure {
     fn from(error: anyhow::Error) -> Self {
         Self {
             is_refusal: Refusal::is_reason_of(&error),
-            asks_anew: Refusal::is_ran_again(&error),
+            asks_anew: Refusal::ran_again(&error).is_some(),
             // Nook says first what to do, and then what the system said about it.
             ..Self::new(format!("{error:#}"))
         }

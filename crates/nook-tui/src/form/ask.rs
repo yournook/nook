@@ -79,9 +79,10 @@ impl App {
 
     /// Only what the user has to fill in is checked here.
     pub(super) fn confirm(&mut self, form: &mut Form) {
-        if form.sending || form.waits_for_plan() {
+        if form.sending || form.waits_for_plan() || form.hides_that_it_ran_again() {
             return;
         }
+        form.ran_again = None;
         if form.lacks_something() {
             // What was missing may be there now.
             form.error = None;

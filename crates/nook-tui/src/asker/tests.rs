@@ -250,9 +250,9 @@ fn what_goes_wrong_is_said() {
 /// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
 #[test]
 fn only_the_refusal_because_the_task_ran_again_is_told_from_the_others() {
-    for (code, is_told) in [
-        (ErrorCode::TaskRanAgain, true),
-        (ErrorCode::RequestFailed, false),
+    for (code, told) in [
+        (ErrorCode::TaskRanAgain { last: 4 }, Some(4)),
+        (ErrorCode::RequestFailed, None),
     ] {
         let request = Request::StopTask {
             project: name("shop").name,
@@ -261,10 +261,12 @@ fn only_the_refusal_because_the_task_ran_again_is_told_from_the_others() {
         };
         let want = Want::Daemon(MachineId::FIRST, Box::new(request));
         let (got, _) = get(want, move |_| Response::error(code.clone(), "it ran again"));
-        let (Ok(Got::RanAgain(says)) | Err(says)) = &got else {
-            panic!("{got:?}");
+        let (last, says) = match got {
+            Ok(Got::RanAgain { says, last }) => (Some(last), says),
+            Err(says) => (None, says),
+            got => panic!("{got:?}"),
         };
-        assert_eq!((got.is_ok(), &**says), (is_told, "it ran again"));
+        assert_eq!((last, &*says), (told, "it ran again"));
     }
 }
 

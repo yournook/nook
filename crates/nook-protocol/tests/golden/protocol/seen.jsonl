@@ -115,5 +115,6 @@
 {
   "type": "error",
   "code": "task_ran_again",
+  "last": 4,
   "message": "task 7 ran again since you looked at it"
 }

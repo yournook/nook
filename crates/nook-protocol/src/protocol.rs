@@ -1028,7 +1028,10 @@ pub enum ErrorCode {
     RequestFailed,
     /// The request was decided about an earlier run of the task, so nothing was done. The person has
     /// to look at the task and decide again.
-    TaskRanAgain,
+    TaskRanAgain {
+        /// The run that the task is at, as in [`Task::runs`].
+        last: u32,
+    },
     /// The agent ended a sign-in by itself without a login, and its terminal says why.
     SignInFailed,
     VersionMismatch {

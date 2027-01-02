@@ -157,8 +157,12 @@ pub(crate) enum Got {
     Repositories(Vec<PathBuf>),
     Projects(Changed),
     Offer(Offer),
-    /// Nothing was done, because the task ran again since the user looked at it. This says so.
-    RanAgain(String),
+    /// Nothing was done, because the task ran again since the user looked at it. It is at the run
+    /// `last`, and `says` tells the user.
+    RanAgain {
+        says: String,
+        last: u32,
+    },
     Nothing,
 }
 
@@ -174,7 +178,7 @@ impl Got {
     pub(crate) fn unexpected(self) -> String {
         match self {
             Self::Response(response) => said(unexpected(response)),
-            Self::RanAgain(error) => error,
+            Self::RanAgain { says, .. } => says,
             other => format!("nook got another answer than it asked for: {other:?}"),
         }
     }
@@ -202,8 +206,13 @@ impl Want {
             Ok(Response::Agents { agents }) => Ok(Got::Agents(agents)),
             Ok(Response::Repositories { folders }) => Ok(Got::Repositories(folders)),
             Ok(other) => Ok(Got::Response(other)),
-            Err(error) if Refusal::is_ran_again(&error) => Ok(Got::RanAgain(said(error))),
-            Err(error) => Err(said(error)),
+            Err(error) => match Refusal::ran_again(&error) {
+                Some(last) => Ok(Got::RanAgain {
+                    says: said(error),
+                    last,
+                }),
+                None => Err(said(error)),
+            },
         }
     }
 }

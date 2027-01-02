@@ -87,7 +87,7 @@ impl Engine {
         };
         answered.await.unwrap_or_else(|error: Error| {
             let code = match error {
-                Error::TaskRanAgain { .. } => ErrorCode::TaskRanAgain,
+                Error::TaskRanAgain { last, .. } => ErrorCode::TaskRanAgain { last },
                 _ => ErrorCode::RequestFailed,
             };
             Reply::One(Response::error(code, describe(&error)))

@@ -50,7 +50,11 @@ async fn assert_all_refused(app: &App, id: TaskId, shown: u32) {
              {shown}; run {last} is {state} now; look at it and decide again"
         );
         let refused = refusal(app, request).await;
-        assert_eq!(refused, Some((ErrorCode::TaskRanAgain, says)), "{asked}");
+        assert_eq!(
+            refused,
+            Some((ErrorCode::TaskRanAgain { last }, says)),
+            "{asked}"
+        );
         assert!(recorded(app, id) == before, "{asked}");
         assert!(before.0.worktree.exists(), "{asked}");
     }
@@ -98,7 +102,7 @@ async fn what_is_sent_again_starts_no_second_run() {
     app.end(id).await;
 
     let (code, _) = refusal(&app, retry()).await.unwrap();
-    assert_eq!(code, ErrorCode::TaskRanAgain);
+    assert_eq!(code, ErrorCode::TaskRanAgain { last: 2 });
     assert_eq!(app.open_store().task(id).unwrap().runs, 2);
 }
 
@@ -125,7 +129,10 @@ async fn without_a_run_or_with_the_last_one_it_is_about_the_task_as_it_is_now() 
 async fn only_a_hold_is_about_every_run() {
     let app = App::new(FAILS);
     let id = app.run("a prompt").await.id;
-    for (held, expected) in [(true, None), (false, Some(ErrorCode::TaskRanAgain))] {
+    for (held, expected) in [
+        (true, None),
+        (false, Some(ErrorCode::TaskRanAgain { last: 1 })),
+    ] {
         let request = Request::HoldMerge {
             project: app.project.clone(),
             task: id,

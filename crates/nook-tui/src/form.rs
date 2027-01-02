@@ -106,6 +106,7 @@ pub(crate) struct Form {
     /// The run that the user has seen: the one that the screen showed when the dialog was opened,
     /// or the one that the last refusal named.
     pub(crate) run: Option<u32>,
+    pub(crate) ran_again: Option<RanAgain>,
     pub(crate) fix: ForFix,
     pub(crate) resume: ForResume,
     pub(crate) expects: Option<Expected>,
@@ -124,6 +125,16 @@ pub(crate) struct Form {
     pub(crate) error: Option<String>,
     pub(crate) sending: bool,
     place: Place,
+}
+
+/// The daemon refused what the dialog asked for last, because the task ran again. It is not in
+/// [`Form::error`], which a new plan or the next key can take away before anybody has read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RanAgain {
+    says: String,
+    /// The run that the task is at.
+    last: u32,
+    was_drawn: bool,
 }
 
 /// Where the user was when they confirmed.
@@ -155,6 +166,7 @@ impl Form {
             merge: ForMerge::default(),
             closes: None,
             run: None,
+            ran_again: None,
             fix: ForFix::default(),
             resume: ForResume::default(),
             expects: None,
@@ -281,6 +293,35 @@ impl Form {
 
     pub(crate) fn lacks_something(&self) -> bool {
         self.preview().is_some_and(Answer::is_refused)
+    }
+
+    /// Until the screen has shown that the task ran again, whatever the user presses is still about
+    /// the run before.
+    fn hides_that_it_ran_again(&self) -> bool {
+        { self.ran_again.as_ref() }.is_some_and(|refusal| !refusal.was_drawn)
+    }
+
+    /// Also that the task ran again, but nothing newer.
+    pub(crate) fn what_went_wrong(&self) -> Option<&str> {
+        let ran_again = { self.ran_again.as_ref() }.map(|refusal| &*refusal.says);
+        if self.hides_that_it_ran_again() {
+            return ran_again;
+        }
+        self.error.as_deref().or(ran_again)
+    }
+
+    /// What the user confirms from now on is about the run that the refusal names.
+    pub(crate) fn was_drawn(&mut self) {
+        if let Some(refusal) = &mut self.ran_again {
+            refusal.was_drawn = true;
+            self.run = Some(refusal.last);
+        }
+    }
+
+    /// The user goes on, so they have read what went wrong.
+    fn forget_what_went_wrong(&mut self) {
+        self.error = None;
+        self.ran_again.take_if(|refusal| refusal.was_drawn);
     }
 
     fn take_plan(&mut self, plan: Response) -> Option<Response> {

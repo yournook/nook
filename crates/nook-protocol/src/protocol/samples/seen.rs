@@ -69,7 +69,7 @@ pub fn all() -> Samples {
     Samples {
         requests,
         responses: vec![Response::error(
-            ErrorCode::TaskRanAgain,
+            ErrorCode::TaskRanAgain { last: 4 },
             "task 7 ran again since you looked at it",
         )],
         ..Samples::default()

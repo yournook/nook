@@ -6,7 +6,7 @@ use nook_protocol::task::{Task, TaskId};
 use nook_words::{said_by_daemon, say};
 
 use super::said::{but_short, said};
-use super::{Form, Purpose};
+use super::{Form, Purpose, RanAgain};
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::asker::{Answer, Got, Then};
@@ -118,13 +118,14 @@ impl App {
     ) {
         match got {
             Ok(Got::Response(response)) => self.was_done(form, project, purpose, &response),
-            Ok(Got::RanAgain(error)) => {
-                self.was_refused(form, project, purpose, &error);
-                // The user reads that, so what they confirm next is about the last run. No other
-                // error says it, such as that no answer came.
-                let run = self.form.as_ref().and_then(|open| self.last_run(open));
+            Ok(Got::RanAgain { says, last }) => {
+                self.was_refused(form, project, purpose, &says);
                 if let Some(open) = self.form_numbered(form) {
-                    open.run = run;
+                    open.ran_again = open.error.take().map(|says| RanAgain {
+                        says,
+                        last,
+                        was_drawn: false,
+                    });
                 }
             }
             Ok(other) => self.was_refused(form, project, purpose, &other.unexpected()),

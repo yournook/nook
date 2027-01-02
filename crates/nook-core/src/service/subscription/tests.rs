@@ -181,6 +181,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };
@@ -206,6 +207,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };
@@ -243,6 +245,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };

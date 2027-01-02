@@ -33,6 +33,26 @@ pub(crate) fn with_form(prompt: &str) -> String {
     format!("{prompt}\n\n{FORM}")
 }
 
+/// Also asks whether everything is done.
+pub(crate) fn with_question(prompt: &str) -> String {
+    format!("{}\n\n{ASKS_WHETHER_DONE}", with_form(prompt))
+}
+
+/// Whether the last message ends with [`DONE`]. Anything else, also in similar words, does not say
+/// that everything is done.
+pub(crate) fn says_done(stdout: &Path, kind: Option<Kind>) -> io::Result<bool> {
+    let ends_so = |text: &str| text.trim_end().lines().next_back().map(str::trim) == Some(DONE);
+    if ends_so(&end_of(stdout, MESSAGE_LIMIT)?.0) {
+        return Ok(true);
+    }
+    let Some(kind) = kind else {
+        return Ok(false);
+    };
+    let (printed, _) = read_end(stdout, JSON_LIMIT)?;
+    let message = kind.last_message(&printed);
+    Ok(message.is_some_and(|message| ends_so(&clean(&message))))
+}
+
 /// `None` if the agent printed nothing.
 pub(crate) fn last_message(stdout: &Path) -> io::Result<Option<LastMessage>> {
     let (printed, starts_later) = end_of(stdout, MESSAGE_LIMIT)?;

@@ -7,7 +7,7 @@ use crate::Error;
 use crate::records::config::{LoadedConfig, load_project};
 use crate::records::pull_request::PullRequestState;
 use crate::records::store::EventStore;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::repository::project::ProjectName;
 use crate::run::worktree::{self, DropOutcome, Ended, Outcome, Teardown, is_on_another_branch};
 
@@ -21,24 +21,31 @@ impl Scheduler {
     /// Closes a task as Merged if its pull request was merged with all that it has. If that fails,
     /// Nook tries it again soon. Otherwise it cleans the task as [`worktree::clean()`] does. No
     /// queued task of the project starts until this is over.
-    pub async fn clean(&self, project: ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
+    pub async fn clean(
+        &self,
+        project: ProjectName,
+        seen: impl Into<Seen>,
+    ) -> Result<Ended<Outcome>, Error> {
+        let seen = seen.into();
         self.blocking(move |this| {
-            let cleaned = this.clean_now(&project, id);
+            let cleaned = this.clean_now(&project, seen);
             if cleaned.is_err() {
-                this.close_soon(&project, id);
+                this.close_soon(&project, seen.task);
             }
             cleaned
         })
         .await
     }
 
-    fn clean_now(&self, project: &ProjectName, id: TaskId) -> Result<Ended<Outcome>, Error> {
+    fn clean_now(&self, project: &ProjectName, seen: Seen) -> Result<Ended<Outcome>, Error> {
+        let id = seen.task;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let base = loaded.base_branch();
         let mut store = self.open_store(project)?;
         // Nook may be closing it just now.
         let pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
         let task = store.task(id)?;
+        seen.ensure_still(&task)?;
         let status = task.pull_request_status.as_ref();
         // Otherwise the tasks that need this one would wait for ever for its merge.
         if let Some(status) = status.filter(|status| status.state == PullRequestState::Merged)
@@ -66,7 +73,7 @@ impl Scheduler {
         let cleaned = self.closing(project, id, &loaded, |teardown| {
             let repo = &registered.git_dir;
             let index = self.0.nook.task_index(project, id);
-            worktree::clean(&mut store, &lock, repo, index, id, base, Some(&teardown))
+            worktree::clean(&mut store, &lock, repo, index, seen, base, Some(&teardown))
         });
         self.after_closing(project, cleaned.is_ok());
         cleaned
@@ -97,19 +104,21 @@ impl Scheduler {
     pub async fn drop_task(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
-        self.blocking(move |this| this.drop_now(&project, id, note))
+        let seen = seen.into();
+        self.blocking(move |this| this.drop_now(&project, seen, note))
             .await
     }
 
     fn drop_now(
         &self,
         project: &ProjectName,
-        id: TaskId,
+        seen: Seen,
         note: Option<String>,
     ) -> Result<Ended<DropOutcome>, Error> {
+        let id = seen.task;
         let (registered, loaded) = load_project(&self.0.nook, project)?;
         let mut store = self.open_store(project)?;
         let _pushing = self.keep_from_pushing(&store, project, &store.task(id)?)?;
@@ -125,7 +134,7 @@ impl Scheduler {
             if store.task(id)?.state.is_finished() {
                 self.wait_until_over(project, id)?;
             }
-            worktree::drop_task(&mut store, &place, id, note)
+            worktree::drop_task(&mut store, &place, seen, note)
         });
         self.after_closing(project, dropped.is_ok());
         dropped

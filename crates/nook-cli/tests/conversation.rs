@@ -399,6 +399,7 @@ fn a_task_is_as_it_was_after_a_conversation_in_which_nothing_happened() {
     let finish = Request::FinishSession {
         project: project(),
         task: task_id(3),
+        run: None,
     };
     let finished = fixture.connection().request(&finish);
     assert!(

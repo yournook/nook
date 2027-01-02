@@ -151,6 +151,7 @@
       "state_event": 40,
       "run_event": 38,
       "runs": 2,
+      "unasked_runs": 1,
       "previous_state": "running",
       "before_resume": {
         "state": "failed",
@@ -550,6 +551,7 @@
       "state_event": 40,
       "run_event": 38,
       "runs": 2,
+      "unasked_runs": 1,
       "previous_state": "running",
       "before_resume": {
         "state": "failed",

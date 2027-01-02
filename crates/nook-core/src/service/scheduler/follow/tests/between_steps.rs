@@ -86,6 +86,7 @@ impl Fixture {
         let request = Request::HoldMerge {
             project: project(),
             task: id(1),
+            run: None,
             held: false,
             shown,
         };

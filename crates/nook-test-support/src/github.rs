@@ -828,10 +828,10 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// The next question about pull requests, for the ways of merging, or for the log of a job, is answered with what is
-    /// true when it is asked, but only once [`hand_out`](Self::hand_out) is called with `name`. The
-    /// answer waits as soon as [`held`](Self::held) is there. Questions that come later are
-    /// answered meanwhile.
+    /// The next question about pull requests, for the ways of merging, or for the log of a job, or
+    /// the next comment on a pull request, is answered with what is true when it is asked, but only
+    /// once [`hand_out`](Self::hand_out) is called with `name`. The answer waits as soon as
+    /// [`held`](Self::held) is there. Questions that come later are answered meanwhile.
     pub fn hold_next_answer(&self, name: &str) {
         self.set("holds-answer", Some(name));
     }

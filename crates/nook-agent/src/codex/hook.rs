@@ -11,13 +11,15 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use super::{Codex, args};
-use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
+use crate::operation::{context_of, hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::{Hook, Message, Operation, Said, StartContext};
 
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    inform: |_, news| context_of("PreToolUse", news),
     is_often_silent: true,
+    tells_ends: false,
     // It has a hook at the end of a turn, which Nook does not use.
 };
 
@@ -180,6 +182,7 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session_id.filter(|_| is_main),
         transcript: input.transcript_path.filter(|_| is_main),
+        can_be_told: is_main && matches!(said, Said::Asks { .. }),
         said,
     })
 }

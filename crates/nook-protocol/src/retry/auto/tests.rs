@@ -475,3 +475,36 @@ fn a_task_whose_state_cannot_be_read_is_not_retried() {
     task.lose_state("unknown".to_owned());
     assert_eq!(task.next_start(), None);
 }
+
+/// The gates passed, so this also ends a row of the same gate.
+#[test]
+fn work_that_may_be_unfinished_is_retried_like_a_run_that_its_limit_ended() {
+    let mut unnamed = Told::new(9);
+    unnamed.check(&["a"]);
+    assert!(!unnamed.task().retries.would_follow(Failure::Timeout));
+
+    let mut told = Told(vec![Event::TaskCreated(created("nook/1"))]);
+    told.configure(RetryRule {
+        max: 1,
+        wait: Duration::from_secs(60),
+        on: vec![Failure::Check, Failure::Timeout],
+    });
+    told.check(&["a"]);
+    assert!(told.task().retries.would_follow(Failure::Timeout));
+
+    told.fire(Trigger::Retry);
+    told.fire(Trigger::PreparationSucceeded);
+    told.fire(Trigger::AgentSucceeded);
+    told.fire(Trigger::WorkUnfinished);
+    assert_eq!(told.next(), Some(60));
+    assert_eq!(told.stop().failure, Some(Failure::Timeout));
+
+    told.fire(Trigger::AutoRetry);
+    told.check(&["a"]);
+    assert_eq!(told.report().same_gate, None);
+    assert_eq!(told.report().had, 1);
+    assert!(
+        !told.task().retries.would_follow(Failure::Timeout),
+        "none is left"
+    );
+}

@@ -7,7 +7,7 @@ use super::run_again::{Again, GoesOn, Runs};
 use crate::Error;
 use crate::records::config::{Agent, Config};
 use crate::records::task::history::History;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::run::retry::ensure_retryable;
@@ -30,13 +30,15 @@ impl Scheduler {
     pub async fn retry(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         prompt: Option<String>,
         agent: Option<String>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
         self.blocking(move |this| {
             let (prompt, agent) = (prompt.as_deref(), agent.as_deref());
-            this.run_again(&project, id, |task, history, _, config| {
+            this.run_again(&project, seen.task, |task, history, _, config| {
+                seen.ensure_still(task)?;
                 retry_by_the_user(task, history, config, prompt, agent, GoesOn::No)
             })
         })

@@ -42,6 +42,7 @@ mod test_weakened;
 mod tests_not_compared;
 #[cfg(test)]
 mod weakening;
+pub(crate) mod work_unfinished;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Facts<'a> {
@@ -62,6 +63,8 @@ pub struct Facts<'a> {
     /// The runs whose agent told nook nothing and that no person has decided about yet, oldest
     /// first.
     pub unheard: &'a [(u32, AgentUnheard)],
+    /// See [`History::unfinished`](crate::records::task::history::History::unfinished).
+    pub unfinished: Option<u32>,
     pub started_from: &'a [Earlier],
     /// The conflict that kept the last changes of the base branch out of the commit.
     pub base_conflict: Option<&'a UpdateConflict>,
@@ -100,6 +103,7 @@ const DETECTORS: &[Detector] = &[
     ref_changed::detect,
     note_left::detect,
     agent_unheard::detect,
+    work_unfinished::detect,
     earlier_changed::detect,
     base_conflict::detect,
 ];

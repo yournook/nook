@@ -64,7 +64,7 @@ New and additive in the protocol: `WhyNotUpdated::{WhomNookAsks, Unfinished}`, `
 
 ## What I ran
 
-On Linux x86-64, in a container. The normal user had a clone and a build of their own.
+On Linux x86-64 with Git 2.43.0, in a container. The normal user had a clone and a build of their own.
 
 | What | Result |
 | --- | --- |
@@ -84,4 +84,4 @@ As root, 11 tests of `nook-core` fail, and as many did before my first change, b
 
 To see that the tests protect the corrections, I took 30 parts of them out, one at a time. In 28 cases a test failed. In two, a test never ended: if a kept commit of a branch counts for ever, and if an update waits for what a hook leaves. One of the 28 went unnoticed at first, the look for a `git pull`; I corrected its test, which fails now. I did not do this for the findings 4, 7 (only its texts), and 10 of the trust review and 2 of the other one. All but the last, which is about a document, have a test.
 
-Not run: the tests that are marked as ignored, apart from the end-to-end cases, such as those with the real `cargo-mutants`; macOS; and Git 2.43 by itself.
+Not run: the tests that are marked as ignored, apart from the end-to-end cases, such as those with the real `cargo-mutants`, and macOS.

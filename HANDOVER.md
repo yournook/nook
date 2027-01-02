@@ -51,7 +51,7 @@ On Linux x86-64, in a container as root. What needs a normal user ran as another
 - End-to-end (`e2e_script -- --include-ignored`), as root with `ssh`: 5 passed.
 - `nook-tui`: 1447 passed. `nook-protocol`: 275 passed. `nook-words`: all passed. `nook-client`, as `tester`: 211 passed.
 - `gui/` without `nook-app`: format and clippy are clean, and all tests passed. Two of `nook-app-link` (`tests::store`) fail as root, because root can write everywhere, and pass as `tester`.
-- The mutants of the changed lines: not run to their end yet.
+- Mutants of the changed lines (`scripts/mutants.py build 7e46765c`, then `reach`, `try`, and `report` as `tester`): with all 6109 tests, 295 of 307 were caught. For the other 12 I added tests, or took out the function. After that I built the mutants again and tried them only with the 113 tests of the update, of `scheduler::base`, and of the supervisor: none in these files is left. I did not repeat the run with all tests. The script leaves out 7 in `begins_with` (`by_git.rs`), because it cannot try functions that return an unnamed type.
 
 ## What is missing
 
@@ -63,6 +63,7 @@ On Linux x86-64, in a container as root. What needs a normal user ran as another
 - ACLs and file flags (`chflags`) of a file are not kept when it is put back. The standard library kept them before, by path. To do it on open files needs `fcopyfile`, which needs `unsafe`. Git does not keep them in an update either.
 - A Git that is killed with `SIGKILL` while it moves the branch can leave `HEAD.lock` or the lock of the branch. Git names that file with its next command; nook does not delete it.
 - With refs in the `reftable` format, a look still starts Git, because nook cannot read these files.
+- Without an index file in the clone, a failed update can leave the one that Git wrote, because there is no old one to put back. I found this by reading and did not try it.
 - The texts in ja, es, fr, and de are mine, and no native speaker has read them.
 
 ## Look at first

@@ -184,7 +184,7 @@ impl TaskRun<'_> {
         if history.has_recorded_worktree() {
             self.ensure_may_start(store, task).await?;
         } else {
-            self.note_files(store, task).await?;
+            // Nook has just made it, so there is nothing to compare its files with.
             self.ensure_branch_may_start(store, task, None).await?;
         }
         let ready = self.make_ready(store, task, &history, &loaded).await;
@@ -352,16 +352,6 @@ impl TaskRun<'_> {
         // If this fails, the task can be back where it was.
         let base = self.loaded.base_branch();
         by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id, place).await
-    }
-
-    /// Nook has just made the worktree.
-    async fn note_files(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
-        let (task, history) = (store.task(task.id)?, store.history(task.id)?);
-        if let Some(files) = self.place().files(&task, &history) {
-            let noted = spawn_blocking(move || files.note()).await;
-            noted.expect("reading the files does not panic");
-        }
-        Ok(())
     }
 
     fn place(&self) -> FilesAt<'_> {

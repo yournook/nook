@@ -1,6 +1,6 @@
 //! The parts of the text that an agent gets.
 
-use nook_protocol::event::Event;
+use nook_protocol::event::{Event, Origin};
 use nook_protocol::requests::Requests;
 
 use crate::Error;
@@ -42,7 +42,7 @@ impl EventStore {
                 Event::PromptAdded(_) => history.ensure_all_fits(&new.text)?,
                 _ => ensure_fits([], &new.text)?,
             }
-            let hold = task.hold_merge_for_nobody().filter(|_| by_a_lead);
+            let hold = task.hold_merge_because(Origin::Lead).filter(|_| by_a_lead);
             let hold = hold.map(Event::MergeHeld);
             Ok([event].into_iter().chain(hold).collect())
         })

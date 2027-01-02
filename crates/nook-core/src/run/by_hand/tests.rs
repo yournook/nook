@@ -733,3 +733,46 @@ fn a_run_that_ends_before_its_agent_does_not_take_the_commits_of_a_person_over()
     branch.change(TaskState::Preparing, Trigger::PreparationFailed);
     assert_eq!(branch.history().commits_by_hand, [], "no agent had them");
 }
+
+/// What nobody else can have left keeps no task from the merge by Nook.
+#[test]
+fn the_branch_is_from_a_run_only_as_its_agent_or_the_first_setup_certainly_left_it() {
+    let is_from_run = |branch: &Branch| branch.look().unwrap().is_from_run;
+    let mut branch = Branch::new();
+    branch.begin_step();
+    branch.commit("by the setup");
+    assert!(!is_from_run(&branch), "it still runs");
+    branch.leave(false);
+    assert!(!is_from_run(&branch), "something of it still runs");
+    branch.leave(true);
+    assert!(is_from_run(&branch));
+    branch.commit("later");
+    assert!(!is_from_run(&branch));
+
+    let mut branch = Branch::new();
+    branch.begin_agent();
+    branch.begin_gate();
+    branch.commit("by a gate");
+    branch.leave(true);
+    assert!(!is_from_run(&branch), "the agent had ended");
+
+    for (is_quiet, expected) in [(true, true), (false, false)] {
+        let mut branch = Branch::new();
+        branch.begin_agent();
+        branch.commit("by the agent");
+        branch.begin_gate();
+        branch.change(TaskState::Verifying, Trigger::CheckFailed);
+        branch.change(TaskState::Failed, Trigger::Retry);
+        branch.begin_agent();
+        branch
+            .repo
+            .git(&["commit", "-q", "--allow-empty", "--amend", "-m", "again"]);
+        branch.leave(is_quiet);
+        branch.change(TaskState::Running, Trigger::AgentFailed);
+        let found = branch.look().unwrap();
+        assert!(found.is_rewritten());
+        assert_eq!(found.is_from_run, expected);
+        branch.commit("later");
+        assert!(!is_from_run(&branch));
+    }
+}

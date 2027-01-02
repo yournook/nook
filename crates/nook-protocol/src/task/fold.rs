@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use crate::earlier::{Earlier, Links, look};
 use crate::event::{
-    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, PullRequest, RecordedEvent,
+    BuiltOn, CheckOutcome, CommitsFound, Event, IssueChange, Origin, PullRequest, RecordedEvent,
     Rescheduled, StateChanged, TaskCreated, Verdict,
 };
 use crate::limit_wait::LimitWait;
@@ -194,7 +194,7 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
-            Event::MergeHeld(change) => self.merging.change_hold(*change),
+            Event::MergeHeld(change) => self.merging.change_hold(change),
             Event::MergeStarted(started) => self.merging.start(started),
             Event::MergeFailed(failed) => self.merging.fail(failed),
             Event::ConfigRecorded(config) => {
@@ -220,7 +220,7 @@ impl Task {
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
-                self.merging.hold_for_nobody();
+                self.merging.hold_because(Origin::Issue);
             }
             Event::PromptChanged(changed) => {
                 self.prompt.clone_from(&changed.prompt);
@@ -260,9 +260,8 @@ impl Task {
     fn find_commits(&mut self, found: &CommitsFound) {
         // A run that prepares goes on with them, so there is nothing to take over.
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
-        // What the agent committed has no note.
-        if { found.by_hand.as_ref() }.is_some_and(|it| it.note().is_some()) {
-            self.merging.hold_for_nobody();
+        if let Some(origin) = found.by_hand.as_ref().and_then(|it| it.origin_of_others()) {
+            self.merging.hold_because(origin);
         }
     }
 

@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nook_protocol::event::{Event, Origin, Retry, StateChanged, Update};
+use nook_protocol::event::{Event, MergeHeld, Origin, Retry, StateChanged, Update};
 use nook_protocol::limit::GateLimit;
 
 use super::by_hand::{Look, log};
@@ -184,11 +184,7 @@ impl Scheduler {
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
         if self.is_for_a_lead() && again.runs.agent().is_some() {
-            found.extend(
-                recorded
-                    .hold_merge_because(Origin::Lead)
-                    .map(Event::MergeHeld),
-            );
+            found.push(Event::MergeHeld(MergeHeld::because(Origin::Lead)));
         }
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);

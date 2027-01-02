@@ -75,7 +75,8 @@ impl Engine {
     pub async fn handle(&self, request: Request, peer: Peer) -> Reply {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
-            let is_person = peer.ensure_may_ask(&request, supervisor).await?;
+            let to_know = self.scheduler.to_know_before(&request).await?;
+            let is_person = peer.ensure_may_ask(&request, to_know, supervisor).await?;
             let project = request.project().cloned();
             Ok(match (self.answer(request, is_person).await?, project) {
                 (Reply::One(response), Some(project)) => {

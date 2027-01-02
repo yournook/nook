@@ -12,9 +12,7 @@ use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::Arc;
 
-use nook_protocol::event::{
-    BuiltOn, CommitRecorded, DiffSummary, FileChange, Origin, StateChanged,
-};
+use nook_protocol::event::{BuiltOn, CommitRecorded, DiffSummary, FileChange, StateChanged};
 use tokio::task::spawn_blocking;
 
 use self::messages::{Most, tells_to_skip_ci};
@@ -29,7 +27,7 @@ use crate::records::transition::Trigger;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand;
-use crate::run::by_hand::files::{self, Files, FilesAt};
+use crate::run::by_hand::files::{self, Difference, Files, FilesAt};
 use crate::run::earlier::event::UpdateConflict;
 use crate::run::earlier::taken::taken_since;
 use crate::system::error::describe;
@@ -112,7 +110,7 @@ async fn commit_and_record(
         store.record(task.id, undecided)?;
     }
     let files = files::find(store, task.id, place)?;
-    let (recorded, others, summary, taken, found) = {
+    let (recorded, files, summary, taken, found) = {
         let (git, task, diff) = (git.clone(), task.clone(), diff.to_path_buf());
         spawn_blocking(move || {
             let (taken, base_commit) = comparison.start(&git)?;
@@ -124,7 +122,7 @@ async fn commit_and_record(
                     commit: taken.commit.clone(),
                     created: false,
                 };
-                (recorded, Vec::new())
+                (recorded, Difference::default())
             } else if let Some(update) = &comparison.history.update
                 && update.base.is_some()
             {
@@ -141,15 +139,15 @@ async fn commit_and_record(
                     commit: update.merged.clone(),
                     created: false,
                 };
-                (recorded, Vec::new())
+                (recorded, Difference::default())
             } else {
                 let (history, files) = (&comparison.history, files.as_ref());
                 commit(&git, &task, &base_commit, left_out, history, files)?
             };
-            let others = match &files {
-                Some(files) if others.is_empty() => files.follow(&recorded.commit),
-                _ => others,
-            };
+            let files = files.map(|files| {
+                let others = files.follow(&recorded.commit, others);
+                (files, others)
+            });
             write_diff(&git, &base_commit, &recorded.commit, &diff)?;
             let summary = diff_summary(&git, base_commit, &recorded.commit)?;
             let history = &comparison.history;
@@ -167,7 +165,7 @@ async fn commit_and_record(
                 }
                 None => None,
             };
-            Ok::<_, Error>((recorded, others, summary, taken, found))
+            Ok::<_, Error>((recorded, files, summary, taken, found))
         })
         .await
         .expect("committing does not panic")?
@@ -180,7 +178,9 @@ async fn commit_and_record(
         "recorded the commit to verify"
     );
     // First, because what follows can merge the task.
-    files::hold(store, task.id, others)?;
+    if let Some((files, others)) = files {
+        files.record(store, others)?;
+    }
     store.record_result(task.id, taken, (&recorded, found), &summary)?;
     Ok((recorded, summary))
 }
@@ -257,7 +257,7 @@ fn write_diff(git: &TaskGit, base_commit: &str, now: &str, diff: &Path) -> Resul
     })
 }
 
-/// Returns also what of it is from somebody else, if there are `files` to compare.
+/// Returns also what of it is from somebody else, as far as there are `files` to compare.
 pub(crate) fn commit(
     git: &TaskGit,
     task: &Task,
@@ -265,14 +265,17 @@ pub(crate) fn commit(
     left_out: &LeftOut,
     history: &History,
     files: Option<&Files>,
-) -> Result<(CommitRecorded, Vec<Origin>), Error> {
+) -> Result<(CommitRecorded, Difference), Error> {
     git.ensure_on_branch(&task.branch)?;
     let expected = history.expected();
     git.read_to_replace(&expected)?;
     git.add_changes(left_out)?;
     git.refuse_new_repositories(base_commit)?;
     // What somebody changes from now on is not in the commit.
-    let others = files.map_or_default(Files::in_commit_by_others);
+    let others = match files {
+        Some(files) => files.compare_staged(&git.write_tree()?),
+        None => Difference::default(),
+    };
 
     let unchanged = ["diff-index", "--cached", "--quiet", ALL_SUBMODULES, "HEAD"];
     // Without a commit now, the next commit would take the merge in.

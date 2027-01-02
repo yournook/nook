@@ -132,7 +132,11 @@ impl Task {
             pull_request_unreachable: None,
             push_failed: None,
             closed_undecided: false,
-            merging: Box::new(Merging::new(created.started_by, created.by_label)),
+            merging: Box::new(Merging::new(
+                recorded.seq,
+                created.started_by,
+                created.by_label,
+            )),
             issue: created.issue,
             by_label: created.by_label,
             issue_change: IssueChange::default(),
@@ -161,6 +165,9 @@ impl Task {
                 self.state_event = recorded.seq;
                 if change.starts_run() {
                     self.run_event = recorded.seq;
+                }
+                if change.to == TaskState::Running {
+                    self.merging.start_agent(recorded.seq);
                 }
             }
             Event::CheckStarted(started) => {
@@ -194,7 +201,7 @@ impl Task {
                 self.pull_request_unreachable = Some(unreachable.clone());
             }
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
-            Event::MergeHeld(change) => self.merging.change_hold(change),
+            Event::MergeHeld(change) => self.merging.change_hold(recorded.seq, change),
             Event::MergeStarted(started) => self.merging.start(started),
             Event::MergeFailed(failed) => self.merging.fail(failed),
             Event::ConfigRecorded(config) => {
@@ -220,7 +227,7 @@ impl Task {
             Event::IssueUpdated(issue) => {
                 self.prompt = Some(issue.text());
                 self.issue = Some(issue.clone());
-                self.merging.hold_because(Origin::Issue);
+                self.merging.hold_because(recorded.seq, Origin::Issue);
             }
             Event::PromptChanged(changed) => {
                 self.prompt.clone_from(&changed.prompt);
@@ -229,7 +236,7 @@ impl Task {
             Event::AccountTaken(taken) => self.account = taken.account.as_ref().map(|it| it.id),
             // Whose they are has to be found out anew.
             Event::BranchLeft(_) => self.by_hand = None,
-            Event::CommitsFound(found) => self.find_commits(found),
+            Event::CommitsFound(found) => self.find_commits(recorded.seq, found),
             Event::CommitsTaken(_) => self.retries.note_commits_taken(),
             Event::TaskCreated(_)
             | Event::ProcessGroupStarted(_)
@@ -257,11 +264,11 @@ impl Task {
         self.update_conflict = None;
     }
 
-    fn find_commits(&mut self, found: &CommitsFound) {
+    fn find_commits(&mut self, number: u64, found: &CommitsFound) {
         // A run that prepares goes on with them, so there is nothing to take over.
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
         if let Some(origin) = found.by_hand.as_ref().and_then(|it| it.origin_of_others()) {
-            self.merging.hold_because(origin);
+            self.merging.hold_because(number, origin);
         }
     }
 
@@ -350,9 +357,6 @@ impl Task {
             self.turn = Some(Box::new(Turn::new(at)));
         } else if let Some(turn) = &mut self.turn {
             turn.conflict = None;
-        }
-        if change.to == TaskState::Running {
-            self.merging.start_agent();
         }
         self.state = change.to;
         self.reason.clone_from(&change.reason);

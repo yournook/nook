@@ -54,10 +54,27 @@ pub struct MergeHeld {
     /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
-    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too. If all of them are over at
-    /// once, this is `None`.
+    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<Origin>,
+    /// The [number](super::FromOthers::number) of the one that is over. An older Nook did not say
+    /// it, and then all of them are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends: Option<u64>,
+}
+
+impl MergeHeld {
+    /// Something in the task is from `origin`, and not from a person who asked for it or from its
+    /// agent.
+    #[must_use]
+    pub fn because(origin: Origin) -> Self {
+        Self {
+            held: true,
+            by: HoldBy::Nobody,
+            what: Some(origin),
+            ends: None,
+        }
+    }
 }
 
 /// Where something in a task came from that is not from a person who asked for it and not from an
@@ -87,6 +104,50 @@ pub enum Origin {
     Unseen { why: String },
     /// An agent ran without the setting, so Nook did not look.
     Unwatched,
+}
+
+impl Origin {
+    /// For a person who decides whether Nook may merge the task.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        match self {
+            Self::Unknown => say!("an earlier nook did not record who started it").to_owned(),
+            Self::Issue => say!("its text is from an issue").to_owned(),
+            Self::Lead => say!("a lead started it or wrote something for it").to_owned(),
+            Self::Commit { hash, by } => {
+                let hash = hash.get(..7).unwrap_or(hash);
+                match by {
+                    CommitBy::Person => say!("you made commit {hash}", hash),
+                    CommitBy::Agent | CommitBy::Unknown => {
+                        say!("nook cannot tell who made commit {hash}", hash)
+                    }
+                }
+            }
+            Self::Files { names, more: 0 } => {
+                let names = names.join(", ");
+                say!("nook cannot tell who changed {names}", names)
+            }
+            Self::Files { names, more } => {
+                let names = names.join(", ");
+                say!(
+                    one "nook cannot tell who changed {names} and {count} more file",
+                    many "nook cannot tell who changed {names} and {count} more files",
+                    count = more,
+                    names
+                )
+            }
+            Self::Unseen { why } => {
+                say!(
+                    "nook could not look whether somebody changed its files: {why}",
+                    why
+                )
+            }
+            Self::Unwatched => {
+                say!("an agent ran before nook looked whether somebody changed its files")
+                    .to_owned()
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -291,17 +352,23 @@ pub mod samples {
                     held: true,
                     by: HoldBy::Settings,
                     what: None,
+                    ends: None,
                 }),
             ),
             sample_recorded(
                 27,
+                Event::MergeHeld(MergeHeld::because(Origin::Files {
+                    names: vec!["src/lib.rs".to_owned()],
+                    more: 2,
+                })),
+            ),
+            sample_recorded(
+                28,
                 Event::MergeHeld(MergeHeld {
-                    held: true,
+                    held: false,
                     by: HoldBy::Nobody,
-                    what: Some(Origin::Files {
-                        names: vec!["src/lib.rs".to_owned()],
-                        more: 2,
-                    }),
+                    what: Some(Origin::Lead),
+                    ends: Some(3),
                 }),
             ),
             sample_recorded(28, Event::MergeStarted(sample_merge_started())),
@@ -309,3 +376,6 @@ pub mod samples {
         ]
     }
 }
+
+#[cfg(test)]
+mod tests;

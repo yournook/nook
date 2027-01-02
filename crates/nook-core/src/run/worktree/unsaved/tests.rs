@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{APPLE_DOUBLE, TempHome, TestRepo};
 
 use super::{check_nothing_only_staged, left_commit};
 use crate::repository::prepared::made::LeftOut;
@@ -73,7 +73,7 @@ fn a_staged_file_of_macos_counts_only_if_git_tracks_it() {
     let fixture = Fixture::new();
     let repo = &fixture.repo;
     repo.write("tracked/.DS_Store", "one\n").commit("two");
-    repo.write("._code", "x\n").git(&["add", "."]);
+    repo.write("._code", APPLE_DOUBLE).git(&["add", "."]);
     assert_eq!(fixture.only_staged(&[]), None);
     repo.write("tracked/.DS_Store", "two\n").git(&["add", "."]);
     repo.write("tracked/.DS_Store", "one\n");

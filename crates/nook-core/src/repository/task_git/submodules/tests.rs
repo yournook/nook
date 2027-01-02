@@ -3,6 +3,8 @@ use std::io::Read as _;
 use std::os::unix::fs::symlink;
 use std::path::PathBuf;
 
+use nook_test_support::{APPLE_DOUBLE, DS_STORE};
+
 use super::super::fixture::{ALLOW_FILES, Fixture, SUBMODULES};
 use crate::repository::bases::Bases;
 use crate::repository::changes::{Changes, Compared};
@@ -119,8 +121,8 @@ fn changes_are_committed_beside_a_submodule_in_an_ignored_directory() {
 fn a_file_that_macos_writes_into_a_submodule_is_no_change() {
     let fixture = Fixture::new();
     let (repo, left_out) = (&fixture.repo, LeftOut::default());
-    repo.write("sub/.DS_Store", "x\n")
-        .write("sub/inner/._file", "x\n");
+    repo.write("sub/.DS_Store", DS_STORE)
+        .write("sub/inner/._file", APPLE_DOUBLE);
     fixture
         .git()
         .ensure_matches(&repo.head(), &left_out)

@@ -40,7 +40,7 @@
   "project": "app",
   "task": 7,
   "held": true,
-  "shown": null
+  "shown": []
 }
 {
   "type": "hold_merge",
@@ -48,7 +48,8 @@
   "task": 7,
   "held": false,
   "shown": [
-    "lead"
+    3,
+    5
   ]
 }
 {
@@ -457,6 +458,19 @@
         "more": 2
       }
     }
+  }
+}
+{
+  "type": "event",
+  "seq": 28,
+  "task": 7,
+  "recorded_at_ms": 1700000000028,
+  "kind": "merge_held",
+  "data": {
+    "held": false,
+    "by": "nobody",
+    "what": "lead",
+    "ends": 3
   }
 }
 {

@@ -1,8 +1,8 @@
-use nook_protocol::event::{Event, Origin};
+use nook_protocol::event::{Event, MergeHeld, Origin};
 
 use super::{Controls, Scheduler};
 use crate::Error;
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{TaskId, TaskState};
 use crate::repository::changes::ChangesSoFar;
 use crate::repository::project::{ProjectName, Registry};
 use crate::run::terminal::{Attachment, TerminalSize};
@@ -65,9 +65,8 @@ impl Scheduler {
         let project = project.clone();
         self.blocking(move |this| {
             let mut store = this.open_store(&project)?;
-            let hold =
-                |task: &Task| Ok(task.hold_merge_because(Origin::Lead).map(Event::MergeHeld));
-            store.record_checked(id, hold).map(drop)
+            let hold = Event::MergeHeld(MergeHeld::because(Origin::Lead));
+            store.record_checked(id, |_| Ok(Some(hold))).map(drop)
         })
         .await
     }

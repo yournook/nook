@@ -228,7 +228,7 @@ pub(super) fn check_no_changes(
     let mut changes = Vec::new();
     for entry in found.changes {
         match untracked_path(&entry) {
-            Some(path) if is_left_out(prepared, path) => ours.push(path.to_path_buf()),
+            Some(path) if is_left_out(worktree, prepared, path) => ours.push(path.to_path_buf()),
             _ => changes.push(entry),
         }
     }

@@ -1,4 +1,3 @@
-use crate::event::Origin;
 use crate::protocol::samples::Samples;
 use crate::protocol::samples::status::sample_task;
 use crate::protocol::{Request, Response};
@@ -55,13 +54,13 @@ fn sample_requests() -> Vec<Request> {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             held: true,
-            shown: None,
+            shown: Vec::new(),
         },
         Request::HoldMerge {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),
             held: false,
-            shown: Some(vec![Origin::Lead]),
+            shown: vec![3, 5],
         },
         Request::ClosePullRequest {
             project: "app".parse().unwrap(),

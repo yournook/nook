@@ -110,6 +110,7 @@ impl Fixture {
                     has_run: self.has_run,
                     environment: &self.environment,
                     logs: &logs,
+                    place: None,
                 },
                 cancel,
             ))

@@ -1,7 +1,7 @@
 use std::fs::{File, Permissions};
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 
-use nook_test_support::git;
+use nook_test_support::{APPLE_DOUBLE, DS_STORE, git};
 
 use super::*;
 use crate::repository::task_git::fixture::{ALLOW_FILES, Fixture};
@@ -36,6 +36,20 @@ impl Files {
     /// As after a step.
     fn note(&self) {
         self.keep(self.now());
+    }
+
+    fn changed_by_others(&self) -> Vec<Origin> {
+        self.compare().others
+    }
+
+    /// As before a step, which goes on from what was found.
+    fn start(&self) -> Vec<Origin> {
+        self.go_on_from(self.compare())
+    }
+
+    fn go_on_from(&self, found: Difference) -> Vec<Origin> {
+        self.keep(Ok(found.now.unwrap()));
+        found.others
     }
 }
 
@@ -82,16 +96,31 @@ fn a_file_that_somebody_wrote_is_named_if_git_would_take_it() {
         ("sub/inner/file", true),
         ("ignored", false),
         ("sub/out/new", false),
-        // The Finder and macOS write these.
-        ("dir/.DS_Store", false),
-        ("dir/._code", false),
-        ("sub/.DS_Store", false),
+        // Only their names are from macOS.
+        ("dir/.DS_Store", true),
+        ("dir/._code", true),
+        ("sub/.DS_Store", true),
     ] {
         let names = if is_named { &[path][..] } else { &[] };
         assert_named(path, names, |worktree| {
             let path = worktree.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, "y\n").unwrap();
+        });
+    }
+}
+
+#[test]
+fn what_macos_wrote_is_not_named() {
+    for (path, text) in [
+        ("dir/.DS_Store", DS_STORE),
+        ("dir/._code", APPLE_DOUBLE),
+        ("sub/.DS_Store", DS_STORE),
+    ] {
+        assert_named(path, &[], |worktree| {
+            let path = worktree.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
         });
     }
 }
@@ -235,46 +264,103 @@ fn a_commit_is_named_with_only_those_files_that_are_not_in_it() {
     assert_eq!(files.changed_by_others(), others);
 }
 
-/// Nobody can tell whether the gate wrote it. What the agent writes later is from the agent.
+/// Nobody can tell whether the gate wrote it. What Git would not commit is no part of the task.
 #[test]
-fn what_changed_while_a_gate_ran_counts_only_if_it_gets_into_a_commit() {
+fn what_changed_while_a_gate_ran_counts_before_every_other_step() {
     let (_fixture, mut files) = looked();
     let write = |name: &str, text: &str| fs::write(files.worktree.join(name), text).unwrap();
-    for name in ["code", "a", "b", "ignored later", "sub/file"] {
+    for name in ["code", "a", "b", "sub/file"] {
         write(name, "in a gate\n");
     }
     fs::remove_file(files.worktree.join("not committed")).unwrap();
     files.in_gates = true;
     files.note();
-    assert_eq!(files.changed_by_others(), []);
-    let all = ["a", "b", "code", "ignored later", "not committed"];
-    let Origin::Files { names, more: 1 } = files.in_commit_by_others().remove(0) else {
-        panic!("there are six");
-    };
-    assert_eq!(names, all);
+    assert_eq!(files.start(), [], "another gate");
 
     files.in_gates = false;
-    write("a", "by the agent\n");
-    write(".gitignore", "ignored*\n");
-    files.note();
-    let left = ["b", "code", "not committed", "sub/file"];
-    assert_eq!(files.in_commit_by_others(), named(&left));
-    assert_eq!(files.changed_by_others(), []);
+    write("a", "x\n");
+    let left = ["a", "b", "code", "sub/file"];
+    assert_eq!(files.start(), named(&left));
+    assert_eq!(files.changed_by_others(), [], "they were named");
 
+    files.in_gates = true;
+    left.iter()
+        .for_each(|name| write(name, "in a later gate\n"));
+    files.note();
+    files.in_gates = false;
+    let hash = commit(&files.worktree);
+    write("code", "x\n");
+    // What is in a submodule is in no commit here.
+    let others = [commit_by(hash), named(&["code", "sub/file"]).remove(0)];
+    assert_eq!(files.start(), others);
+
+    files.in_gates = true;
+    write("b", "in the last gate\n");
+    files.note();
+    files.in_gates = false;
     files.accept();
-    assert_eq!(files.in_commit_by_others(), []);
+    assert_eq!(files.changed_by_others(), [], "a person took them");
+}
+
+/// Git has read the files for the commit, and somebody takes back what they had changed.
+#[test]
+fn what_is_staged_counts_also_if_it_is_not_there_anymore() {
+    type Change = fn(&Path);
+    let cases: [(&str, &[&str], Change, Change); 5] = [
+        ("nothing", &[], |_| (), |_| ()),
+        (
+            "an edit",
+            &["code"],
+            |tree| fs::write(tree.join("code"), "by hand\n").unwrap(),
+            |tree| fs::write(tree.join("code"), "x\n").unwrap(),
+        ),
+        (
+            "a new file",
+            &["new"],
+            |tree| fs::write(tree.join("new"), "by hand\n").unwrap(),
+            |tree| fs::remove_file(tree.join("new")).unwrap(),
+        ),
+        (
+            "a deletion",
+            &["not committed"],
+            |tree| fs::remove_file(tree.join("not committed")).unwrap(),
+            |tree| fs::write(tree.join("not committed"), "x\n").unwrap(),
+        ),
+        (
+            "a file that the commit does not get",
+            &[],
+            |_| (),
+            |tree| fs::write(tree.join("._code"), APPLE_DOUBLE).unwrap(),
+        ),
+    ];
+    for (what, names, change, take_back) in cases {
+        let (_fixture, files) = looked();
+        let tree = &files.worktree;
+        change(tree);
+        git(tree, &["add", "--all"]);
+        let staged = git(tree, &["write-tree"]);
+        take_back(tree);
+        assert_eq!(files.changed_by_others(), [], "{what}");
+        let found = files.compare_staged(&staged);
+        assert_eq!(files.go_on_from(found), named(names), "{what}");
+        assert_eq!(files.changed_by_others(), [], "{what}");
+    }
+
+    let (_fixture, files) = looked();
+    fs::write(files.worktree.join("new"), "by hand\n").unwrap();
+    git(&files.worktree, &["add", "--all"]);
+    let staged = git(&files.worktree, &["write-tree"]);
+    let found = files.compare_staged(&staged);
+    assert_eq!(found.others, named(&["new"]), "it is still there");
 }
 
 #[test]
 fn what_nook_does_itself_is_not_from_somebody_else() {
-    let (_fixture, mut files) = looked();
-    files.in_gates = true;
-    fs::write(files.worktree.join("code"), "in a gate\n").unwrap();
-    files.note();
-    assert_ne!(files.in_commit_by_others(), []);
+    let (_fixture, files) = looked();
     let of_agent = commit(&files.worktree);
-    assert_eq!(files.follow(&of_agent), []);
-    assert_eq!(files.in_commit_by_others(), []);
+    let found = files.follow(&of_agent, Difference::default());
+    assert_eq!(files.go_on_from(found), []);
+    assert_eq!(files.changed_by_others(), []);
 
     // A move writes files, and takes some away.
     fs::write(files.worktree.join("code"), "merged\n").unwrap();
@@ -288,11 +374,11 @@ fn what_nook_does_itself_is_not_from_somebody_else() {
     files.note();
     git(&files.worktree, &["reset", "-q", "--hard", &merged]);
     git(&files.worktree, &[&ALLOW_FILES[..], &FILL_IN].concat());
-    assert_eq!(files.follow(&merged), []);
+    let found = files.follow(&merged, Difference::default());
+    assert_eq!(files.go_on_from(found), []);
     assert_eq!(files.changed_by_others(), []);
 }
 
-/// Whatever it is, it is not kept, so the next comparison would find it too.
 #[test]
 fn what_somebody_does_while_nook_works_is_named() {
     type Change = fn(&Path);
@@ -318,21 +404,39 @@ fn what_somebody_does_while_nook_works_is_named() {
     for (what, names, change) in cases {
         let (_fixture, files) = looked();
         fs::write(files.worktree.join("kept"), "x\n").unwrap();
-        let start = commit(&files.worktree);
+        commit(&files.worktree);
         files.note();
         fs::write(files.worktree.join("code"), "by nook\n").unwrap();
         fs::remove_file(files.worktree.join("not committed")).unwrap();
         let made = commit(&files.worktree);
-        assert_ne!(made, start);
         change(&files.worktree);
-        assert_eq!(files.follow(&made), named(names), "{what}");
-        assert_eq!(files.left().unwrap().head, start, "{what}");
+        let found = files.follow(&made, Difference::default());
+        assert_eq!(files.go_on_from(found), named(names), "{what}");
+        assert_eq!(files.changed_by_others(), [], "{what}");
     }
 
     let (_fixture, files) = looked();
     let made = commit(&files.worktree);
     let later = commit(&files.worktree);
-    assert_eq!(files.follow(&made), [commit_by(later)]);
+    let found = files.follow(&made, Difference::default());
+    assert_eq!(found.others, [commit_by(later)]);
+}
+
+/// It was found right before Nook made the commit, and nothing of it is kept yet.
+#[test]
+fn what_was_found_before_the_commit_is_named_once() {
+    let (_fixture, files) = looked();
+    fs::write(files.worktree.join("new"), "by hand\n").unwrap();
+    let before = files.compare();
+    fs::write(files.worktree.join("later"), "by hand\n").unwrap();
+    git(&files.worktree, &["add", "new"]);
+    git(
+        &files.worktree,
+        &["commit", "-q", "--no-gpg-sign", "-m", "x"],
+    );
+    let made = git(&files.worktree, &["rev-parse", "HEAD"]);
+    let others = ["new", "later"].map(|name| named(&[name]).remove(0));
+    assert_eq!(files.follow(&made, before).others, others);
 }
 
 #[test]

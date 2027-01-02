@@ -38,7 +38,7 @@ fn ask(peer: Option<i32>, allowed: &Allowed, agents: &[(i32, Role)]) -> Result<b
         31 => [Some(31), Some(10)],
         id => [Some(id), Some(id)],
     };
-    let asked = Peer(peer).ensure_is_allowed(allowed, agents, &parents, groups_of);
+    let asked = Peer(peer).ensure_is_allowed((allowed, &[]), agents, &parents, groups_of);
     asked.map_err(|error| error.to_string())
 }
 

@@ -2,18 +2,19 @@
 //! of commits, and nothing says it of what is not committed.
 //!
 //! After each step, also one of Nook itself, Nook [keeps](Files::keep) what each file was: its size,
-//! its times, and the hash of its content. Before the next one, it
-//! [compares](Files::changed_by_others) them, and reads only those whose size or times are others.
-//! So whatever changes between two steps is from somebody else. What changes during a step of Nook
-//! itself is known too, because Nook [knows what it does](Files::follow).
+//! its times, and the hash of its content. Before the next one, it [compares](Files::compare) them,
+//! and reads only those whose size or times are others. So whatever changes between two steps is
+//! from somebody else. What changes during a step of Nook itself is known too, because Nook
+//! [knows what it does](Files::follow).
 //!
 //! Nobody can tell what a gate writes from what somebody else writes meanwhile. The files that
-//! changed then are remembered, and count once Nook is about to
-//! [commit](Files::in_commit_by_others) them.
+//! changed then are remembered. They count once something other than a gate is about to work with
+//! them and Git would still commit them.
 //!
 //! All of that is done only for a task that Nook may merge by itself: what no agent wrote in a run
-//! of Nook is merged by a person, see `docs/task-model.md#what-nook-merges-by-itself`. Once the task
-//! is held back for such a reason, there is nothing more to find out until a person releases it.
+//! of Nook is merged by a person, see `docs/task-model.md#what-nook-merges-by-itself`. Each
+//! comparison starts at what the one before has found, so it finds only what is new. Once Nook
+//! could not look, there is nothing to start at until a person takes the files as they are.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::os::unix::ffi::OsStrExt as _;
@@ -21,10 +22,10 @@ use std::os::unix::fs::{MetadataExt as _, OpenOptionsExt as _};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{RecvTimeoutError, sync_channel};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use std::{fs, io, thread};
+use std::{fs, io, mem, thread};
 
 use nook_protocol::by_hand::CommitBy;
-use nook_protocol::event::{Event, Origin};
+use nook_protocol::event::{Event, MergeHeld, Origin};
 use nook_protocol::text::one_line;
 use rustix::fs::OFlags;
 use serde::{Deserialize, Serialize};
@@ -35,7 +36,7 @@ use crate::Error;
 use crate::records::store::EventStore;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
-use crate::repository::prepared::made::LeftOut;
+use crate::repository::prepared::made::{LeftOut, is_left_out};
 use crate::repository::project::ProjectName;
 use crate::repository::task_git::TaskGit;
 use crate::run::commit::ALL_SUBMODULES;
@@ -57,24 +58,28 @@ pub struct FilesAt<'a> {
     pub project: &'a ProjectName,
     /// The Git directory.
     pub repo: &'a Path,
-    /// Whether what changes until the files are kept is from a gate, or from whoever worked there
-    /// at the same time.
+    /// Whether the step is a gate. What changes until the files are kept is from it then, or from
+    /// whoever worked there at the same time.
     pub in_gates: bool,
 }
 
 impl FilesAt<'_> {
-    /// `None` if nobody has to know it, also because the task is held back already for a reason
-    /// that a comparison would give.
+    /// `None` if nobody has to know it, or if nobody can.
     pub(crate) fn files(&self, task: &Task, history: &History) -> Option<Files> {
-        let is_open = !task.is_held_for_its_files();
-        (is_open && task.asks_nook_to_merge()).then(|| self.find(task, history))?
+        let is_known = !task.has_unseen_files();
+        (is_known && task.asks_nook_to_merge()).then(|| self.find(task, history))?
     }
 
-    /// For a person who ends the hold: what is there then is the start of the next comparison.
-    /// `None` if the files hold nothing back.
-    pub(crate) fn files_to_release(&self, task: &Task, history: &History) -> Option<Files> {
-        let is_held = task.is_held_for_its_files();
-        let files = (is_held && task.asks_nook_to_merge()).then(|| self.find(task, history))??;
+    /// For a person who ends the holds with the numbers `shown`: what is there then is the start of
+    /// the next comparison. `None` if that is known already, or stays unknown.
+    pub(crate) fn files_to_release(
+        &self,
+        task: &Task,
+        history: &History,
+        shown: &[u64],
+    ) -> Option<Files> {
+        let accepts = task.accepts_unseen_files(shown);
+        let files = (accepts && task.asks_nook_to_merge()).then(|| self.find(task, history))??;
         Some(Files {
             // A step of the task can look at the files at the same time.
             index: self.nook.files_index_of_release(self.project, task.id),
@@ -135,6 +140,15 @@ pub(crate) struct Seen {
     submodules: BTreeMap<String, Option<String>>,
     /// The names of what changed while a gate ran, and is still like that.
     by_gates: BTreeSet<String>,
+}
+
+/// What a comparison found.
+#[derive(Debug, Default)]
+pub(crate) struct Difference {
+    /// What somebody else did there, or why nobody can tell.
+    others: Vec<Origin>,
+    /// The start of the next comparison, if there is a new one.
+    now: Option<Seen>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -252,25 +266,41 @@ impl Files {
         self.keep(self.now().map(Seen::without_gates));
     }
 
-    /// What somebody else did there since the last step ended, or why nobody can tell.
-    pub(crate) fn changed_by_others(&self) -> Vec<Origin> {
-        self.by_others(|files| files.compare(false))
+    /// For right before a step: what somebody else did there since the last one ended.
+    pub(crate) fn compare(&self) -> Difference {
+        self.find_others(|files| {
+            let (now, change) = files.changed(&files.open()?)?;
+            Ok(change.by_others(now))
+        })
     }
 
-    /// Like [`changed_by_others`](Self::changed_by_others), for what Nook is about to commit. What
-    /// changed while a gate ran is in there too if the agent has not written it again.
-    pub(crate) fn in_commit_by_others(&self) -> Vec<Origin> {
-        self.by_others(|files| files.compare(true))
-    }
-
-    /// After Nook itself brought the worktree to `commit`. If it has nothing but that and what the
-    /// last step left, this is kept for the next comparison. Otherwise, returns what somebody else
-    /// did there meanwhile.
-    pub(crate) fn follow(&self, commit: &str) -> Vec<Origin> {
-        let commit = commit.to_owned();
-        self.by_others(move |files| {
+    /// Like [`compare`](Self::compare), for what Nook is about to commit as `tree`. Git has read the
+    /// files for it a moment ago, and somebody can have taken back since what they had changed.
+    pub(crate) fn compare_staged(&self, tree: &str) -> Difference {
+        let tree = tree.to_owned();
+        self.find_others(move |files| {
             let git = files.open()?;
-            let left = files.left()?;
+            let (now, mut change) = files.changed(&git)?;
+            git.read(&tree)?;
+            let differing = git.paths_that_differ(&tree)?;
+            let left_out = files.left_out.paths_in(&files.worktree);
+            let mut new = differing.new;
+            new.retain(|path| !is_left_out(&files.worktree, &left_out, Path::new(path)));
+            change.names.extend(differing.tracked);
+            change.names.extend(new);
+            Ok(change.by_others(now))
+        })
+    }
+
+    /// After Nook itself brought the worktree to `commit`: whatever it has besides that and what was
+    /// there `before` is from somebody else. Without a comparison right before, that is what the
+    /// last step left. Returns both of what was found.
+    pub(crate) fn follow(&self, commit: &str, before: Difference) -> Difference {
+        let commit = commit.to_owned();
+        let Difference { mut others, now } = before;
+        let after = self.find_others(move |files| {
+            let git = files.open()?;
+            let left = now.map_or_else(|| files.left(), Ok)?;
             let now = files.look(&git, &left)?;
             let moved = names_between(&git, &left.head, &now.head)?;
             let is_moved = |name: &String| {
@@ -281,46 +311,116 @@ impl Files {
             names.retain(|name| !is_moved(name));
             let differs = not_committed(&git, &now)?;
             names.extend(moved.into_iter().filter(|name| differs.contains(name)));
-            let others = origins(&now, now.head != commit, now.unfinished.as_ref(), names);
-            if others.is_empty() {
-                files.keep(Ok(now.without_gates()));
+            let change = Change {
+                has_moved: now.head != commit,
+                unfinished: now.unfinished.clone(),
+                names,
+            };
+            Ok(change.by_others(now.without_gates()))
+        });
+        others.extend(after.others);
+        Difference {
+            others,
+            now: after.now,
+        }
+    }
+
+    /// Returns also how the files are now. The index of `git` has the checked out commit then.
+    fn changed(&self, git: &TaskGit) -> Result<(Seen, Change), Error> {
+        let left = self.left()?;
+        let mut now = self.look(git, &left)?;
+        let mut names = changed(&left, &now);
+        let has_moved = now.head != left.head;
+        // Another gate starts only if the worktree has nothing but the commit.
+        let by_gates = if self.in_gates {
+            BTreeSet::new()
+        } else {
+            mem::take(&mut now.by_gates)
+        };
+        if has_moved || !by_gates.is_empty() {
+            let differs = not_committed(git, &now)?;
+            let is_uncommitted =
+                |name: &String| differs.contains(name) || now.is_in_submodule(name);
+            if has_moved {
+                // The commit says that of the others.
+                names.retain(is_uncommitted);
             }
-            Ok(others)
+            names.extend(by_gates.into_iter().filter(is_uncommitted));
+        }
+        let unfinished = { now.unfinished.as_ref().or(left.unfinished.as_ref()) }
+            .filter(|_| left.unfinished != now.unfinished)
+            .cloned();
+        let change = Change {
+            has_moved,
+            unfinished,
+            names,
+        };
+        Ok((now, change))
+    }
+
+    fn find_others(
+        &self,
+        look: impl FnOnce(&Self) -> Result<Difference, Error> + Send + 'static,
+    ) -> Difference {
+        self.within_limit(look).unwrap_or_else(|error| {
+            let why = describe(&error);
+            tracing::warn!(task = %self.id, why, "could not compare the files of the task");
+            let why = one_line(&why);
+            Difference {
+                others: vec![Origin::Unseen { why }],
+                now: None,
+            }
         })
     }
 
-    fn compare(&self, is_committed_now: bool) -> Result<Vec<Origin>, Error> {
-        let left = self.left()?;
-        let git = self.open()?;
-        let now = self.look(&git, &left)?;
-        let mut names = changed(&left, &now);
-        let has_moved = now.head != left.head;
-        if has_moved {
-            // The commit says that of the others.
-            let differs = not_committed(&git, &now)?;
-            names.retain(|name| differs.contains(name) || now.is_in_submodule(name));
-        }
-        if is_committed_now {
-            names.extend(now.by_gates.iter().cloned());
-        }
-        let unfinished = { now.unfinished.as_ref().or(left.unfinished.as_ref()) }
-            .filter(|_| left.unfinished != now.unfinished);
-        Ok(origins(&now, has_moved, unfinished, names))
+    /// Holds the task back because of what was `found`. The next comparison starts at that, so that
+    /// it finds only what is new.
+    pub(crate) fn record(&self, store: &mut EventStore, found: Difference) -> Result<(), Error> {
+        // First, because what is kept is never found again.
+        hold(store, self.id, found.others)?;
+        found.now.into_iter().for_each(|now| self.keep(Ok(now)));
+        Ok(())
     }
+}
 
-    fn by_others(
-        &self,
-        look: impl FnOnce(&Self) -> Result<Vec<Origin>, Error> + Send + 'static,
-    ) -> Vec<Origin> {
-        match self.within_limit(look) {
-            Ok(others) => others,
-            Err(error) => {
-                let why = describe(&error);
-                tracing::warn!(task = %self.id, why, "could not compare the files of the task");
-                let why = one_line(&why);
-                vec![Origin::Unseen { why }]
-            }
+/// What is otherwise than the last step left it.
+struct Change {
+    /// Another commit is checked out.
+    has_moved: bool,
+    /// Such as a merge that somebody began.
+    unfinished: Option<String>,
+    names: BTreeSet<String>,
+}
+
+impl Change {
+    /// A commit comes first, because it says more than the names of files.
+    fn by_others(self, now: Seen) -> Difference {
+        let commit = self.has_moved.then(|| Origin::Commit {
+            hash: now.head.clone(),
+            by: CommitBy::Unknown,
+        });
+        // Such a merge can bring in many files.
+        let unfinished = self.unfinished.map(|what| format!("unfinished {what}"));
+        let names: Vec<_> = { unfinished.into_iter().chain(self.names) }
+            .map(|name| one_line(&name))
+            .collect();
+        let files = (!names.is_empty()).then(|| Origin::Files {
+            more: names.len().saturating_sub(MAX_NAMED),
+            names: names.into_iter().take(MAX_NAMED).collect(),
+        });
+        Difference {
+            others: commit.into_iter().chain(files).collect(),
+            now: Some(now),
         }
+    }
+}
+
+impl Difference {
+    /// For a caller that knows more about the commits.
+    pub(crate) fn without_commits(mut self) -> Self {
+        let is_commit = |origin: &Origin| matches!(origin, Origin::Commit { .. });
+        self.others.retain(|origin| !is_commit(origin));
+        self
     }
 }
 
@@ -343,21 +443,10 @@ impl Seen {
     }
 }
 
-/// Holds the task back from the merge by Nook if somebody else changed its files since the last step
-/// ended.
+/// For right before a step, after everything that waits. Holds the task back from the merge by Nook
+/// if somebody else changed its files since the last step ended.
 pub(crate) async fn hold_if_changed(store: &mut EventStore, id: TaskId, at: Option<&FilesAt<'_>>) {
-    let held = async {
-        let Some(files) = find(store, id, at)? else {
-            return Ok(());
-        };
-        let changed = spawn_blocking(move || files.changed_by_others()).await;
-        hold(
-            store,
-            id,
-            changed.expect("comparing the files does not panic"),
-        )
-    };
-    if let Err(error) = held.await {
+    if let Err(error) = find_and_record(store, id, at, Files::compare).await {
         let error = describe(&error);
         tracing::error!(task = %id, error, "could not hold back a task with changed files");
     }
@@ -370,16 +459,26 @@ pub(crate) async fn follow(
     at: Option<&FilesAt<'_>>,
     commit: &str,
 ) -> Result<(), Error> {
+    let commit = commit.to_owned();
+    let look = move |files: &Files| files.follow(&commit, Difference::default());
+    find_and_record(store, id, at, look).await
+}
+
+async fn find_and_record(
+    store: &mut EventStore,
+    id: TaskId,
+    at: Option<&FilesAt<'_>>,
+    look: impl FnOnce(&Files) -> Difference + Send + 'static,
+) -> Result<(), Error> {
     let Some(files) = find(store, id, at)? else {
         return Ok(());
     };
-    let commit = commit.to_owned();
-    let others = spawn_blocking(move || files.follow(&commit)).await;
-    hold(
-        store,
-        id,
-        others.expect("comparing the files does not panic"),
-    )
+    let looked = spawn_blocking(move || {
+        let found = look(&files);
+        (files, found)
+    });
+    let (files, found) = looked.await.expect("comparing the files does not panic");
+    files.record(store, found)
 }
 
 /// For right after a step that had its end.
@@ -404,36 +503,10 @@ pub(crate) fn find(
     Ok(at.and_then(|at| at.files(&task, &history)))
 }
 
-/// Records each that is not known yet.
 pub(crate) fn hold(store: &mut EventStore, id: TaskId, others: Vec<Origin>) -> Result<(), Error> {
-    for origin in others {
-        let hold = |task: &Task| task.hold_merge_because(origin).map(Event::MergeHeld);
-        store.record_checked(id, |task| Ok(hold(task)))?;
-    }
-    Ok(())
-}
-
-/// A commit comes first, because it says more than the names of files.
-fn origins(
-    now: &Seen,
-    has_moved: bool,
-    unfinished: Option<&String>,
-    names: BTreeSet<String>,
-) -> Vec<Origin> {
-    let commit = has_moved.then(|| Origin::Commit {
-        hash: now.head.clone(),
-        by: CommitBy::Unknown,
-    });
-    // Such a merge can bring in many files.
-    let unfinished = unfinished.map(|what| format!("unfinished {what}"));
-    let names: Vec<_> = { unfinished.into_iter().chain(names) }
-        .map(|name| one_line(&name))
-        .collect();
-    let files = (!names.is_empty()).then(|| Origin::Files {
-        more: names.len().saturating_sub(MAX_NAMED),
-        names: names.into_iter().take(MAX_NAMED).collect(),
-    });
-    commit.into_iter().chain(files).collect()
+    let holds = others.into_iter().map(MergeHeld::because);
+    let holds = holds.map(Event::MergeHeld).collect();
+    store.record_all_checked(id, |_| Ok(holds)).map(drop)
 }
 
 /// Those of files and submodules.

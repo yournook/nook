@@ -34,7 +34,7 @@ impl TaskGit {
         let left_out = left_out.paths_in(&self.worktree);
         for path in self.git(others).entries()? {
             let path = known_path(&path)?;
-            if is_left_out(&left_out, path) {
+            if is_left_out(&self.worktree, &left_out, path) {
                 continue;
             }
             if self.worktree.join(path).is_dir() {
@@ -57,7 +57,7 @@ impl TaskGit {
             // Two letters and a space are before the path.
             let (kind, path) = change.split_at(3);
             let path = Path::new(path);
-            if kind != "?? " || !is_left_out(&left_out, path) {
+            if kind != "?? " || !is_left_out(&self.worktree, &left_out, path) {
                 files.insert(path.to_owned());
             }
         }

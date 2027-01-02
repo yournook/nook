@@ -136,6 +136,7 @@ impl Fixture {
                     has_run: false,
                     environment: &[("PATH", system_path())].into_iter().collect(),
                     logs: &logs,
+                    place: None,
                 },
                 std::future::pending(),
             ))

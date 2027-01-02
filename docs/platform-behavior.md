@@ -1016,6 +1016,9 @@ the processes, and one that ignores SIGTERM has 5 seconds. The step is over only
 its leader ended at once. So a daemon that is killed in these seconds leaves an active task, and the
 next one looks for the group.
 
+What a daemon leaves when it dies, and what the next one does, is also a model that a program checks in
+small sizes, see [formal/tla](../formal/tla/README.md).
+
 **What the command sees of it.** Nothing, on either system. `exec` keeps the process ID, the group,
 the session, the terminal with its size and any input that was already typed, the environment, and
 the directory. The standard input is replaced, and the sockets close. The signals and their mask are

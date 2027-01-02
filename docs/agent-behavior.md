@@ -87,7 +87,9 @@ a hook sees only the command line.
 
 ## Can an agent be told something while it works?
 
-nook uses this to say that the time of a run is nearly over.
+nook uses this to say that the time of a run is nearly over. It names the time of day at
+which the run ends. Only Claude Code also hears how many minutes are left, because the
+others can read it much later.
 
 | | Claude Code 2.1.358 | Codex 0.180.0 | OpenCode 2.6.7 | OpenCode 1.19.6 |
 | --- | --- | --- | --- | --- |

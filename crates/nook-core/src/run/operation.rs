@@ -186,6 +186,8 @@ impl Hooks {
         if !lock(&self.runs).contains_key(secret) {
             return Err(unknown_secret());
         }
+        // Nothing runs then anymore that the agent waits for.
+        let at_once = matches!(message.said, Said::Ended { .. });
         let (line, answer) = match message.said {
             Said::Started => {
                 let (answer, news) = (Answer::Allow, None);
@@ -234,7 +236,7 @@ impl Hooks {
         }
         let can_be_told = message.can_be_told && answer == Answer::Allow;
         let ending = { run.ending.as_mut() }.filter(|_| can_be_told);
-        let news = ending.and_then(|ending| ending.tell(Instant::now()));
+        let news = ending.and_then(|ending| ending.tell(Instant::now(), at_once));
         if news.is_some() {
             tracing::info!(%task, "told the agent that its time is nearly over");
         }

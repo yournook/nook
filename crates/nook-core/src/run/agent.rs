@@ -23,6 +23,7 @@ use tokio::time::timeout;
 use crate::Error;
 use crate::records::activity::Watch;
 use crate::records::config::{self, Failure, PROMPT};
+use crate::records::conversation::DID_LAST;
 use crate::records::note;
 use crate::records::stop;
 use crate::records::store::EventStore;
@@ -839,7 +840,7 @@ fn read_note(run: &AgentRun<'_>, prompt: Option<&str>) -> Option<AgentNote> {
 fn latest(run: &AgentRun<'_>, asking: Option<&Asking<'_>>) -> Option<String> {
     let hook = run.agent.kind?.hook()?;
     let latest = asking?.latest(hook.tells_ends)?;
-    Some(format!("; what it did last, the latest first: {latest}"))
+    Some(format!("; {DID_LAST}{latest}"))
 }
 
 /// `waited` is how long the agent ran if it was stopped at its limit.

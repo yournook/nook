@@ -317,8 +317,11 @@ fn an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself(cli: Cl
     let [told] = &told[..] else {
         panic!("it was not told once: {told:?}");
     };
-    let start = "nook, which runs you for the user, stops this run in less than a minute";
+    let start = "nook, which runs you for the user, stops this run at ";
     assert!(told.starts_with(start), "{told}");
+    // The others read it only once their next command has ended.
+    let hears_how_soon = told.contains("), in less than a minute, when");
+    assert_eq!(hears_how_soon, cli == Cli::ClaudeCode, "{told}");
 }
 
 /// What the agent said cannot leave its quotes or change the terminal.

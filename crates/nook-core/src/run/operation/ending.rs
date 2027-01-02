@@ -3,6 +3,8 @@
 
 use std::time::{Duration, Instant};
 
+use jiff::Zoned;
+
 const MINUTE: Duration = Duration::from_mins(1);
 
 /// A longer limit leaves no more time than this, because what an agent has to do at its end does
@@ -26,13 +28,15 @@ impl Ending {
         }
     }
 
-    /// What to tell the agent now, if so. Whoever gets it has to tell it: this returns it once.
-    pub(super) fn tell(&mut self, now: Instant) -> Option<String> {
+    /// What to tell the agent now, if so. Whoever gets it has to tell it: this returns it once. An
+    /// agent that does not read it `at_once` does so when a command of any length has ended.
+    pub(super) fn tell(&mut self, now: Instant, at_once: bool) -> Option<String> {
         if self.is_told || now < self.tell_from {
             return None;
         }
         self.is_told = true;
-        Some(text(self.at.saturating_duration_since(now)))
+        let left = self.at.saturating_duration_since(now);
+        Some(text(&(Zoned::now() + left), at_once.then_some(left)))
     }
 }
 
@@ -42,16 +46,17 @@ fn before_the_end(limit: Duration) -> Duration {
 }
 
 /// It says what is so and why, because an agent can take a bare order that does not come from its
-/// user for an attack.
-fn text(left: Duration) -> String {
-    let left = match left.as_secs() / 60 {
-        0 => "less than a minute".to_owned(),
-        1 => "about 1 minute".to_owned(),
-        minutes => format!("about {minutes} minutes"),
-    };
+/// user for an attack. Without `left`, the agent has to look at its clock.
+fn text(end: &Zoned, left: Option<Duration>) -> String {
+    let left = left.map_or_else(String::new, |left| match left.as_secs() / 60 {
+        0 => ", in less than a minute".to_owned(),
+        1 => ", in about 1 minute".to_owned(),
+        minutes => format!(", in about {minutes} minutes"),
+    });
+    let end = end.strftime("%H:%M:%S (UTC%:z)");
     format!(
-        "nook, which runs you for the user, stops this run in {left}, when its time limit is over, \
-         also in the middle of an edit or a command. The worktree then stays as it is. So please \
+        "nook, which runs you for the user, stops this run at {end}{left}, when its time limit is \
+         over, also in the middle of an edit or a command. The worktree then stays as it is. So please \
          bring it into a state that can stay now: finish or take back what is half done, and repair \
          what you broke on purpose, such as for a test. Then end your work with your last message, \
          and say there what is not done. Your work is checked after you end by yourself."

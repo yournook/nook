@@ -52,3 +52,14 @@ async fn it_closes_only_if_a_restart_is_planned_and_nothing_is_active() {
         assert!(scheduler.running().is_none(), "{number}");
     }
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_lead_alone_can_plan_it() {
+    let scheduler = Scheduler::new(
+        NookDir::new("/nonexistent"),
+        Arc::default(),
+        std::iter::empty::<(&str, &str)>().collect(),
+    );
+    scheduler.for_a_lead().plan_restart().await;
+    assert!(closes(&scheduler).await);
+}

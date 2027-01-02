@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use nook_test_support::{
-    TempHome, fakes, kill_process_group, live_processes_in_group, run_until_stopped, wait_until,
-    wait_until_exists,
+    TempHome, fakes, kill_process_group, live_processes_in_group, run_until_stopped, test_is_there,
+    wait_until, wait_until_exists,
 };
 use rustix::io::Errno;
 use rustix::process::Pid;
@@ -15,7 +15,8 @@ use tokio::process::Command;
 use super::{
     GRACE, KILL_DEADLINE, KillOnDrop, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP,
     LONGEST_STOP, Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within,
-    kill_within, may_run, parent_in, parents, process_ids, terminate, unless_ended,
+    kill_within, may_run, parent_in, parents, process_ids, run_time_if_it_waits, terminate,
+    unless_ended,
 };
 use crate::system::supervisor::Role;
 
@@ -56,6 +57,30 @@ fn every_process_that_runs_is_listed_with_its_parent() {
     assert!(parents.contains_key(&parent));
     // `Peer::of` relies on it.
     assert!(!parents.contains_key(&0));
+}
+
+#[test]
+fn a_process_has_a_run_time_only_while_it_waits() {
+    let test_is_there = test_is_there();
+    for (script, waits) in [
+        (format!("exec {}", run_until_stopped()), true),
+        (format!("while {test_is_there}; do :; done"), false),
+    ] {
+        let mut command = std::process::Command::new("sh");
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        let mut runs = crate::system::spawn::spawn_blocking(command.args(["-c", &script])).unwrap();
+        let end = KillGroup(runs.id());
+        wait_until(LONG, || {
+            let time = run_time_if_it_waits(runs.id().cast_signed()).unwrap();
+            if time.is_some() == waits {
+                Ok(())
+            } else {
+                Err(time)
+            }
+        });
+        drop(end);
+        runs.wait().unwrap();
+    }
 }
 
 #[test]

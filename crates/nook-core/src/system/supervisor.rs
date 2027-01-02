@@ -541,26 +541,28 @@ pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
 /// wants to, which on a busy computer can take long without any time of its own. Also `None` if it
 /// has ended, or if the system does not say it.
 pub(crate) fn run_time_if_it_waits(id: i32) -> io::Result<Option<String>> {
+    let found = state_and_run_time(id)?;
+    let waits = found.filter(|(state, _)| !state.starts_with('R'));
+    Ok(waits.map(|(_, time)| time))
+}
+
+fn state_and_run_time(id: i32) -> io::Result<Option<(String, String)>> {
     #[cfg(target_os = "linux")]
     {
         let read = |file| unless_ended(std::fs::read(format!("/proc/{id}/{file}")));
-        let time = read("schedstat")?;
-        let waits = read("stat")?.is_some_and(|stat| state_in(&stat).is_some_and(|it| it != "R"));
-        Ok(time.filter(|_| waits)).map(|time| time.map(|it| String::from_utf8_lossy(&it).into()))
+        let (Some(time), Some(stat)) = (read("schedstat")?, read("stat")?) else {
+            return Ok(None);
+        };
+        let state = after_name(&stat).and_then(|fields| fields.split_whitespace().next());
+        let time = String::from_utf8_lossy(&time).into();
+        Ok(state.map(|state| (state.to_owned(), time)))
     }
     #[cfg(not(target_os = "linux"))]
     {
         let said = list(&["-o", "state=,time=", "-p", &id.to_string()])?;
         let said = said.trim().split_once(char::is_whitespace);
-        let waits = said.filter(|(state, _)| !state.starts_with('R'));
-        Ok(waits.map(|(_, time)| time.trim().to_owned()))
+        Ok(said.map(|(state, time)| (state.to_owned(), time.trim().to_owned())))
     }
-}
-
-/// From `/proc/<id>/stat` on Linux.
-#[cfg(target_os = "linux")]
-fn state_in(stat: &[u8]) -> Option<&str> {
-    after_name(stat)?.split_whitespace().next()
 }
 
 /// The state follows the name, which can contain any byte.

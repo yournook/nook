@@ -10,6 +10,7 @@ use super::{
     Attachment, CHUNK, ENTER_AFTER, Host, Recording, Response, Screen, SessionOutput, Terminal,
     TerminalSize, channel,
 };
+use crate::system::error::describe;
 use crate::system::private;
 
 fn output(len: usize) -> Response {
@@ -151,6 +152,19 @@ fn a_recording_is_a_new_file_also_if_its_name_is_in_use() {
     assert_eq!(std::fs::read_to_string(&elsewhere).unwrap(), "mine");
     assert!(std::fs::symlink_metadata(&path).is_err());
     Recording::create(&dir.path().join("missing/recording"), 1).unwrap_err();
+}
+
+/// And not that the file exists, which helps nobody.
+#[test]
+fn a_recording_says_why_what_has_its_name_stays() {
+    let dir = TempHome::new();
+    let path = dir.path().join("recording");
+    std::fs::create_dir(&path).unwrap();
+    let why = std::fs::remove_file(&path).unwrap_err().to_string();
+
+    let error = Recording::create(&path, 1).unwrap_err();
+
+    assert!(describe(&error).contains(&why), "{}", describe(&error));
 }
 
 #[test]

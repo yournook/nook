@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use nook_protocol::task::event::StartedBy;
 use nook_test_support::{
     TempHome, run_until_stopped, system_path, test_is_there, wait_until_exists,
 };
@@ -299,11 +300,10 @@ async fn a_program_of_the_profile_gets_the_line_that_it_waits_for_after_some_tim
     let asks = "set -m; sh -c 'read answer; echo > got'\n";
     let runs = Runs::new("/bin/bash", asks).await;
     let begun = Instant::now();
+    runs.shell.at_prompt.before(b"yes\n").await;
+    assert_eq!(begun.elapsed(), LONGEST_PROFILE);
     runs.types("yes\n").await;
-    while !runs.path("got").exists() {
-        sleep(LOOK_AGAIN).await;
-    }
-    assert!(begun.elapsed() >= LONGEST_PROFILE);
+    runs.is_there("got").await;
 }
 
 #[tokio::test]
@@ -335,6 +335,23 @@ async fn what_is_typed_counts_until_the_shell_has_read_it() {
     runs.is_used_by(0).await;
 }
 
+/// Such as a long text that is pasted while the shell does something else.
+#[tokio::test]
+async fn what_the_terminal_has_no_room_for_yet_counts_as_typed() {
+    let runs = Runs::new("/bin/bash", "").await;
+    runs.types("echo > began\n").await;
+    runs.is_there("began").await;
+    runs.is_used_by(0).await;
+
+    runs.signal(runs.id, Signal::STOP);
+    runs.types(&"x".repeat(1024 * 1024)).await;
+    let open = runs.open();
+    while unread(&open.line.of_shell).unwrap() == 0 {
+        sleep(LOOK_AGAIN).await;
+    }
+    assert!(runs.shell.terminal.is_typed());
+}
+
 /// Nobody knows what it does.
 #[tokio::test]
 async fn a_shell_whose_terminal_says_nothing_counts_as_one_that_works() {
@@ -355,4 +372,22 @@ async fn a_shell_whose_terminal_says_nothing_counts_as_one_that_works() {
 
     runs.shell.set_ending();
     assert_eq!(runs.programs().await, [""; 0], "it ends");
+}
+
+/// Somebody can still look at it then.
+#[tokio::test]
+async fn a_shell_that_ends_is_in_the_way_of_nobody() {
+    let runs = Runs::new("/bin/bash", "").await;
+    for by in [StartedBy::Person, StartedBy::Lead] {
+        let unused = || runs.shell.ensure_unused(by, &str::to_owned);
+        assert!(unused().is_err(), "{by:?}");
+    }
+    assert!(runs.shell.busy(StartedBy::Lead).is_some());
+
+    runs.shell.set_ending();
+
+    for by in [StartedBy::Person, StartedBy::Lead] {
+        runs.shell.ensure_unused(by, &str::to_owned).unwrap();
+        assert_eq!(runs.shell.busy(by), None, "{by:?}");
+    }
 }

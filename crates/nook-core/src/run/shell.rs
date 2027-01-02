@@ -102,11 +102,10 @@ impl Shell {
     }
 
     /// The name of what has to end before a daemon may that `by` wants to end. `None` if nothing
-    /// has to, also if somebody looks at a shell that waits for a command: that comes back with the
-    /// next daemon. Call this where it may block.
+    /// has to, as in a shell that ends already. Also `None` if somebody looks at a shell that waits
+    /// for a command: that comes back with the next daemon. Call this where it may block.
     pub(crate) fn busy(&self, by: StartedBy) -> Option<String> {
         let programs = match by {
-            _ if self.is_ending() => return None,
             StartedBy::Lead => self.at_prompt.shell_name(),
             StartedBy::Person => self.programs(),
         };

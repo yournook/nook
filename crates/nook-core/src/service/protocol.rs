@@ -88,13 +88,19 @@ impl Session {
 }
 
 /// A client that repeats `hello` gets `welcome` again.
-pub(crate) async fn hello(scheduler: &Scheduler, client_protocol: u32) -> Response {
+pub(crate) async fn hello(scheduler: &Scheduler, client_protocol: u32, peer: Peer) -> Response {
     if client_protocol != PROTOCOL_VERSION {
+        // The client ends this daemon if nothing is active, see `Response::stops_the_daemon`.
+        let (active_tasks, _) = if peer.is_person(scheduler.supervisor()).await {
+            scheduler.active().await
+        } else {
+            scheduler.for_a_lead().active().await
+        };
         return Response::error(
             ErrorCode::VersionMismatch {
                 daemon_protocol: PROTOCOL_VERSION,
                 client_protocol,
-                active_tasks: scheduler.active().await.0,
+                active_tasks,
             },
             format!(
                 "the daemon speaks protocol {PROTOCOL_VERSION}, \

@@ -37,16 +37,6 @@ Your tasks stay. If the new version needs another database, the daemon [converts
 
 `NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which contains the version, and the address must start with `https://` or `file:///`. If it has a `release.json` with a `body`, the terminal UI shows that text as what is new. A `nook.toml` can't set this variable, so a repository can't decide where your update comes from. For the same reason, a task can't update nook.
 
-### Update the app for the Mac
-
-```sh
-nook self update --app ~/Applications/nook.app
-```
-
-This updates `nook` and the [app](../gui/apps/desktop/README.md) at that path to the same version. nook downloads and checks both before it replaces the first one. If `nook` is already the newest version, it replaces only the app. An app that is open goes on in the version before until you quit it and open it again. After that, macOS can ask again whether nook may use the local network and show notifications.
-
-nook replaces only the app of a release, and refuses one that you have built yourself. You also need to be able to write to the app and to its directory. nook never asks for an administrator: if you can't write there, move the app to `Applications` in your home directory.
-
 ### Update in the terminal UI
 
 When there is a newer version, the first row of the [terminal UI](terminal-ui.md) says so, such as `nook 0.2.0 is there`. Click it, press `V` on the board, or choose `Update nook` in the list after `space`. The dialog shows your version, the new one, what the release says is new, and how many tasks are active.
@@ -73,7 +63,9 @@ The app then opens again in the new version by itself, at the same project and t
 nook self update --app ~/Applications/nook.app
 ```
 
-nook can only replace the app if you can write to it and to the directory that it is in. If you can't, move the app to `Applications` in your home directory.
+nook downloads and checks both before it replaces the first one. If `nook` is already the newest version, it replaces only the app. An app that is open while you run this command stays in the version before until you open it again. After an update, macOS can ask again whether nook may use the local network and show notifications.
+
+nook replaces only the app of a release, and refuses one that you have built yourself. It can only replace the app if you can write to it and to the directory that it is in, and never asks for an administrator. If you can't write there, move the app to `Applications` in your home directory.
 
 ### Go back
 

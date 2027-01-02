@@ -19,13 +19,16 @@ use nook_words::say;
 use crate::appearance;
 use crate::keys;
 use crate::nook::Nook;
+use crate::open_at::OpenAt;
 use crate::screens::menu::Menu;
+use crate::screens::new_version::NewVersion;
 use crate::screens::task::TaskWindow;
 use crate::screens::{self, decide};
 use crate::ui::field::{Field, FieldEvent};
 use crate::ui::terminal;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::line;
+use crate::updates::Updates;
 use places::Places;
 use typed::Typed;
 
@@ -75,6 +78,8 @@ pub struct Shell {
     /// Not before the projects are known.
     has_arrived: bool,
     chosen: Option<TaskKey>,
+    /// Where the person was before the app started again, until that is there.
+    comes_from: Option<OpenAt>,
     /// Where the chosen task was last, for when it leaves the board.
     place: Option<(Group, usize)>,
     folded: BTreeSet<GroupId>,
@@ -269,6 +274,7 @@ impl Shell {
                 FieldEvent::Submitted => shell.go_to_found(window, cx),
             }),
             cx.observe(&nook, |shell, nook, cx| shell.settle(&nook, cx)),
+            cx.observe(&Updates::of(cx), |_, _, cx| cx.notify()),
             cx.observe_window_appearance(window, |_, window, cx| {
                 appearance::follow(window.appearance(), cx);
             }),
@@ -293,6 +299,7 @@ impl Shell {
             scope: Scope::All,
             has_arrived: false,
             chosen: None,
+            comes_from: cx.has_global::<OpenAt>().then(|| cx.remove_global()),
             place: None,
             folded: BTreeSet::new(),
             columns: Default::default(),
@@ -453,6 +460,7 @@ impl Shell {
     /// Keeps the chosen task, or the one that came into its place.
     fn settle(&mut self, nook: &Entity<Nook>, cx: &mut Context<Self>) {
         let snapshot = nook.read(cx).snapshot().clone();
+        self.come_back(&snapshot);
         let is_there = self.is_there(&self.scope, &snapshot);
         if !is_there && let Some(project) = snapshot.projects.first() {
             self.scope = Scope::Project(project.key.project.clone());
@@ -470,6 +478,30 @@ impl Shell {
             self.chosen = next.and_then(|spot| snapshot.key(spot));
         }
         cx.notify();
+    }
+
+    /// To the board where the person was, and as soon as its tasks are there to the chosen one.
+    fn come_back(&mut self, snapshot: &Snapshot) {
+        let Some(from) = self.comes_from.take() else {
+            return;
+        };
+        if snapshot.projects.is_empty() {
+            self.comes_from = Some(from);
+            return;
+        }
+        if !self.has_arrived {
+            let scope = from.scope();
+            if scope == Scope::All || self.is_there(&scope, snapshot) {
+                (self.scope, self.has_arrived) = (scope, true);
+            }
+        }
+        let Some(key) = from.task() else {
+            return;
+        };
+        match snapshot.project(&key.project) {
+            Some(project) if project.tasks().next().is_none() => self.comes_from = Some(from),
+            _ => self.chosen = Some(key.clone()),
+        }
     }
 
     fn is_there(&self, scope: &Scope, snapshot: &Snapshot) -> bool {
@@ -492,6 +524,7 @@ impl Shell {
 
     /// The keys stay where they are.
     fn show_board(&mut self, scope: Scope, cx: &mut Context<Self>) {
+        self.comes_from = None;
         if self.scope != scope {
             self.scope = scope;
             self.chosen = None;
@@ -520,6 +553,7 @@ impl Shell {
     }
 
     pub(crate) fn choose(&mut self, key: TaskKey, cx: &mut Context<Self>) {
+        self.comes_from = None;
         let snapshot = Nook::read(cx).snapshot().clone();
         let place = spot_of(&snapshot, &key).and_then(|spot| self.board(&snapshot).position(spot));
         if let Some((group, at)) = place {
@@ -597,6 +631,28 @@ impl Shell {
             layer.has_text.as_ref().is_some_and(|it| it(cx))
                 || task.is_ok_and(|task| task.read(cx).is_writing_note(cx))
         })
+    }
+
+    /// Whether the app can start again under the eyes of the person: nothing is open but the dialog
+    /// about that, and they do nothing right now.
+    #[must_use]
+    pub fn is_at_rest(cx: &App) -> bool {
+        if Nook::read(cx).is_sending() {
+            return false;
+        }
+        let Some(shell) = Self::current(cx) else {
+            return true;
+        };
+        let shell = shell.read(cx);
+        let is_clear = match shell.layers.len() {
+            0 => true,
+            1 => shell.front::<NewVersion>().is_some(),
+            _ => false,
+        };
+        is_clear
+            && !shell.is_choosing_place()
+            && shell.searched(cx).is_none()
+            && shell.typed.rests(cx.background_executor().now())
     }
 
     /// Before the window goes away: what the person only read ends, such as a conversation, and what
@@ -821,7 +877,8 @@ fn clicks(cx: &Context<Shell>) -> impl IntoElement {
     let listen = move |_, (), window: &mut Window, _: &mut App| {
         window.on_mouse_event(move |_: &MouseDownEvent, phase, _, cx| {
             if phase.capture() {
-                let _ = shell.update(cx, |shell, _| shell.typed.click());
+                let now = cx.background_executor().now();
+                let _ = shell.update(cx, |shell, _| shell.typed.click(now));
             }
         });
     };
@@ -924,6 +981,9 @@ impl Render for Shell {
             }))
             .on_action(|_: &keys::ShowUsage, window, cx| screens::usage::open(window, cx))
             .on_action(|_: &keys::ShowDevices, window, cx| screens::devices::open(window, cx))
+            .on_action(|_: &keys::LookForVersion, window, cx| {
+                screens::new_version::open(window, cx);
+            })
             .on_action(|_: &keys::ShowHelp, window, cx| screens::help::open(window, cx))
             .on_action(cx.listener(|it, _: &keys::Find, window, cx| it.open_find(window, cx)))
             .on_action(|_: &keys::CloseWindow, window, cx| crate::window::close(window, cx))

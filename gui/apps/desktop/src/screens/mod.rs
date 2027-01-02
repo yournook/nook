@@ -9,6 +9,7 @@ pub mod help;
 pub mod issues;
 pub mod menu;
 pub mod new_task;
+pub mod new_version;
 pub mod project;
 pub mod quit;
 pub mod sending;

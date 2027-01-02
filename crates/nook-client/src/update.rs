@@ -15,6 +15,7 @@ mod version;
 
 use std::env;
 use std::fs;
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::paths::NookDir;
@@ -26,7 +27,7 @@ use crate::text::{everything, one_line};
 
 pub use dialog::{Choice, Dialog, Next, Part, Progress, Stage, Told, Work};
 pub use fits::ensure_fits;
-pub use program::{Program, Step, output_of, own_program, version_of};
+pub use program::{Program, Step, Target, output_of, own_program, version_of};
 pub use state::{Found, keep_answer, keep_failure, keep_newest, keep_waiting, look};
 pub use version::Version;
 
@@ -217,6 +218,8 @@ pub struct Worker {
     nook: NookDir,
     program: Program,
     host: Option<String>,
+    /// The `nook.app` whose screen this is.
+    app: Option<PathBuf>,
 }
 
 impl Worker {
@@ -227,6 +230,17 @@ impl Worker {
             nook,
             program,
             host,
+            app: None,
+        }
+    }
+
+    /// For the screen of the `nook.app` at this path, which an update brings to the version of the
+    /// program. The [`Program`] is the one that updates both, with the version of the app.
+    #[must_use]
+    pub fn with_app(self, app: PathBuf) -> Self {
+        Self {
+            app: Some(app),
+            ..self
         }
     }
 
@@ -247,11 +261,19 @@ impl Worker {
             }
             // If that fails, the line is there again, which is all.
             Work::Hide(version) => drop(state::hide(&self.nook, version)),
-            Work::Update => match version_of(&self.program.path) {
-                Ok(version) if self.is_too_old(version) => tell(Told::Older(version)),
-                _ => program::update(&self.program, |step| tell(Told::Step(step))),
-            },
+            Work::Update => self.update(tell),
             Work::TryToOpen => tell(self.try_to_open()),
+        }
+    }
+
+    fn update(&self, mut tell: impl FnMut(Told)) {
+        match (&self.app, version_of(&self.program.path)) {
+            // An app is no reason to stay with an older program.
+            (Some(app), _) => {
+                program::update_with_app(&self.program, app, |step| tell(Told::Step(step)));
+            }
+            (None, Ok(version)) if self.is_too_old(version) => tell(Told::Older(version)),
+            (None, _) => program::update(&self.program, None, |step| tell(Told::Step(step))),
         }
     }
 

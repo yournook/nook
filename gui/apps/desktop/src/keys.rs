@@ -38,6 +38,7 @@ actions!(
         OpenOnGitHub,
         ChangeView,
         ShowMenu,
+        LookForVersion,
         ShowHelp,
         Close,
         Confirm,

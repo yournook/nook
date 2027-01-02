@@ -140,10 +140,15 @@ impl Release {
     }
 
     fn run(&self) -> Output {
+        self.run_for(&["nook", "musl", "out/licenses.txt"])
+    }
+
+    fn run_for(&self, args: &[&str]) -> Output {
         let tools = std::env::var("PATH").expect("PATH is set");
         let mut script = self.home.command("python3");
         script
-            .args([SCRIPT, "musl", "out/licenses.txt"])
+            .arg(SCRIPT)
+            .args(args)
             .env("PATH", format!("{}:{tools}", self.path("bin").display()))
             .current_dir(self.home.path())
             .stdin(Stdio::null());
@@ -353,4 +358,59 @@ fn what_is_not_agreed_or_not_known_stops_it() {
         assert!(error.contains(says), "{says}: {error}");
         assert!(!release.path("out").exists(), "{says}");
     }
+}
+
+#[test]
+fn the_app_has_the_licenses_of_what_is_in_it() {
+    let release = Release::new();
+    let mut metadata = release.metadata(&[("new-c-code", None)]);
+    metadata["packages"][0]["name"] = json!("nook-app");
+    release.write("metadata.json", &metadata.to_string());
+    let mut about = about();
+    let used_by = about["licenses"][0]["used_by"].as_array_mut().unwrap();
+    used_by.retain(|user| user["crate"]["name"] != "libsqlite3-sys");
+    let args = ["app", "out/licenses.txt"];
+    let mut run = |found: Value| {
+        about["licenses"][0]["used_by"]
+            .as_array_mut()
+            .unwrap()
+            .push(found);
+        release.write("about.json", &about.to_string());
+        release.run_for(&args)
+    };
+
+    let output = run(library("other"));
+    assert!(!output.status.success());
+    assert!(stderr_of(&output).ends_with("error: cargo-about did not find the crate gpui\n"));
+
+    let output = run(library("gpui"));
+    assert!(output.status.success(), "{}", stderr_of(&output));
+    let written = fs::read_to_string(release.path("out/licenses.txt")).expect("there is a file");
+    for (part, is_there) in [
+        ("The app of nook has the license", true),
+        ("C code: the library tree-sitter", true),
+        ("The standard library of Rust: the license MIT", true),
+        ("\n  gpui 1.2.3  https://example.com/gpui\n", true),
+        // cargo-about says that neither is in the app.
+        ("C code: SQLite", false),
+        ("new-c-code", false),
+        ("The C library musl", false),
+        ("nook-core", false),
+    ] {
+        assert_eq!(written.contains(part), is_there, "{part}: {written}");
+    }
+    let asked = fs::read_to_string(release.path("asked")).expect("cargo should run");
+    let asked: Vec<_> = asked.lines().take(2).collect();
+    let expected = [
+        "metadata --locked --format-version 1 --manifest-path gui/Cargo.toml \
+         --filter-platform aarch64-apple-darwin",
+        "about generate --fail --locked --format json --config scripts/about.toml \
+         --target aarch64-apple-darwin --manifest-path gui/apps/desktop/Cargo.toml",
+    ];
+    assert_eq!(asked, expected);
+
+    let output = run(library("new-c-code"));
+    assert!(!output.status.success());
+    let says = "the crate new-c-code contains C code that scripts/licenses.py does not name";
+    assert!(stderr_of(&output).contains(says));
 }

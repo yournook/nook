@@ -262,9 +262,11 @@ fn only_the_build_of_the_release_workflow_is_marked_as_a_release() {
     let workflow = fs::read_to_string(root().join(".github/workflows/release.yml"));
     let workflow = workflow.expect("the workflow exists");
     let steps: Vec<_> = workflow.split("\n      - ").collect();
-    let builds = |step: &&&str| step.contains("run: cargo build ");
+    let builds = |step: &&&str| {
+        step.contains("run: cargo build ") || step.contains("run: gui/apps/desktop/bundle.sh ")
+    };
     let built: Vec<_> = steps.iter().filter(builds).collect();
-    assert_ne!(built.len(), 0);
+    assert_eq!(built.len(), 2, "nook, and the app");
     for step in steps.iter().filter(|step| step.contains(mark)) {
         assert!(builds(&step), "{step}");
     }

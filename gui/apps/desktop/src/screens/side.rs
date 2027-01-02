@@ -18,6 +18,7 @@ use crate::ui::fonts;
 use crate::ui::mark::sign;
 use crate::ui::theme::ActiveTheme as _;
 use crate::ui::words::{line, medium, mono, words};
+use crate::updates::Updates;
 
 pub(crate) const WIDTH: f32 = 232.;
 /// How high the name of a place is, with the room around it.
@@ -104,6 +105,7 @@ impl Shell {
                     .on_click(|_, window, cx| window.dispatch_action(Box::new(keys::ShowMenu), cx)),
             )
             .child(usage::row(cx))
+            .children(new_version(cx))
     }
 
     fn place(&self, listed: Listed, snapshot: &Snapshot, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -254,6 +256,26 @@ fn side_row(id: &'static str, name: &'static str, cx: &Context<Shell>) -> Statef
         .cursor_pointer()
         .hover(move |style| style.bg(hovered).text_color(ink))
         .child(words(name, 13.5, theme.body))
+}
+
+/// That there is a newer version, in one quiet line.
+fn new_version(cx: &Context<Shell>) -> Option<Stateful<Div>> {
+    let text = SharedString::from(Updates::of(cx).read(cx).line()?.text());
+    let theme = cx.theme();
+    let hovered = theme.pick.opacity(0.55);
+    let row = div()
+        .id("new-version")
+        .role(gpui::Role::Button)
+        .aria_label(text.clone())
+        .flex_none()
+        .px(px(12.))
+        .py(px(7.))
+        .rounded(px(8.))
+        .cursor_pointer()
+        .hover(move |style| style.bg(hovered))
+        .child(words(text, 12.5, theme.blue))
+        .on_click(|_, window, cx| super::new_version::open(window, cx));
+    Some(row)
 }
 
 fn add(cx: &Context<Shell>) -> impl IntoElement + use<> {

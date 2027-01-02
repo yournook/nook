@@ -81,6 +81,13 @@ impl TaskKey {
     }
 }
 
+/// What has to be updated before the app and the daemon understand each other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Older {
+    App,
+    Nook,
+}
+
 /// How the connection to the daemon stands. In every state but [`Link::Online`], the rest of the
 /// snapshot is what was known last.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,8 +101,9 @@ pub enum Link {
     },
     /// Nobody starts it by itself. [`Machine::connect_again`](crate::Machine::connect_again) does.
     NotRunning,
-    /// What to update.
     OtherVersion {
+        older: Older,
+        /// What to update.
         says: String,
     },
     /// A person has to do something, such as to pair again.
@@ -117,7 +125,7 @@ impl Link {
             Self::Connecting | Self::Online => return None,
             Self::Offline { why } => say!("No connection, trying again: {why}.", why),
             Self::NotRunning => say!("The nook daemon does not run.").to_owned(),
-            Self::OtherVersion { says } => says.clone(),
+            Self::OtherVersion { says, .. } => says.clone(),
             Self::Refused { why } => say!("No connection: {why}.", why),
         })
     }

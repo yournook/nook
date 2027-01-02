@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use super::{Sentence, said_by_daemon, say_text, say_texts, the_one};
 use crate::{Language, say, with_language};
 
@@ -238,4 +240,23 @@ fn a_note_tells_two_texts_apart_and_is_never_seen() {
     let told = || say!("Open", as "of a test that has no translation");
     assert_eq!(told(), "Open");
     assert_eq!(in_japanese(told), "Open");
+}
+
+#[test]
+fn why_an_app_was_not_updated_is_said_with_what_the_system_said_about_it() {
+    let said = said_by_daemon(
+        "only the program `nook` was updated, to 0.3.0, and not the app: could not replace \
+         /Applications/nook.app: No space left on device (os error 28)",
+    );
+    assert!(matches!(said, Cow::Borrowed(_)));
+    let again = |text: &str| in_japanese(|| said_by_daemon(text).into_owned());
+    assert_eq!(
+        again(&said),
+        "`nook`コマンドだけを0.3.0に更新し、アプリは更新できませんでした: \
+         /Applications/nook.appを置き換えられませんでした: No space left on device (os error 28)"
+    );
+    assert_eq!(
+        again("the release 0.3.0 has no nook-app-aarch64-apple-darwin.tar.gz"),
+        "リリース0.3.0にnook-app-aarch64-apple-darwin.tar.gzがありません"
+    );
 }

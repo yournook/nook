@@ -106,6 +106,7 @@ fn what_was_typed_before_a_detach_still_arrives() {
     let (mut session, keys) = connection
         .attach("app".parse().unwrap(), task, TerminalSize::DEFAULT)
         .unwrap();
+    fake.until(|| host.is_in_conversation());
     keys.input(b"ls").unwrap();
 
     keys.detach();
@@ -119,4 +120,18 @@ fn what_was_typed_before_a_detach_still_arrives() {
     assert_eq!(fake.next(), Got::End);
     assert!(session.next().is_err());
     fake.until(|| count(&host) == 0);
+    assert!(!host.is_in_conversation());
+}
+
+#[test]
+fn a_device_that_only_looks_is_in_no_conversation() {
+    let fake = Fake::new();
+    let host = fake.host();
+    let mut raw = Raw::new(&remote(&host));
+    raw.send(r#"{"type":"watch_usage"}"#);
+    fake.line();
+    // The host has gone on to it, because this ends the connection.
+    raw.send(PING);
+    fake.until(|| count(&host) == 0 || host.is_in_conversation());
+    assert!(!host.is_in_conversation());
 }

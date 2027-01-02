@@ -11,7 +11,7 @@ use nook_protocol::task::samples::task;
 use nook_protocol::task::{Task, TaskId, TaskState};
 
 use super::*;
-use crate::snapshot::{ProjectKey, Scope, TaskKey};
+use crate::snapshot::{Older, ProjectKey, Scope, TaskKey};
 
 /// Only a test that fails waits so long.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -335,13 +335,15 @@ fn a_refused_project_says_why_and_is_asked_for_again() {
 
 #[test]
 fn another_version_says_what_to_update() {
-    for (protocol, says) in [
+    for (protocol, older, says) in [
         (
             PROTOCOL_VERSION + 1,
+            Older::App,
             "nook on this computer is newer than this app. Update the app.",
         ),
         (
             PROTOCOL_VERSION - 1,
+            Older::Nook,
             "nook on this computer is older than this app. Run `nook self update` there.",
         ),
     ] {
@@ -349,7 +351,8 @@ fn another_version_says_what_to_update() {
         fake.state().protocol = protocol;
         let followed = Followed::new(&fake);
         let snapshot = followed.until(|it| matches!(it.link, Link::OtherVersion { .. }));
-        assert_eq!(snapshot.link.says().as_deref(), Some(says));
+        let says = says.to_owned();
+        assert_eq!(snapshot.link, Link::OtherVersion { older, says });
     }
 }
 

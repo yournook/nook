@@ -14,6 +14,8 @@ const PAUSE: Duration = Duration::from_secs(1);
 pub struct Typed {
     /// When the last letter came.
     last: Option<Instant>,
+    /// The last key or click.
+    touched: Option<Instant>,
     hush: Option<Hush>,
     touches: u64,
 }
@@ -36,6 +38,7 @@ impl Typed {
 
     /// Returns whether the key goes nowhere.
     pub fn press(&mut self, key: &Keystroke, now: Instant) -> bool {
+        self.touched = Some(now);
         let is_enter = key.key == "enter";
         // Nobody writes with them.
         let is_command = key.modifiers.platform && !is_enter;
@@ -61,8 +64,15 @@ impl Typed {
         false
     }
 
-    pub fn click(&mut self) {
+    pub fn click(&mut self, now: Instant) {
+        self.touched = Some(now);
         self.touches += 1;
+    }
+
+    /// Whether nobody is in the middle of something.
+    #[must_use]
+    pub fn rests(&self, now: Instant) -> bool {
+        { self.touched }.is_none_or(|at| now.saturating_duration_since(at) >= PAUSE)
     }
 
     /// How often the person did something: pressed a key, other than enter, or clicked.

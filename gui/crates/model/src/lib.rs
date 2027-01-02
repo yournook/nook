@@ -30,7 +30,7 @@ pub use ask::Failure;
 pub use machine::{Follow, Machine};
 pub use open::{LocalDaemon, NoWay, Open};
 pub use snapshot::{
-    LeadKey, Link, MachineId, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey,
+    LeadKey, Link, MachineId, Older, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey,
 };
 
 /// For the types in the answers.

@@ -34,6 +34,7 @@ use crate::records::transition::Trigger;
 use crate::records::transition::out_of_sight;
 use crate::repository::project::ProjectName;
 use crate::run::account::{Accounts, Home, InUse, Wanted};
+use crate::run::by_hand::files::FilesAt;
 use crate::run::by_hand::left::{self, Looking};
 use crate::run::interruption::lasting;
 use crate::run::operation::{self, Asking, Guard, Hooks, RefWatch};
@@ -59,6 +60,8 @@ pub struct AgentRun<'a> {
     pub task: &'a Task,
     pub project: &'a ProjectName,
     pub repo: &'a Path,
+    /// For the files that the agent leaves. `None` if nobody asks for them.
+    pub place: Option<FilesAt<'a>>,
     pub agent: &'a config::Agent,
     /// The agent gets it inside its own [`prompt`](config::Agent::prompt), but as it is if the task
     /// is already Running or has a `conversation`. Without it, the arguments that contain
@@ -223,7 +226,7 @@ pub async fn run(
         Err(error) => (Err(error), None, None),
     };
     // Whoever sees in the log that the agent is gone can commit from now on.
-    let left = left::look(store, run.repo, id);
+    let left = left::look(store, run.repo, id, run.place.as_ref());
     let lost = lost(&run, asking.as_ref(), &ended, false).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let limit = left_at.or(reached_limit(&run, asking.as_ref(), &ended).await);
@@ -451,7 +454,7 @@ pub(crate) async fn converse<L: Future<Output = Left>>(
         Err(error) => (Err(error), None),
     };
     // No end of a conversation is kept: nothing follows by itself after a crash.
-    left::note(store, run.repo, id).await;
+    left::note(store, run.repo, id, run.place.as_ref()).await;
     let unheard = unheard(&run, asking.as_ref(), &ended);
     let lost = lost(&run, asking.as_ref(), &ended, true).await;
     drop(asking);

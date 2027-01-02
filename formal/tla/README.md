@@ -51,6 +51,7 @@ The Rust tests that follow these traces are in [launch.rs](../../crates/nook-cli
 - **Git of the daemon itself.** A commit and a push go on after the daemon died, and the model lets them. But they are in no process group, so `SomebodyEndsIt` is not about them.
 - **Git in a step.** The worktree is made in one step. Of the merge of the base branch, only the step is there, and not its commit.
 - **The rest of the queue:** priorities, limits, and a conversation, which starts from there at any time.
+- **How nook merges a task by itself.** In the model, a pull request can be merged at any time after the push. That nook records this before it asks GitHub, and asks again after a crash, is not there.
 - **Other things that nook does by itself,** such as starting tasks for issues, and removing build output. That leaves a worktree alone while a teardown may still run there, which [reclaim/tests.rs](../../crates/nook-core/src/service/scheduler/reclaim/tests.rs) tests.
 - **A process that left its group,** and the session of a terminal. A process that survives SIGKILL is only in the smaller sizes, and does nothing but stay.
 - **A person's teardown beside an older one.** `NothingBeside` is only about runs.

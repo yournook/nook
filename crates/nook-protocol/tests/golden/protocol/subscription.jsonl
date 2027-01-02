@@ -184,7 +184,8 @@
             "subject": "Add the name"
           }
         ],
-        "after_run": true
+        "after_run": true,
+        "is_from_run": false
       },
       "pull_request": {
         "number": 40,
@@ -272,6 +273,20 @@
           "checks": "workflows",
           "merge_base": "ba5e"
         },
+        "if_nook_merges": {
+          "not_passed": {
+            "workflow": "Tests",
+            "ended": "cancelled"
+          },
+          "default_branch": {
+            "name": "main",
+            "commit": "ba5e"
+          },
+          "settings": {
+            "commit": "ba5e",
+            "are_there": true
+          }
+        },
         "merge_queue": {
           "state": "taken_out",
           "id": "RFMQE_1",
@@ -290,10 +305,11 @@
       },
       "closed_undecided": true,
       "merging": {
-        "is_from_person": true,
+        "from": "person",
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",
+        "settings": "ba5e",
         "is_turned_off": true,
         "has_needed_person": true,
         "compared": {
@@ -301,6 +317,7 @@
           "ci_file": ".github/workflows/ci.yml",
           "skips_ci": true
         },
+        "conflicted": "01d",
         "queued": "c0ffee",
         "started": {
           "number": 40,
@@ -567,7 +584,8 @@
             "subject": "Add the name"
           }
         ],
-        "after_run": true
+        "after_run": true,
+        "is_from_run": false
       },
       "pull_request": {
         "number": 40,
@@ -655,6 +673,20 @@
           "checks": "workflows",
           "merge_base": "ba5e"
         },
+        "if_nook_merges": {
+          "not_passed": {
+            "workflow": "Tests",
+            "ended": "cancelled"
+          },
+          "default_branch": {
+            "name": "main",
+            "commit": "ba5e"
+          },
+          "settings": {
+            "commit": "ba5e",
+            "are_there": true
+          }
+        },
         "merge_queue": {
           "state": "taken_out",
           "id": "RFMQE_1",
@@ -673,10 +705,11 @@
       },
       "closed_undecided": true,
       "merging": {
-        "is_from_person": true,
+        "from": "person",
         "is_held_by_person": true,
         "is_on": true,
         "base": "main",
+        "settings": "ba5e",
         "is_turned_off": true,
         "has_needed_person": true,
         "compared": {
@@ -684,6 +717,7 @@
           "ci_file": ".github/workflows/ci.yml",
           "skips_ci": true
         },
+        "conflicted": "01d",
         "queued": "c0ffee",
         "started": {
           "number": 40,
@@ -863,6 +897,16 @@
       "state_event": 44,
       "why": "git fetch failed: no login",
       "by_merge": true
+    }
+  ]
+}
+{
+  "type": "tasks_not_merged",
+  "tasks": [
+    {
+      "task": 7,
+      "commit": "c0ffee",
+      "why": "Bad Gateway (HTTP 502)"
     }
   ]
 }

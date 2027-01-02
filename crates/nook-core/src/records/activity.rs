@@ -14,11 +14,9 @@ use crate::records::task_log::{self, LogFiles, Step};
 use crate::records::turn::Waiting;
 
 pub use nook_protocol::activity::*;
+use nook_protocol::terminal::is_farewell;
 
 pub(crate) const INTERVAL: Duration = Duration::from_secs(1);
-
-/// What a user types to leave an agent is no message to it.
-const FAREWELLS: [&[u8]; 4] = [b"/exit", b"/quit", b"exit", b"quit"];
 
 const ENTER: u8 = b'\r';
 const ESCAPE: u8 = 0x1b;
@@ -173,8 +171,7 @@ impl Typed {
         match byte {
             ENTER => {
                 let line = std::mem::take(&mut self.line);
-                let line = line.trim_ascii();
-                return !line.is_empty() && !FAREWELLS.contains(&line);
+                return !line.trim_ascii().is_empty() && !is_farewell(&line);
             }
             CTRL_C => self.line.clear(),
             // Ctrl+u erases only in the row of the cursor.

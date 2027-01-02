@@ -35,7 +35,7 @@ pub use app::write_app;
 pub use cli::{Cli, FakeCli};
 pub use copied::Original;
 pub use git::{git, isolate_git, worktree_paths};
-pub use github::{FakeGitHub, LabeledIssue, Merge};
+pub use github::{FakeGitHub, LabeledIssue, Merge, Suite};
 pub use golden::assert_golden;
 pub use home::TempHome;
 #[cfg(not(target_os = "linux"))]

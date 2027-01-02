@@ -103,6 +103,7 @@ fn why_a_pull_request_is_not_merged_names_what_it_lacks_and_what_to_do() {
     }
     let of_failed_run = ByHand {
         after_run: false,
+        is_from_run: true,
         ..new(&[Agent])
     };
     assert_eq!(of_failed_run.why_not_merged(12), None);

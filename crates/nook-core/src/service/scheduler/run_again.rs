@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nook_protocol::event::{Event, Retry, StateChanged, Update};
+use nook_protocol::event::{Event, Origin, Retry, StateChanged, Update};
 use nook_protocol::limit::GateLimit;
 
 use super::by_hand::{Look, log};
@@ -65,9 +65,9 @@ impl Runs {
 }
 
 impl Scheduler {
-    /// This is for a run that a person asked for. `ask` is called again if it had to wait for the
-    /// earlier run, and if something was recorded for the task before the run is: a person can add
-    /// a text until then.
+    /// This is for a run that a person asked for, or a lead. `ask` is called again if it had to wait
+    /// for the earlier run, and if something was recorded for the task before the run is: a person
+    /// can add a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -113,6 +113,9 @@ impl Scheduler {
     /// with the run: a request that is refused changes nothing.
     ///
     /// If Git cannot tell which there are, only an agent for which a person asked starts.
+    ///
+    /// If a lead asks for a run of the agent, the run records that too: nobody has read what it asks
+    /// for, and it can have written something in the worktree that counts as the work of the agent.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
@@ -180,6 +183,13 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
+        if self.is_for_a_lead() && again.runs.agent().is_some() {
+            found.extend(
+                recorded
+                    .hold_merge_because(Origin::Lead)
+                    .map(Event::MergeHeld),
+            );
+        }
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {

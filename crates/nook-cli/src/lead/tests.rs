@@ -1,5 +1,7 @@
 use clap::Parser;
 use nook_core::run::lead::ASKS_BEFORE;
+use nook_protocol::protocol::Allowed;
+use nook_protocol::protocol::samples::features;
 
 use crate::Cli;
 
@@ -46,10 +48,31 @@ fn a_lead_asks_before_each_spelling_of_a_decision_of_the_person() {
             assert!(ASKS_BEFORE.iter().any(rule), "{command}");
         }
     }
-    for pattern in ASKS_BEFORE {
-        let is_used = |decision: &&str| matches(pattern, &format!("nook {decision}"));
-        assert!(decisions.iter().any(is_used), "{pattern}");
+}
+
+/// For a lead that asks, the daemon takes it for granted that it has asked. So a request without
+/// a rule would be a decision that no person made.
+#[test]
+fn a_lead_asks_before_every_request_that_needs_a_yes() {
+    let requests = { features().into_iter() }.flat_map(|(_, samples)| samples.requests);
+    let commands = requests.filter_map(|request| {
+        let Allowed::WithYes(command) = request.allowed() else {
+            return None;
+        };
+        Some(command)
+    });
+    let commands: Vec<String> = commands.collect();
+    for command in &commands {
+        let rule = |pattern: &&str| matches(pattern, command);
+        assert!(ASKS_BEFORE.iter().any(rule), "{command}");
     }
+    for pattern in ASKS_BEFORE {
+        let is_used = |command: &String| matches(pattern, command);
+        assert!(commands.iter().any(is_used), "{pattern}");
+    }
+    let (holds, releases) = ("nook task hold-merge 7", "nook task hold-merge --release 7");
+    let asks = |command: &str| ASKS_BEFORE.iter().any(|it| matches(it, command));
+    assert!(asks(releases) && !asks(holds));
 }
 
 #[test]

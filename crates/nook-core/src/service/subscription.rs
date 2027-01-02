@@ -12,7 +12,8 @@
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never shows a task
-//! that needs a person only until the next try.
+//! that needs a person only until the next try. The tasks that Nook could not merge by itself come
+//! last.
 //!
 //! What the agents and the gates do is not in the store ([`crate::records::activity`]). The
 //! subscription looks at it every [`INTERVAL`], and hands out what is new before the slots. So with
@@ -30,7 +31,7 @@ use crate::records::store::EventStore;
 use crate::records::task::TaskId;
 use crate::repository::project::ProjectName;
 use crate::service::protocol::{Response, TaskActivity};
-use crate::service::scheduler::{Held, Scheduler, Unclosed};
+use crate::service::scheduler::{Held, Scheduler, Unclosed, Unmerged};
 
 pub use nook_protocol::subscription::*;
 
@@ -51,6 +52,8 @@ pub struct Subscription {
     teardowns: Option<Box<Response>>,
     unclosed: watch::Receiver<Unclosed>,
     not_closed: Option<Box<Response>>,
+    unmerged: watch::Receiver<Unmerged>,
+    not_merged: Option<Box<Response>>,
     activities: BTreeMap<TaskId, Activity>,
 }
 
@@ -64,6 +67,7 @@ impl Subscription {
         Self {
             held: scheduler.held(),
             unclosed: scheduler.unclosed(),
+            unmerged: scheduler.unmerged(),
             scheduler,
             project,
             recorded,
@@ -74,6 +78,7 @@ impl Subscription {
             no_room: None,
             teardowns: None,
             not_closed: None,
+            not_merged: None,
             activities: BTreeMap::new(),
         }
     }
@@ -161,6 +166,12 @@ impl Subscription {
                 self.not_closed = Some(Box::new(message.clone()));
                 messages.insert(if has_events { 0 } else { messages.len() }, message);
             }
+            let tasks = self.unmerged.borrow_and_update().of(&self.project);
+            let message = Response::TasksNotMerged { tasks };
+            if self.not_merged.as_deref() != Some(&message) {
+                self.not_merged = Some(Box::new(message.clone()));
+                messages.push(message);
+            }
             if !messages.is_empty() {
                 return Ok(messages);
             }
@@ -174,6 +185,7 @@ impl Subscription {
                 recorded = self.recorded.changed() => recorded,
                 held = self.held.changed() => held,
                 tried = self.unclosed.changed() => tried,
+                tried = self.unmerged.changed() => tried,
             };
             changed.expect("the scheduler keeps the senders");
         };

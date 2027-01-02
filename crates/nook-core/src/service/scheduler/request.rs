@@ -42,14 +42,9 @@ pub(super) fn last_task_of(tasks: &[Task], number: u64) -> Option<&Task> {
 }
 
 impl Scheduler {
-    /// For a person. Returns without waiting for the end of the task.
-    pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
-        self.request_for(StartedBy::Person, new).await
-    }
-
     /// Returns without waiting for the end of the task.
-    pub(crate) async fn request_for(&self, who: StartedBy, new: NewTask) -> Result<Task, Error> {
-        self.blocking(move |this| this.request_now(new, &Source::AskedBy(who)))
+    pub async fn request(&self, new: NewTask) -> Result<Task, Error> {
+        self.blocking(move |this| this.request_now(new, &Source::AskedBy(this.1)))
             .await
     }
 

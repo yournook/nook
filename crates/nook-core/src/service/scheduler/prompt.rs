@@ -31,7 +31,7 @@ impl Scheduler {
             }
             // One after the other, or two texts that fit only alone would both be taken.
             let _running = this.running();
-            store.edit_prompt(id, &new)
+            store.edit_prompt(id, &new, this.is_for_a_lead())
         })
         .await
     }

@@ -36,6 +36,18 @@
   "method": "squash"
 }
 {
+  "type": "hold_merge",
+  "project": "app",
+  "task": 7,
+  "held": true
+}
+{
+  "type": "hold_merge",
+  "project": "app",
+  "task": 7,
+  "held": false
+}
+{
   "type": "close_pull_request",
   "project": "app",
   "task": 7,
@@ -172,7 +184,8 @@
           "subject": "Add the name"
         }
       ],
-      "after_run": true
+      "after_run": true,
+      "is_from_run": false
     },
     "needs_you": {
       "causes": [
@@ -368,6 +381,20 @@
       "checks": "workflows",
       "merge_base": "ba5e"
     },
+    "if_nook_merges": {
+      "not_passed": {
+        "workflow": "Tests",
+        "ended": "cancelled"
+      },
+      "default_branch": {
+        "name": "main",
+        "commit": "ba5e"
+      },
+      "settings": {
+        "commit": "ba5e",
+        "are_there": true
+      }
+    },
     "merge_queue": {
       "state": "taken_out",
       "id": "RFMQE_1",
@@ -408,6 +435,25 @@
   "data": {
     "held": true,
     "by": "settings"
+  }
+}
+{
+  "type": "event",
+  "seq": 27,
+  "task": 7,
+  "recorded_at_ms": 1700000000027,
+  "kind": "merge_held",
+  "data": {
+    "held": true,
+    "by": "nobody",
+    "what": {
+      "files": {
+        "names": [
+          "src/lib.rs"
+        ],
+        "more": 2
+      }
+    }
   }
 }
 {

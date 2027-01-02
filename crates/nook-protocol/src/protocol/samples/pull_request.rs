@@ -50,6 +50,16 @@ fn sample_requests() -> Vec<Request> {
             target: sample_merge_target(),
             method: Some(MergeMethod::Squash),
         },
+        Request::HoldMerge {
+            project: "app".parse().unwrap(),
+            task: TaskId::new(7).unwrap(),
+            held: true,
+        },
+        Request::HoldMerge {
+            project: "app".parse().unwrap(),
+            task: TaskId::new(7).unwrap(),
+            held: false,
+        },
         Request::ClosePullRequest {
             project: "app".parse().unwrap(),
             task: TaskId::new(7).unwrap(),

@@ -469,7 +469,7 @@ TearDown(t, nook) ==
     /\ UNCHANGED <<state, run, group, last, commit, retries, keptEnd, keptStop>>
     /\ UNCHANGED <<daemon, hold, known, result, sawStop, made, open, todo, rules>>
 
-\* `Round::close`: somebody has merged the pull request at any time after the push.
+\* `Round::close`: somebody, or nook, has merged the pull request at any time after the push.
 CloseByItself(t) ==
     /\ daemon = "up" /\ IsFree(t) /\ state[t] = "passed" /\ remote[t] = commit[t]
     /\ CloseLooks => IsOver(t)

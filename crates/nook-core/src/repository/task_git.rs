@@ -9,6 +9,7 @@ mod blobs;
 #[cfg(test)]
 pub(crate) mod fixture;
 mod moved;
+mod now;
 pub(crate) mod sparse;
 mod submodules;
 #[cfg(test)]

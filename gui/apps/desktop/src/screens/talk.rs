@@ -292,7 +292,14 @@ impl Talk {
                     session.type_in(&early);
                 }
             }
+            Shown::CaughtUp => {}
             Shown::Ended => self.end(window, cx),
+            Shown::Refused(why) => {
+                if self.phase == Phase::Starting {
+                    self.failure = Some(why.into());
+                }
+                self.end(window, cx);
+            }
             Shown::Lost(why) => self.lose(&why, window, cx),
         }
         cx.notify();

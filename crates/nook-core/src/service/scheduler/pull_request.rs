@@ -1,4 +1,4 @@
-use nook_protocol::event::PullRequest;
+use nook_protocol::event::{Event, Origin, PullRequest};
 
 use super::Scheduler;
 use crate::Error;
@@ -77,6 +77,9 @@ impl Scheduler {
         self.blocking(move |this| {
             let opened = {
                 let _pushing = Pushing::new(this, &project, id)?;
+                if this.is_for_a_lead() {
+                    this.hold_for_title(&project, id, &title)?;
+                }
                 this.follow_if_merged(this.with_push(&project, id, |push, store, details| {
                     push.open(store, details, &target, &title, draft)
                 }))?
@@ -85,6 +88,18 @@ impl Scheduler {
             Ok(opened)
         })
         .await
+    }
+
+    /// The title gets into the message of the merge. This is before GitHub gets it, so that it is
+    /// certain. One that is open keeps its title.
+    fn hold_for_title(&self, project: &ProjectName, id: TaskId, title: &str) -> Result<(), Error> {
+        let hold = |task: &Task| {
+            let known = task.pull_request.as_ref().map(|it| it.title.as_str());
+            let is_known = title == task.title() || known == Some(title);
+            let hold = task.hold_merge_because(Origin::Lead).filter(|_| !is_known);
+            Ok(hold.map(Event::MergeHeld))
+        };
+        self.open_store(project)?.record_checked(id, hold).map(drop)
     }
 
     pub(super) fn with_push<T>(

@@ -603,6 +603,7 @@
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "no_queue"
       }
@@ -776,6 +777,7 @@
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "no_queue"
       }

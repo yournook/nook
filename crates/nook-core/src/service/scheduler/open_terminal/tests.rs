@@ -393,6 +393,31 @@ async fn a_task_without_a_worktree_has_no_terminal() {
         task: None,
     };
     terminals.try_open(&unknown).await.unwrap_err();
+
+    fs::remove_dir_all(terminals.task().worktree).unwrap();
+    let refused = terminals.try_open(&terminals.of_task()).await.unwrap_err();
+    assert!(refused.contains("is not there anymore"), "{refused}");
+}
+
+/// A person can look there why the setup failed.
+#[tokio::test]
+async fn a_task_that_failed_early_has_a_terminal_if_nook_had_made_its_worktree() {
+    let setup = format!("{DO_NOTHING}[worktree]\nsetup = \"false\"\n");
+    let terminals = Terminals::new(&setup).await;
+    let task = terminals.task();
+    let failed = (task.previous_state, task.state);
+    assert_eq!(failed, (Some(TaskState::Preparing), TaskState::Error));
+    terminals.try_open(&terminals.of_task()).await.unwrap();
+
+    let app = App::new(DO_NOTHING);
+    fs::write(app.nook.root().join("worktrees"), "not a directory").unwrap();
+    let task = app.run("a prompt").await;
+    assert_eq!(task.state, TaskState::Error);
+    let of = shell::of_task(&app.project, task.id);
+    let refused = app.scheduler.open_terminal(of, None).await.unwrap_err();
+    let refused = describe(&refused);
+    let says = "it ended before nook made one";
+    assert!(refused.contains(says), "{refused}");
 }
 
 #[tokio::test]

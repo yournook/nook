@@ -124,7 +124,7 @@ use crate::session::{Line, Sessions};
 use crate::space::Spaces;
 use crate::terminal::{Tui, give_back, is_taken, with_terminal};
 use crate::theme::Theme;
-use nook_client::ui_settings::{self, Interface, Look, Settings};
+use nook_client::ui_settings::{self, Look, Settings};
 
 pub use crate::new_version::Again;
 
@@ -508,7 +508,7 @@ fn event_loop(
             app.go_on_updating();
         }
         for change in std::mem::take(&mut app.settings_window.changes) {
-            app.settings_saved(Settings::save(own.nook, Interface::Terminal, &change));
+            app.settings_saved(Settings::save(own.nook, &app.settings, &change));
         }
         for work in app.new_version.to_worker.drain(..) {
             // A thread that has ended is reported as a message.

@@ -17,7 +17,7 @@ use super::{Look, Problem, UI_FILE, line_of};
 const PAUSE: Duration = Duration::from_millis(500);
 
 /// Writing takes less, and a screen that waits for it stands still.
-const LOCK_WAIT: Duration = Duration::from_secs(3);
+pub(super) const LOCK_WAIT: Duration = Duration::from_secs(3);
 
 /// Only the person who it is of.
 const OWN: u32 = 0o600;
@@ -85,9 +85,10 @@ pub fn watch(nook: &NookDir, told: Look, mut tell: impl FnMut(Look) -> bool) {
 }
 
 /// Writes what `change` makes of the text, and returns what the file has then. Nothing is written if
-/// that is the same. An error says what to do.
+/// that is the same. An error says what to do. `wait` is for somebody else who writes.
 pub(super) fn write(
     nook: &NookDir,
+    wait: Duration,
     change: impl Fn(&str) -> Result<String, String>,
 ) -> Result<Look, String> {
     let failed =
@@ -98,7 +99,7 @@ pub(super) fn write(
             file = UI_FILE,
         )
     };
-    let Some(_lock) = lock(nook).map_err(failed)? else {
+    let Some(_lock) = lock(nook, wait).map_err(failed)? else {
         return Err(is_busy());
     };
     // An editor knows nothing of the lock.
@@ -125,7 +126,7 @@ pub(super) fn write(
 }
 
 /// It goes with the returned file, and there is none if another program keeps it.
-fn lock(nook: &NookDir) -> io::Result<Option<File>> {
+fn lock(nook: &NookDir, wait: Duration) -> io::Result<Option<File>> {
     DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -133,7 +134,7 @@ fn lock(nook: &NookDir) -> io::Result<Option<File>> {
     let mut options = OpenOptions::new();
     let file = options.write(true).create(true).truncate(false).mode(OWN);
     let file = file.open(nook.ui_lock())?;
-    let end = Instant::now() + LOCK_WAIT;
+    let end = Instant::now() + wait;
     loop {
         match file.try_lock() {
             Ok(()) => return Ok(Some(file)),

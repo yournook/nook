@@ -20,6 +20,7 @@ pub mod nook;
 pub mod notices;
 pub mod open_at;
 pub mod screens;
+pub mod settings;
 pub mod shell;
 pub mod told;
 pub mod ui;
@@ -32,5 +33,5 @@ pub fn set_up(cx: &mut App) {
         // The fonts of the system are then in their place.
         eprintln!("The fonts of the app cannot be read: {error:#}");
     }
-    keys::bind(cx);
+    settings::begin(cx);
 }

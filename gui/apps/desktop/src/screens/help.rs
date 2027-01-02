@@ -1,12 +1,15 @@
 //! The words, the marks, and the keys.
 
+use std::slice;
+
 use gpui::{
     App, AppContext as _, Context, FocusHandle, Focusable, Render, Window, div, prelude::*, px,
 };
 use nook_app_model::card::{Mark, Tone};
 use nook_words::say;
 
-use crate::keys::help;
+use crate::keys::{Keys, help};
+use crate::settings::in_use;
 use crate::shell;
 use crate::ui::mark::sign;
 use crate::ui::sheet::{Dialog, key_cap};
@@ -83,26 +86,29 @@ impl Render for Help {
                         .child(words(means, 13., theme.muted))
                 })),
             );
-        let help = help();
-        let keys = |from: usize, to: usize| {
-            let parts = help[from..to].iter().map(|keys| {
+        let help = help(in_use(cx).keys());
+        let keys = |parts: &[Keys]| {
+            let parts = parts.iter().map(|keys| {
                 part(keys.about).children(keys.rows.iter().map(|(key, does)| {
                     row()
-                        .child(key_cap(*key, theme.ink).flex_none().w(px(126.)))
+                        .child(key_cap(key.clone(), theme.ink).flex_none().w(px(126.)))
                         .child(words(*does, 13., theme.muted))
                 }))
             });
-            div().flex_1().min_w_0().children(parts.collect::<Vec<_>>())
+            parts.collect::<Vec<_>>()
         };
+        let [go, to_project, decide, in_task, open] =
+            help.each_ref().map(slice::from_ref).map(keys);
+        let column = || div().flex_1().min_w_0();
         let mut dialog = Dialog::new(say!("Help"))
             .about(say!("Words, marks, and keys"))
             .child(
                 div()
                     .flex()
                     .gap(px(28.))
-                    .child(words_and_marks)
-                    .child(keys(0, 2))
-                    .child(keys(2, help.len())),
+                    .child(words_and_marks.children(open))
+                    .child(column().children(go).children(to_project))
+                    .child(column().children(decide).children(in_task)),
             );
         dialog.width = 1040.;
         dialog.has_cross = true;

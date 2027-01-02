@@ -9,7 +9,7 @@ use super::{Part, Pressed, Row, Settings};
 use Interface::{App, Terminal};
 
 fn settings(text: &str, of: Interface) -> Settings {
-    Settings::new(&Look::Text(text.to_owned()), of)
+    Settings::new(&Look::Text(text.to_owned()), &InUse::new(of))
 }
 
 fn lines(rows: &[Row]) -> Vec<String> {
@@ -53,7 +53,6 @@ fn each_part_has_its_settings_and_says_what_the_other_one_has() {
             "Appearance: Dark only here",
             "Stay in the menu bar: On",
             "Moving marks: On",
-            "The row of keys: On",
         ]
     );
     assert_eq!(
@@ -74,6 +73,55 @@ fn each_part_has_its_settings_and_says_what_the_other_one_has() {
         appearance.about.as_deref(),
         Some("The terminal has its own colors")
     );
+    let copy = |of| settings(text, of).row(What::Setting(Setting::Copy)).about;
+    assert_ne!(copy(App), copy(Terminal));
+}
+
+#[test]
+fn a_row_is_for_one_or_for_both_as_long_as_both_have_it() {
+    let text = "[tui.notify]\nsound = false\n[gui.screen]\nmotion = true\nappearance = \"dark\"\n";
+    let app = settings(text, App);
+    let next = |it| app.row(What::Setting(it)).for_one_or_both();
+    let is_apart = |it| app.row(What::Setting(it)).is_apart();
+    for apart in [Setting::Sound, Setting::Motion] {
+        assert!(is_apart(apart));
+        assert_eq!(next(apart), Some(Change::UseTheSame(What::Setting(apart))));
+    }
+    assert!(!is_apart(Setting::Desktop));
+    let desktop = What::Setting(Setting::Desktop);
+    assert_eq!(next(Setting::Desktop), Some(Change::OnlyHere(desktop)));
+    // The terminal has none of these.
+    assert_eq!(next(Setting::Appearance), None);
+    assert_eq!(next(Setting::MenuBar), None);
+    let hints = settings(text, Terminal).row(What::Setting(Setting::Hints));
+    assert_eq!(hints.for_one_or_both(), None);
+}
+
+#[test]
+fn only_the_terminal_has_the_actions_that_the_app_does_not_know() {
+    let names = |of| -> Vec<_> {
+        let rows = settings("", of).rows(Part::Keys).into_iter();
+        rows.map(|row| row.what).collect()
+    };
+    let (app, terminal) = (names(App), names(Terminal));
+    let is_only_there = |what: &&What| !app.contains(what);
+    let only_there: Vec<_> = { terminal.iter().filter(is_only_there) }
+        .map(|what| match what {
+            What::Keys(name) => name.action.verb(),
+            What::Setting(_) => panic!("{what:?}"),
+        })
+        .collect();
+    assert!(app.iter().all(|what| terminal.contains(what)));
+    let wanted = [
+        KeyAction::Command,
+        KeyAction::IssueFromNote,
+        KeyAction::OtherOutput,
+        KeyAction::OtherPart,
+        KeyAction::EditProject,
+        KeyAction::RemoveProject,
+    ];
+    assert_eq!(only_there.len(), wanted.len());
+    assert!(wanted.iter().all(|it| only_there.contains(&it.verb())));
 }
 
 /// Whoever chose a wrong language reads only the names of the languages.
@@ -188,6 +236,37 @@ fn a_pressed_key_is_free_or_taken_or_cannot_be() {
     assert_eq!(not(key("cmd+k")), "`cmd+k`: a terminal never sends cmd");
 }
 
+#[test]
+fn a_default_key_that_something_else_has_now_is_taken_from_it() {
+    let usage = on(Window::Board, KeyAction::Usage);
+    let back = |text: &str| {
+        let here = settings(text, Terminal);
+        let (is_taken, change) = match here.to_default(usage) {
+            Pressed::Free(change) => (false, change),
+            Pressed::Taken { change, .. } => (true, change),
+            Pressed::Not(why) => panic!("{why}"),
+        };
+        let all = here.preview(&change).unwrap().into_iter();
+        let all = all.map(|it| format!("{}: {} → {}", it.name, it.old, it.new));
+        (is_taken, all.collect::<Vec<_>>())
+    };
+    let usage = "The usage of your plan: x → u";
+    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\n");
+    assert_eq!((is_taken, changes), (false, vec![usage.to_owned()]));
+    let (is_taken, changes) = back("[keys.board]\nusage = \"x\"\nclosed = \"u\"\n");
+    assert!(is_taken);
+    assert_eq!(changes, ["The closed tasks: u → No key", usage]);
+}
+
+#[test]
+fn what_copying_means_is_said_for_each_of_them() {
+    let about = |of| settings("", of).row(What::Setting(Setting::Copy)).about;
+    let in_app = "The terminal of an agent copies what you select in it with the mouse";
+    assert_eq!(about(App).as_deref(), Some(in_app));
+    let in_terminal = "Without it, nook never writes the clipboard, also not for an agent";
+    assert_eq!(about(Terminal).as_deref(), Some(in_terminal));
+}
+
 /// In the details, `f` does not ask for a fix anymore there, so it is free for something else.
 #[test]
 fn a_key_is_taken_only_by_what_has_it_in_the_same_window() {
@@ -231,12 +310,96 @@ fn a_change_is_written_and_says_what_the_file_has_then() {
     let home = TempHome::new();
     let nook = NookDir::new(home.path());
     let change = Change::Set(Setting::Sound, Value::On(false));
-    let now = Settings::save(&nook, App, &change).unwrap();
+    let save = || Settings::save(&nook, &InUse::new(App), &change);
+    let now = save().unwrap();
     assert_eq!(now, look(&nook));
-    assert!(!Settings::new(&now, App).in_use().is_on(Setting::Sound));
+    let now = Settings::new(&now, &InUse::new(App));
+    assert!(!now.in_use().is_on(Setting::Sound));
     std::fs::write(nook.ui_file(), "[notify\n").unwrap();
-    let refused = Settings::save(&nook, App, &change).unwrap_err();
+    let refused = save().unwrap_err();
     assert!(refused.starts_with(UI_FILE), "{refused}");
-    let wrong = Settings::new(&look(&nook), App);
-    assert_eq!(wrong.wrong(), [refused]);
+    let wrong = Settings::new(&look(&nook), now.in_use());
+    assert_eq!(
+        wrong.wrong(),
+        [format!("{refused}. The settings in use stay")]
+    );
+    assert!(!wrong.in_use().is_on(Setting::Sound));
+}
+
+/// What the rows say is what is in use, so turning one of them changes that.
+#[test]
+fn without_a_file_that_can_be_used_the_rows_have_what_was_in_use_before() {
+    let before = settings(
+        "[notify]\nsound = false\n[keys.board]\nusage = \"x\"\n",
+        App,
+    );
+    let sound = What::Setting(Setting::Sound);
+    for look in [
+        Look::Missing,
+        Look::Text("\n".to_owned()),
+        Look::Text("[notify\n".to_owned()),
+    ] {
+        let now = Settings::new(&look, before.in_use());
+        assert_eq!(now.row(sound).value, "Off");
+        assert_eq!(now.row(sound).other, None);
+        let usage = What::Keys(KeyAction::Usage.into());
+        assert_eq!(now.row(usage).value, "x");
+        let turns = Change::Set(Setting::Sound, Value::On(true));
+        assert_eq!(now.turned(Setting::Sound), Some(turns));
+        assert!(
+            now.wrong()[0].ends_with("The settings in use stay"),
+            "{now:?}"
+        );
+    }
+    assert_eq!(
+        Settings::new(&Look::Missing, &InUse::new(App)).wrong(),
+        [""; 0]
+    );
+}
+
+#[test]
+fn the_app_says_what_it_does_itself_with_a_key() {
+    let says = |text: &str, of, name: KeyName, pressed: &str| match settings(text, of).press(
+        name,
+        key(pressed).into(),
+        false,
+    ) {
+        Pressed::Taken { says, change } => {
+            let wanted = matches!(change, Change::Keys { from, .. } if from.is_empty());
+            assert!(wanted);
+            Some(says)
+        }
+        Pressed::Free(_) => None,
+        Pressed::Not(why) => panic!("{why}"),
+    };
+    let (approve, usage) = (KeyAction::Approve.into(), KeyAction::Usage.into());
+    assert_eq!(
+        says("", App, approve, "w").as_deref(),
+        Some("It is the key for: the review, or all details")
+    );
+    assert_eq!(
+        says("", App, usage, "pageup").as_deref(),
+        Some("It is the key for: one page up")
+    );
+    // It is the key for something only in the details.
+    assert_eq!(says("", App, usage, "w"), None);
+    assert_eq!(says("", Terminal, approve, "w"), None);
+    let gone = "[keys.details]\nfix = \"W\"\n";
+    assert_eq!(says(gone, App, usage, "W"), None);
+}
+
+#[test]
+fn what_all_keys_change_says_whether_the_other_one_has_it_too() {
+    let change = Change::AllKeysToDefault;
+    let says = |text: &str| {
+        let here = settings(text, App);
+        here.says_before(&change, &here.preview(&change).unwrap())
+    };
+    assert_eq!(says(""), "Every key is at its default.");
+    let only = "[gui.keys.board]\nusage = \"x\"\n";
+    assert_eq!(says(only), "This changes here:");
+    let of_both = "This changes in the app and in the terminal:";
+    assert_eq!(says("[keys.board]\nusage = \"x\"\n"), of_both);
+    // The app has no such action.
+    assert_eq!(says("[keys.board]\ncommand = \"z\"\n"), of_both);
 }

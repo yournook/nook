@@ -183,6 +183,27 @@ fn what_the_release_says_is_shown_as_plain_text() {
 }
 
 #[test]
+fn the_notes_are_headings_points_and_plain_lines() {
+    use NoteLine::{Heading, Plain, Point};
+    let notes = "## New\n\n- **Fast** lists\n* `src/**` counts\n  - inside\n#715 is done\n\
+                 See [the docs](https://example.com).\n-3 degrees\n####### seven";
+    assert_eq!(
+        note_lines(notes),
+        [
+            Heading("New".to_owned()),
+            Plain(String::new()),
+            Point("Fast lists".to_owned()),
+            Point("`src/**` counts".to_owned()),
+            Point("inside".to_owned()),
+            Plain("#715 is done".to_owned()),
+            Plain("See [the docs](https://example.com).".to_owned()),
+            Plain("-3 degrees".to_owned()),
+            Plain("####### seven".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn asking_says_why_it_failed() {
     let here = Here::new();
     here.install_script("echo \"Error: no $1 $2\" >&2; echo more >&2; exit 1");

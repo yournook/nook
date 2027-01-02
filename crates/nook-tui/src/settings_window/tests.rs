@@ -1,5 +1,5 @@
 use nook_client::ui_settings::{
-    Change, Interface, KeyAction, Keys, Look, Part, Setting, Settings, Value, What,
+    Change, KeyAction, Keys, Look, Part, Setting, Settings, Value, What,
 };
 use nook_protocol::paths::NookDir;
 use nook_test_support::TempHome;
@@ -305,7 +305,10 @@ fn a_key_goes_back_to_its_default_only_if_it_has_another_one() {
 
     press_keys(&mut app, "G\n");
     let first = shown(&mut app);
-    assert!(first.contains("This changes here:"), "{first}");
+    assert!(
+        first.contains("This changes in the app and in the terminal:"),
+        "{first}"
+    );
     assert!(first.contains("w → a"), "{first}");
     assert_eq!(changes(&mut app), []);
     press_keys(&mut app, "\n");
@@ -351,6 +354,28 @@ fn the_keys_can_be_found_by_their_name() {
     assert!(shown(&mut app).contains("Nothing found."));
 }
 
+#[test]
+fn without_the_file_what_was_in_use_goes_on_and_a_change_keeps_it() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path());
+    let text = "[notify]\nsound = false\n[keys.board]\nusage = \"x\"\n";
+    let mut app = plain(text, "\tj");
+    app.settings_saved(Err("it is full".to_owned()));
+    app.settings_changed(&Look::Missing);
+    let screen = shown(&mut app);
+    assert!(
+        screen.contains("is gone. The settings in use stay") && !screen.contains("it is full"),
+        "{screen}"
+    );
+    press_keys(&mut app, "\n");
+    let on = Change::Set(Setting::Sound, Value::On(true));
+    assert_eq!(changes(&mut app), std::slice::from_ref(&on));
+    app.settings_saved(Settings::save(&nook, &app.settings, &on));
+    assert!(app.settings.is_on(Setting::Sound));
+    let usage = app.settings.keys().of(KeyAction::Usage)[0];
+    assert_eq!(usage.to_string(), "x");
+}
+
 /// What a change makes of the file is on the screen after it, and no message tells of it.
 #[test]
 fn a_change_is_written_and_counts_at_once() {
@@ -359,7 +384,7 @@ fn a_change_is_written_and_counts_at_once() {
     let mut app = plain("", "\tj\n");
     let write = |app: &mut App| {
         for change in changes(app) {
-            app.settings_saved(Settings::save(&nook, Interface::Terminal, &change));
+            app.settings_saved(Settings::save(&nook, &app.settings, &change));
         }
     };
     write(&mut app);

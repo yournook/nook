@@ -2,8 +2,8 @@
 //! makes of the file, is said by [`nook_client::ui_settings`], as for the app.
 
 use nook_client::ui_settings::{
-    Change, Differs, Interface, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting,
-    Settings, Value, What,
+    Change, Differs, InUse, Key, KeyName, Look, Part, Pressed, Row, Sequence, Setting, Settings,
+    Value, What,
 };
 use nook_words::say;
 
@@ -81,9 +81,9 @@ pub(crate) enum Item {
 }
 
 impl Open {
-    fn new(file: &Look) -> Self {
+    fn new(file: &Look, in_use: &InUse) -> Self {
         Self {
-            settings: Settings::new(file, Interface::Terminal),
+            settings: Settings::new(file, in_use),
             part: Part::General,
             at: 0,
             first: 0,
@@ -147,9 +147,11 @@ impl Open {
     }
 
     /// The row stays the chosen one, also if there are more or fewer before it.
-    fn take(&mut self, file: &Look) {
+    fn take(&mut self, file: &Look, in_use: &InUse) {
         let chosen = self.chosen();
-        self.settings = Settings::new(file, Interface::Terminal);
+        // It was about the file from before.
+        self.error = None;
+        self.settings = Settings::new(file, in_use);
         let what = |item: &Item| match item {
             Item::Row(row) => Some(row.what),
             Item::TakeOver | Item::AllKeysToDefault => None,
@@ -313,7 +315,7 @@ impl Open {
             KeyCode::Enter | KeyCode::Char(' ') => return self.go_on(),
             KeyCode::Tab | KeyCode::Right | KeyCode::Char('l') => self.step_part(true),
             KeyCode::BackTab | KeyCode::Left | KeyCode::Char('h') => self.step_part(false),
-            KeyCode::Char('o') => return row.map(|row| for_one_or_both(&row)),
+            KeyCode::Char('o') => return row?.for_one_or_both(),
             KeyCode::Char('+') => {
                 if let Some(name) = name {
                     self.wait_for_a_key(name, true);
@@ -342,19 +344,6 @@ impl Open {
     }
 }
 
-pub(crate) fn for_one_or_both(row: &Row) -> Change {
-    if is_apart(row) {
-        Change::UseTheSame(row.what)
-    } else {
-        Change::OnlyHere(row.what)
-    }
-}
-
-/// The app has another value, or can have one after the next change.
-pub(crate) fn is_apart(row: &Row) -> bool {
-    row.is_only_here || row.other.is_some()
-}
-
 fn moved(at: usize, steps: isize, count: usize) -> usize {
     at.saturating_add_signed(steps).min(count.saturating_sub(1))
 }
@@ -381,14 +370,14 @@ fn steps_of(key: KeyEvent) -> Option<isize> {
 impl App {
     pub(crate) fn open_settings(&mut self) {
         let file = self.settings_window.file.as_ref();
-        self.settings_window.open = Some(Open::new(file.unwrap_or(&Look::Missing)));
+        self.settings_window.open = Some(Open::new(file.unwrap_or(&Look::Missing), &self.settings));
     }
 
     /// The file has this now.
     pub(crate) fn show_settings_of(&mut self, file: &Look) {
         self.settings_window.file = Some(file.clone());
         if let Some(open) = &mut self.settings_window.open {
-            open.take(file);
+            open.take(file, &self.settings);
         }
     }
 

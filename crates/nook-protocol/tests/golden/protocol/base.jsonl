@@ -28,6 +28,11 @@
 {
   "type": "base_not_updated",
   "branch": "main",
+  "why": "whom_nook_asks"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
   "why": "own_commits",
   "count": 2
 }

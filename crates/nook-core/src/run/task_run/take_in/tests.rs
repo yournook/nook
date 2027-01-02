@@ -84,6 +84,8 @@ impl Fixture {
             ("GIT_CONFIG_NOSYSTEM", "1"),
         ];
         Look {
+            nook: NookDir::new(self.home.nook_dir()),
+            project: "app".parse().unwrap(),
             repo: self.repo.path().join(".git"),
             environment: environment.into_iter().collect(),
             id: TaskId::new(1).unwrap(),
@@ -170,7 +172,7 @@ fn nothing_is_taken_in_if_the_repository_is_not_from_github() {
 
     fixture.repo.write(".git/config", "[broken\n");
     let error = found(&look).unwrap_err().to_string();
-    assert!(error.contains("remote get-url origin failed"), "{error}");
+    assert!(error.contains("bad config line"), "{error}");
 }
 
 #[tokio::test]

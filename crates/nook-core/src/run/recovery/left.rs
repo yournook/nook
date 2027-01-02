@@ -16,7 +16,7 @@
 use std::cell::LazyCell;
 use std::path::Path;
 
-use nook_protocol::event::{HeardOfRefs, RefsChanged, RefsRead, StateChanged};
+use nook_protocol::event::{HeardOfRefs, RefsRead, StateChanged};
 
 use super::REASON;
 use crate::Error;
@@ -189,29 +189,23 @@ impl Left<'_> {
         // Nobody knows anymore what was heard.
         let heard = HeardOfRefs::Nothing;
         // If nobody knows whether a setting changed, the remote can be another repository.
-        let mut asks_with = self.asks_with.filter(|environment| {
-            let to_ask = || snapshot.to_ask(&changes, heard, self.git_dir, environment);
-            git.is_ok() && !to_ask().is_empty()
-        });
-        if asks_with.is_some() {
+        let asks_with = self
+            .asks_with
+            .filter(|_| git.is_ok() && !changes.is_empty());
+        let mut remote = asks_with
+            .and_then(|environment| pulled::remote(self.nook, project, self.git_dir, environment));
+        remote = remote.filter(|remote| !snapshot.to_ask(&changes, heard, remote).is_empty());
+        if remote.is_some() {
             // With no record of it, the remote is asked again and again.
             store.ensure_writable(id)?;
             if *self.agent_may_run {
-                asks_with = None;
+                remote = None;
             }
             // Until the agent had ended, it could change all of it, also where the remote is.
             (git, pulled, changes) = compare(store)?;
         }
-        let mut found = match asks_with {
-            Some(environment) if git.is_ok() => {
-                snapshot.sort_out(changes, heard, self.git_dir, environment)
-            }
-            _ => RefsChanged {
-                changes,
-                pulled: Vec::new(),
-                heard,
-            },
-        };
+        let remote = remote.as_ref().filter(|_| git.is_ok());
+        let mut found = snapshot.sort_out(changes, heard, remote);
         found.pulled.extend(pulled);
         found.pulled.sort_by(|a, b| a.name.cmp(&b.name));
         let task = refs::record(store, self.task.clone(), found)?;

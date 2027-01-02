@@ -37,10 +37,10 @@ use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use crate::repository::branch::default_branch;
 use crate::repository::git::{git, without_logins};
+use crate::repository::remote::Remote;
 use crate::repository::task_git::TaskGit;
 use crate::repository::task_git::sparse::PATTERNS;
 use crate::run::worktree::was_branch_deleted;
-use crate::system::environment::Environment;
 use crate::system::error::describe;
 use crate::system::files::{file_error, read_if_exists};
 use crate::system::lock::ProjectLock;
@@ -204,8 +204,9 @@ impl Snapshot {
         moved
     }
 
-    /// A branch was only pulled if it moved forward to what the remote of `repo` has. This asks the
-    /// remote and blocks, and the lock must not be held. If it does not answer, none was pulled.
+    /// A branch was only pulled if it moved forward to what the `remote` has. This asks it and
+    /// blocks, and the lock must not be held. If it does not answer, or if nobody is to be asked,
+    /// none was pulled.
     ///
     /// An agent cannot push to GitHub, so what is there is not from it. It could have pushed to
     /// another remote. So there, the branch must also have moved in another worktree, and the
@@ -214,11 +215,11 @@ impl Snapshot {
         &self,
         changes: Vec<RefChange>,
         heard: HeardOfRefs,
-        repo: &Path,
-        environment: &Environment,
+        remote: Option<&Remote<'_>>,
     ) -> RefsChanged {
-        let to_ask = self.to_ask(&changes, heard, repo, environment);
-        let names = pulled::among(repo, environment, to_ask);
+        let names = remote.map_or_else(Vec::new, |remote| {
+            pulled::among(remote, self.to_ask(&changes, heard, remote))
+        });
         let (pulled, changes) = { changes.into_iter() }.partition(|it| names.contains(&it.name));
         RefsChanged {
             changes,
@@ -233,25 +234,19 @@ impl Snapshot {
         &self,
         changes: &'a [RefChange],
         heard: HeardOfRefs,
-        repo: &Path,
-        environment: &Environment,
+        remote: &Remote<'_>,
     ) -> Vec<(&'a RefChange, &'a str)> {
         // With another setting, the remote can be another repository.
         if !{ changes.iter() }.all(|change| change.name.starts_with("refs/")) {
             return Vec::new();
         }
         let others = { self.others.as_ref() }.filter(|_| heard == HeardOfRefs::NoChange);
-        let is_not_from_agent = |change: &&RefChange| {
-            others.is_some_and(|others| others.moved(change))
-                || pulled::is_from_github(repo, environment).unwrap_or_else(|error| {
-                    let error = describe(&error);
-                    tracing::warn!(error, "could not find out where the remote is");
-                    false
-                })
-        };
+        let is_github = remote.is_github();
+        let is_not_from_agent =
+            |change: &&RefChange| is_github || others.is_some_and(|others| others.moved(change));
         let asked = changes.iter().filter(is_not_from_agent);
         asked
-            .filter_map(|change| Some((change, pulled::moved_forward(repo, change)?)))
+            .filter_map(|change| Some((change, pulled::moved_forward(remote.repo, change)?)))
             .collect()
     }
 

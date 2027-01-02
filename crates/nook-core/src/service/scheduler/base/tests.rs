@@ -5,7 +5,7 @@ mod update;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_protocol::base::{SettingsFrom, StartedFrom, WhyHere};
 use nook_test_support::{git, wait_until_exists};
@@ -13,12 +13,13 @@ use tokio::time::{advance, pause, resume};
 
 use super::fixture::{OnGitHub, TOML, home_settings, start_of};
 use super::{Answer, LIMIT};
-use crate::records::github_base::{Known, heard};
+use crate::records::github_base::{Known, heard, whom_to_ask};
 use crate::records::status::TaskDetails;
 use crate::records::task::TaskState;
 use crate::run::start::base::Asked;
 use crate::service::scheduler::Work;
 use crate::service::scheduler::fixture::until;
+use crate::system::environment::Environment;
 
 const WRITES: &str = "echo mine > added";
 
@@ -287,24 +288,34 @@ async fn an_agent_that_moves_an_updated_branch_further_needs_a_person() {
     assert!(signals.iter().any(|it| it.contains("main")), "{signals:?}");
 }
 
+/// The commit of `main` that counts if GitHub said `first`, and then `then`.
+fn named_last(on: &OnGitHub, [first, then]: [(&String, SystemTime); 2]) -> String {
+    let (nook, project, repo) = (&on.app.nook, &on.app.project, on.app.repo.path());
+    git(repo, &["fetch", "-q", "../others", "main"]);
+    let environment = Environment::from_iter([("PATH", std::env::var("PATH").unwrap())]);
+    let remote = whom_to_ask(nook, project, repo, &environment).unwrap();
+    let origin = remote.unwrap().origin;
+    for (commit, at) in [first, then] {
+        let named = BTreeMap::from([("main".to_owned(), commit.clone())]);
+        heard(nook, project, &origin, &named, at).unwrap();
+    }
+    let known = Known::read(nook, project).on_github(repo, "main", &on.main());
+    known.unwrap().unwrap().commit
+}
+
 #[test]
 fn nothing_that_was_asked_before_counts_after_a_later_answer() {
     let on = OnGitHub::new();
-    let (nook, project) = (&on.app.nook, &on.app.project);
-    let old = on.main();
-    let new = on.others_push("code", "theirs\n");
-    let repo = on.app.repo.path();
-    git(repo, &["fetch", "-q", "../others", "main"]);
-    for (commit, seconds) in [(&new, 2), (&old, 1)] {
-        let named = BTreeMap::from([("main".to_owned(), commit.clone())]);
-        heard(
-            nook,
-            project,
-            &named,
-            UNIX_EPOCH + Duration::from_secs(seconds),
-        )
-        .unwrap();
-    }
-    let known = Known::read(nook, project).on_github(repo, "main", &old);
-    assert_eq!(known.unwrap().unwrap().commit, new);
+    let (old, new) = (on.main(), on.others_push("code", "theirs\n"));
+    let at = |seconds| UNIX_EPOCH + Duration::from_secs(seconds);
+    assert_eq!(named_last(&on, [(&new, at(2)), (&old, at(1))]), new);
+}
+
+#[test]
+fn a_clock_that_was_ahead_does_not_keep_later_answers_from_counting() {
+    let on = OnGitHub::new();
+    let (old, new) = (on.main(), on.others_push("code", "theirs\n"));
+    let now = SystemTime::now();
+    let ahead = now + Duration::from_hours(24);
+    assert_eq!(named_last(&on, [(&old, ahead), (&new, now)]), new);
 }

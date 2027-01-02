@@ -121,12 +121,24 @@ The comparison happens only once: what you change while the checks wait for the 
 - A branch that is created, deleted, or rebased, and any change of a tag. The reflogs do not show where this happened.
 - Any change in a repository that keeps no reflogs, or keeps them in the `reftable` format.
 
-**A commit in your clone cannot change the gates of a later task behind your back.** As long as the default branch here has no commits of its own, every task gets the `nook.toml` that GitHub has. An agent or [a lead](#the-lead-of-a-project-or-a-group) could commit another one there, and it would count, because it could be yours. So nook notices if the `nook.toml` that counts changes while an agent of a task or a lead works in the project, and GitHub does not have that change. It looks before each start and each recheck, and when the task or the lead ends. Then nook stops the project, no task starts with the changed file, and the reason says what happened. nook cannot tell whose commit it was, so this happens for a commit of yours too. Look at `nook.toml`, undo the change if you didn't want it, and start the project. Only you can do that: nook refuses it to a lead as well.
+**Nothing in your clone can change the gates of a later task behind your back.** As long as the default branch here has no commits of its own, every task gets the `nook.toml` that GitHub has. An agent or [a lead](#the-lead-of-a-project-or-a-group) could commit another one there, and it would count, because it could be yours. They could also bring back an older one, or change a Git setting so that somebody else answers for GitHub. So while an agent of a task or a lead works in the project, nook keeps which `nook.toml` counts and whom it asks for the one of GitHub. It looks before each start and each recheck, and when the task or the lead ends, also if the project has left the group of that lead meanwhile. If something else counts by then, nook stops the project, and no task starts with it. That is so in these cases:
 
-- A commit that you make while no agent and no lead works counts at once.
+- **Another `nook.toml` counts,** and it does not say the same as the one in the commit that GitHub named last. That GitHub had it once is not enough, because old gates can be weaker. nook asks GitHub before it stops the project, also with `take_in_base = false`. So a change that you have pulled counts at once, unless GitHub does not answer.
+- **Another branch is the default branch** of the clone.
+- **The address of `origin` changed,** or another setting of the repository that decides whom Git reaches: `core.sshCommand`, `core.gitProxy`, `core.askPass`, `remote.origin.proxy`, `proxyAuthMethod`, `uploadpack`, and `vcs`, and everything under `credential`, `http`, `protocol`, `ssh`, and `url`, apart from `pushInsteadOf`. nook asks nobody then. It reads these settings once for each question and asks outside of the repository with exactly what it has read, so a change that is undone in time does not help either. What one address has answered does not count for another.
+
+The reason of the stop says what happened and names the commit whose `nook.toml` would count. nook cannot tell who did it, so this happens for a change of yours too. Look at it, undo it if you didn't want it, and start the project. Only you can do that: nook refuses it to a lead as well. You agree only to what the stop named. If that changed once more since then, the project stops again with the new commit.
+
+- What you change while no agent and no lead works counts at once.
 - Another `max_parallel` or `max_in_review` counts at once too, because these limits change nothing about what a task has to pass.
-- A change that is on GitHub counts at once. An agent of a task [cannot push](#what-nook-protects) there. A lead can push as you can, so protect the default branch on GitHub if it should not change the gates.
-- `take_in_base = false` has the same protection.
+- An agent of a task [cannot push](#what-nook-protects) to GitHub. A lead can push as you can, so protect the default branch on GitHub if it should not change the gates.
+
+nook does not notice all of this. An agent without a sandbox, or a lead, works under your account, so these changes stay possible:
+
+- **Files outside of the clone.** nook compares settings of the repository, but not your own, such as `~/.gitconfig`, `~/.ssh/config`, and `~/.nook/nook.toml`, and not the data of nook in `~/.nook`.
+- **What a setting names.** If `core.sshCommand` names a script, nook sees another name, but not another content of that script.
+- **Objects of Git that are written over.** nook believes Git that the content of a commit belongs to its name.
+- **What a lead does to the other Git settings of the clone,** such as hooks and filters. nook compares those while a task runs, as described below, but not for a lead.
 
 **A branch that moved to what GitHub has does not need a person.** If you run `git pull` on `main` while a task runs, the task can still become Passed. nook [keeps the Git of an agent from pushing](#what-nook-protects) to GitHub, so a commit that is on the same branch there is not one that the agent just made. That is why it does not matter who moved the branch, or what the agent ran. All of the following must hold, or the change needs a person:
 

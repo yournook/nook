@@ -251,6 +251,9 @@ pub enum WhyNotUpdated {
     NoAnswer {
         detail: String,
     },
+    /// The address of `origin` or another Git setting that decides whom nook asks changed while
+    /// somebody was at work who must not change it. The project is stopped for it.
+    WhomNookAsks,
     OwnCommits {
         count: u32,
     },
@@ -291,6 +294,12 @@ impl fmt::Display for BaseRefusal {
                  Try it again when you are online.",
                 branch,
                 detail
+            ),
+            WhyNotUpdated::WhomNookAsks => say!(
+                "{branch} was not updated, because while an agent or a lead worked, a Git setting \
+                 of the repository changed that decides how nook reaches GitHub. Look at it with \
+                 git config --local --list, and start the project again.",
+                branch
             ),
             WhyNotUpdated::OwnCommits { count } => say!(
                 one "{branch} was not updated, because it has {count} commit that GitHub does not have. \
@@ -377,6 +386,7 @@ pub mod samples {
             WhyNotUpdated::NoAnswer {
                 detail: "no answer after 30 seconds".to_owned(),
             },
+            WhyNotUpdated::WhomNookAsks,
             WhyNotUpdated::OwnCommits { count: 2 },
             WhyNotUpdated::InTheWay {
                 files: vec![".env".to_owned()],

@@ -29,6 +29,8 @@ use crate::records::task::{Task, TaskId};
 use crate::repository::bases::{Bases, has_changes_of, is_ancestor};
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
+use crate::repository::project::ProjectName;
+use crate::repository::remote::Remote;
 use crate::repository::task_git::TaskGit;
 use crate::run::commit::compare_with;
 use crate::run::earlier::event::{BuiltOn, Update, UpdateConflict};
@@ -37,6 +39,7 @@ use crate::run::git_step::Worked;
 use crate::run::refs::pulled;
 use crate::system::environment::Environment;
 use crate::system::error::describe;
+use crate::system::paths::NookDir;
 
 /// GitHub has 60 s of it to answer, see [`pulled::newest`]. The rest is for Git, which can also
 /// need the network and has no limit of its own: in a partial clone, it fetches the files that it
@@ -45,6 +48,8 @@ pub(crate) const LIMIT: Duration = Duration::from_secs(90);
 
 #[derive(Debug)]
 struct Look {
+    nook: NookDir,
+    project: ProjectName,
     repo: PathBuf,
     environment: Environment,
     id: TaskId,
@@ -172,6 +177,8 @@ impl TaskRun<'_> {
         let in_conflict = { task.base_conflict() }.and_then(|it| it.built_on.from_github.clone());
         let named = of_others.chain(in_conflict);
         Ok(Some(Look {
+            nook: self.nook.clone(),
+            project: self.project.clone(),
             repo: self.git_dir.clone(),
             environment: self.daemon_environment.clone(),
             id,
@@ -195,7 +202,6 @@ impl TaskRun<'_> {
         let end = Instant::now() + LIMIT;
         let id = look.id;
         let too_long = || Error::other(format!("it took longer than {} s", LIMIT.as_secs()));
-        let at = SystemTime::now();
         let asked = spawn_blocking(move || look.newest().map(|newest| (look, newest)));
         // The question to GitHub has limits of its own.
         let asked = tokio::select! {
@@ -207,12 +213,6 @@ impl TaskRun<'_> {
         let (look, Some(newest)) = asked else {
             return Ok(Merged::Nothing);
         };
-        if newest.is_from_now {
-            let named = BTreeMap::from([(look.base.clone(), newest.commit.clone())]);
-            if let Err(error) = github_base::heard(self.nook, self.project, &named, at) {
-                not_kept(&error);
-            }
-        }
         let same = git.clone();
         let left = end.saturating_duration_since(Instant::now());
         let work = move |dir: &Path| look.take_in(&same, newest, dir);
@@ -245,10 +245,16 @@ impl TaskRun<'_> {
 impl Look {
     /// The repository has that commit then. `None` if it is not known.
     fn newest(&self) -> Result<Option<Newest>, Error> {
-        if (self.takes_in || self.may_have_a_merge()?)
-            && pulled::is_from_github(&self.repo, &self.environment)?
-        {
-            self.on_github()
+        if !self.takes_in && !self.may_have_a_merge()? {
+            return Ok(None);
+        }
+        let remote =
+            github_base::whom_to_ask(&self.nook, &self.project, &self.repo, &self.environment)?;
+        let remote = remote.ok_or_else(|| {
+            Error::other("whom nook asks for it changed while an agent or a lead worked")
+        })?;
+        if remote.is_github() {
+            self.on_github(&remote)
         } else {
             Ok(None)
         }
@@ -332,12 +338,21 @@ impl Look {
     }
 
     /// The last one that is known if GitHub does not answer.
-    fn on_github(&self) -> Result<Option<Newest>, Error> {
-        match pulled::newest(&self.repo, &self.environment, &self.base) {
-            Ok(commit) => Ok(Some(Newest {
-                commit,
-                is_from_now: true,
-            })),
+    fn on_github(&self, remote: &Remote<'_>) -> Result<Option<Newest>, Error> {
+        let at = SystemTime::now();
+        match pulled::newest(remote, &self.base) {
+            Ok(commit) => {
+                let named = BTreeMap::from([(self.base.clone(), commit.clone())]);
+                let heard =
+                    github_base::heard(&self.nook, &self.project, &remote.origin, &named, at);
+                if let Err(error) = heard {
+                    not_kept(&error);
+                }
+                Ok(Some(Newest {
+                    commit,
+                    is_from_now: true,
+                }))
+            }
             Err(error) => {
                 let error = describe(&error);
                 tracing::warn!(task = %self.id, error, "could not ask GitHub about the base branch");

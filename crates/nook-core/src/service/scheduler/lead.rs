@@ -144,30 +144,37 @@ impl Scheduler {
                     "the lead cannot start: {}",
                     describe(&error)
                 ))));
+                self.look_at_gates_of(seat.take_works_in()).await;
                 return;
             }
         };
         let _ = tell.send(Ok(running.program.projects.clone()));
-        let projects = works_in(&of, &running.program.projects);
-        // A task that ended meanwhile did not know of this lead yet.
-        self.watch_gates(projects.clone()).await;
         drop(alone);
         let program = Arc::clone(&running.program);
         Box::pin(self.run_to_its_end(&of, running)).await;
+        // The next lead can have the seat from here on, with projects of its own.
+        let projects = seat.take_works_in();
         seat.set_program(None);
-        for project in &projects {
-            self.look_at_gates_after(project).await;
-        }
+        self.look_at_gates_of(projects).await;
         program.set_over();
     }
 
     /// What the lead finds in the `nook.toml` of its projects is what counts.
-    async fn plan_and_watch(&self, of: &LeadOf) -> Result<Plan, Error> {
+    async fn plan_and_watch(&self, of: &LeadOf, seat: &Seat) -> Result<Plan, Error> {
         let wanted = of.clone();
         let plan = self.blocking(move |this| this.plan_lead(&wanted));
         let plan = plan.await?;
-        self.watch_gates(works_in(of, &plan.projects)).await;
+        let projects = works_in(of, &plan.projects);
+        // First, so that a task that ends just now leaves the projects watched.
+        seat.set_works_in(projects.clone());
+        self.watch_gates(projects).await;
         Ok(plan)
+    }
+
+    async fn look_at_gates_of(&self, projects: Vec<ProjectName>) {
+        for project in projects {
+            self.look_at_gates_after(&project).await;
+        }
     }
 
     async fn start_program<'h>(
@@ -177,7 +184,7 @@ impl Scheduler {
         (host, terminal): (&'h mut Host, Terminal),
     ) -> Result<Running<'h>, Error> {
         self.stop_left(of).await?;
-        let plan = self.plan_and_watch(of).await?;
+        let plan = self.plan_and_watch(of, seat).await?;
         let account = self.account_of(&plan).await?;
         let logs = self.0.nook.lead(of);
         let start = plan.start(&logs)?;

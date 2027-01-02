@@ -935,7 +935,9 @@ impl TaskRun<'_> {
             let changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
             let known = Known::read(&nook, &project);
             let (pulled, changes) = pulled::known(&git_dir, &known, changes);
-            let mut sorted = refs.sort_out(changes, heard, &git_dir, &environment);
+            let has_any = !changes.is_empty();
+            let remote = has_any.then(|| pulled::remote(&nook, &project, &git_dir, &environment));
+            let mut sorted = refs.sort_out(changes, heard, remote.flatten().as_ref());
             sorted.pulled.extend(pulled);
             sorted.pulled.sort_by(|a, b| a.name.cmp(&b.name));
             Ok(sorted)

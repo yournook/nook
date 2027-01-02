@@ -7,11 +7,8 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
-use sha2::{Digest as _, Sha256};
-use toml::Table;
-
 use crate::Error;
-use crate::records::github_base::{self, Known};
+use crate::records::github_base::Known;
 use crate::repository::branch::{default_branch_at, resolve_branch};
 use crate::repository::git::git;
 use crate::repository::project::{Project, ProjectName, Registry};
@@ -65,7 +62,7 @@ fn with_home(
     })
 }
 
-/// The `nook.toml` is the one that [GitHub named last](github_base) in the default branch, if the
+/// The `nook.toml` is the one that [GitHub named last](crate::records::github_base) in the default branch, if the
 /// branch here is a part of that, and otherwise the one here. So a run that starts from what GitHub
 /// has gets the gates that are there. GitHub is not asked.
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
@@ -115,68 +112,6 @@ fn takes_in_base(home: &Settings, repo: &Path, here: &str) -> bool {
     let ours = project_settings(repo, here).ok();
     let ours = ours.and_then(|settings| settings.worktree.take_in_base);
     ours.or(home.worktree.take_in_base).unwrap_or(true)
-}
-
-/// Whether `loaded` has another `nook.toml` than there was before somebody began to work, and
-/// GitHub does not have it either.
-pub(crate) fn is_new_here(
-    nook: &NookDir,
-    project: &Project,
-    loaded: &LoadedConfig,
-) -> Result<bool, Error> {
-    let known = Known::read(nook, &project.name);
-    let Some(last) = known.nook_toml.as_ref().filter(|_| known.is_watched) else {
-        return Ok(false);
-    };
-    let (branch, commit) = (&loaded.branch, &loaded.config_commit);
-    if known.has_named(branch, commit) || *last == hash_at(&project.git_dir, commit)? {
-        return Ok(false);
-    }
-    let on_github = known.on_github(&project.git_dir, branch, commit)?;
-    Ok(on_github.is_none_or(|it| it.ahead > 0))
-}
-
-/// What is known of the `nook.toml` that counted before.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Before {
-    Forgotten,
-    /// It stays if somebody is already at work.
-    CountsIfWatched,
-}
-
-/// Somebody is at work from now on who must not change the `nook.toml` of `loaded`, so any other
-/// one is [new](is_new_here).
-pub(crate) fn remember(
-    nook: &NookDir,
-    project: &Project,
-    loaded: &LoadedConfig,
-    before: Before,
-) -> Result<(), Error> {
-    let hash = hash_at(&project.git_dir, &loaded.config_commit)?;
-    github_base::change(nook, &project.name, |known| {
-        if before == Before::Forgotten || !known.is_watched {
-            known.nook_toml = Some(hash);
-        }
-        known.is_watched = true;
-    })
-}
-
-/// The hash of everything in the `nook.toml` except the limits that say how many tasks there can be
-/// at once, which change nothing about any of them.
-fn hash_at(repo: &Path, commit: &str) -> Result<String, Error> {
-    let file = format!("{commit}:{CONFIG_FILE}");
-    let bytes = match git(repo, ["rev-parse", "--verify", "--quiet", &file]).line()? {
-        Some(blob) => git(repo, ["cat-file", "blob", &blob]).find()?,
-        None => None,
-    };
-    let text = String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned();
-    let text = text.parse::<Table>().map_or(text, |mut table| {
-        for limit in ["max_parallel", "max_in_review"] {
-            table.remove(limit);
-        }
-        table.to_string()
-    });
-    Ok(format!("{:x}", Sha256::digest(text)))
 }
 
 /// Without `~/.nook/nook.toml`, there are no settings.

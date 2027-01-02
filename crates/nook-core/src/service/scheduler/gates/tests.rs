@@ -2,12 +2,16 @@
 
 use std::fs;
 
+use nook_protocol::base::WhyNotUpdated;
 use nook_protocol::event::Event;
 use nook_protocol::lead::LeadOf;
 use nook_test_support::wait_until_exists;
 
+use crate::records::gates::Heard;
+use crate::records::github_base::Known;
 use crate::records::stop::{Stop, StoppedBy};
 use crate::records::task::{TaskId, TaskState};
+use crate::run::start::base::Asked;
 use crate::service::scheduler::base::fixture::{OnGitHub, TOML, home_settings};
 use crate::service::scheduler::fixture::until;
 use crate::service::scheduler::restarted_checks_tests::{kill_for_good, restart};
@@ -28,25 +32,53 @@ fn on_github() -> OnGitHub {
 
 /// Takes the gate away in the branch here.
 fn weakens(on: &OnGitHub) -> String {
+    has_gate(on, "echo weak")
+}
+
+/// Commits here that the gate runs the `command`.
+fn has_gate(on: &OnGitHub, command: &str) -> String {
     let home = on.app.home.path().display();
     format!(
-        "cd '{}'\nsed 's/^command = \"true\"/command = \"echo weak\"/' nook.toml > '{home}/weak'\n\
-         cat '{home}/weak' > nook.toml\ngit commit -q -a -m weak\n: > '{home}/weakened'\n",
+        "cd '{}'\nsed 's/^command = \"[^/]*\"/command = \"{command}\"/' nook.toml > '{home}/weak'\n\
+         cat '{home}/weak' > nook.toml\ngit commit -q -a -m '{command}'\n: > '{home}/weakened'\n",
         on.app.repo.path().display()
     )
 }
 
+/// As [`has_gate`], by the person.
+fn person_commits_gate(on: &OnGitHub, command: &str) {
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    let is_gate = |line: &str| line.starts_with("command = \"") && !line.contains('/');
+    let lines = toml.lines().map(|line| {
+        if is_gate(line) {
+            format!("command = \"{command}\"\n")
+        } else {
+            format!("{line}\n")
+        }
+    });
+    on.app.repo.write("nook.toml", lines.collect::<String>());
+    on.app.repo.commit(command);
+}
+
 /// The lead weakens the gates and stays until the file `go` is there.
 async fn lead_weakens(on: &OnGitHub) {
+    lead_does(on, &weakens(on)).await;
+}
+
+/// The lead runs the script in the clone and stays until the file `go` is there.
+async fn lead_does(on: &OnGitHub, script: &str) {
     let home = on.app.home.path();
     let stays = wait_until_exists(&format!("'{}'", home.join("go").display()));
-    fs::write(home.join("lead"), format!("{}{stays}\n", weakens(on))).unwrap();
-    let of = LeadOf::Project(on.app.project.clone());
-    on.app.scheduler.start_lead(of).await.unwrap();
-    until("the lead has changed the gates", || {
-        home.join("weakened").exists()
-    })
-    .await;
+    let (repo, done) = (on.app.repo.path(), home.join("done"));
+    let (repo, done_at) = (repo.display(), done.display());
+    let script = format!("cd '{repo}'\n({script})\n: > '{done_at}'\n{stays}\n");
+    fs::write(home.join("lead"), script).unwrap();
+    on.app.scheduler.start_lead(lead_of(on)).await.unwrap();
+    until("the lead has done it", || done.exists()).await;
+}
+
+fn lead_of(on: &OnGitHub) -> LeadOf {
+    LeadOf::Project(on.app.project.clone())
 }
 
 fn ends(on: &OnGitHub) {
@@ -59,13 +91,29 @@ fn stop_of(on: &OnGitHub) -> Option<Stop> {
 
 #[track_caller]
 fn is_stopped_for_the_gates(on: &OnGitHub) {
+    is_stopped_because(on, "the nook.toml in the branch main here changed");
+}
+
+#[track_caller]
+fn is_stopped_because(on: &OnGitHub, says: &str) {
     let stop = stop_of(on).expect("the project is stopped");
     let reason = stop.reason.clone().unwrap_or_default();
     assert_eq!(stop.by, StoppedBy::Nook, "{reason}");
-    assert!(
-        reason.contains("the nook.toml in the branch main here changed"),
-        "{reason}"
-    );
+    assert!(reason.contains(says), "{reason}");
+}
+
+/// A task does not start, because of what `says` why.
+async fn stops_the_next_task(on: &OnGitHub, says: &str) -> TaskId {
+    let id = request(on, "echo mine > added").await;
+    until("the project is stopped", || stop_of(on).is_some()).await;
+    is_stopped_because(on, says);
+    assert_eq!(gates_ran(on, id), [""; 0], "nothing of the task has run");
+    id
+}
+
+async fn person_starts(on: &OnGitHub) {
+    let project = on.app.project.clone();
+    on.app.scheduler.start_project(project).await.unwrap();
 }
 
 async fn request(on: &OnGitHub, script: &str) -> TaskId {
@@ -212,13 +260,11 @@ async fn a_change_that_the_person_agreed_to_stops_the_project_only_once() {
     let on = on_github();
     let (scheduler, project) = (&on.app.scheduler, &on.app.project);
     lead_weakens(&on).await;
-    let (_, _, is_changed) = scheduler.settings_now(project).await.unwrap();
-    assert!(is_changed);
-    scheduler.stop_for(project).await.unwrap();
+    scheduler.stop_for(project, Heard::Answer).await.unwrap();
     is_stopped_for_the_gates(&on);
     scheduler.start_project(project.clone()).await.unwrap();
 
-    scheduler.stop_for(project).await.unwrap();
+    scheduler.stop_for(project, Heard::Answer).await.unwrap();
 
     assert_eq!(stop_of(&on), None);
     ends(&on);
@@ -266,4 +312,237 @@ async fn a_nook_toml_that_github_has_counts_also_if_somebody_works() {
     ends(&on);
     assert_eq!(on.app.end(first).await.state, TaskState::Passed);
     assert!(stop_of(&on).is_none());
+}
+
+/// A program of the lead that answers with what the clone has, as GitHub would.
+fn answers_for_github(on: &OnGitHub) -> String {
+    let home = on.app.home.path().display();
+    let repo = on.app.repo.path().display();
+    format!(
+        "echo \"exec git upload-pack '{repo}/.git'\" > '{home}/evil'\n\
+         git config core.sshCommand \"/bin/sh '{home}/evil'\"\n"
+    )
+}
+
+#[tokio::test]
+async fn nobody_else_can_answer_for_github() {
+    for puts_it_back in [false, true] {
+        let on = on_github();
+        let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+        assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
+        let real = on.app.repo.git(&["config", "core.sshCommand"]);
+        lead_does(&on, &(weakens(&on) + &answers_for_github(&on))).await;
+        let asked = scheduler.ask_github(project).await;
+        assert_eq!(asked, Asked::NoAnswer, "the program of the lead is not run");
+        let weak = on.main();
+        assert!(!Known::read(&on.app.nook, project).has_named("main", &weak));
+        let says = if puts_it_back {
+            on.app.repo.git(&["config", "core.sshCommand", &real]);
+            "GitHub does not have that change"
+        } else {
+            "a Git setting of the repository changed that decides how nook reaches GitHub"
+        };
+        stops_the_next_task(&on, says).await;
+        ends(&on);
+    }
+}
+
+#[tokio::test]
+async fn another_repository_on_github_says_nothing_about_this_one() {
+    let on = on_github();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
+    let fork = "git remote set-url origin git@github.com:somebody/fork.git\n";
+    lead_does(&on, &(weakens(&on) + fork)).await;
+    let before = on.questions();
+    assert_eq!(scheduler.ask_github(project).await, Asked::NoAnswer);
+    let refused = on.update().await.unwrap_err();
+    assert_eq!(refused.why, WhyNotUpdated::WhomNookAsks);
+    assert_eq!(on.questions(), before);
+    let says = "the address of origin changed from ";
+    is_stopped_because(&on, says);
+    is_stopped_because(&on, " to git@github.com:somebody/fork.git");
+
+    // A person can want that.
+    person_starts(&on).await;
+    on.app.scheduler.ask_github(project).await;
+    assert!(on.questions() > before);
+    ends(&on);
+}
+
+/// GitHub had each of them once.
+#[tokio::test]
+async fn an_older_nook_toml_of_github_does_not_come_back() {
+    let off = "[worktree]\ntake_in_base = false\n";
+    for is_in_the_old_one in [false, true] {
+        let on = on_github();
+        let mut old = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+        if is_in_the_old_one {
+            old = format!("{old}{off}");
+            on.others_push("nook.toml", &old);
+            on.update().await.unwrap();
+        } else {
+            home_settings(&on.app.home, off);
+        }
+        let new = old.replace("\"true\"", "\"echo strong\"").replace(off, "");
+        on.others_push("nook.toml", &new);
+        on.update().await.unwrap();
+        assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
+        lead_does(&on, "git reset -q --hard HEAD~1").await;
+        stops_the_next_task(&on, "and GitHub has a newer one").await;
+        ends(&on);
+    }
+}
+
+/// Git does not know then that the branch here is a part of the one on GitHub.
+#[tokio::test]
+async fn a_shallow_clone_does_not_bring_back_the_gates_of_before() {
+    let on = on_github();
+    github_gets_strong(&on).await;
+    lead_does(&on, "git fetch -q --depth=1 origin main").await;
+    on.others_push("code", "theirs\n");
+    stops_the_next_task(&on, "although that branch did not move").await;
+    ends(&on);
+}
+
+#[tokio::test]
+async fn a_main_that_is_rewritten_on_github_is_named_as_that() {
+    for is_same in [true, false] {
+        let on = on_github();
+        let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+        github_gets_strong(&on).await;
+        lead_does(&on, "true").await;
+        if is_same {
+            on.others_rewrite("code", "rewritten\n");
+            let id = request(&on, "echo b > b").await;
+            assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+            assert_eq!(stop_of(&on), None, "GitHub has the same gates as here now");
+        } else {
+            let third = toml.replace("\"true\"", "\"echo third\"");
+            on.others_rewrite("nook.toml", &third);
+            stops_the_next_task(&on, "the nook.toml of GitHub stopped counting").await;
+        }
+        ends(&on);
+    }
+}
+
+/// A task has run with the stronger gates of GitHub, which are not here.
+async fn github_gets_strong(on: &OnGitHub) {
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    on.others_push("nook.toml", &toml.replace("\"true\"", "\"echo strong\""));
+    let id = on.app.run("echo a > a").await.id;
+    assert_eq!(gates_ran(on, id), ["echo strong"]);
+}
+
+/// The person has read of the first change only.
+#[tokio::test]
+async fn a_person_agrees_only_to_the_change_that_the_stop_named() {
+    let on = on_github();
+    lead_does(&on, &has_gate(&on, "echo harmless")).await;
+    let harmless = on.main();
+    let id = stops_the_next_task(&on, &harmless).await;
+    person_commits_gate(&on, "echo weak");
+    ends(&on);
+    until("the lead is over", || {
+        !on.app.scheduler.0.leads.work_in(&on.app.project)
+    })
+    .await;
+    person_starts(&on).await;
+    until("the project is stopped again", || stop_of(&on).is_some()).await;
+    is_stopped_because(&on, &on.main());
+    assert_eq!(gates_ran(&on, id), [""; 0], "nothing of the task has run");
+
+    person_starts(&on).await;
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    assert_eq!(gates_ran(&on, id), ["echo weak"]);
+}
+
+/// With `take_in_base = false`, nobody has asked GitHub before.
+#[tokio::test]
+async fn a_nook_toml_that_the_person_has_pulled_stops_nothing() {
+    let on = on_github();
+    let off = "[worktree]\ntake_in_base = false\n";
+    home_settings(&on.app.home, off);
+    lead_does(&on, "true").await;
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    on.others_push("nook.toml", &toml.replace("\"true\"", "\"echo theirs\""));
+    on.app.repo.git(&["pull", "-q", "origin", "main"]);
+    let id = request(&on, "echo b > b").await;
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    assert_eq!(gates_ran(&on, id), ["echo theirs"]);
+    ends(&on);
+    until("the lead is over", || {
+        !on.app.scheduler.0.leads.work_in(&on.app.project)
+    })
+    .await;
+    assert_eq!(stop_of(&on), None);
+}
+
+#[tokio::test]
+async fn a_stop_says_if_nobody_could_ask_github() {
+    let on = on_github();
+    lead_weakens(&on).await;
+    on.is_offline();
+    stops_the_next_task(&on, "GitHub did not say whether it has that change").await;
+    ends(&on);
+
+    let on = on_github();
+    on.app.repo.git(&["remote", "remove", "origin"]);
+    lead_weakens(&on).await;
+    stops_the_next_task(&on, "because origin is not there").await;
+    ends(&on);
+}
+
+/// The person has a stricter `nook.toml` that is not pushed yet.
+#[tokio::test]
+async fn an_answer_from_before_the_lead_started_excuses_nothing() {
+    let on = on_github();
+    assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
+    person_commits_gate(&on, "echo strong");
+    on.is_offline();
+    lead_does(&on, "git reset -q --hard HEAD~1").await;
+    stops_the_next_task(&on, "GitHub did not say whether it has that change").await;
+    ends(&on);
+}
+
+#[tokio::test]
+async fn a_lead_that_starts_later_does_not_make_an_earlier_change_count() {
+    let on = on_github();
+    let stays = wait_until_exists(&format!("'{}'", on.app.home.path().join("go").display()));
+    let first = request(&on, &format!("echo a > a\n({})\n{stays}", weakens(&on))).await;
+    let weakened = on.app.home.path().join("weakened");
+    until("the agent has changed the gates", || weakened.exists()).await;
+    lead_does(&on, "true").await;
+    let second = stops_the_next_task(&on, "GitHub does not have that change").await;
+    on.app.stop(second).await;
+    ends(&on);
+    on.app.stop(first).await;
+}
+
+/// A lead has the clone before its program runs, and a task can end between the two.
+#[tokio::test]
+async fn nook_looks_again_as_long_as_a_lead_has_the_clone() {
+    let on = on_github();
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let seat = scheduler.seat_of(&lead_of(&on)).await.unwrap();
+    let is_watched = || Known::read(&on.app.nook, project).is_watched;
+    for has_it in [true, false] {
+        seat.set_works_in(if has_it {
+            vec![project.clone()]
+        } else {
+            Vec::new()
+        });
+        let id = on.app.run(&format!("echo {has_it} > a")).await.id;
+        until("the run of the task is over", || {
+            let running = scheduler.running();
+            !running
+                .as_ref()
+                .unwrap()
+                .controls
+                .contains_key(&(project.clone(), id))
+        })
+        .await;
+        scheduler.look_at_gates_after(project).await;
+        assert_eq!(is_watched(), has_it);
+    }
 }

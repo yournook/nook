@@ -2,8 +2,9 @@
 //!
 //! Only GitHub names these commits. An agent can move every ref of the repository, also the
 //! remote-tracking ones, but it [cannot push](crate::repository::no_push) to GitHub. They are in a
-//! file of the project, so a daemon knows them also after a restart and while GitHub is silent. Git
-//! can lose one that nothing uses, and then it is not known until GitHub names it again.
+//! file of the project, so a daemon knows them also after a restart and while GitHub is silent. What
+//! one [`Origin`] named says nothing about another. Git can lose a commit that nothing uses, and
+//! then it is not known until GitHub names it again.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,9 +17,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::Error;
 use crate::records::config::LoadedConfig;
+use crate::records::gates::Counted;
 use crate::repository::bases::has_commit;
 use crate::repository::git::git;
 use crate::repository::project::ProjectName;
+use crate::repository::remote::{Origin, Remote};
+use crate::system::environment::Environment;
 use crate::system::error::describe;
 use crate::system::files::{file_error, read_if_exists};
 use crate::system::paths::NookDir;
@@ -33,12 +37,20 @@ pub(crate) struct Known {
     /// For each branch in the order in which GitHub named them, so the last one counts.
     #[serde(default)]
     branches: BTreeMap<String, Vec<Named>>,
-    /// The hash of the `nook.toml` that a run used last, see
-    /// [`is_new_here`](crate::records::config::is_new_here).
+    /// Whom `branches` is from.
     #[serde(default)]
-    pub(crate) nook_toml: Option<String>,
-    /// Whether an agent or a lead can have been at work since then, also if the daemon ended
-    /// meanwhile.
+    from: Option<Origin>,
+    /// What the last run found.
+    #[serde(default)]
+    pub(crate) counted: Option<Counted>,
+    /// Whether GitHub has named a commit since then.
+    #[serde(default)]
+    pub(crate) has_answered: bool,
+    /// What the project is stopped for. It counts once a person has started it again.
+    #[serde(default)]
+    pub(crate) named_in_stop: Option<Counted>,
+    /// Whether an agent or a lead can have been at work since [`counted`](Self::counted), also if
+    /// the daemon ended meanwhile.
     #[serde(default)]
     pub(crate) is_watched: bool,
 }
@@ -71,6 +83,23 @@ impl Known {
     pub(crate) fn has_named(&self, branch: &str, commit: &str) -> bool {
         let named = self.branches.get(branch);
         named.is_some_and(|named| named.iter().any(|it| it.commit == commit))
+    }
+
+    /// The commit that GitHub named last.
+    pub(crate) fn last(&self, branch: &str) -> Option<&str> {
+        let named = self.branches.get(branch)?;
+        named.last().map(|named| named.commit.as_str())
+    }
+
+    /// What counted before the agents and the leads that can be at work began. `None` if nobody is.
+    pub(crate) fn watched(&self) -> Option<&Counted> {
+        self.counted.as_ref().filter(|_| self.is_watched)
+    }
+
+    /// Whether `origin` can answer for GitHub. Another one than before somebody began to work can
+    /// be theirs.
+    fn trusts(&self, origin: &Origin) -> bool {
+        { self.watched() }.is_none_or(|counted| counted.origin == *origin)
     }
 
     /// The `branch` on GitHub next to the commit `here` that it has in `repo`. `None` if GitHub has
@@ -113,19 +142,45 @@ pub(crate) fn newest(
     Ok(known.filter(|it| it.ahead == 0).map(|it| it.commit))
 }
 
-/// GitHub was asked `at` that time, and `repo` has the commits that it named. An answer to an
-/// earlier question than the last one changes nothing.
+/// Whom nook asks now, or `None` if that changed while somebody works: then nobody is asked, and
+/// the project [stops](crate::records::gates). What another one named before is forgotten.
+pub(crate) fn whom_to_ask<'a>(
+    nook: &NookDir,
+    project: &ProjectName,
+    repo: &'a Path,
+    environment: &'a Environment,
+) -> Result<Option<Remote<'a>>, Error> {
+    let remote = Remote::read(repo, environment)?;
+    let mut is_trusted = false;
+    change(nook, project, |known| {
+        is_trusted = known.trusts(&remote.origin);
+        if is_trusted && known.from.as_ref() != Some(&remote.origin) {
+            known.branches.clear();
+            known.from = Some(remote.origin.clone());
+        }
+    })?;
+    Ok(is_trusted.then_some(remote))
+}
+
+/// `origin`, which was [asked](whom_to_ask) `at` that time, named these commits, and the repository
+/// has them. An answer to an earlier question than the last one changes nothing, unless the clock
+/// was wrong then.
 pub(crate) fn heard(
     nook: &NookDir,
     project: &ProjectName,
+    origin: &Origin,
     named: &BTreeMap<String, String>,
     at: SystemTime,
 ) -> Result<(), Error> {
     change(nook, project, |known| {
+        if known.from.as_ref() != Some(origin) {
+            return;
+        }
+        known.has_answered = true;
         for (branch, commit) in named {
             let of_branch = known.branches.entry(branch.clone()).or_default();
             match of_branch.last_mut() {
-                Some(last) if last.at > at => {}
+                Some(last) if last.at > at && last.at <= SystemTime::now() => {}
                 Some(last) if last.commit == *commit => last.at = at,
                 _ => {
                     let commit = commit.clone();
@@ -138,15 +193,10 @@ pub(crate) fn heard(
     })
 }
 
-/// The `branch` is not on GitHub, or `None` of them is.
-pub(crate) fn forget(
-    nook: &NookDir,
-    project: &ProjectName,
-    branch: Option<&str>,
-) -> Result<(), Error> {
-    change(nook, project, |known| match branch {
-        Some(branch) => drop(known.branches.remove(branch)),
-        None => known.branches.clear(),
+/// The `branch` is not on GitHub.
+pub(crate) fn forget(nook: &NookDir, project: &ProjectName, branch: &str) -> Result<(), Error> {
+    change(nook, project, |known| {
+        known.branches.remove(branch);
     })
 }
 

@@ -127,6 +127,16 @@ impl OnGitHub {
         commit
     }
 
+    /// The last commit but one of the default branch is another one now, and the last one is gone.
+    pub(in super::super) fn others_rewrite(&self, file: &str, text: &str) {
+        self.others.git(&["reset", "-q", "--hard", "HEAD~1"]);
+        self.others.write(file, text);
+        let amend = ["commit", "-q", "-a", "--amend", "-m", "rewritten"];
+        self.others.git(&amend);
+        self.others
+            .git(&["push", "-q", "-f", "origin", "HEAD:main"]);
+    }
+
     pub(in super::super) fn has_no_main(&self) {
         git(
             &self.github.repository(),

@@ -99,6 +99,9 @@ fn a_refusal_says_what_to_do() {
              origin 'main'.",
             "main was not updated, because GitHub did not answer: no answer after 30 seconds. Try \
              it again when you are online.",
+            "main was not updated, because while an agent or a lead worked, a Git setting of the \
+             repository changed that decides how nook reaches GitHub. Look at it with git config \
+             --local --list, and start the project again.",
             "main was not updated, because it has 2 commits that GitHub does not have. Push them, \
              or take in what GitHub has with git pull --rebase.",
             "main was not updated, because your changes are in the way: .env. Commit them, or \

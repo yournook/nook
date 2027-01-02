@@ -134,7 +134,7 @@ nook opens the pull request once all the tasks that the later task needs are mer
 
 - **You can open it sooner,** with `p`, which says that it is too early, or with `nook task pr --early`. The pull request then shows the changes of the earlier tasks too. nook never opens it against the branch of an earlier task.
 - **After a merge commit,** the default branch has the commits of the earlier task. The pull request opens at once and shows only the later task's own changes.
-- **After a squash or a rebase,** the default branch does not have those commits. nook first merges the commit that GitHub named into the later task and runs the gates again. The pull request opens when the task passes. This run needs a free slot. Until there is one, the task stays Passed. If a daemon was killed during a teardown of the task, and something of that may still be running, nook does not start this run. The card says so, and you can bring the changes in yourself.
+- **After a squash or a rebase,** the default branch does not have those commits. nook first merges the commit that GitHub named into the later task and runs the gates again. The pull request opens when the task passes. This run needs a free slot. Until there is one, the task stays Passed. If a daemon was killed during a teardown of the task, and something of that may still be running, the run waits until that has ended. The details of the task [say what may still run](terminal-ui/left-running.md).
 - **The signals are judged again too.** A task that you had approved because of a signal can need review again after such an update.
 - **If the update conflicts or fails,** the task stays Passed and moves to Needs you with the reason. nook does not try again on its own.
 

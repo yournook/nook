@@ -846,6 +846,7 @@ impl<'r> Round<'r> {
                 return false;
             }
             pushing => pushing.and_then(|pushing| {
+                scheduler.ensure_nothing_left(project, id)?;
                 scheduler.close_merged(&pushing, project, id, pull_request, merged, status)
             }),
         };

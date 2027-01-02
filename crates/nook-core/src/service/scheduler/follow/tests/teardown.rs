@@ -1,8 +1,16 @@
-use nook_test_support::{stay_after, wait_until_written};
+use std::os::unix::process::CommandExt as _;
+use std::process::{Child, Stdio};
+
+use nook_protocol::event::ProcessGroupStarted;
+use nook_test_support::{kill_process_group, run_until_stopped, stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
 use super::*;
+use crate::run::recovery::event::Leader;
 use crate::service::scheduler::fixture::{until, was_woken};
+use crate::system::boot::boot_id;
+use crate::system::left::group;
+use crate::system::spawn;
 
 impl Fixture {
     /// `HOME` in `teardown` is the directory of the test. The variable `DATABASE` names the task.
@@ -16,6 +24,26 @@ impl Fixture {
         self.repo.commit("add a teardown");
     }
 
+    /// As after a clean that was cut short because its daemon was killed, on a system that was too
+    /// slow to say what runs when the next one started. It runs until the result is dropped.
+    pub(super) async fn leave_teardown(&self, number: u64) -> LeftTeardown {
+        let mut teardown = std::process::Command::new("sh");
+        teardown.args(["-c", &format!("exec {}", run_until_stopped())]);
+        teardown.process_group(0).stdin(Stdio::null());
+        let teardown = LeftTeardown(spawn::spawn_blocking(&mut teardown).unwrap());
+        let pgid = teardown.0.id();
+        let leader = Leader {
+            pgid,
+            started: group::started(pgid).await,
+            mark: None,
+        };
+        let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
+        self.store()
+            .record_process_group(id(number), started)
+            .unwrap();
+        teardown
+    }
+
     fn torn_down(&self) -> String {
         fs::read_to_string(self.home.path().join("dropped")).unwrap_or_default()
     }
@@ -24,6 +52,15 @@ impl Fixture {
         self.github.merge(1, Merge::Squash);
         self.round().await;
         self.task()
+    }
+}
+
+pub(super) struct LeftTeardown(Child);
+
+impl Drop for LeftTeardown {
+    fn drop(&mut self) {
+        kill_process_group(self.0.id());
+        self.0.wait().unwrap();
     }
 }
 
@@ -55,6 +92,31 @@ async fn the_teardown_runs_when_a_task_is_merged_dropped_or_cleaned() {
     let cleaned = fixture.scheduler.clean(project(), id(3)).await.unwrap();
     assert_eq!(cleaned.teardown_failure, None);
     assert_eq!(fixture.torn_down(), "db-1-app\ndb-2-app\ndb-3-app\n");
+}
+
+#[tokio::test]
+async fn a_merged_task_is_closed_by_itself_only_once_an_earlier_teardown_is_over() {
+    for by_person in [false, true] {
+        let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+        fixture.set_teardown(DROPS);
+        let mut left = Some(fixture.leave_teardown(1).await);
+
+        let merged = fixture.merge_first().await;
+        assert_eq!(merged.state, TaskState::Passed);
+        fixture.next_try().await;
+        assert_eq!(fixture.task().state, TaskState::Passed);
+        assert_eq!(fixture.torn_down(), "");
+
+        if by_person {
+            fixture.scheduler.clean(project(), id(1)).await.unwrap();
+        } else {
+            left = None;
+            fixture.next_try().await;
+        }
+        assert_eq!(fixture.task().state, TaskState::Merged, "{by_person}");
+        assert_eq!(fixture.torn_down(), "db-1-app\n");
+        drop(left);
+    }
 }
 
 #[tokio::test]

@@ -3,24 +3,17 @@
 //! `docs/task-model.md#the-pull-request-of-a-later-task`.
 
 use std::iter::empty;
-use std::os::unix::process::CommandExt as _;
-use std::process::Stdio;
 
-use nook_protocol::event::{Event, ProcessGroupStarted};
-use nook_test_support::{kill_process_group, run_until_stopped};
+use nook_protocol::event::Event;
 use tokio::time::timeout;
 
 use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::records::prompt::LONGEST_TEXT;
 use crate::run::fix::{Fault, with_added};
-use crate::run::recovery::event::Leader;
 use crate::service::cause::ActionKind;
 use crate::service::scheduler::old_git::tests::{TOO_OLD, put_old_git};
-use crate::system::boot::boot_id;
-use crate::system::left::group;
 use crate::system::room::tests::Fake;
-use crate::system::spawn;
 
 const MORE: &str = "echo more > added";
 
@@ -480,41 +473,27 @@ async fn an_update_after_the_merge_that_conflicts_is_left_to_the_user() {
     assert!(!fixture.is_pushed_next());
 }
 
-/// As after a clean that was cut short because its daemon was killed, on a system that was too slow
-/// to say what runs when the next one started.
 #[tokio::test]
-async fn an_update_after_the_merge_does_not_start_beside_what_an_earlier_daemon_left() {
+async fn an_update_after_the_merge_waits_for_the_end_of_what_an_earlier_daemon_left() {
     let mut fixture = Fixture::with_pull_request("echo mine > code").await;
     fixture.pass_after(&[1], MORE).await;
-    let mut teardown = std::process::Command::new("sh");
-    teardown.args(["-c", &format!("exec {}", run_until_stopped())]);
-    teardown.process_group(0).stdin(Stdio::null());
-    let mut teardown = spawn::spawn_blocking(&mut teardown).unwrap();
-    let pgid = teardown.id();
-    let leader = Leader {
-        pgid,
-        started: group::started(pgid).await,
-        mark: None,
-    };
-    let started = ProcessGroupStarted::new(leader, boot_id().unwrap());
-    fixture
-        .store()
-        .record_process_group(id(2), started)
-        .unwrap();
-    let _pushes = fixture.push_unasked();
-
+    let left = fixture.leave_teardown(2).await;
     fixture.merge_and_ask(1, Merge::Squash).await;
+    let round = async || {
+        let push = |this: &Scheduler| this.push_unasked(&project(), id(2));
+        fixture.scheduler.blocking(push).await;
+    };
 
-    let over = fixture.until(|task| task.push_failed.is_some() || task.runs > 1);
-    let task = over.await;
-    kill_process_group(pgid);
-    teardown.wait().unwrap();
+    round().await;
+    let task = fixture.second();
     assert_eq!((task.state, task.runs), (TaskState::Passed, 1));
-    let failed = task.push_failed.as_ref().unwrap();
-    assert!(failed.in_update);
-    let says = format!("its process group {pgid} may still run");
-    assert!(failed.detail.contains(&says), "{}", failed.detail);
-    fixture.update().await;
+    assert_eq!(task.push_failed, None);
+    assert!(fixture.is_pushed_next());
+
+    drop(left);
+    round().await;
+    let task = fixture.scheduler.wait(&project(), id(2)).await.unwrap();
+    assert_eq!((task.state, task.runs), (TaskState::Passed, 2));
 }
 
 #[tokio::test]

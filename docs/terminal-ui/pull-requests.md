@@ -114,6 +114,7 @@ A task also stays open if nook can't remove its worktree. That is the case for a
   - If somebody switched the worktree to another branch, the task is cleaned instead, and the worktree stays as it is.
   - If nook refuses the command too, it says why, and nook tries again within moments and then after the next wait. A daemon that starts also tries at once.
 - **If the worktree has no branch checked out,** as in the middle of a rebase or after `git checkout origin/main`, nothing closes the task, because the worktree can have work that is on no branch. Finish or abort what is in progress there, or switch the worktree back to the branch of the task. Then run `nook task clean <task-id>` again. The command and `nook status <task-id>` say this too.
+- **If a daemon was killed during a teardown of the task,** and something of that [may still run](left-running.md), nook waits until it has ended. `nook task clean <task-id>` doesn't wait.
 - **Once nothing is in the way anymore,** the next try closes the task as merged, and it leaves the board.
 
 ## Merge or close it

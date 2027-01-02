@@ -260,7 +260,7 @@ impl Client {
     }
 }
 
-fn all_of(project: &str) -> [String; 6] {
+fn all_of(project: &str) -> [String; 7] {
     [
         "snapshot",
         "slots",

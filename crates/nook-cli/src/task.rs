@@ -649,9 +649,9 @@ fn with_more_time(
     Ok(limits)
 }
 
-/// Prints the `summary` of how a task was closed, and warns on the standard error if its
-/// teardown did not succeed or files are left. The task is closed all the same, so the command
-/// succeeds.
+/// Prints the `summary` of how a task was closed and what nook kept of the worktree, and warns on
+/// the standard error if its teardown did not succeed or files are left. The task is closed all the
+/// same, so the command succeeds.
 fn print_ended<O>(ended: &Ended<O>, summary: impl Fn(&TaskReport, &Path, &O) -> String) {
     print!("{}", summary(&ended.task, &ended.worktree, &ended.outcome));
     if let Some(failure) = &ended.teardown_failure {
@@ -662,6 +662,9 @@ fn print_ended<O>(ended: &Ended<O>, summary: impl Fn(&TaskReport, &Path, &O) -> 
     }
     if let Some(left) = &ended.left {
         eprintln!("warning: {}", one_line(left));
+    }
+    for kept in &ended.kept {
+        println!("{}", one_line(&kept.describe()));
     }
 }
 

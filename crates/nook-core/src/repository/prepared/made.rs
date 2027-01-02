@@ -177,6 +177,18 @@ impl LeftOut {
         }
     }
 
+    /// Without the copies and links of nook that somebody changed since.
+    pub(crate) fn unchanged(recorded: Option<&WorktreePrepared>, worktree: &Path) -> Self {
+        let Some(recorded) = recorded else {
+            return Self::default();
+        };
+        let placed = still_the_same(&recorded.copied, &recorded.shared, worktree);
+        Self {
+            placed: placed.into_iter().collect(),
+            made: recorded.made.clone().unwrap_or_default(),
+        }
+    }
+
     pub(crate) fn placed(&self) -> &[PathBuf] {
         &self.placed
     }

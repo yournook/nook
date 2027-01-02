@@ -2,6 +2,7 @@ use std::os::unix::process::CommandExt as _;
 use std::process::{Child, Stdio};
 
 use nook_protocol::event::ProcessGroupStarted;
+use nook_protocol::timeline::What;
 use nook_test_support::{kill_process_group, run_until_stopped, stay_after, wait_until_written};
 use rustix::process::{Pid, Signal, kill_process};
 
@@ -275,6 +276,33 @@ async fn merged_while_another_runs(fixture: &mut Fixture) -> String {
     let other = fixture.scheduler.wait(&project(), other).await.unwrap();
     assert_eq!(other.state, TaskState::Passed, "{}", other.reason);
     merged.reason
+}
+
+/// docs/task-model.md#what-changes-while-a-task-is-closed
+#[tokio::test]
+async fn a_merged_task_closes_by_itself_and_its_history_says_what_the_teardown_changed() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.set_teardown("echo late > code");
+
+    let merged = fixture.merge_first().await;
+
+    assert_eq!(
+        (merged.state, &*merged.reason),
+        (TaskState::Merged, "PR #1")
+    );
+    assert!(!merged.worktree.exists());
+    assert_eq!(fixture.repo.git(&["for-each-ref", "refs/heads/nook/1"]), "");
+    let kept = fixture.repo.git(&["for-each-ref", "refs/nook/kept/1"]);
+    let reference = kept.split('\t').nth(1).unwrap().trim();
+    let code = fixture.repo.git(&["show", &format!("{reference}:code")]);
+    assert_eq!(code.trim(), "late");
+    let timeline = fixture.scheduler.timeline(&project(), id(1)).await;
+    let timeline = timeline.unwrap();
+    let [.., entry, last] = &*timeline.entries else {
+        panic!("{timeline:?}")
+    };
+    assert_eq!((entry.what, last.what), (What::Kept, What::Merged));
+    assert!(entry.reason.as_ref().unwrap().contains(reference));
 }
 
 #[tokio::test]

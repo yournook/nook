@@ -196,6 +196,32 @@ fn a_teardown_that_fails_is_named_and_its_output_is_in_the_log() {
     }
 }
 
+/// docs/task-model.md#what-changes-while-a-task-is-closed
+#[test]
+fn what_changed_during_the_teardown_is_named_by_the_command_and_by_the_history() {
+    let agent = FakeAgent::new().write("added", "x\n");
+    let config = format!("[worktree]\nteardown = \"echo late >> added\"\n{PASSING}");
+    let fixture = Project::new(&agent, &config);
+    for (id, close) in [(1, "drop"), (2, "clean")] {
+        fixture.nook(&["run", "a prompt", "--wait"], 0);
+        let id = &id.to_string();
+
+        let printed = fixture.prints(&["task", close, id]);
+
+        let history = fixture.prints(&["task", "history", id]);
+        let text = "what changed in the worktree while nook closed the task is in commit ";
+        let kept = |output: &str| {
+            let line = output.lines().find(|line| line.contains(text));
+            let line = line.unwrap_or_else(|| panic!("{output}"));
+            line[line.find(text).unwrap()..].to_owned()
+        };
+        assert_eq!(kept(&history), kept(&printed));
+        let (_, show) = printed.trim_end().split_once("with git ").unwrap();
+        let shown = fixture.repo.git(&show.split(' ').collect::<Vec<_>>());
+        assert!(shown.contains("+late"), "{shown}");
+    }
+}
+
 #[test]
 fn closed_tasks_are_listed_apart_from_the_open_ones() {
     let fixture = Project::new(&FakeAgent::new().write("added", "x\n"), PASSING);

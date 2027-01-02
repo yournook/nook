@@ -137,6 +137,18 @@ impl TaskGit {
         Self::reopen_or(|| worktree_gone(id, worktree), repo, worktree, index)
     }
 
+    /// For the same worktree, whose files are in `worktree` now.
+    pub(crate) fn moved_to(&self, worktree: &Path) -> Self {
+        Self {
+            worktree: worktree.to_path_buf(),
+            git_dir: self.git_dir.clone(),
+            common_dir: self.common_dir.clone(),
+            index: self.index.with_extension("moved"),
+            objects: None,
+            filled_in: Vec::new(),
+        }
+    }
+
     /// Fails with `gone` only if it is certain that the worktree is not one of the repository.
     pub(crate) fn reopen_or(
         gone: impl Fn() -> Error,

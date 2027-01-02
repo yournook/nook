@@ -218,6 +218,25 @@ The gates then run on the commit of the task, or wait in a stopped project, and 
 - **A dropped task** loses its record with its worktree. A retry gets a new worktree, and nook records what the setup makes there.
 - **A task that needs another one** has a worktree and a record of its own. It starts at a commit, which does not contain what the setup made for the earlier task.
 
+## What changes while a task is closed
+
+When nook closes a task, everything in its worktree is committed first. Then `worktree.teardown` runs, and that can take minutes. Somebody can save a file in the worktree meanwhile, and the teardown can change files itself. nook cannot tell one from the other. So it keeps everything that differs from before the teardown in a commit, asks nobody, and then removes the worktree.
+
+- **Where it is:** in a commit that `refs/nook/kept/<task>/<commit>` names. `nook task drop` and `nook task clean` print the name of the commit and the command that shows it, and so does [the history of the task](task-history.md), such as `git show refs/nook/kept/24/3f1c9a27b0de`. To get a file back, use `git checkout <commit> -- <file>`.
+- **It is not on the branch of the task.** You may be about to merge or push that branch, and a retry would start from what the teardown left of the files. Git does not push the commit by itself, only with something like `git push --mirror`.
+- **nook never deletes it.** Once you need it no more, use `git update-ref -d refs/nook/kept/<task>/<commit>`.
+- **The commit has everything that Git does not ignore,** including what the teardown deleted or changed on purpose. To get no such commit, let the teardown leave the files alone that Git tracks, or have Git ignore what it writes. A file that nook [copied into the worktree](security-model.md#what-nook-protects) or that [the setup made](#what-the-setup-made) is in the commit only if it is not as it was put there.
+- **If the commit cannot be made, the worktree and the task stay,** and the error says why. This is so for a change in a submodule, for a new repository in the worktree, for something that is only staged, and if Git does not know your name and email address.
+- **If the teardown deleted the whole worktree,** there is nothing to keep.
+
+nook looks twice: right after the teardown, and again when it has moved the worktree away to delete it, if anything can have changed since. What is kept then has a commit of its own. This is what can still be lost:
+
+- a file that Git ignores, as always when a task is closed
+- a change in a directory that was [recorded as a whole](#what-the-setup-made)
+- what a program writes after the second look, if it runs in the worktree or has the file open. Every other program finds no worktree anymore.
+- what is written between the first look and the removal, if the worktree has submodules or if it cannot be moved, because nook then looks only once. These are moments, not the minutes of the teardown.
+- what is written in the same moment, if nook or the computer stops right after the worktree was moved. The next daemon deletes it without another look.
+
 ## Which task is next
 
 Each time a slot is free, nook starts:

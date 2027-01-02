@@ -166,7 +166,13 @@ impl Making<'_> {
 pub(crate) fn undo(repo: &Path, task: &Task, keeper: Keeper<'_>) -> Result<(), Error> {
     let left = if is_listed(repo, &task.worktree)? {
         // Twice, because it is locked.
-        away::remove(repo, &task.worktree, keeper, &["--force", "--force"])?
+        away::remove(
+            repo,
+            &task.worktree,
+            keeper,
+            &["--force", "--force"],
+            |_| Ok(()),
+        )?
     } else {
         rest::delete(&task.worktree, Some(keeper))
     };

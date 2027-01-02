@@ -290,3 +290,4 @@ cancelled before it started
 kept the branch because the task's worktree was not found
 found no worktree or branch to remove
 closed as merged
+what changed in the worktree while nook closed the task is in commit {commit}; look at it with git show {name}

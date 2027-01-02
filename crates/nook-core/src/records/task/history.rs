@@ -394,7 +394,8 @@ impl History {
             | Event::PriorityChanged(_)
             | Event::StartConflicted(_)
             | Event::StartFailed(_)
-            | Event::ResumeDeclined(_) => {}
+            | Event::ResumeDeclined(_)
+            | Event::ChangesKept(_) => {}
         }
     }
 

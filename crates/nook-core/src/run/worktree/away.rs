@@ -16,6 +16,9 @@ use crate::system::task_dir::{self, gone};
 /// Returns what could not be deleted, see [`rest::delete`]. `force` has the options with which Git
 /// removes the worktree.
 ///
+/// `look` gets the place of the files once nobody finds them by their path anymore, and can still
+/// keep the worktree. It is not asked if they could not be moved.
+///
 /// The caller holds the [`ProjectLock`](crate::system::lock::ProjectLock), and has made sure that
 /// nothing [can be lost](super::teardown::check_removable).
 pub(super) fn remove(
@@ -23,6 +26,7 @@ pub(super) fn remove(
     worktree: &Path,
     keeper: Keeper<'_>,
     force: &[&str],
+    look: impl FnOnce(&Path) -> Result<(), Error>,
 ) -> Result<Option<String>, Error> {
     let moved = match task_dir::take_in(keeper.nook, keeper.project, keeper.id, worktree) {
         Ok(moved) => moved,
@@ -32,7 +36,8 @@ pub(super) fn remove(
             return remove_listed(repo, force, worktree, Some(keeper));
         }
     };
-    if let Err(error) = remove_listed(repo, force, worktree, Some(keeper)) {
+    let removed = look(&moved).and_then(|()| remove_listed(repo, force, worktree, Some(keeper)));
+    if let Err(error) = removed {
         return Err(match std::fs::rename(&moved, worktree) {
             Ok(()) => error,
             Err(source) => Error::failed(

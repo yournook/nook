@@ -143,6 +143,9 @@ impl Reader {
                 );
             }
             Event::ResumeDeclined(_) => self.add(at, by_you(What::NoResume, None)),
+            Event::ChangesKept(kept) => {
+                self.add(at, (What::Kept, Some(By::Nook), Some(kept.describe())));
+            }
             // What is left of the conflict is recorded before the commit.
             Event::CommitRecorded(_) if self.history.solves() => self.add(at, came_of_it(after)),
             // The change of the state after these events says what came of them.

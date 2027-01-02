@@ -7,9 +7,9 @@ use nook_protocol::limit;
 use tokio::process::Command;
 use tokio::runtime::Handle;
 
-use super::away;
 use super::clean::{cannot_be_read, check_no_changes, not_removed, remove_worktree};
 use super::drop_task::short;
+use super::late;
 use super::protocol::Problems;
 use super::rest::{self, Keeper};
 use super::submodules;
@@ -75,8 +75,8 @@ pub(super) fn tear_down(
     let remove = || remove_worktree(repo, worktree, git, untracked_prepared, before, keeper);
     let Some(teardown) = teardown else {
         return remove().map(|left| Problems {
-            teardown_failure: None,
             left,
+            ..Problems::default()
         });
     };
     let Some(git) = git else {
@@ -88,6 +88,7 @@ pub(super) fn tear_down(
         return Ok(Problems {
             teardown_failure,
             left,
+            ..Problems::default()
         });
     };
     let submodules = check_removable(git, untracked_prepared, before, keeper)?;
@@ -95,10 +96,12 @@ pub(super) fn tear_down(
         teardown.empty(store, task);
         // Somebody can have worked in it meanwhile.
         check_removable(git, untracked_prepared, before, keeper)?;
-        let left = away::remove(repo, worktree, teardown.keeper(task), &["--force"])?;
+        let keeper = teardown.keeper(task);
+        let (left, kept) = late::remove(store, repo, task, git, &history, keeper, None)?;
         return Ok(Problems {
             teardown_failure: None,
             left,
+            kept: kept.into_iter().collect(),
         });
     };
     // From here on, nobody but a person can say whether the worktree is still worth something.
@@ -115,18 +118,24 @@ pub(super) fn tear_down(
         None => error,
     };
     teardown.empty(store, task);
-    // Everything of the task is committed, so only files that the teardown left are lost. But
-    // somebody can have made a commit in a submodule meanwhile.
+    // Everything from before is committed. But the teardown, or somebody else meanwhile, can have
+    // changed something, and can have made a commit.
     let check_again = || {
         // Those from before count too, because the teardown can have checked out another commit.
         let mut submodules = submodules;
         // The teardown can also have deleted the whole worktree.
-        if !is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))? {
+        let is_gone = is_gone(worktree).map_err(|why| cannot_be_read(worktree, &why))?;
+        if !is_gone {
             submodules.extend(git.submodules()?);
+            check_before_commit(git)?;
         }
-        submodules::check(git, &submodules, before, keeper)
+        submodules::check(git, &submodules, before, keeper)?;
+        if is_gone {
+            return Ok(None);
+        }
+        late::keep(store, task.id, git, &history, None)
     };
-    check_again().map_err(|error| {
+    let first = check_again().map_err(|error| {
         with_failure(Error::refused(format!(
             "{}; the teardown has run already, and runs again when you clean or drop the task \
              after that; if it changed files that Git does not ignore, a drop commits them to the \
@@ -134,11 +143,13 @@ pub(super) fn tear_down(
             describe(&error)
         )))
     })?;
-    let left = away::remove(repo, worktree, teardown.keeper(task), &["--force"])
+    let keeper = teardown.keeper(task);
+    let (left, last) = late::remove(store, repo, task, git, &history, keeper, first.as_ref())
         .map_err(|error| with_failure(has_begun(error)))?;
     Ok(Problems {
         teardown_failure,
         left,
+        kept: first.into_iter().chain(last).collect(),
     })
 }
 

@@ -11,7 +11,7 @@ use nook_core::repository::project::ProjectName;
 use nook_core::run::worktree::{self, KeptBecause, Outcome, Preparation, Teardown};
 use nook_core::system::paths::NookDir;
 use nook_core::system::supervisor::Supervisor;
-use nook_protocol::event::{StateChanged, TaskCreated, WorktreeCreated};
+use nook_protocol::event::{ChangesKept, Event, StateChanged, TaskCreated, WorktreeCreated};
 use nook_test_support::{
     TempHome, TestRepo, git, run_until_stopped, system_path, waiter, worktree_paths,
 };
@@ -52,7 +52,7 @@ impl Fixture {
     fn new() -> Self {
         let home = TempHome::new();
         let repo = TestRepo::init(home.path().join("work/repo"));
-        repo.write_nook_toml(MINIMAL);
+        repo.set_user().write_nook_toml(MINIMAL);
         repo.commit("add nook.toml");
         let nook = NookDir::new(home.nook_dir());
         let project: ProjectName = "app".parse().unwrap();
@@ -217,6 +217,17 @@ impl Fixture {
 
     fn seen(&self) -> Option<String> {
         std::fs::read_to_string(self.home.path().join("seen")).ok()
+    }
+
+    fn kept(&self) -> Vec<String> {
+        let list = ["for-each-ref", "--format=%(refname)", "refs/nook"];
+        let listed = self.repo.git(&list);
+        listed.lines().map(str::to_owned).collect()
+    }
+
+    fn in_commit(&self, kept: &ChangesKept, file: &str) -> String {
+        let file = format!("{}:{file}", kept.reference);
+        self.repo.git(&["show", &file])
     }
 
     fn branch_commit(&self, branch: &str) -> String {
@@ -744,21 +755,134 @@ fn the_worktree_goes_away_although_the_teardown_fails_or_takes_too_long() {
     }
 }
 
+/// Nobody can tell who changed it, so this goes for a change by a person too. Protects
+/// `docs/task-model.md#what-changes-while-a-task-is-closed`.
 #[test]
-fn what_the_teardown_does_to_the_worktree_does_not_keep_it() {
+fn what_changes_during_the_teardown_is_in_a_commit_of_its_own() {
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let head = fixture.branch_commit("nook/1");
+
+    let cleaned = fixture.tear_down(&task, "echo mine > new; echo changed > nook.toml");
+
+    let cleaned = cleaned.unwrap();
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new());
+    let [kept] = &cleaned.kept[..] else {
+        panic!("{:?}", cleaned.kept);
+    };
+    assert_eq!(fixture.in_commit(kept, "new"), "mine");
+    assert_eq!(fixture.in_commit(kept, "nook.toml"), "changed");
+    let parent = format!("{}^", kept.commit);
+    assert_eq!(fixture.repo.git(&["rev-parse", &parent]), head);
+    assert_eq!(fixture.kept(), std::slice::from_ref(&kept.reference));
+    assert!(kept.reference.starts_with("refs/nook/kept/1/"));
+    let events = fixture.store.events(task.id).unwrap();
+    let recorded = Event::ChangesKept(kept.clone());
+    let at = |event: &dyn Fn(&Event) -> bool| events.iter().position(|it| event(&it.event));
+    let closed =
+        |event: &Event| matches!(event, Event::StateChanged(it) if it.to == TaskState::Cleaned);
+    assert!(at(&|event| *event == recorded).unwrap() < at(&closed).unwrap());
+}
+
+#[test]
+fn a_teardown_that_changes_nothing_or_deletes_the_worktree_leaves_no_commit() {
     for command in [
-        "echo left > new; echo changed > nook.toml",
+        "true",
+        "echo left > ignored",
+        "git checkout -q -b other",
         "rm -r \"$NOOK_WORKTREE\"",
     ] {
         let mut fixture = Fixture::new();
+        fixture.repo.write(".gitignore", "ignored\n");
+        fixture.repo.commit("ignore a file");
         let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
 
         let cleaned = fixture.tear_down(&task, command).unwrap();
 
         assert_eq!(cleaned.outcome, Outcome::BranchDeleted, "{command}");
+        assert_eq!(cleaned.kept, [], "{command}");
+        assert_eq!(fixture.kept(), Vec::<String>::new(), "{command}");
         assert_eq!(worktree_dirs(&task), Vec::<PathBuf>::new(), "{command}");
         let listed = fixture.repo.git(&["worktree", "list", "--porcelain"]);
         assert!(!listed.contains("nook-1"), "{listed}");
+    }
+}
+
+#[test]
+fn a_copy_of_nook_is_kept_only_if_it_changed_during_the_teardown() {
+    let mut fixture = Fixture::new();
+    fixture.repo.write(".env", "SECRET=1");
+    fixture.repo.write("local.toml", "as it was");
+    let task = fixture.prepared_task(&[".env", "local.toml"], &[], Some("echo x > made"));
+
+    let cleaned = fixture
+        .tear_down(&task, "echo edited > local.toml")
+        .unwrap();
+
+    let [kept] = &cleaned.kept[..] else {
+        panic!("{:?}", cleaned.kept);
+    };
+    assert_eq!(fixture.in_commit(kept, "local.toml"), "edited");
+    let files = ["ls-tree", "--name-only", &kept.commit];
+    assert_eq!(fixture.repo.git(&files), "local.toml\nnook.toml");
+}
+
+#[test]
+fn a_commit_that_is_made_during_the_teardown_stays() {
+    const COMMITS: &str = "git -c user.name=a -c user.email=a@example.com commit -q --allow-empty";
+
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let cleaned = fixture.tear_down(&task, &format!("{COMMITS} -m mine"));
+    let unmerged = KeptBecause::Unmerged {
+        base: "main".to_owned(),
+    };
+    assert_eq!(cleaned.unwrap().outcome, Outcome::BranchKept(unmerged));
+    let subject = ["log", "-1", "--format=%s", "nook/1"];
+    assert_eq!(fixture.repo.git(&subject), "mine");
+
+    let mut fixture = Fixture::new();
+    let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+    let command = format!("git checkout -q --detach; {COMMITS} -m mine");
+    let cleaned = fixture.tear_down(&task, &command).unwrap();
+    assert_eq!(cleaned.outcome, Outcome::BranchDeleted);
+    let subject = ["log", "-1", "--format=%s", &cleaned.kept[0].reference];
+    assert_eq!(fixture.repo.git(&subject), "mine");
+}
+
+/// Each of them is a change that the commit would not have.
+#[test]
+fn a_worktree_with_a_change_that_cannot_be_kept_stays_after_the_teardown() {
+    for (command, why) in [
+        (
+            "git init -q own; git -C own -c user.name=a -c user.email=a@example.com commit -q \
+             --allow-empty -m mine",
+            "own is a git repository of its own",
+        ),
+        (
+            "echo staged > new; git add new; rm new",
+            "changes are only staged there",
+        ),
+        (
+            "git checkout -q --detach; git -c user.name=a -c user.email=a@example.com commit -q \
+             --allow-empty -m mine; git checkout -q nook/1",
+            "was made there without a branch",
+        ),
+    ] {
+        let mut fixture = Fixture::new();
+        let task = fixture.task_with_worktree("nook/1", &TO_PASSED);
+
+        let error = fixture.tear_down(&task, command).unwrap_err().to_string();
+
+        assert!(error.contains(why), "{error}");
+        assert!(
+            error.contains("; the teardown has run already, "),
+            "{error}"
+        );
+        assert_eq!(fixture.store.task(task.id).unwrap(), task);
+        assert_eq!(fixture.kept(), Vec::<String>::new());
+        assert!(task.worktree.exists());
     }
 }
 

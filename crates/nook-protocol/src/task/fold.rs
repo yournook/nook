@@ -233,6 +233,7 @@ impl Task {
             Event::TaskCreated(_)
             | Event::ProcessGroupStarted(_)
             | Event::ProcessesLeft(_)
+            | Event::ChangesKept(_)
             | Event::StartFound(_)
             | Event::WorktreeCreated(_)
             | Event::WorktreePrepared(_)

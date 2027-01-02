@@ -1,3 +1,4 @@
+use nook_protocol::event::ChangesKept;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::task::{Task, TaskState};
 use nook_protocol::worktree::{DropOutcome, Ended};
@@ -226,11 +227,21 @@ fn a_cleaned_task_cannot_run_again() {
 fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
     let failure = "the teardown exited with code 1, see its log".to_owned();
     let left = "nook could not delete /w/file: Operation not permitted".to_owned();
+    let kept = ChangesKept {
+        commit: "abcdef0123456789".to_owned(),
+        reference: "refs/nook/kept/1/abcdef012345".to_owned(),
+    };
     let cases = [
-        ("", None, None, Some(left)),
-        ("too slow", Some("too slow".to_owned()), Some(failure), None),
+        ("", None, None, Some(left), vec![kept]),
+        (
+            "too slow",
+            Some("too slow".to_owned()),
+            Some(failure),
+            None,
+            Vec::new(),
+        ),
     ];
-    for (typed, note, teardown_failure, left) in cases {
+    for (typed, note, teardown_failure, left, kept) in cases {
         let mut app = board(SIZES[0]);
         app.spaces.shown_mut().select(id(1));
         app.settle_details();
@@ -254,6 +265,7 @@ fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
             },
             teardown_failure: teardown_failure.clone(),
             left: left.clone(),
+            kept: kept.clone(),
         })));
         app.answered(answers::done(
             form,
@@ -272,6 +284,9 @@ fn dropping_an_open_task_sends_the_note_and_goes_back_to_the_board() {
         assert_eq!(said.contains(but), teardown_failure.is_some(), "{said}");
         let but = "But nook could not delete /w/file: Operation not permitted.";
         assert_eq!(said.contains(but), left.is_some(), "{said}");
+        let but =
+            "is in commit abcdef012345; look at it with git show refs/nook/kept/1/abcdef012345.";
+        assert_eq!(said.contains(but), !kept.is_empty(), "{said}");
     }
 }
 

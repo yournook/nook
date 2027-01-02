@@ -45,6 +45,7 @@ With `--json`, the command prints [the same entries as JSON](status-json/history
 | `✗ no start` | nook tried to start the task on its own and could not. It [tries again](status-json/next-start.md). Or the agent did not start for a conversation, and only the gates run. |
 | `‖ no resume` | You told nook not to resume the task after the limit. |
 | `‖ waits` | The changes of the tasks it needs conflict with each other, so it can't start yet. |
+| `+ kept` | Something changed in the worktree while nook closed the task. nook [keeps it in a commit](task-model.md#what-changes-while-a-task-is-closed), which the entry names together with the command that shows it. |
 | `✓ merged`, `✗ dropped`, `✓ cleaned` | The task was closed. |
 
 Below a start, `told:` shows what new information the agent got: the log of the failed gates, why you rejected the task, or what you wrote. It is one line, cut after 200 characters with a `…`. nook also describes the task to the agent, but that isn't shown here. If you wrote nothing for a retry, the line says `the first prompt`.

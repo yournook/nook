@@ -64,7 +64,17 @@ The `outcome` of a check:
 | --- | --- | --- |
 | `base` | string | The base branch, by its name on GitHub. |
 | `times` | number | How often nook brought it in since an agent last worked on the task. |
-| `turn` | object or null | Null if the pull request does not wait for the base branch, or waits for something else too. Otherwise `kind` is `next` if nook brings it in next, or `after` if the pull request of another `task` comes first. |
+| `turn` | object or null | Null if the pull request does not wait for the base branch, or waits for something else too. Otherwise, `kind` says what it waits for. |
+
+The `kind` of a `turn`:
+
+| `kind` | Meaning |
+| --- | --- |
+| `next` | nook brings the base branch in as soon as it can. |
+| `now` | It is the turn of this task, and it does not wait for the base branch at the moment. `since_ms` says when the turn began. |
+| `after` | The pull request of another `task` comes first. `since_ms` says when its turn began, or is null if it has not begun. |
+| `broken` | A gate of another `task` did not pass with the last changes of the base branch. nook waits until the base branch moves or a person updates one of the tasks. |
+| `by_person` | `take_in_base = false` leaves it to a person. |
 
 `push_failed`:
 

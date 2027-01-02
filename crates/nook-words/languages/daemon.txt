@@ -166,6 +166,11 @@ task {id} did not start from the changes of another task, and it has no pull req
 the pull request of task {id} has the last changes of its base branch
 it conflicts in {files}
 {base} on GitHub lacks commits that the task started from
+{base} is at {named} on GitHub and at {fetched} in "origin", so nook merges neither
+a Git setting that says where "origin" is changed while an agent or a lead worked, so nook asks nobody
+GitHub shows no branch {base}
+GitHub was not asked: {why}
+it refused to answer a moment ago; try again in a few minutes
 task {id} has another commit by now, so it was not updated
 try again
 task {id} would go elsewhere than you confirmed, so nothing was pushed

@@ -88,6 +88,32 @@ async fn only_the_commit_that_github_names_is_merged() {
 }
 
 #[tokio::test]
+async fn nobody_is_asked_after_an_agent_changed_whom_git_asks() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("new");
+    let before = fixture.task();
+    let [changed, go] = ["changed", "go"].map(|name| fixture.home.path().join(name));
+    let wait = wait_until_exists(&format!("'{}'", go.display()));
+    let script = format!(
+        "git config core.sshCommand false; touch '{}'; {wait}",
+        changed.display()
+    );
+    let new = NewTask::new(project(), Work::Prompt(script));
+    fixture.scheduler.request(new).await.unwrap();
+    let is_there = move || changed.exists().then_some(()).ok_or("not changed");
+    let waited = spawn_blocking(move || wait_until(LONG, is_there));
+    waited.await.unwrap();
+
+    fixture.round().await;
+    fixture.was_left_alone(&before);
+    let says = "a Git setting that says where \"origin\" is changed while an agent or a lead \
+                worked, so nook asks nobody";
+    assert_eq!(fixture.task().push_failed.unwrap().detail, says);
+    assert_eq!(fixture.github.tip_questions(), Vec::<String>::new());
+    fs::write(go, "").unwrap();
+}
+
+#[tokio::test]
 async fn a_base_branch_that_moves_between_the_two_questions_is_asked_for_again() {
     let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
     let before = fixture.github.branch("main").unwrap();

@@ -186,7 +186,8 @@ pub enum TaskCommand {
     ///
     /// If the pull request of the task only lacks the last changes of its base branch,
     /// which the repository requires, this merges those. nook does that by itself too,
-    /// for one pull request at a time, and pushes the merge if the checks pass.
+    /// for one pull request at a time, and pushes the merge if the checks pass. If they
+    /// did not pass then, this brings in what the base branch has by now.
     ///
     /// Only a task that needs review, passed, or failed is updated, and not one that
     /// you rejected. It is refused, and nothing changes, if there is nothing to bring

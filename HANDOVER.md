@@ -66,7 +66,7 @@ All of it on Linux x86-64, with 4 cores, as root unless it says otherwise.
 | --- | --- |
 | The three new Rust tests without the corrections | All three failed, each with the fault of its trace |
 | The same with the corrections | Pass. The one with real daemons also 6 times in a row |
-| `bash formal/tla/ci.sh 52b09789`, which downloads TLC and runs `check.sh` | Passes. Each of the four corrections is missed when it is taken out |
+| `bash formal/tla/ci.sh 52b09789`, which downloads TLC and runs `check.sh` | Passes, in 3.5 minutes. TLC finds each of the four faults again when its correction is taken out |
 | `bash formal/tla/ci.sh HEAD` and `bash formal/ci.sh HEAD` | End at once, because nothing changed |
 | `cargo fmt --all --check` and clippy for the workspace, as in the gates | Clean |
 | `cargo test -p nook-core --locked` | 2395 pass and 11 fail in the library, 271 pass in `tests/all` |
@@ -95,4 +95,4 @@ I did not run the tests of the other crates and of `gui/`, which did not change,
 
 ## Is it worth more?
 
-It did find faults of the kind of #580, so by your measure yes, for this part. The price is a model that somebody has to keep in step with the code by hand, and some minutes of CI for each change of these files (about 6 here, beside other builds and tests). I would keep this one, and write another only for a part with crashes or several actors.
+It did find faults of the kind of #580, so by your measure yes, for this part. The price is a model that somebody has to keep in step with the code by hand, and about 4 minutes of CI for each change of these files. I would keep this one, and write another only for a part with crashes or several actors.

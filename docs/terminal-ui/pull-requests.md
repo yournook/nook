@@ -60,7 +60,7 @@ nook asks GitHub about once a minute, and right after a push. The details show t
 - **Right after a push,** GitHub may not have registered the checks of the commit yet. If a commit has no checks, nook accepts that only two minutes after it pushed the commit. Until then, the card says `▸ Waits for GitHub`.
 - **If GitHub still reports on an earlier commit** than the one that nook pushed last, that doesn't count, and the card waits.
 - **If somebody else pushed to the branch,** for example a merge of `main`, the card says `has other commits`. Your gates didn't check them, so nook doesn't merge the pull request. Merge it on GitHub, which `O` opens. The checks, the reviews, and a conflict that you see are those of the last commit on GitHub. If one of them is wrong, the task needs you as always. If such a commit has no checks, nook accepts that two minutes after GitHub first told nook about the commit.
-- **`behind main`** appears only if the repository requires a branch to be up to date before a merge. nook [brings `main` in by itself](../task-model.md#a-pull-request-that-has-to-be-up-to-date) then, for one pull request at a time. The details say how often it did that, and which task comes first.
+- **`behind main`** appears only if the repository requires a branch to be up to date before a merge. nook then [brings the base branch in by itself](../task-model.md#a-pull-request-that-has-to-be-up-to-date), for one pull request at a time. The details say how often it did that, and which task comes first.
 
 The task stays Passed whatever GitHub says. If something is wrong, it moves to Needs you, and the card says what:
 

@@ -208,14 +208,14 @@ async fn nothing_is_brought_in_with_a_merge_queue_or_without_the_rule() {
     let before = fixture.task();
     fixture.github.say_of_the_rule(Some(false));
     fixture.round().await;
-    assert_eq!(fixture.github.rule_questions(), 1);
+    assert_eq!(fixture.github.rule_questions(), ["main"]);
     fixture.was_left_alone(&before);
     assert_eq!(fixture.task().push_failed, None);
 
     fixture.github.say_of_the_rule(Some(true));
     fixture.github.have_merge_queue();
     fixture.round().await;
-    assert_eq!(fixture.github.rule_questions(), 1);
+    assert_eq!(fixture.github.rule_questions(), ["main"]);
     fixture.was_left_alone(&before);
 }
 
@@ -281,9 +281,8 @@ async fn an_approval_stays_for_what_the_person_saw() {
         let says = "every check passed, and a person approved the same changes before";
         assert_eq!(task.reason, says);
         // They are still there for who looks.
-        let kinds: Vec<_> = { fixture.details().await.signals.iter() }
-            .map(|signal| signal.kind)
-            .collect();
+        let signals = fixture.details().await.signals.into_iter();
+        let kinds: Vec<_> = signals.map(|signal| signal.kind).collect();
         assert_eq!(kinds, [SignalKind::ProtectedFileChanged]);
         fixture.push_by_itself(1).await;
         fixture.pass_on_github(1);
@@ -391,4 +390,45 @@ async fn commits_that_only_this_clone_has_leave_it_to_the_person() {
     let failed = fixture.task().push_failed.unwrap();
     let says = "main on GitHub lacks commits that the task started from";
     assert_eq!(failed.detail, says);
+}
+
+/// The rule is about the branch that the pull request goes into, whatever `main` has.
+#[tokio::test]
+async fn the_base_branch_need_not_be_main() {
+    let mut fixture = Fixture::new();
+    fixture.repo.git(&["branch", "develop"]);
+    let settings = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
+    let settings = format!("{settings}[worktree]\nbase = \"develop\"\n");
+    fixture.repo.write_nook_toml(&settings);
+    fixture.repo.commit("work for develop");
+    let remote = fixture.github.repository();
+    let remote = remote.to_str().unwrap();
+    fixture.repo.git(&["push", "-q", remote, "main", "develop"]);
+    fixture.run(MINE).await;
+    fixture.push(id(1)).await;
+    fixture.github.set_base(1, "develop");
+    fixture.pass_on_github(1);
+    fixture.github.require_up_to_date();
+    let before = fixture.task();
+    fixture.others_merge("only-in-main");
+    fixture.round().await;
+    fixture.was_left_alone(&before);
+    assert_eq!(fixture.readiness(), "✓ ready to merge");
+
+    let clone = TestRepo::init(fixture.home.path().join("for-develop"));
+    clone.git(&["pull", "-q", remote, "develop"]);
+    let develop = clone.write("new", "theirs\n").commit("what others did");
+    clone.git(&["push", "-q", remote, "HEAD:develop"]);
+    fixture.round().await;
+    let task = fixture.over(1).await;
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    let own = before.commit.unwrap();
+    let merged = task.commit.unwrap();
+    assert_eq!(fixture.parents(&merged), format!("{own} {develop}"));
+    assert_eq!(task.reason, "every check passed");
+    assert_eq!(fixture.github.rule_questions(), ["develop"]);
+    let said = fixture.details().await.up_to_date.unwrap().describe();
+    assert_eq!(said, "nook brought develop in 1 time");
+    fixture.push_by_itself(1).await;
 }

@@ -667,9 +667,10 @@ impl FakeGitHub {
         self.set("fails-rules", why);
     }
 
+    /// The branches for which GitHub was asked that.
     #[must_use]
-    pub fn rule_questions(&self) -> usize {
-        self.lines("rule-questions").len()
+    pub fn rule_questions(&self) -> Vec<String> {
+        self.lines("rule-questions")
     }
 
     /// Nothing is merged into `main` past the queue then.

@@ -61,6 +61,14 @@ merges() {
     esac
     return "$code"
 }
+# Sets `into` to the commit of the branch that the pull request goes into. It is that of `main` if a
+# test only names another one.
+base_of_pull() {
+    part base main
+    commit_of main
+    into=$commit
+    [ ! -e "$dir/app.git/refs/heads/$part" ] || { commit_of "$part" && into=$commit; }
+}
 # Whether the branch at $1 lacks commits of the base branch at $2, and a rule asks for them.
 is_behind() {
     [ -e "$dir/needs-up-to-date" ] && ! in_app merge-base --is-ancestor "$2" "$1"
@@ -70,11 +78,12 @@ status() {
     commit_of "$part"
     part merged-head "$commit"
     head=$part
+    base_of_pull
     if [ -e "$dir/undecided" ]; then
         mergeable=UNKNOWN merge_state=UNKNOWN
-    elif merges "$head" "$base"; then
+    elif merges "$head" "$into"; then
         mergeable=MERGEABLE merge_state=CLEAN
-        ! is_behind "$head" "$base" || merge_state=BEHIND
+        ! is_behind "$head" "$into" || merge_state=BEHIND
     else
         mergeable=CONFLICTING merge_state=DIRTY
     fi
@@ -83,7 +92,7 @@ status() {
     part draft false
     printf '"isDraft":%s,"mergeStateStatus":"%s","reviewDecision":null,' "$part" "$merge_state"
     part base main
-    printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$part" "$base"
+    printf '"baseRefName":"%s","baseRef":{"target":{"oid":"%s"}},' "$part" "$into"
     enabled=false entry=null removed=''
     [ ! -e "$dir/merge-queue" ] || enabled=true
     # The files have the commit that was queued, and why it was taken out.
@@ -307,7 +316,8 @@ graphql)
     esac
     case "$request" in
     *requiresStrictStatusChecks*)
-        echo rule >> "$dir/rule-questions"
+        asked=${request##*refs/heads/}
+        printf '%s\n' "${asked%%[\\\"]*}" >> "$dir/rule-questions"
         if [ -e "$dir/fails-rules" ]; then
             cat "$dir/fails-rules" >&2
             exit 1
@@ -648,8 +658,8 @@ graphql)
         exit 1
         ;;
     esac
-    commit_of main
-    if is_behind "$head" "$commit"; then
+    base_of_pull
+    if is_behind "$head" "$into"; then
         echo 'gh: Head branch is out of date (HTTP 405)' >&2
         exit 1
     fi

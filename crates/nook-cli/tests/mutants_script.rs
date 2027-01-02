@@ -399,8 +399,7 @@ impl Drop for Bystander<'_> {
 }
 
 /// Leaves a home that cannot be deleted at once, a daemon of nook, and a process in a session of
-/// its own that ignores every polite signal. The test is run twice, and the script can stop the second
-/// run anywhere, so the files with their numbers are never empty.
+/// its own that ignores every polite signal.
 fn leaves(home: &str, ends: &str) -> String {
     format!(
         "run::check::tests::near:0) reaches 0 1 ;;\n\
@@ -409,17 +408,15 @@ fn leaves(home: &str, ends: &str) -> String {
          chmod 0 \"$NOOK_TEST_TMP/nk1/locked\"\n\
          export HOME=\"$NOOK_TEST_TMP/nk1\"\n\
          '{nook}' daemon start || exit 99\n\
-         cat \"$HOME/.nook/daemon.lock\" > '{home}/daemon.new'\n\
-         {detaches} pid '{home}/detached.new'\n\
+         cat \"$HOME/.nook/daemon.lock\" > '{home}/daemon'\n\
+         {detaches} pid '{home}/detached'\n\
          {waits}\n\
-         mv '{home}/daemon.new' '{home}/daemon'\n\
-         mv '{home}/detached.new' '{home}/detached'\n\
          touch '{home}/ready'\n\
          {ends} ;;\n\
          run::check::tests::near:2) exit 1 ;;",
         nook = env!("CARGO_BIN_EXE_nook"),
         detaches = stay_after("ignore HUP ignore INT ignore TERM fork setsid"),
-        waits = wait_until_written(&format!("'{home}/detached.new'")),
+        waits = wait_until_written(&format!("'{home}/detached'")),
     )
 }
 

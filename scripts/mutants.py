@@ -28,7 +28,7 @@ The open files 198 and 199 tell a program which mutant is on, and take the place
 Every program that a test starts inherits them, also one with another environment or in a session of its
 own. So they also show which processes a killed test has left, and this script stops these.
 """
-import collections, filecmp, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time
+import collections, filecmp, json, os, re, secrets, shutil, signal, subprocess, sys, tempfile, threading, time, zlib
 from pathlib import Path
 
 OUT = Path("mutants.out")
@@ -102,7 +102,9 @@ ONLY_MACOS = [
 ALSO_IN = {"crates/nook-core/src/system/launch/wait.rs": "crates/nook-test-support/waiter.rs"}
 
 # Goes to the end of each library and program with mutants. `on` returns the number of the mutant that
-# is on, or 0. Without one, `here` notes the first time that a process gets to a place.
+# is on, or 0. Without one, `here` notes the first time that a process gets to a place. A test of this
+# script runs programs with mutants below a script of its own, whose numbers are about others: its MARK
+# is another one.
 SWITCH = """
 #[allow(warnings, clippy::all)]
 pub(crate) mod nook_mutants {
@@ -112,10 +114,10 @@ pub(crate) mod nook_mutants {
         fn write(fd: i32, from: *const u8, count: usize) -> isize;
     }
     static ON: LazyLock<Option<u32>> = LazyLock::new(|| {
-        let mut text = [0_u8; 20];
+        let mut text = [0_u8; 22];
         let read = unsafe { pread(198, text.as_mut_ptr(), text.len(), 0) };
-        let text = std::str::from_utf8(&text).ok().filter(|_| read == 20)?;
-        text.strip_prefix("nook-mutant ")?.parse().ok()
+        let text = std::str::from_utf8(&text).ok().filter(|_| read == 22)?;
+        text.strip_prefix("nook-MARK ")?.parse().ok()
     });
     static SEEN: [AtomicBool; PLACES] = [const { AtomicBool::new(false) }; PLACES];
     // So the compiler warns wherever this is used, and tells which functions this system compiles.
@@ -459,6 +461,11 @@ def leave_out_what_is_not_compiled(messages, sources, groups):
             mutant["left"] = mutant["left"] or "this system does not compile it"
 
 
+def mark_of(mutants):
+    """Says in the file with the number of a mutant which mutants are meant."""
+    return f"{zlib.crc32(json.dumps([it['name'] for it in mutants]).encode()):08x}"
+
+
 def build(diff, needs_tests):
     """Puts the mutants into the code, builds the tests, and takes them out again. Without a mutant, it
     builds them only if somebody `needs_tests`."""
@@ -482,6 +489,7 @@ def build(diff, needs_tests):
             for mutant in some:
                 mutant["group"] = mutant["place"] = number
     count = len(groups)
+    mark = mark_of(mutants)
     for source in sources.values():
         for function, some in source.groups.items():
             same = {}
@@ -518,12 +526,13 @@ def build(diff, needs_tests):
         check = ["check", "--keep-going", "--lib", "--bins", *[f"-p={name}" for name in packages]]
         tests_too = ["test", "--no-run", "--workspace"]
         commands, messages = [check, tests_too] if groups else [tests_too] * needs_tests, []
+        switch = SWITCH.replace("PLACES", str(count)).replace("MARK", mark)
         while commands:
             for source in sources.values():
                 source.write()
             for name, root in roots.items():
                 text = root.read_text() if name in sources else before[name]
-                root.write_text(text + SWITCH.replace("PLACES", str(count)))
+                root.write_text(text + switch)
             ran, messages = cargo(*commands[0])
             if not ran.returncode:
                 if commands.pop(0) is check:
@@ -591,7 +600,9 @@ class Runner:
         self.lock = threading.Lock()
         self.count = 0
         self.is_over = False
-        self.has_mutants = bool(read("mutants.json"))
+        mutants = read("mutants.json")
+        self.has_mutants = bool(mutants)
+        self.mark = mark_of(mutants)
         # Nobody can write there, so a test that touches the real home directory fails.
         self.no_home = tempfile.mkdtemp()
         os.chmod(self.no_home, 0o500)
@@ -611,7 +622,7 @@ class Runner:
                     home.mkdir(0o700)
                 except FileExistsError:
                     continue
-                (home / "mutant").write_text(f"nook-mutant {number:08}")
+                (home / "mutant").write_text(f"nook-{self.mark} {number:08}")
                 self.homes[number] = home
             return self.homes[number]
 

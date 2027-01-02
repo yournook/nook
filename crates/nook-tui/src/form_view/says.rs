@@ -72,6 +72,12 @@ impl Says {
         self.before.extend(rows.map(|row| (row, style)));
     }
 
+    /// All of it, in as many rows as it takes.
+    pub(crate) fn reason(&mut self, text: &str, style: Style) {
+        let rows = wrap_between_words(text, self.room, usize::MAX).into_iter();
+        self.reasons.extend(rows.map(|row| (row, style)));
+    }
+
     /// Before the daemon said what would be done, says what the dialog `waits` for, and after a
     /// refusal why nothing can be done, and then the `rest`.
     pub(crate) fn plan<'a, T>(
@@ -159,12 +165,15 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
                 says.line(&said, text);
             }
         }
-        Action::HoldMerge | Action::LetNookMerge => {
+        Action::HoldMerge => {
             says.title = merge_hold::title(action, task);
-            let all = overview.map_or_default(|it| merge_hold::says(form, it, &app.keys()));
-            for said in all {
-                says.wrapped(&said, MISSING_ROWS, text);
+            for said in overview.map_or_default(|it| merge_hold::says_of_hold(it, &app.keys())) {
+                says.line(&said, text);
             }
+        }
+        Action::LetNookMerge => {
+            says.title = merge_hold::title(action, task);
+            merge_hold::says_of_release(form, &mut says, text);
         }
         Action::Retry => {
             says.title = say!("Retry task {task}?", task);

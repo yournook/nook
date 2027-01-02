@@ -30,16 +30,19 @@ pub fn too_late(task: &Task) -> Option<&'static str> {
     }
 }
 
-/// Before a release, which ends all of `holds`, so each is named.
 #[must_use]
-pub fn says_of_release(holds: &[MergeHold]) -> Vec<String> {
+pub fn before_release() -> &'static str {
+    say!("It waits for you because:")
+}
+
+/// A release ends all of `holds`, so each is named, and none may be cut.
+#[must_use]
+pub fn reasons(holds: &[MergeHold]) -> Vec<String> {
     let why = holds.iter().map(|hold| {
         let why = one_line(&hold.why().to_string());
         format!("· {}", sentence(&why))
     });
-    { std::iter::once(say!("It waits for you because:").to_owned()) }
-        .chain(why)
-        .collect()
+    why.collect()
 }
 
 #[must_use]
@@ -85,10 +88,31 @@ pub fn said(change: HoldChange, task: &TaskReport) -> Said {
 pub fn why_not(task: &Task) -> String {
     match task.merger() {
         Some(merger) => format!("{}.", sentence(&one_line(&merger.to_string()))),
-        None => say!(
+        None => of_settings(task),
+    }
+}
+
+/// The settings count as the last run has read them.
+fn of_settings(task: &Task) -> String {
+    let id = task.id;
+    if task.state.is_closed() {
+        let state = task.state.words();
+        say!("Task {id} is {state}, so it cannot be merged.", id, state)
+    } else if task.is_merge_turned_off() {
+        say!(
             "The settings do not ask nook to merge task {id} by itself.",
-            id = task.id
-        ),
+            id
+        )
+    } else if task.state.is_pending() && task.settings_to_merge_with().is_none() {
+        say!(
+            "Task {id} has not started yet, and nook reads only then whether it merges it.",
+            id
+        )
+    } else {
+        say!(
+            "When task {id} last started, the settings did not let nook merge it. Its next run reads them again.",
+            id
+        )
     }
 }
 

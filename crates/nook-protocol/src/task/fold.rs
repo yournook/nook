@@ -208,7 +208,7 @@ impl Task {
             Event::PushFailed(failed) => self.push_failed = Some(failed.clone()),
             Event::MergeHeld(change) => self.change_merge_hold(recorded.seq, change),
             Event::MergeStarted(started) => self.merging.start(started),
-            Event::MergeFailed(failed) => self.merging.fail(failed),
+            Event::MergeFailed(failed) => self.merging.fail(recorded.seq, failed),
             Event::ConfigRecorded(config) => {
                 self.retries.keep_rule(&config.retry);
                 self.merging.take_config(config);
@@ -274,8 +274,8 @@ impl Task {
     fn find_commits(&mut self, number: u64, found: &CommitsFound) {
         // A run that prepares goes on with them, so there is nothing to take over.
         self.by_hand = found.by_hand.clone().filter(|_| self.takes_commits());
-        if let Some(origin) = found.by_hand.as_ref().and_then(|it| it.origin_of_others()) {
-            self.merging.hold_because(number, origin);
+        if let Some(by_hand) = &found.by_hand {
+            self.merging.find_commits(number, by_hand);
         }
     }
 
@@ -400,13 +400,14 @@ impl Task {
         if change.to == TaskState::Verifying {
             self.checks_passed = None;
         }
+        // An agent has run since.
+        if change.from == TaskState::Running {
+            self.merging.end_agent(did_nothing);
+            self.gate_cut_off = false;
+        }
         if change.to == TaskState::Running {
             self.account = None;
             self.merging.start_agent(number);
-        }
-        // An agent has run since.
-        if change.from == TaskState::Running {
-            self.gate_cut_off = false;
         }
         if change.to == TaskState::NeedsReview || change.decision.is_some() {
             self.merging.note_need();

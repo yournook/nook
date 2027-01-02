@@ -33,7 +33,7 @@ use crate::pull_request::event::samples::{
     sample_pull_request, sample_push_failed, sample_status, sample_unreachable,
 };
 use crate::pull_request::{
-    FromOthers, HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind,
+    HeldFor, HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind,
 };
 use crate::queue::{Next, Priority};
 use crate::requests::{AskedBy, AskedPart};
@@ -79,13 +79,13 @@ pub fn sample_task() -> TaskReport {
         needs_you: Some(Box::new(sample_needs_you())),
         merge: Box::new(MergeReport {
             merger: Some(sample_merger()),
-            holds: vec![MergeHold::By(FromOthers {
+            holds: vec![MergeHold {
                 number: 5,
-                origin: Origin::Commit {
+                what: HeldFor::By(Origin::Commit {
                     hash: "ba5eba11".to_owned(),
                     by: CommitBy::Person,
-                },
-            })],
+                }),
+            }],
         }),
     }
 }

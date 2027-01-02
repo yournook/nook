@@ -28,8 +28,9 @@ pub(super) fn release(task: &Task) -> Question {
     let shown = task.merge_holds();
     let title = merge_hold::title(HoldChange::Release, task.id);
     let mut question = Question::new(task, Do::LetNookMerge, title, say!("Let nook merge it"));
-    let why = merge_hold::says_of_release(&shown);
-    question.says.extend(why.iter().map(|line| one_line(line)));
+    question.says.push(merge_hold::before_release().to_owned());
+    let reasons = merge_hold::reasons(&shown);
+    question.says.extend(reasons.iter().map(|it| one_line(it)));
     question.says.push(merge_hold::after_release().to_owned());
     question.plan = Plan::Release(shown);
     question

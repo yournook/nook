@@ -9,7 +9,8 @@ use common::project::{FAKE, GitHubProject};
 use nook_core::records::task::{TaskId, TaskState};
 use nook_protocol::event::{Event, PullRequest};
 use nook_test_support::{
-    FakeAgent, FakeGitHub, Step, TempHome, Terminal, git, wait_until, write_executable,
+    FakeAgent, FakeGitHub, Step, TempHome, Terminal, git, stderr_of, stdout_of, wait_until,
+    write_executable,
 };
 use serde_json::{Value, json};
 
@@ -320,10 +321,25 @@ fn a_task_that_is_held_back_from_its_start_waits_until_it_is_released() {
     let waits = "you merge it, because you hold it back\n";
     assert!(status.contains(waits), "{status}");
 
+    // Nobody is there to read what it ends.
     let release = ["task", "hold-merge", "1", "--release"];
+    let number = fixture.details(1)["merge_holds"][0]["number"].to_string();
+    let refused = fixture.nook(&release, 1);
+    let holds = format!("task 1 waits for you because\n  {number}: you hold it back\n");
+    assert_eq!(stdout_of(&refused), holds);
+    let command = format!("`nook task hold-merge 1 --release {number}`");
+    let how = stderr_of(&refused);
+    assert!(
+        how.contains("changed nothing") && how.contains(&command),
+        "{how}"
+    );
+    let other = fixture.refused(&[&release[..], &["999"]].concat());
+    assert!(other.contains("999 does not hold task 1 back"), "{other}");
+    assert!(fixture.prints(&["status", "1"]).contains(waits));
+
     assert_eq!(
-        fixture.prints(&release),
-        "task 1 waited for you because\n  you hold it back\ntask 1: nook merges it by itself\n"
+        fixture.prints(&[&release[..], &[&number]].concat()),
+        "task 1: nook merges it by itself\n"
     );
     assert_eq!(
         fixture.prints(&release),
@@ -331,11 +347,29 @@ fn a_task_that_is_held_back_from_its_start_waits_until_it_is_released() {
     );
     assert_eq!(
         fixture.prints(&["task", "hold-merge", "1"]),
-        "task 1 waits for you to merge it, and `nook task hold-merge 1 --release` lets nook do it \
-         again\n"
+        "task 1 waits for you to merge it, and `nook task hold-merge 1 --release` can let nook do \
+         it again\n"
     );
-    let status = fixture.prints(&["status", "1"]);
-    assert!(status.contains(waits), "{status}");
+
+    for (answer, says, then) in [
+        (b"n\r", "changed nothing", waits),
+        (
+            b"y\r",
+            "task 1: nook merges it by itself",
+            "nook merges it by itself\n",
+        ),
+    ] {
+        let mut terminal = fixture.open(&release, 24, 100);
+        terminal.wait_for_text(LONG, "Go on? [y/N]");
+        let asked = terminal.screen_text();
+        assert!(asked.contains(": you hold it back"), "{asked}");
+        terminal.send(answer);
+        let status = terminal.wait_for_exit(LONG);
+        let screen = terminal.screen_text();
+        assert!(status.success() && screen.contains(says), "{screen}");
+        let status = fixture.prints(&["status", "1"]);
+        assert!(status.contains(then), "{status}");
+    }
 }
 
 #[test]

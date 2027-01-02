@@ -181,6 +181,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "show_task",
         "read_text",
         "count_operations",
+        "check_settings",
         "list_commits",
         "show_history",
         "list_projects",

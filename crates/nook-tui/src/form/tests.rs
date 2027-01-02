@@ -59,7 +59,7 @@ pub(super) fn board(state: TaskState, size: (u16, u16)) -> App {
 }
 
 /// Leaves out what reads the agents.
-fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
+pub(super) fn requests(app: &mut App) -> Vec<(u64, super::Purpose, Request)> {
     let asks = app.asks.drain(..).map(answers::asked);
     asks.filter_map(|asked| match asked {
         (form, Asked::Do(_, purpose, request)) => Some((form, purpose, *request)),

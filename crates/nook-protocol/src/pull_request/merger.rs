@@ -1,12 +1,13 @@
 //! Who merges the pull request of a task, and why, as every client says it. What may be merged is
 //! decided by [`Task::merge_by_nook`].
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
-use super::{ByNook, FromOthers, Never, PullRequestStatus, Wait};
+use super::{ByNook, Never, PullRequestState, PullRequestStatus, Wait, about_other_commits};
 use crate::by_hand::CommitBy;
 use crate::event::Origin;
 use crate::task::{Need, Task, TaskId, TaskState};
@@ -37,11 +38,19 @@ pub struct MergeReport {
 
 /// What holds a task back until a person releases it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MergeHold {
+    /// That of the event that said it last. So a release names what a person has read, and an equal
+    /// reason that came later has another number. One event can give two reasons.
+    pub number: u64,
+    pub what: HeldFor,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum MergeHold {
+pub enum HeldFor {
     ByPerson,
     /// Not all of it is from a person who asked for it and an agent of Nook who wrote it.
-    By(FromOthers),
+    By(Origin),
     /// GitHub refused the merge, or said something else than Nook expects.
     Refused(String),
 }
@@ -103,6 +112,11 @@ pub enum WhyKind {
     MessagesUnread,
     NotPassed,
     NothingRan,
+    /// From here to the next note, Nook has nothing that it could merge.
+    PullRequestClosed,
+    OtherCommits,
+    DidNotPass,
+    /// Nook could merge it, but leaves it to a person.
     OtherBase,
     OpenComment,
     Unread,
@@ -126,6 +140,12 @@ impl fmt::Display for Merger {
                 "nook merges it by itself, but {why}",
                 why = all_of(&self.why)
             ),
+            MergedBy::Person if self.is_out_of_reach() => {
+                say!(
+                    "nook does not merge it, because {why}",
+                    why = all_of(&self.why)
+                )
+            }
             MergedBy::Person => say!("you merge it, because {why}", why = all_of(&self.why)),
         };
         f.write_str(&text)
@@ -137,6 +157,24 @@ impl Merger {
     #[must_use]
     pub fn is_held_too_late(&self) -> bool {
         self.why.iter().any(|why| why.kind.is_too_late())
+    }
+
+    /// A person could not merge it either.
+    fn is_out_of_reach(&self) -> bool {
+        let kinds = [WhyKind::PullRequestClosed, WhyKind::DidNotPass];
+        self.why.iter().any(|why| kinds.contains(&why.kind))
+    }
+}
+
+impl Merger {
+    /// To release the task would not help.
+    fn only_person(why: Why) -> Self {
+        Self {
+            by: MergedBy::Person,
+            is_merged: false,
+            why: vec![why],
+            can: None,
+        }
     }
 }
 
@@ -158,12 +196,31 @@ pub(crate) fn all_of(reasons: &[Why]) -> String {
 impl MergeHold {
     #[must_use]
     pub fn why(&self) -> Why {
-        match self {
-            Self::ByPerson => Why::new(WhyKind::HeldByPerson, None),
-            Self::By(from) => Why::from(&from.origin),
-            Self::Refused(why) => Why::new(WhyKind::Refused, Some(why.clone())),
+        match &self.what {
+            HeldFor::ByPerson => Why::new(WhyKind::HeldByPerson, None),
+            HeldFor::By(origin) => Why::from(origin),
+            HeldFor::Refused(why) => Why::new(WhyKind::Refused, Some(why.clone())),
         }
     }
+}
+
+/// For a release of all `holds`.
+#[must_use]
+pub fn numbers_of(holds: &[MergeHold]) -> Vec<u64> {
+    let numbers: BTreeSet<u64> = holds.iter().map(|hold| hold.number).collect();
+    numbers.into_iter().collect()
+}
+
+/// The command for a release of what has these numbers. Without any, it says what holds the task
+/// and asks.
+#[must_use]
+pub fn command_to_release(task: TaskId, numbers: &[u64]) -> String {
+    let numbers: Vec<_> = numbers.iter().map(u64::to_string).collect();
+    let command = format!(
+        "nook task hold-merge {task} --release {}",
+        numbers.join(",")
+    );
+    command.trim_end().to_owned()
 }
 
 impl WhyKind {
@@ -192,7 +249,7 @@ impl WhyKind {
             Self::CommitByHand => say!("you made a commit"),
             Self::CommitUnknown => say!("nook cannot tell who made a commit"),
             Self::FilesByHand => say!("nook cannot tell who changed its files"),
-            Self::FilesOfGate => say!("a gate was interrupted and left files"),
+            Self::FilesOfGate => say!("files changed after a gate was interrupted"),
             Self::FilesInGates => say!("files changed while its gates ran"),
             Self::FilesUnseen => say!("nook could not look whether somebody changed its files"),
             Self::FilesUnwatched => {
@@ -210,6 +267,9 @@ impl WhyKind {
             Self::MessagesUnread => say!("nook could not read the messages of its commits"),
             Self::NotPassed => say!("not all that GitHub ran ended well"),
             Self::NothingRan => say!("no check ran on GitHub"),
+            Self::PullRequestClosed => say!("its pull request is closed"),
+            Self::OtherCommits => say!("it has commits that nook did not push"),
+            Self::DidNotPass => say!("the task did not pass"),
             Self::OtherBase => say!("it goes into another branch now"),
             Self::OpenComment => say!("a comment on a line is not resolved"),
             Self::Unread => say!("GitHub has more about it than nook reads"),
@@ -341,7 +401,10 @@ impl Task {
     /// it or the task is closed without a merge.
     #[must_use]
     pub fn merger(&self) -> Option<Merger> {
-        if self.state == TaskState::Merged {
+        let is_on = self.asks_nook_to_merge() && !self.is_merge_turned_off();
+        let status = self.pull_request_status.as_ref();
+        let is_merged = status.is_some_and(|it| it.state == PullRequestState::Merged);
+        if self.state == TaskState::Merged || is_on && is_merged {
             let by = if self.was_merged_by_nook() {
                 MergedBy::Nook
             } else {
@@ -354,10 +417,18 @@ impl Task {
                 can: None,
             });
         }
-        if !self.asks_nook_to_merge() || self.is_merge_turned_off() {
+        if !is_on {
             return None;
         }
-        let by_nook = self.merge_by_nook(self.project_is_stopped);
+        if let Some(kind) = self.nothing_to_merge() {
+            return Some(Merger::only_person(Why::new(kind, None)));
+        }
+        let by_nook = match self.merge_by_nook(self.project_is_stopped) {
+            ByNook::NotYet(wait @ (Wait::Readiness | Wait::NoAnswer)) => {
+                ByNook::NotYet(self.keeps_nook_from_it_later().unwrap_or(wait))
+            }
+            other => other,
+        };
         let holds = self.merge_holds();
         let (by, why) = match &by_nook {
             ByNook::Off => return None,
@@ -366,15 +437,7 @@ impl Task {
                 let why = self.too_late_for(&holds).into_iter().chain(why);
                 (MergedBy::Person, why.collect())
             }
-            // Releasing it would not help.
-            ByNook::Never(never) => {
-                return Some(Merger {
-                    by: MergedBy::Person,
-                    is_merged: false,
-                    why: vec![never.why()],
-                    can: None,
-                });
-            }
+            ByNook::Never(never) => return Some(Merger::only_person(never.why())),
             ByNook::Held { .. } => {
                 let why = Why::new(WhyKind::ProjectStopped, None);
                 (MergedBy::Nook, vec![why])
@@ -397,21 +460,31 @@ impl Task {
         })
     }
 
-    /// Everything that a release ends, also if Nook would not merge the task then. What the person
-    /// did themselves comes first, and then the rest as it came.
+    /// There is no open pull request with a commit that the gates passed, unless GitHub can still
+    /// merge the one that it has.
+    fn nothing_to_merge(&self) -> Option<WhyKind> {
+        let status = self.pull_request_status.as_ref();
+        if status.is_some_and(|it| it.state == PullRequestState::Closed) {
+            return Some(WhyKind::PullRequestClosed);
+        }
+        if self.is_in_merge_queue() || self.is_held_too_late(self.project_is_stopped) {
+            return None;
+        }
+        let pushed = self.pull_request.as_ref();
+        if about_other_commits(&self.readiness_on_github(), pushed, status).is_some() {
+            return Some(WhyKind::OtherCommits);
+        }
+        let has_stopped = matches!(self.state, TaskState::Failed | TaskState::Error);
+        (has_stopped && self.next_start().is_none()).then_some(WhyKind::DidNotPass)
+    }
+
+    /// What to say beside the state of a task before it is ready: that Nook will not merge it. That
+    /// it did not pass is the state itself.
     #[must_use]
-    pub fn merge_holds(&self) -> Vec<MergeHold> {
-        let by_person = self.change_merge_holds(true, &[]).is_empty();
-        let by_person = by_person.then_some(MergeHold::ByPerson);
-        let others = self.others_in_it().iter();
-        let refused = match self.merge_by_nook(false) {
-            ByNook::Never(Never::Refused(why)) => Some(MergeHold::Refused(why.to_owned())),
-            _ => None,
-        };
-        { by_person.into_iter() }
-            .chain(others.cloned().map(MergeHold::By))
-            .chain(refused)
-            .collect()
+    pub fn left_to_person(&self) -> Option<Merger> {
+        let merger = self.merger().filter(|_| self.state != TaskState::Passed)?;
+        let is_new = merger.why.iter().all(|why| why.kind != WhyKind::DidNotPass);
+        (merger.by == MergedBy::Person && !merger.is_merged && is_new).then_some(merger)
     }
 
     /// Before the person holds it back: whether that comes too late to keep GitHub from the merge.
@@ -438,8 +511,8 @@ impl Task {
     }
 
     fn why_held(&self, hold: &MergeHold) -> Why {
-        match hold {
-            MergeHold::ByPerson => Why::new(
+        match hold.what {
+            HeldFor::ByPerson => Why::new(
                 self.kind_if_held(self.is_held_too_late(self.project_is_stopped)),
                 None,
             ),
@@ -449,7 +522,7 @@ impl Task {
 
     /// What to say before the `holds`. That of the person says it itself.
     fn too_late_for(&self, holds: &[MergeHold]) -> Option<Why> {
-        let kind = if holds.contains(&MergeHold::ByPerson) {
+        let kind = if holds.iter().any(|hold| hold.what == HeldFor::ByPerson) {
             return None;
         } else if self.is_in_merge_queue() {
             WhyKind::QueueMayMerge

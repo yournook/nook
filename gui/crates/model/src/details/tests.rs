@@ -35,8 +35,8 @@ fn the_pull_request_says_who_merges_it() {
         Look::Text(text) => Some(text),
         _ => None,
     });
-    let says = "\nMerge: You merge it, because a gate was interrupted and left files \
-                (src/plan.rs, src/invoice.rs and 1 more)\n";
+    let says = "\nMerge: You merge it, because files changed after a gate was \
+                interrupted (src/plan.rs, src/invoice.rs and 1 more)\n";
     assert!(texts.any(|text| text.contains(says)), "{sections:#?}");
 }
 

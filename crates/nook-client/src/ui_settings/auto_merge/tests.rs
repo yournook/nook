@@ -1,6 +1,10 @@
 use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::thread;
 
 use nook_protocol::paths::NookDir;
+use nook_protocol::protocol::{Request, Response};
 use nook_test_support::TempHome;
 
 use super::{look, turn};
@@ -53,4 +57,41 @@ fn a_file_with_a_mistake_is_left_alone() {
         why.starts_with("~/.nook/nook.toml cannot be read: "),
         "{why}"
     );
+}
+
+/// The daemon knows also which names can be in it.
+#[test]
+fn a_mistake_that_only_the_daemon_finds_is_said_instead_of_on() {
+    let home = TempHome::new();
+    let nook = NookDir::new(home.path());
+    let file = nook.config_file();
+    let text = "[pull_request]\nauto_merge = true\nmerge = \"fast\"\n";
+    fs::write(&file, text).unwrap();
+    assert_eq!(look(&nook), Ok(true), "no daemon runs");
+
+    let listener = UnixListener::bind(nook.socket()).unwrap();
+    let mistakes = [Some("It is wrong:\nunknown `merge`"), None];
+    let asked = [mistakes[0], mistakes[0], mistakes[1]];
+    let daemon = thread::spawn(move || {
+        for mistake in asked {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            let mut lines = BufReader::new(stream.try_clone().unwrap());
+            lines.read_line(&mut line).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Request>(&line).unwrap(),
+                Request::CheckSettings
+            );
+            let mistake = mistake.map(str::to_owned);
+            let answer = Response::SettingsChecked { mistake };
+            let answer = serde_json::to_string(&answer).unwrap();
+            writeln!(stream, "{answer}").unwrap();
+        }
+    });
+    let expected = Err("It is wrong: unknown `merge`".to_owned());
+    assert_eq!(look(&nook), expected);
+    assert_eq!(turn(&nook, false), expected);
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    assert_eq!(look(&nook), Ok(true));
+    daemon.join().unwrap();
 }

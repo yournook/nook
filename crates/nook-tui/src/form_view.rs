@@ -75,6 +75,7 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) -> Option<(u16,
     if form.said.is_some() {
         form.was_drawn();
     }
+    form.release.was_drawn(says_it);
     let task = form.task().filter(|_| ui.hits.len() > places);
     if let Some(preview) = form.preview_mut() {
         preview.set_drawn(task.is_some());
@@ -136,8 +137,15 @@ fn draw_form(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> Optio
     let title = app.titled(&says.title, form.task());
     let (hue, _) = main_button(app, form);
     let mut rest = ui.form(screen, frame, (&title, hue)).inset();
-    last_row(app, form, &mut ui, rest.take_bottom(1));
-    put_error(&mut ui, rest.take_bottom(len(error.len())), &error);
+    let buttons = rest.take_bottom(1);
+    let below = rest.take_bottom(len(error.len()));
+    let shown = usize::from(shown);
+    form.scroll = form.scroll.min(says.reasons.len().saturating_sub(shown));
+    let has_room = usize::from(rest.height).saturating_sub(says.before.len());
+    form.release
+        .show(form.scroll, shown.min(has_room), says.reasons.len());
+    last_row(app, form, &mut ui, buttons);
+    put_error(&mut ui, below, &error);
 
     let first = rest.row(0);
     put_rows(&mut ui, &mut rest, &says.before);
@@ -149,8 +157,6 @@ fn draw_form(app: &App, form: &mut Form, ui: &mut Ui<'_>, screen: Rect) -> Optio
         cursor = named_row(app, form, &mut ui, rest.take_top(1), Row::Title);
         rest.take_top(1);
     }
-    let shown = usize::from(shown);
-    form.scroll = form.scroll.min(says.reasons.len().saturating_sub(shown));
     let visible = says.reasons.iter().skip(form.scroll).take(shown);
     put_rows(&mut ui, &mut rest, visible.chain(&says.after));
     if field_rows > 0 {
@@ -426,6 +432,7 @@ fn main_button(app: &App, form: &Form) -> (Hue, String) {
                     _ => say!("Push and open"),
                 },
                 Action::Drop if drop::is_cancelled(app, task) => say!("Cancel it"),
+                Action::LetNookMerge if !form.release.is_read() => say!("Read on"),
                 other => other.label(),
             };
             (action.hue(), verb)

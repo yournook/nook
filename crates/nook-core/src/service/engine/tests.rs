@@ -40,6 +40,27 @@ fn everything_is_answered_once_no_request_is_left() {
 }
 
 #[tokio::test]
+async fn the_mistake_in_the_own_settings_is_told() {
+    let home = TempHome::new();
+    let engine = engine_of(&home);
+    let check = async || match engine.handle(Request::CheckSettings, Peer::own()).await {
+        Reply::One(Response::SettingsChecked { mistake }) => mistake,
+        reply => panic!("{reply:?}"),
+    };
+    assert_eq!(check().await, None, "there is no file");
+
+    let file = NookDir::new(home.nook_dir()).config_file();
+    let text = "[pull_request]\nauto_merge = true\n";
+    fs::create_dir_all(home.nook_dir()).unwrap();
+    fs::write(&file, text).unwrap();
+    assert_eq!(check().await, None);
+
+    fs::write(&file, format!("{text}mergemethod = 1\n")).unwrap();
+    let mistake = check().await.unwrap();
+    assert!(mistake.contains("mergemethod"), "{mistake}");
+}
+
+#[tokio::test]
 async fn who_watches_the_usage_learns_which_agents_cannot_tell_theirs() {
     let home = TempHome::new();
     add_project_with_opencode(&home);

@@ -64,7 +64,10 @@ impl App {
                 let shift = key.modifiers.contains(KeyModifiers::SHIFT);
                 let scrolls = matches!(
                     form.purpose,
-                    Purpose::Act(Action::Approve | Action::PullRequest | Action::Fix, _)
+                    Purpose::Act(
+                        Action::Approve | Action::PullRequest | Action::Fix | Action::LetNookMerge,
+                        _
+                    )
                 );
                 let picks = form.way == Way::Pick;
                 if let KeyCode::Char(key) = code

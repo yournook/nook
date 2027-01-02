@@ -100,10 +100,10 @@ fn retries(overview: &Task) -> Option<String> {
     (!is_new).then(|| say!("retries: {retries}", retries = report.describe()))
 }
 
-/// Before it is ready, nothing else says that Nook will not merge it.
 fn held_back(overview: &Task) -> Option<String> {
-    let merger = { overview.merger() }.filter(|_| overview.state != TaskState::Passed)?;
-    (merger.by == MergedBy::Person && !merger.is_merged).then(|| one_line(&merger.to_string()))
+    overview
+        .left_to_person()
+        .map(|merger| one_line(&merger.to_string()))
 }
 
 /// What comes next for a task that needs the user is what [`Then`] says. The text is for [`fill`].

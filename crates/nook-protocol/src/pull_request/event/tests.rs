@@ -1,5 +1,6 @@
 use super::Origin;
 use crate::by_hand::CommitBy;
+use crate::pull_request::Why;
 
 /// docs/security-model.md#the-lead-of-a-project-or-a-group
 #[test]
@@ -40,7 +41,10 @@ fn a_person_reads_what_is_in_a_task_before_they_let_nook_merge_it() {
             files(1),
             "nook cannot tell who changed its files (a, src/b and 1 more)",
         ),
-        (in_gates, "a gate was interrupted and left files (a, src/b)"),
+        (
+            in_gates,
+            "files changed after a gate was interrupted (a, src/b)",
+        ),
         (
             unseen,
             "nook could not look whether somebody changed its files (no answer)",
@@ -50,6 +54,6 @@ fn a_person_reads_what_is_in_a_task_before_they_let_nook_merge_it() {
             "an agent ran before nook looked whether somebody changed its files",
         ),
     ] {
-        assert_eq!(origin.describe(), expected);
+        assert_eq!(Why::from(&origin).to_string(), expected);
     }
 }

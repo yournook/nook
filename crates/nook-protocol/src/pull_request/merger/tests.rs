@@ -1,14 +1,18 @@
 use strum::VariantArray as _;
 
-use super::{HoldChange, MergeHold, MergedBy, Merger, WhyKind, all_of};
+use super::{
+    HeldFor, HoldChange, MergeHold, MergedBy, Merger, WhyKind, all_of, command_to_release,
+};
 use crate::cause::{ActionKind, CauseKind};
 use crate::check::event::samples::sample_result;
 use crate::event::samples::{created, recorded};
 use crate::event::{
     CheckStarted, Event, HoldBy, MergeFailed, MergeHeld, MergeStarted, Origin, TaskCreated,
 };
-use crate::protocol::Request;
-use crate::pull_request::event::samples::{sample_merge_started, sample_pull_request};
+use crate::protocol::{Allowed, Request};
+use crate::pull_request::event::samples::{
+    sample_merge_started, sample_pull_request, sample_unreachable,
+};
 use crate::pull_request::merger::samples::{sample_run_to_merge, sample_status_to_merge};
 use crate::pull_request::{
     Comment, MergeQueue, NotPassed, PullRequestState, PullRequestStatus, Readiness, Review,
@@ -30,11 +34,6 @@ fn of(created: TaskCreated) -> Task {
 
 fn ready() -> Task {
     of(created("nook/1"))
-}
-
-fn by(task: &Task, origin: &Origin) -> MergeHold {
-    let held = task.others_in_it().iter().find(|it| it.origin == *origin);
-    MergeHold::By(held.unwrap().clone())
 }
 
 fn told(task: &Task, change: impl FnOnce(&mut PullRequestStatus)) -> Task {
@@ -186,7 +185,7 @@ fn what_holds_a_task_back_is_said_and_ends_with_a_release() {
                 more: 0,
                 is_interrupted: true,
             }),
-            "you merge it, because a gate was interrupted and left files (a, b)",
+            "you merge it, because files changed after a gate was interrupted (a, b)",
         ),
         (
             because(Origin::InGates {
@@ -302,7 +301,8 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
         detail: "not allowed".to_owned(),
         was_held: false,
     });
-    let task = with(&because(Origin::Issue), [refused, by_person()]);
+    let by_issue = held(HoldBy::Nobody, Some(Origin::Issue));
+    let task = with(&ready(), [by_issue, refused, by_person()]);
     let merger = merger(&task);
     assert_eq!(
         merger.to_string(),
@@ -315,10 +315,14 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
     );
     assert_eq!(task.causes()[0].detail, Some(all_of(&merger.why)));
     let holds = task.merge_holds();
-    let refused = MergeHold::Refused("not allowed".to_owned());
+    let expected = [
+        (3, HeldFor::ByPerson),
+        (1, HeldFor::By(Origin::Issue)),
+        (2, HeldFor::Refused("not allowed".to_owned())),
+    ];
     assert_eq!(
         holds,
-        [MergeHold::ByPerson, by(&task, &Origin::Issue), refused]
+        expected.map(|(number, what)| MergeHold { number, what })
     );
     let said: Vec<_> = holds.iter().map(MergeHold::why).collect();
     assert_eq!(said, merger.why);
@@ -327,18 +331,155 @@ fn every_reason_is_said_and_a_release_is_about_all_of_them() {
         task: task.id,
         run: Some(3),
     };
+    let request = Request::release_merge("app".parse().unwrap(), seen, &holds);
+    // A lead shows the person this command, and one without numbers would end nothing.
+    let command = "nook task hold-merge 1 --release 1,2,3".to_owned();
+    assert_eq!(request.allowed(), Allowed::WithYes(command));
+    assert_eq!(
+        command_to_release(task.id, &[]),
+        "nook task hold-merge 1 --release"
+    );
     let Request::HoldMerge {
         run, held, shown, ..
-    } = Request::release_merge("app".parse().unwrap(), seen, &holds)
+    } = request
     else {
         unreachable!();
     };
     assert_eq!((held, run), (false, Some(3)));
-    assert_eq!(shown, [task.others_in_it()[0].number]);
     let released = task.change_merge_holds(held, &shown).into_iter();
     let released = with(&task, released.map(Event::MergeHeld));
     assert_eq!(released.merge_holds(), []);
     assert_eq!(readiness(&released), "✓ ready, nook merges it");
+}
+
+/// What Nook cannot merge, whatever a person releases.
+#[test]
+fn a_task_without_anything_to_merge_says_so_and_cannot_be_released() {
+    let is_closed = |task: &Task| told(task, |status| status.state = PullRequestState::Closed);
+    let has_others = |task: &Task| told(task, |status| status.commit = "0123".to_owned());
+    let moved = |to| {
+        let change = crate::event::samples::change(TaskState::Verifying, to, "why");
+        Event::StateChanged(change)
+    };
+    let is_in = |task: &Task, state| with(task, [moved(state)]);
+    let closed = "nook does not merge it, because its pull request is closed";
+    let others = "you merge it, because it has commits that nook did not push";
+    let failed = "nook does not merge it, because the task did not pass";
+    for task in [
+        ready(),
+        because(Origin::Lead),
+        with(&ready(), [by_person()]),
+    ] {
+        for (task, says) in [
+            (is_closed(&task), closed),
+            (has_others(&task), others),
+            (is_in(&task, TaskState::Failed), failed),
+            (is_in(&task, TaskState::Error), failed),
+        ] {
+            let merger = merger(&task);
+            assert_eq!(merger.to_string(), says);
+            assert_eq!((merger.by, merger.can), (MergedBy::Person, None), "{says}");
+            assert!(!task.allows(ActionKind::LetNookMerge), "{says}");
+            let can_change = |change| task.can_change_hold(change);
+            assert!(!can_change(HoldChange::Hold) && !can_change(HoldChange::Release));
+        }
+    }
+    assert_eq!(
+        merger(&is_in(&ready(), TaskState::Running)).by,
+        MergedBy::Nook
+    );
+
+    // GitHub can still merge what it has, whatever became of the task.
+    let queued = is_in(&in_queue(&ready()), TaskState::Failed);
+    assert_eq!(merger(&queued).by, MergedBy::Nook);
+    let started = Event::MergeStarted(sample_merge_started_of_ready());
+    let sent = with(&ready(), [started, by_person(), moved(TaskState::Failed)]);
+    assert!(merger(&sent).is_held_too_late());
+}
+
+/// The person merged it while the task could not be closed.
+#[test]
+fn a_task_whose_pull_request_was_merged_is_merged_by_nobody_anymore() {
+    let task = told(&ready(), |status| status.state = PullRequestState::Merged);
+    assert_eq!(merger(&task).to_string(), "a person merged it");
+    assert_eq!(merger(&task).can, None);
+}
+
+/// Before the pull request can be merged, nobody is told that Nook merges it then.
+#[test]
+fn what_leaves_the_merge_to_a_person_is_said_while_the_checks_run() {
+    type Change = fn(&mut PullRequestStatus);
+    fn comment() -> Comment {
+        Comment {
+            author: "noor".to_owned(),
+            path: Some("src/lib.rs".to_owned()),
+            line: None,
+            body: "Why?".to_owned(),
+            by_member: true,
+        }
+    }
+    let known: [(Change, &str); 4] = [
+        (
+            |it| it.base = "release".into(),
+            "it goes into another branch now (release)",
+        ),
+        (
+            |it| it.comments = vec![comment()],
+            "a comment on a line is not resolved (noor)",
+        ),
+        (
+            |it| it.has_more = true,
+            "GitHub has more about it than nook reads",
+        ),
+        (
+            |it| it.base_now.as_mut().unwrap().merge_base = Some("0ther".to_owned()),
+            "GitHub compares it with another commit than the gates did",
+        ),
+    ];
+    for (change, why) in known {
+        let task = told(&ready(), |status| {
+            change(status);
+            status.has_checks_to_come = true;
+        });
+        let says = format!("you merge it, because {why}");
+        assert_eq!(merger(&task).to_string(), says);
+        assert_eq!(readiness(&task), "▸ checks run, then you merge it", "{why}");
+        // It can change before the checks have ended.
+        assert_eq!(merger(&task).can, Some(HoldChange::Hold));
+
+        let silent = Event::PullRequestUnreachable(sample_unreachable());
+        let silent = with(&told(&ready(), change), [silent]);
+        assert_eq!(merger(&silent).to_string(), says);
+
+        // GitHub has said it about the commit before the last one.
+        let newer = Task {
+            commit: Some("newer".to_owned()),
+            ..task
+        };
+        assert_eq!(merger(&newer).by, MergedBy::Nook, "{why}");
+    }
+    let unknown = told(&ready(), |status| {
+        status.base_now = None;
+        status.has_checks_to_come = true;
+    });
+    assert_eq!(merger(&unknown).to_string(), "nook merges it by itself");
+}
+
+/// Beside another state, nothing else says it.
+#[test]
+fn a_task_that_is_not_ready_says_that_it_is_left_to_a_person() {
+    let moved = |from, to| Event::StateChanged(crate::event::samples::change(from, to, "why"));
+    let works = || moved(TaskState::Passed, TaskState::Running);
+    let says = |task: &Task| task.left_to_person().map(|it| it.to_string());
+    let held = with(&ready(), [by_person(), works()]);
+    let expected = "you merge it, because you hold it back".to_owned();
+    assert_eq!(says(&held), Some(expected));
+    assert_eq!(says(&with(&ready(), [by_person()])), None, "it is ready");
+    assert_eq!(says(&with(&ready(), [works()])), None, "nook merges it");
+    let failed = with(&held, [moved(TaskState::Verifying, TaskState::Failed)]);
+    assert_eq!(says(&failed), None, "its state says it");
+    let merged = told(&held, |it| it.state = PullRequestState::Merged);
+    assert_eq!(says(&merged), None);
 }
 
 /// Whether the files are of a gate is told from what had happened before.
@@ -395,7 +536,11 @@ fn files_that_changed_after_a_gate_had_started_are_not_said_to_be_of_somebody() 
         ),
     ] {
         let task = with(&with(&gates, before), [held()]);
-        assert_eq!(task.merge_holds(), [by(&task, &origin)]);
+        let held = task.merge_holds();
+        let [held] = &held[..] else {
+            panic!("{held:?}");
+        };
+        assert_eq!(held.what, HeldFor::By(origin));
     }
 }
 

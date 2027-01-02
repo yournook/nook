@@ -13,11 +13,11 @@
  ┃╰─────────────────────────────────────────────────────────────── ↓ 5 more ─╯┃
  ┃╭─ Pull request #40 ───────────────────────────────────────────────────────╮┃
  ┃│ Fix it                                                                   │┃
- ┃│ In the merge queue, nook/1 into main, 1 commit                           │┃
+ ┃│ ▸ In the merge queue, you hold it back, but the merge queue may still    │┃
+ ┃│ merge it, nook/1 into main, 1 commit                                     │┃
  ┃│                                                                          │┃
  ┃│ Checks on GitHub  ✓ test                                                 │┃
- ┃│ Review            None yet                                               │┃
- ┃╰─────────────────────────────────────────────────────────────── 1-5 of 8 ─╯┃
+ ┃╰─────────────────────────────────────────────────────────────── 1-4 of 9 ─╯┃
  ┃                                                                            ┃
  ┃  space More   q Close   i Talk   M Let nook merge   m No merge    j k Move ┃
  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛

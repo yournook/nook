@@ -480,7 +480,8 @@ mod tests {
         assert_eq!(why.as_deref(), Some(expected));
         assert_eq!(Do::Stop.why_not(&task), None);
         let why = Do::HoldMerge.why_not(&task);
-        let expected = "The settings do not ask nook to merge task 1 by itself.";
+        let expected = "When task 1 last started, the settings did not let nook merge it. \
+                        Its next run reads them again.";
         assert_eq!(why.as_deref(), Some(expected));
     }
 

@@ -91,7 +91,7 @@ Each item of `actions`:
 | `update` | `nook task update` |
 | `open_pull_request` | `nook task pr` |
 | `merge` | `nook task merge`. For `taken_out_of_queue`, it puts the same commit into the merge queue again |
-| `let_nook_merge` | `nook task hold-merge <id> --release`, which [lets nook merge it](../terminal-ui/pull-requests.md#let-nook-merge) |
+| `let_nook_merge` | `nook task hold-merge <id> --release`, which [lets nook merge it](../terminal-ui/pull-requests.md#let-nook-merge). In a script, it needs the numbers from [`merge_holds`](merger.md#merge_holds) |
 | `change` | `nook task change`, with what the task no longer waits for |
 | `attach` | `nook task attach` |
 | `clean` | `nook task clean` |

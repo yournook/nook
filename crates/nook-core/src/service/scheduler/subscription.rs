@@ -5,7 +5,7 @@ use std::num::NonZeroUsize;
 
 use super::Scheduler;
 use crate::Error;
-use crate::records::config::{Config, load_project};
+use crate::records::config::{Config, home_settings, load_project};
 use crate::records::store::EventStore;
 use crate::repository::project::{ProjectName, Registry};
 use crate::service::subscription::Subscription;
@@ -36,6 +36,12 @@ impl Scheduler {
 
     pub(crate) async fn max_parallel(&self, project: &ProjectName) -> Option<NonZeroUsize> {
         { self.config_of(project).await }.map(|config| config.max_parallel)
+    }
+
+    /// What keeps the daemon from taking a setting of `~/.nook/nook.toml`.
+    pub(crate) async fn mistake_in_settings(&self) -> Option<String> {
+        let read = { self.blocking(|this| home_settings(&this.0.nook)) }.await;
+        read.err().map(|error| describe(&error))
     }
 
     pub(super) async fn config_of(&self, project: &ProjectName) -> Option<Config> {

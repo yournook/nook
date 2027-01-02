@@ -7,7 +7,10 @@ pub use base::BaseBranch;
 pub use by_nook::{ByNook, FromOthers, Held, Merging, Never, Wait, skips_ci};
 pub use closing::{YOU_DECIDE, you_decide};
 pub use end::{MergeMethod, MergePlan, MergeTarget, no_open_pull_request};
-pub use merger::{HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind};
+pub use merger::{
+    HeldFor, HoldChange, MergeHold, MergeReport, MergedBy, Merger, Why, WhyKind,
+    command_to_release, numbers_of,
+};
 pub use queue::MergeQueue;
 pub use readiness::{
     Checks, Open, Readiness, about_other_commits, readiness, was_there_before_the_last_push,

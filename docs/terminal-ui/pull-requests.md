@@ -126,7 +126,7 @@ By default, nook merges only what you confirm. To let it merge what passed every
 auto_merge = true
 ```
 
-- **`~/.nook/nook.toml`** is for everything on your machine. `Merge by itself` [in the settings](settings.md#change-them-on-a-screen) turns it on and off there.
+- **`~/.nook/nook.toml`** is for everything on your machine. `Merge by itself` [in the settings](settings.md#change-them-on-a-screen) turns it on and off there. If nook finds a mistake in the file, the switch says so instead, because nook merges nothing then.
 - **The `nook.toml` of the project** counts as it is in the last commit of the default branch on GitHub, so merge that change first. nook never writes this one for you.
 
 It does nothing with `auto = false`, because nook merges only what it also pushes by itself.
@@ -139,7 +139,7 @@ nook then merges the pull request of a task into its base branch once every gate
 |---|---|
 | `✓ ready: you hold it back, so you merge it` | `m` merges it, or `M` lets nook do it |
 | `✓ ready: you made a commit, so you merge it`, or that nook cannot tell who made a commit or changed the files | The same. The details name the commit or the files |
-| `✓ ready: a gate was interrupted and left files, so you merge it` | The same. nook can't tell whether the gate wrote these files or a person, so look at them first. The details and the dialog of `M` name them |
+| `✓ ready: files changed after a gate was interrupted, so you merge it` | The same. nook can't tell whether the gate wrote these files or a person, so look at them first. The details and the dialog of `M` name them |
 | `✓ ready: its text is from an issue, so you merge it`, or that a [lead](lead.md) started it or wrote something for it | The same |
 | `✓ ready: nook could not merge it, so you merge it` | The same. The details have the answer of GitHub |
 | `✓ ready: it needed you before, so you merge it` | `m` merges it. What a person had to look at once, nook never merges |
@@ -150,13 +150,15 @@ If a reason names files, the details show their changes first, and the pull requ
 
 If several things hold a task back, the card has the first one and how many more there are, such as `+1`. The details have all of them, in the order in which they came.
 
+Some tasks nook cannot merge, whatever you allow, and then `M` does nothing. The details say so: the pull request is closed, the task did not pass, or the pull request has commits that nook did not push, so you merge it on GitHub.
+
 **`M` holds a task back, or lets nook merge it again.** Each asks before it does something.
 
 - **Hold it back at any time,** also before there is a pull request. The task then waits for you. `nook run --no-auto-merge` starts a task that way.
 - **A hold can come too late.** If nook has already asked GitHub for the merge, or if the pull request is in the merge queue, GitHub may still merge it, and nook says so. You can take it out of the queue on GitHub.
-- **Letting nook merge ends everything that holds the task back.** The dialog lists all of it. If something new comes up while you read, that still holds the task back, also if it is the same thing once more, and nook says so. Look at the changes before you confirm: nook asks nobody again.
+- **Letting nook merge ends everything that holds the task back.** The dialog lists all of it. If that is more than fits on the screen, `enter` goes on to the next reasons, and lets nook merge only once you have seen the last one. If something new comes up while you read, that still holds the task back, also if it is the same thing once more, and nook says so. Look at the changes before you confirm: nook asks nobody again.
 
-Without a terminal, `nook task hold-merge <id>` holds a task back, and `nook task hold-merge <id> --release` prints what held it back and lets nook merge it. `nook status <id>` shows who merges the task in its row `merge`, and [`--json`](../status-json/merger.md) has every reason.
+Without a terminal, `nook task hold-merge <id>` holds a task back, and `nook task hold-merge <id> --release` prints what holds it back, each reason with a number, and asks you before it lets nook merge it. In a script, nobody can answer, so that changes nothing and prints the command with the numbers, such as `nook task hold-merge 1 --release 7,9`. This one does not ask. It ends exactly the reasons with these numbers, and nothing if one of them does not hold the task back anymore. `nook status <id>` shows who merges the task in its row `merge`, and [`--json`](../status-json/merger.md) has every reason.
 
 ## Merge or close it
 

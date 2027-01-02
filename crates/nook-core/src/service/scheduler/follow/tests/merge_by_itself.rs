@@ -5,7 +5,7 @@
 
 use nook_protocol::event::{HoldBy, MergeHeld, Origin};
 use nook_protocol::pull_request::{
-    BaseChecks, ByNook, Held, MergeQueue, Never, NotPassed, Wait, WhyKind,
+    BaseChecks, ByNook, Held, MergeQueue, Never, NotPassed, Wait, WhyKind, numbers_of,
 };
 use nook_test_support::Suite;
 use serde_json::json;
@@ -350,7 +350,8 @@ async fn settings_that_only_this_clone_has_leave_the_merge_to_a_person() {
 async fn a_person_can_hold_it_back_or_stop_the_project_until_it_begins() {
     let mut fixture = Fixture::about_to_merge().await;
     let hold = async |it: &Fixture, held| {
-        let held = it.scheduler.hold_merge(project(), id(1), held, Vec::new());
+        let shown = numbers_of(&it.task().merge_holds());
+        let held = it.scheduler.hold_merge(project(), id(1), held, shown);
         held.await.unwrap()
     };
     fixture
@@ -562,9 +563,8 @@ impl Fixture {
     }
 
     async fn hold_back(&self, held: bool) -> Task {
-        let held = self
-            .scheduler
-            .hold_merge(project(), id(1), held, Vec::new());
+        let shown = numbers_of(&self.task().merge_holds());
+        let held = self.scheduler.hold_merge(project(), id(1), held, shown);
         held.await.unwrap()
     }
 }

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::by_hand::CommitBy;
 
-use super::{BaseBranch, MergeMethod, Why};
+use super::{BaseBranch, MergeMethod};
 
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
 /// once GitHub has told which pull request it is.
@@ -57,8 +57,8 @@ pub struct MergeHeld {
     /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub what: Option<Origin>,
-    /// The [number](super::FromOthers::number) of the one that is over. An older Nook did not say
-    /// it, and then all of them are.
+    /// The [number](super::MergeHold::number) of the one that is over. An older Nook did not say it,
+    /// and then all of them are.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ends: Option<u64>,
 }
@@ -111,14 +111,6 @@ pub enum Origin {
     Unseen { why: String },
     /// An agent ran without the setting, so Nook did not look.
     Unwatched,
-}
-
-impl Origin {
-    /// For a person who decides whether Nook may merge the task.
-    #[must_use]
-    pub fn describe(&self) -> String {
-        Why::from(self).to_string()
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

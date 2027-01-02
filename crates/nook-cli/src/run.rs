@@ -127,7 +127,7 @@ pub struct RunArgs {
     /// Keep nook from merging the pull request of this task by itself.
     ///
     /// It waits for you then, also if the settings ask nook to merge what passed
-    /// everything. `nook task hold-merge <ID> --release` lets nook do it later.
+    /// everything. `nook task hold-merge <ID> --release` can let nook do it later.
     #[arg(long)]
     no_auto_merge: bool,
     /// Wait until the task ends and print the result.

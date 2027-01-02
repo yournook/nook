@@ -31,9 +31,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 1,
-            "origin": "unknown"
+          "number": 1,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -58,9 +58,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 2,
-            "origin": "unknown"
+          "number": 2,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -85,9 +85,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 3,
-            "origin": "unknown"
+          "number": 3,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -112,9 +112,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 5,
-            "origin": "unknown"
+          "number": 5,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -139,9 +139,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 10,
-            "origin": "unknown"
+          "number": 10,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -236,9 +236,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 17,
-            "origin": "unknown"
+          "number": 17,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -297,9 +297,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 25,
-            "origin": "unknown"
+          "number": 25,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -324,9 +324,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 26,
-            "origin": "unknown"
+          "number": 26,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -408,9 +408,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 30,
-            "origin": "unknown"
+          "number": 30,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -435,9 +435,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 36,
-            "origin": "unknown"
+          "number": 36,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -490,9 +490,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 43,
-            "origin": "unknown"
+          "number": 43,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -563,9 +563,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 50,
-            "origin": "unknown"
+          "number": 50,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -632,9 +632,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 57,
-            "origin": "unknown"
+          "number": 57,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -720,9 +720,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 64,
-            "origin": "unknown"
+          "number": 64,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -752,9 +752,9 @@ $ nook status --json
       },
       "merge_holds": [
         {
-          "by": {
-            "number": 71,
-            "origin": "unknown"
+          "number": 71,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -787,9 +787,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 77,
-            "origin": "unknown"
+          "number": 77,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -822,9 +822,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 84,
-            "origin": "unknown"
+          "number": 84,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -849,9 +849,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 91,
-            "origin": "unknown"
+          "number": 91,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -916,9 +916,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 99,
-            "origin": "unknown"
+          "number": 99,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -989,9 +989,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 107,
-            "origin": "unknown"
+          "number": 107,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -1016,9 +1016,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 115,
-            "origin": "unknown"
+          "number": 115,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -1088,9 +1088,9 @@ $ nook status --json
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 125,
-            "origin": "unknown"
+          "number": 125,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -1136,9 +1136,9 @@ $ nook status 1 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 1,
-          "origin": "unknown"
+        "number": 1,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -1243,9 +1243,9 @@ $ nook status 2 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 2,
-          "origin": "unknown"
+        "number": 2,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -1353,9 +1353,9 @@ $ nook status 3 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 3,
-          "origin": "unknown"
+        "number": 3,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -1477,9 +1477,9 @@ $ nook status 4 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 5,
-          "origin": "unknown"
+        "number": 5,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -1637,9 +1637,9 @@ $ nook status 5 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 10,
-          "origin": "unknown"
+        "number": 10,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -1860,9 +1860,9 @@ $ nook status 6 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 17,
-          "origin": "unknown"
+        "number": 17,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -2128,9 +2128,9 @@ $ nook status 7 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 25,
-          "origin": "unknown"
+        "number": 25,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -2244,9 +2244,9 @@ $ nook status 8 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 26,
-          "origin": "unknown"
+        "number": 26,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -2431,9 +2431,9 @@ $ nook status 9 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 30,
-          "origin": "unknown"
+        "number": 30,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -2654,9 +2654,9 @@ $ nook status 10 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 36,
-          "origin": "unknown"
+        "number": 36,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -2910,9 +2910,9 @@ $ nook status 11 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 43,
-          "origin": "unknown"
+        "number": 43,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -3190,9 +3190,9 @@ $ nook status 12 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 50,
-          "origin": "unknown"
+        "number": 50,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -3419,9 +3419,9 @@ $ nook status 13 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 57,
-          "origin": "unknown"
+        "number": 57,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -3665,9 +3665,9 @@ $ nook status 14 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 64,
-          "origin": "unknown"
+        "number": 64,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -3864,9 +3864,9 @@ $ nook status 15 --json
     },
     "merge_holds": [
       {
-        "by": {
-          "number": 71,
-          "origin": "unknown"
+        "number": 71,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -4058,9 +4058,9 @@ $ nook status 16 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 77,
-          "origin": "unknown"
+        "number": 77,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -4231,9 +4231,9 @@ $ nook status 17 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 84,
-          "origin": "unknown"
+        "number": 84,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -4396,9 +4396,9 @@ $ nook status 18 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 91,
-          "origin": "unknown"
+        "number": 91,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -4630,9 +4630,9 @@ $ nook status 19 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 99,
-          "origin": "unknown"
+        "number": 99,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -4881,9 +4881,9 @@ $ nook status 20 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 107,
-          "origin": "unknown"
+        "number": 107,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -5093,9 +5093,9 @@ $ nook status 21 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 115,
-          "origin": "unknown"
+        "number": 115,
+        "what": {
+          "by": "unknown"
         }
       }
     ],
@@ -5344,9 +5344,9 @@ $ nook status 22 --json
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 125,
-          "origin": "unknown"
+        "number": 125,
+        "what": {
+          "by": "unknown"
         }
       }
     ],

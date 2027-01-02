@@ -11,7 +11,7 @@
 | `by` | string | `nook` or `person`. |
 | `is_merged` | boolean | Whether the task is merged. Then `by` says who did it. A `person` merged it with nook or on GitHub, and nook does not know who it was. |
 | `why` | array | Why it is the person. If `by` is `nook`, what nook is waiting for besides the checks and rules of GitHub, which are in [`pull_request_status`](pull-request.md). Empty if there is nothing to say. |
-| `can` | string or null | What `nook task hold-merge` can change: `hold`, `release`, or null if it would change nothing, because nook cannot prove that it may merge this task. |
+| `can` | string or null | What `nook task hold-merge` can change: `hold`, `release`, or null if it would not change who merges the task, such as if nook cannot prove that it may merge it, or if its pull request is closed. |
 
 Each item of `why` has a `kind`, the same as a `text` for people, whose wording can change, and a `detail` or null. The `detail` can contain the name of a file or words from GitHub, so clean it before you print it. More values of `kind` can be added later:
 
@@ -26,9 +26,12 @@ Each item of `why` has a `kind`, the same as a `text` for people, whose wording 
 | `started_by_issue`, `by_lead` | The text of the task is from an issue, or a lead started it or wrote something for it. |
 | `commit_by_hand`, `commit_unknown` | You made a commit, or nook cannot tell who made it. The `detail` names it. |
 | `files_by_hand` | Files changed, and nook cannot tell who did that. The `detail` names them. |
-| `files_of_gate` | A gate was interrupted, and files have changed since it started. The `detail` names them. |
+| `files_of_gate` | Files changed after a gate had started that was interrupted, and nook cannot tell who did that. The `detail` names them. |
 | `files_in_gates` | The same if the gates could not go on for another reason. |
 | `files_unseen`, `files_unwatched` | nook could not look at the files, or had no reason to, because the setting was off. |
+| `pull_request_closed` | The pull request is closed without a merge. |
+| `other_commits` | The pull request has commits that nook did not push, so it is merged on GitHub. |
+| `did_not_pass` | The task is Failed or in Error. |
 | `needed_person` | The task needed a person before. |
 | `refused` | GitHub refused the merge. The `detail` is its answer. |
 | `taken_out_of_queue` | Somebody took the pull request out of the merge queue. |
@@ -46,17 +49,22 @@ Each item of `why` has a `kind`, the same as a `text` for people, whose wording 
 
 ## `merge_holds`
 
-Each item is something that `nook task hold-merge <id> --release` ends, in this order: that a person holds the task back, then what came from somewhere else, in the order in which it happened, and then a refusal of GitHub. The array is there even if the settings are off, because it counts for the task once you turn them on. Most tasks have `unwatched` in it then, because nook does not look for changes by hand while the settings are off.
+Each item is something that `nook task hold-merge <id> --release` can end, in this order: that a person holds the task back, then what came from somewhere else, in the order in which it happened, and then a refusal of GitHub. The array is there even if the settings are off, because it counts for the task once you turn them on. Most tasks have `unwatched` in it then, because nook does not look for changes by hand while the settings are off.
 
-| Item | Meaning |
+Each item has two fields:
+
+- **`number`** is what the command ends, such as `nook task hold-merge 1 --release 7,9`. If the same comes again later, it has a higher number. One number can have two items, and both end with it.
+- **`what`** is the reason:
+
+| `what` | Meaning |
 | --- | --- |
 | `"by_person"` | `held_by_person` in the table above. |
-| `{"by": {"number", "origin"}}` | What did not come from a person who asked for it and an agent who wrote it. The `number` is higher if the same came again later. |
+| `{"by": …}` | What did not come from a person who asked for it and an agent who wrote it. |
 | `{"refused": …}` | The answer of GitHub. |
 
-The `origin` is `"unknown"`, `"issue"`, `"lead"`, `"unwatched"`, or one of the following objects:
+What is in `by` is `"unknown"`, `"issue"`, `"lead"`, `"unwatched"`, or one of the following objects:
 
-| `origin` | Meaning |
+| `by` | Meaning |
 | --- | --- |
 | `{"commit": {"hash", "by"}}` | A commit, and who made it: `person`, `agent`, or `unknown`. |
 | `{"files": {"names", "more"}}` | The first names of files that changed, and how many more there are. |

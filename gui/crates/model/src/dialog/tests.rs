@@ -6,7 +6,7 @@ use nook_protocol::protocol::{ErrorCode, Request, Response};
 use nook_protocol::pull_request::merger::samples::{
     sample_hold, sample_hold_of_gate, sample_in_merge_queue, sample_task_to_merge,
 };
-use nook_protocol::pull_request::{MergePlan, MergeTarget};
+use nook_protocol::pull_request::{MergePlan, MergeTarget, numbers_of};
 use nook_protocol::status::TaskDetails;
 use nook_protocol::task::samples::task;
 
@@ -390,7 +390,7 @@ fn letting_nook_merge_names_every_hold_and_ends_only_those() {
         [
             "It waits for you because:",
             "· You hold it back",
-            "· A gate was interrupted and left files (src/plan.rs, src/invoice.rs and 1 more)",
+            "· Files changed after a gate was interrupted (src/plan.rs, src/invoice.rs and 1 more)",
         ]
     );
     assert!(question.says[3].starts_with("Look at the changes first."));
@@ -398,6 +398,7 @@ fn letting_nook_merge_names_every_hold_and_ends_only_those() {
         said.starts_with("Something new holds task 1 back"),
         "{said}"
     );
+    assert_eq!(numbers_of(&task.merge_holds()).len(), 2);
     let Request::HoldMerge {
         run, held, shown, ..
     } = request
@@ -405,5 +406,5 @@ fn letting_nook_merge_names_every_hold_and_ends_only_those() {
         panic!("{request:?}");
     };
     assert_eq!((held, run), (false, Some(details().runs)));
-    assert_eq!(shown, [task.others_in_it()[0].number]);
+    assert_eq!(shown, numbers_of(&task.merge_holds()));
 }

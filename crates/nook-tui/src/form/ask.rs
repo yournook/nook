@@ -85,6 +85,9 @@ impl App {
             return;
         }
         form.ran_again = None;
+        if merge_hold::reads_on(form) {
+            return;
+        }
         if form.lacks_something() {
             // What was missing may be there now.
             form.error = None;

@@ -106,10 +106,8 @@ fn more(task: &Task, read: Option<(&TaskDetails, &Review)>, left: usize, now: No
     with_capital(task, &one_line(&said.join(" · ")))
 }
 
-/// Before it is ready, nothing else says that Nook will not merge it.
 fn held_back(task: &Task) -> Option<String> {
-    let merger = task.merger().filter(|_| task.state != TaskState::Passed)?;
-    (merger.by == MergedBy::Person && !merger.is_merged).then(|| merger.to_string())
+    task.left_to_person().map(|merger| merger.to_string())
 }
 
 /// Only for a task that has stopped: how many retries it had, and why no more come.

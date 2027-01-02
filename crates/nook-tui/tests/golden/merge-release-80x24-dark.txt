@@ -1,15 +1,15 @@
  app  ? Help                                         1 need you  0 of 4 running
  Needs you 1
- ▌? 1   Show the plan on the invoice      PR #40 ✓ ready: a gate was inter… 20m
-
+ ▌? 1   Show the plan on the invoice      PR #40 ✓ ready: files changed af… 20m
 
 
   ╭─ Let nook merge task 1 by itself? ─────────────────────────────────── ✕ ─╮
   │ Show the plan on the invoice                                             │
   │                                                                          │
   │ It waits for you because:                                                │
-  │ · A gate was interrupted and left files (src/plan.rs, src/invoice.rs and │
-  │ 1 more)                                                                  │
+  │ · Files changed after a gate was interrupted (src/plan.rs,               │
+  │ src/invoice.rs and 1 more)                                               │
+  │                                                                          │
   │ Look at the changes first. nook merges it then, once everything on       │
   │ GitHub has passed, and asks nobody again.                                │
   │                                                                          │
@@ -25,12 +25,12 @@
 --- looks
 ijjjikpkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmibibbibibbbbbbbi
 .nnnnn.nnn.a....................................................................
-kopkckkkllllklllkllllkllklllklllllllkkkkkkookoookokooooookokooookoookooooookccck
-................................................................................
+kopkckkkllllklllkllllkllklllklllllllkkkkkkookoookokooooookoooookoooooookoookccck
 ................................................................................
 ................................................................................
 ..ddieeeieeeeieeeeeieeeeieieeieeeeeeeidddddddddddddddddddddddddddddddddddklkdd..
 ..dijjjjijjjijjjjijjijjjijjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
+..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..

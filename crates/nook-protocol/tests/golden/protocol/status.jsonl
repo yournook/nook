@@ -208,9 +208,9 @@
       },
       "merge_holds": [
         {
-          "by": {
-            "number": 5,
-            "origin": {
+          "number": 5,
+          "what": {
+            "by": {
               "commit": {
                 "hash": "ba5eba11",
                 "by": "person"
@@ -445,9 +445,9 @@
   },
   "merge_holds": [
     {
-      "by": {
-        "number": 5,
-        "origin": {
+      "number": 5,
+      "what": {
+        "by": {
           "commit": {
             "hash": "ba5eba11",
             "by": "person"

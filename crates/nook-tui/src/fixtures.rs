@@ -502,7 +502,9 @@ pub(crate) fn changed(
             message: (*message).to_owned(),
         });
     results.commits = Ok(commits.collect());
-    results.details.commit = Some("c0de".to_owned());
+    let mut pushed = { results.details.pull_request.iter() }.map(|it| it.commit.as_str());
+    let commit = { pushed.next_back() }.unwrap_or("c0de").to_owned();
+    results.details.commit = Some(commit);
     let files = files.iter().map(|&(path, lines)| FileChange {
         path: path.to_owned(),
         is_new: false,

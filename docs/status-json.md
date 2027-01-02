@@ -143,15 +143,15 @@ If the command fails, for example because the task does not exist, it prints not
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 1,
-            "origin": "unknown"
+          "number": 1,
+          "what": {
+            "by": "unknown"
           }
         },
         {
-          "by": {
-            "number": 2,
-            "origin": "unwatched"
+          "number": 2,
+          "what": {
+            "by": "unwatched"
           }
         }
       ]
@@ -176,9 +176,9 @@ If the command fails, for example because the task does not exist, it prints not
       "merger": null,
       "merge_holds": [
         {
-          "by": {
-            "number": 16,
-            "origin": "unknown"
+          "number": 16,
+          "what": {
+            "by": "unknown"
           }
         }
       ]
@@ -376,15 +376,15 @@ If the command fails, for example because the task does not exist, it prints not
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 1,
-          "origin": "unknown"
+        "number": 1,
+        "what": {
+          "by": "unknown"
         }
       },
       {
-        "by": {
-          "number": 2,
-          "origin": "unwatched"
+        "number": 2,
+        "what": {
+          "by": "unwatched"
         }
       }
     ],
@@ -748,9 +748,9 @@ Each item of `logs`:
     "merger": null,
     "merge_holds": [
       {
-        "by": {
-          "number": 7,
-          "origin": "unwatched"
+        "number": 7,
+        "what": {
+          "by": "unwatched"
         }
       }
     ]

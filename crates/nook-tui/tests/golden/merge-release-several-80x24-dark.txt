@@ -2,14 +2,15 @@
  Needs you 1
  ▌? 1   Show the plan on the invoice      PR #40 ✓ ready: you hold it back… 20m
 
-
   ╭─ Let nook merge task 1 by itself? ─────────────────────────────────── ✕ ─╮
   │ Show the plan on the invoice                                             │
   │                                                                          │
   │ It waits for you because:                                                │
   │ · You hold it back                                                       │
-  │ · A gate was interrupted and left files (src/plan.rs, src/invoice.rs and │
-  │ 1 more)                                                                  │
+  │ · Files changed after a gate was interrupted (src/plan.rs,               │
+  │ src/invoice.rs and 1 more)                                               │
+  │ · nook could not merge it (the branch is \u{1b}[31mprotected)            │
+  │                                                                          │
   │ Look at the changes first. nook merges it then, once everything on       │
   │ GitHub has passed, and asks nobody again.                                │
   │                                                                          │
@@ -20,13 +21,11 @@
 
 
 
-
   space More   enter Open   m Merge   i Talk…   n New
 --- looks
 ijjjikpkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiimgmggggmgggmibibbibibbbbbbbi
 .nnnnn.nnn.a....................................................................
 kopkckkkllllklllkllllkllklllklllllllkkkkkkookoookokooooookoookooookookoooookccck
-................................................................................
 ................................................................................
 ..ddieeeieeeeieeeeeieeeeieieeieeeeeeeidddddddddddddddddddddddddddddddddddklkdd..
 ..dijjjjijjjijjjjijjijjjijjjjjjjiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
@@ -39,9 +38,10 @@ kopkckkkllllklllkllllkllklllklllllllkkkkkkookoookokooooookoookooookookoooookccck
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
+..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
+..diiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..dihfffffhfffhffffhfffffhikpppkkkkkkkkiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiid..
 ..dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd..
-................................................................................
 ................................................................................
 ................................................................................
 ................................................................................

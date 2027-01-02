@@ -1,9 +1,12 @@
+use std::collections::BTreeSet;
+
 use nook_protocol::event::{HoldBy, MergeFailed, Origin};
 use nook_protocol::protocol::Request;
 use nook_protocol::pull_request::event::samples::{sample_merge_started, sample_pull_request};
 use nook_protocol::pull_request::merger::samples::{
     sample_hold, sample_hold_of_gate, sample_in_merge_queue, sample_status_to_merge,
 };
+use nook_protocol::pull_request::{HeldFor, PullRequestState, PullRequestStatus, numbers_of};
 use nook_protocol::status::TaskReport;
 use nook_protocol::task::Task;
 
@@ -11,8 +14,9 @@ use super::said;
 use crate::action::Action;
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
-use crate::form::tests::{nothing_sent, only_request};
+use crate::form::tests::{nothing_sent, only_request, requests};
 use crate::golden::golden_screens;
+use crate::text::wrap_between_words;
 use crate::theme::Scheme;
 
 use ratatui::crossterm::event::KeyCode;
@@ -99,16 +103,14 @@ fn a_hold_is_sent_for_the_task_that_nook_would_merge() {
     );
 }
 
-#[test]
-fn a_release_sends_only_what_the_dialog_showed() {
-    let mut app = on_board(
-        Scheme::Plain,
-        (120, 34),
-        to_merge(1, [sample_hold_of_gate()]),
-    );
+/// The dialog was opened with the first events, and the others came since.
+fn stays_after_a_release(shown: &[Recorded], since: &[Recorded]) -> Vec<HeldFor> {
+    let mut app = on_board(Scheme::Plain, (120, 34), to_merge(1, shown.to_vec()));
     type_keys(&mut app, "M");
-    // It came while the dialog was open, so the person has not seen it.
-    put(&mut app, to_merge(1, [sample_hold_of_gate(), by_person()]));
+    screen(&mut app, (120, 34));
+    let now = [shown, since].concat();
+    let task = to_merge(1, now.clone());
+    put(&mut app, task.clone());
     press(&mut app, KeyCode::Enter);
     let (.., request) = only_request(&mut app);
     let Request::HoldMerge {
@@ -117,9 +119,86 @@ fn a_release_sends_only_what_the_dialog_showed() {
     else {
         panic!("{request:?}");
     };
-    let by_gate = to_merge(1, [sample_hold_of_gate()]);
-    assert_eq!(shown, [by_gate.others_in_it()[0].number]);
     assert!(!held && run.is_some());
+    // What the daemon records.
+    let ends = task.change_merge_holds(held, &shown);
+    let ends = ends.into_iter().map(Recorded::MergeHeld);
+    let holds = to_merge(1, now.into_iter().chain(ends)).merge_holds();
+    holds.into_iter().map(|hold| hold.what).collect()
+}
+
+#[test]
+fn a_release_sends_only_what_the_dialog_showed() {
+    let by_lead = || sample_hold(HoldBy::Nobody, Some(Origin::Lead));
+    let all = [by_person(), refused(), by_lead(), sample_hold_of_gate()];
+    assert_eq!(stays_after_a_release(&all, &[]), []);
+
+    let of_refusal = HeldFor::Refused("the branch is \u{1b}[31mprotected".to_owned());
+    assert_eq!(
+        stays_after_a_release(&[sample_hold_of_gate()], &[by_person(), refused()]),
+        [HeldFor::ByPerson, of_refusal]
+    );
+    assert_eq!(
+        stays_after_a_release(&[by_person(), refused()], &[by_lead()]),
+        [HeldFor::By(Origin::Lead)]
+    );
+    // It came again, so the person has read only the one before.
+    assert_eq!(
+        stays_after_a_release(&[by_lead()], &[by_lead()]),
+        [HeldFor::By(Origin::Lead)]
+    );
+}
+
+#[test]
+fn a_release_waits_until_every_reason_was_on_the_screen() {
+    let size = (80, 24);
+    let faults = (1..=20).map(|number| Origin::Unseen {
+        why: format!("fault {number}."),
+    });
+    let names = (10..20).map(|number| number.to_string().repeat(45));
+    let files = Origin::Files {
+        names: names.collect(),
+        more: 3,
+    };
+    for origins in [faults.collect(), vec![files]] {
+        let holds = { origins.into_iter() }.map(|it| sample_hold(HoldBy::Nobody, Some(it)));
+        let task = to_merge(1, holds);
+        let mut app = on_board(Scheme::Plain, size, task.clone());
+        type_keys(&mut app, "M");
+        // It was not drawn yet.
+        press(&mut app, KeyCode::Enter);
+
+        let mut rows = BTreeSet::new();
+        let (mut screens, mut room) = (0, 0);
+        let sent = loop {
+            let shown = screen(&mut app, size);
+            for row in shown.lines().filter_map(|row| row.split('│').nth(1)) {
+                room = row.chars().count() - 2;
+                rows.insert(row.trim().to_owned());
+            }
+            screens += 1;
+            press(&mut app, KeyCode::Enter);
+            if let Some(sent) = requests(&mut app).pop() {
+                break sent;
+            }
+            assert!(shown.contains("Read on"), "{shown}");
+            // The next ones were not drawn yet.
+            press(&mut app, KeyCode::Enter);
+            let error = app.form.as_ref().unwrap().error.as_deref();
+            let says = "Read on: after the last reason, enter lets nook merge it.";
+            assert_eq!(error, Some(says));
+        };
+        assert!(screens > 1);
+        for reason in nook_client::merge_hold::reasons(&task.merge_holds()) {
+            for row in wrap_between_words(&reason, room, usize::MAX) {
+                assert!(rows.contains(row.trim()), "{row}: {rows:#?}");
+            }
+        }
+        let (.., Request::HoldMerge { shown, .. }) = sent else {
+            panic!("{sent:?}");
+        };
+        assert_eq!(shown, numbers_of(&task.merge_holds()));
+    }
 }
 
 /// An agent of a lead ran while the dialog was open.
@@ -131,22 +210,20 @@ fn a_release_that_was_refused_is_asked_anew_with_what_holds_the_task_now() {
     type_keys(&mut app, "M");
     assert!(!screen(&mut app, (120, 34)).contains("A lead"));
     press(&mut app, KeyCode::Enter);
-    let (form, purpose, request) = only_request(&mut app);
-    assert!(
-        matches!(&request, Request::HoldMerge { shown, .. } if shown.is_empty()),
-        "{request:?}"
-    );
+    let (form, purpose, _) = only_request(&mut app);
 
     let project = app.spaces.shown().project.clone();
     put(&mut app, again.clone());
     app.answered(answers::ran_again((form, purpose), project, 2));
+    press(&mut app, KeyCode::Enter);
+    nothing_sent(&mut app);
     let shown = screen(&mut app, (120, 34));
     assert!(shown.contains("· A lead started it"), "{shown}");
     press(&mut app, KeyCode::Enter);
     let (.., request) = only_request(&mut app);
-    let number = again.others_in_it()[0].number;
+    let numbers = numbers_of(&again.merge_holds());
     assert!(
-        matches!(&request, Request::HoldMerge { run: Some(2), shown, .. } if *shown == [number]),
+        matches!(&request, Request::HoldMerge { run: Some(2), shown, .. } if *shown == numbers),
         "{request:?}"
     );
 }
@@ -162,14 +239,26 @@ fn the_key_says_why_there_is_nothing_to_hold() {
             status
         }))],
     );
+    let closed = to_merge(
+        1,
+        [Recorded::PullRequestObserved(Box::new(PullRequestStatus {
+            state: PullRequestState::Closed,
+            ..sample_status_to_merge()
+        }))],
+    );
     for (task, expected) in [
         (
             off,
-            "The settings do not ask nook to merge task 1 by itself.",
+            "When task 1 last started, the settings did not let nook merge it. Its next run reads \
+             them again.",
         ),
         (
             refused_for_good,
             "You merge it, because no check ran on GitHub.",
+        ),
+        (
+            closed,
+            "nook does not merge it, because its pull request is closed.",
         ),
     ] {
         let mut app = on_board(Scheme::Plain, (120, 34), task);

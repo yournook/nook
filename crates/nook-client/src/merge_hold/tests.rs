@@ -1,4 +1,6 @@
-use nook_protocol::event::{Event, HoldBy, Origin};
+use nook_protocol::config::event::samples::sample_config;
+use nook_protocol::event::samples::change;
+use nook_protocol::event::{ConfigRecorded, Event, HoldBy, MergeHeld, Origin};
 use nook_protocol::protocol::Request;
 use nook_protocol::pull_request::HoldChange;
 use nook_protocol::pull_request::event::samples::sample_merge_started;
@@ -7,9 +9,9 @@ use nook_protocol::pull_request::merger::samples::{
     sample_task_to_merge,
 };
 use nook_protocol::status::TaskReport;
-use nook_protocol::task::Task;
+use nook_protocol::task::{Task, TaskState};
 
-use super::{Said, said, says_of_release, title, too_late, why_not};
+use super::{Said, reasons, said, title, too_late, why_not};
 
 fn by_person() -> Event {
     sample_hold(HoldBy::Person, None)
@@ -41,9 +43,8 @@ fn a_hold_that_github_may_not_follow_says_so_before() {
 #[test]
 fn a_release_names_each_reason() {
     let task = sample_task_to_merge([sample_hold_of_gate(), by_person()]);
-    let says = says_of_release(&task.merge_holds());
-    assert_eq!(says.len(), 3, "{says:?}");
-    assert_eq!(says[0], "It waits for you because:");
+    let says = reasons(&task.merge_holds());
+    assert_eq!(says.len(), 2, "{says:?}");
     let of_gate = says.iter().filter(|line| line.contains("src/plan.rs"));
     assert_eq!(of_gate.count(), 1, "{says:?}");
     assert!(says.contains(&"· You hold it back".to_owned()), "{says:?}");
@@ -117,12 +118,38 @@ fn the_same_reason_again_is_a_new_one() {
 fn what_is_not_possible_says_why() {
     let merged = sample_task_to_merge(sample_merged_by_nook());
     assert_eq!(why_not(&merged), "nook merged it.");
-    let is_off = Task {
+    let waits = Task {
         merging: Box::default(),
+        state: TaskState::Queued,
         ..sample_task_to_merge([])
     };
     assert_eq!(
-        why_not(&is_off),
+        why_not(&waits),
+        "Task 1 has not started yet, and nook reads only then whether it merges it."
+    );
+    let turned_off = Event::MergeHeld(MergeHeld {
+        held: true,
+        by: HoldBy::Settings,
+        what: None,
+        ends: None,
+    });
+    assert_eq!(
+        why_not(&sample_task_to_merge([turned_off])),
         "The settings do not ask nook to merge task 1 by itself."
+    );
+    let dropped = change(TaskState::Passed, TaskState::Dropped, "why");
+    assert_eq!(
+        why_not(&sample_task_to_merge([Event::StateChanged(dropped)])),
+        "Task 1 is dropped, so it cannot be merged."
+    );
+    // Its run started before both settings were on.
+    let config = Event::ConfigRecorded(ConfigRecorded {
+        auto_merge: false,
+        ..sample_config()
+    });
+    assert_eq!(
+        why_not(&sample_task_to_merge([config])),
+        "When task 1 last started, the settings did not let nook merge it. Its next run reads them \
+         again."
     );
 }

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::event::Origin;
-use crate::pull_request::{FromOthers, MergeHold, MergeReport, WhyKind};
+use crate::pull_request::{HeldFor, MergeReport, WhyKind};
 use crate::status::TaskDetails;
 use crate::text::one_line;
 
@@ -68,7 +68,7 @@ fn named(merge: &MergeReport) -> (Vec<&str>, bool) {
     let mut names: Vec<&str> = Vec::new();
     let mut has_more = false;
     for hold in &merge.holds {
-        let MergeHold::By(FromOthers { origin, .. }) = hold else {
+        let HeldFor::By(origin) = &hold.what else {
             continue;
         };
         if let Origin::Files { names: some, more }

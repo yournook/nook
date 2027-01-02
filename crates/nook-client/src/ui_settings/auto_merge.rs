@@ -7,6 +7,8 @@ use toml::Table;
 
 use super::edit;
 use super::file::{LOCK_WAIT, in_place, text_of};
+use crate::tell::mistake_in_settings;
+use crate::text::one_line;
 
 const FILE: &str = "~/.nook/nook.toml";
 const TABLE: &str = "pull_request";
@@ -24,8 +26,17 @@ pub fn about() -> &'static str {
     )
 }
 
-/// An error says what is wrong with the file.
+/// An error says what is wrong with the file. Only the daemon knows everything that can be in it,
+/// and it merges nothing while it finds a mistake.
 pub fn look(nook: &NookDir) -> Result<bool, String> {
+    let is_on = read(nook)?;
+    match mistake_in_settings(nook) {
+        Some(mistake) => Err(one_line(&mistake)),
+        None => Ok(is_on),
+    }
+}
+
+fn read(nook: &NookDir) -> Result<bool, String> {
     let Some(text) = text_of(&nook.config_file(), FILE)? else {
         return Ok(false);
     };
@@ -36,8 +47,10 @@ pub fn look(nook: &NookDir) -> Result<bool, String> {
     }
 }
 
-/// Leaves every other byte of the file as it is, and returns what it says then.
+/// Leaves every other byte of the file as it is, and returns what it says then. A file with a
+/// mistake stays as it is.
 pub fn turn(nook: &NookDir, on: bool) -> Result<bool, String> {
+    look(nook)?;
     let value = if on { "true" } else { "false" };
     in_place(nook, &nook.config_file(), FILE, LOCK_WAIT, |text| {
         edit::with(text, &[TABLE, KEY], Some(value)).ok_or_else(wrong)

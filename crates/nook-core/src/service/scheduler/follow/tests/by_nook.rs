@@ -3,12 +3,14 @@
 //! `docs/task-model.md#what-nook-merges-by-itself`.
 
 use std::process::Stdio;
+use std::slice;
 
 use nook_protocol::by_hand::CommitBy;
 use nook_protocol::event::{BranchLeft, HoldBy, MergeHeld, Origin, StartedBy};
-use nook_protocol::pull_request::{ByNook, FromOthers, Held, MergeHold, Wait};
+use nook_protocol::pull_request::{ByNook, Held, HeldFor, MergeHold, Wait, numbers_of};
 use nook_test_support::{DS_STORE, run_until_stopped};
 use tokio::process::Command;
+use tokio::time::Instant;
 
 use super::*;
 use crate::records::prompt::NewPrompt;
@@ -161,10 +163,16 @@ async fn a_lead_hears_what_a_release_allows_before_it_asks_the_person() {
     let drops = ask(drops).await;
     supervisor.stop(lead.pgid).await.unwrap();
 
-    let expected = "they can run `nook task hold-merge 1 --release` in another terminal; tell them \
-                    this before: a lead started it or wrote something for it; nook cannot tell who \
-                    changed its files (new)";
-    assert!(release.ends_with(expected), "{release}");
+    let numbers = numbers_of(&fixture.task().merge_holds());
+    let [by_lead, by_hand] = numbers[..] else {
+        panic!("{numbers:?}");
+    };
+    let expected = format!(
+        "they can run `nook task hold-merge 1 --release {by_lead},{by_hand}` in another terminal; \
+         tell them this before: a lead started it or wrote something for it; nook cannot tell who \
+         changed its files (new)"
+    );
+    assert!(release.ends_with(&expected), "{release}");
     assert!(drops.ends_with("in another terminal"), "{drops}");
     assert_eq!(fixture.task().others_in_it().len(), 2);
 }
@@ -573,8 +581,7 @@ async fn a_release_is_recorded_for_each_hold_and_only_a_person_can_ask_for_it() 
     let fixture = Fixture::merging_by_itself();
     fixture.run(FAILS).await;
     let hold = async |scheduler: &Scheduler, held| {
-        let others = fixture.task().others_in_it().to_vec();
-        let shown = others.iter().map(|it| it.number).collect();
+        let shown = numbers_of(&fixture.task().merge_holds());
         let held = scheduler.hold_merge(project(), id(1), held, shown);
         held.await.unwrap();
         fixture.changed_holds().len()
@@ -589,17 +596,18 @@ async fn a_release_is_recorded_for_each_hold_and_only_a_person_can_ask_for_it() 
     assert_eq!(hold(&lead, true).await, 2);
     assert_eq!(hold(person, true).await, 2, "it is held already");
 
-    let by_lead = fixture.task().others_in_it()[0].number;
+    let holds = fixture.task().merge_holds();
+    let [by_person, by_lead] = [holds[0].number, holds[1].number];
     assert_eq!(hold(person, false).await, 4);
     let by = [
-        (HoldBy::Nobody, Some(Origin::Lead), Some(by_lead)),
-        (HoldBy::Person, None, None),
+        (HoldBy::Person, None, by_person),
+        (HoldBy::Nobody, Some(Origin::Lead), by_lead),
     ];
     let released = by.map(|(by, what, ends)| MergeHeld {
         held: false,
         by,
         what,
-        ends,
+        ends: Some(ends),
     });
     assert_eq!(fixture.changed_holds()[2..], released);
 }
@@ -613,19 +621,63 @@ async fn a_release_ends_only_the_reasons_that_the_person_has_seen() {
     let lead = person.for_a_lead();
     lead.retry(project(), id(1), None, None).await.unwrap();
     person.wait(&project(), id(1)).await.unwrap();
-    let number = fixture.task().others_in_it()[0].number;
-    let by_lead = MergeHold::By(FromOthers {
-        number,
-        origin: Origin::Lead,
-    });
     let held = person.hold_merge(project(), id(1), true, Vec::new());
     let all = held.await.unwrap().merge_holds();
-    assert_eq!(all, [MergeHold::ByPerson, by_lead.clone()]);
+    let [by_person, by_lead] = &all[..] else {
+        panic!("{all:?}");
+    };
+    assert_eq!(by_person.what, HeldFor::ByPerson);
+    assert_eq!(by_lead.what, HeldFor::By(Origin::Lead));
 
-    for (shown, left) in [(vec![], vec![by_lead]), (vec![number], vec![])] {
-        let released = person.hold_merge(project(), id(1), false, shown);
-        assert_eq!(released.await.unwrap().merge_holds(), left);
-    }
+    let release = async |shown: &[MergeHold]| {
+        let released = person.hold_merge(project(), id(1), false, numbers_of(shown));
+        released.await.unwrap().merge_holds()
+    };
+    assert_eq!(release(&[]).await, all);
+    assert_eq!(
+        release(slice::from_ref(by_lead)).await,
+        slice::from_ref(by_person)
+    );
+    assert_eq!(release(slice::from_ref(by_person)).await, []);
+}
+
+/// It says the same as the next [`Scheduler::tasks`].
+#[tokio::test]
+async fn the_answer_to_a_release_says_what_else_keeps_nook_from_the_merge() {
+    let fixture = Fixture::about_to_merge().await;
+    let person = &fixture.scheduler;
+    let why = crate::Error::other("no answer");
+    person.note_not_merged(&project(), &fixture.task(), &why, Instant::now());
+    let change = async |held, shown| {
+        let changed = person.hold_merge(project(), id(1), held, shown);
+        changed.await.unwrap()
+    };
+    let now = change(false, Vec::new()).await;
+    assert_eq!(now.not_merged.as_deref(), Some("no answer"));
+
+    person.stop_project(project(), None, false).await.unwrap();
+    let held = change(true, Vec::new()).await;
+    let released = change(false, numbers_of(&held.merge_holds())).await;
+    assert_eq!(
+        released.merger().unwrap().to_string(),
+        "nook merges it by itself, but the project is stopped"
+    );
+}
+
+/// A release that the client did not show is not one.
+#[tokio::test]
+async fn a_hold_of_a_person_and_a_refusal_stay_until_they_were_shown() {
+    let fixture = Fixture::merging_by_itself();
+    fixture.run(MINE).await;
+    let person = &fixture.scheduler;
+    let held = person.hold_merge(project(), id(1), true, Vec::new());
+    let shown = held.await.unwrap().merge_holds();
+    // Another client ends the hold, and the person holds it again.
+    let release = || person.hold_merge(project(), id(1), false, numbers_of(&shown));
+    assert_eq!(release().await.unwrap().merge_holds(), []);
+    let again = person.hold_merge(project(), id(1), true, Vec::new());
+    let again = again.await.unwrap().merge_holds();
+    assert_eq!(release().await.unwrap().merge_holds(), again);
 }
 
 #[tokio::test]
@@ -638,7 +690,11 @@ async fn a_task_can_be_held_back_before_it_starts() {
     fixture.scheduler.request(new).await.unwrap();
     let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
     assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
-    assert_eq!(task.merge_holds(), [MergeHold::ByPerson]);
+    let holds = task.merge_holds();
+    let [hold] = &holds[..] else {
+        panic!("{holds:?}");
+    };
+    assert_eq!(hold.what, HeldFor::ByPerson);
 }
 
 /// Another check can come after the first one has passed.

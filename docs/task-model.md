@@ -90,7 +90,7 @@ The proofs hold only with these details:
 
 ## Where a task starts
 
-A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[pull_request]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.
+A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[worktree]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.
 
 It starts at the base branch here instead if that one has something that GitHub doesn't have, or if GitHub can't say what it has. The details of the task and `nook status <task-id>` say where it started, and why:
 

@@ -1,6 +1,6 @@
 # Handover: the findings 1, 4, 6, and 8 of the review of #714
 
-This branch starts from `claude/nook-solo-work-qbirad`, where the findings 2, 3, 5, and 7 were done, and has `origin/main` merged into it.
+This branch starts from `claude/nook-solo-work-qbirad`, where the findings 2, 3, 5, and 7 were done, and has `origin/main` merged into it, last with #751.
 
 ## What changed
 
@@ -31,27 +31,31 @@ This branch starts from `claude/nook-solo-work-qbirad`, where the findings 2, 3,
 - **The look for room** counts files as Git stores them. What a filter makes of them, such as Git LFS, and what a partial clone has not fetched is not known before. If the disk gets full then, the files are put back.
 - **A new client joins a look that runs,** so what it sees first can be 2 seconds old, or up to a minute after errors. What nook itself changes is told at once.
 
+**The help for GitHub.** `M` of #751 and `B` did not both fit on a screen of 80 by 24. So `#40` is explained in one line now: "On GitHub. Task 18 is one of nook." The same holds for ja, es, fr, and de.
+
 ## What I ran
 
 On Linux x86-64 in a container, as a normal user unless it says otherwise.
 
+Everything but the last two was run after the last merge of `origin/main` (with #751), and those two before the merge of #748.
+
 | What | Result |
 | --- | --- |
-| `cargo fmt --all --check` | passed |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
-| `cargo nextest run --workspace --locked`, all 6134 tests | 6111 passed and 23 failed: 21 because the container had no `ssh`, 2 because recorded output had no `unfinished` yet. All 23 pass now, with `ssh` installed and the output recorded again. I did not repeat the whole run after that: only tests and recorded output changed. |
+| `cargo fmt --all --check` and `cargo clippy --workspace --all-targets --locked -- -D warnings` | passed |
+| `cargo nextest run --workspace --locked` | 6239 of 6240 passed, 22 are marked as ignored. The one that failed was `the_terminal_ui_gets_each_way_to_a_person`, because `ways.jsonl` had to be written again after the merge. It passes now, and so do all 1482 tests of `nook-tui` and of `service::cause`, which read that file. I did not repeat the other tests after that. |
 | `cargo test -p nook-cli --test all --locked e2e_script -- --include-ignored` | passed, every case |
-| `gui/` without `nook-app`, `cargo test --workspace --exclude nook-app --locked` | passed. As root, two tests of `nook-app-link` fail, because root can write into a read-only directory. |
-| `scripts/mutants.py origin/main` | still running when this was written |
+| `gui/` without `nook-app`: `cargo test --workspace --exclude nook-app --locked` | passed. As root, two tests of `nook-app-link` fail, because root can write into a read-only directory. |
+| `scripts/mutants.py origin/main` | 687 mutants: 524 caught, 0 missed, 144 do not compile, and 19 cannot be tried, 16 of them in samples for tests. The other 3 are in `dirs_above` in `run/update_base/before.rs`. |
 | By hand as root, a clone on a disk of 12 MB | No room: refused, nothing changed. Full in the middle: one file could not be put back, was named with its command, and was put back by the next `update-base` once there was room. |
 
 Two tests failed once and passed each time after that:
 
-- `status::the_tasks_of_each_release_are_the_same_after_an_update` showed once, in the full run, that GitHub did not answer (`Permission denied (os error 13)`), and passed 7 times alone. It seems that the daemon sometimes asks before the status is read. I did not look further.
-- `tests::revoking::a_revoked_device_is_cut_off_in_the_middle_of_a_subscription` of `nook-app-link` failed in 1 of 3 runs. This branch does not change that crate.
+- `status::the_tasks_of_each_release_are_the_same_after_an_update` showed once, in a full run, that GitHub did not answer (`Permission denied (os error 13)`), and passed in 7 runs alone and in 4 later full ones. It seems that the daemon sometimes asks before the status is read. I did not look further.
+- `tests::revoking::a_revoked_device_is_cut_off_in_the_middle_of_a_subscription` of `nook-app-link` failed in 1 of 5 runs. This branch does not change that crate.
 
 ## What is missing
 
+- I did not run `scripts/mutants.py` again after the merges of #748 and #751.
 - The app for the Mac is not built: `gui/apps/desktop/src/screens/board.rs` now calls `about_base`.
 - To try on a Mac:
   - `cargo test -p nook-core --lib -- update_base below base::` and `cargo test -p nook-cli --test all -- update_base`. The second one kills the real daemon in a hook of Git.

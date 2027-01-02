@@ -10,7 +10,7 @@ Reviewed at 745a5071, mainly the corrections b7a102fe and 745a5071.
 
 **1. What is written between the end of the agent and the commit of nook is merged as the work of the agent.** `run/agent.rs:229`, `run/task_run.rs:382`. Ran.
 The files are recorded when the agent ends, but nook commits what is there later, and compares the two only if a gate cannot run. In between, it reads changed files (up to 60 s) and waits for the project lock.
-Steps: the agent ends while another process has the project lock; write `by_hand` into the worktree once `files-1.left` is new; release the lock. The task is Passed, its commit has `by_hand`, and nothing holds it. `docs/security-model.md:290` says that nook notices changes between the steps.
+Steps: the agent ends while another process has the project lock; write `by_hand` into the worktree once `files-1.left` is new; release the lock. The task is Passed, its commit has `by_hand`, and nothing holds it. `docs/security-model.md:290` says otherwise.
 Proposal: compare the tree to be committed with what the agent left, and hold the task if they differ.
 
 **2. No client can hold or release a task.** `protocol.rs:396`, `run/lead.rs:42`, `docs/task-model.md:280`. Ran the CLI, and searched the other clients.
@@ -32,7 +32,7 @@ Steps: an agent fails; write any text into `._settings.toml`; retry. The file is
 Proposal: keep untracked ones out of the commit too.
 
 **5. Only the first reason is kept, so a person releases more than they were told.** `by_nook.rs:216` and `:355`. Ran.
-Steps: write `new` by hand, and let a lead retry the task. Only "lead" is recorded. After the release, nothing holds the task, and nobody was told about `new`. The same goes for every task from an issue (read only).
+Steps: write `new` by hand, and let a lead retry the task. Only "lead" is recorded. After the release, nothing holds the task, and nobody was told about `new`.
 Proposal: record each new reason, and show all of them at the release.
 
 **6. A commit by hand in a submodule is not noticed if its files are the same.** `now.rs:50`. Ran.
@@ -40,7 +40,7 @@ Steps: `git commit --allow-empty` in the submodule, then retry. The commit of th
 Proposal: also record which commit each submodule has checked out.
 
 **7. Stopping the project after a lost answer does not say that the merge can still come.** `by_nook.rs:322`. Ran.
-After a 502 and `stop_project`, the task says only "project stopped", although GitHub may have the merge. Only the hold by a person says so, and only for that does nook ask GitHub what became of it.
+After a 502 and `stop_project`, the task says only "project stopped", although GitHub may have the merge. Only the hold by a person says so.
 Proposal: let `is_held_too_late` count every hold.
 
 **8. A text that is not so.** `protocol.rs:398` says that a hold is "Refused if Nook is merging it at the moment". It is accepted since 745a5071. Ran.
@@ -53,12 +53,12 @@ Proposal: compare nothing while the second hold is there, and record the files a
 
 - **Hold:** before the question, before the merge is recorded, while GitHub has the request, after a lost answer, and in the queue, what the task says is what happens.
 - **Kill during the merge:** the existing tests pass, with one merge.
-- **Same size and time:** found through the time of the last change of the inode, with two seconds of margin.
+- **Same size and time:** found through the change time of the inode.
 - **Tests that bite:** I took out four corrections (the look after a gate, the two seconds, the holds for a lead and for a run without the setting). At least one test failed for each.
 - **Cost:** 100,000 files of about 2.5 kB, debug build: 4.8 s at first, then 2.4 s to record and 1.8 s to compare. 22 MB are kept for each task.
 - **A file that cannot be read** holds the task, with the reason (read only).
-- The 72 tests of the branch for this that I ran pass.
+- 72 tests of the branch about this pass.
 
 ## Not looked at
 
-The real GitHub, macOS, the Lean proofs (not built), the apps beyond a search, sparse checkouts, network disks, one very large file (my measurement did not end), and the whole test suite.
+The real GitHub, macOS, the Lean proofs, the apps beyond a search, sparse checkouts, network disks, one very large file (my measurement did not end), and the whole test suite.

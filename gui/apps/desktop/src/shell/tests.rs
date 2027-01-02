@@ -4,10 +4,12 @@ use gpui::{Modifiers, TestAppContext, VisualTestContext, WindowVisibility, point
 use nook_app_model::action::Do;
 
 use super::*;
-use crate::appearance::{self, Appearance};
 use crate::fake::{Fake, key, key_in, until, window};
 use crate::nook::NookEvent;
+use crate::screens::project::StopProject;
+use crate::screens::talk::Talk;
 use crate::screens::task::TaskWindow;
+use crate::settings::tests::with_file;
 
 const READ: Duration = COMES_AGAIN;
 
@@ -263,28 +265,98 @@ fn a_card_that_is_clicked_during_a_search_opens_and_has_the_keys(cx: &mut TestAp
     assert!(has_board_the_keys(&shell, cx));
 }
 
+fn place(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Scope {
+    shell.read_with(cx, |shell, _| shell.scope.clone())
+}
+
 #[gpui::test]
-fn the_appearance_that_was_chosen_is_kept_and_a_damaged_file_means_that_of_the_system(
-    cx: &mut TestAppContext,
-) {
-    let (shell, files, cx) = window(&Fake::new(), cx);
-    let is_dark = |cx: &mut VisualTestContext| cx.update(|_, cx| cx.theme().is_dark);
-    let start = |cx: &mut VisualTestContext| {
-        cx.update(|_, cx| appearance::start(files.path(), cx));
-        cx.update(|_, cx| Appearance::chosen(cx))
-    };
-    // There is no file, and the system of the tests is light.
-    assert_eq!((start(cx), is_dark(cx)), (Appearance::System, false));
-    // `Appearance`, and in it `Dark`.
-    press(cx, "space down down down down enter");
-    assert_eq!(count(&shell, cx), 1);
-    cx.executor().advance_clock(COMES_AGAIN);
-    press(cx, "down down enter");
+fn nook_is_left_only_if_its_key_is_pressed_twice(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let _home = with_file("[menu_bar]\nkeep = false\n", cx);
+    press(cx, "q");
+    assert_eq!(
+        said(&shell, cx),
+        "Press q again to leave nook. The tasks keep running."
+    );
+    press(cx, "j q");
+    assert_eq!(cx.windows().len(), 1);
+    // Later, nobody knows that it was asked.
+    cx.executor().advance_clock(SAYS_FOR);
+    press(cx, "q");
+    assert_eq!(cx.windows().len(), 1);
+    press(cx, "q");
+    assert_eq!(cx.windows().len(), 0);
+}
+
+#[gpui::test]
+fn two_keys_leave_nook_too(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let text = "[menu_bar]\nkeep = false\n[keys.board]\nleave = \"z z\"\n";
+    let _home = with_file(text, cx);
+    press(cx, "z z");
+    assert!(said(&shell, cx).starts_with("Press z z again"));
+    press(cx, "z z");
+    assert_eq!(cx.windows().len(), 0);
+}
+
+#[gpui::test]
+fn the_sidebar_is_hidden_until_it_has_the_keys(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    let is_hidden = |cx: &mut VisualTestContext| shell.read_with(cx, |it, _| it.hides_sidebar);
+    press(cx, "b");
+    assert!(is_hidden(cx));
+    press(cx, "ctrl-p");
+    assert!(!is_hidden(cx));
+    press(cx, "b");
+    assert!(is_hidden(cx));
+    assert!(has_board_the_keys(&shell, cx));
+    press(cx, "b");
+    assert!(!is_hidden(cx));
+}
+
+#[gpui::test]
+fn what_is_found_comes_one_after_the_other_and_else_n_is_for_a_new_task(cx: &mut TestAppContext) {
+    let fake = Fake::new();
+    fake.state().more = 2;
+    let (shell, _files, cx) = with_titles(&fake, cx);
+    let chosen =
+        |cx: &mut VisualTestContext| shell.read_with(cx, |shell, _| shell.chosen.clone().unwrap());
+    let all = |cx: &mut VisualTestContext| cx.update(|_, cx| shell.read(cx).found(cx));
+    press(cx, "/");
+    cx.simulate_input("s");
+    press(cx, "enter");
+    let found = all(cx);
+    assert!(found.len() > 1);
+    assert_eq!(chosen(cx), found[0]);
+    press(cx, "n");
+    assert_eq!(chosen(cx), found[1]);
+    press(cx, "N N");
+    assert_eq!(chosen(cx), found[found.len() - 1]);
     assert_eq!(count(&shell, cx), 0);
-    assert!(is_dark(cx));
-    cx.update(|window, cx| appearance::follow(window.appearance(), cx));
-    assert!(is_dark(cx));
-    assert_eq!((start(cx), is_dark(cx)), (Appearance::Dark, true));
-    std::fs::write(files.path().join("appearance"), "da").unwrap();
-    assert_eq!((start(cx), is_dark(cx)), (Appearance::System, false));
+    press(cx, "escape n");
+    assert_eq!(count(&shell, cx), 1);
+}
+
+#[gpui::test]
+fn the_lead_of_a_group_is_opened_from_a_board_in_it(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    press(cx, "i g");
+    assert_eq!(said(&shell, cx), say!("This project is in no group."));
+    press(cx, "i p");
+    assert!(shell.read_with(cx, |shell, _| shell.front::<Talk>().is_some()));
+}
+
+#[gpui::test]
+fn the_keys_in_the_sidebar_are_about_the_project_there(cx: &mut TestAppContext) {
+    let (shell, _files, cx) = window(&Fake::new(), cx);
+    press(cx, "ctrl-p");
+    press(cx, "s");
+    assert!(shell.read_with(cx, |shell, _| shell.front::<StopProject>().is_some()));
+    press(cx, "escape");
+    // Asks for its directory.
+    press(cx, "n");
+    assert!(cx.did_prompt_for_paths());
+    let before = place(&shell, cx);
+    press(cx, "j");
+    assert_ne!(place(&shell, cx), before);
 }

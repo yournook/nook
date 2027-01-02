@@ -5,7 +5,9 @@ use gpui::{
     Subscription, Window, div, prelude::*, px,
 };
 use nook_app_model::card::Mark;
-use nook_app_model::nook_client::update::{Choice, Newer, Part, Progress, Stage};
+use nook_app_model::nook_client::update::{
+    Choice, Newer, NoteLine, Part, Progress, Stage, note_lines,
+};
 use nook_words::say;
 
 use super::sending::Drawn;
@@ -15,7 +17,7 @@ use crate::ui::button::{Button, button};
 use crate::ui::mark::sign;
 use crate::ui::sheet::{Dialog, label, well};
 use crate::ui::theme::{ActiveTheme as _, Theme};
-use crate::ui::words::words;
+use crate::ui::words::{strong, words};
 use crate::updates::Updates;
 
 /// Says what is known, and looks for a newer version if none is.
@@ -112,10 +114,16 @@ fn notes(newer: &Newer, cx: &App) -> Vec<AnyElement> {
         let says = say!("The page of nook {version} says what is new.", version);
         return vec![words(says, 13.5, theme.muted).into_any_element()];
     };
-    let lines = notes.lines().map(|line| {
+    let lines = note_lines(notes).into_iter().map(|line| match line {
+        NoteLine::Heading(text) => strong(text, 13.5, theme.ink),
+        NoteLine::Point(text) => div()
+            .flex()
+            .gap(px(8.))
+            .child(words("•", 13.5, theme.muted).flex_none())
+            .child(words(text, 13.5, theme.body).flex_1()),
         // An empty one keeps its height.
-        let line = if line.is_empty() { " " } else { line };
-        words(line.to_owned(), 13.5, theme.body)
+        NoteLine::Plain(text) if text.is_empty() => words(" ", 13.5, theme.body),
+        NoteLine::Plain(text) => words(text, 13.5, theme.body),
     });
     let lines = div().flex().flex_col().children(lines);
     vec![

@@ -12,7 +12,7 @@ When a task begins to need you, in any project of the list, nook sends a notific
   - You stopped or rejected the task yourself.
   - An agent waits while its conversation is on the screen.
   - A task was already waiting when you opened `nook` or when it connected to the daemon again.
-- **The terminal UI has to be open.** The daemon sends nothing by itself.
+- **The terminal UI or the app has to be open.** The daemon sends nothing by itself.
 
 Both are on by default. You can turn them off in [`~/.nook/ui.toml`](settings.md). The change applies at once:
 
@@ -23,6 +23,8 @@ sound = false   # the bell
 ```
 
 These are personal settings, so the `nook.toml` of a repository can't have them.
+
+The app sends the notification through macOS while its window isn't in front. The sound is the alert sound that you have chosen in the settings of macOS, and it also comes while you look at the app.
 
 Your terminal decides what arrives. nook sends the notification as `OSC 9` and the sound as the bell (`BEL`).
 

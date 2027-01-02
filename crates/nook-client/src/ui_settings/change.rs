@@ -282,6 +282,7 @@ pub(super) fn preview(text: &str, own: Interface, change: &Change) -> Result<Vec
     let keys = old.keys().changed(new.keys());
     let keys = keys.into_iter().map(|(name, _)| What::Keys(name));
     let all = settings.map(What::Setting).chain(keys);
+    let all = all.filter(|what| what.is_for(own));
     Ok(all
         .map(|what| Differs {
             name: what.whole_name(),

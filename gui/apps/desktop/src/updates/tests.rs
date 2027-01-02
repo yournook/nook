@@ -24,7 +24,8 @@ const AWHILE: Duration = Duration::from_secs(2);
 
 const NEW: &str = "99.0.0";
 
-/// It answers as the files beside it say, and writes down what it was asked.
+/// It answers as the files beside it say, and writes down what it was asked. It waits no longer than
+/// its test, whose directory goes with it, and no longer than the program of all tests.
 const NOOK: &str = r#"#!/bin/sh
 # The test can have ended, and its directory with it.
 cd "$(dirname "$0")" || exit 1
@@ -34,7 +35,10 @@ case "$1 $2" in
   "self update")
     while read -r step; do
       if [ "$step" = wait ]; then
-        until [ -e goes-on ]; do sleep 0.01; done
+        until [ -e goes-on ]; do
+          { [ -e steps ] && kill -0 "$PPID"; } 2>/dev/null || exit 1
+          sleep 0.01
+        done
       else
         echo "$step"
       fi

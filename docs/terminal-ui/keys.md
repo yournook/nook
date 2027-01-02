@@ -1,6 +1,6 @@
 # Change the keys
 
-You can change the keys of the board and of every window [on a screen](settings.md#change-them-on-a-screen): press `,`, and go to `Keys`. They are in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md), which you can also write yourself. A few lines are enough: what the file leaves out keeps its default.
+You can change the keys of the board and of every window [on a screen](settings.md#change-them-on-a-screen): press `,`, and go to `Keys`. They hold for the terminal UI and for [the app](#in-the-app). They are in `~/.nook/ui.toml`, the file with [the settings of the screen](settings.md), which you can also write yourself. A few lines are enough: what the file leaves out keeps its default.
 
 ```toml
 [keys.board]                           # for the board and all windows
@@ -107,6 +107,26 @@ If a line of `[keys.board]` uses the default key of another action, it takes the
 ## For only one of the two
 
 Each table can also exist for only the terminal UI, such as `[tui.keys.board]` or `[tui.keys.talk]`. It then wins over all tables without `tui`, so a line in `[tui.keys.board]` also wins over one in `[keys.talk]`. `[gui.keys.board]` and the others are for the app. There, `cmd+` is possible too, except for the keys that the app keeps for itself, such as `cmd+c` and `cmd+q`.
+
+## In the app
+
+A name does the same in the app as in the terminal UI, with these differences:
+
+- **Only in the terminal UI** are `command`, `issue_from_note`, `other_output`, `other_part`, `edit_project`, and `remove_project`. In the app, `find` finds a task on the board, and in the details of a task `next_match` and `previous_match` go to the next reason and to the one before.
+- **These keys are only in the app, and you can't change them:**
+
+| Key | What it does |
+|---|---|
+| `cmd+n`, `cmd+f` | a new task, and find |
+| `cmd+enter` | confirms a dialog |
+| `cmd+0`, `cmd+1` to `cmd+9` | goes to what needs you in any project, or to the project or group with the number |
+| `cmd+,` | the settings |
+| `cmd+w`, `cmd+m`, `ctrl+cmd+f` | closes the window, minimizes it, or makes it full screen |
+| `cmd+h`, `alt+cmd+h`, `cmd+q` | hides nook, hides the other apps, or quits nook |
+| `cmd+z`, `cmd+Z`, `cmd+x`, `cmd+c`, `cmd+v`, `cmd+a`, `ctrl+cmd+space` | undo, redo, cut, copy, paste, select all, and emoji |
+
+- **These are free for you**, because a line of yours wins over them: `pageup` and `pagedown` scroll, and in the details of a task `w` changes between the review and all details, and `W` between lines and side by side.
+- **In a dialog, `tab` and the arrows go through its parts, and `enter` confirms it.** In a list, `j`, `k`, `g`, `G`, and the arrows move.
 
 ## Every name
 

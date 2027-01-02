@@ -24,6 +24,18 @@ Press `,` on the board, or choose `Settings` in the list after `space`. The wind
 
 At the end of `General`, `Take over from the app` gives the terminal UI all settings and keys of the app. It shows each old and new value first. After that, both have the same.
 
+### In the app
+
+Press `cmd+,`, or choose `Settings` in the menu of the app or under `More`. The window has the same four parts, and a click does what `enter` does.
+
+- **`…` on a row** makes it [only for the app](#for-only-one-of-the-two). For a key, it also adds one more or goes back to the default.
+- **`Take over from the terminal`** is at the end of `General`.
+- **If a line of the file is wrong,** the window says which one and why above the settings. `Open the file` opens it in your editor.
+
+The app has no row of keys, so `screen.hints` is missing there. `screen.appearance` and `menu_bar.keep` are only there.
+
+### What is written
+
 nook changes only the line in question. Your comments, the order, and everything else in the file stay. It doesn't write a file that isn't TOML or that it can't read, and the window says what to correct.
 
 ## The file
@@ -33,7 +45,7 @@ The file is [TOML](https://toml.io), and you can write it yourself too. If there
 ```toml
 [notify]
 desktop = true # a notification when a task needs you
-sound = true   # the bell
+sound = true   # the bell, or the alert sound of macOS
 
 [clipboard]
 copy = true    # copy the text that you select with the mouse
@@ -50,14 +62,14 @@ keep = true    # the app goes on there when its window is closed
 
 | Setting | With `false` |
 |---|---|
-| `notify.desktop` | [No notification](notifications.md) is sent to your terminal |
-| `notify.sound` | The bell doesn't ring |
-| `clipboard.copy` | The mouse [selects nothing](copying.md), and nook never writes the clipboard, not even for an agent |
+| `notify.desktop` | [No notification](notifications.md) comes |
+| `notify.sound` | The bell doesn't ring, and the app makes no sound |
+| `clipboard.copy` | The mouse [selects nothing](copying.md) in the terminal UI, and nook never writes the clipboard for an agent |
 | `screen.motion` | [The mark](board.md#the-mark-that-turns) of what runs stands still |
 | `screen.hints` | [The last row lists no keys](#without-the-row-of-keys) |
 | `menu_bar.keep` | The app quits when you close its window |
 
-`screen.language` is [the language of the screen](#the-language). `screen.appearance` and `menu_bar.keep` are only for the app.
+`screen.language` is [the language of the screen](#the-language). `screen.appearance` and `menu_bar.keep` are only for the app, and `screen.hints` is only for the terminal UI.
 
 - **A change applies at once**, about a second after you save it. The terminal UI tells you what it changed, such as `~/.nook/ui.toml has changed: notify.sound = false.` If another message is there, or a dialog or a field is open, it tells you after that.
 - **A wrong line is left out**, and the rest of the file counts. The terminal UI names the first such line and why, when it starts or when the file changes.

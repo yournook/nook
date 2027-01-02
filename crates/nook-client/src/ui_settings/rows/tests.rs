@@ -53,7 +53,6 @@ fn each_part_has_its_settings_and_says_what_the_other_one_has() {
             "Appearance: Dark only here",
             "Stay in the menu bar: On",
             "Moving marks: On",
-            "The row of keys: On",
         ]
     );
     assert_eq!(
@@ -74,6 +73,55 @@ fn each_part_has_its_settings_and_says_what_the_other_one_has() {
         appearance.about.as_deref(),
         Some("The terminal has its own colors")
     );
+    let copy = |of| settings(text, of).row(What::Setting(Setting::Copy)).about;
+    assert_ne!(copy(App), copy(Terminal));
+}
+
+#[test]
+fn a_row_is_for_one_or_for_both_as_long_as_both_have_it() {
+    let text = "[tui.notify]\nsound = false\n[gui.screen]\nmotion = true\nappearance = \"dark\"\n";
+    let app = settings(text, App);
+    let next = |it| app.row(What::Setting(it)).for_one_or_both();
+    let is_apart = |it| app.row(What::Setting(it)).is_apart();
+    for apart in [Setting::Sound, Setting::Motion] {
+        assert!(is_apart(apart));
+        assert_eq!(next(apart), Some(Change::UseTheSame(What::Setting(apart))));
+    }
+    assert!(!is_apart(Setting::Desktop));
+    let desktop = What::Setting(Setting::Desktop);
+    assert_eq!(next(Setting::Desktop), Some(Change::OnlyHere(desktop)));
+    // The terminal has none of these.
+    assert_eq!(next(Setting::Appearance), None);
+    assert_eq!(next(Setting::MenuBar), None);
+    let hints = settings(text, Terminal).row(What::Setting(Setting::Hints));
+    assert_eq!(hints.for_one_or_both(), None);
+}
+
+#[test]
+fn only_the_terminal_has_the_actions_that_the_app_does_not_know() {
+    let names = |of| -> Vec<_> {
+        let rows = settings("", of).rows(Part::Keys).into_iter();
+        rows.map(|row| row.what).collect()
+    };
+    let (app, terminal) = (names(App), names(Terminal));
+    let is_only_there = |what: &&What| !app.contains(what);
+    let only_there: Vec<_> = { terminal.iter().filter(is_only_there) }
+        .map(|what| match what {
+            What::Keys(name) => name.action.verb(),
+            What::Setting(_) => panic!("{what:?}"),
+        })
+        .collect();
+    assert!(app.iter().all(|what| terminal.contains(what)));
+    let wanted = [
+        KeyAction::Command,
+        KeyAction::IssueFromNote,
+        KeyAction::OtherOutput,
+        KeyAction::OtherPart,
+        KeyAction::EditProject,
+        KeyAction::RemoveProject,
+    ];
+    assert_eq!(only_there.len(), wanted.len());
+    assert!(wanted.iter().all(|it| only_there.contains(&it.verb())));
 }
 
 /// Whoever chose a wrong language reads only the names of the languages.

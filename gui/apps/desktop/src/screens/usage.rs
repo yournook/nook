@@ -67,7 +67,7 @@ pub fn open(window: &mut Window, cx: &mut App) {
     shell::open(view, window, cx);
 }
 
-struct UsageDialog(FocusHandle);
+pub(crate) struct UsageDialog(FocusHandle);
 
 impl UsageDialog {
     fn share(share: &Share, cx: &App) -> Div {

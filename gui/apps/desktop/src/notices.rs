@@ -1,5 +1,5 @@
 //! What macOS tells the person while the app is not in front: tasks that need them, and devices that
-//! were paired. The Dock has the number of the tasks.
+//! were paired. Tasks are also heard, wherever the person is. The Dock has the number of them.
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -11,11 +11,13 @@ use gpui::{
 use nook_app_link::Device;
 use nook_app_model::card::{Card, Now};
 use nook_app_model::clean::one_line;
+use nook_app_model::nook_client::ui_settings::Setting;
 use nook_app_model::{Scope, Snapshot, TaskKey};
 use nook_words::say;
 
 use crate::devices::{Devices, Paired};
 use crate::nook::{Nook, NookEvent};
+use crate::settings::is_on;
 use crate::{shell, window};
 
 /// For how long other tasks are gathered after the first one. The time is fixed, so that a steady
@@ -98,6 +100,16 @@ impl Notices {
     fn tell(&mut self, cx: &mut Context<Self>) {
         self.timer = None;
         let gathered = std::mem::take(&mut self.gathered);
+        let nook = Nook::read(cx);
+        let Some((notice, key)) = of_tasks(&gathered, nook.snapshot(), nook.now()) else {
+            return;
+        };
+        if is_on(Setting::Sound, cx) {
+            sound(cx);
+        }
+        if !is_on(Setting::Desktop, cx) {
+            return;
+        }
         // Who looks at the app sees it there.
         let looks_at = |window: AnyWindowHandle, cx: &mut Context<Self>| {
             let is_visible = window.update(cx, |_, window, _| window.is_visible());
@@ -109,13 +121,10 @@ impl Notices {
         {
             return;
         }
-        let nook = Nook::read(cx);
-        if let Some((notice, key)) = of_tasks(&gathered, nook.snapshot(), nook.now()) {
-            if let Some(key) = key {
-                self.shown.insert(notice.tag.clone(), key);
-            }
-            cx.show_system_notification(notice);
+        if let Some(key) = key {
+            self.shown.insert(notice.tag.clone(), key);
         }
+        cx.show_system_notification(notice);
     }
 }
 
@@ -166,6 +175,18 @@ fn of_device(device: &Device) -> SystemNotification {
     }
 }
 
+/// The one that the person has chosen for alerts in the settings of macOS.
+#[cfg(not(test))]
+fn sound(_: &mut App) {
+    objc2_app_kit::NSBeep();
+}
+
+/// Nobody wants to hear the tests.
+#[cfg(test)]
+fn sound(cx: &mut App) {
+    cx.default_global::<tests::Sounds>().0 += 1;
+}
+
 fn number_in_the_dock(count: usize) {
     use objc2::MainThreadMarker;
     use objc2_app_kit::NSApplication;
@@ -177,3 +198,6 @@ fn number_in_the_dock(count: usize) {
             .setBadgeLabel(label.as_deref());
     }
 }
+
+#[cfg(test)]
+mod tests;

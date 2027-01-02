@@ -8,6 +8,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable, Hsla, Render,
     SharedString, Subscription, Task as Running, WeakEntity, Window, div, prelude::*, px,
 };
+use nook_app_model::action::Do;
 use nook_app_model::ask::Answer;
 use nook_app_model::card::{Card, Mark, Tone};
 use nook_app_model::clean::one_line;
@@ -19,7 +20,8 @@ use nook_app_model::status::Status;
 use nook_app_model::{LeadKey, TaskKey};
 use nook_words::say;
 
-use super::decide::cancel;
+use super::decide::{self, cancel};
+use super::issues;
 use super::sending::{Sending, Sends};
 use super::task::sources::Text;
 use super::task::{self, TaskWindow, window_size};
@@ -77,7 +79,7 @@ enum Phase {
     Ended,
 }
 
-pub(super) struct Talk {
+pub(crate) struct Talk {
     whom: Whom,
     /// For a lead. It stays when the project or the group is gone.
     name: String,
@@ -679,6 +681,11 @@ impl Talk {
         ]
     }
 
+    fn scroll_by(&self, rows: isize, cx: &mut Context<Self>) {
+        self.terminal
+            .update(cx, |terminal, cx| terminal.scroll_by(rows, cx));
+    }
+
     fn can_clear(&self) -> Option<LeadKey> {
         match &self.whom {
             Whom::Lead(of) => {
@@ -788,7 +795,10 @@ impl Render for Talk {
         let (width, height) = window_size(window);
         sheet(cx)
             .id("talk")
-            .key_context("Talk")
+            .key_context(match &self.whom {
+                Whom::Task(_) => "Talk",
+                Whom::Lead(_) => "Lead",
+            })
             .track_focus(&self.focus)
             .w(width)
             .h(height)
@@ -811,13 +821,32 @@ impl Render for Talk {
                     Clear::ask(of, talk, window, cx);
                 }
             }))
-            .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| {
-                talk.terminal
-                    .update(cx, |terminal, cx| terminal.scroll_by(15, cx));
+            .on_action(cx.listener(|talk, _: &keys::Up, _, cx| talk.scroll_by(1, cx)))
+            .on_action(cx.listener(|talk, _: &keys::Down, _, cx| talk.scroll_by(-1, cx)))
+            .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| talk.scroll_by(15, cx)))
+            .on_action(cx.listener(|talk, _: &keys::PageDown, _, cx| talk.scroll_by(-15, cx)))
+            .on_action(cx.listener(|talk, _: &keys::First, _, cx| talk.scroll_by(isize::MAX, cx)))
+            .on_action(cx.listener(|talk, _: &keys::Last, _, cx| talk.scroll_by(isize::MIN, cx)))
+            .on_action(cx.listener(|talk, act: &keys::Act, window, cx| {
+                // While the agent is there, the result is not one yet, and the key is that of
+                // something else.
+                let ends_it = matches!(act.0, Do::Stop | Do::Drop | Do::ClosePullRequest);
+                match &talk.whom {
+                    Whom::Task(key) if ends_it || talk.phase == Phase::Ended => {
+                        decide::start(key, act.0, None, window, cx);
+                    }
+                    _ => cx.propagate(),
+                }
             }))
-            .on_action(cx.listener(|talk, _: &keys::PageDown, _, cx| {
-                talk.terminal
-                    .update(cx, |terminal, cx| terminal.scroll_by(-15, cx));
+            .on_action(cx.listener(|talk, _: &keys::ReadIssue, window, cx| {
+                if let Whom::Task(key) = &talk.whom {
+                    issues::read_of_task(key, window, cx);
+                }
+            }))
+            .on_action(cx.listener(|talk, _: &keys::OpenOnGitHub, window, cx| {
+                if let Whom::Task(key) = &talk.whom {
+                    decide::open_on_github(key, window, cx);
+                }
             }))
             .child(
                 div()

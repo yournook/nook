@@ -37,11 +37,12 @@ impl Part {
         }
     }
 
-    /// `of` is whose screen it is. The colors of a terminal are those of the terminal.
+    /// `of` is whose screen it is. The colors of a terminal are those of the terminal, and the app
+    /// has no row of keys.
     fn settings(self, of: Interface) -> Vec<Setting> {
         use Setting::{Appearance, Copy, Desktop, Hints, Language, MenuBar, Motion, Sound};
         match (self, of) {
-            (Self::General, Interface::App) => vec![Language, Appearance, MenuBar, Motion, Hints],
+            (Self::General, Interface::App) => vec![Language, Appearance, MenuBar, Motion],
             (Self::General, Interface::Terminal) => vec![Language, Appearance, Motion, Hints],
             (Self::Notifications, _) => vec![Desktop, Sound],
             (Self::Copying, _) => vec![Copy],
@@ -66,6 +67,33 @@ pub struct Row {
     pub is_only_here: bool,
     /// Keys as nook has them without the file.
     pub is_default: bool,
+}
+
+impl Row {
+    /// The terminal and the app.
+    #[must_use]
+    pub fn is_for_both(&self) -> bool {
+        self.what.is_for_both()
+    }
+
+    /// The other one has another value, or can have one after the next change.
+    #[must_use]
+    pub fn is_apart(&self) -> bool {
+        self.is_only_here || self.other.is_some()
+    }
+
+    /// Takes it apart from the other one, or brings both together again. `None` if only this one has
+    /// it.
+    #[must_use]
+    pub fn for_one_or_both(&self) -> Option<Change> {
+        self.is_for_both().then(|| {
+            if self.is_apart() {
+                Change::UseTheSame(self.what)
+            } else {
+                Change::OnlyHere(self.what)
+            }
+        })
+    }
 }
 
 /// What a person gets who presses a key for an action.
@@ -107,6 +135,18 @@ impl What {
             Self::Setting(setting) => setting.title().to_owned(),
             Self::Keys(name) => sentence(name.action.label()),
         }
+    }
+
+    /// Whether it does anything there.
+    pub(super) fn is_for(self, interface: Interface) -> bool {
+        match self {
+            Self::Setting(setting) => setting.is_for(interface),
+            Self::Keys(name) => name.action.is_for(interface),
+        }
+    }
+
+    fn is_for_both(self) -> bool {
+        self.is_for(Interface::Terminal) && self.is_for(Interface::App)
     }
 
     /// Where nothing else says of which window it is.
@@ -169,10 +209,14 @@ impl Setting {
         }
     }
 
-    fn about(self) -> Option<&'static str> {
+    fn about(self, of: Interface) -> Option<&'static str> {
         Some(match self {
             Self::Desktop => say!("A notification when a task needs you"),
             Self::Sound => say!("A sound when a task needs you"),
+            // There, cmd+c copies what the person selects, whatever this is.
+            Self::Copy if of == Interface::App => {
+                say!("The terminal of an agent copies what you select in it with the mouse")
+            }
             Self::Copy => {
                 say!("Without it, nook never writes the clipboard, also not for an agent")
             }
@@ -195,7 +239,10 @@ impl Setting {
     }
 
     fn is_for(self, interface: Interface) -> bool {
-        interface == Interface::App || !matches!(self, Self::Appearance | Self::MenuBar)
+        match interface {
+            Interface::Terminal => !matches!(self, Self::Appearance | Self::MenuBar),
+            Interface::App => self != Self::Hints,
+        }
     }
 }
 
@@ -299,7 +346,8 @@ impl Settings {
             let settings = part.settings(self.of).into_iter();
             return settings.map(|it| self.row(What::Setting(it))).collect();
         }
-        let names: Vec<_> = { self.here.keys().all() }.map(|it| it.0).collect();
+        let names = self.here.keys().all().map(|it| it.0);
+        let names: Vec<_> = names.filter(|it| it.action.is_for(self.of)).collect();
         let of = |window| { names.iter() }.filter(move |name| name.window == window);
         { Window::ALL.into_iter().flat_map(of) }
             .map(|name| self.row(What::Keys(*name)))
@@ -322,11 +370,8 @@ impl Settings {
     #[must_use]
     pub fn row(&self, what: What) -> Row {
         let (value, there) = (what.shown(&self.here), what.shown(&self.there));
-        let is_fixed = matches!(what, What::Setting(it) if !it.is_for(self.of));
-        let is_for_both = match what {
-            What::Setting(setting) => setting.is_for(Interface::Terminal),
-            What::Keys(_) => true,
-        };
+        let is_fixed = !what.is_for(self.of);
+        let is_for_both = what.is_for_both();
         let other = (is_for_both && value != there).then(|| {
             say!(
                 "{name}: {value}",
@@ -337,7 +382,7 @@ impl Settings {
         let is_only_here = self.text().has_line(For::Only(self.of), what);
         let about = match what {
             _ if is_fixed => Some(say!("The terminal has its own colors").to_owned()),
-            What::Setting(setting) => setting.about().map(str::to_owned),
+            What::Setting(setting) => setting.about(self.of).map(str::to_owned),
             // The heading says it only for its window.
             What::Keys(_) => None,
         };

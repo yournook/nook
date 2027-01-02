@@ -313,7 +313,7 @@ impl Open {
             KeyCode::Enter | KeyCode::Char(' ') => return self.go_on(),
             KeyCode::Tab | KeyCode::Right | KeyCode::Char('l') => self.step_part(true),
             KeyCode::BackTab | KeyCode::Left | KeyCode::Char('h') => self.step_part(false),
-            KeyCode::Char('o') => return row.map(|row| for_one_or_both(&row)),
+            KeyCode::Char('o') => return row?.for_one_or_both(),
             KeyCode::Char('+') => {
                 if let Some(name) = name {
                     self.wait_for_a_key(name, true);
@@ -340,19 +340,6 @@ impl Open {
         }
         (self.at, self.first) = (0, 0);
     }
-}
-
-pub(crate) fn for_one_or_both(row: &Row) -> Change {
-    if is_apart(row) {
-        Change::UseTheSame(row.what)
-    } else {
-        Change::OnlyHere(row.what)
-    }
-}
-
-/// The app has another value, or can have one after the next change.
-pub(crate) fn is_apart(row: &Row) -> bool {
-    row.is_only_here || row.other.is_some()
 }
 
 fn moved(at: usize, steps: isize, count: usize) -> usize {

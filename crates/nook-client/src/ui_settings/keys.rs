@@ -184,6 +184,22 @@ impl KeyAction {
         &ROWS[self as usize]
     }
 
+    /// The app has buttons and menus for some of them, and shows at once what the terminal UI shows
+    /// one after the other.
+    #[must_use]
+    pub fn is_for(self, interface: Interface) -> bool {
+        interface == Interface::Terminal
+            || !matches!(
+                self,
+                Self::Command
+                    | Self::IssueFromNote
+                    | Self::OtherOutput
+                    | Self::OtherPart
+                    | Self::EditProject
+                    | Self::RemoveProject
+            )
+    }
+
     #[must_use]
     pub fn named(verb: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|it| it.verb() == verb)
@@ -234,11 +250,22 @@ pub enum Code {
 
 /// With cmd, as in every app for the Mac. Nobody can change them.
 #[must_use]
-pub fn keys_of_the_app() -> [(&'static str, &'static str); 17] {
+pub fn keys_of_the_app() -> [(&'static str, &'static str); 27] {
+    let numbered = || say!("go to the project or group with the number");
     [
         ("cmd+n", say!("a new task")),
         ("cmd+f", say!("find")),
         ("cmd+enter", say!("confirm")),
+        ("cmd+0", say!("go to what needs you in any project")),
+        ("cmd+1", numbered()),
+        ("cmd+2", numbered()),
+        ("cmd+3", numbered()),
+        ("cmd+4", numbered()),
+        ("cmd+5", numbered()),
+        ("cmd+6", numbered()),
+        ("cmd+7", numbered()),
+        ("cmd+8", numbered()),
+        ("cmd+9", numbered()),
         ("cmd+,", say!("the settings")),
         ("cmd+w", say!("close the window")),
         ("cmd+m", say!("minimize the window")),

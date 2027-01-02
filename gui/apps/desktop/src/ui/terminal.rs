@@ -14,6 +14,7 @@ use gpui::{
     SharedString, Size, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, outline, point, prelude::*, px, size,
 };
+use nook_app_model::nook_client::ui_settings::Setting;
 use nook_app_model::nook_protocol::terminal::TerminalSize;
 use nook_app_model::nook_protocol::text::plain;
 use nook_words::say;
@@ -23,6 +24,7 @@ use super::buffer::{from_utf16, word_at};
 use super::field::{Copy, Paste, SelectAll};
 use super::fonts;
 use super::theme::{ActiveTheme as _, Theme};
+use crate::settings::is_on;
 
 pub mod encode;
 mod palette;
@@ -162,7 +164,7 @@ impl Terminal {
         let may_copy = self
             .released_at
             .is_some_and(|at| at.elapsed() < COPIES_WITHIN);
-        if let Some(text) = copied.filter(|_| may_copy) {
+        if let Some(text) = copied.filter(|_| may_copy && is_on(Setting::Copy, cx)) {
             self.released_at = None;
             cx.write_to_clipboard(ClipboardItem::new_string(plain(&text)));
         }
@@ -185,6 +187,7 @@ impl Terminal {
     /// Back in what was printed, or forth.
     pub fn scroll_by(&mut self, rows: isize, cx: &mut Context<Self>) {
         let screen = self.parser.screen_mut();
+        // The screen stops at the first row that it has.
         screen.set_scrollback(screen.scrollback().saturating_add_signed(rows));
         cx.notify();
     }

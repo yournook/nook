@@ -841,9 +841,10 @@ fn the_documentation_names_every_table_and_its_examples_can_be_used() {
 #[test]
 fn the_documentation_has_every_name_with_its_keys_and_what_it_does() {
     let page = include_str!("../../../../../docs/terminal-ui/keys.md");
+    let (_, page) = page.split_once("\n## Every name\n").unwrap();
     let rows: Vec<_> = page
         .lines()
-        .filter(|line| line.starts_with("| `") && !line.starts_with("| `["))
+        .filter(|line| line.starts_with("| `"))
         .collect();
     let expected: Vec<_> = Keys::default()
         .all()

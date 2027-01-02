@@ -205,7 +205,6 @@ fn taking_over_gives_both_the_same_and_shows_it_first() {
             "Stop the run, or a planned resume: No key → s",
             "Let the agent fix it: f → y",
             "Let the agent fix it in the details of a task: e → y",
-            "The other output of a log: No key → e",
         ]
     );
     for of in [App, Terminal] {

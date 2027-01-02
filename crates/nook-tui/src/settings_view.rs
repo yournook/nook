@@ -5,7 +5,7 @@ use crate::app::App;
 use crate::form_view::{WIDTH, centered, find_row};
 use crate::issues_view::around;
 use crate::parts::{Button, columns, out_of_view, scrolled};
-use crate::settings_window::{Item, Open, Over, is_apart, title};
+use crate::settings_window::{Item, Open, Over, title};
 use crate::text::wrap_between_words;
 use crate::theme::Hue;
 use crate::ui::{Area as _, Does, Ui};
@@ -364,8 +364,11 @@ fn of_row(row: &Row) -> Vec<Button> {
             ));
         }
     }
+    if !row.is_for_both() {
+        return all;
+    }
     let terminal = Interface::Terminal;
-    let name = match (is_apart(row), keys) {
+    let name = match (row.is_apart(), keys) {
         // There is less room beside those of a key.
         (true, true) => say!("For both"),
         (false, true) => say!("Only here"),

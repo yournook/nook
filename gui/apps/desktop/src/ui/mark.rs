@@ -8,9 +8,11 @@ use gpui::{
     Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use nook_app_model::card::{Mark, Tone};
+use nook_app_model::nook_client::ui_settings::Setting;
 
 use super::fonts;
 use super::theme::Theme;
+use crate::settings::is_on;
 
 impl Theme {
     #[must_use]
@@ -45,6 +47,11 @@ struct Pulse {
 
 struct ThePulse(Entity<Pulse>);
 
+/// As the person wants it, here or for the whole system.
+fn stands_still(cx: &App) -> bool {
+    cx.reduce_motion() || !is_on(Setting::Motion, cx)
+}
+
 impl Global for ThePulse {}
 
 impl Pulse {
@@ -57,7 +64,7 @@ impl Pulse {
         let now = pulse.read(cx);
         now.is_read.set(true);
         let (step, stands) = (now.step, now.beats.is_none());
-        if stands && !cx.reduce_motion() {
+        if stands {
             // Not while the window is being drawn.
             cx.defer(move |cx| pulse.update(cx, Pulse::beat));
         }
@@ -110,7 +117,7 @@ impl RenderOnce for Sign {
             .h(height * 1.3)
             .flex()
             .items_center();
-        if self.mark == Mark::Turns && !cx.reduce_motion() {
+        if self.mark == Mark::Turns && !stands_still(cx) {
             let dots = TURNS[Pulse::step(cx)];
             let drawn = canvas(
                 |_, _, _| {},

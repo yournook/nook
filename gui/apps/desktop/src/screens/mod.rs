@@ -13,6 +13,7 @@ pub mod new_version;
 pub mod project;
 pub mod quit;
 pub mod sending;
+pub mod settings;
 pub mod side;
 pub mod talk;
 pub mod task;

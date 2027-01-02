@@ -82,6 +82,31 @@ fn the_records_of_subagents_count_and_those_of_other_agents_do_not() {
     assert_eq!(shown(&read(&dir, true)), "1900 400 1200 200 100 40");
 }
 
+/// It is from the source of Codex (`RawResponseCompletedEvent`), because no review was tried.
+fn review(minute: u32, id: &str, kind: &str) -> String {
+    format!(
+        r#"{{"timestamp":"2027-01-02T08:{minute}:00.000Z","type":"event_msg","payload":{{"type":"{kind}","response_id":"{id}","guardian":{{"parent_turn_id":"t","model":"m"}},"token_usage":{{"input_tokens":800,"cached_input_tokens":600,"cache_write_input_tokens":100,"output_tokens":50,"reasoning_output_tokens":20,"total_tokens":0}}}}}}"#
+    ) + "\n"
+}
+
+/// Otherwise the numbers say that they are all, and are not.
+#[test]
+fn the_reviews_of_operations_count_once() {
+    let dir = Dir::new("codex-reviews");
+    let completed = "raw_response_completed";
+    let lines = [
+        meta(ROOT),
+        review(1, "resp_1", completed),
+        answer(11, "resp_2", 1000),
+        review(12, "resp_3", completed),
+        // The reviewer can have a record of its own, with the same answer.
+        answer(12, "resp_3", 800),
+        review(13, "resp_4", "token_count"),
+    ];
+    dir.write(RECORD, &lines.concat());
+    assert_eq!(shown(&read(&dir, true)), "1900 400 1200 200 100 40");
+}
+
 #[test]
 fn what_codex_was_not_told_is_unknown_and_the_total_is_not() {
     let dir = Dir::new("codex-untold");

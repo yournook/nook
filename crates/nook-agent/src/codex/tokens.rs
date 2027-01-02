@@ -18,6 +18,13 @@ use crate::{RunRecords, Tokens};
 const RECORDS: &str = "sessions";
 const DEPTH: usize = 3;
 
+/// An answer to the agent or to a subagent.
+const ANSWER: &str = "token_usage_record";
+const EVENT: &str = "event_msg";
+/// Of an event: an answer to the model that reviews operations for the agent. Codex writes it into
+/// the record of the agent.
+const OF_REVIEW: &str = "raw_response_completed";
+
 #[derive(Debug, Deserialize)]
 struct Line {
     #[serde(rename = "type")]
@@ -32,7 +39,11 @@ struct Recorded {
 
 #[derive(Debug, Deserialize)]
 struct Answer {
+    /// Only an event has it.
+    #[serde(rename = "type")]
+    kind: Option<String>,
     response_id: Option<String>,
+    #[serde(alias = "token_usage")]
     usage: Usage,
 }
 
@@ -99,15 +110,18 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
     let mut known = HashSet::new();
     for record in records {
         each_line(&record, |line| {
-            let is_answer = serde_json::from_slice(line).is_ok_and(|Line { kind, timestamp }| {
-                kind == "token_usage_record" && SystemTime::from(timestamp) >= run.since
-            });
-            if !is_answer {
+            let Ok(Line { kind, timestamp }) = serde_json::from_slice(line) else {
+                return;
+            };
+            if SystemTime::from(timestamp) < run.since || ![ANSWER, EVENT].contains(&&*kind) {
                 return;
             }
             let Ok(Recorded { payload }) = serde_json::from_slice(line) else {
                 return;
             };
+            if kind == EVENT && payload.kind.as_deref() != Some(OF_REVIEW) {
+                return;
+            }
             if payload.response_id.is_none_or(|id| known.insert(id)) {
                 used += payload.usage.into();
                 has_answers = true;

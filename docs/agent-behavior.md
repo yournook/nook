@@ -1277,11 +1277,14 @@ fake server, as in section 1.14. The source is that of tag `rust-v0.180.0`.
   `token_usage_record`. A subagent that was forked from the conversation did not get the
   `token_usage_record` of the agent. **tried**.
 - `turn.completed` leaves out what subagents used. **tried**.
-- The review of an operation by the model (`guardian`) is told in the transcript in an
-  `event_msg` of another form. **source**, not tried. nook does not count it.
+- **The review of an operation by a model (`guardian`) is an `event_msg` in the transcript of the
+  agent.** Its `payload` has the `type` `raw_response_completed`, the `response_id`, `guardian`, and
+  `token_usage` with the same numbers as `usage`. Codex writes such an event only for a review.
+  **source** (`core/src/session/mod.rs`, `forward_guardian_usage`, and `rollout/src/policy.rs`), not
+  tried.
 
-So nook adds up the `token_usage_record` of this run in all transcripts below `sessions` that belong
-to the conversation, each `response_id` once. The numbers are exact if Codex ended by itself. What
+So nook adds up the `token_usage_record` and the reviews of this run in all transcripts below
+`sessions` that belong to the conversation, each `response_id` once. The numbers are exact if Codex ended by itself. What
 was read from the cache and what was written to it is taken off the input. 0 for one of these two or
 for the reasoning is "unknown", and then the input can have it. The total is known all the same.
 

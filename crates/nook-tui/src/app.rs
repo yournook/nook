@@ -23,6 +23,7 @@ use crate::lead_talk::LeadTalk;
 use crate::machine::{MachineId, Machines};
 use crate::motion::Motion;
 use crate::new_project::NewProject;
+use crate::new_version::NewVersion;
 use crate::notify::Notifier;
 use crate::parts::Look;
 use crate::project_form::ProjectForm;
@@ -156,6 +157,7 @@ pub(crate) struct App {
     pub(crate) sign_in: Option<Box<SignIn>>,
     pub(crate) to_sign_in: Vec<Command>,
     pub(crate) agree: Option<Box<AgreeDialog>>,
+    pub(crate) new_version: Box<NewVersion>,
     pub(crate) zone: TimeZone,
     pub(crate) asks: Vec<Ask>,
     last_number: u64,
@@ -215,6 +217,7 @@ impl App {
             sign_in: None,
             to_sign_in: Vec::new(),
             agree: None,
+            new_version: Box::new(NewVersion::new(true)),
             zone: TimeZone::UTC,
             asks: Vec::new(),
             last_number: 0,
@@ -257,6 +260,7 @@ impl App {
             || self.help.is_some()
             || self.shows_usage.is_some()
             || self.agree.is_some()
+            || self.new_version.dialog.is_open()
     }
 
     pub(crate) fn look(&self) -> Look {

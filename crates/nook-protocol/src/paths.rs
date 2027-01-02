@@ -19,6 +19,7 @@
 //! ├── last-project@<host>               # the same for the daemon of another machine
 //! ├── ssh-<hash>                        # the socket of a login to another machine
 //! ├── update-check.json                 # whether there is a newer version of nook
+//! ├── update.lock                       # held while the program is replaced
 //! ├── replaced-nook                     # the program before the last update
 //! ├── daemon-nook                       # a copy of that of the daemon, on macOS
 //! ├── trace.pipe                        # there for a moment when a step starts, on macOS
@@ -160,6 +161,11 @@ impl NookDir {
     #[must_use]
     pub fn update_check(&self) -> PathBuf {
         self.root.join("update-check.json")
+    }
+
+    #[must_use]
+    pub fn update_lock(&self) -> PathBuf {
+        self.root.join("update.lock")
     }
 
     /// The command `nook self rollback` goes back to it, and an agent that the replaced one still

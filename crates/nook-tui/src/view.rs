@@ -15,8 +15,8 @@ use crate::theme::{BEHIND_A_TASK, BESIDE_THE_LIST, Hue};
 use crate::ui::{Area as _, Does, Hits, Ui};
 use crate::ui_settings::KeyAction;
 use crate::{
-    agree_view, closed, dialog, help_view, lead_view, menu, new_project_view, notice,
-    project_form_view, projects_view, talk_view, usage,
+    agree_view, closed, dialog, help_view, lead_view, menu, new_project_view, new_version_view,
+    notice, project_form_view, projects_view, talk_view, usage,
 };
 
 use ratatui::Frame;
@@ -104,6 +104,7 @@ pub(crate) fn draw(app: &mut App, now: SystemTime, frame: &mut Frame<'_>) {
         }
         // It is below what is open, and stays readable and can be clicked.
         usage_below(app, &mut ui, area.row(area.height.saturating_sub(1)));
+        new_version_view::line_on_top(app, &mut ui);
     }
     // What is said about the board does not cover the list that stands beside it.
     let said = if shows_list && !is_covered {
@@ -147,6 +148,7 @@ fn dialogs(app: &mut App, ui: &mut Ui<'_>, area: Rect) -> Option<(u16, u16)> {
     let cursor = cursor.or(project_form_view::draw(app, ui, below));
     new_project_view::draw(app, ui, below);
     menu::draw(app, ui, below);
+    new_version_view::draw(app, ui, area);
     help_view::draw(app, ui, area);
     agree_view::draw(app, ui, area);
     // It can be over a dialog that asks before something is done.

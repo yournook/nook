@@ -75,6 +75,7 @@ impl App {
         {
             self.open_followed(id);
         }
+        self.reopen_details();
         self.settle_details();
     }
 

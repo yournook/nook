@@ -1,0 +1,76 @@
+ app  ? Help                    nook 0.2.0 is there  6 need you  4 of 4 running
+ Needs you 6
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ W╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮
+  │ The update did not work, and nook 0.1.0 stays: the checksum of           │s
+  │ nook-aarch64-apple-darwin.tar.gz is wrong, so nook was not changed. Try  │m
+  │ again later.                                                             │m
+  │                                                                          │m
+ Q│  enter Try again   esc Close                                             │
+  ╰──────────────────────────────────────────────────────────────────────────╯m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  Every check passed                 5h
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
+
+
+
+
+
+  space More   enter Open   i Talk…   n New
+--- looks
+nooonpzppppppnnnnnnnnnnnnnnnnnnnbbbbnbbbbbnbbnbbbbbnrjrjjjjrjjjrnfnffnfnfffffffn
+.xxxxx.xxx.d....................................................................
+pyzpggplpgggpqqqpqqqqpqqqqqqqqpqqpqqqpqqqpyyyyypyyypyyyyyyyypyypyyyyyypyypppgggp
+..x.dd..cccccccccc.ccc.ccc.cccccc.cccc.cc.wwwww.wwwwww.wwwwwww.wwww.wwww.ww.ddd.
+..x.dd.k.ddd.ccc.ccc.ccccc.cccc.ccc.ccccc.www.wwww.wwwwwww.wwwwwww...........dd.
+..x.dd.k.ddd.cccccc.cccccccc.ccccc.cccccc.wwww.wwwww.wwwwwww.wwww............dd.
+..t.dd.k.ddd.cccccc.ccc.cccccccc.cccc.ccc.sssss.ssss.ssss.sss...............ddd.
+..t.dd..cccc.ccccc.ccccccc.cc.c.ccccccccc.ssssss.ssss.ssss.s.................dd.
+.auunvvvvvvnvvvvnuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuupqpuu..
+..unnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnud.
+..unnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnud.
+..unnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnud.
+..unnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnud.
+.eunmiiiiimiiimiiiiimnpzzzpppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnu..
+..uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuud.
+.hhhhh.d........................................................................
+..h.dd....................................ddddd.ddddd.dddddd.................dd.
+..h.dd....................................ddddd.ddddd.dddddd.................dd.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+npzzzzzppppppnpzzzzzppppppnpzpppppppnpzpppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+
+a blue bold
+b blue on panel
+c bold
+d dim
+e dim bold
+f dim on panel
+g dim on surface
+h green bold
+i ink on green bold
+j ink on yellow bold
+k line
+l line on surface
+m on green
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s red
+t red bold
+u red on panel
+v red on panel bold
+w yellow
+x yellow bold
+y yellow on surface
+z yellow on surface bold

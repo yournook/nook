@@ -1,0 +1,97 @@
+ app  ? Help                                                            nook 0.2.0 is there  6 need you  4 of 4 running
+                     │
+  Projects           │ Queued         1   Working         4   Needs you               6   Ready                      2
+                     │ ────────────────   ─────────────────   ━━━━━━━━━━━━━━━━━━━━━━━━━   ────────────────────────────
+▌ 1 app              │╭─ · 23 ──── 1m ─╮ ╭─ ⠋ 22 ───── 0s ─╮ ┏━ ? 18 ━ #52 ━━━━━━ 12m ━┓ ╭─ ✓ 11 ──────────────── 5h ─╮
+▌   ?6  ▸4  ·1  ✓2   │╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮ new logger in the… │
+                     ││ nook 0.2.0 is there. This is nook 0.1.0.                                 │heck passed         │
+                     ││                                                                          │✓Gates -You ·PR ────╯
+                     ││ 3 tasks or leads are active on this computer. They go on with nook       │
+                     ││ 0.1.0, and the daemon changes to nook 0.2.0 when nothing is active       │─────────────── 1d ─╮
+                     ││ anymore.                                                                 │the unused feature… │
+                     ││                                                                          │heck passed         │
+                     ││ Each lead that is open ends then, with what is typed in it and not sent. │✓Gates -You ·PR ────╯
+                     ││                                                                          │
+                     ││ What is new in nook 0.2.0:                                               │
+                     ││                                                                          │
+                     ││ ## The terminal UI updates nook                                          │
+                     ││                                                                          │
+                     ││ - A line in the first row says that there is a new version.              │
+                     ││ - Agents that stop at a usage limit go on by themselves once the limit   │
+                     ││ is over, also after a restart of the computer.                           │
+                     ││                                                                          │
+                     ││ See [the                                                                 │
+                     ││ documentation](https://github.com/yournook/nook/tree/main/docs).         │
+                     ││                                                                          │
+                     ││ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
+                     ││                                                                          │
+                     ││  enter Update   l Later   O On GitHub   esc Close                        │
+                     │╰──────────────────────────────────────────────────────────────────────────╯
+                     │
+                     │
+                     │
+  + Add a project    │
+  space More   enter Open   i Talk…   n New
+--- looks
+stttsuAuuuuuusssssssssssssssssssssssssssssssssssssssssssssssssssssssssssccccscccccsccscccccswowoooowooowsisiisisiiiiiiis
+.....................p..................................................................................................
+..qqqqqqqq...........p.hhhhhh.........h...bbbbbbb.........b...yyyyy.yyy...............y...lllll......................l..
+.....................p.gggggggggggggggg...aaaaaaaaaaaaaaaaa...xxxxxxxxxxxxxxxxxxxxxxxxx...kkkkkkkkkkkkkkkkkkkkkkkkkkkk..
+jujuvvvuuuuuuuuuuuuuuppp.h.gg.pppp.gg.pp.pp.b.gg.ppppp.gg.pp.zzuAujjuzujjjuzzzzzzujjjuzz.pp.l.gg.pppppppppppppppp.gg.pp.
+juuwoowuffuujjuummuuupccsddddddsddddsccccccccccccccccccccccccccccccccccccccccccccccccccccccccuvucc....................p.
+.....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscgggg.gggggg.........p.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssckkkkkk.gggg.ggg.ppppp.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscppppppppppppppp.gg.pp.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc....................p.
+.....................pcsssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssscgggg.gggggg.........p.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssckkkkkk.gggg.ggg.ppppp.
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcsiiiisiisiiisiisiiiisiiiiiisssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcseeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeesssssssssssssssssssssc......................
+.....................pcssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssc......................
+.....................pcsrnnnnnrnnnnnnrsuAuuuuuuusuAuuuuuuuuuuusuAAAuuuuuuusssssssssssssssssssssssc......................
+.....................pcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc......................
+.....................p..................................................................................................
+.....................p..................................................................................................
+.....................p..................................................................................................
+..g.ggg.g.ggggggg....p..................................................................................................
+suAAAAAuuuuuusuAAAAAuuuuuusuAuuuuuuusuAuuuuussssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+
+a blue
+b blue bold
+c blue on panel
+d blue on panel bold
+e blue on panel underlined
+f blue on surface
+g dim
+h dim bold
+i dim on panel
+j dim on surface
+k green
+l green bold
+m green on surface
+n ink on green bold
+o ink on yellow bold
+p line
+q mauve bold
+r on green
+s on panel
+t on panel bold
+u on surface
+v on surface bold
+w on yellow
+x yellow
+y yellow bold
+z yellow on surface
+A yellow on surface bold

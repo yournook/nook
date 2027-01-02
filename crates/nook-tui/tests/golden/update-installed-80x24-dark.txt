@@ -1,0 +1,75 @@
+ app  ? Help                nook 0.2.0 is installed  6 need you  4 of 4 running
+ Needs you 6
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
+  ✗ 17 ─ #49 Export the customer list as… test: exit code 101               25m
+  ! 15  Move image uploads to a backgrou… agent: exit code 1                 1h
+ W╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮
+  │ nook 0.2.0 is installed, and this screen is still nook 0.1.0. If you     │s
+  │ start it again, it opens in the new version, at the same project and the │m
+  │ same task.                                                               │m
+  │                                                                          │m
+ Q│  enter Start again   esc Close                                           │
+  ╰──────────────────────────────────────────────────────────────────────────╯m
+ Ready 2
+  ✓ 11  Use the new logger in the mailer  Every check passed                 5h
+  ✓ 10  Remove the unused feature flags   Every check passed                 1d
+
+
+
+
+
+  space More   enter Open   i Talk…   n New
+--- looks
+opppoqyqqqqqqooooooooooooooobbbbobbbbbobbobbbbbbbbboskskkkkskkksogoggogogggggggo
+.wwwww.www.e....................................................................
+qxyqhhqmqhhhqrrrqrrrrqrrrrrrrrqrrqrrrqrrrqxxxxxqxxxqxxxxxxxxqxxqxxxxxxqxxqqqhhhq
+..w.ee..dddddddddd.ddd.ddd.dddddd.dddd.dd.vvvvv.vvvvvv.vvvvvvv.vvvv.vvvv.vv.eee.
+..w.ee.l.eee.ddd.ddd.ddddd.dddd.ddd.ddddd.vvv.vvvv.vvvvvvv.vvvvvvv...........ee.
+..w.ee.l.eee.dddddd.dddddddd.ddddd.dddddd.vvvv.vvvvv.vvvvvvv.vvvv............ee.
+..u.ee.l.eee.dddddd.ddd.dddddddd.dddd.ddd.ttttt.tttt.tttt.ttt...............eee.
+..u.ee..dddd.ddddd.ddddddd.dd.d.ddddddddd.tttttt.tttt.tttt.t.................ee.
+.abboccccccoccccobbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbqrqbb..
+..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobe.
+..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobe.
+..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobe.
+..boooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooobe.
+.fbonjjjjjnjjjjjnjjjjjnoqyyyqqqqqqqoooooooooooooooooooooooooooooooooooooooooob..
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbe.
+.iiiii.e........................................................................
+..i.ee....................................eeeee.eeeee.eeeeee.................ee.
+..i.ee....................................eeeee.eeeee.eeeeee.................ee.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+oqyyyyyqqqqqqoqyyyyyqqqqqqoqyqqqqqqqoqyqqqqqoooooooooooooooooooooooooooooooooooo
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d bold
+e dim
+f dim bold
+g dim on panel
+h dim on surface
+i green bold
+j ink on green bold
+k ink on yellow bold
+l line
+m line on surface
+n on green
+o on panel
+p on panel bold
+q on surface
+r on surface bold
+s on yellow
+t red
+u red bold
+v yellow
+w yellow bold
+x yellow on surface
+y yellow on surface bold

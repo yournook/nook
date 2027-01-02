@@ -1,0 +1,72 @@
+ app  ? Help                                         6 need you  4 of 4 running
+ Needs you 6
+ ▌? 18 ─ #52 Add rate limiting to the lo… Specs are approved by humans +4   12m
+  ? 16  Regenerate the API client from t… lint: passed before, exit code 1… 50m
+  ? 14 ─ #55 Fix the crash when the conf… The task changed nothing           1h
+  ? 12 ─ #47 Delete accounts never confi… High risk: deletes data            2h
+  ╭─ Update nook ──────────────────────────────────────────────────────── ✕ ─╮m
+  │ nook 0.2.0 is there. This is nook 0.1.0.                                 │h
+ W│                                                                          │
+  │ This is a build for developers, which does not replace itself. Build it  │s
+  │ again from newer code, or install a release.                             │m
+  │                                                                          │m
+  │ The page of nook 0.2.0 says what is new.                                 │m
+ Q│                                                                          │
+  │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │m
+ R│                                                                          │
+  │  O On GitHub   esc Close                                                 │h
+  ╰──────────────────────────────────────────────────────────────────────────╯d
+
+
+
+
+
+  space More   enter Open   i Talk…   n New
+--- looks
+nooonpvppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnrkrkkkkrkkkrnhnhhnhnhhhhhhhn
+.ttttt.ttt.f....................................................................
+puvpiipmpiiipqqqpqqqqpqqqqqqqqpqqpqqqpqqqpuuuuupuuupuuuuuuuupuupuuuuuupuupppiiip
+..t.ff..eeeeeeeeee.eee.eee.eeeeee.eeee.ee.sssss.ssssss.sssssss.ssss.ssss.ss.fff.
+..t.ff.l.fff.eee.eee.eeeee.eeee.eee.eeeee.sss.ssss.sssssss.sssssss...........ff.
+..t.ff.l.fff.eeeeee.eeeeeeee.eeeee.eeeeee.ssss.sssss.sssssss.ssss............ff.
+..bbnccccccnccccnbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbpqpbbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+.abnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bnhhhnhhhhnhhnhhhhnhhhhhnhhhhnhhhhnhhnhhhhnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+.gbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnddddddddddddddddddddddddddddddddddddddddddddddddddddnnnnnnnnnnnnnnnnnnnnnbf.
+.jbnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnb..
+..bnpvpppppppppppnpvvvpppppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnbf.
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbf.
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+................................................................................
+npvvvvvppppppnpvvvvvppppppnpvpppppppnpvpppppnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn
+
+a blue bold
+b blue on panel
+c blue on panel bold
+d blue on panel underlined
+e bold
+f dim
+g dim bold
+h dim on panel
+i dim on surface
+j green bold
+k ink on yellow bold
+l line
+m line on surface
+n on panel
+o on panel bold
+p on surface
+q on surface bold
+r on yellow
+s yellow
+t yellow bold
+u yellow on surface
+v yellow on surface bold

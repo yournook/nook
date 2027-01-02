@@ -135,6 +135,7 @@ The last column says in which tables a name can be, in addition to `[keys.board]
 | `switch_list` | `b` | hide or show the list of projects | board, projects |
 | `closed` | `v` | the closed tasks | board, closed |
 | `usage` | `u` | the usage of your plan | board, projects |
+| `update_nook` | `V` | update nook, or look for a new version | board, projects |
 | `waiting_issues` | `A` | the issues that wait for you | board |
 | `read_issues` | `S` | read the issues now | board |
 | `find` | `/`, `ctrl+f` | find | board, details, closed |

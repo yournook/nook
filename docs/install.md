@@ -26,15 +26,30 @@ The checksum comes from the same release as the program. It catches a damaged or
 nook self update
 ```
 
-This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself without this command.
+This downloads the newest release for your system, verifies its checksum, and replaces the program in one step. If anything goes wrong before that, you keep the version you have. nook never updates itself unless you run this command or press `Update` [in the terminal UI](#update-in-the-terminal-ui), which does the same.
 
 Your tasks stay. If the new version needs another database, the daemon [converts yours](terminal-ui/projects.md) when it opens it, and keeps a copy from before. Read [the notes](https://github.com/yournook/nook/releases) before you update.
 
-- **If no task is active,** the daemon restarts with the new version.
+- **If no task is active,** the daemon restarts with the new version. A [lead](lead.md) that is open and not working ends, with what you typed in it and didn't send.
 - **If a task is active,** it continues with the previous version, and so does the daemon. The daemon also keeps starting queued tasks until nothing is active anymore, and then restarts with the new version. The command tells you so. If the messages between `nook` and the daemon have changed, commands such as `nook run` are refused until then. You can only update again after that.
-- **If the terminal UI is open,** it keeps working as long as it understands the daemon. If it doesn't, it asks you to close and reopen it.
+- **If the terminal UI is open,** it keeps working as long as it understands the daemon, and its first row says `nook 0.2.0 is installed`. Click that, then `Start again`, to open it in the new version.
+- **If another update is running,** the command waits for it, and then finds that there is nothing left to do.
 
-`NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which contains the version, and the address must start with `https://` or `file:///`. A `nook.toml` can't set this variable, so a repository can't decide where your update comes from. For the same reason, a task can't update nook.
+`NOOK_DOWNLOAD_URL` works here too. The directory also needs `nook.rb`, which contains the version, and the address must start with `https://` or `file:///`. If it has a `release.json` with a `body`, the terminal UI shows that text as what is new. A `nook.toml` can't set this variable, so a repository can't decide where your update comes from. For the same reason, a task can't update nook.
+
+### Update in the terminal UI
+
+When there is a newer version, the first row of the [terminal UI](terminal-ui.md) says so, such as `nook 0.2.0 is there`. Click it, press `V` on the board, or choose `Update nook` in the list after `space`. The dialog shows your version, the new one, what the release says is new, and how many tasks are active.
+
+- **`Update`** does the same as `nook self update`, and shows each step. Then the terminal UI starts again in the new version by itself, on the same board, with the same task and its details. If you have closed the dialog, it waits until no dialog, text field, or conversation is open and you haven't pressed a key for a second, so you don't lose what you typed.
+- **`Later`** hides the line until there is a version after this one. It also stops the commands from mentioning it.
+- **If something fails,** the dialog says what, and you keep the version you have.
+
+Your active tasks continue as described above, and the first row says `nook 0.2.0 waits for active tasks` until the daemon has changed. If the messages between `nook` and the daemon have changed, the terminal UI also stays in the previous version until then.
+
+The dialog looks for the newest version each time you open it, also if you have [turned off](#learn-about-a-new-version) the daily question. If it gets no answer, it shows the last one that is known.
+
+With [`--host`](terminal-ui/another-machine.md), all of this is about the nook on your own computer. The dialog says so if the new version doesn't understand the nook on the other one, and the terminal UI stays in the previous version until you have updated that too.
 
 ### Go back
 
@@ -46,9 +61,9 @@ nook keeps the program from before the last update in `~/.nook/replaced-nook`, a
 
 ### Learn about a new version
 
-When you use a command in a terminal, nook asks GitHub at most once a day for the newest version. If there is a newer one, a later command mentions it in one line at the end of its output. No command waits for the answer. The line never appears in JSON, when a script runs the command, or when the output goes to a file.
+When you use a command in a terminal, or while the terminal UI is open, nook asks GitHub at most once a day for the newest version. If there is a newer one, a later command mentions it in one line at the end of its output, and the terminal UI in its first row. No command waits for the answer. If there is none, such as without a network, nook asks again after an hour. The line never appears in JSON, when a script runs the command, or when the output goes to a file.
 
-To check, nook downloads the file `nook.rb` from the latest release. The request contains nothing about you or your projects, only `nook` as the name of the program. GitHub sees your IP address, as with any download.
+To check, nook downloads the file `nook.rb` from the latest release. If that is a newer version, it also gets the text of the release from the API of GitHub. The requests contain nothing about you or your projects, only `nook` as the name of the program. GitHub sees your IP address, as with any download.
 
 To turn this off, add this to `~/.nook/nook.toml`, or set the environment variable `NOOK_NO_UPDATE_CHECK` to `1`:
 

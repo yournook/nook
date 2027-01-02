@@ -21,7 +21,7 @@ use crate::system::environment::Environment;
 
 const SEVEN: Asked = Asked {
     number: 7,
-    with_suites: true,
+    for_a_merge: true,
 };
 
 fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
@@ -98,7 +98,10 @@ fn pull_request() -> Value {
     let rollup = json!({
         "state": "FAILURE", "contexts": page(false, false, &json!([run, context])),
     });
-    let suite = json!({ "status": "COMPLETED", "app": { "slug": "github-actions" } });
+    let suite = json!({
+        "status": "COMPLETED", "conclusion": "FAILURE", "app": { "slug": "github-actions" },
+        "workflowRun": { "workflow": { "name": "Tests" } },
+    });
     let suites = page(false, false, &json!([suite]));
     let suites = json!({ "nodes": [{ "commit": { "oid": "c1", "checkSuites": suites } }] });
     let commits = json!({ "nodes": [{ "commit": { "oid": "c1", "statusCheckRollup": rollup } }] });
@@ -114,99 +117,119 @@ fn pull_request() -> Value {
         "comments": page(false, false, &json!([said("Thanks")])),
         "commits": commits,
         "suites": suites,
+        "project": { "defaultBranchRef": { "name": "main", "target": { "oid": "b1" } } },
     })
 }
 
+const DELETED: &str = "the account was deleted";
+const OF_A_STATUS: &[Allow] = &[
+    Allow::null(
+        "data.repository",
+        "`repository` is nullable. nook then has no answer about any pull request and \
+         records each as unreachable, as it does if `gh` fails",
+    ),
+    Allow::null_or_missing(
+        "data.repository.p7",
+        "a pull request that GitHub does not show is recorded as unreachable",
+    ),
+    Allow::null(
+        "data.repository.p7.reviewDecision",
+        "`reviewDecision` is null if no rule of the repository asks for a review",
+    ),
+    Allow::null(
+        "data.repository.p7.baseRef",
+        "`baseRef` is nullable: the base branch can be deleted",
+    ),
+    Allow::null(
+        "data.repository.p7.baseRef.target",
+        "`Ref.target` is nullable",
+    ),
+    Allow::null(
+        "data.repository.p7.mergeQueueEntry",
+        "`mergeQueueEntry` is null while it is not in the merge queue",
+    ),
+    Allow::null(
+        "data.repository.p7.timelineItems.nodes[].reason",
+        "`RemovedFromMergeQueueEvent.reason` is nullable",
+    ),
+    Allow::null(
+        "data.repository.p7.latestOpinionatedReviews",
+        "`latestOpinionatedReviews` is nullable. nook then sees no review",
+    ),
+    Allow::null(
+        "data.repository.p7.reviews",
+        "`reviews` is nullable. nook then sees no review",
+    ),
+    Allow::null(
+        "data.repository.p7.latestOpinionatedReviews.nodes[].author",
+        DELETED,
+    ),
+    Allow::null("data.repository.p7.reviews.nodes[].author", DELETED),
+    Allow::null("data.repository.p7.comments.nodes[].author", DELETED),
+    Allow::null(
+        "data.repository.p7.reviewThreads.nodes[].comments.nodes[].author",
+        DELETED,
+    ),
+    Allow::null(
+        "data.repository.p7.reviewThreads.nodes[].line",
+        "`line` is null for a comment on a file, or on a line that is gone",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup",
+        "`statusCheckRollup` is null while no check is registered",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].conclusion",
+        "`conclusion` is null while the check has not completed",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].databaseId",
+        "`databaseId` is nullable",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].detailsUrl",
+        "`detailsUrl` is nullable",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].checkSuite.app",
+        "`app` is null for a check that no app made",
+    ),
+    Allow::null(
+        "data.repository.p7.suites.nodes[].commit.checkSuites",
+        "`checkSuites` is nullable. One of them may run then, as far as nook knows",
+    ),
+    Allow::null(
+        "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].app",
+        "`app` is null for a check that no app made",
+    ),
+    Allow::null(
+        "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].conclusion",
+        "`conclusion` is null while the run has not ended",
+    ),
+    Allow::null(
+        "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].workflowRun",
+        "`workflowRun` is null for the checks of other apps",
+    ),
+    Allow::null(
+        "data.repository.p7.project.defaultBranchRef",
+        "`defaultBranchRef` is null for a repository without branches",
+    ),
+    Allow::null(
+        "data.repository.p7.project.defaultBranchRef.target",
+        "`Ref.target` is nullable",
+    ),
+    Allow::null(
+        "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].targetUrl",
+        "`targetUrl` is nullable",
+    ),
+];
+
 #[test]
 fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
-    const DELETED: &str = "the account was deleted";
-    const ALLOWED: &[Allow] = &[
-        Allow::null(
-            "data.repository",
-            "`repository` is nullable. nook then has no answer about any pull request and \
-             records each as unreachable, as it does if `gh` fails",
-        ),
-        Allow::null_or_missing(
-            "data.repository.p7",
-            "a pull request that GitHub does not show is recorded as unreachable",
-        ),
-        Allow::null(
-            "data.repository.p7.reviewDecision",
-            "`reviewDecision` is null if no rule of the repository asks for a review",
-        ),
-        Allow::null(
-            "data.repository.p7.baseRef",
-            "`baseRef` is nullable: the base branch can be deleted",
-        ),
-        Allow::null(
-            "data.repository.p7.baseRef.target",
-            "`Ref.target` is nullable",
-        ),
-        Allow::null(
-            "data.repository.p7.mergeQueueEntry",
-            "`mergeQueueEntry` is null while it is not in the merge queue",
-        ),
-        Allow::null(
-            "data.repository.p7.timelineItems.nodes[].reason",
-            "`RemovedFromMergeQueueEvent.reason` is nullable",
-        ),
-        Allow::null(
-            "data.repository.p7.latestOpinionatedReviews",
-            "`latestOpinionatedReviews` is nullable. nook then sees no review",
-        ),
-        Allow::null(
-            "data.repository.p7.reviews",
-            "`reviews` is nullable. nook then sees no review",
-        ),
-        Allow::null(
-            "data.repository.p7.latestOpinionatedReviews.nodes[].author",
-            DELETED,
-        ),
-        Allow::null("data.repository.p7.reviews.nodes[].author", DELETED),
-        Allow::null("data.repository.p7.comments.nodes[].author", DELETED),
-        Allow::null(
-            "data.repository.p7.reviewThreads.nodes[].comments.nodes[].author",
-            DELETED,
-        ),
-        Allow::null(
-            "data.repository.p7.reviewThreads.nodes[].line",
-            "`line` is null for a comment on a file, or on a line that is gone",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup",
-            "`statusCheckRollup` is null while no check is registered",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].conclusion",
-            "`conclusion` is null while the check has not completed",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].databaseId",
-            "`databaseId` is nullable",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].detailsUrl",
-            "`detailsUrl` is nullable",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].checkSuite.app",
-            "`app` is null for a check that no app made",
-        ),
-        Allow::null(
-            "data.repository.p7.suites.nodes[].commit.checkSuites",
-            "`checkSuites` is nullable. One of them may run then, as far as nook knows",
-        ),
-        Allow::null(
-            "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].app",
-            "`app` is null for a check that no app made",
-        ),
-        Allow::null(
-            "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].targetUrl",
-            "`targetUrl` is nullable",
-        ),
-    ];
     let valid = json!({ "data": { "repository": { "p7": pull_request() } } });
-    check_github(&valid, ALLOWED, |github| github.status_of(SEVEN).map(drop));
+    check_github(&valid, OF_A_STATUS, |github| {
+        github.status_of(SEVEN).map(drop)
+    });
 }
 
 #[test]

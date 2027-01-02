@@ -1611,3 +1611,45 @@ fn the_format_of_phase_1_is_rejected_with_the_new_one() {
         found[0]
     );
 }
+
+/// A person copies it from there.
+#[test]
+fn a_key_that_a_document_names_is_in_the_table_that_it_names() {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let mut named = Vec::new();
+    for entry in std::fs::read_dir(docs).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|it| it == "md") {
+            let text = std::fs::read_to_string(&path).unwrap();
+            for (at, found) in text.match_indices("` under `[") {
+                let key = text[..at].rsplit('`').next().unwrap();
+                let key = key.split(' ').next().unwrap().to_owned();
+                let table = text[at + found.len()..].split(']').next().unwrap();
+                if ["worktree", "pull_request"].contains(&table) {
+                    named.push((key, table.to_owned()));
+                }
+            }
+        }
+    }
+    assert!(named.len() > 3, "{named:?}");
+    for (key, table) in named {
+        let found = project(&format!("{MINIMAL}\n[{table}]\n{key} = 1\n"));
+        let said = found.err().map(|error| error.to_string());
+        let is_known = !{ said.iter() }.any(|said| said.contains("unknown key"));
+        assert!(is_known, "`{key}` is not under [{table}]: {said:?}");
+    }
+}
+
+#[test]
+fn only_a_check_in_a_gate_is_told_how_a_gate_is_written_now() {
+    let text = format!("{MINIMAL}\n[[gate]]\nname = \"lint\"\ncommand = \"c\"\nchecks = 1\n");
+    let found = issues(&text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .message
+            .starts_with("unknown key, expected one of: "),
+        "{:?}",
+        found[0]
+    );
+}

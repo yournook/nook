@@ -186,6 +186,22 @@ async fn a_daemon_in_which_no_task_waits_for_room_does_not_look() {
     assert_eq!(fixture.fake.says().asked, 0);
 }
 
+/// Otherwise it would look at every queue all the time.
+#[tokio::test]
+async fn nothing_wakes_a_daemon_as_long_as_no_task_waits_for_room() {
+    let fixture = Fixture::new("");
+    let (scheduler, project) = (&fixture.app.scheduler, &fixture.app.project);
+    let mut held = scheduler.held();
+    let mut wakes = async || { timeout(Duration::ZERO, until_one_waits(&mut held)).await }.ok();
+    assert_eq!(wakes().await, None);
+
+    scheduler.note_held(project, Some(Hold::Memory));
+    assert_eq!(wakes().await, Some(false));
+
+    scheduler.note_held(project, None);
+    assert_eq!(wakes().await, None);
+}
+
 #[tokio::test]
 async fn a_task_waits_for_memory_only_while_something_of_nook_works() {
     let fixture = Fixture::new("");

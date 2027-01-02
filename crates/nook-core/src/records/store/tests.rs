@@ -13,7 +13,7 @@ use nook_protocol::event::{
 use tokio::sync::watch;
 
 use super::fixture::{Fixture, change, created};
-use super::{EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION, convert};
+use super::{BUSY_TIMEOUT, EVENTS_OF_TASK, EventStore, SCHEMA, Stores, VERSION, convert};
 use crate::Error;
 use crate::records::config::OnFail;
 use crate::records::hold::Limits;
@@ -879,7 +879,10 @@ fn no_database_is_made_where_a_link_leads_to_a_disk_that_is_away() {
             assert!(error.contains("or delete the link"), "{error}");
         }
         // As if the disk went away right after the look.
-        stores.open_file(project).map(|_| ()).unwrap_err();
+        stores
+            .open_file(project, BUSY_TIMEOUT)
+            .map(|_| ())
+            .unwrap_err();
         assert_eq!(fs::read_dir(&disk).unwrap().count(), 0);
 
         fs::remove_file(&link).unwrap();

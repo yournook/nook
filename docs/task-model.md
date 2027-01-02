@@ -49,6 +49,7 @@ The table has the triggers below for a task that runs again without a person ret
 - `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit)
 - `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly)
 - `conversation_gone`
+- `work_unfinished`, for [an agent whose time was nearly over](terminal-ui/agents.md#the-time-limit)
 - `conflict_to_solve` and `solving_failed`, for [a conflict with the base branch](#a-conflict-with-the-base-branch)
 
 | Trigger | When | From | To |
@@ -62,6 +63,7 @@ The table has the triggers below for a task that runs again without a person ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation, because the conversation is gone or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
+| `work_unfinished` | Every gate passed, but the agent ended because its time was nearly over, and did not say that everything is done. nook gives this trigger only if `auto_retry` follows | Verifying | Error |
 | `conflict_to_solve` | The base branch conflicts with what the agent made, and nook asks the agent once to solve the conflict | Verifying | Running, in the slot that the task has |
 | `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 
@@ -90,7 +92,7 @@ The proofs hold only with these details:
 
 ## Where a task starts
 
-A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[pull_request]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.
+A task that needs no other task starts at the newest commit of the base branch on GitHub, so you don't have to run `git pull` before it. The base branch is the default branch, unless `base` under `[worktree]` names another one. nook asks GitHub right before the start, and the `nook.toml` that the task gets is the one that GitHub has. What you have in your clone stays as it is.
 
 It starts at the base branch here instead if that one has something that GitHub doesn't have, or if GitHub can't say what it has. The details of the task and `nook status <task-id>` say where it started, and why:
 
@@ -100,6 +102,7 @@ It starts at the base branch here instead if that one has something that GitHub 
 | The base branch here has commits that GitHub doesn't have | At the base branch here, with your commits, and without what is new on GitHub |
 | GitHub doesn't answer within 10 seconds | At the last commit that GitHub named before, if the base branch here is a part of it, and otherwise at the base branch here |
 | `origin` is not a repository on GitHub, or it has no such branch | At the base branch here |
+| There is no such branch here | At the newest commit on GitHub, or at the last one that GitHub named before |
 | `take_in_base = false` is set | At the base branch here |
 
 Tasks that start at the same time ask once. If GitHub answers later than that, the next task has the answer.
@@ -134,7 +137,9 @@ nook moves the branch only forward, and never overwrites, stashes, or merges any
 - A rebase of the branch is going on, or a task has the branch checked out in its worktree.
 - GitHub doesn't answer, or `origin` is not there.
 
-If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off. If something in the clone is in the way, [a terminal there](terminal-ui/terminal.md) is one key away.
+If Git cannot finish, because a hook refuses, a filter such as that of Git LFS fails, or it takes longer than 10 minutes, the clone is as it was before too: nook puts back every file that Git had changed already, and says what Git said. If something else changed one of these files at the same time, nook leaves that one and names it. Only if the daemon is killed in the middle, what Git had changed stays, and `git status` shows it.
+
+If the branch is checked out, its files are updated too, and your hooks run, as with `git pull`. nook does not wait for what a hook leaves running. A task that runs meanwhile doesn't need you because of it. `take_in_base = false` doesn't turn `B` off. If something in the clone is in the way, [a terminal there](terminal-ui/terminal.md) is one key away.
 
 ### When an earlier task changes
 
@@ -198,7 +203,7 @@ nook does not take the base branch in where that would do harm, or where Git wou
 - The merge would add a file whose path differs from another one only in upper and lower case, such as `readme.md` beside `README.md`, on a disk that does not tell the two apart, as is usual on macOS.
 - Somebody else changed or committed something in the worktree after the agent had ended.
 
-To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, starts each task at the base branch here, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started.
+To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, starts each task at the base branch here, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started. The `nook.toml` in the default branch here decides this, also if the one on GitHub says something else: update your clone to take the setting over.
 
 ### A conflict with the base branch
 
@@ -301,23 +306,43 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 
 ## What nook merges by itself
 
-These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more.
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more. It still records when a person or a [lead](terminal-ui/lead.md) holds a task back, as in rule 2, because you can turn the setting on later.
 
 1. Only the gates lead to such a merge. nook merges the commit on which the gates of the task passed last, and only if the task was never in Needs review. What a person had to look at once is merged by a person, whether they approved it, asked for a fix, or let the gates run again.
-2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it, and one of a person once a lead gives it another text or types into its terminal. These are two holds, and the end of one leaves the other.
+2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task is also held back if not all of it is known to be what a person asked for and an agent wrote in a run of nook, see below. These are two holds, and the end of one leaves the other.
 3. Nothing is merged while the project is stopped or the setting is off.
 
-The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. For example, a person merges a change of the files that say what CI does, and a commit whose message tells GitHub to run no checks. And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
+The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or releases it.
+
+- **No person asked for it.** The task is from an issue with a label or from a lead, or from an older nook, which did not record who started it. Or a lead changed the text of a task that waits, started its agent again, typed into its terminal, or opened its pull request with a title of its own. A recheck of the recorded commit by a lead holds nothing.
+- **Something in it was written by hand.** nook looks at each start of an agent whether the branch and the files are as the last step of the task left them, also if the run waited before. It looks again if the gates cannot go on, for example because somebody edited a file before the next gate. Files in submodules count, and so does a merge that somebody began and did not finish. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too. nook cannot tell who wrote them: you, a lead, or anybody else.
+- **nook could not look.** Git failed, or reading the files took more than a minute, or the daemon was killed while a step ran, or the agent ran while the setting was off. nook compares the files only with the setting. It reads all of them once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, that is about a tenth of a second.
+
+nook records which of these it was, with the commit or the names of the files.
+
+Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, and the files that macOS writes by itself, which are `.DS_Store` and those that begin with `._`. nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
+
+The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. A person merges in these cases:
+
+- The task changes the files that say what CI does, or the message of a commit tells GitHub to run no checks.
+- A run of GitHub Actions for the commit ended in another way than with a success, neutral, or skipped, for example because it was cancelled before it had a job. A later run of the same workflow does not replace it, because it can have left out the tests. If a workflow always cancels one of its runs, for example with `cancel-in-progress` for two events of the same push, a person merges every task of the project. Run the same one again on GitHub, and its new end counts. The same is true if GitHub says of all checks together that they did not pass.
+- The base branch has checks, and none of them ran.
+- GitHub once said that the commit conflicts with the base branch. It starts no workflow for a pull request while there is a conflict, and the end of the conflict starts none either. A new commit begins anew.
+- The last run used a `nook.toml` from a commit that the default branch on GitHub does not have. So nobody else may have seen the gates that passed.
+
+And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
 
 [merge.rs](../crates/nook-core/src/service/scheduler/follow/merge.rs) does it, at most one pull request of a project at a time:
 
 1. It asks GitHub about the pull request again. What GitHub said before does not count here, also if GitHub has only not decided anew yet.
 2. It takes the first way of merging that GitHub offers a person. If that is a rebase and the branch has merge commits, a person merges, because a rebase leaves them out.
-3. It reads both settings files again. The one of the project counts as it is in your clone and as it is in the last commit on GitHub. A file that cannot be read says no.
+3. It reads both settings files again. The one of the project counts as it is in your clone and as it is in the last commit of the default branch on GitHub, also if the tasks go into another branch. A file that cannot be read says no.
 4. It records that it begins, if all of this still holds in that moment. Until then, a person can hold the task back or stop the project.
 5. It sends the merge with the hash of the commit, and with a message of its own. A merge queue takes no message. So nook looks at the one that GitHub would write, and leaves the merge to a person if it tells GitHub to run no checks.
 
-If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. An [update of nook](install.md) waits until the merge is over. If GitHub refuses, nook does not try it again with this commit, unless a person releases the task.
+If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. A person can hold the task back also then, and nook sends nothing more. But GitHub may have the merge already, or the pull request may wait in its merge queue, so the merge can still happen until GitHub says that the pull request is open. An [update of nook](install.md) waits until the merge is over.
+
+If GitHub refuses, nook does not try it again with this commit, unless a person releases the task. Only a clear answer is a refusal. After any other one, such as a fault of GitHub or a limit on the number of requests, nook tries again after 1, 2, 4, and more minutes, at most an hour, and goes on with the other tasks meanwhile. This wait goes on for the same commit, whatever else keeps nook from the merge in between. A limit or a missing connection ends the round for all of them. If the base branch moved at just that moment, the next round tries again. Until it works, the clients of nook hear why, and not only the log has it.
 
 Three things are not seen: the base branch of the pull request being changed on GitHub within the second between the last question and the merge, a check that a service has not announced within two minutes after the push, and what a script does that the workflows call. Use a [`[[protect]]` rule](security-model.md#what-nook-protects) for such a script.
 

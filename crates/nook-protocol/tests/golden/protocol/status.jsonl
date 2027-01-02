@@ -129,7 +129,8 @@
             "subject": "Add the name"
           }
         ],
-        "after_run": true
+        "after_run": true,
+        "is_from_run": false
       },
       "has_terminal": true,
       "needs_you": {
@@ -357,7 +358,8 @@
         "subject": "Add the name"
       }
     ],
-    "after_run": true
+    "after_run": true,
+    "is_from_run": false
   },
   "has_terminal": true,
   "needs_you": {
@@ -579,7 +581,8 @@
       "from": "here",
       "why": "own_commits",
       "count": 2
-    }
+    },
+    "first": "ba5e0"
   },
   "settings_from": {
     "from": "here",
@@ -900,6 +903,20 @@
     "base_now": {
       "checks": "workflows",
       "merge_base": "ba5e"
+    },
+    "if_nook_merges": {
+      "not_passed": {
+        "workflow": "Tests",
+        "ended": "cancelled"
+      },
+      "default_branch": {
+        "name": "main",
+        "commit": "ba5e"
+      },
+      "settings": {
+        "commit": "ba5e",
+        "are_there": true
+      }
     },
     "merge_queue": {
       "state": "taken_out",

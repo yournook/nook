@@ -36,6 +36,28 @@ pub enum Merge {
     Rebase,
 }
 
+/// What an app does for a commit, also if it has no check.
+#[derive(Debug, Clone, Copy)]
+pub struct Suite {
+    pub app: &'static str,
+    /// In the words of GitHub, such as `CANCELLED`, or `None` while it is queued.
+    pub ended: Option<&'static str>,
+    /// The name of the workflow, if the app is GitHub Actions.
+    pub workflow: Option<&'static str>,
+}
+
+impl Suite {
+    fn json(&self) -> Value {
+        let run = { self.workflow }.map(|name| json!({ "workflow": { "name": name } }));
+        json!({
+            "status": if self.ended.is_some() { "COMPLETED" } else { "QUEUED" },
+            "conclusion": self.ended,
+            "app": { "slug": self.app },
+            "workflowRun": run,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct LabeledIssue {
     pub number: u64,
@@ -508,7 +530,31 @@ impl FakeGitHub {
             })
         };
         let nodes: Vec<Value> = checks.iter().map(check).collect();
-        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
+        let outcomes = checks.iter().map(|check| check.2);
+        self.set_rollup(number, outcomes, &nodes);
+    }
+
+    /// GitHub says for all of them together what the worst one says.
+    fn set_rollup<'a>(
+        &self,
+        number: u64,
+        outcomes: impl Iterator<Item = Option<&'a str>>,
+        nodes: &[Value],
+    ) {
+        let (mut has_failed, mut runs) = (false, false);
+        for outcome in outcomes {
+            match outcome {
+                Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => {}
+                None | Some("PENDING" | "EXPECTED") => runs = true,
+                Some(_) => has_failed = true,
+            }
+        }
+        let state = match (has_failed, runs) {
+            (true, _) => "FAILURE",
+            (false, true) => "PENDING",
+            (false, false) => "SUCCESS",
+        };
+        let rollup = json!({ "state": state, "contexts": list(nodes) });
         let head = self.branch(&self.head(number));
         let head = head.expect("the branch of the pull request should exist");
         self.set_part(number, &format!("checks-{head}"), &rollup);
@@ -536,10 +582,7 @@ impl FakeGitHub {
             })
         };
         let nodes: Vec<Value> = statuses.iter().map(status).collect();
-        let rollup = json!({ "state": "PENDING", "contexts": list(&nodes) });
-        let head = self.branch(&self.head(number));
-        let head = head.expect("the branch of the pull request should exist");
-        self.set_part(number, &format!("checks-{head}"), &rollup);
+        self.set_rollup(number, statuses.iter().map(|it| Some(it.1)), &nodes);
     }
 
     pub fn set_draft(&self, number: u64, is_draft: bool) {
@@ -697,9 +740,15 @@ impl FakeGitHub {
         self.lines("queuings")
     }
 
-    /// GitHub does not do what it is asked, and `gh` says `why`, as for a fault of GitHub.
+    /// GitHub does not merge or queue what it is asked for, and `gh` says `why`, as for a fault of
+    /// GitHub.
     pub fn lose_merges(&self, why: Option<&str>) {
         self.set("merge-loses", why);
+    }
+
+    /// The same for this pull request alone, and not for the merge queue.
+    pub fn lose_merges_of(&self, number: u64, why: &str) {
+        self.write_whole(&self.part(number, "loses"), why);
     }
 
     /// The `text` of the messages that GitHub would write for a merge, and how the queue merges,
@@ -721,11 +770,9 @@ impl FakeGitHub {
         self.set("kills-at", Some(point));
     }
 
-    /// Each as its app and its status. It is for every commit of the pull request.
-    pub fn set_suites(&self, number: u64, suites: &[(&str, &str)]) {
-        let suite =
-            |(app, status): &(&str, &str)| json!({ "status": status, "app": { "slug": app } });
-        let nodes: Vec<Value> = suites.iter().map(suite).collect();
+    /// They are for every commit of the pull request.
+    pub fn set_suites(&self, number: u64, suites: &[Suite]) {
+        let nodes: Vec<Value> = suites.iter().map(Suite::json).collect();
         self.set_part(number, "suites", &list(&nodes));
     }
 

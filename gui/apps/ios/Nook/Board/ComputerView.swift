@@ -25,10 +25,8 @@ struct ComputerView: View {
                 }
             } else {
                 PhoneBoard(computer: computer, extra: $extra)
-                    .fullScreenCover(item: $computer.task) { task in
-                        TaskPage(computer: computer, task: task)
-                            .talk(of: computer, if: true)
-                            .id(task.id)
+                    .cover(computer.task) { computer.task = nil } page: { task in
+                        TaskPage(computer: computer, task: task).talk(of: computer, if: true)
                     }
             }
         }

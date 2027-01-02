@@ -4,7 +4,7 @@ mod printed;
 mod program;
 mod version;
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::File;
 use std::os::unix::ffi::OsStrExt as _;
@@ -60,6 +60,12 @@ pub(crate) enum Hooks {
     On,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Of this thread, for the tests of what the daemon looks at again and again.
+    pub(crate) static STARTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// Every process of git that nook starts is made in [`Git::new`], which decides what it gets to
 /// see.
 #[derive(Debug)]
@@ -83,8 +89,7 @@ pub(crate) fn git_with_remote(
 ) -> Command {
     Git::new(hooks, Some(environment), dir)
         .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .command
+        .without_prompt()
 }
 
 impl Git {
@@ -157,6 +162,28 @@ impl Git {
         self
     }
 
+    /// Git knows no repository and no settings then, except these `options` and those of nook.
+    pub(crate) fn only_with(mut self, options: &[(String, OsString)]) -> Self {
+        self.command
+            // Git goes on without a repository where it finds none at this place.
+            .env("GIT_DIR", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env_remove("GIT_CONFIG_PARAMETERS")
+            .env("GIT_CONFIG_COUNT", options.len().to_string());
+        for (index, (name, value)) in options.iter().enumerate() {
+            self.command
+                .env(format!("GIT_CONFIG_KEY_{index}"), name)
+                .env(format!("GIT_CONFIG_VALUE_{index}"), value);
+        }
+        self
+    }
+
+    /// Git fails where it would ask for a password.
+    pub(crate) fn without_prompt(self) -> Command {
+        self.env("GIT_TERMINAL_PROMPT", "0").command
+    }
+
     pub(crate) fn input(mut self, input: File) -> Self {
         self.input = Some(input);
         self
@@ -187,6 +214,8 @@ impl Git {
 
     /// Fails only if git cannot be started.
     pub(crate) fn output(&mut self) -> Result<Output, Error> {
+        #[cfg(test)]
+        STARTS.set(STARTS.get() + 1);
         let reads_worktrees = self.reads_worktrees;
         let run = || {
             let input = self.input.take().map_or_else(Stdio::null, Stdio::from);

@@ -18,7 +18,7 @@ use nook_protocol::text::one_line;
 use crate::Error;
 use crate::records::task::history::{AgentLeft, History};
 use crate::repository::bases::there;
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::find_branch;
 use crate::repository::git::git;
 use crate::repository::prepared::made::{LeftOut, is_below};
 use crate::repository::task_git::TaskGit;
@@ -28,6 +28,7 @@ use crate::run::worktree::unfinished;
 pub use nook_protocol::by_hand::*;
 
 pub mod event;
+pub mod files;
 pub(crate) mod left;
 pub(crate) mod start;
 
@@ -46,10 +47,7 @@ pub(crate) fn find(
     branch: &str,
     history: &History,
 ) -> Result<CommitsFound, Error> {
-    let commit = match resolve_branch(repo, branch) {
-        Err(Error::BranchNotFound { .. }) => None,
-        resolved => Some(resolved?),
-    };
+    let commit = find_branch(repo, branch)?;
     let recorded = history.recorded_commit();
     let has: Vec<_> = recorded.into_iter().chain(commit.as_deref()).collect();
     let kept = kept(repo, history, &has)?;
@@ -162,8 +160,13 @@ fn look(
     let count = self::count(repo, &new(recorded))?;
     let from_base = self::count(repo, &Range::new(recorded, &commit))? > count;
     let agent_left = history.agent_left.as_ref();
+    let is_from_run = match agent_left {
+        Some(left) => left.is_certain && left.commit == commit,
+        None => history.was_left_by_setup(&commit),
+    };
     Ok(ByHand {
         after_run: agent_left.is_none_or(|left| left.commit != commit),
+        is_from_run,
         commit,
         commits,
         count,

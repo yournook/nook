@@ -13,7 +13,7 @@ use nook_core::records::transition::Trigger;
 use nook_core::repository::project::ProjectName;
 use nook_core::run::account::Accounts;
 use nook_core::run::agent::{self, AgentRun, Ran, Ready};
-use nook_core::run::operation::{Hooks, Message, RefWatch, Said};
+use nook_core::run::operation::{Answer, Hooks, Message, RefWatch, Said};
 use nook_core::run::usage::LimitKind;
 use nook_core::system::environment::Environment;
 use nook_core::system::paths::NookDir;
@@ -120,6 +120,7 @@ impl Fixture {
         let mut run = AgentRun {
             task: &self.task,
             project: &self.project,
+            place: None,
             repo: &self.task.worktree,
             agent: &self.agent,
             prompt: Some(prompt),
@@ -159,6 +160,18 @@ impl Fixture {
 
     async fn run_to_end(&mut self) -> Task {
         self.run("a prompt", std::future::pending()).await
+    }
+
+    /// A conflict with the base branch, before the gates.
+    fn is_asked_to_solve(&mut self) {
+        for (from, trigger) in [
+            (TaskState::Preparing, Trigger::PreparationSucceeded),
+            (TaskState::Running, Trigger::AgentSucceeded),
+            (TaskState::Verifying, Trigger::ConflictToSolve),
+        ] {
+            let change = StateChanged::new(from, trigger, "a reason".to_owned()).unwrap();
+            self.task = self.store.change_state(self.task.id, change).unwrap();
+        }
     }
 
     fn last_change(&self) -> StateChanged {
@@ -312,7 +325,7 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         }
         let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message.clone());
         assert_eq!(
-            (hook.tell)(&answer.unwrap()).stdout,
+            (hook.tell)(&answer.unwrap().answer).stdout,
             r#"{"answer":"allow"}"#
         );
     };
@@ -329,6 +342,85 @@ async fn an_agent_of_another_kind_asks_in_its_own_form_as_long_as_it_runs() {
         ended.unwrap_err().to_string(),
         "no agent that runs now has this secret"
     );
+}
+
+#[tokio::test]
+async fn an_agent_that_is_asked_to_solve_a_conflict_is_told_about_its_end_in_words_that_are_so() {
+    for solves in [false, true] {
+        let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+        let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+        fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+        // It hears it in the second half.
+        fixture.agent.timeout = Duration::from_secs(4);
+        if solves {
+            fixture.is_asked_to_solve();
+        }
+        let hook = Kind::new(&OTHER_AGENT).hook().unwrap();
+        let message = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
+        let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+        let asks = fixture.task.worktree.join("asks");
+        let mut told = None;
+        let until_told = async {
+            while !asks.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            while told.is_none() {
+                let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message.clone());
+                told = answer.unwrap().news;
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+
+        fixture
+            .run_unless_unchanged("a prompt", until_told, None)
+            .await;
+
+        let told = told.expect("it was told before its limit");
+        let says_so = told.contains("nook takes the work as unfinished");
+        assert_eq!(says_so, !solves, "{told}");
+    }
+}
+
+/// The list is the end of the reason, so that nothing of nook looks like a part of it.
+#[tokio::test]
+async fn what_the_agent_did_last_comes_after_all_that_nook_says_about_its_end() {
+    for (solves, reason, state) in [
+        (false, "the agent timed out after 5s", TaskState::Error),
+        (
+            true,
+            "the agent timed out after 5s, and left nothing that is not committed",
+            TaskState::Verifying,
+        ),
+    ] {
+        let agent = FakeAgent::new().step(Step::RecordEnv).write("asks", "");
+        let mut fixture = Fixture::new(&agent.step(Step::RunUntilStopped));
+        fixture.agent.kind = Some(Kind::new(&OTHER_AGENT));
+        fixture.agent.timeout = Duration::from_secs(5);
+        if solves {
+            fixture.is_asked_to_solve();
+        }
+        let hook = Kind::new(&OTHER_AGENT).hook().unwrap();
+        let message = (hook.read)(br#"{"kind":"command","command":"ls"}"#).unwrap();
+        let (hooks, script) = (Arc::clone(&fixture.hooks), fixture.script.clone());
+        let asks = fixture.task.worktree.join("asks");
+        let while_it_runs = async {
+            while !asks.exists() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let answer = hooks.hear(&script.env()["NOOK_HOOK_SECRET"], message);
+            assert_eq!(answer.unwrap().answer, Answer::Allow);
+            std::future::pending::<()>().await;
+        };
+
+        let instead = Some(Trigger::SolvingFailed);
+        let task = fixture
+            .run_unless_unchanged("a prompt", while_it_runs, instead)
+            .await;
+
+        assert_eq!(task.state, state);
+        let did = "what it did last, the latest first: command \"ls\"";
+        assert_eq!(task.reason, format!("{reason}; {did}"));
+    }
 }
 
 #[tokio::test]
@@ -432,6 +524,25 @@ async fn a_task_that_would_be_passed_again_is_verified_if_the_agent_left_a_note(
             .await;
 
         assert_eq!(task.state, state, "{instead} after {says:?}");
+    }
+}
+
+/// Protects `docs/terminal-ui/agents.md#the-time-limit`, "Unfinished work stays so".
+#[tokio::test]
+async fn a_task_that_would_be_passed_again_is_verified_if_its_work_may_be_unfinished() {
+    for (says, state) in [
+        ("Everything is done.", TaskState::Verifying),
+        ("Nothing was missing.\n<nook-done/>", TaskState::Passed),
+    ] {
+        let mut fixture = Fixture::new(&FakeAgent::new().step(Step::Stdout(says.to_owned())));
+        fixture.store.record_end_announced(fixture.task.id).unwrap();
+        let never = std::future::pending();
+
+        let task = fixture
+            .run_unless_unchanged("a prompt", never, Some(Trigger::NothingChanged))
+            .await;
+
+        assert_eq!(task.state, state, "{says:?}");
     }
 }
 
@@ -602,6 +713,7 @@ async fn run_with_transcripts(
                 let message = Message {
                     session: None,
                     transcript: transcript.map(Path::to_owned),
+                    can_be_told: false,
                     said: Said::Started,
                 };
                 hooks.hear(&secret, message).unwrap();

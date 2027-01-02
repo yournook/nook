@@ -1,14 +1,17 @@
 //! Protects `docs/task-model.md#updating-the-base-branch-here`.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nook_protocol::base::{BaseRefusal, BaseUpdated, WhyNotUpdated};
-use nook_test_support::{git, write_executable};
+use nook_test_support::{git, wait_until_exists, write_executable};
 
 use crate::records::task::TaskId;
 use crate::service::scheduler::base::fixture::OnGitHub;
+use crate::service::scheduler::fixture::until;
 
 /// Every file of the person, and what Git keeps of their work.
 #[derive(Debug, PartialEq, Eq)]
@@ -235,6 +238,127 @@ async fn without_an_answer_of_github_nothing_changes() {
         .repo
         .git(&["remote", "set-url", "origin", "/elsewhere"]);
     assert_eq!(refused(&on).await, WhyNotUpdated::NotOnGitHub);
+}
+
+/// Everything that Git can do to a file is in what others push, and a filter like that of Git LFS
+/// fails for the last one.
+#[tokio::test]
+async fn an_update_that_fails_halfway_leaves_everything_as_it_was() {
+    type Change = fn(&OnGitHub);
+    let fails: [(Change, Change); 2] = [
+        (
+            |on| {
+                let repo = &on.app.repo;
+                repo.git(&["config", "filter.big.smudge", "false"]);
+                repo.git(&["config", "filter.big.required", "true"]);
+            },
+            |on| {
+                on.app.repo.git(&["config", "filter.big.smudge", "cat"]);
+            },
+        ),
+        (
+            |on| {
+                let text = "#!/bin/sh\ntest \"$1\" != prepared || ! grep -q refs/heads/main\n";
+                let hook = ".git/hooks/reference-transaction";
+                write_executable(&on.app.repo.path().join(hook), text);
+            },
+            |on| {
+                let hook = ".git/hooks/reference-transaction";
+                fs::remove_file(on.app.repo.path().join(hook)).unwrap();
+            },
+        ),
+    ];
+    for (breaks, repairs) in fails {
+        let on = OnGitHub::new();
+        for (file, text) in [
+            ("deleted/file", "ours\n"),
+            ("becomes-a-file/file", "ours\n"),
+            ("becomes-a-directory", "ours\n"),
+            ("run", "#!/bin/sh\n"),
+            (".gitattributes", "z-big filter=big\n"),
+        ] {
+            on.app.repo.write(file, text);
+        }
+        let repo = on.app.repo.path().to_owned();
+        fs::set_permissions(repo.join("run"), Permissions::from_mode(0o755)).unwrap();
+        symlink("code", repo.join("link")).unwrap();
+        on.app.repo.git(&["config", "filter.big.clean", "cat"]);
+        on.app.repo.commit("more files");
+        on.app.repo.git(&["push", "-q", "origin", "main"]);
+        on.others_pull();
+        on.others_do(
+            "git rm -q -r deleted becomes-a-file becomes-a-directory\n\
+             echo theirs > becomes-a-file\n\
+             mkdir becomes-a-directory; echo theirs > becomes-a-directory/file\n\
+             mkdir -p new/dir; echo theirs > new/dir/file\n\
+             ln -sf run link; echo theirs >> run; echo theirs > code; echo theirs > z-big",
+        );
+        // Not in the way.
+        on.app
+            .repo
+            .write("staged", "mine\n")
+            .git(&["add", "staged"]);
+        on.app.repo.write("nook.toml", "# being written\n");
+        on.app.repo.git(&["update-ref", "ORIG_HEAD", "HEAD~1"]);
+        breaks(&on);
+        let before = on.app.repo.git(&["rev-parse", "ORIG_HEAD"]);
+
+        let why = refused(&on).await;
+
+        assert!(matches!(why, WhyNotUpdated::Git { .. }), "{why:?}");
+        assert_eq!(on.app.repo.git(&["rev-parse", "ORIG_HEAD"]), before);
+        let mode = fs::metadata(repo.join("run")).unwrap().permissions();
+        assert_eq!(mode.mode() & 0o111, 0o111);
+        assert_eq!(fs::read_link(repo.join("link")).unwrap(), Path::new("code"));
+        assert!(!repo.join("new").exists());
+
+        repairs(&on);
+        updated(&on).await;
+        let status = on.app.repo.git(&["status", "--porcelain"]);
+        assert_eq!(status, "M nook.toml\nA  staged");
+    }
+}
+
+#[tokio::test]
+async fn two_updates_at_once_take_turns() {
+    let on = OnGitHub::new();
+    on.others_push("code", "theirs\n");
+    let home = on.app.home.path().display();
+    let stays = wait_until_exists(&format!("'{home}/go'"));
+    let hook = on.app.repo.path().join(".git/hooks/reference-transaction");
+    write_executable(
+        &hook,
+        &format!("#!/bin/sh\ntest -e '{home}/runs' && exit 0\n: > '{home}/runs'\n{stays}\n"),
+    );
+    let update = || {
+        let update = on.app.scheduler.clone();
+        let project = on.app.project.clone();
+        tokio::spawn(async move { update.update_base(project).await.unwrap() })
+    };
+    let first = update();
+    let runs = on.app.home.path().join("runs");
+    until("the first one runs", || runs.exists()).await;
+    let second = update();
+    until("the second one waits", || {
+        let updating = on.app.scheduler.updating();
+        Arc::strong_count(&updating[&on.app.project]) == 3
+    })
+    .await;
+    fs::write(on.app.home.path().join("go"), "").unwrap();
+    assert_eq!(first.await.unwrap().unwrap().commits, 1);
+    assert_eq!(second.await.unwrap().unwrap().commits, 0);
+}
+
+#[tokio::test]
+async fn an_update_does_not_wait_for_what_a_hook_leaves_running() {
+    let on = OnGitHub::new();
+    on.others_push("code", "theirs\n");
+    let go = on.app.home.path().join("go");
+    let stays = wait_until_exists(&format!("'{}'", go.display()));
+    let hook = on.app.repo.path().join(".git/hooks/post-merge");
+    write_executable(&hook, &format!("#!/bin/sh\n({stays}) &\n"));
+    assert_eq!(updated(&on).await.commits, 1);
+    fs::write(go, "").unwrap();
 }
 
 /// It says only whether tasks start from there.

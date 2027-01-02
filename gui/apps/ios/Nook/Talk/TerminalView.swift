@@ -54,6 +54,7 @@ final class TerminalScroll: UIScrollView, UIScrollViewDelegate {
     var onCopy: () -> Void = {}
 
     private let core: TalkScreen
+    private let drawn = DrawnRows()
     private var wanted: CGFloat = 13
     private var grid = Grid(wanted: 13, width: 390, columns: 1, scale: 3)
     private var columns: CGFloat = 1
@@ -156,7 +157,8 @@ final class TerminalScroll: UIScrollView, UIScrollViewDelegate {
         let count = UInt32((bounds.height / grid.row).rounded(.up)) + 2
         let first = start + UInt64(max(0, contentOffset.y / grid.row))
         let from = isFollowing ? nil : first
-        guard let picture = core.picture(from: from, count: count, colors: .now(traitCollection))
+        let colors = TalkColors.now(traitCollection)
+        guard let picture = core.picture(drawn: drawn, from: from, count: count, colors: colors)
         else { return }
         let gone = picture.start > start ? picture.start - start : 0
         (start, end) = (picture.start, picture.end)
@@ -340,7 +342,8 @@ final class TerminalCanvas: UIView {
 
     func take(_ picture: PictureView, count: UInt64) {
         (start, columns, cursor) = (picture.start, picture.columns, picture.cursor)
-        let range = picture.first..<picture.first + count
+        // The terminal can have fewer rows than there is room for.
+        let range = picture.first..<max(picture.first, min(picture.first + count, picture.end))
         lines = lines.filter { range.contains($0.key) }
         for row in picture.news { lines[row.number] = line(of: row.runs) }
         setNeedsDisplay()

@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use nook_protocol::project::ProjectName;
 use tokio::sync::{OwnedMutexGuard, watch};
 use tokio::task::JoinSet;
 
@@ -17,6 +18,8 @@ pub(crate) type Alone = OwnedMutexGuard<()>;
 pub(crate) struct Seat<P> {
     alone: Arc<tokio::sync::Mutex<()>>,
     program: Mutex<Option<Arc<P>>>,
+    /// The projects whose clones a lead has, from before its program starts until that is over.
+    works_in: Mutex<Vec<ProjectName>>,
 }
 
 impl<P> Default for Seat<P> {
@@ -24,6 +27,7 @@ impl<P> Default for Seat<P> {
         Self {
             alone: Arc::default(),
             program: Mutex::default(),
+            works_in: Mutex::default(),
         }
     }
 }
@@ -49,6 +53,18 @@ impl<P> Seat<P> {
 
     pub(crate) fn set_program(&self, program: Option<Arc<P>>) {
         *lock(&self.program) = program;
+    }
+
+    pub(crate) fn set_works_in(&self, projects: Vec<ProjectName>) {
+        *lock(&self.works_in) = projects;
+    }
+
+    pub(crate) fn take_works_in(&self) -> Vec<ProjectName> {
+        std::mem::take(&mut lock(&self.works_in))
+    }
+
+    pub(crate) fn works_in(&self, project: &ProjectName) -> bool {
+        lock(&self.works_in).contains(project)
     }
 }
 

@@ -44,7 +44,7 @@ impl Scheduler {
                      project start` in another terminal"
                 )));
             }
-            store.start_project()?;
+            this.agree_to_gates(&project, || store.start_project())?;
             // A task may wait for an update before it is pushed.
             this.0.to_push.notify_one();
             this.0.to_start.notify_one();

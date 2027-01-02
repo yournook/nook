@@ -10,42 +10,40 @@ use std::time::{Duration, Instant};
 use nook_protocol::event::RefChange;
 
 use crate::Error;
-use crate::records::github_base::Known;
-use crate::records::pull_request::{fetch, fetch_within};
+use crate::records::github_base::{self, Known};
+use crate::records::pull_request::{fetch, fetch_base};
 use crate::repository::bases::is_ancestor;
-use crate::repository::git::{Git, Hooks, git_with_remote, without_logins};
-use crate::repository::github::{REMOTE, parse_url, run};
+use crate::repository::github::REMOTE;
+use crate::repository::project::ProjectName;
+use crate::repository::remote::{Remote, TIMEOUT};
 use crate::system::environment::Environment;
 use crate::system::error::describe;
-
-/// A run waits that long for the remote.
-const TIMEOUT: Duration = Duration::from_secs(30);
+use crate::system::paths::NookDir;
 
 const PAUSE: Duration = Duration::from_secs(60);
 
 /// Fetches the commit, but changes no ref. This blocks for at most twice [`TIMEOUT`]. If the remote
 /// was silent just now, it is not asked, and this fails at once.
-pub(crate) fn newest(repo: &Path, environment: &Environment, base: &str) -> Result<String, Error> {
-    let mut newest = newest_of(repo, environment, &[base])?;
+pub(crate) fn newest(remote: &Remote<'_>, base: &str) -> Result<String, Error> {
+    let mut newest = newest_of(remote, &[base])?;
     let newest = newest.remove(base);
     newest.ok_or_else(|| Error::other(format!("{REMOTE} has no branch {base:?}")))
 }
 
 /// The same for several `branches`, in one question. Those that are not there are left out.
 pub(crate) fn newest_of(
-    repo: &Path,
-    environment: &Environment,
+    remote: &Remote<'_>,
     branches: &[&str],
 ) -> Result<BTreeMap<String, String>, Error> {
-    unless_silent(repo, (TIMEOUT, PAUSE), || {
+    unless_silent(remote.repo, (TIMEOUT, PAUSE), || {
         let names: Vec<_> = { branches.iter() }
             .map(|branch| format!("refs/heads/{branch}"))
             .collect();
-        let mut tips = tips(repo, environment, names.iter().map(String::as_str))?;
+        let mut tips = remote.tips(names.iter().map(String::as_str))?;
         let mut newest = BTreeMap::new();
         for (branch, name) in branches.iter().zip(&names) {
             if let Some(tip) = tips.remove(name) {
-                fetch_within(TIMEOUT, repo, environment, &tip)?;
+                fetch_base(TIMEOUT, remote.repo, remote.environment, &tip)?;
                 newest.insert((*branch).to_owned(), tip);
             }
         }
@@ -77,20 +75,19 @@ fn unless_silent<T>(
     answer
 }
 
-/// Whether what `repo` fetches from [`REMOTE`] comes from GitHub.
-pub(crate) fn is_from_github(repo: &Path, environment: &Environment) -> Result<bool, Error> {
-    let args = ["remote", "get-url", REMOTE];
-    let mut url = Git::new(Hooks::Off, Some(environment), repo).args(args);
-    let output = url.output()?;
-    match output.status.code() {
-        Some(0) => {
-            let url = String::from_utf8_lossy(&output.stdout);
-            Ok(parse_url(url.trim()).is_some())
-        }
-        // There is no such remote.
-        Some(2) => Ok(false),
-        _ => Err(url.failure(&output)),
-    }
+/// The remote of `repo`. `None` if it can be one of somebody else by now, see
+/// [`github_base::whom_to_ask`].
+pub(crate) fn remote<'a>(
+    nook: &NookDir,
+    project: &ProjectName,
+    repo: &'a Path,
+    environment: &'a Environment,
+) -> Option<Remote<'a>> {
+    github_base::whom_to_ask(nook, project, repo, environment).unwrap_or_else(|error| {
+        let error = describe(&error);
+        tracing::warn!(%project, error, "could not find out where the remote is");
+        None
+    })
 }
 
 /// Only a move forward can be a pull.
@@ -120,23 +117,20 @@ pub(crate) fn known(
 
 /// The changes that [`moved`](moved_forward) to a commit that the branch has on the remote now. If
 /// the remote does not answer, there are none. No ref of the repository changes. This blocks.
-pub(super) fn among(
-    repo: &Path,
-    environment: &Environment,
-    mut moved: Vec<(&RefChange, &str)>,
-) -> Vec<String> {
+pub(super) fn among(remote: &Remote<'_>, mut moved: Vec<(&RefChange, &str)>) -> Vec<String> {
     if moved.is_empty() {
         return Vec::new();
     }
     let names = moved.iter().map(|(change, _)| change.name.as_str());
-    let tips = tips(repo, environment, names).unwrap_or_else(|error| {
+    let tips = remote.tips(names).unwrap_or_else(|error| {
         let error = describe(&error);
         tracing::warn!(error, "could not ask the remote about the branches");
         HashMap::new()
     });
     moved.retain(|(change, new)| {
         tips.get(&change.name).is_some_and(|tip| {
-            let has_it = fetch(repo, environment, tip).and_then(|()| is_ancestor(repo, new, tip));
+            let has_it = fetch(remote.repo, remote.environment, tip)
+                .and_then(|()| is_ancestor(remote.repo, new, tip));
             or_not_known(change, has_it)
         })
     });
@@ -152,27 +146,6 @@ fn or_not_known(change: &RefChange, answer: Result<bool, Error>) -> bool {
         tracing::warn!(%change, error, "could not compare a branch with the remote");
         false
     })
-}
-
-fn tips<'a>(
-    repo: &Path,
-    environment: &Environment,
-    names: impl Iterator<Item = &'a str>,
-) -> Result<HashMap<String, String>, Error> {
-    // Git also lists each ref whose name only ends in one of these.
-    let args = ["ls-remote", "--quiet", REMOTE].into_iter().chain(names);
-    let git = git_with_remote(Hooks::Off, environment, repo, args);
-    let failed = |detail: &str| Error::git("ls-remote", detail);
-    let output = run(git, &[], TIMEOUT).map_err(|error| failed(&error.to_string()))?;
-    if !output.status.success() {
-        let said = String::from_utf8_lossy(&output.stderr);
-        return Err(failed(&without_logins(said.trim())));
-    }
-    let listed = String::from_utf8_lossy(&output.stdout);
-    let listed = listed.lines().filter_map(|line| line.split_once('\t'));
-    Ok(listed
-        .map(|(commit, name)| (name.to_owned(), commit.to_owned()))
-        .collect())
 }
 
 #[cfg(test)]

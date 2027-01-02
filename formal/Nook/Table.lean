@@ -41,6 +41,7 @@ inductive Trigger where
   | signalsFound
   | checkFailed
   | checkNotStarted
+  | workUnfinished
   | approve
   | reject
   | clean
@@ -132,6 +133,7 @@ def next : Option State → Trigger → Option State
   | some .verifying, .signalsFound => some .needsReview
   | some .verifying, .checkFailed => some .failed
   | some .verifying, .checkNotStarted => some .error
+  | some .verifying, .workUnfinished => some .error
   | some .verifying, .interrupted => some .error
   | some .verifying, .daemonCrashed => some .error
   | some .verifying, .checksRestarted => some .verifying
@@ -203,8 +205,8 @@ def State.all : List State :=
 def Trigger.all : List Trigger :=
   [.run, .runAtLimit, .slotFreed, .cancel, .preparationSucceeded, .preparationFailed,
     .agentSucceeded, .agentFailed, .agentTimedOut, .interrupted, .settingsChanged, .commitFailed,
-    .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .approve, .reject, .clean, .drop,
-    .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
+    .checksPassed, .signalsFound, .checkFailed, .checkNotStarted, .workUnfinished, .approve,
+    .reject, .clean, .drop, .merge, .daemonCrashed, .recheck, .retry, .retryAtLimit, .talk, .nothingChanged, .fix,
     .fixAtLimit, .nothingFixed, .runWaiting, .dependenciesMet, .dependencyOpen,
     .changesConflict, .update, .autoRetry, .autoRetryAtLimit, .resume, .resumeAtLimit,
     .conditionMet, .conditionMetAtLimit, .resourcesLow, .checksRestarted, .conversationGone,

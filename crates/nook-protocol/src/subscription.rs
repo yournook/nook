@@ -39,6 +39,8 @@ pub struct LiveTasks {
     /// Each with the event of the state that the task had.
     not_closed: BTreeMap<TaskId, (u64, NotClosed)>,
     terminals: OpenTerminals,
+    /// Each with the commit that was tried.
+    not_merged: BTreeMap<TaskId, (String, String)>,
 }
 
 impl LiveTasks {
@@ -65,6 +67,10 @@ impl LiveTasks {
                 self.not_closed = tasks.collect();
             }
             Response::OpenTerminals(terminals) => self.terminals = terminals,
+            Response::TasksNotMerged { tasks } => {
+                let tasks = tasks.into_iter();
+                self.not_merged = tasks.map(|it| (it.task, (it.commit, it.why))).collect();
+            }
             _ => {}
         }
         let hold = self.hold_of_queue();
@@ -78,6 +84,10 @@ impl LiveTasks {
             let not_closed = not_closed.filter(|(state_event, _)| *state_event == task.state_event);
             task.not_closed = not_closed.map(|(_, why)| why.clone());
             task.has_terminal = self.terminals.tasks.contains(&task.id);
+            let commit = task.pull_request.as_ref().map(|it| &it.commit);
+            let not_merged = self.not_merged.get(&task.id);
+            let not_merged = not_merged.filter(|(tried, _)| Some(tried) == commit);
+            task.not_merged = not_merged.map(|(_, why)| why.as_str().into());
         }
     }
 

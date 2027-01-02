@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use pty_process::{Pts, Pty};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::io::{Errno, fcntl_dupfd_cloexec};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::sync::{mpsc, watch};
@@ -576,8 +577,8 @@ impl Screen<'_> {
             let (mut output, mut input) = self.pty.split();
             let is_written = self.input.is_empty();
             let enter_at = match self.enter {
-                Enter::At(at) if is_written => Some(at),
-                _ => None,
+                Enter::At(at) => Some(at),
+                Enter::No | Enter::OnceRead => None,
             };
             tokio::select! {
                 read = output.read(&mut self.buffer), if !self.output_ended => {
@@ -729,9 +730,18 @@ impl Screen<'_> {
 /// A program that is busy reads what is typed only later.
 async fn until_read(end_of_agent: &OwnedFd) {
     // Without an answer, only the time counts.
-    while rustix::io::ioctl_fionread(end_of_agent).is_ok_and(|unread| unread > 0) {
+    while unread(end_of_agent).is_ok_and(|unread| unread > 0) {
         sleep(LOOK_AGAIN).await;
     }
+}
+
+fn unread(end_of_agent: &OwnedFd) -> rustix::io::Result<u64> {
+    // Linux passes on what was typed a moment later, and counts it only then. This makes it do that.
+    poll(
+        &mut [PollFd::new(end_of_agent, PollFlags::IN)],
+        Some(&Timespec::default()),
+    )?;
+    rustix::io::ioctl_fionread(end_of_agent)
 }
 
 #[cfg(test)]

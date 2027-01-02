@@ -199,7 +199,8 @@ impl Received {
             | Response::NoRoom { .. }
             | Response::ProjectBase { .. }
             | Response::OpenTerminals(_)
-            | Response::TasksNotClosed { .. } => {}
+            | Response::TasksNotClosed { .. }
+            | Response::TasksNotMerged { .. } => {}
             other => panic!("unexpected message {other:?}"),
         }
     }

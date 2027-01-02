@@ -3,7 +3,7 @@
 use nook_protocol::base::SettingsFrom;
 
 use crate::records::config::{LoadedConfig, load_project};
-use crate::service::scheduler::base::fixture::{OnGitHub, TOML, home_settings};
+use crate::service::scheduler::base::fixture::{OnGitHub, TOML, home_settings, start_of};
 
 fn loaded(on: &OnGitHub) -> LoadedConfig {
     load_project(&on.app.nook, &on.app.project).unwrap().1
@@ -70,6 +70,28 @@ async fn a_nook_toml_that_the_person_committed_here_counts() {
         own: 1,
     };
     assert_eq!(loaded(&on).settings_from, Some(from));
+}
+
+/// Otherwise nook would never ask again, and the gates of that moment would count for ever.
+#[tokio::test]
+async fn take_in_base_on_github_turns_nothing_off_here() {
+    let on = OnGitHub::new();
+    let off = "[worktree]\ntake_in_base = false\n";
+    on.others_push("nook.toml", &(with_gate("theirs") + off));
+    asked(&on).await;
+    assert_eq!(gates(&on), ["theirs"]);
+    let stricter = on.others_push("nook.toml", &(with_gate("stricter") + off));
+    asked(&on).await;
+    assert_eq!(gates(&on), ["stricter"]);
+    let task = on.run("echo mine > added").await;
+    assert_eq!(start_of(&task).0, stricter);
+
+    // Once it is here, it counts, for the start too.
+    on.update().await.unwrap();
+    on.others_push("nook.toml", &with_gate("later"));
+    asked(&on).await;
+    assert_eq!(gates(&on), ["stricter"]);
+    assert_eq!(start_of(&on.run("echo mine > added").await).0, stricter);
 }
 
 /// Then nobody has to know which one counts.

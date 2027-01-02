@@ -297,6 +297,10 @@ pub struct StartedAt {
     /// Why there, if it is a commit of the base branch. An older nook did not record it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<StartedBase>,
+    /// The commit that `base` is about, if the task has taken in newer ones since. Then `commit` is
+    /// the last of these.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<String>,
 }
 
 impl StartedAt {
@@ -339,7 +343,13 @@ impl StartedAt {
         let start = start.map(|said| say!("Its branch started at {said}.", said));
         let settings = settings.map(|settings| format!("{settings}."));
         let commit = Some(self.commit.clone());
-        let all = [base, start, settings, commit].into_iter().flatten();
+        let since = { self.first.as_ref() }.map(|_| {
+            say!("It has taken in newer commits since then. Its changes are those after this one:")
+                .to_owned()
+        });
+        let first = self.first.clone();
+        let all = [base, first, start, settings, since, commit];
+        let all = all.into_iter().flatten();
         all.collect::<Vec<_>>().join("\n\n")
     }
 }

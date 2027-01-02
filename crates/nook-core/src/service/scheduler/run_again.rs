@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nook_protocol::event::{Event, Retry, StateChanged, Update};
+use nook_protocol::event::{Event, Origin, Retry, StateChanged, Update};
 use nook_protocol::limit::GateLimit;
 
 use super::by_hand::{Look, log};
@@ -27,19 +27,6 @@ use crate::run::worktree::has_worktree;
 pub(super) struct Again {
     pub(super) reason: String,
     pub(super) runs: Runs,
-}
-
-/// What the agent is asked in the run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Text {
-    AsBefore,
-    New,
-}
-
-impl Text {
-    pub(super) fn of(given: Option<&str>) -> Self {
-        given.map_or(Self::AsBefore, |_| Self::New)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,25 +65,18 @@ impl Runs {
 }
 
 impl Scheduler {
-    /// This is for a run that a person asked for, or a lead, whose `text` counts as nobody's. `ask`
-    /// is called again if it had to wait for the
-    /// earlier run, and if something was recorded for the task before the run is: a person can add
-    /// a text until then.
+    /// This is for a run that a person asked for, or a lead. `ask` is called again if it had to wait
+    /// for the earlier run, and if something was recorded for the task before the run is: a person
+    /// can add a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
         id: TaskId,
-        text: Text,
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
         self.ensure_git(&read.1.config)?;
-        let text = if self.is_for_a_lead() {
-            text
-        } else {
-            Text::AsBefore
-        };
-        self.run_again_as_read(&read, (project, id), text, true, ask)
+        self.run_again_as_read(&read, (project, id), true, ask)
     }
 
     /// Like [`run_again`](Self::run_again), if nobody asked for the run or Git was looked at.
@@ -107,7 +87,7 @@ impl Scheduler {
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
-        self.run_again_as_read(&read, (project, id), Text::AsBefore, true, ask)
+        self.run_again_as_read(&read, (project, id), true, ask)
     }
 
     /// Fails with [`Error::RunNotOver`] instead of waiting for the earlier run, because others wait
@@ -120,7 +100,7 @@ impl Scheduler {
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
         let read = load_project(&self.0.nook, project)?;
-        self.run_again_as_read(&read, (project, id), Text::AsBefore, false, ask)
+        self.run_again_as_read(&read, (project, id), false, ask)
     }
 
     /// `read` is as it was just read. `waits` is whether this waits for the earlier run. If not, it
@@ -134,12 +114,12 @@ impl Scheduler {
     ///
     /// If Git cannot tell which there are, only an agent for which a person asked starts.
     ///
-    /// If nobody has read the new `text`, that is recorded with the run too.
+    /// If a lead asks for a run of the agent, the run records that too: nobody has read what it asks
+    /// for, and it can have written something in the worktree that counts as the work of the agent.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
         (project, id): (&ProjectName, TaskId),
-        text: Text,
         waits: bool,
         ask: impl Fn(&Task, &History, &EventStore, &Config) -> Result<Again, Error>,
     ) -> Result<Task, Error> {
@@ -203,8 +183,12 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
-        if text == Text::New {
-            found.extend(recorded.hold_merge_for_nobody().map(Event::MergeHeld));
+        if self.is_for_a_lead() && again.runs.agent().is_some() {
+            found.extend(
+                recorded
+                    .hold_merge_because(Origin::Lead)
+                    .map(Event::MergeHeld),
+            );
         }
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);

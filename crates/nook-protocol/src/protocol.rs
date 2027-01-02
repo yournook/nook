@@ -82,7 +82,7 @@ use crate::lead::LeadOf;
 use crate::limit::GateLimit;
 use crate::note_issue::IssueDraft;
 use crate::open_terminal::{BusyTerminal, OpenTerminals, Opened, TerminalOf};
-use crate::operation::{Answer, Message};
+use crate::operation::{Answered, Message};
 pub use crate::project::protocol::*;
 use crate::project::{DisplayName, ProjectName};
 use crate::prompt::NewPrompt;
@@ -628,8 +628,8 @@ pub enum Request {
     },
     /// What an agent says about itself or its operations. It answers
     /// [`Response::OperationAnswered`]. An operation that the agent asks about must not happen
-    /// after an error or any answer other than [`Answer::Allow`], which a message that asks nothing
-    /// gets too.
+    /// after an error or any answer other than [`Answer::Allow`](crate::operation::Answer::Allow),
+    /// which a message that asks nothing gets too.
     HearAgent {
         /// The secret of the run, see [`crate::operation`].
         secret: String,
@@ -943,7 +943,7 @@ pub enum Response {
     },
     /// A message of a subscription.
     OpenTerminals(OpenTerminals),
-    OperationAnswered(Answer),
+    OperationAnswered(Answered),
     RestartPlanned {
         /// The active tasks, the leads that work, and the `terminals`, whose end the daemon waits for.
         active_tasks: u32,
@@ -969,6 +969,11 @@ pub enum Response {
     TasksNotClosed {
         /// Ordered by ID.
         tasks: Vec<TaskNotClosed>,
+    },
+    /// The tasks that Nook could not merge by itself yet. It tries again.
+    TasksNotMerged {
+        /// Ordered by ID.
+        tasks: Vec<TaskNotMerged>,
     },
     Usage {
         /// One for each account that can tell its usage, always in the same order.

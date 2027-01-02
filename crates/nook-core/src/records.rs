@@ -4,6 +4,7 @@ pub mod activity;
 pub mod config;
 pub(crate) mod conversation;
 pub(crate) mod decision;
+pub(crate) mod gates;
 pub(crate) mod github_base;
 pub mod hold;
 pub mod issue;

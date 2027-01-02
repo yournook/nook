@@ -415,6 +415,10 @@ pub struct Task {
     /// Whether the terminal of a person is open in its worktree. Only the daemon knows it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub has_terminal: bool,
+    /// Why Nook could not merge it by itself when it tried last. It tries again. Only a client
+    /// that follows the project knows it.
+    #[serde(skip)]
+    pub not_merged: Option<Box<str>>,
 }
 
 impl Task {
@@ -494,15 +498,6 @@ impl Task {
     pub fn waits_for_user(&self) -> bool {
         self.activity
             .is_some_and(|activity| activity.waits_for_user)
-    }
-
-    #[must_use]
-    pub fn about_other_commits(&self) -> Option<&'static str> {
-        pull_request::about_other_commits(
-            &self.pull_request_readiness(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
     }
 
     /// The agent can fix a gate, unless a person rejected the task, its pull request, or a conflict
@@ -615,6 +610,7 @@ pub mod samples {
             stopped_by: None,
             not_closed: None,
             has_terminal: false,
+            not_merged: None,
         }
     }
 }

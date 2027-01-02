@@ -1,7 +1,12 @@
 use nook_test_support::TempHome;
 
-use super::{CUT, End, Fault, LONGEST_FIX, Said, are_the_same, last_lines, with_added};
+use super::{
+    CUT, End, Fault, LONGEST_FIX, READ_LIMIT, Said, are_the_same, gate_log, last_lines, with_added,
+    without_time,
+};
 use crate::records::pull_request::Comment;
+use crate::records::status::{CheckReport, StepLog};
+use crate::run::check::event::samples::sample_result;
 
 #[test]
 fn a_confirmed_fix_is_compared_without_the_order() {
@@ -92,4 +97,78 @@ fn of_the_comments_the_last_ones_fit_and_the_one_before_is_cut_where_that_shows(
         let none = said.text(room);
         assert!(none.contains("there is no room for them here"), "{none}");
     }
+}
+
+#[test]
+fn a_line_that_begins_where_the_log_is_cut_stays_whole() {
+    let home = TempHome::new();
+    let path = home.path().join("log");
+    let read = |text: &str, limit| {
+        std::fs::write(&path, text).unwrap();
+        let end = End::read("log", &path, limit).unwrap();
+        (end.text, end.is_cut)
+    };
+    assert_eq!(read("one\ntwo\nsix", 7), ("two\nsix".to_owned(), true));
+    assert_eq!(read("one\ntwo\nsix", 6), ("six".to_owned(), true));
+    assert!(!read("one\ntwo\nsix", 11).1);
+}
+
+#[test]
+fn a_log_is_cut_if_it_is_longer_than_what_is_read_of_it() {
+    let home = TempHome::new();
+    let path = home.path().join("log");
+    let limit = usize::try_from(READ_LIMIT).unwrap();
+    // The blank end counts for the limit, and is not shown.
+    for (length, text, is_cut) in [
+        (limit, "one\ntwo", false),
+        (limit + 1, "two", true),
+        (limit + 2, "two", true),
+    ] {
+        let mut log = b"one\ntwo".to_vec();
+        log.resize(length, b'\n');
+        std::fs::write(&path, log).unwrap();
+        let end = End::read("log", &path, limit).unwrap();
+        assert_eq!((&*end.text, end.is_cut), (text, is_cut), "{length}");
+    }
+}
+
+#[test]
+fn only_the_time_of_github_is_left_out_of_a_line() {
+    let time = "2026-01-02T03:04:05.1234567Z";
+    assert_eq!(without_time(&format!("{time} error: no")), "error: no");
+    for line in [
+        "the_name_of_a_test_that_is_long failed",
+        "THE_NAME_OF_A_TEST_IN_A_TO_Z failed",
+        "2026_is_the_name_of_a_long_test failed",
+        "2026Z failed",
+    ] {
+        assert_eq!(without_time(line), line);
+    }
+}
+
+#[test]
+fn an_empty_log_of_a_gate_is_not_mentioned() {
+    let home = TempHome::new();
+    let log = |name: &str, text: &str| {
+        let path = home.path().join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    let check = CheckReport {
+        step: "check-1".to_owned(),
+        run: 1,
+        command: None,
+        result: sample_result(),
+    };
+    let logs = [StepLog {
+        step: check.step.clone(),
+        run: 1,
+        name: "test".to_owned(),
+        stdout: log("stdout", "it failed\n"),
+        stderr: log("stderr", "\n"),
+        ended: true,
+    }];
+    let about = gate_log(&logs, &check, 1000);
+    let names: Vec<_> = about.logs.iter().map(|log| log.name).collect();
+    assert_eq!(names, ["standard output"]);
 }

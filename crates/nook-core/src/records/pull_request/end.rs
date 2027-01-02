@@ -13,7 +13,7 @@ use strum::VariantArray as _;
 use super::{PullRequestStatus, repository_with, skips_ci};
 use crate::Error;
 use crate::records::task::Task;
-use crate::repository::github::{GitHub, unreadable};
+use crate::repository::github::{GitHub, is_rate_limit, unreadable};
 
 pub use nook_protocol::pull_request::end::*;
 
@@ -78,20 +78,50 @@ pub(crate) struct BeforeQueue {
     pub(crate) may_rebase: bool,
 }
 
-/// Whether GitHub decided against a merge, so that asking again would be of no use. Otherwise it
-/// may have merged it all the same, and has to be asked about the pull request first.
-pub(crate) fn is_refusal(error: &Error) -> bool {
-    const NO_DECISION: [&str; 5] = [
-        "(HTTP 5",
-        "(HTTP 408)",
-        "(HTTP 429)",
-        "rate limit",
-        "the answer cannot be read",
-    ];
-    let Error::GitHub { detail } = error else {
-        return false;
-    };
-    !NO_DECISION.iter().any(|said| detail.contains(said))
+/// Why GitHub did not say that it did what it was asked.
+#[derive(Debug)]
+pub(crate) enum NotMerged {
+    /// It decided against the merge, so asking again would be of no use.
+    Refused(Error),
+    /// The base branch moved at that moment, so it did nothing. It takes the same request again.
+    BaseMoved(Error),
+    /// It may have merged it all the same, and has to be asked about the pull request first.
+    Unknown(Error),
+}
+
+impl NotMerged {
+    /// For a request that GitHub answers with a status of HTTP. Everything that is not clear is
+    /// unknown, such as a `gh` that was killed.
+    fn by_status(error: Error) -> Self {
+        let is_no = match &error {
+            Error::NoAccessToRepository { .. } => true,
+            Error::GitHub { detail } => {
+                detail.contains("(HTTP 4") && !detail.contains("(HTTP 408)")
+            }
+            _ => false,
+        };
+        if is_no && !is_rate_limit(&error) {
+            Self::no(error)
+        } else {
+            Self::Unknown(error)
+        }
+    }
+
+    fn no(error: Error) -> Self {
+        let has_moved = matches!(&error, Error::GitHub { detail }
+            if detail.contains("Base branch was modified"));
+        if has_moved {
+            Self::BaseMoved(error)
+        } else {
+            Self::Refused(error)
+        }
+    }
+
+    fn error(self) -> Error {
+        match self {
+            Self::Refused(error) | Self::BaseMoved(error) | Self::Unknown(error) => error,
+        }
+    }
 }
 
 impl GitHub<'_> {
@@ -111,26 +141,26 @@ impl GitHub<'_> {
     /// Merges only if the branch has not moved.
     pub(crate) fn merge(&self, target: &MergeTarget, method: MergeMethod) -> Result<(), Error> {
         self.try_merge(target, method, None)
-            .map_err(|source| not_done("merged", target.number, source))
+            .map_err(|why| not_done("merged", target.number, why.error()))
     }
 
-    /// The error is that of GitHub, see [`is_refusal`]. Without a `message`, GitHub writes one.
+    /// The error is that of GitHub. Without a `message`, GitHub writes one.
     pub(crate) fn try_merge(
         &self,
         target: &MergeTarget,
         method: MergeMethod,
         message: Option<&Message>,
-    ) -> Result<(), Error> {
+    ) -> Result<(), NotMerged> {
         let path = format!("pulls/{}/merge", target.number);
         let mut request = json!({ "sha": target.commit, "merge_method": method });
         if let Some(Message { title, text }) = message {
             request["commit_title"] = json!(title);
             request["commit_message"] = json!(text);
         }
-        let answer: Merged = self.send("PUT", &path, &request)?;
+        let answer: Merged = { self.send("PUT", &path, &request) }.map_err(NotMerged::by_status)?;
         answer.merged.then_some(()).ok_or_else(|| {
             let detail = "GitHub answered that it did not merge it".to_owned();
-            Error::GitHub { detail }
+            NotMerged::no(Error::GitHub { detail })
         })
     }
 
@@ -139,15 +169,17 @@ impl GitHub<'_> {
         let number = target.number;
         let id = self.place(number)?.id;
         self.try_enqueue(target, &id)
-            .map_err(|source| not_done("put into the merge queue", number, source))
+            .map_err(|why| not_done("put into the merge queue", number, why.error()))
     }
 
     /// The same with the error of GitHub, as in [`try_merge`](Self::try_merge).
-    pub(crate) fn try_enqueue(&self, target: &MergeTarget, id: &str) -> Result<(), Error> {
+    pub(crate) fn try_enqueue(&self, target: &MergeTarget, id: &str) -> Result<(), NotMerged> {
         let input = json!({ "pullRequestId": id, "expectedHeadOid": target.commit });
         let mutation = "mutation($input: EnqueuePullRequestInput!) { \
                         enqueuePullRequest(input: $input) { clientMutationId } }";
         self.mutate(mutation, &input)
+            .map_err(NotMerged::Unknown)?
+            .map_err(NotMerged::no)
     }
 
     pub(crate) fn look_before_queue(&self, target: &MergeTarget) -> Result<BeforeQueue, Error> {

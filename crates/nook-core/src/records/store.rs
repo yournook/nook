@@ -62,7 +62,7 @@ use nook_protocol::pattern::PathPattern;
 use nook_protocol::protocol::Snapshot;
 
 /// How long to wait for another connection to release the database.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long to wait before the switch to WAL mode is tried again after another
 /// connection held it up.
@@ -134,8 +134,18 @@ impl Stores {
 
     /// Never makes a database. If there is none, the store is empty and refuses to record anything.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        self.open_with(project, BUSY_TIMEOUT)
+    }
+
+    /// Like [`open`](Self::open), but `patience` is how long this and the store wait for another
+    /// connection that has locked the database.
+    pub(crate) fn open_with(
+        &self,
+        project: &ProjectName,
+        patience: Duration,
+    ) -> Result<EventStore, Error> {
         if has_database(&self.nook, project)? {
-            return self.open_file(project);
+            return self.open_file(project, patience);
         }
         let path = self.nook.database(project);
         let conn = Connection::open_in_memory().in_db(&path)?;
@@ -159,7 +169,7 @@ impl Stores {
         if !has_database(&self.nook, project)? {
             self.create_file(project)?;
         }
-        self.open_file(project)
+        self.open_file(project, BUSY_TIMEOUT)
     }
 
     fn create_file(&self, project: &ProjectName) -> Result<(), Error> {
@@ -193,18 +203,23 @@ impl Stores {
         }
     }
 
-    fn open_file(&self, project: &ProjectName) -> Result<EventStore, Error> {
+    fn open_file(&self, project: &ProjectName, patience: Duration) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
         // The disk of the database can go away right now, and SQLite would make another one.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
+        let connect = || {
+            let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            conn.busy_timeout(patience).in_db(&path)?;
+            Ok::<_, Error>(conn)
+        };
         let conn = SharedConnection::open(&path, || {
-            let mut conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            let mut conn = connect()?;
             if convert::is_older(&conn, &path, self.steps)? {
                 drop(conn);
                 convert::convert(&path, self.steps)?;
-                conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+                conn = connect()?;
             }
-            configure(&conn, &path)?;
+            configure(&conn, &path, patience)?;
             Ok::<_, Error>(conn)
         })?;
         let folded = lock(&self.tasks)
@@ -977,13 +992,12 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
     }
 }
 
-fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
-    conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
+fn configure(conn: &Connection, path: &Path, patience: Duration) -> Result<(), Error> {
     has_schema(conn, path)?;
     // SQLite does not call the busy handler when another connection is setting up the WAL, which it
     // does whenever the last connection of a database has closed and a new one opens. Opens at the
     // same moment would then fail.
-    let deadline = Instant::now() + BUSY_TIMEOUT;
+    let deadline = Instant::now() + patience;
     let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
     let mode: String = loop {
         let switched = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));

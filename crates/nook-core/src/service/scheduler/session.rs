@@ -1,4 +1,4 @@
-use nook_protocol::event::Event;
+use nook_protocol::event::{Event, Origin};
 
 use super::{Controls, Scheduler};
 use crate::Error;
@@ -65,7 +65,8 @@ impl Scheduler {
         let project = project.clone();
         self.blocking(move |this| {
             let mut store = this.open_store(&project)?;
-            let hold = |task: &Task| Ok(task.hold_merge_for_nobody().map(Event::MergeHeld));
+            let hold =
+                |task: &Task| Ok(task.hold_merge_because(Origin::Lead).map(Event::MergeHeld));
             store.record_checked(id, hold).map(drop)
         })
         .await
@@ -137,3 +138,6 @@ fn not_interactive(id: TaskId) -> Error {
         "task {id} is not interactive, so there is no session to attach to"
     ))
 }
+
+#[cfg(test)]
+mod tests;

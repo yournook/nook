@@ -209,12 +209,7 @@ fn run(
 
 /// Prints the help, so a script that runs `nook` gets the commands and no screen.
 fn print_help() -> anyhow::Result<ExitCode> {
-    let help = Cli::command().render_help();
-    match write!(io::stdout(), "{help}") {
-        // The reader, such as `head`, has seen enough.
-        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => {}
-        result => result.context("could not print the help")?,
-    }
+    terminal::print(&Cli::command().render_help().to_string())?;
     Ok(ExitCode::SUCCESS)
 }
 

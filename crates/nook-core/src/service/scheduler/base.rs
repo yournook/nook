@@ -5,33 +5,40 @@
 //! are read from there.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
 use tokio::sync::watch;
-use tokio::time::timeout;
+use tokio::time::{sleep, timeout};
 
 use super::Scheduler;
 use crate::Error;
 use crate::records::config::load_project;
+use crate::records::gates::Heard;
 use crate::records::github_base::{self, Known};
-use crate::records::pull_request::{PullRequestStatus, fetch};
-use crate::repository::bases::has_commit;
-use crate::repository::branch::resolve_branch;
+use crate::records::pull_request::{FETCH_TIMEOUT, PullRequestStatus, fetch_base};
+use crate::repository::branch::{commit_at, resolve_branch};
 use crate::repository::project::ProjectName;
+use crate::repository::remote::Remote;
 use crate::run::refs::pulled;
 use crate::run::start::base::Asked;
-use crate::run::update_base;
+use crate::run::update_base::{self, Update};
 use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
 const LIMIT: Duration = Duration::from_secs(10);
+
+/// How often nook looks whether a person has moved the branch. That reads a few files.
+const LOOKS: Duration = Duration::from_secs(2);
 
 #[derive(Debug, Clone)]
 pub(super) enum Answer {
     /// What GitHub has is [kept](github_base).
     Kept,
     NotOnGitHub,
+    /// Nobody was asked, because it [can be somebody else](github_base::whom_to_ask) by now.
+    WhomChanged,
     /// Why there is none.
     None(String),
 }
@@ -46,12 +53,17 @@ impl Scheduler {
         if !takes_in {
             return Asked::No;
         }
+        self.ask_github(project).await
+    }
+
+    /// Takes no longer than [`LIMIT`].
+    pub(super) async fn ask_github(&self, project: &ProjectName) -> Asked {
         let mut question = self.ask_for_base(project);
         let answer = timeout(LIMIT, question.wait_for(Option::is_some)).await;
         match answer.ok().and_then(Result::ok).and_then(|it| it.clone()) {
             Some(Answer::Kept) => Asked::Answered,
             Some(Answer::NotOnGitHub) => Asked::NotOnGitHub,
-            Some(Answer::None(_)) | None => Asked::NoAnswer,
+            Some(Answer::WhomChanged | Answer::None(_)) | None => Asked::NoAnswer,
         }
     }
 
@@ -81,34 +93,46 @@ impl Scheduler {
 
     fn ask_for_base_now(&self, project: &ProjectName) -> Result<Answer, Error> {
         let nook = &self.0.nook;
-        let (registered, loaded) = load_project(nook, project)?;
-        let (repo, environment) = (&registered.git_dir, &self.0.environment);
-        if !pulled::is_from_github(repo, environment)? {
-            github_base::forget(nook, project, None)?;
-            return Ok(Answer::NotOnGitHub);
-        }
-        let mut branches = vec![loaded.branch.as_str(), loaded.base_branch()];
-        branches.dedup();
-        let at = SystemTime::now();
-        let newest = pulled::newest_of(repo, environment, &branches)?;
-        for branch in branches {
-            if !newest.contains_key(branch) {
-                github_base::forget(nook, project, Some(branch))?;
+        let mut asked: Vec<String> = Vec::new();
+        loop {
+            // With an answer, the `nook.toml` of GitHub counts, which can name another base branch.
+            let (registered, loaded) = load_project(nook, project)?;
+            let mut branches = vec![loaded.branch.as_str(), loaded.base_branch()];
+            branches.dedup();
+            branches.retain(|branch| !asked.iter().any(|asked| asked == branch));
+            if branches.is_empty() {
+                return Ok(Answer::Kept);
             }
+            let (repo, environment) = (&registered.git_dir, &self.0.environment);
+            let Some(remote) = github_base::whom_to_ask(nook, project, repo, environment)? else {
+                return Ok(Answer::WhomChanged);
+            };
+            if !remote.is_github() {
+                return Ok(Answer::NotOnGitHub);
+            }
+            let at = SystemTime::now();
+            let newest = pulled::newest_of(&remote, &branches)?;
+            for branch in &branches {
+                if !newest.contains_key(*branch) {
+                    github_base::forget(nook, project, branch)?;
+                }
+            }
+            github_base::heard(nook, project, &remote.origin, &newest, at)?;
+            asked.extend(branches.into_iter().map(str::to_owned));
         }
-        github_base::heard(nook, project, &newest, at)?;
-        Ok(Answer::Kept)
     }
 
-    /// GitHub, asked `at` that time, named the last commit of the base of a pull request. After a
-    /// merge, that is the one that the next task starts from, also if GitHub is silent then.
+    /// GitHub, asked `at` that time, named the last commit of the base of a pull request in the
+    /// `repository`. After a merge, that is the one that the next task starts from, also if GitHub
+    /// is silent then.
     pub(super) fn try_hear_base(
         &self,
         project: &ProjectName,
+        repository: &str,
         status: &PullRequestStatus,
         at: SystemTime,
     ) {
-        if let Err(error) = self.hear_base(project, status, at) {
+        if let Err(error) = self.hear_base(project, repository, status, at) {
             let error = describe(&error);
             tracing::warn!(%project, error, "could not get the base branch from GitHub");
         }
@@ -117,6 +141,7 @@ impl Scheduler {
     fn hear_base(
         &self,
         project: &ProjectName,
+        repository: &str,
         status: &PullRequestStatus,
         at: SystemTime,
     ) -> Result<(), Error> {
@@ -129,12 +154,19 @@ impl Scheduler {
         if !is_wanted || !loaded.config.take_in_base {
             return Ok(());
         }
-        let repo = &registered.git_dir;
-        if !has_commit(repo, commit)? {
-            fetch(repo, &self.0.environment, commit)?;
-        }
+        let (repo, environment) = (&registered.git_dir, &self.0.environment);
+        let remote = github_base::whom_to_ask(nook, project, repo, environment)?;
+        // The pull request can be in another repository than the one that the tasks start from.
+        let is_there = |remote: &Remote<'_>| {
+            let origin = remote.origin.on_github();
+            origin.is_some_and(|origin| origin.eq_ignore_ascii_case(repository))
+        };
+        let Some(remote) = remote.filter(is_there) else {
+            return Ok(());
+        };
+        fetch_base(FETCH_TIMEOUT, repo, environment, commit)?;
         let named = BTreeMap::from([(branch.to_owned(), commit.clone())]);
-        github_base::heard(nook, project, &named, at)?;
+        github_base::heard(nook, project, &remote.origin, &named, at)?;
         self.0.base_changed.send_replace(());
         Ok(())
     }
@@ -155,7 +187,9 @@ impl Scheduler {
         let nook = &self.0.nook;
         let (registered, loaded) = load_project(nook, project)?;
         let (repo, branch) = (&registered.git_dir, loaded.base_branch());
-        let here = resolve_branch(repo, branch)?;
+        let here = commit_at(repo, branch)?.ok_or_else(|| Error::BranchNotFound {
+            branch: branch.to_owned(),
+        })?;
         let on_github = if loaded.config.take_in_base {
             Known::read(nook, project).on_github(repo, branch, &here)?
         } else {
@@ -167,6 +201,16 @@ impl Scheduler {
             on_github,
             settings: loaded.settings_from,
         })
+    }
+
+    /// Ends once the status is another one than `last`. Nobody tells nook of a `git pull`.
+    pub(crate) async fn until_base_moves(&self, project: &ProjectName, last: Option<&BaseStatus>) {
+        loop {
+            sleep(LOOKS).await;
+            if self.base_status(project).await.as_ref() != last {
+                return;
+            }
+        }
     }
 
     pub(crate) fn base_changes(&self) -> watch::Receiver<()> {
@@ -187,17 +231,25 @@ impl Scheduler {
         let answer = answer.map_err(|_| Error::daemon_stopping())?.clone();
         let why = match answer {
             Some(Answer::Kept) => {
+                let turn = Arc::clone(self.updating().entry(project.clone()).or_default());
+                // Only another update of the same branch waits for it.
+                let _turn = turn.lock().await;
                 let moved = self.blocking(move |this| this.move_base(&project, &branch));
                 return moved.await;
             }
             Some(Answer::NotOnGitHub) => WhyNotUpdated::NotOnGitHub,
+            Some(Answer::WhomChanged) => {
+                self.stop_for(&project, Heard::NoAnswer).await?;
+                WhyNotUpdated::WhomNookAsks
+            }
             Some(Answer::None(detail)) => WhyNotUpdated::NoAnswer { detail },
             None => unreachable!("it has waited for an answer"),
         };
         Ok(Err(BaseRefusal { branch, why }))
     }
 
-    /// Git makes sure that nothing of the person is lost, so this needs no lock.
+    /// The caller has the turn. Git makes sure that nothing of the person is lost, so this needs no
+    /// other lock.
     fn move_base(
         &self,
         project: &ProjectName,
@@ -224,8 +276,14 @@ impl Scheduler {
         let to = on_github.commit;
         if on_github.behind > 0 {
             let tasks = self.open_store(project)?.tasks()?;
-            let environment = &self.0.environment;
-            if let Some(why) = update_base::move_to(repo, &tasks, environment, (branch, &to))? {
+            let update = Update {
+                repo,
+                tasks: &tasks,
+                environment: &self.0.environment,
+                dir: &nook.project_lock(project).with_file_name("update-base"),
+                limit: update_base::LIMIT,
+            };
+            if let Some(why) = update_base::move_to(update, branch, &to)? {
                 return refuse(why);
             }
             tracing::info!(%project, branch, from, to, "updated the base branch");

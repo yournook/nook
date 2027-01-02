@@ -165,7 +165,8 @@ fn no_program_runs_if_the_commit_that_is_checked_out_in_a_submodule_is_missing()
 
     assert_eq!(before.changed_until(&later), [PathBuf::from("sub")]);
     assert!(!ran.exists());
-    let _ = crate::repository::bases::has_commit(&sub, &missing);
+    let look = ["cat-file", "-e", &missing];
+    let _ = crate::repository::git::git(&sub, look).succeeds();
     assert!(ran.exists(), "to look for the commit runs it");
 }
 

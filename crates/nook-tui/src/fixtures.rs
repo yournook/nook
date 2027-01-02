@@ -238,6 +238,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         stopped_by: None,
         not_closed: None,
         has_terminal: false,
+        not_merged: None,
         merging: Box::default(),
     }
 }

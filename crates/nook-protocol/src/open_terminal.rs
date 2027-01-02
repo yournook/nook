@@ -29,7 +29,9 @@ impl TerminalOf {
             | WhyNotUpdated::NoBranch
             | WhyNotUpdated::OwnCommits { .. }
             | WhyNotUpdated::InTheWay { .. }
-            | WhyNotUpdated::Git { .. } => None,
+            | WhyNotUpdated::WhomNookAsks
+            | WhyNotUpdated::Git { .. }
+            | WhyNotUpdated::Unfinished { .. } => None,
         };
         Some(Self { project, task })
     }

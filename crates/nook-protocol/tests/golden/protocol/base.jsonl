@@ -28,6 +28,11 @@
 {
   "type": "base_not_updated",
   "branch": "main",
+  "why": "whom_nook_asks"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
   "why": "own_commits",
   "count": 2
 }
@@ -50,6 +55,18 @@
   "branch": "main",
   "why": "git",
   "said": "You have not concluded your merge"
+}
+{
+  "type": "base_not_updated",
+  "branch": "main",
+  "why": "unfinished",
+  "said": "external filter failed",
+  "files": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ]
 }
 {
   "type": "project_base",

@@ -270,3 +270,34 @@ async fn who_has_to_give_up_a_conversation_is_told_a_command_that_is_safe_to_pas
     let says = r"`nook lead clear --group='Mika'\''s; `id`'` gives up its conversation";
     assert!(refused.contains(says), "{refused}");
 }
+
+/// Protects `docs/security-model.md#what-nook-protects`.
+#[tokio::test]
+async fn a_project_that_leaves_the_group_is_watched_as_long_as_the_lead_of_the_group_works() {
+    let talks = Talks::of_group().await;
+    let api_repo = TestRepo::at(talks.clone_of("api"));
+    api_repo.set_user();
+    api_repo.write("code", "").commit("first");
+    talks.start(1).await;
+    assert_eq!(talks.takes_out("api").await, Ok(None));
+    let api: ProjectName = "api".parse().unwrap();
+    // A task of it has ended.
+    talks.app.scheduler.look_at_gates_after(&api).await;
+    let gate = "[[gate]]\\nname = \"test\"\\ncommand = \"true\"\\n";
+    let commits = format!(
+        "(cd '{}'; printf '{gate}' > nook.toml; git add nook.toml; git commit -q -m own)",
+        talks.clone_of("api")
+    );
+    talks.types(&commits).await;
+    talks.types("exit").await;
+    let stop = || {
+        let store = talks.app.scheduler.0.stores.create(&api).unwrap();
+        store.stop().unwrap()
+    };
+    until("the project is stopped", || stop().is_some()).await;
+    let reason = stop().unwrap().reason.unwrap();
+    assert!(
+        reason.contains("the nook.toml in the branch main here changed"),
+        "{reason}"
+    );
+}

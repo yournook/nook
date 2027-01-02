@@ -3,7 +3,7 @@
 //! parser, and the screen of that is drawn.
 
 use std::fmt::Write as _;
-use std::io::{self, IsTerminal, Read, Write};
+use std::io::{self, IsTerminal, Write};
 use std::num::NonZeroU16;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,7 +23,7 @@ use signal_hook::consts::{SIGHUP, SIGTERM, SIGWINCH};
 use signal_hook::iterator::Signals;
 use vt100::{Parser, Screen};
 
-use crate::{Here, host};
+use crate::{Here, host, terminal};
 
 /// How long the screen may stay as it is while more output keeps arriving.
 const REDRAW: Duration = Duration::from_millis(50);
@@ -111,13 +111,13 @@ pub fn show(
     loop {
         match session.next() {
             Ok(Response::SessionResized(TerminalSize { rows, cols })) => {
-                display.parser.screen_mut().set_size(rows, cols);
+                display.view.parser.screen_mut().set_size(rows, cols);
             }
             Ok(Response::SessionCaughtUp) => {}
-            Ok(Response::SessionOutput(output)) => display.parser.process(&output.bytes),
+            Ok(Response::SessionOutput(output)) => display.view.parser.process(&output.bytes),
             Ok(last @ (Response::SessionEnded | Response::AccountAdded(_))) => {
                 if stays {
-                    display.leaves = text_of(display.parser.screen());
+                    display.leaves = text_of(display.view.parser.screen());
                 }
                 return Ok(Left::Ended(Box::new(last)));
             }
@@ -129,18 +129,24 @@ pub fn show(
                     _ => None,
                 };
                 if code == Some(&ErrorCode::SignInFailed) {
-                    display.leaves = text_of(display.parser.screen());
+                    display.leaves = text_of(display.view.parser.screen());
                 }
                 return Err(unexpected(other));
             }
             Err(_) if detached.load(Ordering::SeqCst) => return Ok(Left::Detached),
             Err(error) => return Err(anyhow::Error::from(error).context("lost the daemon")),
         }
-        if !session.has_more() || drawn.elapsed() >= REDRAW {
+        if is_to_draw(session.has_more(), drawn.elapsed()) {
             display.draw().context("could not draw the session")?;
             drawn = Instant::now();
         }
     }
+}
+
+/// Drawing what the next output changes again would only take time, but the screen does not stand
+/// still while an agent prints without a pause.
+fn is_to_draw(has_more: bool, since_drawn: Duration) -> bool {
+    !has_more || since_drawn >= REDRAW
 }
 
 /// Leaves the session when the process is asked to end, so that the terminal is given back.
@@ -169,8 +175,7 @@ fn follow_keys(writer: &Arc<SessionWriter>, detached: &Arc<AtomicBool>) {
         let mut keys = Keys::default();
         let mut buffer = [0; 4096];
         loop {
-            let typed = match io::stdin().read(&mut buffer) {
-                Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            let typed = match terminal::read(&mut io::stdin(), &mut buffer) {
                 Ok(0) | Err(_) => break,
                 Ok(read) => keys.take(&buffer[..read]),
             };
@@ -237,39 +242,24 @@ fn blank(rows: NonZeroU16, cols: NonZeroU16) -> Parser {
     Parser::new(rows, cols, 0)
 }
 
-/// In raw mode and on the alternate screen. Both are undone when the value is dropped.
-struct Display {
-    /// The terminal of the agent.
+/// What the window shows of the terminal of the agent.
+struct View {
     parser: Parser,
+    /// What was drawn last, and how large the window was then.
     shown: Option<(Screen, TerminalSize)>,
-    settings: Termios,
-    /// What is written to the user's own screen at the end, for a terminal in raw mode.
-    leaves: String,
 }
 
-impl Display {
-    fn open(size: TerminalSize) -> anyhow::Result<Self> {
-        let settings =
-            tcgetattr(io::stdin()).context("could not read the settings of the terminal")?;
-        let mut raw = settings.clone();
-        raw.make_raw();
-        // Made first, so that it undoes what the next steps did if one fails.
-        let display = Self {
+impl View {
+    fn new(size: TerminalSize) -> Self {
+        Self {
             parser: blank(size.rows, size.cols),
             shown: None,
-            settings,
-            leaves: String::new(),
-        };
-        tcsetattr(io::stdin(), OptionalActions::Now, &raw)
-            .context("could not change the settings of the terminal")?;
-        write("\x1b[?1049h").context("could not draw the session")?;
-        Ok(display)
+        }
     }
 
-    /// If another client made the terminal of the agent larger than the window, the rest is cut
-    /// off.
-    fn draw(&mut self) -> io::Result<()> {
-        let window = window_size();
+    /// What brings a `window` up to date that shows what was drawn last. If another client made
+    /// the terminal of the agent larger than the window, the rest is cut off.
+    fn changes(&mut self, window: TerminalSize) -> String {
         let mut screen = self.parser.screen().clone();
         let (rows, cols) = screen.size();
         let (rows, cols) = (rows.min(window.rows), cols.min(window.cols));
@@ -300,14 +290,45 @@ impl Display {
             out += "\x1b[?25h";
         }
         self.shown = Some((screen, window));
-        write(&out)
+        out
+    }
+}
+
+/// In raw mode and on the alternate screen. Both are undone when the value is dropped.
+struct Display {
+    view: View,
+    settings: Termios,
+    /// What is written to the user's own screen at the end, for a terminal in raw mode.
+    leaves: String,
+}
+
+impl Display {
+    fn open(size: TerminalSize) -> anyhow::Result<Self> {
+        let settings =
+            tcgetattr(io::stdin()).context("could not read the settings of the terminal")?;
+        let mut raw = settings.clone();
+        raw.make_raw();
+        // Made first, so that it undoes what the next steps did if one fails.
+        let display = Self {
+            view: View::new(size),
+            settings,
+            leaves: String::new(),
+        };
+        tcsetattr(io::stdin(), OptionalActions::Now, &raw)
+            .context("could not change the settings of the terminal")?;
+        write("\x1b[?1049h").context("could not draw the session")?;
+        Ok(display)
+    }
+
+    fn draw(&mut self) -> io::Result<()> {
+        write(&self.view.changes(window_size()))
     }
 }
 
 impl Drop for Display {
     fn drop(&mut self) {
         let mut out = String::new();
-        if let Some((shown, _)) = &self.shown {
+        if let Some((shown, _)) = &self.view.shown {
             let (rows, cols) = shown.size();
             out += &blank(rows, cols).screen().input_mode_diff(shown);
         }

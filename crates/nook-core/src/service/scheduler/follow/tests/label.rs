@@ -484,6 +484,31 @@ async fn an_issue_waits_until_everything_that_blocks_it_is_closed() {
     assert_eq!(fixture.tasks(), ["2 queued"]);
 }
 
+/// Nobody may have pulled that commit here.
+#[tokio::test]
+async fn the_task_of_an_issue_has_what_the_base_branch_got_when_its_blocker_was_closed() {
+    let mut fixture = Fixture::with_settings(SYNC);
+    let on_github = fixture.commit_on_github(|clone| {
+        clone.write("theirs", "x\n");
+    });
+    let done = LabeledIssue {
+        is_open: false,
+        labels: &[],
+        ..LabeledIssue::new(4)
+    };
+    let waits = LabeledIssue {
+        body: "echo mine > code",
+        blocked_by: &[("yournook/app", 4)],
+        ..OLD
+    };
+    fixture.follow(&[waits, done]).await;
+
+    let task = fixture.scheduler.wait(&project(), id(1)).await.unwrap();
+
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    assert_eq!(fixture.parents(&task.branch), on_github);
+}
+
 #[tokio::test]
 async fn a_task_says_why_a_repository_that_blocks_it_cannot_be_read() {
     let mut fixture = Fixture::with_a_full_queue(SYNC).await;

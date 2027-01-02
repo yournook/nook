@@ -39,6 +39,7 @@ use crate::repository::task_git::sparse::staged::{Expected, Merging};
 use crate::run::account::Accounts;
 use crate::run::agent::{self, AgentRun, Left, Ran, Ready, Talked};
 use crate::run::by_hand;
+use crate::run::by_hand::files::FilesAt;
 use crate::run::check::{self, CheckRun};
 use crate::run::commit;
 use crate::run::interruption::Interruption;
@@ -186,15 +187,21 @@ impl TaskRun<'_> {
             return Ok(());
         };
         // Not only before the agent, because the setup works in the same worktree.
-        self.ensure_may_start(store, task).await?;
+        if history.has_recorded_worktree() {
+            self.ensure_may_start(store, task).await?;
+        } else {
+            // Nook has just made it, so there is nothing to compare its files with.
+            self.ensure_branch_may_start(store, task, None).await?;
+        }
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too, also if it failed.
-        by_hand::left::note(store, &self.git_dir, task.id).await;
+        by_hand::left::note(store, &self.git_dir, task.id, Some(&self.place())).await;
         ready?;
         let run = AgentRun {
             task,
             project: self.project,
             repo: &self.git_dir,
+            place: Some(self.place()),
             agent,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
@@ -338,9 +345,28 @@ impl TaskRun<'_> {
     }
 
     async fn ensure_may_start(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        self.ensure_branch_may_start(store, task, Some(&self.place()))
+            .await
+    }
+
+    async fn ensure_branch_may_start(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        place: Option<&FilesAt<'_>>,
+    ) -> Result<(), Error> {
         // If this fails, the task can be back where it was.
         let base = self.loaded.base_branch();
-        by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
+        by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id, place).await
+    }
+
+    fn place(&self) -> FilesAt<'_> {
+        FilesAt {
+            nook: self.nook,
+            project: self.project,
+            repo: &self.git_dir,
+            config: &self.loaded.config.worktree,
+        }
     }
 
     /// Takes in the base branch before the checks, and lets the agent solve a conflict with that
@@ -633,7 +659,7 @@ impl TaskRun<'_> {
     ) -> Result<Task, Error> {
         let before = self.look_before(task).await?;
         let set_up = self.set_up_again(store, task, loaded, &before.git).await;
-        by_hand::left::note(store, &self.git_dir, task.id).await;
+        by_hand::left::note(store, &self.git_dir, task.id, Some(&self.place())).await;
         let changed = self.changed_refs(task, &before).await;
         if let Err(error) = set_up {
             // Why the setup failed is the reason of the task.
@@ -922,6 +948,7 @@ impl TaskRun<'_> {
         let run = CheckRun {
             task,
             project: self.project,
+            place: Some(self.place()),
             config: checked.loaded,
             prepared: history.placed.as_ref(),
             commit: checked.commit,
@@ -957,7 +984,9 @@ impl TaskRun<'_> {
             let changes = refs.changes(store, &lock, &git_dir, Some(&git))?;
             let known = Known::read(&nook, &project);
             let (pulled, changes) = pulled::known(&git_dir, &known, changes);
-            let mut sorted = refs.sort_out(changes, heard, &git_dir, &environment);
+            let has_any = !changes.is_empty();
+            let remote = has_any.then(|| pulled::remote(&nook, &project, &git_dir, &environment));
+            let mut sorted = refs.sort_out(changes, heard, remote.flatten().as_ref());
             sorted.pulled.extend(pulled);
             sorted.pulled.sort_by(|a, b| a.name.cmp(&b.name));
             Ok(sorted)

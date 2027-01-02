@@ -34,6 +34,18 @@ fn a_pipe_is_held_by_whoever_has_it_open() {
     assert!(!is_held(&[1, own], &mark).unwrap());
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn a_process_whose_files_cannot_be_read_is_not_one_without_the_pipe() {
+    let first = std::fs::read_dir("/proc/1/fd");
+    // The superuser can read them.
+    if let Err(refused) = first {
+        let error = has_mark(1, "pipe:[1]").unwrap_err();
+        assert_eq!(error.kind(), refused.kind());
+    }
+    assert!(!has_mark(i32::MAX, "pipe:[1]").unwrap());
+}
+
 #[test]
 fn a_file_that_nobody_could_look_for_is_not_known_unless_the_system_refuses_it_for_good() {
     let has = |id| match id {

@@ -31,12 +31,13 @@ pub(crate) mod group;
 /// A lead always asks the person before these. `*` stands for any text, because the path of `nook`
 /// or `--host` can stand before the rest. They send the requests that
 /// [`Request::allowed`](crate::service::protocol::Request::allowed) gives a lead only with a yes.
-pub const ASKS_BEFORE: [&str; 6] = [
+pub const ASKS_BEFORE: [&str; 7] = [
     "*nook* task approve *",
     "*nook* task reject *",
     "*nook* task merge *",
     "*nook* task close-pr *",
     "*nook* task drop *",
+    "*nook* task hold-merge *--release*",
     "*nook* issue agree *",
 ];
 
@@ -46,9 +47,9 @@ const COMMANDS: &str = "\
 - `nook task <command> <task-id>` does something with a task, such as `log`, `diff`, `retry`, or `fix`.";
 
 const DECISIONS: &str = "\
-To approve, reject, merge, close, or drop a task and to agree to the text of an issue are decisions of the \
-person. Before such a command, show them what it would do and why. Then run it by itself, without a \
-script: they are asked.";
+To approve, reject, merge, close, or drop a task, to release one whose merge is held back, and to \
+agree to the text of an issue are decisions of the person. Before such a command, show them what \
+it would do and why. Then run it by itself, without a script: they are asked.";
 
 /// What the lead of a project is told, if its kind of agent has a way.
 pub(crate) fn about_project() -> String {
@@ -195,6 +196,13 @@ pub(crate) struct Held {
 pub(crate) type Leads = Seats<LeadOf, Program>;
 
 impl Leads {
+    /// Whether one has the clone of the `project`. It keeps that also if the project leaves its
+    /// group.
+    pub(crate) fn work_in(&self, project: &ProjectName) -> bool {
+        let all = self.all();
+        all.iter().any(|seat| seat.works_in(project))
+    }
+
     pub(crate) fn working(&self) -> u32 {
         let programs = self.programs();
         let working = programs.iter().filter(|(_, program)| program.works());

@@ -14,7 +14,7 @@ impl Fixture {
         fixture
     }
 
-    fn commit_by_hand(&self, file: &str) -> String {
+    pub(super) fn commit_by_hand(&self, file: &str) -> String {
         let worktree = self.task().worktree;
         fs::write(worktree.join(file), "by hand\n").unwrap();
         git(&worktree, &["add", "--all"]);

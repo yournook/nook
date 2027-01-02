@@ -557,6 +557,7 @@ If the command fails, for example because the task does not exist, it prints not
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "not_queued"
       }
@@ -658,9 +659,10 @@ If the command fails, for example because the task does not exist, it prints not
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `commit` | string | The commit that the branch started at. |
+| `commit` | string | The commit that the branch started at, or the last one that the task has taken in since. |
+| `first` | string | The commit that the branch started at, if the task has taken in newer ones of the base branch since. `base` is about this one then. Left out otherwise. |
 | `contains` | array | The IDs of the tasks whose changes are in that commit, because [this task needs them](task-model.md#where-a-task-starts). Empty if it needs none. |
-| `base` | object | Why it started there, if `commit` is one of the base branch: the `branch`, and `from`. With `from` `github`, `newer` is how many commits the branch here lacked, and `is_from_now` says whether GitHub answered for this start. With `from` `here`, `why` is `no_answer`, `own_commits` (with their `count`), `not_on_github`, `no_branch`, or `turned_off`. Left out otherwise. |
+| `base` | object | Why it started there, if `commit` is one of the base branch: the `branch`, and `from`. With `from` `github`, `newer` is how many commits the branch here lacked, and `is_from_now` says whether GitHub answered for this start. With `from` `only_on_github`, there is no such branch here, and `is_from_now` says the same. With `from` `here`, `why` is `no_answer`, `own_commits` (with their `count`), `not_on_github`, `no_branch`, or `turned_off`. Left out otherwise. |
 
 `diff`:
 

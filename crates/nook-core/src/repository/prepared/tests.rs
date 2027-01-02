@@ -144,3 +144,20 @@ fn only_the_owner_can_read_what_is_set_aside_and_it_comes_back_after_a_failure()
     assert_eq!(content, "SECRET=1");
     assert!(!aside.exists());
 }
+
+#[test]
+fn what_is_in_the_way_and_cannot_be_removed_is_named_with_the_reason() {
+    let home = TempHome::new();
+    let worktree = home.path().join("nook-1");
+    let aside = home.path().join("nook-1~prepared");
+    fs::write(&aside, "a file").unwrap();
+
+    let removed = set_aside(&worktree, &[".env".into()], |_| {
+        panic!("nothing is removed")
+    });
+
+    let error = crate::system::error::describe(&removed.unwrap_err());
+    let says = format!("could not remove {}, ", aside.display());
+    assert!(error.starts_with(&says), "{error}");
+    assert!(error.contains("Not a directory"), "{error}");
+}

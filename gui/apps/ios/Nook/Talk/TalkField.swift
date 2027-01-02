@@ -11,6 +11,7 @@ struct TalkField: UIViewRepresentable {
     let canSend: Bool
     let onSend: () -> Void
     let onKey: (TalkKey, _ control: Bool) -> Void
+    let onMake: (UITextView) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -26,6 +27,7 @@ struct TalkField: UIViewRepresentable {
         view.smartQuotesType = .no
         view.smartDashesType = .no
         view.autocapitalizationType = .none
+        onMake(view)
         return view
     }
 
@@ -39,12 +41,6 @@ struct TalkField: UIViewRepresentable {
         view.canSend = canSend
         view.onSend = onSend
         view.onKey = onKey
-        let keyboard: UIKeyboardType = isControl ? .asciiCapable : .default
-        if view.keyboardType != keyboard {
-            view.keyboardType = keyboard
-            view.reloadInputViews()
-        }
-        if isControl, !view.isFirstResponder { view.becomeFirstResponder() }
     }
 
     func sizeThatFits(_ size: ProposedViewSize, uiView: TalkTextView, context: Context) -> CGSize? {

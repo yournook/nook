@@ -59,6 +59,15 @@ fn it_says_why_a_task_started_where_it_did() {
             on_github(3, true),
             "Started at main on GitHub, 3 commits newer than here",
         ),
+        (
+            StartedFrom::OnlyOnGitHub { is_from_now: true },
+            "Started at main on GitHub, because there is no such branch here",
+        ),
+        (
+            StartedFrom::OnlyOnGitHub { is_from_now: false },
+            "Started at main as GitHub had it before, because there is no such branch here: \
+             GitHub did not answer",
+        ),
         (on_github(0, false), silent),
         (
             on_github(1, false),
@@ -96,9 +105,12 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because origin is not a repository on GitHub. Update it with \
              git pull.",
             "main was not updated, because GitHub has no such branch. Push it with git push -u \
-             origin main.",
+             origin 'main'.",
             "main was not updated, because GitHub did not answer: no answer after 30 seconds. Try \
              it again when you are online.",
+            "main was not updated, because while an agent or a lead worked, a Git setting of the \
+             repository changed that decides how nook reaches GitHub. Look at it with git config \
+             --local --list, and start the project again.",
             "main was not updated, because it has 2 commits that GitHub does not have. Push them, \
              or take in what GitHub has with git pull --rebase.",
             "main was not updated, because your changes are in the way: .env. Commit them, or \
@@ -106,6 +118,8 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because task 7 has it checked out in its worktree. Check out \
              another branch there.",
             "main was not updated, because Git refused it: You have not concluded your merge",
+            "main was not updated, because Git refused it: external filter failed. Something else \
+             changed these files at the same time, so look at them with git status: a, b, c, …",
         ]
     );
     let files = ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec();
@@ -116,5 +130,19 @@ fn a_refusal_says_what_to_do() {
     assert!(
         many.to_string()
             .contains("in the way: a, b, c, and 2 more.")
+    );
+}
+
+/// Git allows `;` and `$()` in the name of a branch.
+#[test]
+fn a_command_to_copy_runs_nothing_that_the_name_of_a_branch_says() {
+    let refusal = BaseRefusal {
+        branch: "x;$(id)'".to_owned(),
+        why: WhyNotUpdated::NoBranch,
+    };
+    let says = refusal.to_string();
+    assert!(
+        says.ends_with(r"git push -u origin 'x;$(id)'\'''."),
+        "{says}"
     );
 }

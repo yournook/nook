@@ -67,6 +67,10 @@ account, with an invented key, and with a local fake model server that wrote dow
 request. So these parts show what the program sends to its model, and not what a real
 model does with it.
 
+Each was also run by nook itself, with a `timeout` of 24 s: the fake model asked for one
+command after the other until a request had the sentence of nook in it. Each run ended by
+itself, the gate ran, and the last request had the sentence once.
+
 ## Can an operation be blocked before it happens?
 
 | | Claude Code | Codex | OpenCode |

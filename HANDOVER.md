@@ -6,7 +6,7 @@ On top of `merge-passed-tasks-by-itself` (13a9e7249). Finding 2 is not in here, 
 
 | Finding | Now | Where |
 | --- | --- | --- |
-| 1 | nook compares its own files with what the last step left each time before it goes on: before the setup and the agent, **after `git add` and before the commit**, before it brings in an update, and before each gate. All of them use the same function | `run/by_hand/files.rs`, called from `start.rs`, `commit.rs`, `task_run.rs`, `take_in.rs`, `check.rs` |
+| 1 | nook compares its own files with what the last step left each time before it goes on: before the setup and the agent, **after `git add` and before the commit**, right after it brought in an update, and before each gate. All of them use the same function | `run/by_hand/files.rs`, called from `start.rs`, `commit.rs`, `task_run.rs`, `take_in.rs`, `check.rs` |
 | 3 | The files are recorded again after each commit and move by nook (`follow`) and after each gate (`keep`). So neither the base branch, nor what a gate wrote, nor a merge that nook committed holds a task back. What changed while a gate ran is remembered (`by_gates`), and holds the task if a later commit of nook has it unchanged | `files.rs`, `check.rs` |
 | 4 | Untracked `.DS_Store` and `._*` are not committed, stop no gate, and go with the worktree. Tracked ones are like any other file | `repository/prepared/made.rs` (`is_left_out`, `FROM_SYSTEM`), `task_git.rs`, `unsaved.rs` |
 | 5 | Each reason is recorded once, in the order in which they came. `HoldMerge` has a new field `shown`: a release ends only those reasons. Without it, as from an older client, it ends all | `by_nook.rs`, `protocol.rs`, `hold_merge.rs` |
@@ -42,7 +42,7 @@ In a Linux container on x86-64, as root. Tests that failed as root ran again as 
 | `cargo clippy --workspace --all-targets --locked -- -D warnings` | Clean |
 | `nook-core`, unit tests | 2,486 passed and 13 failed as root. These 13 passed as a normal user. This run was **before** the last small change to `unsaved.rs` and its new test |
 | `nook-core`, `--test all` | 272 passed, before the same change |
-| All other crates of the workspace | 28 tests failed as root: 18 had no `ssh`, which I then installed, and the others need a normal user. All 28 passed as a normal user with `ssh`; three of them also needed `umask 022` and build files that this user owns |
+| All other crates of the workspace | 28 tests failed as root: 20 had no `ssh`, which I then installed, and the others need a normal user. All 28 passed as a normal user with `ssh`; three of them also needed `umask 022` and build files that this user owns |
 | `e2e_script -- --include-ignored` | 5 passed, with all 30 cases, as a normal user |
 | `gui/` without `nook-app`: clippy and tests | Clippy is clean. Two tests of `nook-app-link` failed as root and passed as a normal user, the rest passed |
 | `scripts/mutants.py 13a9e7249` | Not finished yet |

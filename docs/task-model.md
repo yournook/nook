@@ -302,11 +302,11 @@ Some things do not hold a task back: a commit that the setup makes before an age
 
 ### How nook notices what somebody else wrote
 
-nook records what the files of the task are after each step: after the setup, the agent, and each gate, and after it has committed or moved the branch itself. It compares them with that before the next step begins:
+nook records what the files of the task are after each step: after the setup, the agent, and each gate, and after it has committed or moved the branch itself. It compares them with that at these moments:
 
 - before the setup and the agent, also if the run waited,
 - when it has staged what it is about to commit, so that nothing gets into the commit after the comparison,
-- before it brings in the changes of an earlier task,
+- right after it brought in the changes of an earlier task,
 - before each gate, also if the gate waited for its turn or for the start of the project.
 
 The files that Git tracks count, those that it would add, those in submodules, which commit each submodule has checked out, and a merge that somebody began and did not finish. If the files of nook's own commit or merge are not what it wrote, somebody changed them meanwhile, and that counts too.

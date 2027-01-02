@@ -62,7 +62,47 @@ pub struct PullRequestStatus {
     /// What the base branch has at `base_commit`, once Nook has looked.
     #[serde(default)]
     pub base_now: Option<BaseNow>,
+    /// `None` unless Nook may merge the pull request by itself.
+    #[serde(default)]
+    pub if_nook_merges: Option<Box<IfNookMerges>>,
     pub merge_queue: MergeQueue,
+}
+
+/// What a person who merges sees for themselves, or has no use for.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IfNookMerges {
+    /// Something did not end well, and `checks` need not have it.
+    pub not_passed: Option<NotPassed>,
+    /// `None` if the repository has none.
+    pub default_branch: Option<DefaultBranch>,
+    /// `None` until Nook has looked at `default_branch`.
+    pub settings: Option<SettingsThere>,
+}
+
+/// A run of GitHub Actions can end without a job, such as one that waited for others and was
+/// cancelled. Then no check shows it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotPassed {
+    /// On one line. `None` if it is what GitHub says about all checks together, or if it does not
+    /// say which workflow it was.
+    pub workflow: Option<String>,
+    /// In the words of GitHub, such as `startup failure`, on one line. `None` if it does not say.
+    pub ended: Option<String>,
+}
+
+/// The one of the repository on GitHub.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DefaultBranch {
+    pub name: String,
+    pub commit: String,
+}
+
+/// Whether the default branch on GitHub has the settings that a run was made with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SettingsThere {
+    /// The commit that the run read its `nook.toml` from.
+    pub commit: String,
+    pub are_there: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -250,19 +290,11 @@ impl PullRequestStatus {
             self.is_before_base_moved |= has_moved;
         }
         self.checks_registered |= before.checks_registered;
-        // While there is a conflict, GitHub starts no workflow for the pull request.
-        self.had_time_for_checks |= before.had_time_for_checks && !self.ends_conflict_of(before);
+        self.had_time_for_checks |= before.had_time_for_checks;
         if self.base_commit == before.base_commit {
             self.base_now = self.base_now.or_else(|| before.base_now.clone());
         }
         self
-    }
-
-    /// The base branch or its settings changed, and the commits are the same.
-    #[must_use]
-    pub fn ends_conflict_of(&self, before: &Self) -> bool {
-        let conflicts = |it: &Self| matches!(it.mergeability, Mergeability::Conflict(_));
-        self.commit == before.commit && conflicts(before) && !conflicts(self)
     }
 
     /// The reviews that Nook knew while the branch was at another commit are answered. GitHub has
@@ -292,6 +324,7 @@ impl PullRequestStatus {
             has_open_suite: false,
             is_before_base_moved: false,
             base_now: None,
+            if_nook_merges: None,
             ..self
         }
     }

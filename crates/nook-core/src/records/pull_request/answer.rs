@@ -6,13 +6,15 @@ use serde::Deserialize;
 
 use super::MergeQueue;
 use super::status::{
-    Comment, Conflict, Mergeability, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, Review, ReviewVerdict, Rules,
+    Comment, Conflict, DefaultBranch, IfNookMerges, Mergeability, NotPassed, PullRequestCheck,
+    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review, ReviewVerdict, Rules,
 };
 use crate::Error;
 use crate::repository::github::{
     Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable, unreadable,
 };
+
+mod runs;
 
 /// GitHub limits how much one request may ask for.
 pub(crate) const BATCH: usize = 20;
@@ -63,16 +65,23 @@ fragment said on Comment { body authorAssociation author { login } }";
 /// A run that waits, for example for another one of its group, has no job yet, and then the list of
 /// the checks does not have it. Every app that could check something has a suite, also if it never
 /// does, so only those of GitHub Actions say something.
-const SUITES: &str = "suites: commits(last: 1) { nodes { commit { oid checkSuites(first: 100) { \
-                      pageInfo { hasNextPage hasPreviousPage } \
-                      nodes { status app { slug } } } } } }";
+///
+/// The settings of a project are in the default branch, which need not be the base.
+const IF_NOOK_MERGES: &str = "suites: commits(last: 1) { nodes { commit { oid \
+                              checkSuites(first: 100) { \
+                              pageInfo { hasNextPage hasPreviousPage } \
+                              nodes { status conclusion app { slug } \
+                              workflowRun { event runNumber workflow { databaseId name } } \
+                              } } } } } \
+                              project: baseRepository { \
+                              defaultBranchRef { name target { oid } } }";
 
 /// A pull request that GitHub is asked about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Asked {
     pub(crate) number: u64,
-    /// Nook may merge it by itself, so it has to know of every run.
-    pub(crate) with_suites: bool,
+    /// Nook may merge it by itself, so it has to know more.
+    pub(crate) for_a_merge: bool,
 }
 
 impl GitHub<'_> {
@@ -97,13 +106,13 @@ pub(crate) fn statuses(name: &'static str, asked: &[Asked]) -> Part<'static> {
     let mut fields = String::new();
     for Asked {
         number,
-        with_suites,
+        for_a_merge,
     } in asked
     {
-        let suites = if *with_suites { SUITES } else { "" };
+        let more = if *for_a_merge { IF_NOOK_MERGES } else { "" };
         let _ = write!(
             fields,
-            "p{number}: pullRequest(number: {number}) {{ ...fields {suites}}} "
+            "p{number}: pullRequest(number: {number}) {{ ...fields {more}}} "
         );
     }
     Part {
@@ -124,36 +133,21 @@ pub(crate) fn read_statuses(
     let mut statuses = HashMap::new();
     for Asked {
         number,
-        with_suites,
+        for_a_merge,
     } in asked
     {
         let Some(mut pull) = pulls.remove(&format!("p{number}")).flatten() else {
             continue;
         };
-        let suites = pull.suites.take();
+        let known = for_a_merge.then(|| pull.if_nook_merges()).transpose()?;
         let mut status = PullRequestStatus::from(pull);
-        if *with_suites {
-            let suites = suites.ok_or_else(|| unreadable("it has no check suites"))?;
-            status.has_open_suite |= has_open_run(suites, &status.commit);
+        if let Some((has_open_run, known)) = known {
+            status.has_open_suite |= has_open_run;
+            status.if_nook_merges = Some(Box::new(known));
         }
         statuses.insert(*number, status);
     }
     Ok(statuses)
-}
-
-/// What cannot be seen counts as open: a list that is cut, or one that is behind the branch.
-fn has_open_run(suites: Nodes<SuitesNode>, head: &str) -> bool {
-    let commit = suites.nodes.into_iter().next().map(|node| node.commit);
-    let Some(commit) = commit.filter(|commit| commit.oid == head) else {
-        return true;
-    };
-    let mut is_cut = false;
-    let Some(suites) = commit.check_suites else {
-        return true;
-    };
-    let suites = suites.entries(&mut is_cut);
-    let is_open = |suite: &Suite| suite.status != "COMPLETED" && suite.is_of_actions();
-    is_cut || suites.iter().any(is_open)
 }
 
 #[derive(Debug, Deserialize)]
@@ -181,8 +175,23 @@ struct Pull {
     review_threads: List<Thread>,
     comments: List<Said>,
     commits: Nodes<CommitNode>,
-    /// Only if it was asked for.
-    suites: Option<Nodes<SuitesNode>>,
+    /// This and the next one are only there if they were asked for.
+    suites: Option<Nodes<runs::SuitesNode>>,
+    project: Option<Project>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Project {
+    #[serde(deserialize_with = "nullable")]
+    default_branch_ref: Option<NamedRef>,
+}
+
+#[derive(Debug, Deserialize)]
+struct NamedRef {
+    name: String,
+    #[serde(deserialize_with = "nullable")]
+    target: Option<Target>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -292,19 +301,6 @@ struct Commit {
 }
 
 #[derive(Debug, Deserialize)]
-struct SuitesNode {
-    commit: SuitesCommit,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SuitesCommit {
-    oid: String,
-    #[serde(deserialize_with = "nullable")]
-    check_suites: Option<List<Suite>>,
-}
-
-#[derive(Debug, Deserialize)]
 struct Rollup {
     state: String,
     contexts: List<Context>,
@@ -347,6 +343,54 @@ struct Suite {
 #[derive(Debug, Deserialize)]
 struct App {
     slug: String,
+}
+
+impl Pull {
+    /// Returns first whether a run has not ended.
+    fn if_nook_merges(&mut self) -> Result<(bool, IfNookMerges), Error> {
+        let suites = { self.suites.take() }.ok_or_else(|| unreadable("it has no check suites"))?;
+        let project = { self.project.take() }.ok_or_else(|| unreadable("it has no repository"))?;
+        let runs = runs::ended(suites, &self.head_ref_oid);
+        let (is_open, of_all) = self.all_checks();
+        let default_branch = project.default_branch_ref.and_then(|branch| {
+            Some(DefaultBranch {
+                name: branch.name,
+                commit: branch.target?.oid,
+            })
+        });
+        let known = IfNookMerges {
+            not_passed: runs.not_passed.or(of_all),
+            default_branch,
+            settings: None,
+        };
+        Ok((runs.has_open || is_open, known))
+    }
+
+    /// What GitHub says about all checks together, as [`runs::ended`] says it about the runs.
+    /// The list of them need not say the same.
+    fn all_checks(&self) -> (bool, Option<NotPassed>) {
+        let commit = self.commits.nodes.first().map(|node| &node.commit);
+        let rollup = commit
+            .filter(|commit| commit.oid == self.head_ref_oid)
+            .and_then(|commit| commit.status_check_rollup.as_ref());
+        let not_passed = |ended: &str| NotPassed {
+            workflow: None,
+            ended: Some(in_words(ended)),
+        };
+        match rollup.map(|rollup| rollup.state.as_str()) {
+            Some("PENDING" | "EXPECTED") => (true, None),
+            None | Some("SUCCESS") => {
+                let state = self.merge_state_status.as_str();
+                (false, (state == "UNSTABLE").then(|| not_passed(state)))
+            }
+            Some(state) => (false, Some(not_passed(state))),
+        }
+    }
+}
+
+/// GitHub writes `STARTUP_FAILURE`.
+fn in_words(name: &str) -> String {
+    short_line(name).replace('_', " ").to_lowercase()
 }
 
 impl From<Pull> for PullRequestStatus {
@@ -421,6 +465,7 @@ impl From<Pull> for PullRequestStatus {
             has_open_suite,
             is_before_base_moved: false,
             base_now: None,
+            if_nook_merges: None,
             checks,
             merge_queue,
         }
@@ -465,8 +510,12 @@ fn merge_queue(
 
 impl Suite {
     fn is_of_actions(&self) -> bool {
-        { self.app.as_ref() }.is_some_and(|app| app.slug == "github-actions")
+        is_of_actions(self.app.as_ref())
     }
+}
+
+fn is_of_actions(app: Option<&App>) -> bool {
+    app.is_some_and(|app| app.slug == "github-actions")
 }
 
 impl Rollup {
@@ -523,9 +572,7 @@ impl Context {
                 details_url,
                 check_suite,
             } => {
-                let is_action = check_suite
-                    .app
-                    .is_some_and(|app| app.slug == "github-actions");
+                let is_action = check_suite.is_of_actions();
                 PullRequestCheck {
                     name,
                     outcome: match conclusion.as_deref() {

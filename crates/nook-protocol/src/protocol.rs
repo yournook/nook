@@ -903,6 +903,11 @@ pub enum Response {
         /// Ordered by ID.
         tasks: Vec<TaskNotClosed>,
     },
+    /// The tasks that Nook could not merge by itself yet. It tries again.
+    TasksNotMerged {
+        /// Ordered by ID.
+        tasks: Vec<TaskNotMerged>,
+    },
     Usage {
         /// One for each account that can tell its usage, always in the same order.
         usages: Vec<Usage>,

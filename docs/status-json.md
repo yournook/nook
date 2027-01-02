@@ -536,6 +536,7 @@ If the command fails, for example because the task does not exist, it prints not
       "has_open_suite": false,
       "is_before_base_moved": false,
       "base_now": null,
+      "if_nook_merges": null,
       "merge_queue": {
         "state": "not_queued"
       }

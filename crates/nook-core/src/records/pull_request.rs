@@ -40,7 +40,7 @@ pub use nook_protocol::pull_request::*;
 pub(crate) use answer::{
     Asked, BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses,
 };
-pub(crate) use end::{Message, is_refusal, merge_target};
+pub(crate) use end::{Message, NotMerged, merge_target};
 
 mod answer;
 pub mod end;

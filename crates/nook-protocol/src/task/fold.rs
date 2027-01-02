@@ -150,6 +150,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            not_merged: None,
         }
     }
 
@@ -285,7 +286,7 @@ impl Task {
 
     fn observe_pull_request(&mut self, status: &PullRequestStatus) {
         self.note_closing(status);
-        self.merging.note_queue(status);
+        self.merging.note_status(status);
         self.pull_request_status = Some(status.clone());
         self.pull_request_unreachable = None;
     }

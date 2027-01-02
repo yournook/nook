@@ -148,6 +148,37 @@ async fn a_text_that_a_lead_gives_to_a_task_of_a_person_keeps_nook_from_merging_
     person.wait(&project(), id(1)).await.unwrap();
 }
 
+/// Nobody can tell whether the commits are of the person or of the lead.
+#[tokio::test]
+async fn a_run_that_a_lead_starts_on_commits_by_hand_keeps_nook_from_merging_them() {
+    let held = MergeHeld {
+        held: true,
+        by: HoldBy::Nobody,
+    };
+    for (script, by_lead) in [(MINE, true), (MINE, false), (FAILS, true), (FAILS, false)] {
+        let fixture = Fixture::new();
+        fixture.run(script).await;
+        let commit = fixture.commit_by_hand("more");
+        let person = &fixture.scheduler;
+        let scheduler = if by_lead {
+            person.for_a_lead()
+        } else {
+            person.clone()
+        };
+        // No text comes with either of them.
+        let started = if script == MINE {
+            let seen = Some(commit);
+            { scheduler.recheck_seen(project(), id(1), Vec::new(), seen) }.await
+        } else {
+            scheduler.retry(project(), id(1), None, None).await
+        };
+        started.unwrap();
+        person.wait(&project(), id(1)).await.unwrap();
+        let expected: &[MergeHeld] = if by_lead { &[held] } else { &[] };
+        assert_eq!(fixture.changed_holds(), expected, "{script} {by_lead}");
+    }
+}
+
 #[tokio::test]
 async fn a_text_of_a_lead_for_a_task_that_waits_keeps_nook_from_merging_it() {
     let fixture = Fixture::new();

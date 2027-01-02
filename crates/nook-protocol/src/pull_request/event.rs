@@ -59,7 +59,8 @@ pub struct MergeHeld {
 pub enum HoldBy {
     Person,
     /// What the task is asked came from elsewhere, such as from an issue with a label or from a
-    /// lead, and no person started it. That is over only if a person allows the merge.
+    /// lead, and no person started it. Or a lead started a run on commits by hand, which can be its
+    /// own. That is over only if a person allows the merge.
     Nobody,
     /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
     /// another branch now.
@@ -80,8 +81,9 @@ pub struct MergeStarted {
     pub method: Option<MergeMethod>,
 }
 
-/// GitHub refused what [`MergeStarted`] says, or Nook found before that a person has to do it. Nook
-/// does not try it again with this commit, unless a person says with [`MergeHeld`] that it may.
+/// GitHub refused what [`MergeStarted`] says, or Nook found before that a person has to do it, or a
+/// person does it now because nobody knew what became of it. Nook does not try it again with this
+/// commit, unless a person says with [`MergeHeld`] that it may.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeFailed {
     pub commit: String,
@@ -95,9 +97,10 @@ pub mod samples {
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::pull_request::{
-        BaseChecks, BaseNow, Comment, Conflict, MergeMethod, MergeQueue, Mergeability,
-        PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
-        PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        BaseChecks, BaseNow, Comment, Conflict, DefaultBranch, IfNookMerges, MergeMethod,
+        MergeQueue, Mergeability, NotPassed, PullRequestCheck, PullRequestCheckOutcome,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        SettingsThere,
     };
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -177,6 +180,20 @@ pub mod samples {
                 checks: BaseChecks::Workflows,
                 merge_base: Some("ba5e".to_owned()),
             }),
+            if_nook_merges: Some(Box::new(IfNookMerges {
+                not_passed: Some(NotPassed {
+                    workflow: Some("Tests".to_owned()),
+                    ended: Some("cancelled".to_owned()),
+                }),
+                default_branch: Some(DefaultBranch {
+                    name: "main".to_owned(),
+                    commit: "ba5e".to_owned(),
+                }),
+                settings: Some(SettingsThere {
+                    commit: "ba5e".to_owned(),
+                    are_there: true,
+                }),
+            })),
             merge_queue: MergeQueue::TakenOut {
                 id: "RFMQE_1".to_owned(),
                 commit: "01d".to_owned(),

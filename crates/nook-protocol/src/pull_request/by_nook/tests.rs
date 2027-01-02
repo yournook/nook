@@ -9,8 +9,9 @@ use crate::event::{
 use crate::protocol::samples::issue::sample_issue;
 use crate::pull_request::event::samples::{sample_pull_request, sample_unreachable};
 use crate::pull_request::{
-    BaseChecks, BaseNow, Comment, MergeQueue, Mergeability, PullRequestCheck,
-    PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review, ReviewVerdict, Rules,
+    BaseChecks, BaseNow, Comment, Conflict, IfNookMerges, MergeQueue, Mergeability, NotPassed,
+    PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus, Review,
+    ReviewVerdict, Rules, SettingsThere,
 };
 use crate::task::{Task, TaskId, TaskState};
 
@@ -108,7 +109,18 @@ fn status() -> PullRequestStatus {
         has_open_suite: false,
         is_before_base_moved: false,
         base_now: base(BaseChecks::Workflows, "ba5e"),
+        if_nook_merges: Some(settings(&sample_config().config_commit, true).into()),
         merge_queue: MergeQueue::NoQueue,
+    }
+}
+
+fn settings(commit: &str, are_there: bool) -> IfNookMerges {
+    IfNookMerges {
+        settings: Some(SettingsThere {
+            commit: commit.to_owned(),
+            are_there,
+        }),
+        ..IfNookMerges::default()
     }
 }
 
@@ -534,7 +546,6 @@ fn everything_else_that_is_not_as_it_should_be_lets_nook_wait() {
             told(|status| status.is_before_base_moved = true),
             Wait::BaseMoved,
         ),
-        (told(|status| status.base_now = None), Wait::BaseUnknown),
         (
             with(
                 &ready(),
@@ -560,6 +571,112 @@ fn everything_else_that_is_not_as_it_should_be_lets_nook_wait() {
         answer(&told(|status| status.reviews = vec![approved])),
         ByNook::Now
     );
+}
+
+/// Such as gates that somebody wrote only into this clone.
+#[test]
+fn settings_that_github_does_not_have_leave_the_merge_to_a_person() {
+    let used = sample_config().config_commit;
+    let task = told(|status| status.if_nook_merges = Some(settings(&used, false).into()));
+    assert_eq!(answer(&task), ByNook::Never(Never::SettingsNotThere));
+
+    // Another run has others, and nobody has looked for those yet.
+    let again = ConfigRecorded {
+        config_commit: "another".to_owned(),
+        ..config(true)
+    };
+    let task = with(&task, [Event::ConfigRecorded(again)]);
+    assert_eq!(answer(&task), ByNook::NotYet(Wait::BaseUnknown));
+}
+
+#[test]
+fn a_run_that_did_not_end_well_leaves_the_merge_to_a_person_once_all_have_ended() {
+    let not_passed = NotPassed {
+        workflow: Some("Tests".to_owned()),
+        ended: Some("cancelled".to_owned()),
+    };
+    let told = |change: fn(&mut PullRequestStatus)| {
+        told(|status| {
+            let known = status.if_nook_merges.as_mut().unwrap();
+            known.not_passed = Some(not_passed.clone());
+            change(status);
+        })
+    };
+    let never = ByNook::Never(Never::NotPassed(&not_passed));
+    assert_eq!(answer(&told(|_| {})), never);
+    // The list can have no check then.
+    assert_eq!(answer(&told(|status| status.checks.clear())), never);
+
+    // A later run can still pass.
+    let waits = ByNook::NotYet(Wait::Checks);
+    assert_eq!(answer(&told(|status| status.has_open_suite = true)), waits);
+    // The list says it already, and the task needs a person for that.
+    let task = told(|status| status.checks[0].outcome = PullRequestCheckOutcome::Failed);
+    assert_eq!(answer(&task), ByNook::NotYet(Wait::Person));
+}
+
+/// GitHub starts no workflow for the pull request while there is one, and none afterwards.
+#[test]
+fn a_commit_that_had_a_conflict_is_merged_by_a_person_and_the_next_one_is_not() {
+    let conflict = || {
+        observed(PullRequestStatus {
+            mergeability: Mergeability::Conflict(Conflict {
+                base_commit: "ba5e3".to_owned(),
+                files: None,
+            }),
+            ..status()
+        })
+    };
+    let never = ByNook::Never(Never::HadConflict);
+    let task = with(&ready(), [conflict()]);
+    assert_eq!(answer(&task), never);
+    let task = with(&task, [observed(status())]);
+    assert_eq!(answer(&task), never);
+    assert!(task.pull_request_to_merge().is_ok());
+
+    let pushed = PullRequest {
+        commit: "c2".to_owned(),
+        ..sample_pull_request()
+    };
+    let mut task = with(&task, [Event::PullRequestRecorded(pushed)]);
+    task.commit = Some("c2".to_owned());
+    let of_new = PullRequestStatus {
+        commit: "c2".to_owned(),
+        ..status()
+    };
+    assert_eq!(answer(&with(&task, [observed(of_new)])), ByNook::Now);
+}
+
+#[test]
+fn nook_waits_until_it_has_looked_and_says_why_a_try_was_in_vain() {
+    let cases = [
+        (told(|status| status.base_now = None), Wait::BaseUnknown),
+        (
+            told(|status| status.if_nook_merges = None),
+            Wait::BaseUnknown,
+        ),
+        (
+            told(|status| status.if_nook_merges = Some(settings("another", true).into())),
+            Wait::BaseUnknown,
+        ),
+        (
+            Task {
+                not_merged: Some("no answer".into()),
+                ..ready()
+            },
+            Wait::NotDone("no answer"),
+        ),
+        (
+            Task {
+                not_merged: Some("no login".into()),
+                ..told(|status| status.base_now = None)
+            },
+            Wait::NotDone("no login"),
+        ),
+    ];
+    for (task, waits) in cases {
+        assert_eq!(answer(&task), ByNook::NotYet(waits));
+    }
 }
 
 /// Otherwise GitHub merges changes that no gate and no signal was about.
@@ -745,6 +862,41 @@ fn a_merge_is_by_nook_if_it_had_begun_to_merge_that_commit() {
     // The answer got lost, and GitHub still has it open.
     let task = with(&ready(), [started()]);
     assert_eq!(answer(&task), ByNook::Now);
+    let held = vec![started(), hold(true, HoldBy::Person), merged(COMMIT)];
+    assert!(!is_by_nook(held), "a person took it over");
+
+    let with_queue = |merge_queue| {
+        observed(PullRequestStatus {
+            merge_queue,
+            ..status()
+        })
+    };
+    let (id, commit) = (|| "1".to_owned(), || COMMIT.to_owned());
+    let queued = || {
+        with_queue(MergeQueue::Queued {
+            id: id(),
+            commit: commit(),
+        })
+    };
+    let by_person = MergeQueue::TakenOutByPerson {
+        id: id(),
+        commit: commit(),
+    };
+    let by_github = MergeQueue::TakenOut {
+        id: id(),
+        commit: commit(),
+        reason: None,
+    };
+    for out in [by_person, by_github] {
+        let out = with_queue(out);
+        // It was taken out before Nook queued it again.
+        assert!(is_by_nook(vec![out.clone(), started(), merged(COMMIT)]));
+        let taken_out = vec![started(), queued(), out, merged(COMMIT)];
+        assert!(!is_by_nook(taken_out), "whoever merged it");
+    }
+    // That is what GitHub says of one that the queue has merged.
+    let gone = with_queue(MergeQueue::NotQueued);
+    assert!(is_by_nook(vec![started(), queued(), gone, merged(COMMIT)]));
 }
 
 #[test]

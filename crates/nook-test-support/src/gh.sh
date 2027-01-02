@@ -13,6 +13,13 @@ refuse() {
     echo "$1" >&2
     exit 1
 }
+# A mutation that GitHub decided against, for the reason $1.
+refuse_mutation() {
+    printf '{"data":{"enqueuePullRequest":null},"errors":[%s]}' \
+        '{"type":"UNPROCESSABLE","path":["enqueuePullRequest"],"message":"No"}'
+    echo "gh: $1" >&2
+    exit 1
+}
 # The file $1 gets its name once all of $2 is in it, because a test or another gh may read
 # it at any moment. What is added to a file ends with a newline, see FakeGitHub::lines.
 write_whole() {
@@ -92,8 +99,8 @@ status() {
     part "checks-$head" null
     printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' "$head" "$part"
 }
-# The runs that GitHub Actions and others have for the last commit of the pull request $1, if the part
-# $2 of the request asks for them.
+# The runs that GitHub Actions and others have for the last commit of the pull request $1, and the
+# default branch, if the part $2 of the request asks for them.
 suites() {
     case "$2" in
     *"pullRequest(number: $1) { ...fields suites: "*) ;;
@@ -102,6 +109,7 @@ suites() {
     echo "$1" >> "$dir/suites-asked"
     part suites "$none"
     printf ',"suites":{"nodes":[{"commit":{"oid":"%s","checkSuites":%s}}]}' "$head" "$part"
+    printf ',"project":{"defaultBranchRef":{"name":"main","target":{"oid":"%s"}}}' "$base"
 }
 # Kills who asked, as a daemon that gets no chance to do anything more, if a test wants it at $1.
 # At `question-3`, it is the third question from then on.
@@ -321,12 +329,16 @@ graphql)
         killed_at before-merge
         pull=${request##*'"pullRequestId":"PR_'}
         pull="$dir/pulls/${pull%%\"*}"
+        if [ -e "$dir/merge-loses" ]; then
+            cat "$dir/merge-loses" >&2
+            exit 1
+        fi
+        [ ! -e "$dir/refuses-merges" ] || refuse_mutation "$(cat "$dir/refuses-merges")"
         head=$(in_app rev-parse "refs/heads/$(cat "$pull.head")")
         case "$request" in
         *"\"expectedHeadOid\":\"$head\""*) ;;
         *)
-            echo 'gh: Head branch was modified' >&2
-            exit 1
+            refuse_mutation 'Head branch was modified'
             ;;
         esac
         rm -f -- "$pull.taken-out"
@@ -593,10 +605,11 @@ graphql)
     pull="$dir/pulls/${pull##*/}"
     killed_at before-merge
     echo "$pull" >> "$dir/merge-tries"
-    if [ -e "$dir/merge-loses" ]; then
-        cat "$dir/merge-loses" >&2
+    for loses in "$dir/merge-loses" "$pull.loses"; do
+        [ -e "$loses" ] || continue
+        cat "$loses" >&2
         exit 1
-    fi
+    done
     if [ "$(cat "$pull.state" 2> /dev/null)" = MERGED ]; then
         echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2
         exit 1

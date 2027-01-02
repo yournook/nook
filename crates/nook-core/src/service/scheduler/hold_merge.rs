@@ -33,6 +33,7 @@ impl Scheduler {
                 })?
             };
             if !held {
+                this.try_merge_soon(&project, id);
                 this.0.pushed.notify_one();
             }
             Ok(task)

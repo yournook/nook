@@ -170,6 +170,40 @@ fn a_run_that_goes_on_can_bring_more_checks_than_are_in_the_list() {
     assert!(!other.has_checks_to_come && other.has_open_suite);
 }
 
+/// A person sees on GitHub what it says, and for Nook, nobody looks.
+#[test]
+fn what_github_says_about_all_checks_together_counts_if_nook_merges() {
+    let nodes = json!([context("ok", "SUCCESS")]);
+    let known = |state: &str, merge_state: &str| {
+        let mut pull = with_checks(pull(), state, false, &nodes);
+        pull["mergeStateStatus"] = json!(merge_state);
+        pull["suites"] = json!({ "nodes": [
+            { "commit": { "oid": "c1", "checkSuites": list(&json!([])) } },
+        ] });
+        pull["project"] =
+            json!({ "defaultBranchRef": { "name": "trunk", "target": { "oid": "d1" } } });
+        let mut pull: Pull = serde_json::from_value(pull).unwrap();
+        let (is_open, known) = pull.if_nook_merges().unwrap();
+        let branch = known.default_branch.unwrap();
+        assert_eq!(
+            (branch.name.as_str(), branch.commit.as_str()),
+            ("trunk", "d1")
+        );
+        (is_open, known.not_passed.and_then(|it| it.ended))
+    };
+    assert_eq!(known("SUCCESS", "CLEAN"), (false, None));
+    assert_eq!(known("PENDING", "CLEAN"), (true, None));
+    assert_eq!(known("EXPECTED", "BLOCKED"), (true, None));
+    for (state, merge_state, said) in [
+        ("FAILURE", "CLEAN", "failure"),
+        ("ERROR", "CLEAN", "error"),
+        ("SOMETHING_NEW", "CLEAN", "something new"),
+        ("SUCCESS", "UNSTABLE", "unstable"),
+    ] {
+        assert_eq!(known(state, merge_state), (false, Some(said.to_owned())));
+    }
+}
+
 #[test]
 fn a_failed_check_that_is_not_in_the_list_is_noticed() {
     let nodes = json!([context("ok", "SUCCESS")]);

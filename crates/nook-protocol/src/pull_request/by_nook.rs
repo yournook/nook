@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use super::readiness::if_open;
 use super::{
-    BaseBranch, BaseChecks, Checks, MergeQueue, PullRequestCheckOutcome, PullRequestState,
-    PullRequestStatus, ReviewVerdict,
+    BaseBranch, BaseChecks, Checks, MergeQueue, Mergeability, NotPassed, PullRequestCheckOutcome,
+    PullRequestState, PullRequestStatus, ReviewVerdict, SettingsThere,
 };
 use crate::event::{
     ConfigRecorded, DiffSummary, HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest,
@@ -37,6 +37,8 @@ pub enum ByNook<'a> {
 }
 
 /// Apart from [`Never::NeededPerson`], this is about the last commit, and over with the next one.
+/// [`Never::SettingsNotThere`] is over as soon as they are there, and [`Never::NotPassed`] once it
+/// has passed.
 /// A person who ends the holds of the task ends a [`Never::Refused`] too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Never<'a> {
@@ -47,6 +49,12 @@ pub enum Never<'a> {
     Refused(&'a str),
     /// A person took it out of the merge queue.
     TakenOutOfQueue,
+    /// GitHub called this commit conflicting once. While it does, it runs no workflow for the pull
+    /// request, and the end of the conflict starts none.
+    HadConflict,
+    /// The gates and the other settings of the last run are from a commit that the default branch
+    /// on GitHub does not have. So maybe nobody but the one who wrote them knows them.
+    SettingsNotThere,
     /// It changes this file, which says what the checks on GitHub do. They ran as the change has
     /// them.
     ChangesCi(&'a str),
@@ -55,6 +63,8 @@ pub enum Never<'a> {
     /// Nobody can tell whether the messages say so, or an older Nook recorded the commit and did not
     /// look.
     MessagesUnread,
+    /// What GitHub ran has ended, and not all of it well, although no check in the list failed.
+    NotPassed(&'a NotPassed),
     /// The base branch has checks for GitHub, but none of that kind ran.
     NothingRan,
 }
@@ -62,8 +72,9 @@ pub enum Never<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Held {
     ByPerson,
-    /// No person started the task in Nook, or gave it what it was asked last. It is also so if an
-    /// older Nook made it, which did not record who asked for that.
+    /// No person started the task in Nook, or gave it what it was asked last, or a lead started a
+    /// run on commits by hand. It is also so if an older Nook made it, which did not record who
+    /// asked for that.
     NobodyStarted,
     /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
     /// another branch now.
@@ -96,12 +107,15 @@ pub enum Wait<'a> {
     Checks,
     /// The base branch moved, and GitHub has not decided about that yet.
     BaseMoved,
-    /// Nook has not looked yet at what the base branch has on GitHub.
+    /// Nook has not looked yet at what the base branch and the default branch have on GitHub.
     BaseUnknown,
     /// GitHub compares the last commit with another one than the gates and the signals did. So it
     /// would merge changes that nobody has judged. This is so if the task started at commits that
     /// GitHub does not have, or if the agent merged the base branch and Nook could not tell.
     OtherChanges,
+    /// Nook tried it, and tries again. Nobody knows yet what becomes of it. Such as
+    /// `gh: Bad Gateway (HTTP 502)`.
+    NotDone(&'a str),
 }
 
 /// What the events say about it, see [`fold`](crate::task::fold).
@@ -119,10 +133,14 @@ pub struct Merging {
     is_on: bool,
     /// The branch that the last run was made for.
     base: Option<String>,
+    /// The commit that the last run read its `nook.toml` from.
+    settings: Option<String>,
     is_turned_off: bool,
     has_needed_person: bool,
     /// `None` before the first commit.
     compared: Option<Compared>,
+    /// The last commit that GitHub called conflicting.
+    conflicted: Option<String>,
     /// The commit that was in the merge queue last.
     queued: Option<String>,
     started: Option<MergeStarted>,
@@ -158,6 +176,7 @@ impl Merging {
     pub(crate) fn take_config(&mut self, config: &ConfigRecorded) {
         self.is_on = config.auto_merge && config.auto_pull_request;
         self.base.clone_from(&config.base_branch);
+        self.settings = Some(config.config_commit.clone());
         self.is_turned_off = false;
     }
 
@@ -167,7 +186,13 @@ impl Merging {
                 self.is_turned_off = change.held;
                 return;
             }
-            HoldBy::Person => self.is_held_by_person = change.held,
+            HoldBy::Person => {
+                self.is_held_by_person = change.held;
+                if change.held {
+                    // What Nook sent before had no answer. From now on, a person merges it.
+                    self.started = None;
+                }
+            }
             HoldBy::Nobody => self.is_from_person = !change.held,
         }
         if !change.held {
@@ -197,13 +222,25 @@ impl Merging {
     /// `known` is the one that the task had before.
     pub(crate) fn note_push(&mut self, known: Option<&PullRequest>, pushed: &PullRequest) {
         if known.is_some_and(|known| known.number != pushed.number) {
-            (self.queued, self.started, self.refused) = (None, None, None);
+            (self.conflicted, self.queued) = (None, None);
+            (self.started, self.refused) = (None, None);
         }
     }
 
-    pub(crate) fn note_queue(&mut self, status: &PullRequestStatus) {
-        if let MergeQueue::Queued { commit, .. } = &status.merge_queue {
-            self.queued = Some(commit.clone());
+    pub(crate) fn note_status(&mut self, status: &PullRequestStatus) {
+        if matches!(status.mergeability, Mergeability::Conflict(_)) {
+            self.conflicted = Some(status.commit.clone());
+        }
+        match &status.merge_queue {
+            MergeQueue::Queued { commit, .. } => self.queued = Some(commit.clone()),
+            // Whoever merges it now does it anew. GitHub says `NotQueued` of one that the queue
+            // merged.
+            MergeQueue::TakenOut { commit, .. } | MergeQueue::TakenOutByPerson { commit, .. }
+                if self.queued.as_ref() == Some(commit) =>
+            {
+                self.started = None;
+            }
+            _ => {}
         }
     }
 
@@ -249,6 +286,12 @@ impl Task {
     #[must_use]
     pub fn is_made_for(&self, branch: &str) -> bool {
         self.merging.base.as_deref() == Some(branch)
+    }
+
+    /// The commit that its last run read the `nook.toml` from.
+    #[must_use]
+    pub fn settings_to_merge_with(&self) -> Option<&str> {
+        self.merging.settings.as_deref()
     }
 
     /// Nook has asked GitHub to merge the last commit, or is about to.
@@ -311,6 +354,12 @@ impl Task {
             if self.was_taken_out_by_person(pull_request) {
                 return Some(Never::TakenOutOfQueue);
             }
+            if merging.conflicted.as_ref() == Some(&pull_request.commit) {
+                return Some(Never::HadConflict);
+            }
+        }
+        if self.settings_there().is_some_and(|found| !found.are_there) {
+            return Some(Never::SettingsNotThere);
         }
         if let Some(compared) = &merging.compared {
             if let Some(file) = &compared.ci_file {
@@ -325,7 +374,14 @@ impl Task {
         if self.has_title_that_skips_ci() {
             return Some(Never::SkipsCi);
         }
-        self.has_missed_its_checks().then_some(Never::NothingRan)
+        self.ended_checks()
+    }
+
+    /// As far as Nook knows it about the settings of the last run.
+    fn settings_there(&self) -> Option<&SettingsThere> {
+        let found = self.open_status()?.if_nook_merges.as_ref()?;
+        let found = found.settings.as_ref()?;
+        (Some(&found.commit) == self.merging.settings.as_ref()).then_some(found)
     }
 
     /// GitHub writes the title into the message of the commit that it makes on the base branch.
@@ -345,16 +401,23 @@ impl Task {
         }
     }
 
-    fn has_missed_its_checks(&self) -> bool {
-        let Some((pull_request, status)) = self.pull_request.as_ref().zip(self.open_status())
-        else {
-            return false;
-        };
-        let has_ended = matches!(
-            if_open(pull_request, status).checks,
-            Checks::Passed | Checks::None
-        );
-        has_ended && status.had_time_for_checks && status.lacks_proof()
+    /// What speaks against the checks once all of them have ended. One in the list that failed
+    /// keeps the pull request from every merge, so nothing else is to be said then.
+    fn ended_checks(&self) -> Option<Never<'_>> {
+        let (pull_request, status) = self.pull_request.as_ref().zip(self.open_status())?;
+        let checks = if_open(pull_request, status).checks;
+        let mut listed = status.checks.iter();
+        let has_failed = listed.any(|it| it.outcome == PullRequestCheckOutcome::Failed);
+        if has_failed || !matches!(checks, Checks::Passed | Checks::None) {
+            return None;
+        }
+        let not_passed = { status.if_nook_merges.as_ref() }
+            .and_then(|known| known.not_passed.as_ref())
+            .filter(|_| !status.has_open_suite);
+        if let Some(not_passed) = not_passed {
+            return Some(Never::NotPassed(not_passed));
+        }
+        (status.had_time_for_checks && status.lacks_proof()).then_some(Never::NothingRan)
     }
 
     fn open_status(&self) -> Option<&PullRequestStatus> {
@@ -402,11 +465,21 @@ impl Task {
         status
             .keeps_nook_from_merging()
             .or_else(|| self.is_compared_otherwise(status))
+            .or_else(|| self.was_in_vain())
+    }
+
+    fn was_in_vain(&self) -> Option<Wait<'_>> {
+        self.not_merged.as_deref().map(Wait::NotDone)
     }
 
     fn is_compared_otherwise(&self, status: &PullRequestStatus) -> Option<Wait<'_>> {
-        let Some(base) = &status.base_now else {
-            return Some(Wait::BaseUnknown);
+        let Some(base) = status
+            .base_now
+            .as_ref()
+            .filter(|_| self.settings_there().is_some())
+        else {
+            // It can be that Nook cannot look.
+            return Some(self.was_in_vain().unwrap_or(Wait::BaseUnknown));
         };
         let compared = self.merging.compared.as_ref().map(|it| &it.with);
         let is_same = compared.is_some() && compared == base.merge_base.as_ref();
@@ -435,13 +508,8 @@ impl PullRequestStatus {
         self.is_before_base_moved.then_some(Wait::BaseMoved)
     }
 
-    /// If the base branch has workflows, only a job of them proves that they ran. A failed check
-    /// keeps the pull request from every merge, so nothing is to be proved then.
+    /// If the base branch has workflows, only a job of them proves that they ran.
     fn lacks_proof(&self) -> bool {
-        let mut checks = self.checks.iter();
-        if checks.any(|check| check.outcome == PullRequestCheckOutcome::Failed) {
-            return false;
-        }
         let mut ran = self.checks.iter().filter(|check| !check.proves_nothing);
         match self.base_now.as_ref().map(|base| base.checks) {
             None | Some(BaseChecks::None) => false,
@@ -545,6 +613,7 @@ pub mod samples {
             is_held_by_person: true,
             is_on: true,
             base: Some("main".to_owned()),
+            settings: Some("ba5e".to_owned()),
             is_turned_off: true,
             has_needed_person: true,
             compared: Some(Compared {
@@ -552,6 +621,7 @@ pub mod samples {
                 ci_file: Some(".github/workflows/ci.yml".to_owned()),
                 skips_ci: Some(true),
             }),
+            conflicted: Some("01d".to_owned()),
             queued: Some("c0ffee".to_owned()),
             started: Some(sample_merge_started()),
             refused: Some(sample_merge_failed()),

@@ -378,7 +378,7 @@ impl Scheduler {
             let save = |report: &IssueReport| store.save_issue_report(id, report);
             let doubt = |label| self.doubt_label(&sharers, label);
             let written = report.write(&github, place.number, &change, save, doubt);
-            report.problem = written.err().map(detail_of);
+            report.problem = written.err().as_ref().map(detail_of);
             store.save_issue_report(id, &report)
         });
         if let Err(error) = &written {

@@ -134,7 +134,8 @@ impl Scheduler {
     ///
     /// If Git cannot tell which there are, only an agent for which a person asked starts.
     ///
-    /// If nobody has read the new `text`, that is recorded with the run too.
+    /// If nobody has read the new `text`, that is recorded with the run too. So it is if a lead asks
+    /// for the run of a task with commits by hand, which can be its own.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
@@ -203,7 +204,8 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
-        if text == Text::New {
+        let is_unread = text == Text::New || self.is_for_a_lead() && task.by_hand.is_some();
+        if is_unread {
             found.extend(recorded.hold_merge_for_nobody().map(Event::MergeHeld));
         }
         let Again { reason, runs } = again;

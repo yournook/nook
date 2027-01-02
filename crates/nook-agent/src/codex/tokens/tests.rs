@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use crate::codex::Codex;
-use crate::codex::tokens::changed_next_to;
+use crate::codex::tokens::{changed_next_to, entries};
 use crate::file::Reading;
 use crate::tokens::tests::{Dir, WIDE, shown, time};
 use crate::{Adapter as _, Amount, ReadLimit, RunRecords, SpokenIn, Tokens};
@@ -260,4 +260,15 @@ fn the_directories_of_the_records_are_not_listed_beyond_the_limit() {
     };
     assert_eq!(found(1), (1, true));
     assert_eq!(found(0), (0, false));
+}
+
+/// It can have the records of subagents.
+#[test]
+fn a_directory_that_cannot_be_read_is_lacking() {
+    let dir = Dir::new("codex-closed");
+    let reading = Reading::within(WIDE);
+    assert_eq!(entries(dir.path(), &reading).count(), 0);
+    assert!(reading.has_all());
+    assert_eq!(entries(&dir.path().join("01"), &reading).count(), 0);
+    assert!(!reading.has_all());
 }

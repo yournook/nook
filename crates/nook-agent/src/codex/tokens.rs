@@ -201,7 +201,7 @@ pub(super) fn tokens(run: &RunRecords<'_>) -> io::Result<Tokens> {
 }
 
 /// The records of all conversations that changed since then. Those of subagents are among them, in
-/// the directory of the day on which each began. What cannot be read is left out.
+/// the directory of the day on which each began.
 fn changed_next_to(transcript: &Path, since: SystemTime, reading: &Reading) -> Vec<PathBuf> {
     let records = { transcript.ancestors().nth(DEPTH + 1) }
         .filter(|dir| dir.file_name() == Some(OsStr::new(RECORDS)));
@@ -209,7 +209,7 @@ fn changed_next_to(transcript: &Path, since: SystemTime, reading: &Reading) -> V
         reading.lack();
         return Vec::new();
     };
-    let entries = |dir: &PathBuf| entries(dir).take_while(|_| reading.goes_on());
+    let entries = |dir: &PathBuf| entries(dir, reading);
     let mut dirs = vec![records.to_owned()];
     for _ in 0..DEPTH {
         let below = dirs.iter().flat_map(entries);
@@ -227,8 +227,12 @@ fn changed_next_to(transcript: &Path, since: SystemTime, reading: &Reading) -> V
         .collect()
 }
 
-fn entries(dir: &Path) -> impl Iterator<Item = fs::DirEntry> + use<> {
-    fs::read_dir(dir).into_iter().flatten().flatten()
+/// What cannot be read is lacking.
+fn entries<'a>(dir: &Path, reading: &'a Reading) -> impl Iterator<Item = fs::DirEntry> + use<'a> {
+    let entries = fs::read_dir(dir).inspect_err(|_| reading.lack());
+    { entries.into_iter().flatten() }
+        .take_while(|_| reading.goes_on())
+        .filter_map(|entry| entry.inspect_err(|_| reading.lack()).ok())
 }
 
 #[cfg(test)]

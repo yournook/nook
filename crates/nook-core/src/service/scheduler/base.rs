@@ -90,25 +90,33 @@ impl Scheduler {
 
     fn ask_for_base_now(&self, project: &ProjectName) -> Result<Answer, Error> {
         let nook = &self.0.nook;
-        let (registered, loaded) = load_project(nook, project)?;
-        let (repo, environment) = (&registered.git_dir, &self.0.environment);
-        let Some(remote) = github_base::whom_to_ask(nook, project, repo, environment)? else {
-            return Ok(Answer::WhomChanged);
-        };
-        if !remote.is_github() {
-            return Ok(Answer::NotOnGitHub);
-        }
-        let mut branches = vec![loaded.branch.as_str(), loaded.base_branch()];
-        branches.dedup();
-        let at = SystemTime::now();
-        let newest = pulled::newest_of(&remote, &branches)?;
-        for branch in branches {
-            if !newest.contains_key(branch) {
-                github_base::forget(nook, project, branch)?;
+        let mut asked: Vec<String> = Vec::new();
+        loop {
+            // With an answer, the `nook.toml` of GitHub counts, which can name another base branch.
+            let (registered, loaded) = load_project(nook, project)?;
+            let mut branches = vec![loaded.branch.as_str(), loaded.base_branch()];
+            branches.dedup();
+            branches.retain(|branch| !asked.iter().any(|asked| asked == branch));
+            if branches.is_empty() {
+                return Ok(Answer::Kept);
             }
+            let (repo, environment) = (&registered.git_dir, &self.0.environment);
+            let Some(remote) = github_base::whom_to_ask(nook, project, repo, environment)? else {
+                return Ok(Answer::WhomChanged);
+            };
+            if !remote.is_github() {
+                return Ok(Answer::NotOnGitHub);
+            }
+            let at = SystemTime::now();
+            let newest = pulled::newest_of(&remote, &branches)?;
+            for branch in &branches {
+                if !newest.contains_key(*branch) {
+                    github_base::forget(nook, project, branch)?;
+                }
+            }
+            github_base::heard(nook, project, &remote.origin, &newest, at)?;
+            asked.extend(branches.into_iter().map(str::to_owned));
         }
-        github_base::heard(nook, project, &remote.origin, &newest, at)?;
-        Ok(Answer::Kept)
     }
 
     /// GitHub, asked `at` that time, named the last commit of the base of a pull request in the

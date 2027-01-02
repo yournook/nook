@@ -8,6 +8,7 @@ use std::fs;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nook_protocol::base::{SettingsFrom, StartedFrom, WhyHere};
+use nook_protocol::worktree::{KeptBecause, Outcome};
 use nook_test_support::{git, wait_until_exists};
 use tokio::time::{advance, pause, resume};
 
@@ -74,6 +75,45 @@ async fn a_default_branch_with_another_name_than_main_is_used_and_named() {
     assert_eq!(develop(), theirs);
     let status = scheduler.base_status(project).await.unwrap();
     assert!(!status.can_update());
+}
+
+/// The first answer names the branch, so it takes a second question.
+#[tokio::test]
+async fn a_base_branch_that_github_newly_names_is_asked_for_at_once() {
+    for is_here in [true, false] {
+        let on = OnGitHub::new();
+        if is_here {
+            on.app.repo.git(&["branch", "develop"]);
+        }
+        let base = format!("{TOML}[worktree]\nbase = \"develop\"\n");
+        on.others_push("nook.toml", &base);
+        let theirs = on.others_push_to("develop", "code", "theirs\n");
+        let only_there = |is_from_now| StartedFrom::OnlyOnGitHub { is_from_now };
+        let (online, offline) = if is_here {
+            (on_github(2, true), on_github(2, false))
+        } else {
+            (only_there(true), only_there(false))
+        };
+        let first = on.run(WRITES).await;
+        started(&first, &theirs, &online);
+
+        on.is_offline();
+        started(&on.run(WRITES).await, &theirs, &offline);
+
+        on.answers();
+        let mut new = on.app.new_task();
+        new.work = Work::Prompt("echo more > more".to_owned());
+        new.after = vec![first.task.id];
+        let id = on.app.scheduler.request(new).await.unwrap().id;
+        let next = on.app.end(id).await;
+        assert_eq!(next.state, TaskState::Passed, "{}", next.reason);
+
+        let project = on.app.project.clone();
+        let cleaned = on.app.scheduler.clean(project, id).await.unwrap();
+        let base = "develop".to_owned();
+        let kept = Outcome::BranchKept(KeptBecause::Unmerged { base });
+        assert_eq!(cleaned.outcome, kept);
+    }
 }
 
 #[tokio::test]

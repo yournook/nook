@@ -96,6 +96,18 @@ impl Known {
         self.counted.as_ref().filter(|_| self.is_watched)
     }
 
+    /// The last commit of the `branch` on GitHub, if `repo` has it. For a branch that is not here.
+    pub(crate) fn only_on_github(
+        &self,
+        repo: &Path,
+        branch: &str,
+    ) -> Result<Option<String>, Error> {
+        let Some(last) = self.last(branch) else {
+            return Ok(None);
+        };
+        Ok(has_commit(repo, last)?.then(|| last.to_owned()))
+    }
+
     /// Whether `origin` can answer for GitHub. Another one than before somebody began to work can
     /// be theirs.
     fn trusts(&self, origin: &Origin) -> bool {
@@ -126,19 +138,23 @@ impl Known {
     }
 }
 
-/// What a task that starts now gets from GitHub: the base branch there, if the one here is a part
-/// of it. Nobody is asked.
+/// What a task that starts now gets from GitHub: the base branch there, if the one `here` is a part
+/// of it, or if there is none here. Nobody is asked.
 pub(crate) fn newest(
     nook: &NookDir,
     project: &ProjectName,
     repo: &Path,
     loaded: &LoadedConfig,
-    here: &str,
+    here: Option<&str>,
 ) -> Result<Option<String>, Error> {
     if !loaded.config.take_in_base {
         return Ok(None);
     }
-    let known = Known::read(nook, project).on_github(repo, loaded.base_branch(), here)?;
+    let (known, branch) = (Known::read(nook, project), loaded.base_branch());
+    let Some(here) = here else {
+        return known.only_on_github(repo, branch);
+    };
+    let known = known.on_github(repo, branch, here)?;
     Ok(known.filter(|it| it.ahead == 0).map(|it| it.commit))
 }
 

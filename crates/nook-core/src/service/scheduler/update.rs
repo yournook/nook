@@ -11,7 +11,7 @@ use crate::records::config::load_project;
 use crate::records::github_base;
 use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId, TaskState};
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::find_branch;
 use crate::repository::project::ProjectName;
 use crate::run::earlier::{self, Merged};
 use crate::run::recheck;
@@ -44,8 +44,8 @@ impl Scheduler {
         // The merge makes commits, and Nook tries it again and again.
         self.ensure_room(&registered, &loaded.config, &store, id)?;
         let (repo, base) = (&registered.git_dir, loaded.base_branch());
-        let here = resolve_branch(repo, base)?;
-        let on_github = github_base::newest(&self.0.nook, project, repo, &loaded, &here)?;
+        let here = find_branch(repo, base)?;
+        let on_github = github_base::newest(&self.0.nook, project, repo, &loaded, here.as_deref())?;
         let starts = Starts {
             repo,
             base,

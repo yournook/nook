@@ -127,6 +127,15 @@ impl OnGitHub {
         commit
     }
 
+    /// To another branch than the default one, which can be new there.
+    pub(in super::super) fn others_push_to(&self, branch: &str, file: &str, text: &str) -> String {
+        self.others.write(file, text);
+        let commit = self.others.commit("what others did");
+        let to = format!("HEAD:refs/heads/{branch}");
+        self.others.git(&["push", "-q", "origin", &to]);
+        commit
+    }
+
     /// The last commit but one of the default branch is another one now, and the last one is gone.
     pub(in super::super) fn others_rewrite(&self, file: &str, text: &str) {
         self.others.git(&["reset", "-q", "--hard", "HEAD~1"]);

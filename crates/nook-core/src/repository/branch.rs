@@ -64,6 +64,14 @@ pub(crate) fn resolve_branch(repo: &Path, branch: &str) -> Result<String, Error>
     })
 }
 
+/// `None` if there is certainly no such branch.
+pub(crate) fn find_branch(repo: &Path, branch: &str) -> Result<Option<String>, Error> {
+    match resolve_branch(repo, branch) {
+        Err(Error::BranchNotFound { .. }) => Ok(None),
+        resolved => resolved.map(Some),
+    }
+}
+
 /// Also true for a ref that names no commit.
 fn exists(repo: &Path, name: &str) -> Result<bool, Error> {
     let look = |name: &str| {

@@ -1536,12 +1536,14 @@
 "Start {name}" = "Démarrer {name}"
 "Start | a project" = "Démarrer"
 "Start" = "Démarrer"
+"Started at {branch} as GitHub had it before, because there is no such branch here: GitHub did not answer" = "Partie de {branch} dans son état connu de GitHub, car cette branche n’existe pas ici : GitHub n’a pas répondu"
 "Started at {branch} as GitHub had it before, {count} commits newer than here: GitHub did not answer" = { one = "Partie de {branch} dans son état connu de GitHub, {count} commit de plus qu’ici : GitHub n’a pas répondu", many = "Partie de {branch} dans son état connu de GitHub, {count} commits de plus qu’ici : GitHub n’a pas répondu" }
 "Started at {branch} here, because GitHub has no such branch" = "Partie de {branch} ici, car GitHub n’a pas cette branche"
 "Started at {branch} here, because take_in_base is off" = "Partie de {branch} ici, car take_in_base est désactivé"
 "Started at {branch} here, which has {count} commits that GitHub does not have" = { one = "Partie de {branch} ici, qui a {count} commit que GitHub n’a pas", many = "Partie de {branch} ici, qui a {count} commits que GitHub n’a pas" }
 "Started at {branch} here: GitHub did not answer" = "Partie de {branch} ici : GitHub n’a pas répondu"
 "Started at {branch} here: origin is not on GitHub" = "Partie de {branch} ici : origin n’est pas sur GitHub"
+"Started at {branch} on GitHub, because there is no such branch here" = "Partie de {branch} sur GitHub, car cette branche n’existe pas ici"
 "Started at {branch} on GitHub, {count} commits newer than here" = { one = "Partie de {branch} sur GitHub, {count} commit de plus qu’ici", many = "Partie de {branch} sur GitHub, {count} commits de plus qu’ici" }
 "Started at {branch}, which is the same on GitHub" = "Partie de {branch}, identique sur GitHub"
 "Started in {before}. This is left for {label}." = "Démarrée dans {before}. Il reste ceci pour {label}."

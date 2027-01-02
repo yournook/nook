@@ -59,6 +59,15 @@ fn it_says_why_a_task_started_where_it_did() {
             on_github(3, true),
             "Started at main on GitHub, 3 commits newer than here",
         ),
+        (
+            StartedFrom::OnlyOnGitHub { is_from_now: true },
+            "Started at main on GitHub, because there is no such branch here",
+        ),
+        (
+            StartedFrom::OnlyOnGitHub { is_from_now: false },
+            "Started at main as GitHub had it before, because there is no such branch here: \
+             GitHub did not answer",
+        ),
         (on_github(0, false), silent),
         (
             on_github(1, false),

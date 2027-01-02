@@ -100,6 +100,7 @@ It starts at the base branch here instead if that one has something that GitHub 
 | The base branch here has commits that GitHub doesn't have | At the base branch here, with your commits, and without what is new on GitHub |
 | GitHub doesn't answer within 10 seconds | At the last commit that GitHub named before, if the base branch here is a part of it, and otherwise at the base branch here |
 | `origin` is not a repository on GitHub, or it has no such branch | At the base branch here |
+| There is no such branch here | At the newest commit on GitHub, or at the last one that GitHub named before |
 | `take_in_base = false` is set | At the base branch here |
 
 Tasks that start at the same time ask once. If GitHub answers later than that, the next task has the answer.
@@ -198,7 +199,7 @@ nook does not take the base branch in where that would do harm, or where Git wou
 - The merge would add a file whose path differs from another one only in upper and lower case, such as `readme.md` beside `README.md`, on a disk that does not tell the two apart, as is usual on macOS.
 - Somebody else changed or committed something in the worktree after the agent had ended.
 
-To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, starts each task at the base branch here, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started.
+To turn this off, set `take_in_base = false` under `[worktree]` in the `nook.toml` of the project or in `~/.nook/nook.toml`. nook then merges nothing in, starts each task at the base branch here, and asks GitHub only if the agent may have merged the base branch by itself, which takes more than one commit. This also applies to the next run of a task that has already started. The `nook.toml` in the default branch here decides this, also if the one on GitHub says something else: update your clone to take the setting over.
 
 ### A conflict with the base branch
 

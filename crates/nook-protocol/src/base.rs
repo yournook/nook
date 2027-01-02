@@ -130,6 +130,12 @@ pub enum StartedFrom {
         /// the last one that it had named before.
         is_from_now: bool,
     },
+    /// There is no such branch here.
+    #[serde(rename = "only_on_github")]
+    OnlyOnGitHub {
+        /// As in [`GitHub`](Self::GitHub).
+        is_from_now: bool,
+    },
     Here {
         #[serde(flatten)]
         why: WhyHere,
@@ -185,6 +191,15 @@ impl fmt::Display for StartedBase {
                 one "Started at {branch} as GitHub had it before, {count} commit newer than here: GitHub did not answer",
                 many "Started at {branch} as GitHub had it before, {count} commits newer than here: GitHub did not answer",
                 count = newer,
+                branch
+            ),
+            StartedFrom::OnlyOnGitHub { is_from_now: true } => say!(
+                "Started at {branch} on GitHub, because there is no such branch here",
+                branch
+            ),
+            StartedFrom::OnlyOnGitHub { is_from_now: false } => say!(
+                "Started at {branch} as GitHub had it before, because there is no such branch \
+                 here: GitHub did not answer",
                 branch
             ),
             StartedFrom::Here {

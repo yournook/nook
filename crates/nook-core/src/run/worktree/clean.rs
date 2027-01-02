@@ -19,7 +19,7 @@ use crate::records::task::history::History;
 use crate::records::task::{Task, TaskId};
 use crate::records::transition::Trigger;
 use crate::repository::bases::is_ancestor;
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::{find_branch, resolve_branch};
 use crate::repository::git::{git, listed, untracked_path};
 use crate::repository::prepared::{self, made::is_below};
 use crate::repository::task_git::{TaskGit, dir_of};
@@ -138,11 +138,15 @@ fn remove_worktree_and_branch(
             prepared.map_or_default(|prepared| prepared::unchanged(prepared, &task.worktree));
         untracked_prepared = check_no_changes(git, &unchanged)?;
     }
-    let base_commit = resolve_branch(repo, base)?;
+    // It can be on GitHub only.
+    let base_commit = find_branch(repo, base)?;
     let branch_commit = branch_commit.ok_or_else(|| Error::BranchNotFound {
         branch: task.branch.clone(),
     })?;
-    let merged = is_ancestor(repo, &branch_commit, &base_commit)?;
+    let merged = match base_commit {
+        Some(base_commit) => is_ancestor(repo, &branch_commit, &base_commit)?,
+        None => false,
+    };
 
     let git = git.as_ref();
     let problems = tear_down(store, repo, task, git, &untracked_prepared, teardown)?;

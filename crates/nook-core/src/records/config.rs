@@ -70,7 +70,8 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
     let repo = &project.git_dir;
     let (branch, here) = default_branch_at(repo)?;
     let home = home_settings(nook)?;
-    let on_github = if takes_in_base(&home, repo, &here) {
+    let takes_in_base = takes_in_base(&home, repo, &here);
+    let on_github = if takes_in_base {
         Known::read(nook, name).on_github(repo, &branch, &here)?
     } else {
         None
@@ -96,18 +97,15 @@ pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, Load
         Some(on_github) if on_github.ahead == 0 => on_github.commit,
         _ => here,
     };
-    let loaded = with_home(home, repo, &branch, commit)?;
-    Ok((
-        project,
-        LoadedConfig {
-            settings_from: from,
-            ..loaded
-        },
-    ))
+    let mut loaded = with_home(home, repo, &branch, commit)?;
+    loaded.settings_from = from;
+    loaded.config.take_in_base = takes_in_base;
+    Ok((project, loaded))
 }
 
-/// The `nook.toml` here says it, because otherwise one would have to know first which one counts.
-/// One that is not valid turns nothing off.
+/// The `nook.toml` here says it, also for the run itself. That of GitHub counts only because nook
+/// asks there, so it could turn that off, but never on again. One that is not valid turns nothing
+/// off.
 fn takes_in_base(home: &Settings, repo: &Path, here: &str) -> bool {
     let ours = project_settings(repo, here).ok();
     let ours = ours.and_then(|settings| settings.worktree.take_in_base);

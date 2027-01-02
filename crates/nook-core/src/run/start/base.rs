@@ -7,7 +7,7 @@ use nook_protocol::base::{OnGitHub, StartedBase, StartedFrom, WhyHere};
 use crate::Error;
 use crate::records::config::LoadedConfig;
 use crate::records::github_base::Known;
-use crate::repository::branch::resolve_branch;
+use crate::repository::branch::find_branch;
 use crate::repository::project::ProjectName;
 use crate::system::paths::NookDir;
 
@@ -38,13 +38,26 @@ impl Chosen {
         asked: Asked,
     ) -> Result<Self, Error> {
         let branch = loaded.base_branch().to_owned();
-        let here = resolve_branch(repo, &branch)?;
-        let on_github = match asked {
-            Asked::Answered | Asked::NoAnswer => {
-                Known::read(nook, project).on_github(repo, &branch, &here)?
-            }
-            Asked::NotOnGitHub | Asked::No => None,
+        let known = match asked {
+            Asked::Answered | Asked::NoAnswer => Known::read(nook, project),
+            Asked::NotOnGitHub | Asked::No => Known::default(),
         };
+        let is_from_now = asked == Asked::Answered;
+        let here = match find_branch(repo, &branch)? {
+            Some(here) => here,
+            None => {
+                let Some(commit) = known.only_on_github(repo, &branch)? else {
+                    return Err(Error::BranchNotFound { branch });
+                };
+                let from = StartedFrom::OnlyOnGitHub { is_from_now };
+                return Ok(Self {
+                    branch,
+                    commit,
+                    from,
+                });
+            }
+        };
+        let on_github = known.on_github(repo, &branch, &here)?;
         let why = match (asked, on_github) {
             (
                 _,
@@ -57,7 +70,7 @@ impl Chosen {
             ) => {
                 let from = StartedFrom::GitHub {
                     newer: behind,
-                    is_from_now: asked == Asked::Answered,
+                    is_from_now,
                 };
                 return Ok(Self {
                     branch,
@@ -81,7 +94,7 @@ impl Chosen {
 
     /// `None` if the branch here counts.
     pub(crate) fn on_github(&self) -> Option<&str> {
-        matches!(self.from, StartedFrom::GitHub { .. }).then_some(&self.commit)
+        (!matches!(self.from, StartedFrom::Here { .. })).then_some(&self.commit)
     }
 
     /// `None` if the task needed something else and has another `start` for that.

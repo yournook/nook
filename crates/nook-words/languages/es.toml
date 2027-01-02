@@ -1536,12 +1536,14 @@
 "Start {name}" = "Iniciar {name}"
 "Start | a project" = "Iniciar"
 "Start" = "Empezar"
+"Started at {branch} as GitHub had it before, because there is no such branch here: GitHub did not answer" = "Partió de {branch} como GitHub lo tenía antes, porque aquí no existe esa rama: GitHub no respondió"
 "Started at {branch} as GitHub had it before, {count} commits newer than here: GitHub did not answer" = { one = "Partió de {branch} como GitHub lo tenía antes, con {count} commit más que aquí: GitHub no respondió", many = "Partió de {branch} como GitHub lo tenía antes, con {count} commits más que aquí: GitHub no respondió" }
 "Started at {branch} here, because GitHub has no such branch" = "Partió de {branch} de aquí, porque GitHub no tiene esa rama"
 "Started at {branch} here, because take_in_base is off" = "Partió de {branch} de aquí, porque take_in_base está desactivado"
 "Started at {branch} here, which has {count} commits that GitHub does not have" = { one = "Partió de {branch} de aquí, que tiene {count} commit que GitHub no tiene", many = "Partió de {branch} de aquí, que tiene {count} commits que GitHub no tiene" }
 "Started at {branch} here: GitHub did not answer" = "Partió de {branch} de aquí: GitHub no respondió"
 "Started at {branch} here: origin is not on GitHub" = "Partió de {branch} de aquí: origin no está en GitHub"
+"Started at {branch} on GitHub, because there is no such branch here" = "Partió de {branch} en GitHub, porque aquí no existe esa rama"
 "Started at {branch} on GitHub, {count} commits newer than here" = { one = "Partió de {branch} en GitHub, con {count} commit más que aquí", many = "Partió de {branch} en GitHub, con {count} commits más que aquí" }
 "Started at {branch}, which is the same on GitHub" = "Partió de {branch}, que es igual en GitHub"
 "Started in {before}. This is left for {label}." = "Iniciada en {before}. Queda esto para {label}."

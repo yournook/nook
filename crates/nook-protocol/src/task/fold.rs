@@ -163,6 +163,7 @@ impl Task {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            has_terminal: false,
             tokens: Box::default(),
             not_merged: None,
             project_is_stopped: false,

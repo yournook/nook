@@ -237,6 +237,14 @@ another process was started for it meanwhile
 issue #{number} got another task meanwhile
 reading the worktree takes too long
 this lead does not run; `nook lead` starts it
+this terminal is not open; `nook terminal` opens it
+no terminal was opened, because the clone {dir} is not there
+no terminal was opened: {why}
+task {id} is closed, so it has no worktree anymore; `nook terminal` opens a terminal in the clone
+task {id} is {state} and has no worktree yet; open the terminal once its agent has started, or use `nook terminal` for the clone
+task {id} has no worktree, because it ended before nook made one; `nook terminal` opens a terminal in the clone
+the worktree of task {id} is not there anymore; `nook terminal` opens a terminal in the clone
+the worktree of task {id} is not free: {why}; `{command}` ends that
 pull request #{number} cannot be merged now: {why}
 its checks still run
 GitHub has not decided about its last commit yet
@@ -249,9 +257,9 @@ to run its agent in a new conversation, reject it and then use `nook task retry 
 talk about it in the terminal UI to start an agent in a new conversation
 task {id} is being pushed
 wait until every task has ended and every push is done, stop an active task with `nook task stop <task-id>`, or cancel one that has not started with `nook task drop <task-id>`
-the daemon is still the version before, and {active} task(s) or lead(s) are active
+the daemon is still the version before, and {active} task(s), lead(s), or terminal(s) are active
 the daemon on {host} speaks protocol {theirs}, and this nook speaks protocol {ours}. Update nook on {host} too: run `nook self update` there.
-{active} task(s) or lead(s) are still active with the version before this one, so nook cannot be updated again yet. Try again when they have ended, or end them with `nook daemon stop`.
+{active} task(s), lead(s), or terminal(s) are still active with the version before this one, so nook cannot be updated again yet. Try again when they have ended, or end them with `nook daemon stop`.
 the daemon goes on with the version before. Run `nook daemon stop` when no task is active: {why}
 the checksum of {archive} is wrong, so nook was not changed. Try again later.
 nook was not changed, because nothing can be written to {path}. Install the new version in the way in which you installed this one, or install nook in a directory of your own: {why}

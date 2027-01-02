@@ -4,7 +4,7 @@ use nook_protocol::lead::LeadOf;
 use nook_protocol::protocol::{Request, Response};
 use nook_protocol::terminal::TerminalSize;
 
-use super::{AGAIN_AFTER, Asked, Phase};
+use super::{AGAIN_AFTER, Asked, Phase, Whom};
 use crate::app::{App, Bottom, Link};
 use crate::clipboard::Clipboard;
 use crate::fixtures::*;
@@ -20,6 +20,8 @@ use nook_client::ui_settings::{KeyAction, Look};
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
 };
+
+mod shell;
 
 const SIZE: (u16, u16) = (120, 34);
 
@@ -120,14 +122,14 @@ fn to_open_a_conversation_starts_the_program_and_then_follows_its_terminal() {
     let area = app.hits.text(Place::Agent).unwrap();
     let size = terminal(area.height, area.width);
     let number = open_lead(&app).number;
-    let opens = Command::OpenLead {
+    let opens = Command::OpenConsole {
         number,
-        of: project.into(),
+        whom: Whom::Lead(project.into()),
         size,
     };
     assert_eq!(app.to_session, [opens]);
     app.to_session.clear();
-    app.settle_lead();
+    app.settle_console();
     assert_eq!(app.to_session, [], "once is enough");
 
     assert_eq!(phase(&app), &Phase::Attaching);
@@ -151,7 +153,7 @@ fn with_a_daemon_of_another_version_no_conversation_opens() {
     app.asks.clear();
     app.spaces.shown_mut().link = Link::OtherVersion;
     app.open_lead(name("app"));
-    assert!(app.lead.is_none() && app.asks.is_empty());
+    assert!(app.console.is_none() && app.asks.is_empty());
     assert!(said(&app).contains("another version"), "{}", said(&app));
 }
 
@@ -161,7 +163,7 @@ fn who_left_before_the_start_was_refused_is_told_why() {
     app.asks.clear();
     app.open_lead(name("app"));
     press(&mut app, KeyCode::Esc);
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
     answer_lead(&mut app, Asked::Start, Err("the disk is full"));
     assert_eq!(
         said(&app),
@@ -177,7 +179,7 @@ fn who_left_before_the_start_was_refused_is_told_why() {
             projects: Vec::new(),
         }),
     );
-    assert!(app.lead.is_none(), "nobody is there anymore");
+    assert!(app.console.is_none(), "nobody is there anymore");
     assert_eq!(app.to_session.last(), Some(&Command::Close));
 }
 
@@ -355,11 +357,11 @@ fn leaving_lets_the_program_run_on_and_goes_back_to_where_i_was_pressed() {
             app.give_the_list_the_keys();
         }
         talk_to_lead(&mut app, name("app"), SIZE, "ready");
-        assert_eq!(app.top(), Top::Lead);
+        assert_eq!(app.top(), Top::Console);
         press(&mut app, control('g'));
         press(&mut app, KeyCode::Char('q'));
 
-        assert!(app.lead.is_none());
+        assert!(app.console.is_none());
         assert_eq!(app.list_has_keys(), from_the_list);
         assert_eq!(app.to_session, [Command::Close]);
         assert!(lead_asks(&mut app).is_empty(), "nothing ends the program");
@@ -384,7 +386,7 @@ fn a_click_beside_the_conversation_and_on_its_cross_leaves_it() {
             (0, SIZE.1 - 1)
         };
         click(&mut app, at);
-        assert!(app.lead.is_none(), "{at:?}");
+        assert!(app.console.is_none(), "{at:?}");
     }
 }
 
@@ -411,7 +413,7 @@ fn another_client_with_another_size_changes_only_what_is_inside_the_frame() {
 
     // Only another size of this window does.
     screen(&mut app, (100, 30));
-    app.settle_lead();
+    app.settle_console();
     let area = app.hits.text(Place::Agent).unwrap();
     let size = terminal(area.height, area.width);
     assert_eq!(app.to_session, [Command::Resize(size)]);
@@ -429,7 +431,7 @@ fn what_is_clicked_while_the_user_types_is_not_typed() {
     let mut app = talking();
     app.press(Press::Do(KeyAction::Clear));
     assert_eq!(typed(&mut app), b"");
-    assert!(open_lead(&app).is_clearing);
+    assert!(open_lead(&app).is_ending);
 }
 
 /// A person can give what clears a conversation a key that the program of the lead knows too.
@@ -475,7 +477,7 @@ fn the_first_of_two_keys_that_was_meant_for_the_lead_waits_for_no_second_one() {
         app.event(Event::Key(key));
         assert_eq!(said(&app), why);
         press(&mut app, KeyCode::Char('q'));
-        assert!(app.lead.is_some(), "{why}");
+        assert!(app.console.is_some(), "{why}");
     }
 }
 
@@ -512,7 +514,7 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
         let mut app = talking();
         ends(&mut app);
         let before = app.top();
-        let expected = if app.lead.is_some() {
+        let expected = if app.console.is_some() {
             gone.to_owned()
         } else {
             said(&app).to_owned()
@@ -540,7 +542,7 @@ fn what_is_typed_on_after_the_lead_is_gone_does_nothing() {
     let mut app = beside();
     tell_lead(&mut app, ended());
     press(&mut app, KeyCode::Char('c'));
-    assert!(open_lead(&app).is_clearing);
+    assert!(open_lead(&app).is_ending);
 }
 
 fn listed_ways(app: &App) -> [Option<String>; 2] {
@@ -561,7 +563,7 @@ fn space_lists_what_is_true_of_the_conversation() {
     ];
     let mut app = beside();
     for (stands, i, q) in cases {
-        app.lead.as_mut().unwrap().phase = stands;
+        app.console.as_mut().unwrap().phase = stands;
         let expected = [i, q].map(|it| Some(it.to_owned()));
         assert_eq!(listed_ways(&app), expected, "{:?}", phase(&app));
     }
@@ -574,7 +576,7 @@ fn an_ended_conversation_can_be_cleared_and_one_that_starts_cannot() {
     app.asks.clear();
     pauses(&mut app);
     press(&mut app, KeyCode::Char('c'));
-    assert!(open_lead(&app).is_clearing);
+    assert!(open_lead(&app).is_ending);
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     app.asks.clear();
@@ -589,7 +591,7 @@ fn an_ended_conversation_can_be_cleared_and_one_that_starts_cannot() {
     tell_lead(&mut app, lost());
     press(&mut app, KeyCode::Char('c'));
     assert_eq!(said(&app), "The lead has not started yet.");
-    assert!(!open_lead(&app).is_clearing);
+    assert!(!open_lead(&app).is_ending);
 }
 
 #[test]
@@ -607,7 +609,7 @@ fn the_help_over_a_lead_that_starts_has_its_keys() {
     app.open_lead(name("app"));
     app.open_help();
     press(&mut app, KeyCode::Char('q'));
-    assert!(app.help.is_none() && app.lead.is_some());
+    assert!(app.help.is_none() && app.console.is_some());
 }
 
 #[test]
@@ -689,7 +691,7 @@ fn another_project_that_leaves_nook_does_not_close_the_conversation() {
     talk_to_lead(&mut app, name("app"), SIZE, "ready");
     let groups: &[(&str, &str, &[&str])] = &[("shop", "shop", &["app", "api"])];
     tell_projects(&mut app, &["app", "api", "docs"], groups);
-    assert!(app.lead.is_some());
+    assert!(app.console.is_some());
     assert_eq!(app.to_session, []);
 }
 
@@ -736,7 +738,7 @@ fn a_lead_that_cannot_start_says_why_and_closes() {
         let told = said(&app).to_owned();
         let begins = "The lead of app did not start: ";
         assert!(told.starts_with(begins) && told.contains(says), "{told}");
-        assert!(app.lead.is_none() && attached(&mut app).is_none());
+        assert!(app.console.is_none() && attached(&mut app).is_none());
         // The rest of what the user types does nothing to a task.
         type_keys(&mut app, "coupon q");
         assert!(app.asks.is_empty() && app.form.is_none());
@@ -767,7 +769,7 @@ fn a_program_that_ends_leaves_its_screen_there_and_i_starts_it_again() {
         }),
     );
     shown(&mut app);
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_some());
 }
 
@@ -784,24 +786,24 @@ fn a_way_that_is_lost_is_tried_again_once_the_daemon_is_back_and_said_once() {
     press(&mut app, KeyCode::Char('x'));
     assert_eq!(typed(&mut app), b"");
     assert!(said(&app).contains("did not get this"), "{}", said(&app));
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_none());
 
     has_daemon(&mut app, "app", Link::Lost("gone".to_owned()));
     app.clock += AGAIN_AFTER;
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_none());
     has_daemon(&mut app, "app", Link::Live);
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_some());
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_none(), "it is on its way");
 
     app.bottom = Bottom::Keys;
     tell_lead(&mut app, lost());
     assert_eq!(said(&app), "");
     app.clock += AGAIN_AFTER;
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_some());
 
     tell_lead(&mut app, resized(20, 80));
@@ -817,7 +819,7 @@ fn a_lead_that_ended_with_the_daemon_is_not_attached_to_again() {
     let mut app = talking();
     tell_lead(&mut app, lost());
     app.clock += AGAIN_AFTER;
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_some());
     let refusal = Response::Error {
         code: nook_protocol::protocol::ErrorCode::RequestFailed,
@@ -827,7 +829,7 @@ fn a_lead_that_ended_with_the_daemon_is_not_attached_to_again() {
     assert_eq!(phase(&app), &Phase::Ended);
     assert!(said(&app).contains("does not run"), "{}", said(&app));
     app.clock += AGAIN_AFTER;
-    app.settle_lead();
+    app.settle_console();
     assert!(attached(&mut app).is_none());
 }
 
@@ -839,26 +841,26 @@ fn c_clears_the_conversation_and_what_could_not_be_cleared_goes_on() {
     assert!(shown(&mut app).contains("Clearing the conversation"));
     // What the answer says is said only once.
     press(&mut app, KeyCode::Char('q'));
-    assert!(app.lead.is_some());
-    answer_lead(&mut app, Asked::Clear, Err("its program does not end"));
+    assert!(app.console.is_some());
+    answer_lead(&mut app, Asked::End, Err("its program does not end"));
     assert_eq!(phase(&app), &Phase::Beside);
     assert_eq!(said(&app), "It is not cleared: its program does not end");
 
     press(&mut app, KeyCode::Char('c'));
     let mut gone = app.clone();
     let cleared = Response::LeadCleared { was_there: true };
-    answer_lead(&mut app, Asked::Clear, Ok(cleared));
-    assert!(app.lead.is_none());
+    answer_lead(&mut app, Asked::End, Ok(cleared));
+    assert!(app.console.is_none());
     assert_eq!(app.to_session.last(), Some(&Command::Close));
     let expected = "The conversation with the lead of app is cleared.";
     assert!(said(&app).contains(expected), "{}", said(&app));
 
     let asks = gone.asks.clone();
     tell_projects(&mut gone, &["api", "website", "docs"], &[]);
-    assert!(gone.lead.is_some());
+    assert!(gone.console.is_some());
     gone.asks = asks;
-    answer_lead(&mut gone, Asked::Clear, Err("no answer"));
-    assert!(gone.lead.is_none());
+    answer_lead(&mut gone, Asked::End, Err("no answer"));
+    assert!(gone.console.is_none());
 }
 
 /// Who types on right after `i` means the lead, and `c` or `q` in that text is no key.
@@ -895,10 +897,10 @@ fn what_is_typed_before_the_lead_is_there_does_nothing() {
     let mut app = opens();
     app.open_help();
     press(&mut app, KeyCode::Char('q'));
-    assert!(app.help.is_some() && app.lead.is_some());
+    assert!(app.help.is_some() && app.console.is_some());
     let mut app = opens();
     press(&mut app, KeyCode::Esc);
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
 }
 
 #[test]
@@ -941,7 +943,7 @@ fn only_the_project_that_leaves_nook_closes_the_conversation_with_its_lead() {
         &["app", "website", "docs"],
         &[("shop", "The shop", &["app"])],
     );
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
     assert_eq!(app.to_session, [Command::Close]);
     let expected = "The project api is gone, and so the conversation with its lead is closed.";
     assert_eq!(said(&app), expected);
@@ -975,7 +977,7 @@ fn a_long_name_leaves_the_buttons_in_view() {
     let mut app = grouped(Scheme::Plain);
     talk_to_lead(&mut app, name("app"), size, "ready");
     let label = "検索結果\u{1b}と a project with a name that is much too long for a frame of 80";
-    app.lead.as_mut().unwrap().label = label.to_owned();
+    app.console.as_mut().unwrap().label = label.to_owned();
     let screen = screen(&mut app, size);
     for wanted in [
         "◆  The lead of 検索結果",
@@ -1028,7 +1030,7 @@ fn the_lead_of_a_group_says_that_the_group_has_changed_since_its_start() {
 fn a_conversation_closes_when_its_group_is_gone() {
     let mut app = of_shop(&["app", "api"]);
     tell_groups(&mut app, &[]);
-    assert!(app.lead.is_none());
+    assert!(app.console.is_none());
     let says = "The group shop is gone, and so the conversation with its lead is closed.";
     assert_eq!(said(&app), says);
 }
@@ -1037,7 +1039,7 @@ fn a_conversation_closes_when_its_group_is_gone() {
 fn the_lead_of_a_group_is_cleared_as_one() {
     let mut app = of_shop(&["app", "api"]);
     press(&mut app, KeyCode::Char('c'));
-    app.lead_event(&Event::Key(control('g')));
+    app.console_event(&Event::Key(control('g')));
     app.asks.clear();
     press(&mut app, KeyCode::Char('c'));
     let of = LeadOf::Group("shop".parse().unwrap());

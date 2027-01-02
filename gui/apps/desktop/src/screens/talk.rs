@@ -1,5 +1,5 @@
 //! A conversation in the terminal of an agent: with that of a task, beside what it changed so far,
-//! or with the lead of a project or a group.
+//! or with the lead of a project or a group. The terminal of the person has the same window.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use nook_app_model::nook_protocol::project::ProjectName;
 use nook_app_model::nook_protocol::task::Task;
 use nook_app_model::session::{Session, Shown};
 use nook_app_model::status::Status;
-use nook_app_model::{LeadKey, TaskKey};
+use nook_app_model::{LeadKey, TaskKey, TerminalKey};
 use nook_words::say;
 
 use super::decide::{self, cancel};
@@ -40,8 +40,11 @@ use crate::ui::toggle::toggle;
 use crate::ui::words::{medium, mono, words};
 
 mod changes;
+mod of_person;
 #[cfg(test)]
 mod tests;
+
+pub use of_person::open_of_task as open_terminal_of_task;
 
 /// Before a lost way is tried again.
 const AGAIN_AFTER: Duration = Duration::from_secs(2);
@@ -54,6 +57,7 @@ const WAITING: usize = 32;
 enum Whom {
     Task(TaskKey),
     Lead(LeadKey),
+    Terminal(TerminalKey),
 }
 
 pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
@@ -62,6 +66,11 @@ pub fn open(key: TaskKey, window: &mut Window, cx: &mut App) {
 
 pub fn open_lead(of: LeadKey, window: &mut Window, cx: &mut App) {
     begin(Whom::Lead(of), window, cx);
+}
+
+/// Where there is none yet, the shell of the person starts.
+pub fn open_terminal(of: TerminalKey, window: &mut Window, cx: &mut App) {
+    begin(Whom::Terminal(of), window, cx);
 }
 
 fn begin(whom: Whom, window: &mut Window, cx: &mut App) {
@@ -83,7 +92,7 @@ enum Phase {
 
 pub(crate) struct Talk {
     whom: Whom,
-    /// For a lead. It stays when the project or the group is gone.
+    /// For a lead and a terminal. It stays when the project or the group is gone.
     name: String,
     /// The projects that the program of a lead was told of when it started, once that is known.
     started_with: Option<Vec<ProjectName>>,
@@ -114,7 +123,7 @@ impl Talk {
         let terminal = cx.new(Terminal::new);
         let subscriptions = [
             cx.observe_in(&Nook::of(cx), window, |talk, _, window, cx| {
-                talk.follow_lead(window, cx);
+                talk.follow(window, cx);
                 cx.notify();
             }),
             cx.subscribe_in(
@@ -132,6 +141,7 @@ impl Talk {
         ];
         let name = match &whom {
             Whom::Lead(key) => name_of_lead(key, cx),
+            Whom::Terminal(key) => of_person::name_of(key, cx),
             Whom::Task(_) => String::new(),
         };
         let talk = Self {
@@ -161,28 +171,38 @@ impl Talk {
     fn task<'a>(&self, cx: &'a App) -> Option<&'a Task> {
         match &self.whom {
             Whom::Task(key) => Nook::read(cx).snapshot().task(key),
-            Whom::Lead(_) => None,
+            Whom::Lead(_) | Whom::Terminal(_) => None,
         }
     }
 
-    /// What is said about the agent of a task, or about a lead.
-    fn of_whom<T>(&self, agent: T, lead: T) -> T {
+    /// What is said about the agent of a task, about a lead, or about a terminal.
+    fn of_whom<T>(&self, agent: T, lead: T, terminal: T) -> T {
         match self.whom {
             Whom::Task(_) => agent,
             Whom::Lead(_) => lead,
+            Whom::Terminal(_) => terminal,
         }
     }
 
-    /// It ends with its project or its group.
-    fn follow_lead(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Whom::Lead(key) = &self.whom else {
-            return;
-        };
+    /// It ends with its project, its group, or its task.
+    fn follow(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let snapshot = Nook::read(cx).snapshot();
-        if let Some(name) = snapshot.name_of_lead(&key.of) {
-            self.name = name;
-        }
-        self.gone = { snapshot.lead_is_gone(&key.of, &self.name) }.map(SharedString::from);
+        let gone = match &self.whom {
+            Whom::Task(_) => return,
+            Whom::Lead(key) => {
+                if let Some(name) = snapshot.name_of_lead(&key.of) {
+                    self.name = name;
+                }
+                snapshot.lead_is_gone(&key.of, &self.name)
+            }
+            Whom::Terminal(key) => {
+                if let Some(project) = snapshot.project(&key.of.project) {
+                    self.name = one_line(&project.label);
+                }
+                snapshot.terminal_is_gone(&key.of, &self.name)
+            }
+        };
+        self.gone = gone.map(SharedString::from);
         if self.gone.is_some() && self.phase != Phase::Ended {
             self.end(window, cx);
         }
@@ -214,6 +234,12 @@ impl Talk {
                     };
                     Ok((started_with, machine.attach_lead(key, size, show)?))
                 }
+                Whom::Terminal(key) => {
+                    if starts {
+                        machine.open_terminal(key)?;
+                    }
+                    Ok((None, machine.attach_terminal(key, size, show)?))
+                }
             },
             move |talk: &mut Self, answer: Answer<(Option<_>, Session)>, window, cx| {
                 talk.is_connecting = false;
@@ -225,8 +251,8 @@ impl Talk {
                         talk.listen(session, size, told, window, cx);
                     }
                     Err(failure) if talk.phase == Phase::Starting => {
-                        talk.phase = Phase::Ended;
                         talk.failure = Some(said(&failure).into());
+                        talk.end(window, cx);
                     }
                     Err(failure) => talk.lose(&said(&failure), window, cx),
                 }
@@ -281,7 +307,11 @@ impl Talk {
                     terminal.set_size(size, cx);
                 });
                 if is_back {
-                    let says = self.of_whom(say!("The agent is back."), say!("The lead is back."));
+                    let says = self.of_whom(
+                        say!("The agent is back."),
+                        say!("The lead is back."),
+                        say!("The terminal is back."),
+                    );
                     say(says, window, cx);
                 }
                 if self.phase == Phase::Starting {
@@ -307,6 +337,9 @@ impl Talk {
 
     pub(super) fn end(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         (self.phase, self.session, self.is_lost) = (Phase::Ended, None, false);
+        if let Whom::Terminal(key) = &self.whom {
+            return self.leave_closed(&key.of.clone(), window, cx);
+        }
         if self.terminal.focus_handle(cx).is_focused(window) {
             hush(window, cx);
         }
@@ -324,6 +357,7 @@ impl Talk {
             let says = self.of_whom(
                 say!("No way to the agent: {why}", why),
                 say!("No way to the lead: {why}", why),
+                say!("No way to the terminal: {why}", why),
             );
             warn(says, window, cx);
         }
@@ -361,6 +395,7 @@ impl Talk {
                 let why = self.of_whom(
                     say!("There is no way to the agent now, so it did not get this."),
                     say!("There is no way to the lead now, so it did not get this."),
+                    say!("There is no way to the terminal now, so it did not get this."),
                 );
                 warn(why, window, cx);
             }
@@ -522,6 +557,7 @@ impl Talk {
         let keys = in_use(cx).keys().on(match self.whom {
             Whom::Task(_) => ui_settings::Window::Talk,
             Whom::Lead(_) => ui_settings::Window::Lead,
+            Whom::Terminal(_) => ui_settings::Window::Terminal,
         });
         let key = { keys.of(KeyAction::Open).first() }.or(keys.of(KeyAction::Talk).first());
         key.map(|key| say!("{key} to type", key))
@@ -534,14 +570,17 @@ impl Talk {
             _ if self.is_lost => self.of_whom(
                 say!("No way to the agent, trying again"),
                 say!("No way to the lead, trying again"),
+                say!("No way to the terminal, trying again"),
             ),
             Phase::Starting => self.of_whom(
                 say!("The agent has not started"),
                 say!("The lead has not started"),
+                say!("The terminal is not open yet"),
             ),
             Phase::Open | Phase::Finishing => self.of_whom(
                 say!("The terminal of the agent"),
                 say!("The terminal of the lead"),
+                say!("Your terminal"),
             ),
             Phase::Ended => say!("The conversation has ended"),
         };
@@ -711,7 +750,7 @@ impl Talk {
                 let has_begun = !self.is_connecting && self.phase != Phase::Starting;
                 (has_begun && self.gone.is_none()).then(|| of.clone())
             }
-            Whom::Task(_) => None,
+            Whom::Task(_) | Whom::Terminal(_) => None,
         }
     }
 
@@ -806,10 +845,12 @@ impl Render for Talk {
                 )
             }
             Whom::Lead(_) => (say!("Lead of {name}", name = self.name), None),
+            Whom::Terminal(key) => (key.of.title(&self.name), None),
         };
         let content = match self.whom.clone() {
             Whom::Task(key) => self.with_task(&key, window, cx),
             Whom::Lead(_) => self.with_lead(window, cx),
+            Whom::Terminal(key) => self.with_terminal(&key.of, window, cx),
         };
         let (width, height) = window_size(window);
         sheet(cx)
@@ -817,6 +858,7 @@ impl Render for Talk {
             .key_context(match &self.whom {
                 Whom::Task(_) => "Talk",
                 Whom::Lead(_) => "Lead",
+                Whom::Terminal(_) => "Shell",
             })
             .track_focus(&self.focus)
             .w(width)
@@ -844,6 +886,16 @@ impl Render for Talk {
                     Clear::ask(of, talk, window, cx);
                 }
             }))
+            .on_action(cx.listener(|talk, _: &keys::CloseTerminal, window, cx| {
+                talk.close_terminal(window, cx);
+            }))
+            .on_action(
+                cx.listener(|talk, _: &keys::OpenTerminalOfTask, window, cx| {
+                    if let Whom::Task(key) = &talk.whom {
+                        open_terminal_of_task(key, window, cx);
+                    }
+                }),
+            )
             .on_action(cx.listener(|talk, _: &keys::Up, _, cx| talk.scroll_by(1, cx)))
             .on_action(cx.listener(|talk, _: &keys::Down, _, cx| talk.scroll_by(-1, cx)))
             .on_action(cx.listener(|talk, _: &keys::PageUp, _, cx| talk.scroll_by(15, cx)))

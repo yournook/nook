@@ -16,16 +16,18 @@ pub enum Window {
     Closed,
     Talk,
     Lead,
+    Terminal,
     Projects,
 }
 
 impl Window {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Board,
         Self::Details,
         Self::Closed,
         Self::Talk,
         Self::Lead,
+        Self::Terminal,
         Self::Projects,
     ];
 
@@ -37,6 +39,7 @@ impl Window {
             Self::Closed => "closed",
             Self::Talk => "talk",
             Self::Lead => "lead",
+            Self::Terminal => "terminal",
             Self::Projects => "projects",
         }
     }
@@ -48,6 +51,7 @@ impl Window {
             Self::Closed => &[Screen::Closed],
             Self::Talk => &[Screen::Talk, Screen::Ended],
             Self::Lead => &[Screen::Lead],
+            Self::Terminal => &[Screen::Shell],
             Self::Projects => &[Screen::Projects],
         }
     }
@@ -68,8 +72,8 @@ impl Window {
         };
         let turns = [KeyAction::New, KeyAction::NextMatch];
         let takes_turns = shorter.is_none() && turns.contains(&one.0) && turns.contains(&other.0);
-        // There, `talk` only waits for the next key.
-        let waits = |screen| (shorter, screen) == (Some(KeyAction::Talk), Screen::Board);
+        // There, it only waits for the next key.
+        let waits = |screen| shorter.is_some_and(|it| it.asks(screen));
         let mut screens = self.screens().iter();
         one.0 != other.0
             && !takes_turns
@@ -92,6 +96,7 @@ impl Screen {
             Self::Closed => Window::Closed,
             Self::Talk | Self::Ended => Window::Talk,
             Self::Lead => Window::Lead,
+            Self::Shell => Window::Terminal,
             Self::Projects => Window::Projects,
         }
     }
@@ -138,7 +143,9 @@ impl KeyName {
     /// Without a line of its own.
     pub(in crate::ui_settings) fn default_in(self, keys: &Keys) -> Vec<Sequence> {
         if self.is_home() {
-            self.action.defaults(keys.of_name(KeyAction::Talk.into()))
+            let first = self.action.answers();
+            let first = first.map_or(&[][..], |first| keys.of_name(first.into()));
+            self.action.defaults(first)
         } else {
             keys.of_name(self.action.into()).to_vec()
         }
@@ -278,12 +285,15 @@ impl Found {
                     here.find_map(|line| takes(line, window, keys))
                         .or_else(|| elsewhere.find_map(|line| takes(line, Window::Board, keys)))
                 };
-                // If a line took the default of `talk`, two keys that begin with it can still be free.
-                let of_talk = match used.get(KeyAction::Talk as usize) {
-                    Some((keys, Source::File(_))) => keys.clone(),
-                    _ => KeyAction::Talk.defaults(&[]),
-                };
-                let defaults = action.defaults(&of_talk);
+                // If a line took the default of the first key, two keys that begin with it can still be
+                // free.
+                let of_first = action
+                    .answers()
+                    .map(|first| match used.get(first as usize) {
+                        Some((keys, Source::File(_))) => keys.clone(),
+                        _ => first.defaults(&[]),
+                    });
+                let defaults = action.defaults(&of_first.unwrap_or_default());
                 let (free, gone) = without_the_taken(action, &defaults, taken_by);
                 if let Some((at, what)) = gone.filter(|_| action.windows().contains(&window)) {
                     lost.push((window, Lost { action, at, what }));

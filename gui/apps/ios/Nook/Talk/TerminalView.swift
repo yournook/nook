@@ -8,6 +8,7 @@ struct TerminalView: UIViewRepresentable {
     let name: String
     @Binding var isFollowing: Bool
     let onCopy: () -> Void
+    var onTap: () -> Void = {}
 
     func makeUIView(context: Context) -> TerminalScroll {
         let scroll = TerminalScroll(core: talk.core)
@@ -18,6 +19,7 @@ struct TerminalView: UIViewRepresentable {
     func updateUIView(_ scroll: TerminalScroll, context: Context) {
         scroll.onFollow = { if isFollowing != $0 { isFollowing = $0 } }
         scroll.onCopy = onCopy
+        scroll.onTap = onTap
         scroll.canvas.accessibilityLabel = name
         scroll.setTextSize(typeSize)
     }
@@ -52,6 +54,7 @@ final class TerminalScroll: UIScrollView, UIScrollViewDelegate {
     let canvas: TerminalCanvas
     var onFollow: (Bool) -> Void = { _ in }
     var onCopy: () -> Void = {}
+    var onTap: () -> Void = {}
 
     private let core: TalkScreen
     private let drawn = DrawnRows()
@@ -85,7 +88,7 @@ final class TerminalScroll: UIScrollView, UIScrollViewDelegate {
         let press = UILongPressGestureRecognizer(target: self, action: #selector(choose))
         press.minimumPressDuration = 0.35
         addGestureRecognizer(press)
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(forgetChoice)))
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tap)))
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scroll: TerminalScroll, _) in
             scroll.pull()
         }
@@ -246,7 +249,10 @@ final class TerminalScroll: UIScrollView, UIScrollViewDelegate {
         }
     }
 
-    @objc private func forgetChoice() { canvas.selection = nil }
+    @objc private func tap() {
+        canvas.selection = nil
+        onTap()
+    }
 }
 
 private extension SpotView {

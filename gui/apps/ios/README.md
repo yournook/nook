@@ -1,7 +1,8 @@
 # nook for the iPhone and the iPad
 
 It follows the daemon of a computer, shows what the tasks do and what needs you, and lets you decide.
-You can also talk with the agent of a task, and with the lead of a project or a group.
+You can also talk with the agent of a task, and with the lead of a project or a group, and open a
+terminal in the worktree of a task or in the clone of a project.
 What a state means and what can be done comes from the Rust crates in [`gui/crates`](../../crates),
 so the app says the same as the terminal UI.
 
@@ -31,3 +32,10 @@ DEVELOPER_DIR=/path/to/Xcode.app/Contents/Developer \
 socket, and prints a code. `UITests/Walk.swift` pairs with such a code and goes through the screens.
 `xcodebuild test` hands it over in `TEST_RUNNER_NOOK_LINK`. The tests act on tasks with certain titles, so
 they need a daemon with those, and never the one that you work with.
+
+## The terminal
+
+What you type goes to the shell at once, so it completes names, and `less`, `vim`, and questions for a
+password work. The pencil at the top changes to a field, where you write a line first and then send
+it, such as with dictation. Leaving the page keeps the shell. The app offers a terminal only if the
+daemon on the computer can open one.

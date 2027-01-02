@@ -16,7 +16,7 @@ use nook_words::{Language, say};
 
 use crate::screens::settings::SettingsWindow;
 use crate::shell::{self, Shell};
-use crate::{appearance, keys, language};
+use crate::{appearance, devices, keys, language};
 
 pub struct Chosen {
     /// The file, since the last change of it.
@@ -274,6 +274,7 @@ fn take(look: Look, cx: &mut App) {
         appearance::show(cx);
     }
     let_end(cx);
+    devices::tell_chosen(cx);
     cx.refresh_windows();
     if let Some(wrong) = said.wrong.first() {
         tell(format!("{wrong}."), cx);

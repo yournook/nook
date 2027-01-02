@@ -468,7 +468,7 @@ impl App {
             let still = Still::of_agent(sign_in.parser.screen());
             return (place == Place::SignIn).then_some((place, area, still));
         }
-        if let Some(lead) = &self.lead {
+        if let Some(lead) = &self.console {
             // It is over everything that can be selected elsewhere.
             let is_free = place == Place::Agent && !lead.has_the_mouse();
             return is_free.then(|| (place, area, Still::of_agent(lead.parser.screen())));
@@ -572,7 +572,7 @@ impl App {
         };
         selection.still.scroll(rows);
         selection.to = selection.under_pointer();
-        if let Some(lead) = &mut self.lead {
+        if let Some(lead) = &mut self.console {
             return scroll_back(lead.parser.screen_mut(), -rows);
         }
         let pager = match (selection.place, &mut self.talk, &mut self.details) {

@@ -4,7 +4,7 @@ import SwiftUI
 /// is room.
 struct ComputerView: View {
     enum Extra: String, Identifiable {
-        case places, closed, newTask, computers
+        case places, closed, newTask, computers, settings
         var id: String { rawValue }
     }
 
@@ -41,6 +41,7 @@ struct ComputerView: View {
             case .closed: ClosedView(computer: computer)
             case .newTask: NewTaskView(computer: computer)
             case .computers: ComputersView()
+            case .settings: SettingsView(computer: computer)
             }
         }
         .task {
@@ -90,11 +91,18 @@ struct Toast: View {
         Group {
             if let text = computer.failure {
                 HStack(alignment: .top, spacing: 8) {
-                    Text(text)
-                        .face(.medium, 15)
-                        .foregroundStyle(Palette.red)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 10)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(text).face(.medium, 15).foregroundStyle(Palette.red)
+                        if let place = computer.helps {
+                            Button(say("Open terminal")) {
+                                computer.failure = nil
+                                computer.openTerminal(place.project, place.number)
+                            }
+                            .buttonStyle(WideButton(fills: false))
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 10)
                     SquareButton(symbol: "xmark", label: say("Close")) { computer.failure = nil }
                 }
                 .padding(.leading, 16)
@@ -139,17 +147,23 @@ struct MoreMenu: View {
             if let lead = computer.board.lead {
                 Button(lead, systemImage: "bubble.left") { computer.openLead() }
             }
+            ProjectItems(computer: computer)
             Button(say("Closed tasks"), systemImage: "archivebox") { extra = .closed }
             Button(say("Computers"), systemImage: "desktopcomputer") { extra = .computers }
-            AppearancePicker().pickerStyle(.menu)
-            LanguagePicker().pickerStyle(.menu)
+            Button(say("Settings | of nook"), systemImage: "gearshape") { extra = .settings }
         } label: {
-            Image(systemName: "ellipsis")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Palette.muted)
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
+            MenuDots()
         }
         .accessibilityLabel(say("More"))
+    }
+}
+
+struct MenuDots: View {
+    var body: some View {
+        Image(systemName: "ellipsis")
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(Palette.muted)
+            .frame(width: 44, height: 44)
+            .contentShape(.rect)
     }
 }

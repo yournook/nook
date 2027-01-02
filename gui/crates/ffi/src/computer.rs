@@ -28,6 +28,7 @@ pub trait Listener: Send + Sync {
 #[derive(uniffi::Object)]
 pub struct Computer {
     pub(crate) machine: Arc<Machine>,
+    pub(crate) remote: Arc<RemoteComputer>,
     kept: Mutex<Kept>,
     pub(crate) sending: Sending,
     decided: Mutex<Decided>,
@@ -56,15 +57,17 @@ impl Computer {
         })?;
         let (id, name) = (MachineId(record.key.to_string()), record.name.clone());
         let keeps = Arc::clone(&listener);
-        let remote = RemoteComputer::new(key, record, move |record| {
+        let remote = Arc::new(RemoteComputer::new(key, record, move |record| {
             keeps.record_changed(record.name.clone(), text_of(record));
-        });
+        }));
         let follow = Follow { usage: false };
-        let machine = Machine::follow(id, &name, Arc::new(remote), follow, move || {
+        let way = Arc::clone(&remote);
+        let machine = Machine::follow(id, &name, way, follow, move || {
             listener.changed();
         });
         Ok(Arc::new(Self {
             machine: Arc::new(machine),
+            remote,
             kept: Mutex::new(Kept::read(PathBuf::from(dir))),
             sending: Sending::default(),
             decided: Mutex::default(),

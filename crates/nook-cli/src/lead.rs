@@ -7,7 +7,7 @@ use nook_core::service::protocol::{Request, Response};
 use nook_protocol::lead::LeadOf;
 use nook_protocol::text::shell_word;
 
-use crate::session::{self, Left};
+use crate::session::{self, Below, Left};
 use crate::{Here, group, host};
 
 /// Talk with an agent in the current project, or about a group of projects, outside of any task.
@@ -96,7 +96,7 @@ impl Lead {
         );
         let session = { self.connection }.attach_lead(self.of.clone(), session::window_size())?;
         // Only its last screen says why it ended.
-        match session::show(session, true)? {
+        match session::show(session, Below(None), true)? {
             Left::Detached => {
                 println!("left the lead of {label}, which goes on");
                 // Before the conversation, its screen would hide this at once.

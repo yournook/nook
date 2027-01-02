@@ -20,7 +20,7 @@ use crate::code::{Invitation, PairingCode};
 use crate::key::{KEY, random};
 use crate::store::{Kept, KeptDevice, Store, seconds, time};
 use crate::words::clean_name;
-use crate::{Error, PrivateKey, PublicKey, Result, here};
+use crate::{Chosen, Error, PrivateKey, PublicKey, Result, here};
 
 pub(crate) mod serve;
 
@@ -81,6 +81,8 @@ pub(crate) struct Shared {
     settings: HostSettings,
     key: PrivateKey,
     store: Store,
+    /// For the devices, see [`Host::tell`].
+    chosen: Mutex<Option<Chosen>>,
     pub(crate) inner: Mutex<Inner>,
     on_change: Box<dyn Fn() + Send + Sync>,
 }
@@ -195,6 +197,7 @@ impl Host {
             settings,
             key,
             store,
+            chosen: Mutex::default(),
             inner: Mutex::new(inner),
             on_change: Box::new(on_change),
         };
@@ -206,6 +209,11 @@ impl Host {
             let _ = host.listen();
         }
         Ok(host)
+    }
+
+    /// What the person has chosen in this app. Each device hears it the next time that it connects.
+    pub fn tell(&self, chosen: Chosen) {
+        *lock(&self.shared.chosen) = Some(chosen);
     }
 
     /// Turns devices on, and remembers it.
@@ -273,7 +281,8 @@ impl Host {
         Err(Error::PortTaken { port: first })
     }
 
-    /// Turns devices off, and remembers it. Every connection is closed when this returns.
+    /// Turns devices off, and remembers it. Every connection and every terminal that a device opened
+    /// is closed when this returns.
     pub fn stop(&self) -> Result<()> {
         let (listening, saved) = {
             let mut inner = lock(&self.shared.inner);
@@ -284,7 +293,13 @@ impl Host {
         };
         end(listening);
         (self.shared.on_change)();
-        saved
+        self.close_terminals(None, saved)
+    }
+
+    /// Also if the change that made it necessary could not be saved.
+    fn close_terminals(&self, only: Option<PublicKey>, saved: Result<()>) -> Result<()> {
+        let closed = serve::close_terminals(&self.shared.settings.daemon, only);
+        saved.and(closed.map_err(|source| Error::TerminalsStay { source }))
     }
 
     #[must_use]
@@ -388,17 +403,22 @@ impl Host {
         })
     }
 
-    /// Every connection of the device is closed when this returns. It can come back only with a new
-    /// code. After [`Error::NotSaved`], the same call again saves it.
+    /// Every connection of the device and every terminal that it opened is closed when this returns.
+    /// It can come back only with a new code. After [`Error::NotSaved`], the same call again saves
+    /// it.
     pub fn revoke(&self, device: PublicKey) -> Result<()> {
-        self.change(|inner| {
+        let removed = self.change(|inner| {
             if inner.device(device).is_none() && inner.unsaved.is_none() {
                 return Err(Error::UnknownDevice);
             }
             inner.kept.devices.retain(|it| it.key != device);
             inner.close(device);
             Ok(())
-        })
+        });
+        if !matches!(removed, Ok(()) | Err(Error::NotSaved { .. })) {
+            return removed;
+        }
+        self.close_terminals(Some(device), removed)
     }
 
     /// What was taken away stays so while this app runs, also if it could not be saved.

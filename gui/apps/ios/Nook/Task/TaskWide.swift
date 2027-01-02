@@ -47,6 +47,9 @@ struct TaskWide: View {
                 .face(.mono, 13)
                 .foregroundStyle(Palette.dim)
             Spacer()
+            if let terminal = view.terminal {
+                TerminalButton(computer: computer, card: view.card, terminal: terminal).fixedSize()
+            }
             if let place = view.place, let next = view.nextWaiting {
                 Button(say("{place}, next task", ["place": place]) + " ›") { computer.openTask(next.project, next.number) }
                     .face(.regular, 14)

@@ -228,7 +228,8 @@ fn a_name_or_a_table_that_is_unknown_is_said_and_the_rest_applies() {
         [keys.details]\n\
         aprove = \"x\"\n\
         fold = \"x\"\n";
-    let known = "unknown name, expected one of: board, details, closed, talk, lead, projects";
+    let known =
+        "unknown name, expected one of: board, details, closed, talk, lead, terminal, projects";
     let all = "unknown name. `nook ui` lists all of them";
     assert_eq!(
         problems(file),
@@ -374,7 +375,33 @@ fn a_beginning_takes_the_default_of_another_action_and_that_is_said() {
     assert_eq!(after(false), []);
 }
 
-/// `docs/terminal-ui/keys.md#who-to-talk-to`
+/// `docs/terminal-ui/keys.md#who-to-talk-to-and-where-to-open-a-terminal`
+#[test]
+fn where_to_open_a_terminal_follows_the_key_of_terminal_as_well() {
+    let of_each = |file: &str| {
+        let used = keys(file);
+        [KeyAction::TerminalOfTask, KeyAction::TerminalOfProject]
+            .map(|action| of(&used, Window::Board, action).join(", "))
+    };
+    for (lines, expected) in [
+        ("", ["! t", "! p"]),
+        ("terminal = \"x\"", ["x t", "x p"]),
+        ("terminal = []", ["", ""]),
+        ("terminal_of_project = \"i x\"", ["! t", "i x"]),
+        // Each of the two keeps its own.
+        ("talk = \"!\"\nterminal = \"i\"", ["i t", "i p"]),
+    ] {
+        let file = format!("[keys.board]\n{lines}\n");
+        assert_eq!(problems(&file), [""; 0], "{lines}");
+        assert_eq!(of_each(&file), expected, "{lines}");
+    }
+    let file = "[keys.board]\nterminal = \"x y\"\n";
+    let why = "it needs a single key here, because on the board another one follows it";
+    let why = format!("2: keys.board.terminal: `x y`: {why}");
+    assert_eq!(problems(file), [why]);
+}
+
+/// `docs/terminal-ui/keys.md#who-to-talk-to-and-where-to-open-a-terminal`
 #[test]
 fn who_to_talk_to_follows_the_key_of_talk_unless_it_has_a_line() {
     let of_each = |file: &str| {

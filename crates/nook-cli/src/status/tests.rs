@@ -53,6 +53,7 @@ fn a_task_says_that_it_waits_or_how_long_it_is_quiet() {
         starts: Box::default(),
         merge: Box::default(),
         by_hand: None,
+        has_terminal: false,
         needs_you: None,
     };
     let lines = |task: &TaskReport| {
@@ -219,6 +220,7 @@ pub(crate) fn ended(state: TaskState, reason: &str, starts: StartReport) -> Task
         starts: Box::new(starts),
         merge: Box::default(),
         by_hand: None,
+        has_terminal: false,
         needs_you: None,
     }
 }

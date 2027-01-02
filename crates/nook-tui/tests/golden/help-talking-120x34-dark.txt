@@ -14,11 +14,11 @@
           │ Approve, reject, drop  │ f           Ends the conversation. Then the gates run, and if they      │
           │ Talking to the agent   │             pass, a PR opens. If you said nothing and nothing changed,  │
           │ Talking to the lead    │             all is as before.                                           │
-          │ GitHub                 │ q           Only leaves. The agent goes on.                             │
-          │ Issues                 │                                                                         │
-          │ Agents                 │ ⠹ Working   The agent is busy.                                          │
-          │ Keys                   │ ? Undecided The agent is quiet: your turn.                              │
-          │                        │ ✓ Decided   You pressed a.                                              │
+          │ Your terminal          │ q           Only leaves. The agent goes on.                             │
+          │ GitHub                 │                                                                         │
+          │ Issues                 │ ⠹ Working   The agent is busy.                                          │
+          │ Agents                 │ ? Undecided The agent is quiet: your turn.                              │
+          │ Keys                   │ ✓ Decided   You pressed a.                                              │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │

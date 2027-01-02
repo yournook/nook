@@ -2,6 +2,8 @@ use std::sync::atomic::AtomicBool;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
+use tokio::runtime::Handle;
+
 use super::{Pushing, QueuePause, Scheduler};
 use crate::Error;
 use crate::records::config::{LoadedConfig, load_project};
@@ -79,16 +81,18 @@ impl Scheduler {
         cleaned
     }
 
-    /// No queued task of the project starts while `close` runs.
+    /// No queued task of the project starts while `close` runs. Fails without calling it if somebody
+    /// uses the terminal of the task, which ends with the worktree otherwise.
     pub(super) fn closing<T>(
         &self,
         project: &ProjectName,
         id: TaskId,
         loaded: &LoadedConfig,
-        close: impl FnOnce(Teardown<'_>) -> T,
-    ) -> T {
+        close: impl FnOnce(Teardown<'_>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let unused = self.0.terminals.hold_unused(project, id, self.1)?;
         let _pause = QueuePause::new(self, project);
-        close(Teardown {
+        let closed = close(Teardown {
             nook: &self.0.nook,
             supervisor: &self.0.supervisor,
             project,
@@ -96,7 +100,17 @@ impl Scheduler {
             environment: self.0.environment.with_overrides(&loaded.config.env),
             logs: self.0.nook.task_logs(project, id),
             is_empty: AtomicBool::new(false),
-        })
+            terminal: unused.shell.clone(),
+        })?;
+        // One is left if the directory of the worktree was gone already.
+        let store = self.open_store(project);
+        let is_closed = store
+            .and_then(|store| store.task(id))
+            .is_ok_and(|task| task.state.is_closed());
+        if is_closed && let Some(shell) = &unused.shell {
+            Handle::current().block_on(shell.end());
+        }
+        Ok(closed)
     }
 
     /// What is not committed in the worktree is committed to the branch first, except for ignored

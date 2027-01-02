@@ -14,11 +14,11 @@
           │ Approve, reject, drop  │ ctrl+g      Stops typing to the lead.                                   │
           │ Talking to the agent   │ c           Clears the conversation.                                    │
           │ Talking to the lead    │ q           Only leaves. The lead goes on.                              │
-          │ GitHub                 │                                                                         │
-          │ Issues                 │ Its rights  It may do what you may, in the project itself, or in all    │
-          │ Agents                 │             those of the group.                                         │
-          │ Keys                   │ A task      Ask for one: it runs nook, as you do.                       │
-          │                        │                                                                         │
+          │ Your terminal          │                                                                         │
+          │ GitHub                 │ Its rights  It may do what you may, in the project itself, or in all    │
+          │ Issues                 │             those of the group.                                         │
+          │ Agents                 │ A task      Ask for one: it runs nook, as you do.                       │
+          │ Keys                   │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │
           │                        │                                                                         │

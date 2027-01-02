@@ -35,6 +35,7 @@ mod groups;
 pub(crate) mod lead;
 mod left;
 mod teardown;
+pub(crate) mod terminal;
 pub(crate) mod unsaid;
 
 /// How the recorded reason begins.
@@ -134,11 +135,16 @@ async fn recover_with(
         }
     }
     let mut leads = lead::find(nook, &registry, boot);
+    let mut terminals = terminal::find(nook, boot);
     let found = orphans.iter_mut().flat_map(|found| &mut found.groups);
     let programs = leads.iter_mut().filter_map(|lead| lead.program.as_mut());
-    stop(found.chain(programs).collect()).await;
+    let shells = terminals.iter_mut().filter_map(|it| it.shell.as_mut());
+    stop(found.chain(programs).chain(shells).collect()).await;
     lead::forget_of_gone(nook, &registry, &leads);
-    for program in leads.into_iter().filter_map(|lead| lead.program) {
+    terminal::forget_over(&terminals);
+    let programs = leads.into_iter().filter_map(|lead| lead.program);
+    let shells = terminals.into_iter().filter_map(|it| it.shell);
+    for program in programs.chain(shells) {
         unsaid.add_if_unmistakable(program, is_open);
     }
     for project in registry.projects() {

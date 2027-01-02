@@ -15,12 +15,12 @@ use crate::asker::Ask;
 use crate::card::{fit_reason, reason};
 use crate::clipboard::Clipboard;
 use crate::closed::Closed;
+use crate::console::Console;
 use crate::details::Details;
 use crate::field::Field;
 use crate::form::Form;
 use crate::help::Topic;
 use crate::last::Last;
-use crate::lead_talk::LeadTalk;
 use crate::machine::{MachineId, Machines};
 use crate::motion::Motion;
 use crate::new_project::NewProject;
@@ -133,9 +133,9 @@ pub(crate) struct App {
     pub(crate) details: Option<Details>,
     /// Is open in place of the details of its task, which are behind it.
     pub(crate) talk: Option<Talk>,
-    /// Never together with [`Self::talk`]. It is boxed, so that the state of the UI stays small.
-    pub(crate) lead: Option<Box<LeadTalk>>,
-    /// When the agent or the lead that the user typed to was gone, or when they typed last to one
+    /// Never together with [`Self::talk`], which it takes the place of. It is boxed, so that the state of the UI stays small.
+    pub(crate) console: Option<Box<Console>>,
+    /// When the agent or the program that the user typed to was gone, or when they typed last to one
     /// that is not there.
     pub(crate) unheard: Option<SystemTime>,
     pub(crate) to_session: Vec<Command>,
@@ -206,7 +206,7 @@ impl App {
             closed: None,
             details: None,
             talk: None,
-            lead: None,
+            console: None,
             unheard: None,
             to_session: Vec::new(),
             form: None,

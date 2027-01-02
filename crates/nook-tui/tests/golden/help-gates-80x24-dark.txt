@@ -8,11 +8,11 @@
   │ Approve, reject, drop  │             the other gates passed.             │h
  W│ Talking to the agent   │ exclusive   With true, it waits while another   │
   │ Talking to the lead    │             such gate runs, in any project.     │s
-  │ GitHub                 │ No gate     Nothing was checked: you decide.    │m
-  │ Issues                 │                                                 │m
-  │ Agents                 │ Settings    ~/.nook/nook.toml is for every      │m
- Q│ Keys                   │             project. A project with gates of    │
-  │                        │             its own uses only those.            │m
+  │ Your terminal          │ No gate     Nothing was checked: you decide.    │m
+  │ GitHub                 │                                                 │m
+  │ Issues                 │ Settings    ~/.nook/nook.toml is for every      │m
+ Q│ Agents                 │             project. A project with gates of    │
+  │ Keys                   │             its own uses only those.            │m
  R│                        │                                                 │
   │                        │                                                 │h
   │                        │ https://github.com/yournook/nook/blob/main/docs │d

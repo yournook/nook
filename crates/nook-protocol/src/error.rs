@@ -74,6 +74,10 @@ pub enum Error {
     /// is not, because that can be over in a moment.
     #[error("{text}")]
     Refused { text: String },
+    /// Somebody uses the terminal of the person. `text` names no program of theirs, so it can be in
+    /// an event or in the log. `now` is for the answer, see [`describe_now`].
+    #[error("{text}")]
+    TerminalInUse { text: String, now: String },
     /// This can be over when it is tried again.
     #[error(
         "nook cannot tell whether pull request #{number} was merged with everything of the task"
@@ -181,6 +185,15 @@ pub fn describe(error: &Error) -> String {
         source = cause.source();
     }
     text
+}
+
+/// For whoever asked just now, which nobody keeps.
+#[must_use]
+pub fn describe_now(error: &Error) -> String {
+    match error {
+        Error::TerminalInUse { now, .. } => now.clone(),
+        _ => describe(error),
+    }
 }
 
 #[cfg(test)]

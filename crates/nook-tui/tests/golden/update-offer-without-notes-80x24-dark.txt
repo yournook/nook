@@ -8,15 +8,15 @@
   │                                                                          │h
  W│ Nothing is active, so everything runs with the new version at once.      │
   │                                                                          │s
-  │ A lead that is open ends, with what is typed in it and not sent.         │m
+  │ A lead or a terminal that is open ends, with what is typed in it and not │m
+  │ sent.                                                                    │m
   │                                                                          │m
-  │ The page of nook 0.2.0 says what is new.                                 │m
- Q│                                                                          │
-  │ https://github.com/yournook/nook/releases/tag/v0.2.0                     │m
- R│                                                                          │
-  │  enter Update   l Later   O On GitHub   esc Close                        │h
-  ╰──────────────────────────────────────────────────────────────────────────╯d
-
+ Q│ The page of nook 0.2.0 says what is new.                                 │
+  │                                                                          │m
+ R│ https://github.com/yournook/nook/releases/tag/v0.2.0                     │
+  │                                                                          │h
+  │  enter Update   l Later   O On GitHub   esc Close                        │d
+  ╰──────────────────────────────────────────────────────────────────────────╯
 
 
 
@@ -35,13 +35,13 @@ rwxriirnriiirsssrssssrssssssssrssrsssrsssrwwwwwrwwwrwwwwwwwwrwwrwwwwwwrwwrrriiir
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
-..bphhhphhhhphhphhhhphhhhhphhhhphhhhphhphhhhpppppppppppppppppppppppppppppppppbf.
-.gbppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
-..bpddddddddddddddddddddddddddddddddddddddddddddddddddddpppppppppppppppppppppbf.
-.jbppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
+.gbphhhphhhhphhphhhhphhhhhphhhhphhhhphhphhhhpppppppppppppppppppppppppppppppppb..
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
+.jbpddddddddddddddddddddddddddddddddddddddddddddddddddddpppppppppppppppppppppb..
+..bppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppbf.
 ..bpokkkkkokkkkkkoprxrrrrrrrprxrrrrrrrrrrrprxxxrrrrrrrpppppppppppppppppppppppbf.
-..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbf.
-................................................................................
+..bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb..
 ................................................................................
 ................................................................................
 ................................................................................

@@ -180,7 +180,11 @@ impl Scheduler {
         // Only a holder of the lock starts another run of a task that has ended.
         let lock = ProjectLock::acquire(&nook.project_lock(project))?;
         let task = store.task(id)?;
-        if group(task.state).is_none() || !self.is_over(project, id)? {
+        // A person builds and runs something in a terminal, also if it is at its prompt now.
+        if group(task.state).is_none()
+            || !self.is_over(project, id)?
+            || self.has_terminal(project, id)
+        {
             return Ok(Vec::new());
         }
         let history = store.history(id)?;

@@ -18,6 +18,7 @@ pub mod issue;
 mod lead;
 mod limit_wait;
 mod note_issue;
+mod open_terminal;
 mod operation;
 mod project;
 mod prompt;
@@ -79,6 +80,7 @@ pub fn features() -> Vec<(&'static str, Samples)> {
         ("next_start", Samples::of_events(crate::next_start::event::samples::all())),
         ("note", Samples::of_events(crate::note::event::samples::all())),
         ("note_issue", note_issue::all()),
+        ("open_terminal", open_terminal::all()),
         ("operation", operation::all()),
         ("prepared", Samples::of_events(crate::prepared::event::samples::all())),
         ("project", project::all()),

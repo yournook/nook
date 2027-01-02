@@ -243,6 +243,7 @@ fn an_update_tells_its_steps_and_always_an_end() {
     let updated = Step::Updated {
         version: version("99.0.0"),
         active_tasks: 2,
+        terminals: Vec::new(),
         problem: None,
     };
     let told = here.told(Work::Update);
@@ -303,6 +304,7 @@ fn an_end_that_this_version_does_not_know_is_read_from_the_program_in_its_place(
     let updated = Step::Updated {
         version: version("99.0.0"),
         active_tasks: 0,
+        terminals: Vec::new(),
         problem: None,
     };
     assert_eq!(ends_with("99.0.0", 0), updated);
@@ -422,6 +424,7 @@ fn the_screen_of_an_app_updates_it_with_the_program_also_if_that_is_older() {
         let updated = Step::Updated {
             version: version("99.0.0"),
             active_tasks: 2,
+            terminals: Vec::new(),
             problem: None,
         };
         assert_eq!(steps, [updated]);
@@ -440,6 +443,7 @@ fn a_program_that_does_not_know_the_app_updates_itself_first() {
     let updated = |active_tasks, problem: Option<&str>| Step::Updated {
         version: version("99.0.0"),
         active_tasks,
+        terminals: Vec::new(),
         problem: problem.map(str::to_owned),
     };
     let no_room = Step::Failed {

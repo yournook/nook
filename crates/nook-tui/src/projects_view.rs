@@ -229,6 +229,8 @@ fn draw_entry(app: &App, ui: &mut Ui<'_>, row: Rect, entry: &EntryRow, is_shown:
     let marks = [
         (!is_open && spaces.iter().any(is_stale), "!", Hue::Red),
         (!is_open && spaces.iter().any(is_stopped), "■", Hue::Yellow),
+        // A group has no clone.
+        (group.is_none() && space.live.has_terminal(), ">", Hue::Blue),
     ];
     let marks = marks.into_iter().filter(|&(is_so, ..)| is_so);
     let marks_width = 2 * (marks.clone().count() + usize::from(group.is_some()));

@@ -20,6 +20,7 @@ use crate::event::{
 use crate::hold::Hold;
 use crate::issue::Issue;
 use crate::limit_wait::LimitWait;
+use crate::open_terminal;
 use crate::pattern::PathPattern;
 use crate::protocol::NoRoom;
 use crate::pull_request::{
@@ -425,6 +426,9 @@ pub struct Task {
     /// Nook tries again to close it. Only a client that follows the project knows it.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
+    /// Whether the terminal of a person is open in its worktree. Only the daemon knows it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub has_terminal: bool,
     /// Why Nook could not merge it by itself when it tried last. It tries again. Only a client
     /// that follows the project knows it.
     #[serde(skip)]
@@ -435,6 +439,13 @@ pub struct Task {
 }
 
 impl Task {
+    /// What a list says before the reason of the state: what somebody did by hand, and whether a
+    /// terminal is open.
+    #[must_use]
+    pub fn before_the_reason(&self) -> Option<String> {
+        open_terminal::before_the_reason(self.by_hand.as_deref(), self.has_terminal)
+    }
+
     /// In one line: the title that the user gave it, or else the first line of the prompt that is
     /// not blank, or else the branch.
     #[must_use]
@@ -622,6 +633,7 @@ pub mod samples {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            has_terminal: false,
             tokens: Box::default(),
             not_merged: None,
             project_is_stopped: false,

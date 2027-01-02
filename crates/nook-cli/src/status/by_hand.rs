@@ -13,11 +13,6 @@ pub(super) fn fact(task: &TaskReport) -> Option<String> {
     ))
 }
 
-/// What an agent committed in a run that failed is only in the details.
-pub(super) fn note(task: &TaskReport) -> Option<String> {
-    task.by_hand.as_ref()?.note()
-}
-
 pub(super) fn sections(details: &TaskDetails) -> String {
     let mut text = String::new();
     if let Some(found) = &details.task.by_hand {

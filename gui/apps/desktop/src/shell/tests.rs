@@ -6,7 +6,7 @@ use nook_app_model::nook_protocol::base::BaseStatus;
 use nook_app_model::nook_protocol::base::samples::{base, refusals};
 
 use super::*;
-use crate::fake::{Fake, key, key_in, until, window};
+use crate::fake::{Fake, key, key_in, no_answer, until, window};
 use crate::nook::NookEvent;
 use crate::screens::project::StopProject;
 use crate::screens::talk::Talk;
@@ -394,14 +394,32 @@ fn the_key_updates_the_base_branch_and_says_what_came_of_it(cx: &mut TestAppCont
         })
     };
     until(cx, |cx| knows(cx, &base(0, 3)));
-    for (is, says) in [
-        (base(0, 3), "Updated main with 3 commits".to_owned()),
-        (base(2, 0), refusals().swap_remove(0).to_string()),
+    let unknown = BaseStatus {
+        on_github: None,
+        ..base(0, 0)
+    };
+    for (is, says, helps) in [
+        (base(0, 3), "Updated main with 3 commits".to_owned(), false),
+        (unknown, no_answer().to_string(), false),
+        (base(2, 0), refusals().swap_remove(0).to_string(), true),
     ] {
         fake.change(|state| state.base = Some(is.clone()));
         until(cx, |cx| knows(cx, &is));
         press(cx, "B");
         until(cx, |cx| said(&shell, cx) == says);
+        let offers = shell.read_with(cx, |shell, _| shell.said.as_ref().unwrap().offers.is_some());
+        assert_eq!(offers, helps, "{says}");
     }
-    assert_eq!(fake.count("update base"), 2);
+    assert_eq!(fake.count("update base"), 3);
+
+    // The person can look at it there.
+    let offer = shell.read_with(cx, |shell, _| {
+        shell.said.as_ref().and_then(|said| said.offers.clone())
+    });
+    let offer = offer.expect("a terminal helps");
+    assert_eq!(offer.name, "Open terminal");
+    cx.update(|window, cx| (offer.does)(window, cx));
+    until(cx, |_| {
+        fake.count(r#"open terminal {"project":"app"}"#) == 1
+    });
 }

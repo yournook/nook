@@ -457,7 +457,7 @@ async fn a_person_or_a_push_of_nook_keeps_the_merge_for_later() {
 async fn nook_does_not_restart_in_the_middle_of_a_merge() {
     let mut fixture = Fixture::about_to_merge().await;
     let restart = async |it: &Fixture| {
-        it.scheduler.plan_restart();
+        it.scheduler.plan_restart().await;
         let closed = it.scheduler.closed_to_restart();
         let waited = tokio::time::timeout(Duration::from_millis(500), closed).await;
         assert!(waited.is_err(), "the daemon ended while it merged");

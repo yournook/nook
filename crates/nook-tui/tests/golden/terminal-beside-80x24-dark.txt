@@ -1,0 +1,69 @@
+ shop group of 2  ? Help                             8 need you  5 of 8 running
+ ┏━ >_  Terminal of task 18 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ? ━ ✕ ━┓
+ ┃                                                    The terminal stays open ┃
+ ┃~/app nook/18 $ git status --short                                          ┃
+ ┃ M src/refund.rs                                                            ┃
+ ┃~/app nook/18 $                                                             ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃                                                                            ┃
+ ┃  space More   ! Type   f Close   q Back                         j k Scroll ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space More   enter Open   a Approve   r Reject   i Talk…   n New
+--- looks
+mbbbbmlllllmllmlmndnccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaoaaaomlmllmlmlllllllm
+.hh.ii..iiiiiiii.ii.iiii.ii.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhqsqhqrqhh.
+nh....................................................jjj.jjjjjjjj.jjjjj.jjjj.hn
+.hfffff.ggggggg...............................................................h.
+.h.e..........................................................................h.
+.hfffff.ggggggg...............................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.h............................................................................h.
+.hpqsssssqqqqqqpqsqqqqqqpqsqqqqqqqpqsqqqqqqppppppppppppppppppppppppkpkpkkkkkkph.
+.hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.
+mndddddnccccnmndddddnccccnmndncccccccnmndnccccccnmndncccccnmndncccnmmmmmmmmmmmmm
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e 1
+f 2
+g 6
+h blue
+i blue bold
+j dim
+k dim on panel
+l hover on #1c1c2b
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on panel
+q on surface
+r on surface bold
+s yellow on surface bold

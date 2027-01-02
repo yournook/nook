@@ -5,3 +5,14 @@
   "type": "restart_planned",
   "active_tasks": 2
 }
+{
+  "type": "restart_planned",
+  "active_tasks": 1,
+  "terminals": [
+    {
+      "project": "app",
+      "task": 7,
+      "program": "vim"
+    }
+  ]
+}

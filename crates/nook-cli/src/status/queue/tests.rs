@@ -40,6 +40,7 @@ fn the_details_name_a_priority_that_is_not_normal_or_was_taken_over() {
             starts: Box::default(),
             merge: Box::default(),
             by_hand: None,
+            has_terminal: false,
             needs_you: None,
         };
         let [(name, said), ..] = facts(&task, UNIX_EPOCH);
@@ -82,6 +83,7 @@ fn a_task_whose_pull_request_was_closed_has_no_place_and_leaves_the_rest_to_its_
             starts: Box::default(),
             merge: Box::default(),
             by_hand: None,
+            has_terminal: false,
             needs_you: Some(Box::new(NeedsYou {
                 causes: vec![Cause {
                     kind: CauseKind::PullRequestClosed,
@@ -140,6 +142,7 @@ fn a_task_says_whether_it_waits_for_what_nobody_does() {
         starts: Box::default(),
         merge: Box::default(),
         by_hand: None,
+        has_terminal: false,
         needs_you: None,
     };
     let task = waiting(

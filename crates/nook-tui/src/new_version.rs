@@ -242,7 +242,7 @@ impl App {
             return;
         }
         self.new_version.reopens = None;
-        let is_free = self.details.is_none() && self.talk.is_none() && self.lead.is_none();
+        let is_free = self.details.is_none() && self.talk.is_none() && self.console.is_none();
         if shown.number == space && shown.live.task(task).is_some() && is_free {
             self.open_details_of(task);
         }
@@ -281,7 +281,7 @@ impl App {
         has_paused
             && !self.is_covered()
             && self.talk.is_none()
-            && self.lead.is_none()
+            && self.console.is_none()
             && self.sign_in.is_none()
             && self.selection.is_none()
             && !self.bottom.asks()

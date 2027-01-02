@@ -521,7 +521,7 @@ impl App {
         if before.is_some_and(|before| !self.spaces.has(before)) {
             self.choosing = (!self.spaces.is_empty()).then(|| self.spaces.shown_entry());
         }
-        self.fit_lead();
+        self.fit_console();
         gone
     }
 

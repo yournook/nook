@@ -10,11 +10,11 @@ This crate lets your phone or tablet use nook on your computer. The daemon of no
 
 **Nobody in between can read or change anything.** The connection is encrypted with [Noise](https://noiseprotocol.org/noise.html), as the crate `snow` implements it: `Noise_IK_25519_ChaChaPoly_BLAKE2s` for a paired device, and `Noise_IKpsk2_25519_ChaChaPoly_BLAKE2s` with the token for pairing. A message that is changed, repeated, missing, or out of order ends the connection. Somebody who records the first message of a device and sends it again reaches nothing: your computer does nothing for a device before its first message after the handshake, which only the device can make.
 
-**A paired device can do what you can do with nook.** It can approve and merge, start tasks, talk to agents, and change settings, projects, and accounts. Only two things are left to the computer itself: no device may restart the daemon, or speak as the program of an agent.
+**A paired device can do what you can do with nook.** It can approve and merge, start tasks, talk to agents, open terminals, and change settings, projects, and accounts. Only three things are left to the computer itself: no device may restart the daemon, speak as the program of an agent, or close the terminals of a device that was removed.
 
 Your computer reads each line that a device sends as a request of the protocol, and writes it again from what it has read. So the daemon gets what was understood and nothing else.
 
-**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before.
+**You can end it at once.** When you revoke a device or turn devices off, its connections are closed before the call returns, also in the middle of a handshake or a stream. The daemon gets nothing from it after that, except for what was passed on before. When you revoke a device, the terminals that it opened close too, and when you turn devices off, those that any device opened. [Security](../../../docs/security-model.md#the-terminal-of-a-person) says what can go on then. Your computer itself tells the daemon which device opens one.
 
 **Strangers can hold little.** A connection has 10 seconds to prove whose it is, and at most 16 are open at once before that, 4 of them from the same address. With IPv6, a whole /64 network counts as one address. A key that is not in the list gets no answer that says why.
 
@@ -31,7 +31,7 @@ Your computer reads each line that a device sends as a request of the protocol, 
 
 The computer listens on port 47600, or on the next free one, and keeps the port that it has used. It listens on every network that it is in, so that a device can reach it at home and over a VPN such as Tailscale. The device tries every address in the code and keeps the one that answers. Your computer tells it about new ones each time it connects.
 
-A device begins with one byte that says what it wants, `0x11` to connect and `0x12` to pair, and with the first message of the handshake. This byte is also in the prologue, so nobody can change it. Both messages of the handshake have an empty payload. Each message after that has its length in two bytes before it, and is data, a sign of life, the end of the data, or a word of this crate, such as the name of the computer.
+A device begins with one byte that says what it wants, `0x11` to connect and `0x12` to pair, and with the first message of the handshake. This byte is also in the prologue, so nobody can change it. Both messages of the handshake have an empty payload. Each message after that has its length in two bytes before it, and is data, a sign of life, the end of the data, or a word of this crate, such as the name of the computer, and the language, the appearance, and the motion that a person has chosen in the app there.
 
 Each side says every 5 seconds that it is there if it has nothing else to send. After 15 seconds without a sign, the other side counts as gone.
 

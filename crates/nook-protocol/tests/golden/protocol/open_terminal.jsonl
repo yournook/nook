@@ -1,0 +1,56 @@
+{
+  "type": "open_terminal",
+  "project": "app",
+  "task": 7,
+  "device": "the key of a phone"
+}
+{
+  "type": "attach_terminal",
+  "project": "app",
+  "task": 7,
+  "rows": 40,
+  "cols": 120
+}
+{
+  "type": "close_terminal",
+  "project": "app",
+  "task": 7
+}
+{
+  "type": "open_terminal",
+  "project": "app"
+}
+{
+  "type": "attach_terminal",
+  "project": "app",
+  "rows": 40,
+  "cols": 120
+}
+{
+  "type": "close_terminal",
+  "project": "app"
+}
+{
+  "type": "close_terminals_of_devices",
+  "only": "the key of a phone"
+}
+{
+  "type": "close_terminals_of_devices",
+  "only": null
+}
+{
+  "type": "terminal_opened",
+  "was_open": false,
+  "agent_works": true
+}
+{
+  "type": "terminal_closed",
+  "was_open": true
+}
+{
+  "type": "open_terminals",
+  "clone": true,
+  "tasks": [
+    7
+  ]
+}

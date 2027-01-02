@@ -3,8 +3,10 @@
 use std::path::Path;
 
 use gpui::{App, AppContext as _, Entity, EventEmitter, Global, Task};
-use nook_app_link::{Device, Host, HostSettings, State, computer_name};
+use nook_app_link::{Chosen, Device, Host, HostSettings, State, computer_name};
 use nook_app_model::LocalDaemon;
+
+use crate::settings;
 
 /// This device was paired just now, also if it was in the list before.
 pub struct Paired(pub Device);
@@ -59,6 +61,15 @@ pub fn start(home: &Path, cx: &mut App) {
         }),
     });
     cx.set_global(TheDevices(devices));
+    tell_chosen(cx);
+}
+
+/// What the person has chosen here, for a device that wants the same.
+pub fn tell_chosen(cx: &App) {
+    let devices = cx.try_global::<TheDevices>();
+    if let Some(host) = devices.and_then(|it| it.0.read(cx).host().ok()) {
+        host.tell(Chosen::of(settings::in_use(cx)));
+    }
 }
 
 impl Devices {

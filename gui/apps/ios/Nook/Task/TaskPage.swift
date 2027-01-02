@@ -65,6 +65,9 @@ struct TaskPage: View {
             .foregroundStyle(Palette.muted)
             .padding(.top, 12)
             .accessibilityAddTraits(.isHeader)
+        if let terminal = view.terminal {
+            TerminalButton(computer: computer, card: view.card, terminal: terminal)
+        }
         if let notice = computer.board.notice { Notice(text: notice) }
         if let problem = view.problem {
             Notice(text: problem, tone: .stopped)

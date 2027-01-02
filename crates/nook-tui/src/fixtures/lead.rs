@@ -4,14 +4,14 @@ use nook_protocol::terminal::TerminalSize;
 use super::*;
 use crate::app::App;
 use crate::asker::{Answer, Got, Then, Want};
-use crate::lead_talk::{Asked, LeadTalk};
+use crate::console::{Asked, Console};
 use crate::parts::control;
 use crate::project_group::Entry;
 use crate::session::{Command, Update as SessionUpdate, What};
 use crate::theme::Scheme;
 
-pub(crate) fn open_lead(app: &App) -> &LeadTalk {
-    app.lead
+pub(crate) fn open_lead(app: &App) -> &Console {
+    app.console
         .as_ref()
         .expect("a conversation with a lead is open")
 }
@@ -22,7 +22,7 @@ pub(crate) fn lead_asks(app: &mut App) -> Vec<(Then, Request)> {
         .asks
         .drain(..)
         .filter_map(|ask| match (ask.then, ask.want) {
-            (then @ Then::Lead(_), Want::Daemon(_, request)) => Some((then, *request)),
+            (then @ Then::Console(_), Want::Daemon(_, request)) => Some((then, *request)),
             _ => None,
         });
     asks.collect()
@@ -33,10 +33,10 @@ pub(crate) fn lead_asks(app: &mut App) -> Vec<(Then, Request)> {
 pub(crate) fn answer_lead(app: &mut App, what: Asked, got: Result<Response, &str>) {
     let mut asks = lead_asks(app);
     let Some((then, request)) = asks.pop() else {
-        panic!("not asked to {what:?}: {:?}, {:?}", app.lead, app.bottom);
+        panic!("not asked to {what:?}: {:?}, {:?}", app.console, app.bottom);
     };
     assert!(asks.is_empty(), "{asks:?}");
-    let is_it = matches!(&then, Then::Lead(about) if about.what == what);
+    let is_it = matches!(&then, Then::Console(about) if about.what == what);
     assert!(is_it, "{request:?} is not to {what:?}");
     let got = got.map(Got::Response).map_err(str::to_owned);
     app.answered(Answer { then, got });
@@ -63,7 +63,7 @@ pub(crate) fn print_lead(app: &mut App, output: &str) {
 /// Forgets what else was to be done to the terminal.
 pub(crate) fn attached(app: &mut App) -> Option<TerminalSize> {
     app.to_session.drain(..).find_map(|command| match command {
-        Command::OpenLead { size, .. } => Some(size),
+        Command::OpenConsole { size, .. } => Some(size),
         _ => None,
     })
 }
@@ -73,13 +73,13 @@ pub(crate) fn talk_to_lead(app: &mut App, of: impl Into<Entry>, size: (u16, u16)
     app.asks.clear();
     app.clock = now();
     app.open_lead(of);
-    answer_lead(
-        app,
-        Asked::Start,
-        Ok(Response::LeadStarted {
-            projects: Vec::new(),
-        }),
-    );
+    let projects = Vec::new();
+    begin_to_type(app, Response::LeadStarted { projects }, size, output);
+}
+
+/// The daemon has `started` what was asked for, and the program prints `output`.
+pub(crate) fn begin_to_type(app: &mut App, started: Response, size: (u16, u16), output: &str) {
+    answer_lead(app, Asked::Start, Ok(started));
     render(app, size.0, size.1);
     let given = attached(app).expect("nobody attached");
     tell_lead(app, What::Message(Response::SessionResized(given)));
@@ -106,7 +106,7 @@ pub(crate) fn lead_screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static st
         app
     };
     let mut beside = lead_like_the_design(scheme, size);
-    beside.lead_event(&Event::Key(control('g')));
+    beside.console_event(&Event::Key(control('g')));
     let mut ended = beside.clone();
     tell_lead(&mut ended, What::Message(Response::SessionEnded));
     let mut refused = grouped(scheme);

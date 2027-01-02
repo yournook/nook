@@ -160,6 +160,8 @@ The mark is then `▸`. This is a personal setting, so the `nook.toml` of a repo
 | `i` `t` | [Talks with the agent](talking.md) of the chosen task: continues the conversation, or starts one about a task that has stopped |
 | `i` `p` | Talks with [the lead](lead.md) of the project. After `i`, the last row shows who each key talks to |
 | `i` `g` | Talks with the lead of the group |
+| `!` `t` | [Opens a terminal](terminal.md) in the worktree of the chosen task |
+| `!` `p` | Opens a terminal in the clone of the project |
 | `n`, `N` after `/` | Goes to the next or the previous task that was found. `esc` ends the search, and then `n` starts a new task again |
 | `a`, `r`, `s`, `C`, `E`, `f`, `t`, `T`, `U`, `c`, `p`, `m`, `X`, `D` | [Does something with the chosen task](actions.md) |
 | `o` | Shows [what was asked](details.md#what-was-asked) in the details of the chosen task |

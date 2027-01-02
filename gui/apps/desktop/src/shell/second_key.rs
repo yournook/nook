@@ -104,6 +104,7 @@ fn screen_of(window: ui_settings::Window) -> Screen {
         ui_settings::Window::Closed => Screen::Closed,
         ui_settings::Window::Talk => Screen::Talk,
         ui_settings::Window::Lead => Screen::Lead,
+        ui_settings::Window::Terminal => Screen::Shell,
         ui_settings::Window::Projects => Screen::Projects,
     }
 }

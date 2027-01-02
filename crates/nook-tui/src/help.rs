@@ -2,6 +2,7 @@ use nook_words::say;
 
 use crate::app::{App, Bottom};
 use crate::asker::{Ask, Then, Want};
+use crate::console::Whom;
 use crate::input::letter_hint;
 use crate::keys::has;
 use crate::terminal::Keyboard;
@@ -23,6 +24,7 @@ pub(crate) enum Topic {
     Decisions,
     Talking,
     Lead,
+    Terminal,
     GitHub,
     Issues,
     Agents,
@@ -406,6 +408,42 @@ fn lead() -> Groups {
     ]
 }
 
+fn terminal() -> Groups {
+    vec![
+        vec![
+            says(
+                "<terminal_of_task>",
+                say!("Your shell, with the task's files."),
+            ),
+            says("<terminal_of_project>", say!("The same in the clone.")),
+            says(
+                "<details.terminal>",
+                say!("In the details: that of the task."),
+            ),
+            colored(
+                ">",
+                say!("In the list: one is open in the clone."),
+                Hue::Blue,
+            ),
+        ],
+        vec![
+            says("ctrl+g", say!("Stops typing into the terminal.")),
+            says("<terminal.back>", say!("Only leaves. What runs goes on.")),
+            says(
+                "<close_terminal>",
+                say!("Closes it, and ends what runs in it."),
+            ),
+        ],
+        vec![
+            says(
+                say!("Commits"),
+                say!("Count as yours. <details.recheck> runs the gates."),
+            ),
+            says(say!("An agent"), say!("Can never open or read it.")),
+        ],
+    ]
+}
+
 fn github() -> Groups {
     vec![vec![
         says(
@@ -543,7 +581,7 @@ fn keys() -> Groups {
 
 impl Topic {
     /// From top to bottom in the list.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 13] = [
         Self::Columns,
         Self::Projects,
         Self::Groups,
@@ -552,6 +590,7 @@ impl Topic {
         Self::Decisions,
         Self::Talking,
         Self::Lead,
+        Self::Terminal,
         Self::GitHub,
         Self::Issues,
         Self::Agents,
@@ -568,6 +607,7 @@ impl Topic {
             Self::Decisions => say!("Approve, reject, drop"),
             Self::Talking => say!("Talking to the agent"),
             Self::Lead => say!("Talking to the lead"),
+            Self::Terminal => say!("Your terminal"),
             Self::GitHub => say!("GitHub"),
             Self::Issues => say!("Issues"),
             Self::Agents => say!("Agents"),
@@ -587,6 +627,7 @@ impl Topic {
             Self::Decisions => "terminal-ui/actions.md",
             Self::Talking => "terminal-ui/talking.md",
             Self::Lead => "terminal-ui/lead.md",
+            Self::Terminal => "terminal-ui/terminal.md",
             Self::GitHub => "terminal-ui/pull-requests.md",
             Self::Issues => "terminal-ui/issues.md",
             Self::Agents => "terminal-ui/agents.md",
@@ -604,6 +645,7 @@ impl Topic {
             Self::Decisions => decisions(),
             Self::Talking => talking(),
             Self::Lead => lead(),
+            Self::Terminal => terminal(),
             Self::GitHub => github(),
             Self::Issues => issues(),
             Self::Agents => agents(),
@@ -625,8 +667,11 @@ impl Topic {
 
 impl App {
     pub(crate) fn open_help(&mut self) {
-        self.help = Some(if self.lead.is_some() {
-            Topic::Lead
+        self.help = Some(if let Some(console) = &self.console {
+            match console.whom {
+                Whom::Lead(_) => Topic::Lead,
+                Whom::Shell(_) => Topic::Terminal,
+            }
         } else if self.list_has_keys() {
             match self.spaces.shown_group() {
                 Some(_) => Topic::Groups,

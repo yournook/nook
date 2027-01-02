@@ -252,27 +252,28 @@ extension Walk {
         XCTAssert(terminal.waitForExistence(timeout: 10))
     }
 
-    private func showPlace(_ name: String) {
+    func showPlace(_ name: String) {
         // On the phone, the list is behind the name of what is shown.
-        if button("More").exists { app.buttons.matching(identifier: "places").firstMatch.tap() }
+        let places = app.buttons.matching(identifier: "places").firstMatch
+        if places.exists { places.tap() }
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(name),")).firstMatch.tap()
     }
 
-    private var terminal: XCUIElement { app.staticTexts["terminal"] }
-    private var shown: String { terminal.value as? String ?? "" }
+    var terminal: XCUIElement { app.staticTexts["terminal"] }
+    var shown: String { terminal.value as? String ?? "" }
 
     /// As the agent has heard it last.
     private var lastSize: String {
         shown.components(separatedBy: "\n").last { $0.contains(" columns") } ?? ""
     }
 
-    private func key(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+    func key(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
 
-    private func waitForTerminal(_ text: String) {
+    func waitForTerminal(_ text: String) {
         XCTAssert(waitUntil { self.shown.contains(text) }, "no \(text) in the terminal: \(shown)")
     }
 
-    private func waitUntil(_ isSo: @escaping () -> Bool) -> Bool {
+    func waitUntil(_ isSo: @escaping () -> Bool) -> Bool {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in isSo() }, object: nil)
         return XCTWaiter.wait(for: [expectation], timeout: 20) == .completed
     }

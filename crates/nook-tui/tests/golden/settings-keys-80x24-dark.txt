@@ -19,7 +19,7 @@
   │                                                                          │
   │                                                                          │
   │  enter Set   + Add   o Only here   esc Close               tab Next part │
-  ╰───────────────────────────────────────────────────────── ↑ 0  ↓ 69 more ─╯
+  ╰───────────────────────────────────────────────────────── ↑ 0  ↓ 75 more ─╯
 
   space More   enter Open   i Talk…   n New
 --- looks

@@ -1,6 +1,7 @@
 //! The dialog about an update, without its drawing: what it says, which buttons it has, and what
 //! happens next. It does nothing by itself: a [`Worker`](super::Worker) does the [`Work`].
 
+use nook_protocol::open_terminal::BusyTerminal;
 use nook_words::{said_by_daemon, say};
 
 use super::{Line, Newer, News, Step, Version};
@@ -128,6 +129,8 @@ pub struct Dialog {
     /// What runs goes on without it.
     is_open: bool,
     active: Option<u32>,
+    /// What the daemon waits for after the update.
+    terminals: Vec<BusyTerminal>,
     /// The person has pressed a button that ends with the new version, so the screen starts again
     /// by itself once that is possible.
     starts: bool,
@@ -152,6 +155,7 @@ impl Dialog {
             stage: Stage::Looking,
             is_open: false,
             active: None,
+            terminals: Vec::new(),
             starts: false,
             looks_left: 0,
             problem: None,
@@ -348,9 +352,11 @@ impl Dialog {
             Step::Updated {
                 version,
                 active_tasks,
+                terminals,
                 problem,
             } => {
                 self.active = Some(active_tasks);
+                self.terminals = terminals;
                 // The person has to read it first.
                 self.starts &= problem.is_none();
                 self.problem = problem;
@@ -434,7 +440,10 @@ impl Dialog {
                 self.about_the_leads().to_owned(),
             ]),
             Stage::Updating(_) => all.extend(self.instead()),
-            Stage::Installed(_) => all.extend(self.said_problem()),
+            Stage::Installed(_) => {
+                all.extend(self.terminals.iter().map(BusyTerminal::waits));
+                all.extend(self.said_problem());
+            }
             Stage::Waiting(_, why) => {
                 let why = said_by_daemon(why);
                 all.push(say!("The new version says: {why}", why));
@@ -443,10 +452,11 @@ impl Dialog {
                 all.extend(self.said_problem());
                 all.extend(self.news.waits.map(|version| {
                     say!(
-                        "The daemon is still the version before, because a task or a lead is active. It changes to nook {version} when nothing is active anymore.",
+                        "The daemon is still the version before, because a task, a lead, or a terminal is active. It changes to nook {version} when nothing is active anymore.",
                         version
                     )
                 }));
+                all.extend(self.terminals.iter().map(BusyTerminal::waits));
             }
             _ => {}
         }
@@ -462,8 +472,12 @@ impl Dialog {
     /// Those that do not work are not active, and end when the daemon starts again.
     fn about_the_leads(&self) -> &'static str {
         match self.active {
-            Some(0) => say!("A lead that is open ends, with what is typed in it and not sent."),
-            _ => say!("Each lead that is open ends then, with what is typed in it and not sent."),
+            Some(0) => say!(
+                "A lead or a terminal that is open ends, with what is typed in it and not sent."
+            ),
+            _ => say!(
+                "Each lead and each terminal that is open ends then, with what is typed in it and not sent."
+            ),
         }
     }
 
@@ -483,15 +497,15 @@ impl Dialog {
         let own = self.own;
         match self.active {
             None => say!(
-                "Tasks and leads that are active go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                "Tasks, leads, and terminals that are active go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
                 own,
                 version
             ),
             Some(0) => say!("Nothing is active, so everything runs with the new version at once.")
                 .to_owned(),
             Some(active) => say!(
-                one "{count} task or lead is active on this computer. It goes on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
-                many "{count} tasks or leads are active on this computer. They go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                one "{count} task, lead, or terminal is active on this computer. It goes on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
+                many "{count} tasks, leads, or terminals are active on this computer. They go on with nook {own}, and the daemon changes to nook {version} when nothing is active anymore.",
                 count = active,
                 own,
                 version

@@ -13,9 +13,9 @@ use crate::records::task::Seen;
 use crate::repository::project::ProjectName;
 use crate::run::usage::Meter;
 use crate::service::peer::Peer;
-use crate::service::protocol::{ErrorCode, Reply, Request, Response, hello};
+use crate::service::protocol::{ErrorCode, PROTOCOL_VERSION, Reply, Request, Response, hello};
 use crate::service::scheduler::Scheduler;
-use crate::system::error::describe;
+use crate::system::error::describe_now;
 
 #[derive(Debug)]
 pub struct Engine {
@@ -63,11 +63,6 @@ impl Engine {
         ))
     }
 
-    #[must_use]
-    pub fn active_tasks(&self) -> u32 {
-        self.scheduler.active_tasks()
-    }
-
     pub(crate) fn meter(&self) -> &Arc<Meter> {
         &self.meter
     }
@@ -77,7 +72,13 @@ impl Engine {
         let answered = async {
             let supervisor = self.scheduler.supervisor();
             let to_know = self.scheduler.to_know_before(&request).await?;
-            let is_person = peer.ensure_may_ask(&request, to_know, supervisor).await?;
+            let is_person = match request {
+                // It ends this daemon if nothing is active, see `Response::stops_the_daemon`.
+                Request::Hello { protocol } if protocol != PROTOCOL_VERSION => {
+                    peer.is_person(supervisor).await
+                }
+                _ => peer.ensure_may_ask(&request, to_know, supervisor).await?,
+            };
             let project = request.project().cloned();
             Ok(match (self.answer(request, is_person).await?, project) {
                 (Reply::One(response), Some(project)) => {
@@ -91,7 +92,7 @@ impl Engine {
                 Error::TaskRanAgain { last, .. } => ErrorCode::TaskRanAgain { last },
                 _ => ErrorCode::RequestFailed,
             };
-            Reply::One(Response::error(code, describe(&error)))
+            Reply::One(Response::error(code, describe_now(&error)))
         })
     }
 
@@ -112,7 +113,7 @@ impl Engine {
             self.scheduler.for_a_lead()
         };
         let response = match request {
-            Request::Hello { protocol } => hello(self, protocol),
+            Request::Hello { protocol } => hello(s, protocol).await,
             Request::Ping => Response::Pong,
             // These take over the connection.
             first @ (Request::Subscribe { .. } | Request::Unsubscribe { .. }) => {
@@ -125,6 +126,9 @@ impl Engine {
             } => return Ok(Reply::Session(s.attach(project, task, size).await?)),
             Request::AttachLead { of, size } => {
                 return Ok(Reply::Session(s.attach_lead(of, size).await?));
+            }
+            Request::AttachTerminal { of, size } => {
+                return Ok(Reply::Session(s.attach_terminal(of, size).await?));
             }
             Request::WatchUsage => {
                 // The client says also elsewhere than in the dialog which login new agents use.
@@ -188,6 +192,7 @@ impl Engine {
                     stop: stop.map(Box::new),
                     hints: s.kind_hints(&project).await,
                     base: s.base_status(&project).await.map(Box::new),
+                    has_terminal: s.open_terminals(&project).clone,
                 }
             }
             Request::ChangeTask {
@@ -445,6 +450,15 @@ impl Engine {
             Request::ClearLead { of } => Response::LeadCleared {
                 was_there: s.clear_lead(of).await?,
             },
+            Request::OpenTerminal { of, device } => {
+                Response::TerminalOpened(s.open_terminal(of, device).await?)
+            }
+            Request::CloseTerminal { of } => Response::TerminalClosed {
+                was_open: s.close_terminal(of).await?,
+            },
+            Request::CloseTerminalsOfDevices { only } => Response::TerminalClosed {
+                was_open: s.close_terminals_of_devices(only.as_deref()),
+            },
             Request::HearAgent { secret, message } => {
                 let answer = s.blocking(move |s| s.hooks().hear(&secret, message));
                 Response::OperationAnswered(answer.await?)
@@ -452,9 +466,13 @@ impl Engine {
             Request::CheckSettings => Response::SettingsChecked {
                 mistake: s.mistake_in_settings().await,
             },
-            Request::RestartDaemon => Response::RestartPlanned {
-                active_tasks: s.plan_restart(),
-            },
+            Request::RestartDaemon => {
+                let (active_tasks, terminals) = s.plan_restart().await;
+                Response::RestartPlanned {
+                    active_tasks,
+                    terminals,
+                }
+            }
         };
         Ok(Reply::One(response))
     }

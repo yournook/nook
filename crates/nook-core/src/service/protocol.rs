@@ -92,13 +92,13 @@ impl Session {
 }
 
 /// A client that repeats `hello` gets `welcome` again.
-pub(crate) fn hello(engine: &Engine, client_protocol: u32) -> Response {
+pub(crate) async fn hello(scheduler: &Scheduler, client_protocol: u32) -> Response {
     if client_protocol != PROTOCOL_VERSION {
         return Response::error(
             ErrorCode::VersionMismatch {
                 daemon_protocol: PROTOCOL_VERSION,
                 client_protocol,
-                active_tasks: engine.active_tasks(),
+                active_tasks: scheduler.active().await.0,
             },
             format!(
                 "the daemon speaks protocol {PROTOCOL_VERSION}, \

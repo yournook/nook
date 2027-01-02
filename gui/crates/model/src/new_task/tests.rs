@@ -21,6 +21,7 @@ fn list(ids: &[u64]) -> Response {
         next: None,
         issues: None,
         hints: Vec::new(),
+        has_terminal: false,
         stop: None,
         base: None,
     }

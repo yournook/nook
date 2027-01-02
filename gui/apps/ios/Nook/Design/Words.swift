@@ -49,7 +49,7 @@ struct LanguagePicker: View {
             say("Language"),
             selection: Binding(get: { words.choice }, set: { words.choose($0) })
         ) {
-            Text(say("As the system")).tag(String?.none)
+            Text(say("Follow the system")).tag(String?.none)
             ForEach(languages(), id: \.tag) { Text(verbatim: $0.name).tag(String?.some($0.tag)) }
         }
     }

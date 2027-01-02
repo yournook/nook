@@ -13,7 +13,7 @@ const INPUT: &str = r#"{"type":"input","bytes":"bHM="}"#;
 
 /// What goes to the daemon, what is answered, and whether the connection goes on.
 fn taken(sent: &[u8]) -> (Vec<String>, Vec<Response>, bool) {
-    let mut gate = Gate::new(3);
+    let mut gate = Gate::new(PublicKey([7; 32]), 3);
     let (mut passed, mut answers) = (Vec::new(), Vec::new());
     let mut act = |step| -> io::Result<()> {
         match step {
@@ -79,6 +79,9 @@ fn after_a_request_that_takes_over_only_its_own_lines_pass() {
     assert_eq!(passes(&[watch, PING]), (1, false));
     assert_eq!(passes(&[ATTACH, INPUT, INPUT]), (3, true));
     assert_eq!(passes(&[ATTACH, INPUT, PING]), (2, false));
+    let terminal = r#"{"type":"attach_terminal","project":"app","rows":24,"cols":80}"#;
+    assert_eq!(passes(&[terminal, INPUT, INPUT]), (3, true));
+    assert_eq!(passes(&[terminal, INPUT, PING]), (2, false));
 }
 
 #[test]
@@ -95,6 +98,32 @@ fn a_hello_that_would_stop_the_daemon_never_reaches_it() {
         active_tasks: 3,
     };
     assert!(matches!(&answers[..], [Response::Error { code, .. }] if *code == expected));
+}
+
+#[test]
+fn a_device_cannot_say_that_another_one_opens_a_terminal_and_closes_only_by_name() {
+    let open = r#"{"type":"open_terminal","project":"app","task":7,"device":"another"}"#;
+    let (passed, _, goes_on) = taken(&lines(&[
+        open,
+        r#"{"type":"open_terminal","project":"app"}"#,
+    ]));
+    let me = PublicKey([7; 32]).to_string();
+    assert!(passed.len() == 2 && goes_on);
+    for line in passed {
+        let request = serde_json::from_str(&line).unwrap();
+        let Request::OpenTerminal { device, .. } = request else {
+            panic!("{request:?}");
+        };
+        assert_eq!(device.as_ref(), Some(&me));
+    }
+
+    let close = r#"{"type":"close_terminals_of_devices","only":"another"}"#;
+    let (passed, answers, _) = taken(&lines(&[close]));
+    assert_eq!(passed, [""; 0]);
+    assert!(
+        matches!(&answers[..], [Response::Error { .. }]),
+        "{answers:?}"
+    );
 }
 
 #[test]

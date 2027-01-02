@@ -22,6 +22,7 @@ pub mod open;
 pub mod places;
 pub mod review;
 pub mod session;
+mod shell;
 pub mod snapshot;
 pub mod status;
 pub mod talk;
@@ -31,6 +32,7 @@ pub mod usage;
 pub use ask::Failure;
 pub use machine::{Follow, Machine};
 pub use open::{LocalDaemon, NoWay, Open};
+pub use shell::TerminalKey;
 pub use snapshot::{
     LeadKey, Link, MachineId, Older, ProjectKey, ProjectView, Scope, Snapshot, Spot, TaskKey,
 };

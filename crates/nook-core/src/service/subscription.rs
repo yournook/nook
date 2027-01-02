@@ -6,9 +6,9 @@
 //! The order: the tasks as of a sequence number, or nothing if the client resumes; then every event
 //! after that number; and the slots after each of these steps that changed them, but not before the
 //! client has every event that there is. Whether the project is stopped, whether its automatic
-//! retries are, how far its issues are read, how far its base branch is behind GitHub, and whether its
-//! queued tasks wait for room come after the first of these, in this order, and again whenever they
-//! change.
+//! retries are, how far its issues are read, how far its base branch is behind GitHub, whether its
+//! queued tasks wait for room, and which terminals are open come after the first of these, in this
+//! order, and again whenever they change.
 //!
 //! The merged tasks that could not be closed come after these, and later before the events. The
 //! daemon knows of a try that failed before it records the merge, so a client never shows a task
@@ -53,6 +53,8 @@ pub struct Subscription {
     no_room: Option<Box<Response>>,
     unclosed: watch::Receiver<Unclosed>,
     not_closed: Option<Box<Response>>,
+    terminals: Option<Box<Response>>,
+    terminal_changes: watch::Receiver<()>,
     unmerged: watch::Receiver<Unmerged>,
     not_merged: Option<Box<Response>>,
     activities: BTreeMap<TaskId, Activity>,
@@ -68,6 +70,7 @@ impl Subscription {
         Self {
             held: scheduler.held(),
             unclosed: scheduler.unclosed(),
+            terminal_changes: scheduler.terminal_changes(),
             base_now: scheduler.look_at_base(&project),
             unmerged: scheduler.unmerged(),
             scheduler,
@@ -80,6 +83,7 @@ impl Subscription {
             issues: None,
             no_room: None,
             not_closed: None,
+            terminals: None,
             not_merged: None,
             activities: BTreeMap::new(),
         }
@@ -146,6 +150,8 @@ impl Subscription {
                 })
                 .await?;
             let base = self.base_now.now().await;
+            self.terminal_changes.borrow_and_update();
+            let terminals = self.scheduler.open_terminals(&self.project);
             let no_room = { self.held.borrow_and_update() }
                 .of_queued(&self.project)
                 .map(Hold::no_room);
@@ -154,6 +160,7 @@ impl Subscription {
                 (Response::IssueSync { issues }, &mut self.issues),
                 (Response::ProjectBase { base }, &mut self.base),
                 (Response::NoRoom { no_room }, &mut self.no_room),
+                (Response::OpenTerminals(terminals), &mut self.terminals),
             ] {
                 if last.as_deref() != Some(&message) {
                     *last = Some(Box::new(message.clone()));
@@ -187,6 +194,7 @@ impl Subscription {
                 held = self.held.changed() => held,
                 tried = self.unclosed.changed() => tried,
                 moved = self.base_now.changed() => moved,
+                opened = self.terminal_changes.changed() => opened,
                 tried = self.unmerged.changed() => tried,
             };
             changed.expect("the scheduler keeps the senders");

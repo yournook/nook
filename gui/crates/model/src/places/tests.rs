@@ -16,6 +16,7 @@ fn snapshot() -> Snapshot {
         label: name.to_owned(),
         group: ["a", "b"].contains(&name).then(|| shop.clone()),
         live: None,
+        knows_terminals: false,
         refused: None,
     };
     Snapshot {

@@ -11,6 +11,8 @@ use super::start::{EVERY_WAY, changed, start};
 use super::*;
 use crate::records::prompt::LONGEST_TEXT;
 use crate::run::fix::{Fault, with_added};
+use crate::run::shell::of_task;
+use crate::run::terminal::TerminalSize;
 use crate::service::cause::ActionKind;
 use crate::service::scheduler::old_git::tests::{TOO_OLD, put_old_git};
 use crate::system::room::tests::Fake;
@@ -617,6 +619,30 @@ async fn an_update_that_nook_wants_makes_no_commit_and_no_try_until_the_disk_has
     let _pushes = fixture.push_unasked();
     fixture.until(|task| task.pull_request.is_some()).await;
     assert_eq!(fixture.shown_on_github(), "added");
+}
+
+/// The files of whoever works there would change. Protects
+/// `docs/terminal-ui/terminal.md#when-nook-waits-for-it`.
+#[tokio::test]
+async fn an_update_that_nook_wants_waits_until_nobody_uses_the_terminal_of_the_task() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.pass_after(&[1], MORE).await;
+    let scheduler = fixture.scheduler.clone();
+    let of = of_task(&project(), id(2));
+    scheduler.open_terminal(of.clone(), None).await.unwrap();
+    let client = scheduler.attach_terminal(of, TerminalSize::DEFAULT).await;
+    fixture.merge_and_ask(1, Merge::Squash).await;
+
+    let (pushing, name) = (scheduler.clone(), project());
+    let pushed = spawn_blocking(move || pushing.push_unasked(&name, id(2)));
+    pushed.await.unwrap();
+
+    let task = fixture.second();
+    assert_eq!((task.push_failed, task.runs), (None, 1));
+    let _pushes = fixture.push_unasked();
+    drop(client);
+    fixture.until(|task| task.pull_request.is_some()).await;
+    assert_eq!(fixture.second().runs, 2);
 }
 
 #[tokio::test]

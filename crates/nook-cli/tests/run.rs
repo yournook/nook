@@ -348,6 +348,7 @@ fn preparing_task() -> TaskReport {
         starts: Box::default(),
         merge: Box::default(),
         by_hand: None,
+        has_terminal: false,
         needs_you: None,
     }
 }

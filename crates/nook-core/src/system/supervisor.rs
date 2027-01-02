@@ -33,6 +33,7 @@ use crate::system::spawn;
 use still_runs::{LIST_INTERVAL, StillRuns, groups_and_sessions};
 
 pub(crate) mod git_group;
+pub(crate) mod hang_up;
 mod still_runs;
 
 /// What an agent runs for. The first ones may do less.
@@ -501,21 +502,85 @@ pub(crate) fn parents() -> io::Result<HashMap<i32, i32>> {
         parents
     };
     #[cfg(not(target_os = "linux"))]
-    let parents = {
-        let mut ps = std::process::Command::new("/bin/ps");
-        let output = spawn::output(ps.args(["-A", "-o", "pid=,ppid="]))?;
-        if !output.status.success() {
-            return Err(io::Error::other(format!("ps failed: {}", output.status)));
-        }
-        String::from_utf8_lossy(&output.stdout)
-            .lines()
-            .filter_map(|line| {
-                let (id, parent) = line.trim().split_once(' ')?;
-                Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
-            })
-            .collect()
-    };
+    let parents = list(&["-A", "-o", "pid=,ppid="])?;
+    #[cfg(not(target_os = "linux"))]
+    let parents = { parents.lines() }
+        .filter_map(|line| {
+            let (id, parent) = line.trim().split_once(' ')?;
+            Some((id.parse().ok()?, parent.trim_start().parse().ok()?))
+        })
+        .collect();
     Ok(parents)
+}
+
+/// The ID of every process with its name, as [`parents`] lists them.
+pub(crate) fn names() -> io::Result<HashMap<i32, String>> {
+    #[cfg(target_os = "linux")]
+    let names = {
+        let mut names = HashMap::new();
+        for id in process_ids()? {
+            if let Some(name) = unless_ended(std::fs::read(format!("/proc/{id}/comm")))? {
+                names.insert(id, String::from_utf8_lossy(&name).trim().to_owned());
+            }
+        }
+        names
+    };
+    #[cfg(not(target_os = "linux"))]
+    let names = list(&["-A", "-o", "pid=,ucomm="])?;
+    #[cfg(not(target_os = "linux"))]
+    let names = { names.lines() }
+        .filter_map(|line| {
+            let (id, name) = line.trim().split_once(' ')?;
+            Some((id.parse().ok()?, name.trim().to_owned()))
+        })
+        .collect();
+    Ok(names)
+}
+
+/// It differs from an earlier one if the process has run in between. `None` unless it waits for
+/// something: one that wants to run can wait long for that on a busy computer, without any time of
+/// its own, and one that is stopped may have more to do. Also `None` if the system does not say it.
+pub(crate) fn run_time_if_it_waits(id: i32) -> io::Result<Option<String>> {
+    #[cfg(target_os = "linux")]
+    {
+        let read = |file| unless_ended(std::fs::read(format!("/proc/{id}/{file}")));
+        let time = read("schedstat")?;
+        let waits = read("stat")?.is_some_and(|stat| state_in(&stat).is_some_and(|it| it == "S"));
+        Ok(time.filter(|_| waits)).map(|time| time.map(|it| String::from_utf8_lossy(&it).into()))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let mut ps = std::process::Command::new("/bin/ps");
+        // It says nothing, and fails, if the process has ended.
+        let output = spawn::output(ps.args(["-o", "state=,time=", "-p", &id.to_string()]))?;
+        let said = String::from_utf8_lossy(&output.stdout);
+        let said = said.trim().split_once(char::is_whitespace);
+        // `I` has waited for a longer time.
+        let waits = said.filter(|(state, _)| state.starts_with(['S', 'I']));
+        Ok(waits.map(|(_, time)| time.trim().to_owned()))
+    }
+}
+
+/// From `/proc/<id>/stat` on Linux.
+#[cfg(target_os = "linux")]
+fn state_in(stat: &[u8]) -> Option<&str> {
+    after_name(stat)?.split_whitespace().next()
+}
+
+/// The state follows the name, which can contain any byte.
+#[cfg(any(target_os = "linux", test))]
+fn after_name(stat: &[u8]) -> Option<&str> {
+    str::from_utf8(stat.rsplit(|&byte| byte == b')').next()?).ok()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn list(arguments: &[&str]) -> io::Result<String> {
+    let mut ps = std::process::Command::new("/bin/ps");
+    let output = spawn::output(ps.args(arguments))?;
+    if !output.status.success() {
+        return Err(io::Error::other(format!("ps failed: {}", output.status)));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// `None` if the process has ended, or if this user may not read its file in `/proc`. Any other
@@ -534,9 +599,7 @@ fn unless_ended(read: io::Result<Vec<u8>>) -> io::Result<Option<Vec<u8>>> {
 /// From `/proc/<id>/stat` on Linux. `None` if the process has exited.
 #[cfg(any(target_os = "linux", test))]
 fn parent_in(stat: &[u8]) -> Option<i32> {
-    // The state follows the name, which can contain any byte.
-    let after_name = stat.rsplit(|&byte| byte == b')').next()?;
-    let mut fields = str::from_utf8(after_name).ok()?.split_whitespace();
+    let mut fields = after_name(stat)?.split_whitespace();
     match fields.next()? {
         "Z" | "X" => None,
         _ => fields.next()?.parse().ok(),

@@ -161,6 +161,8 @@ pub struct ProjectView {
     pub group: Option<GroupId>,
     /// `None` until the tasks were read once.
     pub live: Option<Arc<LiveTasks>>,
+    /// Whether the daemon can open a terminal. It is one from before if it never tells which are open.
+    pub knows_terminals: bool,
     /// Why the daemon does not tell about it, if it does not.
     pub refused: Option<String>,
 }

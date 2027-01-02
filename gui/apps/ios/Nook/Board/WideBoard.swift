@@ -26,9 +26,7 @@ struct WideBoard: View {
             }
             Button { extra = .computers } label: { railRow(say("Computers")) }
                 .buttonStyle(.plain)
-            Menu { AppearancePicker().pickerStyle(.inline) } label: { railRow(say("Appearance")) }
-                .buttonStyle(.plain)
-            Menu { LanguagePicker().pickerStyle(.inline) } label: { railRow(say("Language")) }
+            Button { extra = .settings } label: { railRow(say("Settings | of nook")) }
                 .buttonStyle(.plain)
         }
         .padding(.bottom, 14)
@@ -72,6 +70,8 @@ struct WideBoard: View {
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("places")
+                .accessibilityHint(say("Opens the list of projects"))
                 let here = board.columns[2].cards.count
                 if board.needsYou > here {
                     Text(verbatim: say("+{count} elsewhere", ["count": "\(Int(board.needsYou) - here)"]))
@@ -100,7 +100,12 @@ struct WideBoard: View {
             }
             Button(say("New task")) { extra = .newTask }
                 .buttonStyle(WideButton(fills: false))
-            if !hasRail { MoreMenu(computer: computer, extra: $extra) }
+            if !hasRail {
+                MoreMenu(computer: computer, extra: $extra)
+            } else if board.terminal != nil || board.base != nil {
+                Menu { ProjectItems(computer: computer) } label: { MenuDots() }
+                    .accessibilityLabel(say("More"))
+            }
         }
         .padding(.leading, 34)
         .padding(.trailing, 14)

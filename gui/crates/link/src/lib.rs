@@ -9,6 +9,7 @@
 //! Every call blocks, and each has a limit.
 
 mod carried;
+mod chosen;
 mod code;
 mod device;
 mod error;
@@ -21,6 +22,7 @@ mod pump;
 mod store;
 mod words;
 
+pub use chosen::Chosen;
 pub use code::{Invitation, PairingCode, Qr};
 pub use device::{ComputerRecord, RemoteComputer, pair};
 pub use error::{Error, Result};

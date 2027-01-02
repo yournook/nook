@@ -2,11 +2,10 @@
 //! takes no slot of one. The program goes on when the person leaves. What its processes may ask the
 //! daemon for is in [`crate::service::peer`].
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use nook_agent::Kind;
@@ -14,14 +13,13 @@ use nook_protocol::event::{AccountUsed, ProcessGroupStarted};
 use nook_protocol::lead::LeadOf;
 use nook_protocol::text::shell_word;
 use serde::{Deserialize, Serialize};
-use tokio::sync::{OwnedMutexGuard, watch};
-use tokio::task::JoinSet;
 
 use crate::Error;
 use crate::records::task::conversations::Conversation;
 use crate::records::task_log;
 use crate::repository::project::ProjectName;
 use crate::repository::project::group::{GroupId, GroupName};
+use crate::run::seats::{self, Alone, Over, Seats};
 use crate::run::terminal::{Attachment, Terminal, TerminalSize};
 use crate::system::error::describe;
 use crate::system::files::is_gone;
@@ -135,7 +133,7 @@ pub(crate) struct Program {
     /// See [`Response::LeadStarted`](crate::service::protocol::Response::LeadStarted).
     pub(crate) projects: Vec<ProjectName>,
     ends: AtomicBool,
-    over: watch::Sender<bool>,
+    over: Over,
 }
 
 impl Program {
@@ -144,12 +142,12 @@ impl Program {
             terminal,
             projects,
             ends: AtomicBool::new(false),
-            over: watch::Sender::new(false),
+            over: Over::default(),
         })
     }
 
     /// Whether its screen shows work that an end would interrupt.
-    fn works(&self) -> bool {
+    pub(crate) fn works(&self) -> bool {
         let now = SystemTime::now();
         let activity = self.terminal.watch.activity();
         activity.is_some_and(|it| !it.waits_for_user && it.quiet_for(now).is_none())
@@ -174,47 +172,17 @@ impl Program {
     }
 
     pub(crate) fn set_over(&self) {
-        self.over.send_replace(true);
+        self.over.set();
     }
 
     pub(crate) async fn until_over(&self) {
-        let mut over = self.over.subscribe();
-        let _ = over.wait_for(|&yes| yes).await;
+        self.over.wait().await;
     }
 }
 
-/// Held by whoever starts or clears a lead, or removes its project.
-pub(crate) type Alone = OwnedMutexGuard<()>;
-
-#[derive(Debug, Default)]
-pub(crate) struct Seat {
-    alone: Arc<tokio::sync::Mutex<()>>,
-    program: Mutex<Option<Arc<Program>>>,
-    /// The projects whose clones it has, from before its program starts until that is over.
-    works_in: Mutex<Vec<ProjectName>>,
-}
+pub(crate) type Seat = seats::Seat<Program>;
 
 impl Seat {
-    pub(crate) async fn alone(&self) -> Alone {
-        Arc::clone(&self.alone).lock_owned().await
-    }
-
-    pub(crate) fn program(&self) -> Option<Arc<Program>> {
-        lock(&self.program).clone()
-    }
-
-    pub(crate) fn set_program(&self, program: Option<Arc<Program>>) {
-        *lock(&self.program) = program;
-    }
-
-    pub(crate) fn set_works_in(&self, projects: Vec<ProjectName>) {
-        *lock(&self.works_in) = projects;
-    }
-
-    pub(crate) fn take_works_in(&self) -> Vec<ProjectName> {
-        std::mem::take(&mut lock(&self.works_in))
-    }
-
     pub(crate) fn works(&self) -> bool {
         self.program().is_some_and(|program| program.works())
     }
@@ -227,49 +195,20 @@ pub(crate) struct Held {
     pub(crate) alone: Alone,
 }
 
-#[derive(Debug, Default)]
-pub(crate) struct Leads(Mutex<State>);
-
-#[derive(Debug, Default)]
-struct State {
-    seats: HashMap<LeadOf, Arc<Seat>>,
-    /// The end of the daemon waits for them.
-    runners: JoinSet<()>,
-    is_closed: bool,
-}
+pub(crate) type Leads = Seats<LeadOf, Program>;
 
 impl Leads {
-    pub(crate) fn seat(&self, of: &LeadOf) -> Arc<Seat> {
-        let mut state = lock(&self.0);
-        Arc::clone(state.seats.entry(of.clone()).or_default())
-    }
-
-    /// Also if the client is gone that wanted it.
-    pub(crate) fn run(
-        &self,
-        runner: impl Future<Output = ()> + Send + 'static,
-    ) -> Result<(), Error> {
-        let mut state = lock(&self.0);
-        if state.is_closed {
-            return Err(Error::daemon_stopping());
-        }
-        while state.runners.try_join_next().is_some() {}
-        state.runners.spawn(runner);
-        Ok(())
-    }
-
     /// Whether one has the clone of the `project`. It keeps that also if the project leaves its
     /// group.
     pub(crate) fn work_in(&self, project: &ProjectName) -> bool {
-        let state = lock(&self.0);
-        let mut seats = state.seats.values();
-        seats.any(|seat| lock(&seat.works_in).contains(project))
+        let all = self.all();
+        all.iter().any(|seat| seat.works_in(project))
     }
 
     pub(crate) fn working(&self) -> u32 {
-        let state = lock(&self.0);
-        let working = state.seats.values().filter(|seat| seat.works()).count();
-        u32::try_from(working).unwrap_or(u32::MAX)
+        let programs = self.programs();
+        let working = programs.iter().filter(|(_, program)| program.works());
+        u32::try_from(working.count()).unwrap_or(u32::MAX)
     }
 
     /// For whoever takes away what the lead belongs to. Refused while that one works, starts, or is
@@ -277,8 +216,8 @@ impl Leads {
     pub(crate) fn hold(&self, id: &GroupId, name: &GroupName) -> Result<Held, Error> {
         let of = LeadOf::Group(id.clone());
         let seat = self.seat(&of);
-        match Arc::clone(&seat.alone).try_lock_owned() {
-            Ok(alone) if !seat.works() => Ok(Held { of, seat, alone }),
+        match seat.try_alone() {
+            Some(alone) if !seat.works() => Ok(Held { of, seat, alone }),
             _ => Err(Error::other(format!(
                 "nothing was changed, because the group {name:?} would be gone and, as far as nook \
                  can tell, its lead does something; go to it with `nook lead --group={word}`, or \
@@ -288,34 +227,4 @@ impl Leads {
             ))),
         }
     }
-
-    /// Closes nothing if a program is in the middle of something or just starts. Returns whether
-    /// the programs end, without waiting for that.
-    pub(crate) fn close_unless_busy(&self) -> bool {
-        let mut state = lock(&self.0);
-        let mut held = Vec::new();
-        for seat in state.seats.values() {
-            match Arc::clone(&seat.alone).try_lock_owned() {
-                Ok(alone) if !seat.works() => held.push(alone),
-                _ => return false,
-            }
-        }
-        for program in state.seats.values().filter_map(|seat| seat.program()) {
-            program.stop();
-        }
-        state.is_closed = true;
-        true
-    }
-
-    /// Returns the programs that still run. To drop them ends them.
-    pub(crate) fn close(&self) -> JoinSet<()> {
-        let mut state = lock(&self.0);
-        state.is_closed = true;
-        std::mem::take(&mut state.runners)
-    }
-}
-
-// A holder that panics leaves nothing half done.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

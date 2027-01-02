@@ -51,6 +51,7 @@ fn paths_follow_the_layout() {
     assert_eq!(nook.group_dir(&group), Path::new("/n/groups/app"));
     let of = LeadOf::Group(group);
     assert_eq!(nook.lead(&of), Path::new("/n/group-leads/app"));
+    assert_eq!(nook.terminal_record(7), Path::new("/n/terminals/7.json"));
     let home = TempHome::new();
     let repo = TestRepo::init(home.path().join("repo"));
     let branch = branch::parse(repo.path(), "feature/login").unwrap();

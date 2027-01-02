@@ -81,8 +81,9 @@ impl App {
     }
 
     pub(crate) fn open_followed(&mut self, id: TaskId) {
-        if self.list_has_keys() || self.lead.is_some() {
-            // The conversation opens neither over the list of projects nor over one with a lead.
+        if self.list_has_keys() || self.console.is_some() {
+            // The conversation opens neither over the list of projects nor over a lead or a
+            // terminal.
             let project = self.spaces.shown().project.clone();
             let says = self.waits_for_you(&project, id);
             self.tell(Bottom::Message(says));
@@ -101,7 +102,7 @@ impl App {
     pub(crate) fn keys_are_for(&self, project: &ProjectKey, task: TaskId) -> bool {
         let of_a_task = match self.in_front() {
             Screen::Board | Screen::Details | Screen::Closed | Screen::Ended => true,
-            Screen::Talk | Screen::Lead | Screen::Projects => false,
+            Screen::Talk | Screen::Lead | Screen::Shell | Screen::Projects => false,
         };
         of_a_task && self.is_chosen(project, task)
     }

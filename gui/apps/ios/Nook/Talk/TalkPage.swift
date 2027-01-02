@@ -120,18 +120,7 @@ struct TalkPage: View {
             isFollowing: $isFollowing
         ) { computer.toast = say("Copied to the clipboard.") }
         .overlay(alignment: .bottomTrailing) {
-            if !isFollowing {
-                Button { talk.terminal?.follow() } label: {
-                    Label(say("Latest"), systemImage: "arrow.down")
-                        .face(.medium, 14)
-                        .foregroundStyle(Palette.onInk)
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
-                        .background(Palette.ink, in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .padding(12)
-            }
+            if !isFollowing { LatestButton { talk.terminal?.follow() } }
         }
         // What the agent asks is at the bottom.
         .overlay(alignment: .top) { Toast(computer: computer).padding(.top, 12) }
@@ -201,7 +190,7 @@ struct TalkPage: View {
 }
 
 /// What was typed while the connection broke. It is not sent again by itself.
-private struct UnsureNote: View {
+struct UnsureNote: View {
     let talk: TalkModel
     let unsure: UnsureView
 
@@ -230,7 +219,6 @@ private struct UnsureNote: View {
 
 /// The keys that answer most questions are there without scrolling.
 private struct KeyRow: View {
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.horizontalSizeClass) private var width
     let talk: TalkModel
 
@@ -262,10 +250,10 @@ private struct KeyRow: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     ForEach(Self.first + others) { key in
-                        keyButton(key.id, width: wide) { talk.press(key.key) }
+                        KeyButton(name: key.id, width: wide) { talk.press(key.key) }
                             .accessibilityLabel(key.label ?? key.id)
                     }
-                    keyButton("ctrl", width: wide, isOn: talk.isControl) { talk.isControl.toggle() }
+                    KeyButton(name: "ctrl", width: wide, isOn: talk.isControl) { talk.isControl.toggle() }
                         .accessibilityAddTraits(talk.isControl ? .isSelected : [])
                         .accessibilityHint(say("The next letter goes with it"))
                 }
@@ -274,28 +262,10 @@ private struct KeyRow: View {
         }
         .frame(height: 44)
     }
-
-    private func keyButton(
-        _ name: String, width: CGFloat, isOn: Bool = false, press: @escaping () -> Void
-    ) -> some View {
-        Button(action: press) {
-            Text(verbatim: name)
-                .face(.mono, 14)
-                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-                .lineLimit(1)
-                .fixedSize()
-                .foregroundStyle(isOn ? Palette.onInk : Palette.ink)
-                .padding(.horizontal, 6)
-                .frame(minWidth: width, minHeight: 44)
-                .background(isOn ? Palette.ink : Palette.button, in: .rect(cornerRadius: 8))
-                .opacity(isEnabled ? 1 : 0.4)
-                .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-    }
 }
 
-private struct ClearSheet: View {
+/// Ends the conversation with a lead, or a terminal.
+struct ClearSheet: View {
     @Environment(\.dismiss) private var dismiss
     let talk: TalkModel
     let onDone: (String) -> Void
@@ -325,7 +295,15 @@ extension View {
     /// The conversation over this, if it is what is in front.
     func talk(of computer: OpenComputer, if isInFront: Bool) -> some View {
         cover(isInFront ? computer.talk : nil) { computer.talk = nil } page: {
-            TalkPage(computer: computer, talk: $0)
+            page(of: $0, on: computer)
+        }
+    }
+
+    @ViewBuilder private func page(of talk: TalkModel, on computer: OpenComputer) -> some View {
+        if talk.view?.isTerminal == true {
+            ShellPage(computer: computer, talk: talk)
+        } else {
+            TalkPage(computer: computer, talk: talk)
         }
     }
 

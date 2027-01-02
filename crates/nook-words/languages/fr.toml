@@ -1485,7 +1485,7 @@
 "Task {id} has ended, and is {state}." = "La tâche {id} est terminée, à l’état « {state} »."
 "task {id} has never stopped" = "la tâche {id} ne s’est jamais arrêtée"
 "Task {id} has no issue and no pull request on GitHub." = "La tâche {id} n’a ni issue ni pull request sur GitHub."
-"task {id} has no open pull request" = "la tâche {id} n’a aucun pull request ouvert"
+"task {id} has no open pull request" = "la tâche {id} n’a aucune pull request ouverte"
 "task {id} has no recorded commit" = "la tâche {id} n’a aucun commit enregistré"
 "task {id} has no recorded prompt" = "la tâche {id} n’a aucune instruction enregistrée"
 "Task {id} has started already, so what it is asked stays." = "La tâche {id} a déjà démarré, sa demande ne change donc plus."

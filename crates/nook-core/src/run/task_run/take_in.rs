@@ -29,7 +29,7 @@ use crate::repository::bases::{Bases, has_changes_of, is_ancestor};
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
-use crate::run::by_hand::files::{self, hold_if_changed};
+use crate::run::by_hand::files;
 use crate::run::commit::compare_with;
 use crate::run::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::run::earlier::{self, Merged};
@@ -132,14 +132,10 @@ impl TaskRun<'_> {
             // If it does not move, the files are those of the commit of the task.
             return is_at(git, update.merged.clone()).await;
         }
-        let place = Some(self.place());
-        // Otherwise an earlier daemon has moved it, and the files are compared below.
-        if !is_at(git, update.merged.clone()).await? {
-            hold_if_changed(store, task.id, place.as_ref()).await;
-        }
         let moved = self.move_branch(store, task, git, (update, left_out));
         match moved.await? {
             Moved::ToMerge => {
+                let place = Some(self.place());
                 files::follow(store, task.id, place.as_ref(), &update.merged).await?;
                 Ok(true)
             }

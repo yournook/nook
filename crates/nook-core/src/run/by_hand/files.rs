@@ -313,12 +313,7 @@ impl Files {
         look: impl FnOnce(&Self) -> Result<Vec<Origin>, Error> + Send + 'static,
     ) -> Vec<Origin> {
         match self.within_limit(look) {
-            Ok(others) => {
-                if !others.is_empty() {
-                    tracing::info!(task = %self.id, ?others, "somebody changed the task");
-                }
-                others
-            }
+            Ok(others) => others,
             Err(error) => {
                 let why = describe(&error);
                 tracing::warn!(task = %self.id, why, "could not compare the files of the task");

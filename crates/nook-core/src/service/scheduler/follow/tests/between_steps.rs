@@ -340,6 +340,24 @@ async fn files_are_compared_only_as_long_as_they_hold_nothing_back() {
     fixture.assert_from_others(&[files(&["code"])], "after the release");
 }
 
+/// The person has not seen the edit, because nothing has found it yet.
+#[tokio::test]
+async fn the_end_of_a_hold_by_a_person_accepts_no_edit() {
+    let fixture = Fixture::merging_by_itself();
+    fixture.request(FAILS).await;
+    fixture.ends(TaskState::Error).await;
+    let held = fixture.scheduler.hold_merge(project(), id(1), true, None);
+    held.await.unwrap();
+    fixture.write_by_hand("new");
+    fixture.release(None).await;
+    fixture.assert_from_others(&[], "nothing was compared");
+
+    let retried = fixture.scheduler.retry(project(), id(1), None, None);
+    retried.await.unwrap();
+    fixture.ends(TaskState::Error).await;
+    fixture.assert_from_others(&[files(&["new"])], "the next run");
+}
+
 /// Such a file would keep the worktree, or stop a gate, as often as somebody looks at the files.
 #[tokio::test]
 async fn a_file_that_macos_writes_by_itself_changes_nothing() {

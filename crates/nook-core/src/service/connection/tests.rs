@@ -86,6 +86,15 @@ async fn an_overlong_line_that_ends_the_input_ends_the_connection() {
     assert_eq!(lines[1].0, Line::Eof);
 }
 
+/// It is as long as a message may be, and the client can have been cut off in it.
+#[tokio::test]
+async fn a_line_of_exactly_the_limit_that_has_no_end_is_dropped_like_a_shorter_one() {
+    let lines = read_all(vec![b'a'; MAX_LINE_BYTES]).await;
+
+    let read: Vec<Line> = lines.iter().map(|line| line.0).collect();
+    assert_eq!(read, [Line::Eof]);
+}
+
 async fn exchange(input: Vec<u8>) -> Vec<Response> {
     exchange_until_closed(input).await.0
 }
@@ -260,7 +269,7 @@ impl Client {
     }
 }
 
-fn all_of(project: &str) -> [String; 6] {
+fn all_of(project: &str) -> [String; 7] {
     [
         "snapshot",
         "slots",
@@ -268,6 +277,7 @@ fn all_of(project: &str) -> [String; 6] {
         "issue_sync",
         "no_room",
         "tasks_not_closed",
+        "tasks_not_merged",
     ]
     .map(|news| format!("{project} {news}"))
 }

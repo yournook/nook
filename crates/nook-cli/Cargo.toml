@@ -38,6 +38,7 @@ tempfile.workspace = true
 vt100.workspace = true
 
 [dev-dependencies]
+nook-protocol = { workspace = true, features = ["samples"] }
 nook-test-support.workspace = true
 proptest.workspace = true
 rusqlite.workspace = true

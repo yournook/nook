@@ -40,6 +40,7 @@ tracing-subscriber.workspace = true
 nook-protocol = { workspace = true, features = ["samples"] }
 nook-test-support.workspace = true
 proptest.workspace = true
+rustix = { workspace = true, features = ["event"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

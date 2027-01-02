@@ -970,7 +970,7 @@ async fn in_a_retry_of_nook_only_an_agent_that_is_not_to_solve_it_gives_way_to_a
         git(&["add", "added"]);
         git(&["commit", "-qm", "by hand"]);
 
-        let may = ensure_may_start(&mut store, fixture.repo.path(), "main", id(1)).await;
+        let may = ensure_may_start(&mut store, fixture.repo.path(), "main", id(1), None).await;
 
         assert_eq!(may.is_ok(), state == TaskState::Running, "{may:?}");
         assert_eq!(fixture.task().state, state);

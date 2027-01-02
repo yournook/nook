@@ -179,3 +179,40 @@ async fn a_task_that_was_dropped_meanwhile_is_not_pushed_again() {
     fixture.scheduler.blocking(push).await;
     assert_eq!(fixture.github.branch("nook/1"), None);
 }
+
+#[tokio::test]
+async fn nothing_is_pushed_if_it_would_go_elsewhere_than_confirmed() {
+    let fixture = Fixture::with_first().await;
+    let plan = fixture.scheduler.plan_pull_request(project(), id(1));
+    let plan = plan.await.unwrap();
+    let mut another_commit = plan.target.clone();
+    another_commit.commit = fixture.repo.head();
+    let mut another_pull_request = plan.target;
+    another_pull_request.pull_request = Some(99);
+
+    for target in [another_commit, another_pull_request] {
+        let title = plan.title.clone();
+        let scheduler = &fixture.scheduler;
+        let opened = scheduler.open_pull_request(project(), id(1), target, title, false);
+        let error = opened.await.unwrap_err().to_string();
+        assert!(error.contains("so nothing was pushed"), "{error}");
+    }
+
+    assert_eq!(fixture.github.pushes(), [""; 0]);
+}
+
+/// What was known about it while it was closed says nothing about it now.
+#[tokio::test]
+async fn a_pull_request_that_was_opened_again_is_not_shown_as_closed_after_a_push() {
+    let mut fixture = Fixture::with_pull_request("echo mine > code").await;
+    fixture.github.close(1);
+    fixture.round().await;
+    assert_eq!(fixture.status().state, PullRequestState::Closed);
+    fixture.github.reopen(1);
+
+    fixture.push(id(1)).await;
+
+    let task = fixture.task();
+    assert_eq!(task.pull_request.unwrap().number, 1);
+    assert_eq!(task.pull_request_status, None);
+}

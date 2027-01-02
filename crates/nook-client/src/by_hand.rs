@@ -95,6 +95,7 @@ mod tests {
             from_base: false,
             lost: lost.iter().map(|hash| line(hash)).collect(),
             after_run: true,
+            is_from_run: false,
         }
     }
 

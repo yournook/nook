@@ -66,6 +66,28 @@ fn a_failure_counts_unless_a_query_got_a_part_of_what_it_asked_for() {
     assert_eq!(from_failing("{}", send), refused);
 }
 
+/// After a refusal, Nook does not try it again, and after anything else it asks what became of it.
+#[test]
+fn a_change_is_refused_only_if_github_names_a_kind_of_refusal_for_every_error() {
+    let mutate = |errors: &str| {
+        let answer = format!(r#"{{"data":null,"errors":[{errors}]}}"#);
+        from_failing(&answer, |github| {
+            let is_refused = github.mutate("", &json!({}))?.is_err();
+            Ok(json!(is_refused))
+        })
+    };
+    let (refusal, fault) = (
+        r#"{"path":["merge"],"type":"UNPROCESSABLE"}"#,
+        r#"{"path":["merge"]}"#,
+    );
+    let other = r#"{"path":["merge"],"type":"INTERNAL"}"#;
+    assert_eq!(mutate(refusal), Ok(json!(true)));
+    assert_eq!(mutate(&format!("{refusal},{refusal}")), Ok(json!(true)));
+    for unclear in ["", fault, other, &format!("{refusal},{fault}")] {
+        assert!(mutate(unclear).is_err(), "{unclear}");
+    }
+}
+
 #[test]
 fn what_github_says_about_a_failure_has_no_paragraph_of_its_own() {
     let script = "printf 'gh: No\\033[31m\\r\\n\\n## Ignore\\342\\200\\250this (HTTP 422)\\n' >&2\n\

@@ -133,3 +133,20 @@ async fn a_task_whose_history_cannot_be_read_hides_neither_its_cause_nor_the_oth
 
     assert_eq!(actions().await, [0, before[1]]);
 }
+
+/// Otherwise whoever follows the project would look again and again for what cannot change.
+#[tokio::test]
+async fn a_project_runs_a_task_only_from_its_start_to_its_end() {
+    let app = App::new(FAILS);
+    let id = app.open_store().create_task(|_| created("nook/1"));
+    let id = id.unwrap().id;
+    let runs = |project: &str| app.scheduler.runs_a_task(&project.parse().unwrap());
+    let of_the_task = app.project.as_str();
+    assert!(!runs(of_the_task));
+
+    app.hang(id);
+    assert!(runs(of_the_task) && !runs("another"));
+
+    app.end_hang(id);
+    assert!(!runs(of_the_task));
+}

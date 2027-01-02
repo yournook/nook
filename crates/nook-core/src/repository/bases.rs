@@ -163,3 +163,6 @@ fn places_of(repo: &Path, commit: &str) -> Result<Places, Error> {
 pub(crate) fn is_ancestor(repo: &Path, ancestor: &str, commit: &str) -> Result<bool, Error> {
     git(repo, ["merge-base", "--is-ancestor", ancestor, commit]).succeeds()
 }
+
+#[cfg(test)]
+mod tests;

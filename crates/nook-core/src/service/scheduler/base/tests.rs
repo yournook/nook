@@ -282,6 +282,22 @@ async fn a_start_a_retry_and_a_recheck_have_the_gates_of_github() {
 }
 
 #[tokio::test]
+async fn a_recheck_asks_github_only_if_nothing_is_known_of_it() {
+    let on = OnGitHub::with(&TOML.replace("\"true\"", "\"false\""));
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    on.is_offline();
+    let id = on.run(WRITES).await.task.id;
+    on.answers();
+    for is_known in [false, true] {
+        let before = on.questions();
+        let recheck = scheduler.recheck(project.clone(), id, Vec::new());
+        recheck.await.unwrap();
+        on.app.end(id).await;
+        assert_eq!(on.questions() == before, is_known);
+    }
+}
+
+#[tokio::test]
 async fn a_task_passes_if_the_base_branch_is_updated_meanwhile() {
     let on = OnGitHub::new();
     let theirs = on.others_push("code", "theirs\n");

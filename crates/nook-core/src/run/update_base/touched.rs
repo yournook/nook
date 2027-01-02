@@ -42,7 +42,7 @@ pub(super) enum Was {
 }
 
 /// Another one says that the file may have changed. The second number is the size.
-type Stamp = [i64; 5];
+type Stamp = [i64; 6];
 
 /// Who has made what is there now.
 #[derive(Debug, PartialEq, Eq)]
@@ -300,6 +300,7 @@ fn stamp(now: &Metadata) -> Stamp {
         now.size().cast_signed(),
         now.mtime(),
         now.mtime_nsec(),
-        now.ctime_nsec() ^ now.ctime(),
+        now.ctime(),
+        now.ctime_nsec(),
     ]
 }

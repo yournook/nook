@@ -17,6 +17,7 @@ use crate::service::scheduler::fixture::until;
 use crate::service::scheduler::restarted_checks_tests::{kill_for_good, restart};
 use crate::service::scheduler::{NewTask, Work};
 use crate::system::error::describe;
+use crate::system::logging::logged;
 
 /// The lead runs the script `lead` of the home.
 fn on_github() -> OnGitHub {
@@ -721,4 +722,13 @@ async fn gates_that_github_had_before_give_way_to_those_that_it_has_now() {
     assert_eq!(gates_ran(&on, id), ["echo third"]);
     assert_eq!(stop_of(&on), None);
     ends(&on);
+}
+
+#[test]
+fn the_log_says_why_nook_could_not_look_at_the_gates() {
+    let project = "app".parse().unwrap();
+    let error = crate::Error::other("the disk is full");
+    let ((), log) = logged(|| super::log(&project, &error));
+    assert!(log.contains("project=app"), "{log}");
+    assert!(log.contains("the disk is full"), "{log}");
 }

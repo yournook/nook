@@ -62,45 +62,77 @@ fn with_home(
     })
 }
 
-/// The `nook.toml` is the one that [GitHub named last](crate::records::github_base) in the default branch, if the
-/// branch here is a part of that, and otherwise the one here. So a run that starts from what GitHub
-/// has gets the gates that are there. GitHub is not asked.
+/// The `nook.toml` is [the one that counts](Counts). GitHub is not asked.
 pub fn load_project(nook: &NookDir, name: &ProjectName) -> Result<(Project, LoadedConfig), Error> {
     let project = Registry::load(nook)?.find_by_name(name)?;
-    let repo = &project.git_dir;
-    let (branch, here) = default_branch_at(repo)?;
-    let home = home_settings(nook)?;
-    let takes_in_base = takes_in_base(&home, repo, &here);
-    let on_github = if takes_in_base {
-        Known::read(nook, name).on_github(repo, &branch, &here)?
-    } else {
-        None
-    };
-    let is_same = |commit| {
-        let settings = |commit| project_settings(repo, commit).ok();
-        settings(commit).is_some_and(|there| settings(&here) == Some(there))
-    };
-    let from = on_github
-        .as_ref()
-        .and_then(|it| match (it.ahead, it.behind) {
-            _ if is_same(&it.commit) => None,
-            (0, newer) => Some(SettingsFrom::GitHub {
-                branch: branch.clone(),
-                newer,
-            }),
-            (own, _) => Some(SettingsFrom::Here {
-                branch: branch.clone(),
-                own,
-            }),
-        });
-    let commit = match on_github {
-        Some(on_github) if on_github.ahead == 0 => on_github.commit,
-        _ => here,
-    };
-    let mut loaded = with_home(home, repo, &branch, commit)?;
-    loaded.settings_from = from;
-    loaded.config.take_in_base = takes_in_base;
+    let loaded = Counts::read(nook, &project)?.load(&project.git_dir)?;
     Ok((project, loaded))
+}
+
+/// Which `nook.toml` counts, also if that one is not valid: the one that [GitHub named
+/// last](crate::records::github_base) in the default branch, if the branch here is a part of that,
+/// and otherwise the one here. So a run that starts from what GitHub has gets the gates that are
+/// there.
+pub(crate) struct Counts {
+    home: Settings,
+    /// The default branch.
+    pub(crate) branch: String,
+    /// Its last commit here.
+    pub(crate) here: String,
+    /// The commit that the `nook.toml` is from.
+    pub(crate) commit: String,
+    from: Option<SettingsFrom>,
+    takes_in_base: bool,
+}
+
+impl Counts {
+    pub(crate) fn read(nook: &NookDir, project: &Project) -> Result<Self, Error> {
+        let repo = &project.git_dir;
+        let (branch, here) = default_branch_at(repo)?;
+        let home = home_settings(nook)?;
+        let takes_in_base = takes_in_base(&home, repo, &here);
+        let on_github = if takes_in_base {
+            Known::read(nook, &project.name).on_github(repo, &branch, &here)?
+        } else {
+            None
+        };
+        let is_same = |commit| {
+            let settings = |commit| project_settings(repo, commit).ok();
+            settings(commit).is_some_and(|there| settings(&here) == Some(there))
+        };
+        let from = on_github
+            .as_ref()
+            .and_then(|it| match (it.ahead, it.behind) {
+                _ if is_same(&it.commit) => None,
+                (0, newer) => Some(SettingsFrom::GitHub {
+                    branch: branch.clone(),
+                    newer,
+                }),
+                (own, _) => Some(SettingsFrom::Here {
+                    branch: branch.clone(),
+                    own,
+                }),
+            });
+        let commit = match on_github {
+            Some(on_github) if on_github.ahead == 0 => on_github.commit,
+            _ => here.clone(),
+        };
+        Ok(Self {
+            home,
+            branch,
+            here,
+            commit,
+            from,
+            takes_in_base,
+        })
+    }
+
+    pub(crate) fn load(self, repo: &Path) -> Result<LoadedConfig, Error> {
+        let mut loaded = with_home(self.home, repo, &self.branch, self.commit)?;
+        loaded.settings_from = self.from;
+        loaded.config.take_in_base = self.takes_in_base;
+        Ok(loaded)
+    }
 }
 
 /// The `nook.toml` here says it, also for the run itself. That of GitHub counts only because nook

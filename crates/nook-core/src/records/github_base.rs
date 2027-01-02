@@ -40,7 +40,8 @@ pub(crate) struct Known {
     /// Whom `branches` is from.
     #[serde(default)]
     from: Option<Origin>,
-    /// What the last run found.
+    /// What the last run found. `None` with [`is_watched`](Self::is_watched) if it could not be
+    /// read then.
     #[serde(default)]
     pub(crate) counted: Option<Counted>,
     /// Whether GitHub has named a commit since then.
@@ -64,7 +65,8 @@ struct Named {
 }
 
 impl Known {
-    /// Nothing is known if the file cannot be read, so a task starts from the branch here.
+    /// Nothing is known if the file cannot be read, so a task starts from the branch here. Somebody
+    /// can have been at work then.
     pub(crate) fn read(nook: &NookDir, project: &ProjectName) -> Self {
         let path = nook.github_base(project);
         let read = read_if_exists(&path).and_then(|bytes| match bytes {
@@ -76,7 +78,10 @@ impl Known {
         read.unwrap_or_else(|error| {
             let error = describe(&error);
             tracing::warn!(%project, error, "nobody knows what GitHub had in the base branch");
-            Self::default()
+            Self {
+                is_watched: true,
+                ..Self::default()
+            }
         })
     }
 
@@ -89,11 +94,6 @@ impl Known {
     pub(crate) fn last(&self, branch: &str) -> Option<&str> {
         let named = self.branches.get(branch)?;
         named.last().map(|named| named.commit.as_str())
-    }
-
-    /// What counted before the agents and the leads that can be at work began. `None` if nobody is.
-    pub(crate) fn watched(&self) -> Option<&Counted> {
-        self.counted.as_ref().filter(|_| self.is_watched)
     }
 
     /// The last commit of the `branch` on GitHub, if `repo` has it. For a branch that is not here.
@@ -111,7 +111,7 @@ impl Known {
     /// Whether `origin` can answer for GitHub. Another one than before somebody began to work can
     /// be theirs.
     fn trusts(&self, origin: &Origin) -> bool {
-        { self.watched() }.is_none_or(|counted| counted.origin == *origin)
+        !self.is_watched || { self.counted.as_ref() }.is_some_and(|it| it.origin == *origin)
     }
 
     /// The `branch` on GitHub next to the commit `here` that it has in `repo`. `None` if GitHub has

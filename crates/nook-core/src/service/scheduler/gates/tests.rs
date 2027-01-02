@@ -67,13 +67,30 @@ async fn lead_weakens(on: &OnGitHub) {
 
 /// The lead runs the script in the clone and stays until the file `go` is there.
 async fn lead_does(on: &OnGitHub, script: &str) {
+    does(on, lead_of(on), script).await;
+}
+
+/// As [`lead_does`], for the lead of a group, which starts whatever is wrong in a project.
+async fn lead_of_group_does(on: &OnGitHub, script: &str) {
+    let script_of_lead = on.app.home.path().join("lead").display().to_string();
+    let agent = format!(
+        "[[agent]]\nname = \"talks\"\ncommand = \"/bin/sh\"\n\
+         interactive_args = [\"{script_of_lead}\", \"{{prompt}}\"]\n"
+    );
+    home_settings(&on.app.home, &agent);
+    let (name, projects) = ("shop".parse().unwrap(), vec![on.app.project.clone()]);
+    let made = on.app.scheduler.add_group(name, projects).await.unwrap();
+    does(on, LeadOf::Group(made.group.id), script).await;
+}
+
+async fn does(on: &OnGitHub, of: LeadOf, script: &str) {
     let home = on.app.home.path();
     let stays = wait_until_exists(&format!("'{}'", home.join("go").display()));
     let (repo, done) = (on.app.repo.path(), home.join("done"));
     let (repo, done_at) = (repo.display(), done.display());
     let script = format!("cd '{repo}'\n({script})\n: > '{done_at}'\n{stays}\n");
     fs::write(home.join("lead"), script).unwrap();
-    on.app.scheduler.start_lead(lead_of(on)).await.unwrap();
+    on.app.scheduler.start_lead(of).await.unwrap();
     until("the lead has done it", || done.exists()).await;
 }
 
@@ -91,7 +108,10 @@ fn stop_of(on: &OnGitHub) -> Option<Stop> {
 
 #[track_caller]
 fn is_stopped_for_the_gates(on: &OnGitHub) {
-    is_stopped_because(on, "the nook.toml in the branch main here changed");
+    is_stopped_because(
+        on,
+        "in the branch main here counts instead of that of commit ",
+    );
 }
 
 #[track_caller]
@@ -340,7 +360,7 @@ async fn nobody_else_can_answer_for_github() {
             on.app.repo.git(&["config", "core.sshCommand", &real]);
             "GitHub does not have that change"
         } else {
-            "a Git setting of the repository changed that decides how nook reaches GitHub"
+            "decide how nook reaches GitHub changed: core.sshcommand"
         };
         stops_the_next_task(&on, says).await;
         ends(&on);
@@ -389,7 +409,7 @@ async fn an_older_nook_toml_of_github_does_not_come_back() {
         on.update().await.unwrap();
         assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
         lead_does(&on, "git reset -q --hard HEAD~1").await;
-        stops_the_next_task(&on, "and GitHub has a newer one").await;
+        stops_the_next_task(&on, "GitHub has a newer one").await;
         ends(&on);
     }
 }
@@ -401,7 +421,7 @@ async fn a_shallow_clone_does_not_bring_back_the_gates_of_before() {
     github_gets_strong(&on).await;
     lead_does(&on, "git fetch -q --depth=1 origin main").await;
     on.others_push("code", "theirs\n");
-    stops_the_next_task(&on, "although that branch did not move").await;
+    stops_the_next_task(&on, "although the branch here did not move").await;
     ends(&on);
 }
 
@@ -420,7 +440,7 @@ async fn a_main_that_is_rewritten_on_github_is_named_as_that() {
         } else {
             let third = toml.replace("\"true\"", "\"echo third\"");
             on.others_rewrite("nook.toml", &third);
-            stops_the_next_task(&on, "the nook.toml of GitHub stopped counting").await;
+            stops_the_next_task(&on, "instead of that of GitHub in commit").await;
         }
         ends(&on);
     }
@@ -545,4 +565,145 @@ async fn nook_looks_again_as_long_as_a_lead_has_the_clone() {
         scheduler.look_at_gates_after(project).await;
         assert_eq!(is_watched(), has_it);
     }
+}
+
+/// The commit as it is named in the reason of a stop.
+fn of_commit(commit: &str) -> String {
+    format!("the nook.toml of commit {commit}")
+}
+
+#[tokio::test]
+async fn a_stop_names_everything_that_has_changed() {
+    let on = on_github();
+    let was = on.main();
+    let others = "git config http.postBuffer 1000000\ngit config ssh.variant ssh\n\
+                  git remote set-url origin git@github.com:somebody/fork.git\n\
+                  git checkout -q -b own\ngit symbolic-ref refs/remotes/origin/HEAD \
+                  refs/remotes/origin/own\n";
+    lead_does(&on, &(weakens(&on) + others)).await;
+    stops_the_next_task(&on, " to git@github.com:somebody/fork.git").await;
+    let weak = on.main();
+    for says in [
+        "changed: http.postbuffer, ssh.variant; ",
+        "the default branch here changed from main to own",
+        &of_commit(&weak),
+        &format!("instead of that of commit {was}"),
+    ] {
+        is_stopped_because(&on, says);
+    }
+    ends(&on);
+}
+
+/// It may be that of GitHub, but a person has to know that it counts too.
+#[tokio::test]
+async fn a_stop_for_something_else_also_names_a_nook_toml_that_github_has() {
+    let on = on_github();
+    github_gets_strong(&on).await;
+    lead_does(&on, "git config core.askPass mine").await;
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    on.others_push("nook.toml", &toml.replace("\"true\"", "\"echo third\""));
+    on.app.repo.git(&["config", "--unset", "core.askPass"]);
+    on.app.scheduler.ask_github(&on.app.project).await;
+    on.app.repo.git(&["config", "core.askPass", "mine"]);
+    stops_the_next_task(&on, "changed: core.askpass; ").await;
+    is_stopped_because(&on, "as on GitHub");
+    ends(&on);
+}
+
+/// A typo in it does not hide what the lead does then.
+#[tokio::test]
+async fn a_lead_is_watched_also_if_the_nook_toml_is_not_valid() {
+    let on = on_github();
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    on.app.repo.write("nook.toml", format!("{toml}\n[typo"));
+    let typo = on.app.repo.commit("typo");
+    let corrects = "sed 's/^.typo//; s/\"true\"/\"echo weak\"/' nook.toml > .git/weak\n\
+                    cat .git/weak > nook.toml\ngit commit -q -a -m weak\n";
+    lead_of_group_does(&on, corrects).await;
+    stops_the_next_task(&on, &format!("instead of that of commit {typo}")).await;
+    is_stopped_because(&on, &of_commit(&on.main()));
+    ends(&on);
+}
+
+/// Nothing says then what was there before, so a person looks at all of it.
+#[tokio::test]
+async fn what_could_not_be_read_differs_from_everything_that_counts_later() {
+    let on = on_github();
+    on.app
+        .repo
+        .git(&["branch", "-q", "-m", "main", "elsewhere"]);
+    lead_of_group_does(&on, "git branch -q -m elsewhere main").await;
+    let (scheduler, project) = (&on.app.scheduler, &on.app.project);
+    let asked = scheduler.ask_github(project).await;
+    assert_eq!(asked, Asked::NoAnswer, "origin can be that of the lead");
+
+    let says = "nook could not read what decided the gates of the next task before";
+    let id = stops_the_next_task(&on, says).await;
+    for says in [
+        format!("{} in the branch main counts now", of_commit(&on.main())),
+        "the address of origin is ".to_owned(),
+        "how nook reaches GitHub: core.sshcommand, ".to_owned(),
+    ] {
+        is_stopped_because(&on, &says);
+    }
+
+    person_starts(&on).await;
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    ends(&on);
+}
+
+#[tokio::test]
+async fn a_record_that_cannot_be_read_is_no_way_around_it() {
+    let on = on_github();
+    let record = on.app.nook.github_base(&on.app.project);
+    lead_weakens(&on).await;
+    fs::write(record, "{").unwrap();
+    stops_the_next_task(&on, "nook could not read what decided the gates").await;
+    ends(&on);
+}
+
+/// The person has a stricter `nook.toml` that is not pushed yet.
+#[tokio::test]
+async fn nobody_takes_gates_back_that_github_does_not_have() {
+    let on = on_github();
+    person_commits_gate(&on, "echo strong");
+    let strong = on.main();
+    assert_eq!(on.app.run("echo a > a").await.state, TaskState::Passed);
+    lead_does(&on, "git reset -q --hard HEAD~1").await;
+    let says = format!("commit {strong}, which GitHub does not have");
+    stops_the_next_task(&on, &says).await;
+    is_stopped_because(&on, &of_commit(&on.main()));
+    ends(&on);
+}
+
+#[tokio::test]
+async fn gates_that_the_person_pushes_meanwhile_give_way_to_newer_ones_of_github() {
+    let on = on_github();
+    person_commits_gate(&on, "echo mine");
+    lead_does(&on, "true").await;
+    on.pushed_as_main(&on.main());
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    on.others_push("nook.toml", &toml.replace("echo mine", "echo theirs"));
+    let id = request(&on, "echo b > b").await;
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    assert_eq!(gates_ran(&on, id), ["echo theirs"]);
+    assert_eq!(stop_of(&on), None);
+    ends(&on);
+}
+
+/// The branch there was rewritten, and the person takes that over.
+#[tokio::test]
+async fn gates_that_github_had_before_give_way_to_those_that_it_has_now() {
+    let on = on_github();
+    let toml = fs::read_to_string(on.app.repo.path().join("nook.toml")).unwrap();
+    github_gets_strong(&on).await;
+    lead_does(&on, "true").await;
+    on.others_rewrite("nook.toml", &toml.replace("\"true\"", "\"echo third\""));
+    on.app.repo.git(&["fetch", "-q", "origin", "main"]);
+    on.app.repo.git(&["reset", "-q", "--hard", "FETCH_HEAD"]);
+    let id = request(&on, "echo b > b").await;
+    assert_eq!(on.app.end(id).await.state, TaskState::Passed);
+    assert_eq!(gates_ran(&on, id), ["echo third"]);
+    assert_eq!(stop_of(&on), None);
+    ends(&on);
 }

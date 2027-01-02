@@ -297,7 +297,7 @@ async fn a_project_that_leaves_the_group_is_watched_as_long_as_the_lead_of_the_g
     until("the project is stopped", || stop().is_some()).await;
     let reason = stop().unwrap().reason.unwrap();
     assert!(
-        reason.contains("the nook.toml in the branch main here changed"),
+        reason.contains("in the branch main here counts instead of that of commit "),
         "{reason}"
     );
 }

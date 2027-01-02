@@ -2,7 +2,8 @@
 //!
 //! nook keeps [what counted](crate::records::gates) when somebody began to work. If something else
 //! counts before the next run, and GitHub does not have it, the project stops until a person has
-//! looked at it. What GitHub has is not from an agent, which cannot push there.
+//! looked at it. What GitHub has is not from an agent, which cannot push there. What could not be
+//! read counts as something else than everything that comes later.
 
 use std::sync::{Mutex, PoisonError};
 
@@ -10,18 +11,19 @@ use nook_protocol::stop::GatesChange;
 
 use super::{Interruption, Scheduler};
 use crate::Error;
-use crate::records::config::{LoadedConfig, load_project};
-use crate::records::gates::{Before, Counted, Heard};
+use crate::records::config::{Counts, LoadedConfig};
+use crate::records::gates::{Before, Counted, Heard, remember};
 use crate::records::stop::{self, StoppedBy};
 use crate::records::task::{Task, TaskState};
-use crate::repository::project::{Project, ProjectName};
+use crate::repository::project::{Project, ProjectName, Registry};
 use crate::run::start::base::Asked;
 use crate::system::error::describe;
 
 /// The settings that count, as they were read at once.
 struct Looked {
     registered: Project,
-    loaded: LoadedConfig,
+    /// An error if they are not valid, which does not keep nook from comparing them.
+    loaded: Result<LoadedConfig, Error>,
     counts: Counted,
     change: Option<GatesChange>,
 }
@@ -59,7 +61,9 @@ impl Scheduler {
                         counts,
                         ..
                     } = looked;
-                    counts.remember(&this.0.nook, &registered, Before::Forgotten)?;
+                    let loaded = loaded?;
+                    let (nook, name) = (&this.0.nook, &registered.name);
+                    remember(nook, name, Some(counts), Before::Forgotten)?;
                     Ok::<_, Error>((registered, loaded))
                 });
                 return Ok((settings.await?, asked));
@@ -100,9 +104,11 @@ impl Scheduler {
 
     fn look_now(&self, project: &ProjectName, heard: Heard) -> Result<Looked, Error> {
         let nook = &self.0.nook;
-        let (registered, loaded) = load_project(nook, project)?;
-        let counts = Counted::read(&registered, &loaded, &self.0.environment)?;
+        let registered = Registry::load(nook)?.find_by_name(project)?;
+        let which = Counts::read(nook, &registered)?;
+        let counts = Counted::read(&registered, &which, &self.0.environment)?;
         let change = counts.change(nook, &registered, heard)?;
+        let loaded = which.load(&registered.git_dir);
         Ok(Looked {
             registered,
             loaded,
@@ -159,11 +165,10 @@ impl Scheduler {
         for project in projects {
             let name = project.clone();
             let watched = self.blocking(move |this| {
-                let Looked {
-                    registered, counts, ..
-                } = this.look_now(&name, Heard::NoAnswer)?;
+                let looked = this.look_now(&name, Heard::NoAnswer);
+                let counts = { looked.map(|it| it.counts) }.inspect_err(|error| log(&name, error));
                 // Somebody else can be at work, and have changed it.
-                counts.remember(&this.0.nook, &registered, Before::CountsIfWatched)
+                remember(&this.0.nook, &name, counts.ok(), Before::CountsIfWatched)
             });
             if let Err(error) = watched.await {
                 log(&project, &error);

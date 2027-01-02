@@ -162,3 +162,72 @@ fn a_login_in_the_address_is_not_kept() {
     assert!(!kept.contains("secret"), "{kept}");
     assert_eq!(origin.on_github().as_deref(), Some("yournook/app"));
 }
+
+/// A new token is no other GitHub.
+#[test]
+fn another_login_makes_no_other_origin() {
+    let fixture = Fixture::new();
+    fixture.set("remote.origin.url", "https://github.com/yournook/app.git");
+    fixture.set("http.proxy", "http://localhost:1");
+    fixture.set("remote.origin.proxy", "localhost:1");
+    fixture.set("url.https://github.com/.insteadOf", "https://elsewhere/");
+    fixture.set("http.https://github.com/.sslVerify", "true");
+    let before = fixture.origin();
+    let extra_header = "http.https://github.com/.extraHeader";
+    for (name, value) in [
+        (
+            "remote.origin.url",
+            "https://somebody:secret@github.com/yournook/app.git",
+        ),
+        ("http.proxy", "http://somebody:secret@localhost:1"),
+        ("remote.origin.proxy", "somebody:secret@localhost:1"),
+        (
+            "url.https://github.com/.insteadOf",
+            "https://somebody:secret@elsewhere/",
+        ),
+        (extra_header, "AUTHORIZATION: basic secret"),
+        (extra_header, "Proxy-Authorization: basic secret"),
+        (extra_header, "Cookie: secret"),
+        (extra_header, "Private-Token: secret"),
+        ("http.cookieFile", "/secret"),
+    ] {
+        fixture.set(name, value);
+        assert_eq!(fixture.origin(), before, "{name} {value}");
+    }
+    let section = |login: &str| format!("http.https://{login}github.com/");
+    let (from, to) = (section(""), section("somebody:secret@"));
+    fixture
+        .repo
+        .git(&["config", "--rename-section", &from, &to]);
+    assert_eq!(fixture.origin(), before, "a login in a name");
+
+    for (name, value) in [
+        (extra_header, "Host: localhost"),
+        (extra_header, "Authorization: secret\nHost: localhost"),
+        ("core.askPass", "Authorization: secret"),
+        ("http.proxy", "http://somebody:secret@localhost:2"),
+        ("remote.origin.proxy", "somebody:secret@localhost:2"),
+    ] {
+        let before = fixture.origin();
+        fixture.set(name, value);
+        let now = fixture.origin();
+        let name = name.to_lowercase();
+        assert_eq!(before.other_settings(&now), [name.as_str()], "{value}");
+    }
+}
+
+#[test]
+fn the_settings_that_are_not_the_same_are_named_without_their_values() {
+    let fixture = Fixture::new();
+    fixture.set("remote.origin.url", "git@github.com:yournook/app.git");
+    fixture.set("http.proxy", "localhost:1");
+    fixture.set("ssh.variant", "simple");
+    let before = fixture.origin();
+    fixture.set("http.proxy", "localhost:2");
+    fixture.repo.git(&["config", "--unset", "ssh.variant"]);
+    fixture.set("core.sshCommand", "mine");
+    let now = fixture.origin();
+    let changed = ["core.sshcommand", "http.proxy", "ssh.variant"];
+    assert_eq!(before.other_settings(&now), changed);
+    assert_eq!(now.other_settings(&before), changed);
+}

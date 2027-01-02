@@ -3,22 +3,23 @@
 //! Who made a commit or wrote a Git setting is not known. So while somebody is at work, nook keeps
 //! [`Counted`]: the `nook.toml` that counts, and whom nook asks for the one of GitHub. Another one
 //! is fine only if it says the same as the one in the commit that GitHub has named last, and has
-//! named since. Every earlier one could bring back old gates.
+//! named since. Every earlier one could bring back old gates. So could that one too, if the one
+//! before was not from GitHub: a person can have stricter gates that are not pushed yet.
 
 use std::path::Path;
 
-use nook_protocol::stop::{GatesChange, WhyChanged};
+use nook_protocol::stop::{Difference, GatesChange, WhyChanged};
+use nook_protocol::text::one_line;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use toml::Table;
 
 use crate::Error;
-use crate::records::config::{CONFIG_FILE, LoadedConfig};
+use crate::records::config::{CONFIG_FILE, Counts};
 use crate::records::github_base::{self, Known};
 use crate::repository::bases::{has_commit, is_ancestor};
-use crate::repository::branch::resolve_branch;
 use crate::repository::git::git;
-use crate::repository::project::Project;
+use crate::repository::project::{Project, ProjectName};
 use crate::repository::remote::{Origin, Remote};
 use crate::system::environment::Environment;
 use crate::system::paths::NookDir;
@@ -53,18 +54,18 @@ pub(crate) enum Before {
 }
 
 impl Counted {
-    /// What counts now.
+    /// What counts now, also if the `nook.toml` is not valid.
     pub(crate) fn read(
         project: &Project,
-        loaded: &LoadedConfig,
+        counts: &Counts,
         environment: &Environment,
     ) -> Result<Self, Error> {
         let repo = &project.git_dir;
         Ok(Self {
-            branch: loaded.branch.clone(),
-            nook_toml: hash_at(repo, &loaded.config_commit)?,
-            commit: loaded.config_commit.clone(),
-            here: resolve_branch(repo, &loaded.branch)?,
+            branch: counts.branch.clone(),
+            nook_toml: hash_at(repo, &counts.commit)?,
+            commit: counts.commit.clone(),
+            here: counts.here.clone(),
             origin: Remote::read(repo, environment)?.origin,
         })
     }
@@ -84,37 +85,63 @@ impl Counted {
         heard: Heard,
     ) -> Result<Option<GatesChange>, Error> {
         let known = Known::read(nook, &project.name);
-        let Some(before) = known.watched() else {
+        if !known.is_watched {
             return Ok(None);
-        };
-        let of = |why| {
-            Ok(Some(GatesChange {
+        }
+        let Some(before) = &known.counted else {
+            return Ok(Some(GatesChange::UnknownBefore {
                 branch: self.branch.clone(),
                 commit: self.commit.clone(),
-                why,
-            }))
+                address: one_line(&self.origin.address),
+                settings: { self.origin.settings() }.map(one_line).collect(),
+            }));
         };
-        if before.origin != self.origin {
-            let (was, is) = (&before.origin.address, &self.origin.address);
-            return of(if was == is {
-                WhyChanged::WhomNookAsks
-            } else {
-                WhyChanged::Address {
-                    was: was.clone(),
-                    is: is.clone(),
-                }
+        let mut differences = before.other_origin(self);
+        if before.branch != self.branch {
+            differences.push(Difference::DefaultBranch {
+                was: before.branch.clone(),
+                is: self.branch.clone(),
             });
         }
-        if before.branch != self.branch {
-            let was = before.branch.clone();
-            return of(WhyChanged::DefaultBranch { was });
+        if before.nook_toml != self.nook_toml {
+            let why = self.why(before, &known, &project.git_dir, heard)?;
+            if differences.is_empty() && why == WhyChanged::AsOnGitHub {
+                return Ok(None);
+            }
+            differences.push(Difference::NookToml {
+                branch: self.branch.clone(),
+                was: before.commit.clone(),
+                is: self.commit.clone(),
+                why,
+            });
         }
-        if before.nook_toml == self.nook_toml {
-            return Ok(None);
-        }
-        let repo = &project.git_dir;
-        let last = known.last(&self.branch);
-        let last = match last {
+        Ok((!differences.is_empty()).then_some(GatesChange::Changed(differences)))
+    }
+
+    fn other_origin(&self, now: &Self) -> Vec<Difference> {
+        let (was, is) = (&self.origin, &now.origin);
+        let is_elsewhere = was.address != is.address;
+        let address = is_elsewhere.then(|| Difference::Address {
+            was: one_line(&was.address),
+            is: one_line(&is.address),
+        });
+        let names = was.other_settings(is).into_iter();
+        // The address says it already.
+        let names = names.filter(|name| !is_elsewhere || *name != "remote.origin.url");
+        let names: Vec<_> = names.map(one_line).collect();
+        let settings = (!names.is_empty()).then_some(Difference::Settings(names));
+        address.into_iter().chain(settings).collect()
+    }
+
+    /// Why another `nook.toml` counts than `before`.
+    fn why(
+        &self,
+        before: &Self,
+        known: &Known,
+        repo: &Path,
+        heard: Heard,
+    ) -> Result<WhyChanged, Error> {
+        let last = match known.last(&self.branch) {
             Some(last) if has_commit(repo, last)? => Some(last),
             _ => None,
         };
@@ -122,9 +149,13 @@ impl Counted {
             && known.has_answered
             && (last == self.commit || hash_at(repo, last)? == self.nook_toml)
         {
-            return Ok(None);
+            return Ok(if before.is_from_github(known, last, repo)? {
+                WhyChanged::AsOnGitHub
+            } else {
+                WhyChanged::OwnIsGone
+            });
         }
-        of(match (heard, last) {
+        Ok(match (heard, last) {
             // Then another one counted, which was that of GitHub.
             _ if before.here == self.here => WhyChanged::CountsAgain,
             (Heard::NotOnGitHub, _) => WhyChanged::NotOnGitHub,
@@ -136,19 +167,18 @@ impl Counted {
         })
     }
 
-    /// Somebody is at work from now on who must not change this.
-    pub(crate) fn remember(
-        self,
-        nook: &NookDir,
-        project: &Project,
-        before: Before,
-    ) -> Result<(), Error> {
-        github_base::change(nook, &project.name, |known| {
-            if before == Before::Forgotten || !known.is_watched {
-                known.counted = Some(self);
-                known.has_answered = false;
-            }
-            known.is_watched = true;
+    /// Whether GitHub has named the commit, or what the commit adds to the branch there leaves the
+    /// `nook.toml` as it is. A person can have pushed it meanwhile.
+    fn is_from_github(&self, known: &Known, last: &str, repo: &Path) -> Result<bool, Error> {
+        if known.has_named(&self.branch, &self.commit) {
+            return Ok(true);
+        }
+        if !has_commit(repo, &self.commit)? {
+            return Ok(false);
+        }
+        let common = git(repo, ["merge-base", &self.commit, last]).line()?;
+        common.map_or(Ok(false), |common| {
+            Ok(hash_at(repo, &common)? == self.nook_toml)
         })
     }
 
@@ -187,6 +217,23 @@ impl Counted {
             known.is_watched = is_at_work() || is_open;
         })
     }
+}
+
+/// Somebody is at work from now on who must not change what `counts`. `None` if that cannot be read,
+/// and then everything that counts later is a change.
+pub(crate) fn remember(
+    nook: &NookDir,
+    project: &ProjectName,
+    counts: Option<Counted>,
+    before: Before,
+) -> Result<(), Error> {
+    github_base::change(nook, project, |known| {
+        if before == Before::Forgotten || !known.is_watched {
+            known.counted = counts;
+            known.has_answered = false;
+        }
+        known.is_watched = true;
+    })
 }
 
 /// The hash of everything in the `nook.toml` except the limits that say how many tasks there can be

@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, WhyNotUpdated};
+use nook_protocol::base::{BaseRefusal, BaseStatus, BaseUpdated, Unfinished, WhyNotUpdated};
 use tokio::sync::watch;
+use tokio::task::JoinSet;
 use tokio::time::{sleep, timeout};
 
 use super::Scheduler;
@@ -19,11 +20,11 @@ use crate::records::gates::Heard;
 use crate::records::github_base::{self, Known};
 use crate::records::pull_request::{FETCH_TIMEOUT, PullRequestStatus, fetch_base};
 use crate::repository::branch::{commit_at, resolve_branch};
-use crate::repository::project::ProjectName;
+use crate::repository::project::{ProjectName, Registry};
 use crate::repository::remote::Remote;
 use crate::run::refs::pulled;
 use crate::run::start::base::Asked;
-use crate::run::update_base::{self, Update};
+use crate::run::update_base::{self, Earlier, Update};
 use crate::system::error::describe;
 
 /// A run waits no longer for GitHub. The question goes on for the next one.
@@ -31,6 +32,9 @@ const LIMIT: Duration = Duration::from_secs(10);
 
 /// How often nook looks whether a person has moved the branch. That reads a few files.
 const LOOKS: Duration = Duration::from_secs(2);
+
+/// How often a new daemon looks whether Git of an update has ended that an earlier one began.
+const LOOKS_FOR_GIT: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone)]
 pub(super) enum Answer {
@@ -200,7 +204,55 @@ impl Scheduler {
             here,
             on_github,
             settings: loaded.settings_from,
+            unfinished: self.read_unfinished(project)?,
         })
+    }
+
+    /// While an update runs, its files are not as before, and that is no news.
+    fn read_unfinished(&self, project: &ProjectName) -> Result<Option<Unfinished>, Error> {
+        let turn = self.turn_to_update(project);
+        let Ok(_turn) = turn.try_lock() else {
+            return Ok(None);
+        };
+        update_base::left(&self.0.nook.base_update(project))
+    }
+
+    fn turn_to_update(&self, project: &ProjectName) -> Arc<tokio::sync::Mutex<()>> {
+        Arc::clone(self.updating().entry(project.clone()).or_default())
+    }
+
+    /// Of an update that the daemon before this one could not finish.
+    pub(crate) async fn finish_updates(self) {
+        let projects = Registry::load(&self.0.nook).unwrap_or_else(|error| {
+            tracing::error!(error = describe(&error), "could not read the projects");
+            Registry::default()
+        });
+        let mut finishing = JoinSet::new();
+        for project in projects.projects() {
+            let (this, name) = (self.clone(), project.name);
+            finishing.spawn(async move {
+                loop {
+                    match this.finish_update(&name).await {
+                        Ok(Earlier::StillRuns) => sleep(LOOKS_FOR_GIT).await,
+                        Ok(_) => break,
+                        Err(error) => {
+                            let error = describe(&error);
+                            tracing::error!(project = %name, error, "could not finish an update");
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+        finishing.join_all().await;
+    }
+
+    async fn finish_update(&self, project: &ProjectName) -> Result<Earlier, Error> {
+        let turn = self.turn_to_update(project);
+        let _turn = turn.lock().await;
+        let dir = self.0.nook.base_update(project);
+        let finished = self.blocking(move |this| update_base::finish(&dir, &this.0.environment));
+        finished.await
     }
 
     /// Ends once the status is another one than `last`. Nobody tells nook of a `git pull`.
@@ -226,12 +278,16 @@ impl Scheduler {
         let loaded = self.blocking(move |this| load_project(&this.0.nook, &name));
         let (_, loaded) = loaded.await?;
         let branch = loaded.base_branch().to_owned();
+        // This needs no GitHub.
+        if let Some(why) = self.finish_update(&project).await?.why() {
+            return Ok(Err(BaseRefusal { branch, why }));
+        }
         let mut question = self.ask_for_base(&project);
         let answer = question.wait_for(Option::is_some).await;
         let answer = answer.map_err(|_| Error::daemon_stopping())?.clone();
         let why = match answer {
             Some(Answer::Kept) => {
-                let turn = Arc::clone(self.updating().entry(project.clone()).or_default());
+                let turn = self.turn_to_update(&project);
                 // Only another update of the same branch waits for it.
                 let _turn = turn.lock().await;
                 let moved = self.blocking(move |this| this.move_base(&project, &branch));
@@ -248,7 +304,7 @@ impl Scheduler {
         Ok(Err(BaseRefusal { branch, why }))
     }
 
-    /// The caller has the turn. Git makes sure that nothing of the person is lost, so this needs no
+    /// The caller has the turn. The update makes sure that nothing of the person is lost, so this needs no
     /// other lock.
     fn move_base(
         &self,
@@ -280,7 +336,8 @@ impl Scheduler {
                 repo,
                 tasks: &tasks,
                 environment: &self.0.environment,
-                dir: &nook.project_lock(project).with_file_name("update-base"),
+                dir: &nook.base_update(project),
+                room: self.0.supervisor.room(),
                 limit: update_base::LIMIT,
             };
             if let Some(why) = update_base::move_to(update, branch, &to)? {

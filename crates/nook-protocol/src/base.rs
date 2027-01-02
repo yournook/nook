@@ -10,6 +10,7 @@ use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 use crate::event::unix_millis;
+use crate::room::size::{show, show_free};
 use crate::task::TaskId;
 use crate::text::shell_word;
 
@@ -24,6 +25,29 @@ pub struct BaseStatus {
     /// Which `nook.toml` counts for the next task. `None` if the one here says the same as that of
     /// GitHub, or if nook does not know what GitHub has.
     pub settings: Option<SettingsFrom>,
+    /// What an update left behind that Git did not finish. `None` once everything is as it was
+    /// before, or once the branch has another commit.
+    pub unfinished: Option<Unfinished>,
+}
+
+/// Nook could not put these files back after Git had failed halfway: something else changed them
+/// too, they cannot be written, or the daemon was killed meanwhile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Unfinished {
+    /// Never empty.
+    pub files: Vec<LeftFile>,
+    /// The directory with the copies from before the update. It stays as long as one of the files
+    /// is not as it was.
+    pub copies: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeftFile {
+    /// In the worktree.
+    pub path: String,
+    /// The command that brings back what was there. `None` if there was nothing, or if no command
+    /// can name it.
+    pub back: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -62,10 +86,24 @@ impl BaseStatus {
         }
     }
 
-    /// Whether `Update main` can move the branch here.
+    /// `None` if no update left anything behind.
+    #[must_use]
+    pub fn stopped_halfway(&self) -> Option<String> {
+        let left = self.unfinished.as_ref()?;
+        Some(say!(
+            one "An update of {branch} stopped halfway: {count} file needs you",
+            many "An update of {branch} stopped halfway: {count} files need you",
+            count = left.files.len(),
+            branch = self.branch
+        ))
+    }
+
+    /// Whether `Update main` can do something: move the branch here, or put back what an earlier
+    /// update has left.
     #[must_use]
     pub fn can_update(&self) -> bool {
-        { self.on_github.as_ref() }.is_some_and(|it| it.ahead == 0 && it.behind > 0)
+        self.unfinished.is_some()
+            || { self.on_github.as_ref() }.is_some_and(|it| it.ahead == 0 && it.behind > 0)
     }
 
     /// The name of the action.
@@ -285,16 +323,53 @@ pub enum WhyNotUpdated {
     Git {
         said: String,
     },
-    /// Git failed halfway, and somebody else changed these files at the same time. So only they know
-    /// what belongs there. All others are as before.
+    /// Nothing was begun, because the files would not fit.
+    NoRoom {
+        /// The bytes for the copies and the new files on this disk.
+        needs: u64,
+        free: u64,
+        /// A directory on that disk.
+        place: String,
+    },
+    /// Git of an update that an earlier daemon began. Nobody can stop it, and it can still finish.
+    StillRuns,
+    /// Git failed halfway. All files that are not named are as before.
     Unfinished {
-        said: String,
-        files: Vec<String>,
+        /// What Git said, or `None` if an earlier update has left them.
+        said: Option<String>,
+        left: Unfinished,
     },
 }
 
 /// So many files are named.
 const NAMED: usize = 3;
+
+impl fmt::Display for Unfinished {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let named = { self.files.iter() }.take(NAMED).map(|file| &*file.path);
+        let named: Vec<_> = named.collect();
+        let more = if self.files.len() > NAMED { ", …" } else { "" };
+        f.write_str(&say!(
+            "These files are not as they were before: {files}. The copies are in {copies}.",
+            files = named.join(", ") + more,
+            copies = self.copies
+        ))?;
+        let Some((path, back)) = { self.files.iter() }
+            .find_map(|file| Some((&file.path, file.back.as_ref()?)))
+        else {
+            return Ok(());
+        };
+        write!(
+            f,
+            " {}",
+            say!(
+                "This brings {file} back: {command}",
+                file = path,
+                command = back
+            )
+        )
+    }
+}
 
 impl fmt::Display for BaseRefusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -359,16 +434,32 @@ impl fmt::Display for BaseRefusal {
             WhyNotUpdated::Git { said } => {
                 say!("{branch} was not updated, because Git refused it: {said}", branch, said)
             }
-            WhyNotUpdated::Unfinished { said, files } => {
-                let more = if files.len() > NAMED { ", …" } else { "" };
-                let named: Vec<_> = files.iter().take(NAMED).map(String::as_str).collect();
-                say!(
-                    "{branch} was not updated, because Git refused it: {said}. Something else \
-                     changed these files at the same time, so look at them with git status: {files}",
-                    branch,
-                    said,
-                    files = named.join(", ") + more
-                )
+            WhyNotUpdated::NoRoom { needs, free, place } => say!(
+                "{branch} was not updated, because the files need {needs} on the disk of {place}, \
+                 which has {free} free. Nothing has changed.",
+                branch,
+                needs = show(*needs),
+                place,
+                free = show_free(*free)
+            ),
+            WhyNotUpdated::StillRuns => say!(
+                "{branch} was not updated, because Git still works on an earlier update. \
+                 Try it again once that has ended.",
+                branch
+            ),
+            WhyNotUpdated::Unfinished { said, left } => {
+                let why = match said {
+                    Some(said) => say!(
+                        "{branch} was not updated, because Git refused it: {said}.",
+                        branch,
+                        said
+                    ),
+                    None => say!(
+                        "{branch} was not updated, because an earlier update stopped halfway.",
+                        branch
+                    ),
+                };
+                format!("{why} {left}")
             }
         })
     }
@@ -378,7 +469,10 @@ impl fmt::Display for BaseRefusal {
 pub mod samples {
     use std::time::{Duration, UNIX_EPOCH};
 
-    use super::{BaseRefusal, BaseStatus, BaseUpdated, OnGitHub, SettingsFrom, WhyNotUpdated};
+    use super::{
+        BaseRefusal, BaseStatus, BaseUpdated, LeftFile, OnGitHub, SettingsFrom, Unfinished,
+        WhyNotUpdated,
+    };
     use crate::protocol::samples::Samples;
     use crate::protocol::{Request, Response};
     use crate::task::TaskId;
@@ -408,6 +502,21 @@ pub mod samples {
                 behind,
             }),
             settings,
+            unfinished: None,
+        }
+    }
+
+    /// The first of the `files` was not there before.
+    #[must_use]
+    pub fn unfinished(files: &[&str]) -> Unfinished {
+        let copies = "/home/me/.nook/projects/app/update-base/copies";
+        let files = files.iter().enumerate().map(|(number, path)| LeftFile {
+            path: (*path).to_owned(),
+            back: (number > 0).then(|| format!("cp -p '{copies}/{number}' '/repo/{path}'")),
+        });
+        Unfinished {
+            files: files.collect(),
+            copies: copies.to_owned(),
         }
     }
 
@@ -430,9 +539,19 @@ pub mod samples {
             WhyNotUpdated::Git {
                 said: "You have not concluded your merge".to_owned(),
             },
+            WhyNotUpdated::NoRoom {
+                needs: 2_500_000_000,
+                free: 1_200_000_000,
+                place: "/repo".to_owned(),
+            },
+            WhyNotUpdated::StillRuns,
             WhyNotUpdated::Unfinished {
-                said: "external filter failed".to_owned(),
-                files: ["a", "b", "c", "d"].map(str::to_owned).to_vec(),
+                said: Some("external filter failed".to_owned()),
+                left: unfinished(&["a", "b", "c", "d"]),
+            },
+            WhyNotUpdated::Unfinished {
+                said: None,
+                left: unfinished(&["new"]),
             },
         ];
         let refusal = |why| BaseRefusal {
@@ -454,7 +573,17 @@ pub mod samples {
             on_github: None,
             ..base(0, 0)
         };
-        let statuses = [Some(base(0, 3)), Some(base(2, 0)), Some(here_only), None];
+        let halfway = BaseStatus {
+            unfinished: Some(unfinished(&["new", "code"])),
+            ..base(0, 3)
+        };
+        let statuses = [
+            Some(base(0, 3)),
+            Some(base(2, 0)),
+            Some(here_only),
+            Some(halfway),
+            None,
+        ];
         let statuses = statuses.map(|base| Response::ProjectBase { base });
         let refused = refusals().into_iter().map(Response::BaseNotUpdated);
         Samples {

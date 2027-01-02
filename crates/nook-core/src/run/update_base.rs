@@ -7,30 +7,34 @@
 //! If Git cannot finish, nook puts back what Git [had changed already](before).
 
 mod before;
+mod index;
+mod raw;
+mod touched;
 
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::io;
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use nook_protocol::base::WhyNotUpdated;
+use nook_protocol::base::{Unfinished, WhyNotUpdated};
 use nook_protocol::text::plain;
 
 use rustix::process::{Pid, Signal, kill_process_group};
 use tokio::runtime::Handle;
 use tokio::time::timeout;
 
-use self::before::Before;
+use self::before::{Before, Dir};
 use crate::Error;
 use crate::records::task::Task;
 use crate::repository::branch::resolve_branch;
-use crate::repository::git::{Hooks, git, git_with_remote};
+use crate::repository::git::{Hooks, PROTOCOLS, git, git_with_remote};
 use crate::run::worktree::worktrees_on;
 use crate::system::environment::Environment;
 use crate::system::files::{canonical, file_error, remove_dir};
 use crate::system::private;
+use crate::system::room::{Room, in_home};
 use crate::system::spawn::spawn;
 
 /// For the hooks, and for filters that fetch a file, as those of Git LFS.
@@ -45,8 +49,10 @@ pub(crate) struct Update<'a> {
     pub(crate) repo: &'a Path,
     pub(crate) tasks: &'a [Task],
     pub(crate) environment: &'a Environment,
-    /// A directory of this update alone. It is deleted before and after it.
+    /// For the updates of this project alone. It is there only while one runs, or as long as
+    /// something is [left](left) of one.
     pub(crate) dir: &'a Path,
+    pub(crate) room: &'a Room,
     pub(crate) limit: Duration,
 }
 
@@ -55,6 +61,78 @@ struct Ended {
     said: String,
     is_too_late: bool,
     was_killed: bool,
+}
+
+/// What became of an earlier update.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Earlier {
+    /// Nothing is left of it.
+    Done,
+    /// It is that of a daemon that was killed.
+    StillRuns,
+    Left(Unfinished),
+}
+
+impl Earlier {
+    /// No update can begin then.
+    pub(crate) fn why(self) -> Option<WhyNotUpdated> {
+        match self {
+            Self::Done => None,
+            Self::StillRuns => Some(WhyNotUpdated::StillRuns),
+            Self::Left(left) => Some(WhyNotUpdated::Unfinished { said: None, left }),
+        }
+    }
+}
+
+/// Puts back what an earlier update has left in the clone. The caller has the turn to update.
+pub(crate) fn finish(dir: &Path, environment: &Environment) -> Result<Earlier, Error> {
+    let of = Dir(dir);
+    if let Some(mut before) = Before::read(of)?
+        && !before.is_settled()?
+    {
+        if still_runs(of)? {
+            return Ok(Earlier::StillRuns);
+        }
+        if let Some(left) = before.put_back(of, environment, false)? {
+            return Ok(Earlier::Left(left));
+        }
+    }
+    remove_dir(dir)?;
+    Ok(Earlier::Done)
+}
+
+/// What is not as before an earlier update. Starts no Git as long as nothing is left. The caller has
+/// the turn to update.
+pub(crate) fn left(dir: &Path) -> Result<Option<Unfinished>, Error> {
+    let of = Dir(dir);
+    let Some(before) = Before::read(of)? else {
+        return Ok(None);
+    };
+    if !before.is_settled()? {
+        let left = before.left(of)?;
+        // That Git can still begin to change something.
+        if left.is_some() || still_runs(of)? {
+            return Ok(left);
+        }
+    }
+    // What the person does from now on has nothing to do with the update anymore.
+    remove_dir(dir)?;
+    Ok(None)
+}
+
+/// Whether Git of the update runs, or something that it has started.
+fn still_runs(dir: Dir<'_>) -> Result<bool, Error> {
+    let said = dir.said();
+    let failed = |error| file_error(&said, &error);
+    let file = match File::open(&said) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
+        file => file.map_err(failed)?,
+    };
+    match file.try_lock() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
+        Err(TryLockError::Error(error)) => Err(failed(error)),
+    }
 }
 
 /// `to` is a later commit of the `branch`, which `repo` has. Returns why the branch stays, or
@@ -85,30 +163,37 @@ pub(crate) fn move_to(
             return Ok(Some(WhyNotUpdated::Git { said }));
         }
     };
-    remove_dir(update.dir)?;
+    if let Some(why) = finish(update.dir, update.environment)?.why() {
+        return Ok(Some(why));
+    }
     private::create_dir(update.dir).map_err(|error| file_error(update.dir, &error))?;
-    let moved = match place {
+    let why = match place {
         None => update.move_ref(branch, to),
         Some(place) => update.merge(place, branch, to),
-    };
-    if let Err(error) = remove_dir(update.dir) {
+    }?;
+    if !matches!(why, Some(WhyNotUpdated::Unfinished { .. }))
+        && let Err(error) = remove_dir(update.dir)
+    {
         tracing::warn!(%error, "could not delete the copies of an update");
     }
-    moved
+    Ok(why)
 }
 
 impl Update<'_> {
     fn merge(self, place: &Path, branch: &str, to: &str) -> Result<Option<WhyNotUpdated>, Error> {
         let from = resolve_branch(self.repo, branch)?;
-        let copies = self.dir.join("copies");
-        fs::create_dir(&copies).map_err(|error| file_error(&copies, &error))?;
-        let before = Before::keep(place, self.environment, &copies, (&from, to))?;
+        let dir = Dir(self.dir);
+        let mut before = Before::look(place, branch, (&from, to))?;
+        if let Some(why) = self.no_room(place, &before)? {
+            return Ok(Some(why));
+        }
         // The merge moves whatever is checked out.
         let head = git(place, ["symbolic-ref", "--quiet", "HEAD"]).line()?;
         if head != Some(format!("refs/heads/{branch}")) {
             let said = "another branch has just been checked out".to_owned();
             return Ok(Some(WhyNotUpdated::Git { said }));
         }
+        before.keep(dir)?;
         let args = [
             "merge",
             "--quiet",
@@ -126,15 +211,53 @@ impl Update<'_> {
         if resolve_branch(self.repo, branch)? == to {
             return Ok(None);
         }
-        let left = before.restore(ended.was_killed)?;
-        if left.is_empty() {
-            return Ok(Some(self.why(&ended)));
-        }
-        let files = { left.iter() }.map(|file| plain(&file.to_string_lossy()));
-        Ok(Some(WhyNotUpdated::Unfinished {
-            said: self.reason(&ended),
-            files: files.collect(),
+        let left = before.put_back(dir, self.environment, ended.was_killed)?;
+        Ok(Some(match left {
+            None => self.why(&ended),
+            Some(left) => WhyNotUpdated::Unfinished {
+                said: Some(self.reason(&ended)),
+                left,
+            },
         }))
+    }
+
+    /// Git deletes a file before it writes the new one, but to put everything back, both have to
+    /// fit. What cannot be measured counts as enough.
+    fn no_room(self, place: &Path, before: &Before) -> Result<Option<WhyNotUpdated>, Error> {
+        let new = self.size_of(place, before.new_blobs())?;
+        let [here, there] = [self.dir, place].map(|dir| (dir, self.room.disk(dir)));
+        let mut needs = [(here, before.size()?), (there, new)];
+        if let (Some(one), Some(other)) = (here.1, there.1)
+            && one.id == other.id
+        {
+            needs[0].1 += new;
+        }
+        let short = needs.into_iter().find_map(|((dir, disk), needs)| {
+            let free = disk?.free;
+            (free < needs).then(|| WhyNotUpdated::NoRoom {
+                needs,
+                free,
+                place: in_home(dir, std::env::home_dir().as_deref()),
+            })
+        });
+        Ok(short)
+    }
+
+    /// In a partial clone, nobody knows the size of a file before Git has fetched it. Neither does
+    /// Git know what a filter makes of one.
+    fn size_of<'b>(
+        self,
+        place: &Path,
+        blobs: impl Iterator<Item = &'b str>,
+    ) -> Result<u64, Error> {
+        let list = self.dir.join("blobs");
+        let blobs: String = blobs.map(|blob| format!("{blob}\n")).collect();
+        let list = fs::write(&list, blobs).and_then(|()| File::open(&list));
+        let list = list.map_err(|error| file_error(self.dir, &error))?;
+        let sizes = git(place, ["cat-file", "--batch-check=%(objectsize)"]);
+        let sizes = sizes.env(PROTOCOLS, "").input(list).output()?;
+        let sizes = String::from_utf8_lossy(&sizes.stdout);
+        Ok(sizes.lines().filter_map(|size| size.parse::<u64>().ok()).sum())
     }
 
     /// For a branch that is checked out nowhere. Git also refuses it while a rebase of the branch
@@ -167,11 +290,14 @@ impl Update<'_> {
 
     /// What it says goes into a file, because a hook can leave a process that keeps a pipe open.
     fn run(self, mut command: Command) -> io::Result<Ended> {
-        let said = self.dir.join("said");
+        let said = Dir(self.dir).said();
+        let to = File::create(&said)?;
+        // Git inherits the lock, so the next daemon knows whether it still runs.
+        to.lock()?;
         command
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(File::create(&said)?)
+            .stderr(to)
             // The hooks and filters have to end with Git.
             .process_group(0);
         let mut command = tokio::process::Command::from(command);

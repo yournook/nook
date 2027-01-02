@@ -1,4 +1,4 @@
-use super::samples::{base, refusals};
+use super::samples::{base, refusals, unfinished};
 use super::*;
 
 fn started(from: StartedFrom) -> String {
@@ -29,6 +29,21 @@ fn only_a_branch_that_is_part_of_what_github_has_can_be_updated() {
     };
     assert_eq!((unknown.behind(), unknown.can_update()), (None, false));
     assert_eq!(unknown.update(), "Update main");
+}
+
+/// That puts the files back, also if there is nothing newer on GitHub.
+#[test]
+fn after_an_update_that_stopped_halfway_another_one_can_do_something() {
+    let left = |files: &[&str]| BaseStatus {
+        unfinished: Some(unfinished(files)),
+        ..base(0, 0)
+    };
+    let says = left(&["a"]).stopped_halfway().unwrap();
+    assert_eq!(says, "An update of main stopped halfway: 1 file needs you");
+    let says = left(&["a", "b"]).stopped_halfway().unwrap();
+    assert_eq!(says, "An update of main stopped halfway: 2 files need you");
+    assert!(left(&["a"]).can_update());
+    assert_eq!(base(0, 3).stopped_halfway(), None);
 }
 
 #[test]
@@ -118,8 +133,17 @@ fn a_refusal_says_what_to_do() {
             "main was not updated, because task 7 has it checked out in its worktree. Check out \
              another branch there.",
             "main was not updated, because Git refused it: You have not concluded your merge",
-            "main was not updated, because Git refused it: external filter failed. Something else \
-             changed these files at the same time, so look at them with git status: a, b, c, …",
+            "main was not updated, because the files need 2.5 GB on the disk of /repo, which has \
+             1.2 GB free. Nothing has changed.",
+            "main was not updated, because Git still works on an earlier update. Try it again \
+             once that has ended.",
+            "main was not updated, because Git refused it: external filter failed. These files \
+             are not as they were before: a, b, c, …. The copies are in \
+             /home/me/.nook/projects/app/update-base/copies. This brings b back: cp -p \
+             '/home/me/.nook/projects/app/update-base/copies/1' '/repo/b'",
+            "main was not updated, because an earlier update stopped halfway. These files are not \
+             as they were before: new. The copies are in \
+             /home/me/.nook/projects/app/update-base/copies.",
         ]
     );
     let files = ["a", "b", "c", "d", "e"].map(str::to_owned).to_vec();

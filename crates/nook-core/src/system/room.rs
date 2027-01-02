@@ -227,7 +227,8 @@ impl Room {
         short
     }
 
-    fn disk(&self, path: &Path) -> Option<Disk> {
+    /// `None` if nobody can tell.
+    pub(crate) fn disk(&self, path: &Path) -> Option<Disk> {
         let measure = self.0.measure.get()?;
         // A path that cannot be looked up cannot be measured, but what is above it can.
         let is_found = |path: &&Path| path.try_exists().unwrap_or(false);
@@ -250,7 +251,7 @@ impl Room {
     }
 }
 
-fn in_home(path: &Path, home: Option<&Path>) -> String {
+pub(crate) fn in_home(path: &Path, home: Option<&Path>) -> String {
     let within = home.and_then(|home| path.strip_prefix(home).ok());
     within.map_or_else(
         || path.display().to_string(),

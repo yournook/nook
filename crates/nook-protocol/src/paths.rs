@@ -30,6 +30,9 @@
 //! │   ├── nook-before-update.db     # a copy from before the last update that changed it
 //! │   ├── git.lock                  # held while worktrees or branches change
 //! │   ├── create.lock               # held as well while a worktree is created
+//! │   ├── github-base.json         # what GitHub named as its base branch
+//! │   ├── update-base/             # what an update of the base branch changes, as it
+//! │                                    # was before, until nothing is left of it
 //! │   ├── index-<task-id>           # the files of an active task, for git
 //! │   ├── changes-<task-id>         # the same during a conversation, with
 //! │   ├── changes-<task-id>.objects/ # the files from its start
@@ -214,6 +217,12 @@ impl NookDir {
     #[must_use]
     pub fn github_base(&self, project: &ProjectName) -> PathBuf {
         self.project_dir(project).join("github-base.json")
+    }
+
+    /// What an update of the base branch needs to put everything back, if it does not finish.
+    #[must_use]
+    pub fn base_update(&self, project: &ProjectName) -> PathBuf {
+        self.project_dir(project).join("update-base")
     }
 
     #[must_use]

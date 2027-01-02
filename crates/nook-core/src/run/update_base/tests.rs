@@ -50,12 +50,14 @@ impl Fixture {
         let dir = self.home.path().join("update");
         let path = ("PATH", std::env::var("PATH").unwrap());
         let environment = Environment::from_iter([path]);
+        let room = Room::default();
         let work = move || {
             let update = Update {
                 repo: &repo,
                 tasks: &[],
                 environment: &environment,
                 dir: &dir,
+                room: &room,
                 limit,
             };
             work(update, &to)
@@ -79,6 +81,16 @@ impl Fixture {
     fn read(&self, file: &str) -> String {
         fs::read_to_string(self.repo.path().join(file)).unwrap()
     }
+}
+
+/// With what Git said.
+#[track_caller]
+fn left_by(why: Option<WhyNotUpdated>) -> (Option<String>, Vec<String>) {
+    let Some(WhyNotUpdated::Unfinished { said, left }) = why else {
+        panic!("{why:?}");
+    };
+    let files = left.files.into_iter().map(|file| file.path);
+    (said, files.collect())
 }
 
 #[tokio::test]
@@ -108,9 +120,7 @@ async fn a_file_that_somebody_else_changes_meanwhile_stays_and_is_named() {
     let fixture = Fixture::new();
     fixture.before_it_moves("echo mine > code; exit 1");
     let why = fixture.moves(LIMIT).await;
-    let Some(WhyNotUpdated::Unfinished { files, .. }) = why else {
-        panic!("{why:?}");
-    };
+    let files = left_by(why).1;
     assert_eq!(files, ["code"]);
     assert_eq!(fixture.read("code"), "mine\n");
     assert_eq!(fixture.status(), "M code", "the rest is as before");
@@ -126,9 +136,7 @@ async fn what_somebody_puts_into_a_new_directory_meanwhile_stays() {
     repo.git(&["checkout", "-q", "main"]);
     fixture.before_it_moves("echo mine > other/mine; exit 1");
     let why = fixture.moves(LIMIT).await;
-    let Some(WhyNotUpdated::Unfinished { files, .. }) = why else {
-        panic!("{why:?}");
-    };
+    let files = left_by(why).1;
     assert_eq!(files, ["other"]);
     assert_eq!(fixture.read("other/mine"), "mine\n");
     assert_eq!(fixture.read("code"), "ours\n");
@@ -140,9 +148,7 @@ async fn what_somebody_stages_meanwhile_is_not_lost() {
     let fixture = Fixture::new();
     fixture.before_it_moves("echo mine > other; git add other; exit 1");
     let why = fixture.moves(LIMIT).await;
-    let Some(WhyNotUpdated::Unfinished { files, .. }) = why else {
-        panic!("{why:?}");
-    };
+    let files = left_by(why).1;
     assert_eq!(files, ["code", "new"]);
     let staged = fixture.repo.git(&["diff", "--cached", "--name-only"]);
     assert_eq!(staged, "code\nnew\nother");

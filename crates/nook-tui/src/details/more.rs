@@ -1,3 +1,5 @@
+use nook_words::{say, within};
+
 use super::{Details, Item, ItemId, Section, Show, Tone, section};
 use crate::text::sentence;
 
@@ -48,7 +50,8 @@ fn more(seldom: &[&Section]) -> Section {
     // What follows the name of a heading counts something.
     let name = |section: &&Section| section.title.split("  ").next().map(str::to_owned);
     let names: Vec<String> = seldom.iter().filter_map(name).collect();
-    let names = sentence(&names.join(", ").to_lowercase());
+    let names = names.iter().map(|name| within(name));
+    let names = sentence(&nook_words::list(names));
     let lines = seldom.iter().flat_map(|section| {
         let items = section
             .items
@@ -58,8 +61,8 @@ fn more(seldom: &[&Section]) -> Section {
     });
     let text = lines.collect();
     let item = Item {
-        title: "More".to_owned(),
+        title: say!("More").to_owned(),
         ..Item::new(ItemId::More, names, Show::Text(text))
     };
-    section("More", Tone::Busy, vec![item])
+    section(say!("More"), Tone::Busy, vec![item])
 }

@@ -100,21 +100,26 @@ fn branches_that_changed_are_one_reason_that_shows_each_of_them() {
 
     let shown = screen(&mut app);
     for says in [
-        "▸ Ref changed",
+        "▸ Branch or tag changed",
         "╭─ Changed branches and tags ─",
         "refs/heads/a was created at c0ffee",
         "refs/heads/b was deleted at ba5e",
     ] {
         assert!(shown.contains(says), "no {says:?} on:\n{shown}");
     }
-    let row = shown.lines().find(|line| line.contains("▸ Ref changed"));
+    let row = shown
+        .lines()
+        .find(|line| line.contains("▸ Branch or tag changed"));
     assert!(!row.unwrap().contains("2 branches"), "{shown}");
     let below = { shown.lines() }.any(|line| line.contains("   2 branches or tags"));
     assert!(below, "{shown}");
 
     press(&mut app, KeyCode::Char('a'));
     let shown = screen(&mut app);
-    assert!(shown.contains("Ref changed  2 branches or tags"), "{shown}");
+    assert!(
+        shown.contains("Branch or tag changed  2 branches or tags"),
+        "{shown}"
+    );
 }
 
 #[test]

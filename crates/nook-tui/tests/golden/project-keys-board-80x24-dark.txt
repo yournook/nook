@@ -2,7 +2,7 @@
  Needs you 6
 ╭─ What you can do here ───────────────────────────────────────────────────╮12m
 │ Task 18                             Go                                   │50m
-│  enter     Open                      i         Talk to an agent or a l…  │ 1h
+│  enter     Open                      i         Open a conversation       │ 1h
 │  o         What was asked            tab       Next that needs you       │ 2h
 │  O         Issue #52 on GitHub       shift+tab The one before            │25m
 │ Move                                 n         New task                  │ 1h

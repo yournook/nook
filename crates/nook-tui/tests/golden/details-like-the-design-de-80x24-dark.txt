@@ -1,0 +1,78 @@
+ app  ? Hilfe                                 6 warten auf dich  4 von 4 laufen
+ ┏━ 1 von 6  Add rate limiting to the login… ━━ Aufgabe 18 · 12 Min. ━ ? ━ ✕ ━┓
+ ┃ ✓ Agent ─ ✗ Prüfung ─ ? Du ─ · PR                                          ┃
+ ┃ ? Unentschieden  5 Gründe, 4 nicht angesehen                               ┃
+ ┃╭─ Aufgabe ────────────────────────────────────────────────────────────────╮┃
+ ┃│ Auftrag  von GitHub                                                      │┃
+ ┃│   #52 Login has no rate limit                                     claude │┃
+ ┃│ Ansehen  ━━────────  1 von 5                                             │┃
+ ┃│ ▸ Geschützte Datei geändert  Specs are approved by humans                │┃
+ ┃│   docs/spec/auth.md:20                                                   │┃
+ ┃│ ● Geschützte Datei geändert  Tests are not deleted                       │┃
+ ┃│   tests/legacy_login.rs                                                  │┃
+ ┃╰─────────────────────────────────────────────────────────── ↓ 24 weitere ─╯┃
+ ┃╭─ docs/spec/auth.md ──────────────────────────────────────────────────────╮┃
+ ┃│ Geschützte Datei geändert: Specs are approved by humans                  │┃
+ ┃│▸+After 10 failed attempts in a minute, further attempts are refused for  │┃
+ ┃│ a minute.                                                                │┃
+ ┃│                                                                          │┃
+ ┃│  The answer never says whether the email address exists.                 │┃
+ ┃╰─ Weiter ● Geschützte Datei geändert  tests/legacy_login.rs ─ 6-8 von 11 ─╯┃
+ ┃                                                                            ┃
+ ┃  Danach  a Annehmen  r Zurückschicken   space Mehr   q Schließen           ┃
+ ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  space Mehr   enter Öffnen   a Annehmen   r Zurückschicken   i Sprechen…
+--- looks
+mbbbmndncccccnmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmoaoaaaaaaoaaaoaaaaomkmkkkmkmkkkkkkm
+.ww.x.xxx.x..xxx.xxxx.xxxxxxxx.xx.xxx.xxxxxx.ww.ggggggg.gg.g.gg.gggg.wtBtwtutww.
+nw.i.iiiii.l.v.vvvvvvv.l.x.xx.l.g.gg..........................................wn
+.wrzrzzzzzzzzzzzzzrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrw.
+.www.xxxxxxx.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+.ww.eeeeeee..eee.eeeeee......................................................ww.
+.ww...................................................................gggggg.ww.
+.ww.xxxxxxx..wwllllllll..g.ggg.g.............................................ww.
+.wwtAtBBBBBBBBBBtBBBBBtBBBBBBBBtthhhhhthhhthhhhhhhhthhthhhhhhttttttttttttttttww.
+.wwttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttww.
+.ww.w.xxxxxxxxxx.xxxxx.xxxxxxxx..ggggg.ggg.ggg.ggggggg.......................ww.
+.ww..........................................................................ww.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.g.gg.ggggggg.www.
+.wll.eeeeeeeeeeeeeeeee.lllllllllllllllllllllllllllllllllllllllllllllllllllllllw.
+.wlqyyyyyyyyyyqyyyyyqyyyyyyyyyqyyyyyqyyyqyyyyyyyyqyyqyyyyyyqqqqqqqqqqqqqqqqqqlw.
+.wlxjjjjjjpjjpjjjjjjpjjjjjjjjpjjpjpjjjjjjjpjjjjjjjpjjjjjjjjpjjjpjjjjjjjpjjjp.lw.
+.wl.jpjjjjjjjppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.lw.
+.wl..........................................................................lw.
+.wl..........................................................................lw.
+.wll.gggggg.w.ffffffffff.fffff.ffffffff........................l.ggg.ggg.gg.llw.
+.w............................................................................w.
+.wrrssssssrrzrrrrrrrrrrrzrrrrrrrrrrrrrrrrrtBBBBBttttttrtBtttttttttttrrrrrrrrrrw.
+.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww.
+mndddddnccccnmndddddnccccccnmndnccccccccnmndnccccccccccccccnmndncccccccccnmmmmmm
+
+a #191927 on #6b635b bold
+b #5b5e73 on #1c1c2b bold
+c #5b5e73 on #252536
+d #6b635b on #252536 bold
+e blue bold
+f bold
+g dim
+h dim on surface
+i green
+j green on added
+k hover on #1c1c2b
+l line
+m on #1c1c2b
+n on #252536
+o on #6b635b
+p on added
+q on note
+r on panel
+s on panel bold
+t on surface
+u on surface bold
+v red bold
+w yellow
+x yellow bold
+y yellow on note bold
+z yellow on panel bold
+A yellow on surface
+B yellow on surface bold

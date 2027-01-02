@@ -169,8 +169,8 @@ fn the_columns_take_the_shares_of_the_design_and_ready_33_cells_where_there_is_r
         (117, [23, 30, 31, 33], [11, 30, 43, 33]),
         (178, [35, 46, 56, 41], [11, 48, 75, 44]),
     ] {
-        assert_eq!(column_widths(total, false), with_a_queue, "{total}");
-        assert_eq!(column_widths(total, true), folded, "{total}");
+        assert_eq!(column_widths(total, None), with_a_queue, "{total}");
+        assert_eq!(column_widths(total, Some(11)), folded, "{total}");
     }
 }
 

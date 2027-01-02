@@ -14,11 +14,12 @@ use nook_client::update::{
 use nook_protocol::paths::NookDir;
 use nook_protocol::protocol::GroupId;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 
 use crate::Message;
 use crate::app::{App, Bottom};
 use crate::doc::{Doc, LineKind, Pager};
-use crate::input::{LETTER_HINT, WHEEL_ROWS};
+use crate::input::{WHEEL_ROWS, letter_hint};
 use crate::last::Last;
 use crate::machine::MachineId;
 
@@ -73,12 +74,15 @@ impl NewVersion {
                 lines.push((LineKind::Plain, String::new()));
                 let version = newer.version;
                 if let Some(notes) = &newer.notes {
-                    lines.push((LineKind::Quiet, format!("What is new in nook {version}:")));
+                    lines.push((
+                        LineKind::Quiet,
+                        say!("What is new in nook {version}:", version),
+                    ));
                     lines.push((LineKind::Plain, String::new()));
                     let notes = notes.lines().map(str::to_owned);
                     lines.extend(notes.map(|line| (LineKind::Plain, line)));
                 } else {
-                    let says = format!("The page of nook {version} says what is new.");
+                    let says = say!("The page of nook {version} says what is new.", version);
                     lines.push((LineKind::Quiet, says));
                 }
             }
@@ -282,7 +286,7 @@ impl App {
         if let KeyCode::Char(char) = key.code
             && !char.is_ascii()
         {
-            self.bottom = Bottom::Wrong(LETTER_HINT.to_owned());
+            self.bottom = Bottom::Wrong(letter_hint().to_owned());
             return;
         }
         let is_control = key.modifiers == KeyModifiers::CONTROL;

@@ -2,6 +2,7 @@ use nook_protocol::pattern::PathPattern;
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::scheduler::{NewTask, Work};
+use nook_words::say;
 
 use super::Form;
 use crate::field::Field;
@@ -26,12 +27,15 @@ impl Form {
 pub(crate) fn says(form: &Form, theme: Theme, room: usize) -> Says {
     let (title, ask) = match &form.way {
         Way::Issue(issue) => (
-            format!("New task for issue #{}", issue.number),
-            format!("From issue #{}. Change the text as you like.", issue.number),
+            say!("New task for issue #{number}", number = issue.number),
+            say!(
+                "From issue #{number}. Change the text as you like.",
+                number = issue.number
+            ),
         ),
         Way::Write | Way::Pick => (
-            "New task".to_owned(),
-            "What should the agent do?".to_owned(),
+            say!("New task").to_owned(),
+            say!("What should the agent do?").to_owned(),
         ),
     };
     let text = theme.fg(Hue::Text);
@@ -50,7 +54,7 @@ pub(super) fn request(
     let text = form.text.text();
     let is_empty = text.trim().is_empty();
     if is_empty && !form.talks {
-        return Err("The prompt is empty.".to_owned());
+        return Err(say!("The prompt is empty.").to_owned());
     }
     let scope = form.scope.text().split_whitespace();
     let scope: Result<Vec<PathPattern>, _> = scope.map(str::parse).collect();

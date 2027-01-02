@@ -171,7 +171,7 @@ fn a_push_to_an_open_pull_request_has_no_field() {
     let shown = give_plan(&mut app, Ok(behind));
 
     assert!(shown.contains("Push task 1 to pull request #40?"));
-    assert!(shown.contains("1 of them are not from the task"), "{shown}");
+    assert!(shown.contains("1 of them is not from the task"), "{shown}");
     assert!(!shown.contains("draft"), "{shown}");
     press(&mut app, KeyCode::Enter);
     let Request::OpenPullRequest { target, .. } = only_request(&mut app).2 else {

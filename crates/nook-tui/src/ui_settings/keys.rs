@@ -9,10 +9,11 @@ mod sequence;
 
 use std::fmt;
 
+use nook_words::say;
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
-use super::unknown;
+use super::{no_table, unknown};
 pub use in_use::{KeyName, Keys, Window};
 pub use sequence::Sequence;
 
@@ -34,12 +35,12 @@ use Screen::{Board, Closed, Details, Ended, Lead, Projects, Talk};
 impl fmt::Display for Screen {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Board => "on the board",
-            Self::Details => "in the details of a task",
-            Self::Closed => "in the list of the closed tasks",
-            Self::Talk | Self::Ended => "in the conversation with an agent",
-            Self::Lead => "in the conversation with a lead",
-            Self::Projects => "in the list of projects",
+            Self::Board => say!("on the board"),
+            Self::Details => say!("in the details of a task"),
+            Self::Closed => say!("in the list of the closed tasks"),
+            Self::Talk | Self::Ended => say!("in the conversation with an agent"),
+            Self::Lead => say!("in the conversation with a lead"),
+            Self::Projects => say!("in the list of projects"),
         })
     }
 }
@@ -303,7 +304,12 @@ fn code(text: &str) -> Option<Code> {
 }
 
 fn parse(text: &str, reader: Reader) -> Result<Key, String> {
-    let unknown = || format!("`{text}` is no key, expected one such as a, ctrl+a, enter, or f5");
+    let unknown = || {
+        say!(
+            "`{text}` is no key, expected one such as a, ctrl+a, enter, or f5",
+            text,
+        )
+    };
     let mut key = Key {
         code: Code::Char(' '),
         ctrl: false,
@@ -319,7 +325,7 @@ fn parse(text: &str, reader: Reader) -> Result<Key, String> {
             "alt" => key.alt = true,
             "shift" => key.shift = true,
             "cmd" if reader == Reader::Gui => key.cmd = true,
-            "cmd" => return Err(format!("`{text}`: a terminal never sends cmd")),
+            "cmd" => return Err(say!("`{text}`: a terminal never sends cmd", text)),
             _ => return Err(unknown()),
         }
         rest = after;
@@ -329,7 +335,7 @@ fn parse(text: &str, reader: Reader) -> Result<Key, String> {
         && key.shift
     {
         if !char.is_ascii_alphabetic() {
-            return Err(format!("`{text}`: write the character that shift makes"));
+            return Err(say!("`{text}`: write the character that shift makes", text));
         }
         key.code = Code::Char(char.to_ascii_uppercase());
         key.shift = false;
@@ -342,13 +348,13 @@ fn parse(text: &str, reader: Reader) -> Result<Key, String> {
 
 /// Whether a terminal sends `key` as itself and nook does not keep it, or why not.
 fn sent_apart(key: Key) -> Result<(), String> {
-    let same = |other| Err(format!("a terminal sends the same for it and {other}"));
+    let same = |other| Err(say!("a terminal sends the same for it and {other}", other));
     match (key.ctrl, key.alt, key.shift, key.code) {
         (false, false, false, Code::Named("esc")) => {
-            Err("esc always goes back, and cannot be changed".to_owned())
+            Err(say!("esc always goes back, and cannot be changed").to_owned())
         }
         (true, false, false, Code::Char('c')) => {
-            Err("ctrl+c twice always leaves nook, and cannot be changed".to_owned())
+            Err(say!("ctrl+c twice always leaves nook, and cannot be changed").to_owned())
         }
         (true, false, false, Code::Char('i')) => same("tab"),
         (true, false, false, Code::Char('m')) => same("enter"),
@@ -363,7 +369,7 @@ fn sent_apart(key: Key) -> Result<(), String> {
         | (false, true, false, Code::Char('a'..='z' | '0'..='9'))
         | (false, false, true, Code::Named("tab"))
         | (false, false, false, _) => Ok(()),
-        _ => Err("not every terminal sends it as a key of its own".to_owned()),
+        _ => Err(say!("not every terminal sends it as a key of its own").to_owned()),
     }
 }
 
@@ -411,7 +417,7 @@ impl Found {
     pub(super) fn add(&mut self, of: Of, name: &str, at: usize, value: &DeValue<'_>) {
         let Some(windows) = value.as_table() else {
             let found = value.type_str();
-            let what = format!("{name}: expected a table, found {found}");
+            let what = format!("{name}: {}", no_table(found));
             self.problems.push((at, what));
             return;
         };
@@ -424,7 +430,7 @@ impl Found {
                     self.add_actions(of, window, &name, actions);
                     continue;
                 }
-                (Some(_), None) => format!("expected a table, found {}", value.type_str()),
+                (Some(_), None) => no_table(value.type_str()),
                 (None, _) => unknown(&Window::ALL.map(Window::name)),
             };
             self.problems.push((at, format!("{name}: {why}")));
@@ -436,8 +442,8 @@ impl Found {
             let (at, verb) = (verb.span().start, verb.get_ref());
             let action = match KeyAction::named(verb) {
                 Some(action) if window.has(action) => Ok(action),
-                Some(_) => Err(format!("it does nothing {window}")),
-                None => Err("unknown name. `nook ui` lists all of them".to_owned()),
+                Some(_) => Err(say!("it does nothing {place}", place = window)),
+                None => Err(say!("unknown name. `nook ui` lists all of them").to_owned()),
             };
             let read = action.and_then(|action| {
                 let keys = keys_in(value, of)?;
@@ -463,12 +469,16 @@ fn can_have(window: Window, action: KeyAction, keys: &[Sequence]) -> Result<(), 
     if let Some(two) = two
         && (window, action) == (Window::Board, KeyAction::Talk)
     {
-        let why = "it needs a single key here, because on the board another one follows it";
+        let why = say!("it needs a single key here, because on the board another one follows it");
         return Err(format!("`{two}`: {why}"));
     }
     let mut pairs = { keys.iter() }.flat_map(|one| keys.iter().map(move |other| (one, other)));
     match pairs.find(|(one, other)| one != other && one.begins(**other)) {
-        Some((one, other)) => Err(format!("{other} begins with {one}, which does it already")),
+        Some((one, other)) => Err(say!(
+            "{other} begins with {one}, which does it already",
+            other,
+            one,
+        )),
         None => Ok(()),
     }
 }
@@ -480,7 +490,7 @@ fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Sequence>, String
     };
     let one = |value: &DeValue<'_>| {
         let found = value.type_str();
-        let expected = || format!("expected a key or a list of keys, found {found}");
+        let expected = || say!("expected a key or a list of keys, found {found}", found);
         Sequence::read(value.as_str().ok_or_else(expected)?, reader)
     };
     let value = value.get_ref();
@@ -490,7 +500,7 @@ fn keys_in(value: &Spanned<DeValue<'_>>, of: Of) -> Result<Vec<Sequence>, String
     }?;
     if !keys.is_empty() && keys.iter().all(Sequence::is_kept_by_macos) {
         let keys = as_written(&keys);
-        let why = "macOS keeps it for itself, so the action needs another key too";
+        let why = say!("macOS keeps it for itself, so the action needs another key too");
         return Err(format!("{keys}: {why}"));
     }
     Ok(keys)

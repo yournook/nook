@@ -3,6 +3,7 @@ use nook_protocol::fix::{Fault, FixPlan};
 use nook_protocol::project::ProjectName;
 use nook_protocol::protocol::Request;
 use nook_protocol::task::TaskId;
+use nook_words::say;
 
 use super::{Form, Row};
 use crate::action::Action;
@@ -11,7 +12,7 @@ use crate::field::Field;
 use crate::form_view::says::Says;
 use crate::parts::Button;
 use crate::preview::Preview;
-use crate::text::{fit, sentence, wrap_words};
+use crate::text::{fit, sentence, wrap_between_words};
 use crate::theme::{Hue, Theme};
 
 use ratatui::crossterm::event::KeyCode;
@@ -79,10 +80,10 @@ pub(super) fn request(
     agent: Option<String>,
 ) -> Result<Request, String> {
     let plan = form.fix.plan.seen();
-    let plan = plan.ok_or("What is wrong has just been read. Look at it first.")?;
+    let plan = plan.ok_or(say!("What is wrong has just been read. Look at it first."))?;
     let text = form.text.text();
     if text.trim().is_empty() {
-        return Err("The prompt is empty.".to_owned());
+        return Err(say!("The prompt is empty.").to_owned());
     }
     // The field does not keep every character as it was.
     let (prompt, as_of) = if text == form.first {
@@ -102,16 +103,20 @@ pub(super) fn request(
 
 pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says {
     let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
-    let mut says = Says::new(format!("Fix task {task}?"), room);
-    let waits = "Looking at what is wrong…";
+    let mut says = Says::new(say!("Fix task {task}?", task), room);
+    let waits = say!("Looking at what is wrong…");
     let Some(plan) = says.plan(&form.fix.plan, waits, None, theme) else {
         return says;
     };
     if let Some(number) = plan.pull_request {
         says.title = if form.is_about_closed() {
-            format!("PR #{number} was closed. Do task {task} again?")
+            say!(
+                "PR #{number} was closed. Do task {task} again?",
+                number,
+                task
+            )
         } else {
-            format!("Fix PR #{number}?")
+            say!("Fix PR #{number}?", number)
         };
     }
     for report in &plan.faults {
@@ -127,40 +132,49 @@ pub(crate) fn says(form: &Form, task: TaskId, theme: Theme, room: usize) -> Says
     says.after("", text);
     if form.fix.edits {
         if form.fix.is_old {
-            let line = "You wrote this before something else went wrong. It is not in it.";
+            let line = say!("You wrote this before something else went wrong. It is not in it.");
             says.after(line, theme.bold(Hue::Yellow));
         }
-        says.after("What the agent is told", text);
+        says.after(say!("What the agent is told"), text);
         return says;
     }
-    let does = if form.is_about_closed() {
-        "does the task again in another way"
-    } else if plan.faults.len() > 1 {
-        "fixes all of it in one run"
-    } else {
-        "fixes it"
-    };
+
     let gets = evidence(plan);
-    let told = if gets.is_empty() {
-        format!("The agent {does}.")
-    } else {
-        format!("The agent gets {gets} and {does}.")
+    let told = match (
+        form.is_about_closed(),
+        plan.faults.len() > 1,
+        gets.is_empty(),
+    ) {
+        (true, _, true) => say!("The agent does the task again in another way.").to_owned(),
+        (true, _, false) => {
+            say!(
+                "The agent gets {gets} and does the task again in another way.",
+                gets
+            )
+        }
+        (_, true, true) => say!("The agent fixes all of it in one run.").to_owned(),
+        (_, true, false) => say!(
+            "The agent gets {gets} and fixes all of it in one run.",
+            gets
+        ),
+        (_, false, true) => say!("The agent fixes it.").to_owned(),
+        (_, false, false) => say!("The agent gets {gets} and fixes it.", gets),
     };
-    for line in wrap_words(&told, room, EVIDENCE_ROWS) {
+    for line in wrap_between_words(&told, room, EVIDENCE_ROWS) {
         says.after(&line, text);
     }
     let then = if form.is_about_closed() {
-        "Then all gates run. The result needs a new pull request."
+        say!("Then all gates run. The result needs a new pull request.")
     } else {
-        "Then all gates run."
+        say!("Then all gates run.")
     };
     says.after(then, text);
     if plan.ignored_comments > 0 {
-        let count = match plan.ignored_comments {
-            1 => "1 comment is".to_owned(),
-            count => format!("{count} comments are"),
-        };
-        let line = format!("{count} left out, from people outside the repository.");
+        let line = say!(
+            one "{count} comment is left out, from people outside the repository.",
+            many "{count} comments are left out, from people outside the repository.",
+            count = plan.ignored_comments
+        );
         says.after(&line, theme.fg(Hue::Yellow));
     }
     says
@@ -172,11 +186,11 @@ fn evidence(plan: &FixPlan) -> String {
         let has_details = !report.details.is_empty();
         let one = match &report.fault {
             Fault::GateNotPassed { name } | Fault::CheckFailed { name } if has_details => {
-                format!("the log of {}", one_line(name))
+                say!("the log of {name}", name = one_line(name))
             }
-            Fault::Conflict { .. } => "the files in conflict".to_owned(),
+            Fault::Conflict { .. } => say!("the files in conflict").to_owned(),
             Fault::ChangesRequested { .. } | Fault::Closed if has_details => {
-                "the comments".to_owned()
+                say!("the comments").to_owned()
             }
             _ => continue,
         };
@@ -185,7 +199,9 @@ fn evidence(plan: &FixPlan) -> String {
         }
     }
     match all.split_last() {
-        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, rest)) if !rest.is_empty() => {
+            nook_words::and([nook_words::list(rest), last.clone()])
+        }
         _ => all.concat(),
     }
 }
@@ -193,14 +209,14 @@ fn evidence(plan: &FixPlan) -> String {
 pub(crate) fn buttons(app: &App, form: &Form) -> Vec<Button> {
     let mut all = Vec::new();
     if form.fix.plan.plan().is_some() {
-        all.push(Button::new(KeyCode::Char('e'), "e", "Edit"));
+        all.push(Button::new(KeyCode::Char('e'), "e", say!("Edit")));
     }
-    all.push(Button::new(KeyCode::Char('i'), "i", "Talk"));
+    all.push(Button::new(KeyCode::Char('i'), "i", say!("Talk")));
     if app.can_run_as_asked(form) {
-        all.push(Button::new(KeyCode::Char('f'), "f", "Run as asked"));
+        all.push(Button::new(KeyCode::Char('f'), "f", say!("Run as asked")));
     }
     if form.is_about_closed() {
-        all.push(Button::new(KeyCode::Char('D'), "D", "Drop"));
+        all.push(Button::new(KeyCode::Char('D'), "D", say!("Drop")));
     }
     all
 }

@@ -2,6 +2,7 @@ use nook_client::clock::Now;
 use nook_protocol::board::Group;
 use nook_protocol::config::Kind;
 use nook_protocol::task::{Task, TaskId};
+use nook_words::say;
 
 use super::{App, Bottom, Layout, Link, contains};
 use crate::details::{Details, Told};
@@ -108,11 +109,14 @@ impl App {
     pub(crate) fn waits_for_you(&self, project: &ProjectKey, task: TaskId) -> String {
         let then = if self.is_chosen(project, task) {
             let opens = name(self.settings.keys(), KeyAction::TalkToTask);
-            format!("On the board, {opens} opens the conversation.")
+            say!("On the board, {opens} opens the conversation.", opens)
         } else {
-            "Choose it to open the conversation.".to_owned()
+            say!("Choose it to open the conversation.").to_owned()
         };
-        format!("The agent of task {task} waits for you. {then}")
+        nook_words::sentences([
+            say!("The agent of task {id} waits for you.", id = task),
+            then,
+        ])
     }
 
     pub(crate) fn show(&mut self, project: &ProjectKey) {
@@ -202,7 +206,7 @@ impl App {
         if let Some(&next) = around(needs, self.spaces.selected(), forward).first() {
             self.choose(next);
         } else if !self.go_to_a_project_that_needs_you(forward) {
-            self.bottom = Bottom::done("No task needs you.");
+            self.bottom = Bottom::done(say!("No task needs you."));
         }
     }
 
@@ -225,7 +229,7 @@ impl App {
             Some(card) if self.closed.is_some() => self.select_closed(card),
             Some(card) => self.choose(card),
             None => {
-                self.bottom = Bottom::Wrong(format!("No task has \"{text}\" in it."));
+                self.bottom = Bottom::Wrong(say!("No task has \"{text}\" in it.", text));
             }
         }
     }

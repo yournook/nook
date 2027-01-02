@@ -3,6 +3,8 @@
 use std::borrow::Cow;
 use std::ops::RangeInclusive;
 
+use nook_words::say;
+
 use crate::keys::{self, Press};
 use crate::motion::Motion;
 use crate::text::{width, wrap};
@@ -151,7 +153,7 @@ pub(crate) fn out_of_view(first: usize, room: usize, total: usize) -> String {
     if first + below == 0 {
         return String::new();
     }
-    format!("↑ {first}  ↓ {below} more")
+    format!("↑ {first}  ↓ {}", say!("{count} more", count = below))
 }
 
 /// Also returns how many of the `rows` of the list are left. The error has the row below the list,

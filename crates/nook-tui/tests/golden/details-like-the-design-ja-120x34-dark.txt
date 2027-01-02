@@ -1,0 +1,113 @@
+ app  ? ヘルプ                                                                                   確認待ち6件  実行中4/4
+                     │
+  プ┏━ 1/6  Add rate limiting to the login endpoint ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ タスク18 · 12分 ━ ? ━ ✕ ━┓ 2
+    ┃ ✓ 作業 ─ ✗ 検査 ─ ? あなた ─ · PR                               承認すると先へ進み、会話すると作業に戻ります ┃──
+▌ 1 ┃ ? 未判断  理由5件、未確認4件                                                                                 ┃ ─╮
+▌   ┃╭─ タスク ───────────────────────────────────╮ ╭─ docs/spec/auth.md ─────────────────────────────────────────╮┃… │
+    ┃│ 指示  GitHubから                           │ │ 保護されたファイルの変更: Specs are approved by humans      │┃  │
+    ┃│   #52 Login has no rate limit       claude │ │ file docs/spec/auth.md                                      │┃──╯
+    ┃│ 確認する理由  ━━────────  1/5              │ │ @@ -18,9 +18,9 @@ ## Login                                  │┃
+    ┃│ ▸ 保護されたファイルの変更  Specs are app… │ │  A login needs an email address and a password.             │┃ ─╮
+    ┃│   docs/spec/auth.md:20                     │ │                                                             │┃… │
+    ┃│ ● 保護されたファイルの変更  Tests are not… │ │ -After 5 failed attempts the account is locked for 15 minut │┃  │
+    ┃│   tests/legacy_login.rs                    │ │ es, and an email is sent.                                   │┃──╯
+    ┃│ ● 高いリスク  A dependency changed         │ │▸+After 10 failed attempts in a minute, further attempts are │┃
+    ┃│   Cargo.lock                               │ │  refused for a minute.                                      │┃
+    ┃│ ● 検査が不合格  mutation: exit code 2      │ │                                                             │┃
+    ┃│   mutation                                 │ │  The answer never says whether the email address exists.    │┃
+    ┃│ ● 結果の変化  test: exit code 101 before,… │ │                                                             │┃
+    ┃│   test                                     │ │ -Example: the sixth attempt with a correct password is refu │┃
+    ┃│ 検査                                       │ │ sed.                                                        │┃
+    ┃│   ✓ format                            2.3s │ │ +Example: the eleventh attempt within a minute is refused.  │┃
+    ┃│   ✓ lint                              2.3s │ │                                                             │┃
+    ┃│   ✓ test                              2.3s │ │                                                             │┃
+    ┃│   ✗ mutation  終了コード2             2.3s │ │                                                             │┃
+    ┃│ コミット  3                                │ │                                                             │┃
+    ┃│   ccccccc Limit the login attempts per em… │ │                                                             │┃
+    ┃╰───────────────────────────────── ほか↓ 11 ─╯ ╰─ 次 ● 保護されたファイルの変更  tests/legacy_login.rs ──────╯┃
+    ┃  次  a 5件すべて承認    r 差し戻し   または   i エージェントとの会話    O GitHubで開く                       ┃
+    ┃        未確認4件                                                                                             ┃
+    ┃                                                                                                              ┃
+    ┃  space その他   q 閉じる   tab 次   t 再開   c 再検査   o タスク   D 取りやめ                       j k 理由 ┃
+    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+  + プロジェクト追加 │
+  space その他   enter 開く   a 承認   r 差し戻し   i 会話…   n 新規
+--- looks
+xgggxyiyhEhEhEyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxzaEaEaEaEaaEzxuEuEuEuuux
+.....................b..................................................................................................
+..eELL.MMM..MMM.MMMM.MMMMMMMM.MM.MMM.MMMMM.MMMMMMMM.LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.mEmEmEmm.m.mmmE.LFQFLFGFLL.d..
+....L.p.pEpE.w.I.IEIE.w.M.MEMEME.w.m.mm...............................mEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmEmE.Lcc..
+vyvyLCOCOEOEOECCCECECCECECECECECCECCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCL.bb.
+vyyzLLL.MEMEME.LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.ww.jjjjjjjjjjjjjjjjj.wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwLf.b.
+....LL.jEjE..jjjjjjjEjE...........................L.wBNENENENENENENENENENENENENBNNNNNBNNNBNNNNNNNNBNNBNNNNNNBBBBBBwL..b.
+....LL.....................................mmmmmm.L.w.jjjj.jjjjjjjjjjjjjjjjj......................................wLbbb.
+....LL.MEMEMEMEMEME..LLwwwwwwww..mmm..............L.w.ll.lllll.lllll.ll.ll.lllll..................................wL....
+....LLFPFQEQEQEQEQEQEQEQEQEQEQEQEFFoooooFoooFooooFL.w.............................................................wL.bb.
+....LLFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFL.w.............................................................wLf.b.
+....LL.L.MEMEMEMEMEMEMEMEMEMEMEME..mmmmm.mmm.mmmm.L.w.JJJJJJDJDJJJJJJDJJJJJJJJDJJJDJJJJJJJDJJDJJJJJJDJJJDJJDJJJJJ.wL..b.
+....LL............................................L.w.JJJDJJJDJJDJJJJJDJJDJJJJJDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.wLbbb.
+....LL.L.MEMEMEMEME..m.mmmmmmmmmm.mmmmmmm.........L.wMrrrrrrArrArrrrrrArrrrrrrrArrArArrrrrrrArrrrrrrArrrrrrrrArrr.wL....
+....LL............................................L.w.ArrrrrrrArrrArArrrrrrrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA.wL....
+....LL.L.MEMEMEMEMEME..mmmmmmmmm.mmmm.mmmm.m......L.w.............................................................wL....
+....LL............................................L.w.............................................................wL....
+....LL.L.MEMEMEMEME..mmmmm.mmmm.mmmm.mmm.mmmmmmmm.L.w.............................................................wL....
+....LL............................................L.w.JJJJJJJJJDJJJDJJJJJDJJJJJJJDJJJJDJDJJJJJJJDJJJJJJJJDJJDJJJJ.wL....
+....LL.jEjE.......................................L.w.JJJJDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD.wL....
+....LL...q...................................mmmm.L.w.rrrrrrrrrArrrArrrrrrrrArrrrrrrArrrrrrArArrrrrrArrArrrrrrrrA.wL....
+....LL...q...................................mmmm.L.w.............................................................wL....
+....LL...q...................................mmmm.L.w.............................................................wL....
+....LL...I.HHHHHHHH..HEHEHEHEHEH.............mmmm.L.w.............................................................wL....
+....LL.jEjEjEjE..j................................L.w.............................................................wL....
+....LL............................................L.w.............................................................wL....
+....LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.mEmEm.mm.LL.ww.mE.L.kEkEkEkEkEkEkEkEkEkEkEkE........................wwwwwwwL....
+....L..kE.FQFssEsEsEsEsEsEF..FQFKEKEKEKEF..mEmEmE..FQFFEFEFEFEFEFEFEFEFEFEF..FQFFFFFFFFEFEFEF......................L....
+....L........LELELELLE.............................................................................................L....
+....L..............................................................................................................L....
+....LCFQQQQQFFEFEFEFCFQFFEFEFEFCFQQQFFEFCFQFFEFEFCFQFFEFEFEFCFQFFEFEFEFCFQFFEFEFEFEFCCCCCCCCCCCCCCCCCCCCCCnCnCnEnECL....
+....LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL....
+..t.tEtEtEtEtEtEtEtE.b..................................................................................................
+xyiiiiiyhEhEhEyxyiiiiiyhEhEyxyiyhEhEyxyiyhEhEhEhEyxyiyhEhEhyxyiyhEhEyxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+a #191927 on #6b635b bold
+b #323345
+c #4e6356
+d #4e6356 bold
+e #5b4e74 bold
+f #5b5e73
+g #5b5e73 on #1c1c2b bold
+h #5b5e73 on #252536
+i #6b635b on #252536 bold
+j blue bold
+k bold
+l cyan
+m dim
+n dim on panel
+o dim on surface
+p green
+q green bold
+r green on added
+s green on surface bold
+t hover
+u hover on #1c1c2b
+v hover on #252536
+w line
+x on #1c1c2b
+y on #252536
+z on #6b635b
+A on added
+B on note
+C on panel
+D on removed
+E on reset
+F on surface
+G on surface bold
+H red
+I red bold
+J red on removed
+K red on surface bold
+L yellow
+M yellow bold
+N yellow on note bold
+O yellow on panel bold
+P yellow on surface
+Q yellow on surface bold

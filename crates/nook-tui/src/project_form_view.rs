@@ -1,4 +1,5 @@
 use nook_protocol::project::group::GroupName;
+use nook_words::say;
 
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
@@ -8,8 +9,8 @@ use crate::app::App;
 use crate::form_view::{VALUE_AT, WIDTH, centered, field, find_row, finder, foot, put_error};
 use crate::issues_view::around;
 use crate::parts::{Button, out_of_view, scrolled};
-use crate::project_form::{Change, PATH_HINT, ProjectForm, quoted};
-use crate::text::{fit, fit_end, wrap_words};
+use crate::project_form::{Change, ProjectForm, path_hint, quoted};
+use crate::text::{fit, fit_end, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::ui::{Area as _, Does, Ui};
 
@@ -54,7 +55,7 @@ fn draw_add(
 ) -> Option<(u16, u16)> {
     let rows = (ADD_HEIGHT, OTHER_ROWS);
     let error = form.error.as_deref();
-    let mut finder = finder(ui, screen, "Add a project", rows, error)?;
+    let mut finder = finder(ui, screen, say!("Add a project"), rows, error)?;
     let (ui, mut rest) = (&mut finder.ui, finder.rest);
     let text = ui.theme().fg(Hue::Text);
     let note = app.machines[form.change.machine()]
@@ -67,8 +68,14 @@ fn draw_add(
     let rows = form.rows().len();
     let hint = out_of_view(form.first_row, finder.listed.into(), rows);
     ui.hint(finder.frame, &hint);
-    let adds = (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", "Add").filled(Hue::Blue));
-    last_row(form, ui, finder.last, (adds, "↑ ↓  Choose", Hue::Blue));
+    let adds =
+        (rows > 0).then(|| Button::new(KeyCode::Enter, "enter", say!("Add")).filled(Hue::Blue));
+    last_row(
+        form,
+        ui,
+        finder.last,
+        (adds, &format!("↑ ↓  {}", say!("Choose")), Hue::Blue),
+    );
     cursor.filter(|_| !form.sending)
 }
 
@@ -96,16 +103,20 @@ fn repositories(form: &mut ProjectForm, ui: &mut Ui<'_>, mut area: Rect) {
     }
     match &form.found {
         None => {
-            ui.put(area, "Looking for repositories…", dim);
+            ui.put(area, say!("Looking for repositories…"), dim);
         }
         Some(Err(error)) => {
             ui.put(area.take_top(1), error, theme.bold(Hue::Red));
             if rows.is_empty() {
-                ui.put(area, PATH_HINT, dim);
+                ui.put(area, path_hint(), dim);
             }
         }
         Some(Ok(_)) if rows.is_empty() => {
-            ui.put(area, &format!("Nothing found. {PATH_HINT}"), dim);
+            ui.put(
+                area,
+                &nook_words::sentences([say!("Nothing found."), path_hint()]),
+                dim,
+            );
         }
         Some(Ok(_)) => {}
     }
@@ -119,15 +130,44 @@ struct About {
 }
 
 fn wrapped(said: &str, room: usize, style: Style) -> impl Iterator<Item = (Line, Style)> + use<> {
-    let rows = wrap_words(said, room, 3).into_iter();
+    let rows = wrap_between_words(said, room, 3).into_iter();
     rows.map(move |row| (Line::Text(row), style))
 }
 
 fn group_ends(group: &GroupName) -> String {
-    format!(
-        "The group {} has no other project and is gone then. A conversation with its lead ends.",
-        quoted(group)
+    say!(
+        "The group {group} has no other project and is gone then. A conversation with its lead ends.",
+        group = quoted(group)
     )
+}
+
+fn about_removal(form: &ProjectForm, theme: Theme, room: usize) -> About {
+    let (text, dim) = (theme.fg(Hue::Text), theme.fg(Hue::Dim));
+    let name = fit(&form.label, TITLE_NAME);
+    let path = fit_end(&form.folder, room);
+    let mut lines = vec![
+        (Line::Text(path), theme.bold(Hue::Text)),
+        (
+            Line::Text(say!("nook no longer shows it and runs no tasks in it.").to_owned()),
+            text,
+        ),
+        (Line::Text(String::new()), text),
+    ];
+    let kept = say!(
+        "The repository, its branches, its worktrees, nook.toml, and the tasks stay as they are. A conversation with its lead ends."
+    );
+    lines.extend(wrapped(kept, room, text));
+    if let Some(group) = form.ends_group() {
+        lines.extend(wrapped(&group_ends(group), room, text));
+    }
+    let again = say!("Add it again with n, and its tasks are back.");
+    lines.push((Line::Text(again.to_owned()), dim));
+    About {
+        title: say!("Remove {name} from nook", name),
+        hue: Hue::Red,
+        verb: say!("Remove"),
+        lines,
+    }
 }
 
 fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
@@ -135,94 +175,81 @@ fn about(form: &ProjectForm, theme: Theme, room: usize, most: usize) -> About {
     let name = fit(&form.label, TITLE_NAME);
     let wrapped = |said: &str, style: Style| wrapped(said, room, style);
     if matches!(form.change, Change::Stop(_)) {
-        let stays = "No agent and no gate starts in it until you start it again. A step \
-                     that runs goes on to its end, and the queue stays as it is.";
+        let stays = say!(
+            "No agent and no gate starts in it until you start it again. A step that runs goes on to its end, and the queue stays as it is."
+        );
         let mut lines: Vec<_> = wrapped(stays, text).collect();
         lines.extend([
             (Line::Text(String::new()), text),
-            (Line::Field("Why", "You can leave this empty"), text),
+            (
+                Line::Field(say!("Why"), say!("You can leave this empty")),
+                text,
+            ),
         ]);
         About {
-            title: format!("Stop {name}"),
+            title: say!("Stop {name}", name),
             hue: Hue::Yellow,
-            verb: "Stop",
+            verb: say!("Stop", as "a project"),
             lines,
         }
     } else if matches!(form.change, Change::Start(_)) {
         let mut lines: Vec<_> = wrapped(&form.stop, theme.bold(Hue::Text)).collect();
         lines.push((Line::Text(String::new()), text));
-        lines.extend(wrapped("Its tasks go on in the order of the queue.", text));
+        lines.extend(wrapped(
+            say!("Its tasks go on in the order of the queue."),
+            text,
+        ));
         About {
-            title: format!("Start {name}"),
+            title: say!("Start {name}", name),
             hue: Hue::Green,
-            verb: "Start",
+            verb: say!("Start", as "a project"),
             lines,
         }
     } else if matches!(form.change, Change::Remove(_)) {
-        let path = fit_end(&form.folder, room);
-        let mut lines = vec![
-            (Line::Text(path), theme.bold(Hue::Text)),
-            (
-                Line::Text("nook no longer shows it and runs no tasks in it.".to_owned()),
-                text,
-            ),
-            (Line::Text(String::new()), text),
-        ];
-        let kept = "The repository, its branches, its worktrees, nook.toml, and the tasks stay as \
-                    they are. A conversation with its lead ends.";
-        lines.extend(wrapped(kept, text));
-        if let Some(group) = form.ends_group() {
-            lines.extend(wrapped(&group_ends(group), text));
-        }
-        let again = "Add it again with n, and its tasks are back.";
-        lines.push((Line::Text(again.to_owned()), dim));
-        About {
-            title: format!("Remove {name} from nook"),
-            hue: Hue::Red,
-            verb: "Remove",
-            lines,
-        }
+        about_removal(form, theme, room)
     } else if matches!(form.change, Change::RenameGroup(_)) {
         let mut lines = vec![
-            (Line::Field("Name", ""), text),
+            (Line::Field(say!("Name"), ""), text),
             (Line::Text(String::new()), text),
         ];
         lines.extend(wrapped(&form.folder, text));
         About {
-            title: format!("Group {name}"),
+            title: say!("Group {name}", name),
             hue: Hue::Blue,
-            verb: "Save",
+            verb: say!("Save"),
             lines,
         }
     } else if matches!(form.change, Change::RemoveGroup(_)) {
         let mut lines: Vec<_> = wrapped(&form.folder, theme.bold(Hue::Text)).collect();
-        let stays = "Nothing is deleted: these projects, their tasks, and their worktrees \
-                     stay as they are. They are in no group then.";
+        let stays = say!(
+            "Nothing is deleted: these projects, their tasks, and their worktrees stay as they are. They are in no group then."
+        );
         lines.push((Line::Text(String::new()), text));
         lines.extend(wrapped(stays, text));
-        lines.extend(wrapped("A conversation with its lead ends.", text));
+        lines.extend(wrapped(say!("A conversation with its lead ends."), text));
         About {
-            title: format!("Remove the group {name}"),
+            title: say!("Remove the group {name}", name),
             hue: Hue::Red,
-            verb: "Remove",
+            verb: say!("Remove"),
             lines,
         }
     } else {
-        let mut lines = vec![(Line::Field("Name", ""), text), (Line::Folder, dim)];
+        let mut lines = vec![(Line::Field(say!("Name"), ""), text), (Line::Folder, dim)];
         lines.extend([(Line::Text(String::new()), text), (Line::Group, text)]);
         let group = form.group.as_ref().filter(|group| group.has_keys);
         let listed = group.map_or(0, |group| group.rows().len().min(most));
         lines.extend((0..listed).map(|at| (Line::Choice(at), text)));
-        let note = "A project is in one group at most. Its board shows the tasks of its \
-                    projects together.";
+        let note = say!(
+            "A project is in one group at most. Its board shows the tasks of its projects together."
+        );
         let note = form
             .ends_group()
             .map_or_else(|| note.to_owned(), group_ends);
         lines.extend(wrapped(&note, text));
         About {
-            title: format!("Project {name}"),
+            title: say!("Project {name}", name),
             hue: Hue::Blue,
-            verb: "Save",
+            verb: say!("Save"),
             lines,
         }
     }
@@ -251,7 +278,7 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
     let len = |lines: usize| u16::try_from(lines).unwrap_or(u16::MAX);
     let rows = usize::from(screen.height.saturating_sub(len(lines.len()) + 3));
     let error = match &form.error {
-        Some(error) => wrap_words(error, room, rows.max(ERROR_ROWS)),
+        Some(error) => wrap_between_words(error, room, rows.max(ERROR_ROWS)),
         None => vec![String::new()],
     };
     // The borders, the error, and the buttons.
@@ -286,12 +313,12 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
                 cursor = at.filter(|_| form.open_group().is_none());
             }
             Line::Group => {
-                ui.put(row, "Group", *style);
+                ui.put(row, say!("Group"), *style);
                 cursor = group_row(form, &mut ui, value).or(cursor);
             }
             Line::Choice(at) => group_choice(form, &mut ui, whole, (*at, groups)),
             Line::Folder => {
-                ui.put(row, "Folder", *style);
+                ui.put(row, say!("Folder"), *style);
                 value.take_left(1);
                 let path = fit_end(&form.folder, value.width.into());
                 ui.put(value, &path, theme.fg(Hue::Text));
@@ -303,12 +330,12 @@ fn draw_about(form: &mut ProjectForm, ui: &mut Ui<'_>, screen: Rect) -> Option<(
         Some(group) if group.has_keys => {
             let hint = out_of_view(group.first_row, groups, group.rows().len());
             ui.hint(frame, &hint);
-            "↑ ↓  Choose    tab  Name"
+            format!("↑ ↓  {}    tab  {}", say!("Choose"), say!("Name"))
         }
-        Some(_) => "tab  Group",
-        None => "",
+        Some(_) => format!("tab  {}", say!("Group")),
+        None => String::new(),
     };
-    last_row(form, &mut ui, last, (Some(main), hint, hue));
+    last_row(form, &mut ui, last, (Some(main), &hint, hue));
     cursor.filter(|_| !form.sending)
 }
 
@@ -316,7 +343,12 @@ fn group_row(form: &mut ProjectForm, ui: &mut Ui<'_>, area: Rect) -> Option<(u16
     ui.hits.push((area, Does::GroupRow(true)));
     let group = form.group.as_mut()?;
     if group.has_keys {
-        return field(ui, area, &mut group.find, "Find one or name a new one");
+        return field(
+            ui,
+            area,
+            &mut group.find,
+            say!("Find one or name a new one"),
+        );
     }
     ui.fill(area, Hue::Surface);
     let label = group.label(&group.choice());
@@ -369,16 +401,16 @@ fn last_row(
 ) {
     if form.sending {
         let waits = match form.change {
-            Change::Add(_) => "Adding the project…",
-            Change::Rename(_) | Change::RenameGroup(_) => "Saving…",
+            Change::Add(_) => say!("Adding the project…"),
+            Change::Rename(_) | Change::RenameGroup(_) => say!("Saving…"),
             Change::Remove(_) | Change::Stop(_) | Change::Start(_) | Change::RemoveGroup(_) => {
-                "Asking the daemon…"
+                say!("Asking the daemon…")
             }
         };
         ui.put(last, waits, ui.theme().bold(hue));
         return;
     }
-    let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
+    let cancel = Button::new(KeyCode::Esc, "esc", say!("Cancel"));
     let all: Vec<Button> = main.into_iter().chain([cancel]).collect();
     foot(ui, last, &all, hint);
 }

@@ -1,5 +1,6 @@
 use nook_protocol::board::{Board, Group};
 use nook_protocol::task::Task;
+use nook_words::say;
 
 use crate::app::App;
 use crate::card::{self, CARD_HEIGHT};
@@ -12,7 +13,8 @@ use crate::ui::{Area as _, Does, Ui};
 
 use ratatui::layout::Rect;
 
-const FOLDED_WIDTH: u16 = 11;
+/// Of a folded column beside its name: a space and its `0`, and what is around both.
+const BESIDE_NAME: u16 = 5;
 
 /// In percent. The last one takes the rest.
 const SHARES: [u16; 3] = [20, 26, 32];
@@ -29,17 +31,17 @@ const NEEDS_YOU_KEEPS: u16 = 28;
 /// It gives room only after Needs you: `the agent works` still fits.
 const WORKING_KEEPS: u16 = 20;
 
-/// An empty column of queued tasks folds. Nothing else that is in the columns counts, so that they
+/// An empty column of queued tasks folds, to the width `folded`. Nothing else that is in the columns counts, so that they
 /// do not jump when a task moves.
-pub(super) fn column_widths(total: u16, folded: bool) -> [u16; 4] {
+pub(super) fn column_widths(total: u16, folded: Option<u16>) -> [u16; 4] {
     let share = |of: u16, percent: u16| {
         let share = u32::from(of) * u32::from(percent) / 100;
         u16::try_from(share).unwrap_or(of)
     };
-    let [queued, mut working, mut needs_you] = if folded {
-        let rest = total.saturating_sub(FOLDED_WIDTH);
+    let [queued, mut working, mut needs_you] = if let Some(folded) = folded {
+        let rest = total.saturating_sub(folded);
         let [working, needs_you] = SHARES_BESIDE_FOLDED.map(|percent| share(rest, percent));
-        [FOLDED_WIDTH, working, needs_you]
+        [folded, working, needs_you]
     } else {
         SHARES.map(|percent| share(total, percent))
     };
@@ -57,7 +59,9 @@ pub(super) fn column_widths(total: u16, folded: bool) -> [u16; 4] {
 }
 
 pub(super) fn board_of(app: &mut App, board: &Board<Card>, ui: &mut Ui<'_>, mut area: Rect) {
-    let folded = board.column(Group::Queued).is_empty();
+    let for_name = columns(Group::Queued.title()) + BESIDE_NAME;
+    let is_empty = board.column(Group::Queued).is_empty();
+    let folded = is_empty.then_some(for_name);
     let widths = column_widths(area.width, folded);
     area.take_top(2);
     area.take_bottom(ui.last_rows());
@@ -134,7 +138,7 @@ fn draw_column(app: &mut App, cards: &[Card], group: Group, ui: &mut Ui<'_>, col
     }
     let below = total - first - visible;
     if below > 0 {
-        let more = format!("↓ {below} more");
+        let more = say!("↓ {count} more", count = below);
         let dim = theme.fg(Hue::Dim);
         ui.canvas.put(area.x + 2, y - 1, &more, dim);
     }

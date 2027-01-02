@@ -5,6 +5,7 @@ use std::time::SystemTime;
 use nook_client::clock::Now;
 use nook_protocol::board::{Board, Group};
 use nook_protocol::task::Task;
+use nook_words::say;
 
 use super::board::related;
 use super::more;
@@ -171,7 +172,9 @@ fn task_row(
     let ways = issue.map(|issue| {
         let short = format!("#{}", issue.number);
         [
-            overview.by_label.then(|| format!("Sync {short}")),
+            overview
+                .by_label
+                .then(|| say!("Sync #{number}", number = issue.number)),
             Some(short),
         ]
     });
@@ -199,14 +202,14 @@ fn task_row(
 /// Only the main things. The menu has everything.
 pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
     let keys = app.settings.keys();
-    let mut all = vec![Button::of(keys, KeyAction::Menu, "More")];
+    let mut all = vec![Button::of(keys, KeyAction::Menu, say!("More"))];
     if !board.is_empty() {
-        all.push(Button::of(keys, KeyAction::Open, "Open"));
+        all.push(Button::of(keys, KeyAction::Open, say!("Open")));
     }
     let searches = app.search.is_some();
     if searches {
         // In 80 columns the actions can take the rest of the row.
-        all.push(Button::of(keys, KeyAction::NextMatch, "Next match"));
+        all.push(Button::of(keys, KeyAction::NextMatch, say!("Next match")));
     }
     if let Some(overview) = app.spaces.shown().selected_task() {
         all.extend(app.buttons_on_the_board(overview));
@@ -214,7 +217,7 @@ pub(super) fn buttons_of(app: &App, board: &Board<Card>) -> Vec<Button> {
         all.push(talk::on_the_board(keys));
     }
     if !searches {
-        all.push(Button::of(keys, KeyAction::New, "New"));
+        all.push(Button::of(keys, KeyAction::New, say!("New")));
     }
     all
 }

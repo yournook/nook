@@ -33,6 +33,16 @@ fn values_in(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// Such as `<approve>`, for which the terminal UI puts in the key. A language can need one twice.
+fn keys_in(text: &str) -> BTreeSet<&str> {
+    let after = text.split('<').skip(1);
+    let inside = after
+        .filter_map(|it| it.split_once('>'))
+        .map(|(name, _)| name);
+    let is_key = |it: &&str| !it.contains(' ');
+    inside.filter(is_key).collect()
+}
+
 fn sources(dir: &Path, found: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();
@@ -263,7 +273,7 @@ fn the_system_asks_with_the_same_texts() {
 }
 
 /// What is wrong with the forms of a translation, or `None`.
-fn problem(language: Language, text: &Text, entry: &toml::Value) -> Option<String> {
+fn problem(language: Language, key: &str, text: &Text, entry: &toml::Value) -> Option<String> {
     let forms: Vec<&str> = match entry {
         toml::Value::String(said) => vec![said],
         toml::Value::Table(forms) => {
@@ -284,7 +294,13 @@ fn problem(language: Language, text: &Text, entry: &toml::Value) -> Option<Strin
         if values_in(said) != text.values {
             return Some(format!("needs the values {:?}", text.values));
         }
-        if said.is_empty() || said.trim() != said {
+        let key = key.split(" | ").next().unwrap_or(key);
+        if keys_in(said) != keys_in(key) {
+            return Some(format!("needs the keys {:?}", keys_in(key)));
+        }
+        // Such as ` at {time}`, which goes behind something else.
+        let has_first = said.starts_with(' ') && !key.starts_with(' ');
+        if said.trim().is_empty() || has_first || said.trim_end() != said {
             return Some("is empty, or has a space at an end".to_owned());
         }
         if language == Language::Japanese && has_space_beside_japanese(said) {
@@ -322,7 +338,7 @@ fn every_text_is_translated_and_every_translation_is_used() {
                     toml::Value::from(key.as_str())
                 )),
                 Some(entry) => wrong.extend(
-                    problem(language, text, entry).map(|it| format!("{key:?} {it} # {place}")),
+                    problem(language, key, text, entry).map(|it| format!("{key:?} {it} # {place}")),
                 ),
             }
         }
@@ -345,6 +361,8 @@ fn the_daemon_says_each_of_its_sentences() {
     for dir in [
         "nook-core",
         "nook-protocol",
+        "nook-client/src/update",
+        "nook-cli/src",
         "nook-test-reader",
         "../gui/crates/link",
     ] {
@@ -442,17 +460,39 @@ fn swift_says_every_text() {
 /// The same for the app for the Mac, as far as a text has more than one word.
 #[test]
 fn the_app_for_the_mac_says_every_text() {
+    // For who starts the program, names of fonts, and the daemon of the tests.
+    let others = ["main.rs", "lib.rs", "home.rs", "fonts.rs", "fake.rs"];
+    assert_says_every_text(&format!("{MAC}/src"), &others);
+}
+
+#[test]
+fn the_terminal_ui_says_every_text() {
+    // What only the tests have.
+    assert_says_every_text(
+        "crates/nook-tui/src",
+        &[
+            "fixtures",
+            "fixtures.rs",
+            "golden.rs",
+            "clicks.rs",
+            "pull_request_tests.rs",
+        ],
+    );
+}
+
+/// `others` are files and directories that say nothing to a person.
+fn assert_says_every_text(dir: &str, others: &[&str]) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
-    sources(&root.join(MAC).join("src"), &mut files);
+    sources(&root.join(dir), &mut files);
+    let is_other = |file: &Path| {
+        let mut parts = file.iter().filter_map(|it| it.to_str());
+        parts.any(|part| others.contains(&part))
+    };
+    files.retain(|file| !is_other(file.strip_prefix(root.join(dir)).unwrap()));
+    assert!(!files.is_empty(), "{dir}");
     let mut unsaid = Vec::new();
     for file in files {
-        // For who starts the program, names of fonts, and the daemon of the tests.
-        if ["main.rs", "lib.rs", "home.rs", "fonts.rs", "fake.rs"]
-            .contains(&file.file_name().unwrap().to_str().unwrap())
-        {
-            continue;
-        }
         let source = fs::read_to_string(&file).unwrap();
         find_unsaid(
             source.parse().unwrap(),

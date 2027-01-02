@@ -1,6 +1,7 @@
-use nook_client::update::{Newer, News, Step, Told};
+use nook_client::update::{Line, Newer, News, Step, Told};
 use nook_protocol::protocol::{Response, Snapshot};
 use nook_protocol::task::{Task, TaskState};
+use nook_words::{Language, with_language};
 
 use super::*;
 use crate::app::Update;
@@ -136,6 +137,28 @@ fn screens(scheme: Scheme, size: (u16, u16)) -> Vec<(&'static str, App)> {
         ("update-installed", asks),
         ("update-newest", newest),
     ]
+}
+
+#[test]
+fn every_state_of_an_update_can_be_read_whole_in_every_language() {
+    for (language, size) in Language::ALL
+        .into_iter()
+        .flat_map(|language| [(80, 24), (120, 34)].map(|size| (language, size)))
+    {
+        with_language(language, || {
+            for (name, mut app) in screens(Scheme::Plain, size) {
+                let screen = text(&render(&mut app, size.0, size.1));
+                let dialog = &app.new_version.dialog;
+                let line = dialog.line().map(Line::text);
+                let choices = dialog.choices().into_iter().map(Choice::text);
+                let choices = choices.filter(|_| dialog.is_open()).map(str::to_owned);
+                for wanted in line.into_iter().chain(choices) {
+                    let place = format!("{language:?} {size:?} {name}");
+                    assert!(screen.contains(&wanted), "{place}: {wanted}\n{screen}");
+                }
+            }
+        });
+    }
 }
 
 #[test]

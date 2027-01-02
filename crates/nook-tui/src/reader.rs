@@ -105,21 +105,22 @@ pub(crate) struct Reading {
     pub(crate) revision: u64,
     pub(crate) results: Option<Results>,
     pub(crate) failure: Option<String>,
-    /// Whether the last event of the task is in what was read last.
-    is_current: bool,
+    /// The revision since the last event of the task. An answer to it or to a later one has that
+    /// event in it.
+    since_event: u64,
     /// The revision that was answered last.
     answered: Option<u64>,
 }
 
 impl Reading {
-    /// `number` is used for nothing else.
+    /// `number` is used for nothing else, and each is higher than the one before.
     pub(crate) fn new(task: TaskId, number: u64) -> Self {
         Self {
             task,
             revision: number,
             results: None,
             failure: None,
-            is_current: false,
+            since_event: number,
             answered: None,
         }
     }
@@ -129,17 +130,16 @@ impl Reading {
     }
 
     pub(crate) fn outdated(&mut self, number: u64) {
-        self.revision = number;
-        self.is_current = false;
+        (self.revision, self.since_event) = (number, number);
     }
 
-    /// Nothing happened to the task, so the results from before hold meanwhile.
+    /// Nothing happened to the task, so the results from before hold meanwhile, and so does an
+    /// answer that is on its way.
     pub(crate) fn read_again(&mut self, number: u64) {
         self.revision = number;
     }
 
     pub(crate) fn take(&mut self, revision: u64, results: Result<Box<Results>, String>) {
-        self.is_current = revision == self.revision;
         self.answered = Some(revision);
         match results {
             Ok(results) => (self.results, self.failure) = (Some(*results), None),
@@ -150,7 +150,7 @@ impl Reading {
     /// `None` if something happened to the task since they were read.
     pub(crate) fn known(&self) -> Option<Result<&Results, &str>> {
         match (&self.failure, &self.results) {
-            _ if !self.is_current => None,
+            _ if self.answered < Some(self.since_event) => None,
             (Some(failure), _) => Some(Err(failure)),
             (None, results) => results.as_ref().map(Ok),
         }

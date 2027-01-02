@@ -6,9 +6,6 @@ use crate::doc::{Breaks, Doc, Kind, Pager};
 use crate::reader::{Piece, Source};
 use crate::text::fold;
 
-/// The steps that are no gates.
-pub(super) const LOGS: &str = "Logs";
-
 #[derive(Debug)]
 #[cfg_attr(test, derive(Clone))]
 pub(crate) enum TextState {

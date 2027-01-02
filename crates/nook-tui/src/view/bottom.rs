@@ -1,4 +1,5 @@
 use nook_protocol::board::Board;
+use nook_words::say;
 
 use super::list::buttons_of;
 use crate::app::{App, Bottom, LeaveKey};
@@ -96,7 +97,10 @@ pub(super) fn bottom(
                 LeaveKey::Q => name(&keys, KeyAction::Leave),
                 LeaveKey::CtrlC => "ctrl+c".to_owned(),
             };
-            let question = format!("Press {name} again to leave nook. The tasks keep running.");
+            let question = say!(
+                "Press {key} again to leave nook. The tasks keep running.",
+                key = name
+            );
             say(&question, Hue::Yellow);
             return None;
         }

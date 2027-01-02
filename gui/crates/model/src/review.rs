@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::action::{Do, Step, possible, that_help};
 use crate::clean::{everything, one_line, sentence};
-use crate::details::{name_of, name_of_step, of_run};
+use crate::details::{name_of_step, of_run};
 use crate::notes::Notes;
 
 mod reading;
@@ -452,7 +452,7 @@ fn of_signal(details: &TaskDetails, signal: &Signal) -> Reason {
     let note = signal.detail.strip_prefix(NOTE_LEFT).map(one_line);
     Reason {
         id: id_of(signal),
-        title: name_of(signal.kind).to_owned(),
+        title: signal.kind.words().to_owned(),
         about,
         says: Some(note.unwrap_or_else(|| sentence(&detail))),
         evidence: vec![evidence],

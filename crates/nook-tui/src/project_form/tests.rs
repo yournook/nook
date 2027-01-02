@@ -5,7 +5,7 @@ use nook_protocol::project::{DisplayName, Project};
 use nook_protocol::protocol::{Response, Snapshot};
 use nook_protocol::task::TaskState;
 
-use super::{Added, Change, Changed, How, PATH_HINT, ProjectForm, Row, name_of, path_of};
+use super::{Added, Change, Changed, How, ProjectForm, Row, name_of, path_hint, path_of};
 use crate::app::{App, Bottom, Update};
 use crate::asker::{Ask, File, Work};
 use crate::fixtures::answers::Asked;
@@ -189,9 +189,9 @@ fn a_tilde_becomes_the_home_directory_and_a_relative_path_is_refused() {
     assert_eq!(path_of("~", home), Ok(PathBuf::from(HOME)));
     assert_eq!(path_of("~/a/b", home), Ok(Path::new(HOME).join("a/b")));
     assert_eq!(path_of("  /a/b  ", home), Ok(PathBuf::from("/a/b")));
-    assert_eq!(path_of("a/b", home), Err(PATH_HINT.to_owned()));
-    assert_eq!(path_of("~other/b", home), Err(PATH_HINT.to_owned()));
-    assert_eq!(path_of("", home), Err(PATH_HINT.to_owned()));
+    assert_eq!(path_of("a/b", home), Err(path_hint().to_owned()));
+    assert_eq!(path_of("~other/b", home), Err(path_hint().to_owned()));
+    assert_eq!(path_of("", home), Err(path_hint().to_owned()));
     assert!(path_of("~/a", None).is_err());
     assert_eq!(path_of("/a", None), Ok(PathBuf::from("/a")));
 
@@ -211,12 +211,12 @@ fn a_relative_path_is_not_offered_and_enter_says_how_a_path_begins() {
 
     assert!(app.asks.is_empty());
     let error = form(&app).error.clone().unwrap();
-    assert!(error.ends_with(PATH_HINT), "{error}");
+    assert!(error.ends_with(path_hint()), "{error}");
     assert!(!form(&app).sending);
     let screen = text(&render(&mut app, 120, 34));
     assert!(screen.contains(&error), "{screen}");
     assert!(
-        screen.contains(&format!("Nothing found. {PATH_HINT}")),
+        screen.contains(&format!("Nothing found. {}", path_hint())),
         "{screen}"
     );
     type_keys(&mut app, "/");

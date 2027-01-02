@@ -1,3 +1,5 @@
+use nook_words::{Language, with_language};
+
 use super::*;
 
 fn version(text: &str) -> Version {
@@ -241,4 +243,37 @@ fn a_dialog_without_a_newer_version_says_what_the_daemon_waits_for() {
 
     assert_eq!(said[0], "nook 0.2.0 is the newest version.");
     assert!(said[1].contains("changes to nook 0.2.0"), "{said:?}");
+}
+
+/// The reasons come from the command, which says them in English.
+#[test]
+fn why_something_did_not_work_is_said_in_the_language_of_the_person() {
+    let said = |dialog: &Dialog| with_language(Language::German, || dialog.sentences());
+
+    let mut dialog = updating();
+    dialog.told(Told::Step(Step::Failed {
+        why: "the checksum of nook.tar.gz is wrong, so nook was not changed. Try again later."
+            .to_owned(),
+    }));
+    let why = "Die Aktualisierung ist gescheitert, und nook 0.1.0 bleibt: die Prüfsumme von \
+               nook.tar.gz ist falsch, deshalb blieb nook unverändert. Versuche es später noch \
+               einmal.";
+    assert_eq!(said(&dialog), [why]);
+
+    let mut dialog = updating();
+    let problem = "the daemon goes on with the version before. Run `nook daemon stop` when no task \
+                   is active: no answer";
+    dialog.told(updated(1, Some(problem)));
+    let why = "der Daemon läuft mit der vorherigen Version weiter. Führe `nook daemon stop` aus, \
+               wenn keine Aufgabe aktiv ist: no answer";
+    assert_eq!(said(&dialog)[1], why);
+
+    let mut dialog = updating();
+    dialog.told(updated(2, None));
+    assert_eq!(dialog.go_on(false), TRIES);
+    let why = "the daemon is still the version before, and 2 task(s) or lead(s) are active";
+    dialog.told(Told::CanOpen(Err(why.to_owned())));
+    let why = "Die neue Version meldet: der Daemon hat noch die vorherige Version; aktive Aufgaben \
+               oder Leads: 2";
+    assert_eq!(said(&dialog)[1], why);
 }

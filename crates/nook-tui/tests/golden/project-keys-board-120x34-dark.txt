@@ -13,7 +13,7 @@
                      │                   ╰─────────────────╯ ╰ ✓Agent ✗Gates ?You ·PR ─╯ ╰ ✓Agent ✓Gates -You ·PR ────╯
 ╭─ What you can do here ─────────────────────────────────────────────────────────────────────────────────────────╮
 │ Task 18                             Move                                Go                                     │
-│  enter     Open                      h l       Column                    i         Talk to an agent or a l…    │
+│  enter     Open                      h l       Column                    i         Open a conversation         │
 │  o         What was asked            j k       Task                      tab       Next that needs you         │
 │  O         Issue #52 on GitHub       gg G      First, last task          shift+tab The one before              │
 │                                      ctrl+d/u  3 tasks down, up          n         New task                    │

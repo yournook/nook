@@ -19,6 +19,7 @@ use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use nook_protocol::paths::NookDir;
+use nook_words::say;
 use toml::Table;
 
 use crate::LockHolder;
@@ -89,9 +90,9 @@ impl Line {
     #[must_use]
     pub fn text(self) -> String {
         match self {
-            Self::New(version) => format!("nook {version} is there"),
-            Self::Installed(version) => format!("nook {version} is installed"),
-            Self::Waits(version) => format!("nook {version} waits for active tasks"),
+            Self::New(version) => say!("nook {version} is there", version),
+            Self::Installed(version) => say!("nook {version} is installed", version),
+            Self::Waits(version) => say!("nook {version} waits for active tasks", version),
         }
     }
 }

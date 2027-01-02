@@ -6,6 +6,8 @@
 use std::ops::Range;
 use std::time::{Duration, SystemTime};
 
+use nook_words::say;
+
 use ratatui::crossterm::event::{
     Event, KeyCode, KeyEventKind, MouseButton, MouseEvent, MouseEventKind,
 };
@@ -601,9 +603,10 @@ impl App {
         let Some(lines) = self.clipboard.copy(text) else {
             return false;
         };
-        let plural = if lines == 1 { "" } else { "s" };
-        self.tell(Bottom::done(format!(
-            "Sent {lines} line{plural} to the clipboard of your terminal."
+        self.tell(Bottom::done(say!(
+            one "Sent {count} line to the clipboard of your terminal.",
+            many "Sent {count} lines to the clipboard of your terminal.",
+            count = lines
         )));
         true
     }

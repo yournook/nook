@@ -5,7 +5,7 @@
 
 ╭─ What you can do here ───────────────────────────────────────────────────╮
 │ Task 1                              Go                                   │
-│  enter     Open                      i         Talk to an agent or a l…  │
+│  enter     Open                      i         Open a conversation       │
 │  f         Let the agent fix it      n         New task                  │
 │  t         Resume the conversation   / ctrl+f  Find a task               │
 │  T         Retry in a new one        :         Type a command            │

@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use nook_protocol::dependency;
 use nook_protocol::queue::{Priority, Reschedule};
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
@@ -175,8 +176,9 @@ impl App {
         let after: Vec<TaskId> = form.schedule.after.iter().copied().collect();
         let needs_of = |id| live.task(id).map_or_default(Task::needs);
         let circle = dependency::circle_of_tasks(form.task()?, &after, needs_of)?;
-        Some(format!(
-            "The tasks would wait for each other in a circle: {circle}."
+        Some(say!(
+            "The tasks would wait for each other in a circle: {circle}.",
+            circle
         ))
     }
 

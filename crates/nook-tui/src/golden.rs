@@ -15,6 +15,7 @@ use nook_protocol::status::StartedAt;
 use nook_protocol::task::{Task, TaskState};
 use nook_protocol::usage::LimitKind;
 use nook_test_support::assert_golden;
+use nook_words::{Language, with_language};
 
 use crate::app::App;
 use crate::canvas::Canvas;
@@ -321,6 +322,20 @@ fn the_board_is_like_the_design() {
 #[test]
 fn the_details_of_the_pictures_point_at_the_line_that_matters() {
     golden_of("details-like-the-design", &SIZES, details_like_the_pictures);
+}
+
+/// A character of Japanese takes two columns, and German has the longest words.
+#[test]
+fn a_language_keeps_the_columns_of_the_board_and_the_details() {
+    for language in [Language::Japanese, Language::German] {
+        with_language(language, || {
+            let named = |screen| format!("{screen}-{}", language.tag());
+            let each = |size| board_of(&each_state(), 0, size);
+            golden_of(&named("each-state"), &SIZES, each);
+            let details = named("details-like-the-design");
+            golden_of(&details, &SIZES, details_like_the_pictures);
+        });
+    }
 }
 
 fn after_keys(name: &str, make: impl Fn((u16, u16)) -> App, keys: &str) {

@@ -992,7 +992,7 @@ fn the_help_names_the_keys_of_the_window_that_a_text_is_about() {
 fn the_help_names_no_default_key_that_was_changed() {
     let keys = keys(&all_other());
     for topic in Topic::ALL {
-        for meaning in topic.page().groups.iter().copied().flatten() {
+        for meaning in topic.groups().into_iter().flatten() {
             let term = fill(&keys, meaning.term);
             for word in term.split(' ').filter(|word| names_a_key(word)) {
                 let own = [
@@ -1225,7 +1225,7 @@ fn the_help_has_room_for_every_row_also_with_long_keys() {
     for topic in Topic::ALL {
         let says = help(topic, &all_other());
         assert!(!says.contains("A larger window"), "{says}");
-        let mut all = topic.page().groups.iter().copied().flatten();
+        let mut all = topic.groups().into_iter().flatten();
         let last = all.rfind(|it| it.holds_for(Keyboard::Exact, &keys));
         let last = fill(&keys, last.unwrap().text);
         let last = last.split_whitespace().next_back().unwrap();

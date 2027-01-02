@@ -1,4 +1,5 @@
 use nook_client::update::{Choice, Line, Stage};
+use nook_words::say;
 
 use crate::app::App;
 use crate::dialog::pager_rows;
@@ -67,13 +68,13 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
         Stage::CouldNotLook(_) | Stage::CouldNotUpdate(_) => Hue::Red,
         _ => Hue::Blue,
     };
-    let mut rest = ui.dialog(screen, frame, ("Update nook", hue));
+    let mut rest = ui.dialog(screen, frame, (say!("Update nook"), hue));
     let text = rest.take_top(rows);
     let pager = &mut app.new_version.pager;
     let mut hint = pager_rows(&mut ui, text, pager, (None, None));
     if hint.is_empty() && !pager.shows_its_end() {
         // The last line has begun, but goes on.
-        "More below".clone_into(&mut hint);
+        say!("More below").clone_into(&mut hint);
     }
     ui.hint(frame, &hint);
 
@@ -93,12 +94,15 @@ pub(crate) fn draw(app: &mut App, ui: &mut Ui<'_>, screen: Rect) {
     let mut keys: Vec<Button> = choices.into_iter().map(button).collect();
     if page.is_some() {
         let close = keys.len().saturating_sub(1);
-        keys.insert(close, Button::new(KeyCode::Char('O'), "O", "On GitHub"));
+        keys.insert(
+            close,
+            Button::new(KeyCode::Char('O'), "O", say!("On GitHub")),
+        );
     }
     let moves = if hint.is_empty() {
-        ""
+        String::new()
     } else {
-        "j k Scroll  g G First, last"
+        format!("j k {}  g G {}", say!("Scroll"), say!("First, last"))
     };
-    ui.foot(rest.row(1 + page_rows), &keys, moves);
+    ui.foot(rest.row(1 + page_rows), &keys, &moves);
 }

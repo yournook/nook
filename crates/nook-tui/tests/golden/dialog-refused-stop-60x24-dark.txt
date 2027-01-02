@@ -3,11 +3,11 @@
   ? 18 ─ #52 Add rate limiting… Specs are approved … +4 12m
   ? 16  Regenerate the API cli… lint: passed before, e… 50m
   ? 14 ─ #55 Fix the crash whe… The task changed nothi…  1h
-  ? 12 ─ #47 Delete accounts n… High risk: deletes data  2h
-  ╭─ Stop task 20? ────────────────────────────────── ✕ ─╮m
-  │ Sort the search results by newest first              │h
- W│                                                      │
-  │ Every process of the task is stopped. The worktree … │s
+  ╭─ Stop task 20? ────────────────────────────────── ✕ ─╮h
+  │ Sort the search results by newest first              │m
+  │                                                      │h
+ W│ Every process of the task is stopped. The worktree   │
+  │ stays.                                               │s
   │                                                      │m
  ▌│ The task was changed by another client while this di │m
   │ alog was open, so nothing was done; close it with es │m
@@ -28,9 +28,9 @@ lmmmlovoooooolllllllllllllllllllqjqjjjjqjjjqlflfflflfffffffl
 ..u.dd.k.ddd.ccc.cccc.ccccccccc.ttttt.ttt.tttttttt.t.tt.ddd.
 ..u.dd..cccccccccc.ccc.ccc.cccc.ttttt.tttttt.ttttttt.tt.ddd.
 ..u.dd.k.ddd.ccc.ccc.ccccc.cccc.ttt.tttt.ttttttt.tttttt..dd.
-..u.dd.k.ddd.cccccc.cccccccc.cc.tttt.ttttt.ttttttt.tttt..dd.
 ..rrlsssslsssslssslrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrroporrd.
 ..rlmmmmlmmmlmmmmmmlmmmmmmmlmmlmmmmmmlmmmmmllllllllllllllrd.
+..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrd.
 .arllllllllllllllllllllllllllllllllllllllllllllllllllllllr..
 ..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrd.
 ..rllllllllllllllllllllllllllllllllllllllllllllllllllllllrd.

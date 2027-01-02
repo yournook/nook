@@ -9,6 +9,7 @@ use nook_protocol::pull_request::{
 };
 use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::Task;
+use nook_words::{said_by_daemon, say};
 
 use super::changes::patch_of;
 use super::gates::step_name;
@@ -20,7 +21,9 @@ use crate::reader::{Results, Source};
 use crate::text::sentence;
 use crate::then;
 
-pub(crate) const LOOK_AT: &str = "Look at";
+pub(crate) fn heading() -> &'static str {
+    say!("Look at")
+}
 
 /// As it is remembered once it was seen.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -81,7 +84,7 @@ pub(super) fn reasons(results: &Results, needs_you: &NeedsYou, told: &Told) -> S
             }
         }
     }
-    section(LOOK_AT, Tone::Waits, items)
+    section(heading(), Tone::Waits, items)
 }
 
 fn whole(cause: &Cause, nth: usize) -> Option<Item> {
@@ -91,8 +94,8 @@ fn whole(cause: &Cause, nth: usize) -> Option<Item> {
     is_long.then(|| {
         Item::new(
             id,
-            "The whole reason",
-            Show::Text(capital(cause.kind, detail)),
+            say!("The whole reason"),
+            Show::Text(capital(cause.kind, &said(cause.kind, detail))),
         )
     })
 }
@@ -101,11 +104,11 @@ fn whole(cause: &Cause, nth: usize) -> Option<Item> {
 pub(super) fn yourself(task: &TaskReport) -> Option<Section> {
     let sentences = then::sentences(task).into_iter().enumerate();
     let items = sentences.map(|(at, does)| Item {
-        title: "To do yourself".to_owned(),
+        title: say!("To do yourself").to_owned(),
         ..Item::new(ItemId::Yourself(at), does.clone(), Show::Text(does))
     });
     let items: Vec<Item> = items.collect();
-    (!items.is_empty()).then(|| section("To do yourself", Tone::Waits, items))
+    (!items.is_empty()).then(|| section(say!("To do yourself"), Tone::Waits, items))
 }
 
 fn on_github(details: &TaskDetails, kind: CauseKind) -> Vec<String> {
@@ -136,6 +139,24 @@ fn capital(kind: CauseKind, text: &str) -> String {
     }
 }
 
+/// What a person wrote and the name of a check stay as they are.
+fn said(kind: CauseKind, detail: &str) -> String {
+    match kind {
+        CauseKind::CiFailed | CauseKind::ChangesRequested | CauseKind::Rejected => {
+            detail.to_owned()
+        }
+        _ => said_by_daemon(detail).into_owned(),
+    }
+}
+
+fn described(cause: &Cause) -> String {
+    let text = cause.kind.text();
+    match &cause.detail {
+        Some(detail) => format!("{text}: {}", said(cause.kind, detail)),
+        None => text.to_owned(),
+    }
+}
+
 /// Shows the `first` place of the `cause`, or else what was recorded.
 fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -> Item {
     let id = ItemId::Cause(cause.kind, nth);
@@ -143,25 +164,26 @@ fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -
         Item {
             id,
             about: Some(first.title.clone()),
-            note: Some(sentence(&one_line(&cause.describe()))),
+            note: Some(sentence(&one_line(&described(cause)))),
             ..first
         }
     } else {
-        let text = cause.detail.as_ref().unwrap_or(&cause.text);
+        let text = { cause.detail.as_ref() }
+            .map_or_else(|| cause.kind.text().to_owned(), |it| said(cause.kind, it));
         Item {
-            title: sentence(&cause.text),
-            ..Item::new(id, "", Show::Text(capital(cause.kind, text)))
+            title: sentence(cause.kind.text()),
+            ..Item::new(id, "", Show::Text(capital(cause.kind, &text)))
         }
     };
-    item.text = sentence(&cause.text);
+    item.text = sentence(cause.kind.text());
     if cause.kind == CauseKind::ChangesRequested
         && let Some(open) = &results.details.pull_request
     {
-        item.text = format!("The review on PR #{}", open.number);
+        item.text = say!("The review on PR #{number}", number = open.number);
         item.about = None;
     }
     let detail = cause.detail.clone();
-    let said = detail.as_deref().map(one_line);
+    let said = detail.as_deref().map(|it| one_line(&said(cause.kind, it)));
     // Without a place, there is a line of its own for it.
     match item.about {
         None if !item.is_pull_request => item.about = said.map(|it| capital(cause.kind, &it)),
@@ -175,14 +197,14 @@ fn of_cause(results: &Results, cause: &Cause, nth: usize, first: Option<Item>) -
 /// Also returns whether the text shows what is there. Otherwise it says where that is.
 fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
     let details = &results.details;
-    let on = { told.machine.name() }.map_or_else(String::new, |name| format!(" on {name}"));
+    let computer = told.machine.name();
     let id = ItemId::Place(place.clone());
     let item = |title: String, show| Item::new(id.clone(), title, show);
     let says = |title: String, text: String| (item(title, Show::Text(text)), false);
     match place {
         Place::Log { name, run, files } => {
-            let log = format!("log of {}", step_name(&one_line(name), run.unwrap_or(1)));
-            let title = sentence(&log);
+            let name = step_name(&one_line(name), run.unwrap_or(1));
+            let title = say!("Log of {name}", name);
             let mut logs = details.logs.iter();
             if let Some(log) = logs.find(|log| files.first() == Some(&log.stdout)) {
                 let step = log.step.clone();
@@ -190,7 +212,19 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             }
             let files = files.iter().map(|file| one_line(&file.to_string_lossy()));
             let files = files.collect::<Vec<_>>().join("\n");
-            let text = format!("The {log} is in this file{on}:\n\n{files}");
+            let text = {
+                let is_there = match &computer {
+                    Some(computer) => {
+                        say!(
+                            "The log of {name} is in this file on {computer}:",
+                            name,
+                            computer
+                        )
+                    }
+                    None => say!("The log of {name} is in this file:", name),
+                };
+                format!("{is_there}\n\n{files}")
+            };
             says(title, text)
         }
         Place::File { path, .. } => (item(path.clone(), patch_of(details, path)), true),
@@ -200,19 +234,22 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
             let note = report.and_then(|it| it.note.as_ref());
             let message = report.and_then(|it| it.last_message.as_ref());
             let (name, text) = match (note, message) {
-                (Some(note), _) => ("Note of the agent", &note.text),
-                (None, Some(message)) => ("Last message", &message.text),
+                (Some(note), _) => (say!("Note of the agent"), &note.text),
+                (None, Some(message)) => (say!("Last message"), &message.text),
                 (None, None) => {
-                    let text = "The agent left no message.".to_owned();
-                    return says(step_name("Last message", *run), text);
+                    let text = say!("The agent left no message.").to_owned();
+                    return says(step_name(say!("Last message"), *run), text);
                 }
             };
             let title = step_name(name, *run);
             (item(title, Show::Text(text.clone())), true)
         }
         Place::Diff => {
-            let title = "What the task changed".to_owned();
-            says(title, "Each file is under Changes in the list.".to_owned())
+            let title = say!("What the task changed").to_owned();
+            says(
+                title,
+                say!("Each file is under Changes in the list.").to_owned(),
+            )
         }
         Place::Page { url } => {
             let open = details.pull_request.as_ref();
@@ -222,16 +259,24 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
                     return (shown, true);
                 }
             }
-            let text = format!("It is on this page:\n\n{}", one_line(url));
-            let (item, is_shown) = says("Page of the check".to_owned(), text);
+            let text = format!("{}\n\n{}", say!("It is on this page:"), one_line(url));
+            let (item, is_shown) = says(say!("Page of the check").to_owned(), text);
             // How to open it is said where the keys in use are known.
             let page = url.starts_with(GITHUB).then(|| url.clone());
             (Item { page, ..item }, is_shown)
         }
         Place::Worktree { path } => {
             let path = one_line(&path.to_string_lossy());
-            let text = format!("The worktree is in this directory{on}:\n\n{path}");
-            says("Worktree".to_owned(), text)
+            let text = {
+                let is_there = match &computer {
+                    Some(computer) => {
+                        say!("The worktree is in this directory on {computer}:", computer)
+                    }
+                    None => say!("The worktree is in this directory:").to_owned(),
+                };
+                format!("{is_there}\n\n{path}")
+            };
+            says(say!("Worktree").to_owned(), text)
         }
     }
 }
@@ -239,7 +284,7 @@ fn of_place(results: &Results, place: &Place, told: &Told) -> (Item, bool) {
 impl Details {
     fn reasons(&self) -> impl Iterator<Item = (usize, &Item)> {
         let items = { self.sections.iter() }.flat_map(|section| {
-            let is_here = section.title == LOOK_AT;
+            let is_here = section.title == heading();
             section.items.iter().map(move |item| (is_here, item))
         });
         let items = items.enumerate();

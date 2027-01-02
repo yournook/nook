@@ -2,8 +2,9 @@ use nook_client::text::one_line;
 use nook_protocol::cause::CauseKind;
 use nook_protocol::config::OnFail;
 use nook_protocol::event::{CheckOutcome, Verdict};
-use nook_protocol::status::TaskDetails;
+use nook_protocol::status::{TaskDetails, TaskReport};
 use nook_protocol::task::{TaskId, TaskState};
+use nook_words::{said_by_daemon, say};
 
 use crate::doc::{Doc, Kind, Pager};
 use crate::keys::fill;
@@ -12,6 +13,7 @@ use crate::motion::Mark;
 use crate::reader::{Reading, Results, Wanted};
 use crate::text::sentence;
 use crate::ui_settings::Keys;
+use std::fmt::Display;
 
 mod asked;
 mod beside;
@@ -40,10 +42,10 @@ use notes::{last_messages, other_notes};
 use pull_request::pull_request;
 use signals::{risk, signal};
 use status::not_pushed;
-use text::{LOGS, Text, doc_of};
+use text::{Text, doc_of};
 
 pub(crate) use item::{Item, Tone};
-pub(crate) use look_at::{LOOK_AT, Reason};
+pub(crate) use look_at::{Reason, heading as look_at_heading};
 pub(crate) use relations::LeadsTo;
 pub(crate) use signals::{Looked, fit_about, kind_of, was_looked_at};
 pub(crate) use status::Status;
@@ -201,12 +203,17 @@ impl Details {
         let (id, mut show) = (item.id.clone(), item.show.clone());
         // With the keys in the text, it goes to the next reason.
         let opens = match (&item.page, &item.id) {
-            (Some(_), _) => "\n\n<open> in the list opens it in the browser.",
-            (None, ItemId::More) => "\n<open> in the list shows all of this there.",
-            _ => "",
+            (Some(_), _) => format!(
+                "\n\n{}",
+                say!("<open> in the list opens it in the browser.")
+            ),
+            (None, ItemId::More) => {
+                format!("\n{}", say!("<open> in the list shows all of this there."))
+            }
+            _ => String::new(),
         };
         if let Show::Text(text) = &mut show {
-            text.push_str(&fill(keys, opens));
+            text.push_str(&fill(keys, &opens));
         }
         if let Some(text) = &mut self.text
             && text.item == id
@@ -318,7 +325,6 @@ impl Details {
 /// In the order in which a person needs it.
 fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let details = &results.details;
-    let state = details.task.state;
     let needs_you = details.task.needs_you.as_deref();
     let look_at = needs_you.map(|needs_you| look_at::reasons(results, needs_you, told));
     let is_a_cause = |kinds: &[CauseKind]| {
@@ -328,11 +334,10 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     let has_the_push = is_a_cause(&[CauseKind::PushFailed, CauseKind::UpdateFailed]);
     let has_the_signals = needs_you.is_some_and(look_at::has_the_signals);
     let mut all = vec![section(
-        if details.issue.is_some() {
-            "Asked  from GitHub"
-        } else {
-            "Asked"
-        },
+        &heading(
+            say!("Asked"),
+            details.issue.as_ref().map(|_| say!("from GitHub")),
+        ),
         Tone::Busy,
         asked_items(details, told.names_accounts),
     )];
@@ -347,26 +352,19 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all.extend(look_at::yourself(&details.task));
     if !details.signals.is_empty() && !has_the_signals {
         let items = details.signals.iter().map(|found| signal(details, found));
-        all.push(section("Why it needed you", Tone::Waits, items.collect()));
+        all.push(section(
+            say!("Why it needed you"),
+            Tone::Waits,
+            items.collect(),
+        ));
     }
-    let ended = match state {
-        // It goes on by itself. Otherwise, why it stopped is what there is to look at.
-        TaskState::Failed | TaskState::Error if needs_you.is_none() => {
-            Some(("Why it stopped", Tone::Bad))
-        }
-        TaskState::Dropped => Some(("Why it was dropped", Tone::Busy)),
-        _ => None,
-    };
-    if let Some((title, tone)) = ended {
-        let reason = sentence(&details.task.reason);
-        let item = Item {
-            title: title.to_owned(),
-            ..Item::new(ItemId::Reason, reason.clone(), Show::Text(reason))
-        };
-        all.push(section(title, tone, vec![item]));
-    }
+    all.extend(why_it_ended(&details.task));
     let notes = other_notes(details);
-    all.extend(section_of_any("The agent left a note", Tone::Waits, notes));
+    all.extend(section_of_any(
+        say!("The agent left a note"),
+        Tone::Waits,
+        notes,
+    ));
     all.extend(not_pushed(details).filter(|_| !has_the_push));
     all.extend(kept_output::kept(&details.kept_output));
     let fixed = fixed(results);
@@ -377,7 +375,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
             .flat_map(|run| &run.fix)
             .map(|fault| one_line(&fault.to_string()))
             .collect();
-        let title = format!("What the fix changed  {}", what.join(", "));
+        let title = heading(say!("What the fix changed"), Some(nook_words::list(what)));
         all.push(section(&title, Tone::Good, commit_items(fixed, details)));
     }
     let open = { details.pull_request.as_ref() }.map(|open| pull_request(results, open));
@@ -392,7 +390,11 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     }
     let messages = last_messages(details);
     let mut seldom = Vec::new();
-    seldom.extend(section_of_any("What the agent said", Tone::Busy, messages));
+    seldom.extend(section_of_any(
+        say!("What the agent said"),
+        Tone::Busy,
+        messages,
+    ));
     seldom.extend(operations::operations(details));
     seldom.extend(decision(details));
     seldom.extend(history::section(details.stops));
@@ -400,7 +402,7 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     seldom.extend(beside_the_task(details));
     seldom.extend(made_by_setup(&details.made_by_setup));
     let before = details.logs.iter().filter(|log| !log.is_gate());
-    let logs = section_of_any(LOGS, Tone::Busy, before.map(step).collect());
+    let logs = section_of_any(say!("Logs"), Tone::Busy, before.map(step).collect());
     // One that is being written is what there is to see of a task that works.
     let is_written = logs.iter().flat_map(|it| &it.items).any(Item::grows);
     let (now, before) = if is_written {
@@ -416,6 +418,23 @@ fn sections(results: &Results, told: &Told) -> Vec<Section> {
     all
 }
 
+fn why_it_ended(task: &TaskReport) -> Option<Section> {
+    let (title, tone) = match task.state {
+        // It goes on by itself. Otherwise, why it stopped is what there is to look at.
+        TaskState::Failed | TaskState::Error if task.needs_you.is_none() => {
+            (say!("Why it stopped"), Tone::Bad)
+        }
+        TaskState::Dropped => (say!("Why it was dropped"), Tone::Busy),
+        _ => return None,
+    };
+    let reason = sentence(&said_by_daemon(&task.reason));
+    let item = Item {
+        title: title.to_owned(),
+        ..Item::new(ItemId::Reason, reason.clone(), Show::Text(reason))
+    };
+    Some(section(title, tone, vec![item]))
+}
+
 fn section_of_any(title: &str, tone: Tone, items: Vec<Item>) -> Option<Section> {
     (!items.is_empty()).then(|| section(title, tone, items))
 }
@@ -429,9 +448,14 @@ fn section(title: &str, tone: Tone, items: Vec<Item>) -> Section {
     }
 }
 
+/// What follows the name counts something, and [`more`] leaves it out.
+fn heading(name: &str, counts: Option<impl Display>) -> String {
+    counts.map_or_else(|| name.to_owned(), |counts| format!("{name}  {counts}"))
+}
+
 fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
     if details.agent_runs.len() > 1 {
-        format!("{name}  run {run}")
+        format!("{name}  {}", say!("run {run}", run))
     } else {
         name.to_owned()
     }
@@ -440,19 +464,28 @@ fn of_run(details: &TaskDetails, name: &str, run: u32) -> String {
 fn decision(details: &TaskDetails) -> Option<Section> {
     let decision = details.decision.as_ref()?;
     let (mark, word, reason) = match &decision.verdict {
-        Verdict::Approved { reason } => (("✓", Tone::Good), "Approved by you", reason.as_deref()),
-        Verdict::Rejected { reason } => (("✗", Tone::Bad), "Rejected by you", Some(&**reason)),
+        Verdict::Approved { reason } => (
+            ("✓", Tone::Good),
+            say!("Approved by you"),
+            reason.as_deref(),
+        ),
+        Verdict::Rejected { reason } => {
+            (("✗", Tone::Bad), say!("Rejected by you"), Some(&**reason))
+        }
     };
-    let reason = reason.unwrap_or("No reason was given.");
-    let text = format!("{word}\n\n{reason}\n\nCommit {}\n", decision.commit);
+    let reason = reason.unwrap_or(say!("No reason was given."));
+    let text = format!(
+        "{word}\n\n{reason}\n\n{}\n",
+        say!("Commit {hash}", hash = decision.commit)
+    );
     let (mark, tone) = mark;
     let item = Item {
         mark: Some((Mark::Still(mark), tone)),
         about: Some(reason.to_owned()),
-        title: "Decision".to_owned(),
+        title: say!("Decision").to_owned(),
         ..Item::new(ItemId::Decision, word, Show::Text(text))
     };
-    Some(section("Decision", Tone::Busy, vec![item]))
+    Some(section(say!("Decision"), Tone::Busy, vec![item]))
 }
 
 #[cfg(test)]

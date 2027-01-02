@@ -5,31 +5,31 @@ use nook_protocol::pull_request::{
     Comment, Mergeability, Problem, PullRequestCheck, PullRequestCheckOutcome, PullRequestState,
     PullRequestStatus, Readiness, ReviewVerdict, reviews_said,
 };
+use nook_words::say;
 
+use super::heading;
 use super::item::{Item, ItemId, Show, Tone};
 use super::{Section, section};
 use crate::doc::LineKind;
 use crate::reader::Results;
 use crate::text::sentence;
+use crate::text::width;
 
 pub(super) fn short(problem: &Problem<'_>) -> &'static str {
     match problem {
-        Problem::Closed => "closed",
-        Problem::Merged => "merged",
-        Problem::Conflict(_) => "conflict",
-        Problem::ChangesRequested(_) => "changes requested",
-        Problem::ChecksFailed(_) => "check failed",
-        Problem::TakenOutOfQueue(_) => "taken out of the merge queue",
+        Problem::Closed => say!("closed", as "a pull request"),
+        Problem::Merged => say!("merged", as "a pull request"),
+        Problem::Conflict(_) => say!("conflict"),
+        Problem::ChangesRequested(_) => say!("changes requested"),
+        Problem::ChecksFailed(_) => say!("check failed"),
+        Problem::TakenOutOfQueue(_) => say!("taken out of the merge queue"),
     }
 }
 
 pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
     let details = &results.details;
     let problems = details.pull_request_problems();
-    let heading = match problems.first() {
-        Some(problem) => format!("Pull request  {}", short(problem)),
-        None => "Pull request".to_owned(),
-    };
+    let heading = heading(say!("Pull request"), problems.first().map(short));
     let name = format!("#{} {}", open.number, open.title);
     let mut lines = pull_request_text(&KnownPullRequest {
         open,
@@ -44,9 +44,12 @@ pub(super) fn pull_request(results: &Results, open: &PullRequest) -> Section {
     let quiet = |text| (LineKind::Quiet, text);
     lines.push(quiet(String::new()));
     lines.push(quiet(one_line(&open.url)));
-    lines.push(quiet(format!("Pushed  {}", one_line(&open.commit))));
+    lines.push(quiet(say!(
+        "Pushed  {commit}",
+        commit = one_line(&open.commit)
+    )));
     let item = Item {
-        title: format!("Pull request #{}", open.number),
+        title: say!("Pull request #{number}", number = open.number),
         unreachable: details.pull_request_unreachable.clone(),
         is_pull_request: true,
         ..Item::new(ItemId::PullRequest, name, Show::Styled(lines))
@@ -74,7 +77,7 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
     let blank = || (Plain, String::new());
     let mut lines = vec![(Plain, one_line(&known.open.title))];
     let closes = known.issue.map(|issue| {
-        let text = format!("Closes issue #{}", issue.number);
+        let text = say!("Closes issue #{number}", number = issue.number);
         (Plain, text)
     });
     if let Some(status) = known.status {
@@ -88,13 +91,13 @@ pub(crate) fn pull_request_text(known: &KnownPullRequest<'_>) -> Vec<(LineKind, 
         }
         if status.has_more {
             lines.push(blank());
-            let more = "GitHub has more checks, reviews, or comments than are shown here.";
+            let more = say!("GitHub has more checks, reviews, or comments than are shown here.");
             lines.push((Quiet, more.to_owned()));
         }
     } else {
         lines.extend(closes);
         lines.push(blank());
-        lines.push((Quiet, "GitHub was not asked yet".to_owned()));
+        lines.push((Quiet, say!("GitHub was not asked yet").to_owned()));
     }
     lines
 }
@@ -103,19 +106,27 @@ fn state_line(known: &KnownPullRequest<'_>, status: &PullRequestStatus) -> (Line
     let problems = &known.problems;
     let what = match (problems.first(), status.state, &known.readiness) {
         (Some(problem), _, _) => short(problem).to_owned(),
-        (None, PullRequestState::Merged, _) => "merged".to_owned(),
-        (None, PullRequestState::Closed, _) => "closed".to_owned(),
+        (None, PullRequestState::Merged, _) => say!("merged", as "a pull request").to_owned(),
+        (None, PullRequestState::Closed, _) => say!("closed", as "a pull request").to_owned(),
         (None, PullRequestState::Open, Readiness::Open(how)) => how.to_string(),
         (None, PullRequestState::Open, _) if status.is_in_merge_queue() => {
-            "in the merge queue".to_owned()
+            say!("in the merge queue").to_owned()
         }
-        (None, PullRequestState::Open, _) => "open".to_owned(),
+        (None, PullRequestState::Open, _) => say!("open", as "a pull request").to_owned(),
     };
-    let mut text = format!("{what}, {} into {}", known.branch, status.base);
-    if known.commits > 0 {
-        let plural = if known.commits == 1 { "" } else { "s" };
-        text = format!("{text}, {} commit{plural}", known.commits);
-    }
+    let (branch, base) = (known.branch, &status.base);
+    let text = if known.commits > 0 {
+        say!(
+            one "{what}, {branch} into {base}, {count} commit",
+            many "{what}, {branch} into {base}, {count} commits",
+            count = known.commits,
+            what,
+            branch,
+            base
+        )
+    } else {
+        say!("{what}, {branch} into {base}", what, branch, base)
+    };
     let kind = if problems.is_empty() {
         LineKind::Plain
     } else {
@@ -129,42 +140,58 @@ fn review_lines(
     other_commits: Option<&str>,
 ) -> Vec<(LineKind, String)> {
     use LineKind::{Failure, Plain, Quiet, Waits};
-    let row = |name: &str, text: &str| format!("{name:<18}{text}");
+    let names = [
+        say!("Other commits"),
+        say!("Checks on GitHub"),
+        say!("Review"),
+    ];
+    let widest = names.into_iter().map(width).max().unwrap_or(0);
+    let row = |name: &str, text: &str| {
+        let space = " ".repeat(widest + 2 - width(name));
+        format!("{name}{space}{text}")
+    };
+    let [other_name, checks_name, review_name] = names;
     let checks: Vec<String> = status.checks.iter().map(check_text).collect();
     let checks = if checks.is_empty() {
-        "None".to_owned()
+        say!("None").to_owned()
     } else {
         checks.join("  ")
     };
     let failed = |check: &&PullRequestCheck| check.outcome == PullRequestCheckOutcome::Failed;
     let has_failed = status.checks.iter().any(|check| failed(&check));
-    let other = other_commits.map(|said| (Plain, row("Other commits", &sentence(said))));
+    let other = other_commits.map(|said| (Plain, row(other_name, &sentence(said))));
     let mut lines: Vec<_> = other.into_iter().collect();
     lines.push((
         if has_failed { Failure } else { Plain },
-        row("Checks on GitHub", &checks),
+        row(checks_name, &checks),
     ));
     for check in status.checks.iter().filter(failed) {
         if let Some(log) = &check.log {
             let name = one_line(&check.name);
-            lines.push((Quiet, format!("  Log of {name}  {}", log.display())));
+            lines.push((
+                Quiet,
+                format!("  {}  {}", say!("Log of {name}", name), log.display()),
+            ));
         }
     }
     let (review, is_waiting) = review_text(status);
     lines.push((
         if is_waiting { Waits } else { Plain },
-        row("Review", &review),
+        row(review_name, &review),
     ));
     if let Mergeability::Conflict(conflict) = &status.mergeability {
         let base = one_line(&status.base.to_string());
         match conflict.files.as_deref() {
             Some(files) if !files.is_empty() => {
-                lines.push((Waits, format!("Conflicts with {base} in")));
+                lines.push((Waits, say!("Conflicts with {base} in", base)));
                 let file = |file: &String| (Plain, format!("  {}", one_line(file)));
                 lines.extend(files.iter().map(file));
             }
             _ => {
-                let text = format!("Conflicts with {base}, but nook could not find the files");
+                let text = say!(
+                    "Conflicts with {base}, but nook could not find the files",
+                    base
+                );
                 lines.push((Waits, text));
             }
         }

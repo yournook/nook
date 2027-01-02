@@ -8,7 +8,7 @@ use super::{AGAIN_AFTER, Asked, Phase};
 use crate::app::{App, Bottom, Link};
 use crate::clipboard::Clipboard;
 use crate::fixtures::*;
-use crate::input::{LETTER_HINT, Top};
+use crate::input::{Top, letter_hint};
 use crate::keys::Press;
 use crate::parts::control;
 use crate::select::Place;
@@ -199,7 +199,7 @@ fn every_key_but_ctrl_g_goes_to_the_lead() {
     assert_eq!(said(&app), "ctrl+c went to the lead. ctrl+g stops typing.");
     press(&mut app, control('п'));
     assert_eq!(typed(&mut app), b"");
-    assert_eq!(said(&app), LETTER_HINT);
+    assert_eq!(said(&app), letter_hint());
 
     press(&mut app, control('g'));
     assert_eq!((phase(&app), said(&app)), (&Phase::Beside, ""));
@@ -554,7 +554,7 @@ fn listed_ways(app: &App) -> [Option<String>; 2] {
 
 #[test]
 fn space_lists_what_is_true_of_the_conversation() {
-    let goes_on = "Back, and the lead goes on";
+    let goes_on = "Back, the lead goes on";
     let cases = [
         (Phase::Beside, "Type to the lead", goes_on),
         (Phase::Ended, "Start the lead again", "Back"),
@@ -719,7 +719,7 @@ fn the_help_opens_at_the_lead_and_space_lists_the_keys() {
     assert_eq!(app.top(), Top::Menu);
     press(&mut app, KeyCode::Esc);
     press(&mut app, KeyCode::Char('ш'));
-    assert_eq!(said(&app), LETTER_HINT);
+    assert_eq!(said(&app), letter_hint());
 }
 
 #[test]

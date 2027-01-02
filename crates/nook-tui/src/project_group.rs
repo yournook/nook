@@ -8,6 +8,7 @@ use nook_protocol::lead::LeadOf;
 use nook_protocol::project::{Project, ProjectName};
 use nook_protocol::protocol::{GroupId, GroupName, ProjectGroup, ProjectList};
 use nook_protocol::task::{Task, TaskId};
+use nook_words::say;
 
 use crate::app::{App, Bottom};
 use crate::keys::fill;
@@ -570,11 +571,16 @@ impl App {
             return;
         }
         if had_projects && self.spaces.by_project(&project).is_none() {
-            self.tell(Bottom::Message(format!("{label} is not in nook anymore.")));
+            self.tell(Bottom::Message(say!(
+                "{label} is not in nook anymore.",
+                label
+            )));
         } else if let Some(gone) = gone {
             let now = &self.spaces.shown().label;
-            self.tell(Bottom::Message(format!(
-                "The group “{gone}” is gone. This is the board of {now}."
+            self.tell(Bottom::Message(say!(
+                "The group “{gone}” is gone. This is the board of {now}.",
+                gone,
+                now
             )));
         }
     }
@@ -587,7 +593,7 @@ impl App {
             Entry::Project(project) => (self.spaces.group_of(project), Some(true)),
         };
         let Some(group) = group else {
-            self.bottom = Bottom::Message("Only a group can be folded.".to_owned());
+            self.bottom = Bottom::Message(say!("Only a group can be folded.").to_owned());
             return;
         };
         let (id, is_folded) = (group.id.clone(), is_folded.unwrap_or(!group.is_folded));
@@ -636,7 +642,7 @@ impl App {
         // No number begins with a zero, so `01` is not `1`.
         let parsed = { number.parse().ok() }.filter(|_| !number.starts_with('0'));
         let Some(entry) = parsed.and_then(|it| self.spaces.numbered(it)) else {
-            self.bottom = Bottom::Wrong(format!("Nothing has the number {number}."));
+            self.bottom = Bottom::Wrong(say!("Nothing has the number {number}.", number));
             self.digits = Some(typed);
             return;
         };
@@ -673,18 +679,25 @@ impl App {
         if let Some(&card) = begins.iter().find(|card| has_number(card.task)) {
             self.choose(card);
         } else if let Some(longer) = begins.first() {
-            let more = format!("No task {number} is here. Type on for {}.", longer.task);
+            let more = say!(
+                "No task {number} is here. Type on for {longer}.",
+                number,
+                longer = longer.task
+            );
             self.bottom = Bottom::Message(more);
         } else {
             let is_closed =
                 { space.live.tasks() }.any(|it| it.state.is_closed() && has_number(it.id));
             self.bottom = Bottom::Wrong(if is_closed {
-                let lists = fill(self.settings.keys(), "<closed> lists the closed tasks.");
-                format!("Task {number} is closed. {lists}")
+                let lists = fill(
+                    self.settings.keys(),
+                    say!("<closed> lists the closed tasks."),
+                );
+                nook_words::sentences([say!("Task {number} is closed.", number), lists])
             } else if self.spaces.shown_group().is_some() {
-                format!("{} has no task {number}.", space.label)
+                say!("{name} has no task {number}.", name = space.label, number)
             } else {
-                format!("There is no task {number} on this board.")
+                say!("There is no task {number} on this board.", number)
             });
             self.digits = Some(typed);
             return;

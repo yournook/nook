@@ -3,6 +3,8 @@
 //! Any other key, a click elsewhere, and pasted text end it and do nothing else. It waits without a
 //! limit, because the last row says that it does.
 
+use nook_words::say;
+
 use crate::app::{App, Bottom};
 use crate::input::Top;
 use crate::keys::{Press, named};
@@ -16,8 +18,6 @@ use crate::ui_settings::{Key, KeyAction, Screen};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::Rect;
-
-const ASKS: &str = " Talk to ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FirstKey {
@@ -144,7 +144,7 @@ impl App {
         let style = ui.theme().fg(Hue::Dim);
         let before = match first.key {
             Some(key) if !first.asks => format!(" {key} "),
-            _ => ASKS.to_owned(),
+            _ => format!(" {} ", say!("Talk to", as "then their names")),
         };
         ui.put_next(&mut row, &before, style);
         row.take_left(1);
@@ -154,7 +154,7 @@ impl App {
             let found = all.find(|(_, it)| *it == action);
             found.map(|(key, _)| key.to_string())
         };
-        let cancel = Button::new(KeyCode::Esc, "esc", "Cancel");
+        let cancel = Button::new(KeyCode::Esc, "esc", say!("Cancel"));
         // Each has an empty cell after it, and that of the last one can hang over the edge.
         let room = row.width + 1;
         let there = self.is_where_it_was(first);

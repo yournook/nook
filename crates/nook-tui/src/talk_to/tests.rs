@@ -2,7 +2,7 @@ use nook_protocol::task::TaskState;
 
 use crate::app::{App, Bottom};
 use crate::fixtures::*;
-use crate::input::LETTER_HINT;
+use crate::input::letter_hint;
 use crate::machine::ProjectKey;
 use crate::parts::control;
 use crate::project_group::Entry;
@@ -135,7 +135,7 @@ fn a_key_that_names_nobody_only_takes_the_question_back() {
 
     let mut app = shop_board(Scheme::Plain, SIZE);
     type_keys(&mut app, "iш");
-    assert_eq!(app.bottom, Bottom::Wrong(LETTER_HINT.to_owned()));
+    assert_eq!(app.bottom, Bottom::Wrong(letter_hint().to_owned()));
 
     let mut app = grouped(Scheme::Plain);
     app.show(&name("docs"));

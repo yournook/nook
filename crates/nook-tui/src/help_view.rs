@@ -1,3 +1,5 @@
+use nook_words::say;
+
 use ratatui::crossterm::event::KeyCode;
 use ratatui::layout::Rect;
 
@@ -6,7 +8,7 @@ use crate::form_view::centered;
 use crate::help::Topic;
 use crate::keys::fill;
 use crate::parts::{Button, columns};
-use crate::text::wrap_words;
+use crate::text::wrap_between_words;
 use crate::theme::Hue;
 use crate::ui::{Area, Does, Ui};
 
@@ -35,13 +37,14 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     let room = usize::from(width.saturating_sub(BESIDE_TEXT));
     let url = topic.url();
     let url = in_two(&url, room);
-    let meanings = meanings(app, topic, room.saturating_sub(TEXT_AT.into()));
+    let text_at = text_at(topic);
+    let meanings = meanings(app, topic, text_at, room.saturating_sub(text_at.into()));
     let wanted = meanings.len() + url.len() + AROUND_TEXT;
     let wanted = u16::try_from(wanted).unwrap_or(u16::MAX).max(SIZE.1);
     let height = wanted.min(screen.height.saturating_sub(FREE_ROWS));
     let frame = centered(screen, width, height);
     let mut ui = ui.within(frame);
-    let mut inside = ui.dialog(screen, frame, ("Help", Hue::Blue));
+    let mut inside = ui.dialog(screen, frame, (say!("Help"), Hue::Blue));
     let mut rule = inside;
     rule.take_left(LIST_WIDTH - 1);
     for row in rule.rows() {
@@ -50,11 +53,11 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
 
     let mut foot = inside.take_bottom(1).inset();
     let all = [
-        Button::new(KeyCode::Enter, "enter", "Read more").filled(Hue::Blue),
-        Button::new(KeyCode::Esc, "esc", "Close"),
+        Button::new(KeyCode::Enter, "enter", say!("Read more")).filled(Hue::Blue),
+        Button::new(KeyCode::Esc, "esc", say!("Close")),
     ];
     let used = ui.buttons(foot, &all);
-    let hint = "j k  Topic";
+    let hint = &format!("j k  {}", say!("Topic"));
     if used + columns(hint) < foot.width {
         foot.take_left(used + 1);
         ui.put(foot, hint, theme.fg(Hue::Dim));
@@ -71,11 +74,11 @@ pub(crate) fn draw(app: &App, ui: &mut Ui<'_>, screen: Rect) {
     inside.take_bottom(1);
     for ((term, hue, text), row) in meanings.iter().zip(inside.rows()) {
         ui.canvas.put(row.x, row.y, term, theme.bold(*hue));
-        let text_at = row.x + TEXT_AT;
-        ui.canvas.put(text_at, row.y, text, theme.fg(Hue::Text));
+        ui.canvas
+            .put(row.x + text_at, row.y, text, theme.fg(Hue::Text));
     }
     if meanings.len() > usize::from(inside.height) {
-        ui.hint(frame, "A larger window shows more");
+        ui.hint(frame, say!("A larger window shows more"));
     }
 }
 
@@ -97,27 +100,36 @@ fn topics(ui: &mut Ui<'_>, area: Rect, shown: Topic) {
         } else {
             ui.theme().fg(Hue::Text)
         };
-        ui.put(row.inset(), topic.page().title, style);
+        ui.put(row.inset(), topic.title(), style);
         ui.hits.push((row, Does::Topic(topic)));
     }
 }
 
-/// Each row has the term with its color, or none, and the text, which has `room` columns.
-fn meanings(app: &App, topic: Topic, room: usize) -> Vec<(String, Hue, String)> {
+/// One column later for a word such as `エージェント`, which would take a row of its own.
+fn text_at(topic: Topic) -> u16 {
+    let groups = topic.groups();
+    let terms = groups.iter().flatten().map(|it| it.term);
+    let mut words = terms.filter(|term| !term.contains('<'));
+    TEXT_AT + u16::from(words.any(|word| columns(word) == TEXT_AT))
+}
+
+/// Each row has the term with its color, or none, and the text, which begins at `text_at` and has
+/// `room` columns.
+fn meanings(app: &App, topic: Topic, text_at: u16, room: usize) -> Vec<(String, Hue, String)> {
     let keys = &app.keys();
     let mut rows = Vec::new();
-    for (at, group) in topic.page().groups.iter().enumerate() {
+    for (at, group) in topic.groups().iter().enumerate() {
         if at > 0 {
             rows.push((String::new(), Hue::Text, String::new()));
         }
         for meaning in group.iter().filter(|it| it.holds_for(app.keyboard, keys)) {
             let mut term = fill(keys, meaning.term);
             // The keys of a person can be longer than the default ones.
-            if columns(&term) >= TEXT_AT {
+            if columns(&term) >= text_at {
                 rows.push((std::mem::take(&mut term), meaning.hue, String::new()));
             }
             let text = app.machine().commands_in(&fill(keys, meaning.text));
-            for line in wrap_words(&text, room, SIZE.1.into()) {
+            for line in wrap_between_words(&text, room, SIZE.1.into()) {
                 rows.push((std::mem::take(&mut term), meaning.hue, line));
             }
         }

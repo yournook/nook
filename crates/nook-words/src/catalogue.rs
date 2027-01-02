@@ -215,21 +215,39 @@ fn the_one<'a, 'b>(
 /// What the daemon has between two sentences.
 const BETWEEN: &str = "; ";
 
-/// Only a value that is a sentence goes on behind `; `.
+/// Only a value that is a sentence goes on behind `; `. Else several that a comma is between
+/// would be one.
 fn can_be(name: &str, value: &str) -> bool {
-    !value.contains(BETWEEN) || SENTENCES.contains(&name)
+    match name {
+        "state" => !value.contains(", "),
+        "id" => !value.contains(' '),
+        _ => !value.contains(BETWEEN) || SENTENCES.contains(&name),
+    }
 }
 
 /// As it was if nook knows none of them.
 fn each_part(text: &str) -> Cow<'_, str> {
     if !text.contains(BETWEEN) {
-        return Cow::Borrowed(text);
+        return each_of_list(text);
     }
     let all: Vec<_> = text.split(BETWEEN).map(said).collect();
     if all.iter().all(|it| matches!(it, Cow::Borrowed(_))) {
         return Cow::Borrowed(text);
     }
     Cow::Owned(all.join(chosen().between_sentences()))
+}
+
+/// The daemon puts a comma between several that are short, such as the tasks that still run.
+fn each_of_list(text: &str) -> Cow<'_, str> {
+    const COMMA: &str = ", ";
+    if !text.contains(COMMA) {
+        return Cow::Borrowed(text);
+    }
+    let all: Vec<_> = text.split(COMMA).map(said).collect();
+    if all.iter().any(|it| matches!(it, Cow::Borrowed(_))) {
+        return Cow::Borrowed(text);
+    }
+    Cow::Owned(crate::list(all))
 }
 
 /// The names of the values that are sentences.

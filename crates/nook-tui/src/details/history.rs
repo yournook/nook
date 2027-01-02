@@ -8,6 +8,7 @@ use std::mem;
 use nook_client::clock::Now;
 use nook_client::history::{Part, Room, of_task};
 use nook_protocol::timeline::Timeline;
+use nook_words::say;
 
 use super::{Details, Item, ItemId, Section, Show, TextState, Tone};
 use crate::doc::{Breaks, Doc, Kind, LineKind, Pager};
@@ -18,14 +19,13 @@ use crate::reader::Source;
 const NARROW: usize = 52;
 
 pub(super) fn section(stops: u32) -> Option<Section> {
-    let times = match stops {
-        0 => return None,
-        1 => "1 time".to_owned(),
-        _ => format!("{stops} times"),
-    };
+    if stops == 0 {
+        return None;
+    }
+    let stopped = say!(one "stopped {count} time", many "stopped {count} times", count = stops);
     let show = Show::Read(Source::History);
-    let item = Item::new(ItemId::History, "Every stop and start", show);
-    let title = format!("History  stopped {times}");
+    let item = Item::new(ItemId::History, say!("Every stop and start"), show);
+    let title = super::heading(say!("History"), Some(stopped));
     Some(super::section(&title, Tone::Busy, vec![item]))
 }
 
@@ -130,7 +130,10 @@ impl Details {
     /// Why the last entries can be missing.
     pub(super) fn is_old_history(&self) -> Option<String> {
         let failure = self.text.as_ref()?.history.as_ref()?.failure.as_ref()?;
-        Some(format!("The last entries can be missing: {failure}"))
+        Some(say!(
+            "The last entries can be missing: {why}",
+            why = failure
+        ))
     }
 }
 

@@ -7,6 +7,7 @@ use nook_client::clock::{Now, TimeZone};
 use nook_protocol::event::Event;
 use nook_protocol::protocol::{Response, TaskActivity};
 use nook_protocol::task::{NotClosed, Task};
+use nook_words::Language;
 
 use crate::accounts::AccountsDialog;
 use crate::agree::AgreeDialog;
@@ -176,6 +177,8 @@ pub(crate) struct App {
     pub(crate) pointer: Option<Position>,
     pub(crate) clock: SystemTime,
     pub(crate) has_motion: bool,
+    /// Chooses the language for the whole program. Without it, as in tests, all stays English.
+    pub(crate) speaks: fn(Language),
     /// Also has those for a part that keeps its own.
     pub(crate) settings: Box<InUse>,
     /// How long after the last drawing a mark on the screen turns.
@@ -234,6 +237,7 @@ impl App {
             pointer: None,
             clock: SystemTime::now(),
             has_motion: true,
+            speaks: |_| {},
             settings: Box::default(),
             turns_in: None,
             notifier: Notifier::default(),

@@ -6,9 +6,10 @@ use nook_protocol::dependency;
 use nook_protocol::hold;
 use nook_protocol::judgment::first_cause;
 use nook_protocol::note::NOTE_LEFT;
-use nook_protocol::pull_request::{PullRequestStatus, Readiness, YOU_DECIDE};
+use nook_protocol::pull_request::{PullRequestStatus, Readiness, you_decide};
 use nook_protocol::queue::Turn;
 use nook_protocol::task::{Sign, Task, TaskState};
+use nook_words::{said_by_daemon, say};
 
 use crate::by_hand;
 use crate::canvas::{THICK, THIN};
@@ -26,8 +27,8 @@ use ratatui::style::Style;
 
 pub(crate) const CARD_HEIGHT: u16 = 4;
 
-/// The narrowest card that shows how far its task is.
-const WIDTH_FOR_STEPS: u16 = 27;
+/// A card shows how far its task is only if it is as wide as the steps and this.
+const BESIDE_STEPS: u16 = 8;
 
 pub(crate) fn mark(sign: Sign) -> Mark {
     Mark::Still(match sign {
@@ -84,17 +85,23 @@ pub(crate) fn on_its_own(overview: &Task, said: &str) -> String {
     };
     let gate = overview.waiting_check.as_ref().map(|gate| &gate.name);
     let own = is_from_the_user.then_some(&overview.reason);
+
     let stays = |name: &String| said.starts_with(name.as_str()) && !said.ends_with("by the user");
     if gate.into_iter().chain(own).any(stays) {
         return said.to_owned();
     }
     match said.strip_prefix(NOTE) {
-        Some(note) => format!("Note: {note}"),
+        Some(note) => say!("Note: {note}", note),
         None => sentence(said),
     }
 }
 
 const NOTE: &str = "note: ";
+
+/// What the person wrote is in none of these sentences, so it stays as it is.
+fn of_daemon(said: &str) -> String {
+    said_by_daemon(said).into_owned()
+}
 
 /// A card leaves out the number of the pull request where its steps show it. The second part is
 /// what says the most in little room, such as ` · quiet 4m`.
@@ -114,18 +121,23 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         quiet.map_or_else(String::new, |quiet| format!(" · {quiet}"))
     };
     if overview.is_left_in_the_queue() {
-        return (YOU_DECIDE.to_owned(), String::new());
+        return (you_decide().to_owned(), String::new());
     }
     let text = match overview.state {
-        TaskState::Preparing => "setup".to_owned(),
+        TaskState::Preparing => say!("setup").to_owned(),
         TaskState::Running if overview.waits_for_user() => waits_for_you().to_owned(),
         TaskState::Running if overview.interactive => {
-            return ("talking with you".to_owned(), quiet());
+            return (say!("talking with you").to_owned(), quiet());
         }
         TaskState::Running => {
             let text = overview.solves_conflict_with().map_or_else(
-                || "the agent works".to_owned(),
-                |it| format!("the agent solves the conflict with {}", it.whose()),
+                || say!("the agent works").to_owned(),
+                |it| {
+                    say!(
+                        "the agent solves the conflict with {tasks}",
+                        tasks = it.whose()
+                    )
+                },
             );
             return (text, quiet());
         }
@@ -136,18 +148,27 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
                 return (waiting.name.clone(), end.to_owned());
             }
             (None, Some(check)) => {
-                let text = format!("gate {} of {}: {}", check.number, check.total, check.name);
+                let text = say!(
+                    "gate {number} of {total}: {gate}",
+                    number = check.number,
+                    total = check.total,
+                    gate = check.name
+                );
                 return (text, quiet());
             }
-            (None, None) => "verifying".to_owned(),
+            (None, None) => TaskState::Verifying.words().to_owned(),
         },
         TaskState::NeedsReview => return first_and_others(overview),
         // Why it stopped comes first. The details have the note.
         TaskState::Failed | TaskState::Error => {
-            let note = overview.note.as_ref().map(|_| "note".to_owned());
+            let note = overview.note.as_ref().map(|_| say!("note").to_owned());
             let not_started = overview.start_failed.as_ref().map(ToString::to_string);
             let no_resume = overview.no_resume().map(|why| why.to_string());
-            let reason = Some(overview.reason.clone());
+            let reason = Some(match overview.rejection() {
+                // Otherwise, it was rejected before its conversation was lost.
+                Some(written) if written == overview.reason => written.to_owned(),
+                _ => of_daemon(&overview.reason),
+            });
             let said: Vec<_> = { [note, not_started, no_resume, reason].into_iter() }
                 .flatten()
                 .collect();
@@ -165,9 +186,9 @@ fn reason_of_state(overview: &Task, now: Now<'_>, names_pull_request: bool) -> (
         },
         // Known now, while the reason is from when it was queued.
         TaskState::Queued => same_files(overview)
-            .or_else(|| Some(overview.no_room.as_ref()?.reason.clone()))
-            .unwrap_or_else(|| hold::without_lack(&overview.reason)),
-        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => overview.reason.clone(),
+            .or_else(|| Some(of_daemon(&overview.no_room.as_ref()?.reason)))
+            .unwrap_or_else(|| of_daemon(&hold::without_lack(&overview.reason))),
+        TaskState::Cleaned | TaskState::Dropped | TaskState::Merged => of_daemon(&overview.reason),
         TaskState::Passed => passed_reason(overview, now.at, names_pull_request),
     };
     (text, String::new())
@@ -195,7 +216,7 @@ pub(crate) fn fit_reason(
     if let Some(no_room) = &overview.no_room
         && width(&text) > room
     {
-        text = text.replacen(&no_room.reason, &no_room.short, 1);
+        text = text.replacen(&of_daemon(&no_room.reason), &of_daemon(&no_room.short), 1);
     }
     text = on_its_own(overview, &text);
     let before = room.saturating_sub(width(&end));
@@ -219,11 +240,11 @@ pub(crate) fn fit_reason(
 fn first_and_others(overview: &Task) -> (String, String) {
     let (first, mut others) = first_cause(&overview.reason);
     let text = match &overview.note {
-        None => first.to_owned(),
+        None => of_daemon(first),
         Some(note) if first.starts_with(NOTE_LEFT) => format!("{NOTE}{note}"),
         Some(note) => {
             others -= usize::from(others > 0 && overview.reason.contains(NOTE_LEFT));
-            format!("{NOTE}{note} · {first}")
+            format!("{NOTE}{note} · {}", of_daemon(first))
         }
     };
     let others = (others > 0).then(|| format!(" +{others}"));
@@ -241,33 +262,47 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
     }
     let Some(open) = &overview.pull_request else {
         return match &overview.push_failed {
-            Some(failed) => format!("no PR: {}", failed.told()),
-            None => overview.reason.clone(),
+            Some(failed) => say!("no PR: {why}", why = failed.told()),
+            None => of_daemon(&overview.reason),
         };
     };
     let name = if names_pull_request {
-        format!("PR #{}", open.number)
+        say!("PR #{number}", number = open.number)
     } else {
-        "PR".to_owned()
+        say!("PR").to_owned()
     };
     let mut text = match overview.pull_request_readiness() {
         Readiness::NeedsYou(problems) if changed_nothing(overview) => {
-            format!("the agent changed nothing, {name} {}", problems[0])
+            say!(
+                "the agent changed nothing, {name} {problem}",
+                name,
+                problem = problems[0]
+            )
         }
-        Readiness::NeedsYou(problems) => format!("{name} {}", problems[0]),
-        Readiness::Open(how) if names_pull_request => format!("{name} {how}"),
+        Readiness::NeedsYou(problems) => {
+            say!("{name} {state}", as "of a pull request", name, state = problems[0])
+        }
+        Readiness::Open(how) if names_pull_request => {
+            say!("{name} {state}", as "of a pull request", name, state = how)
+        }
         Readiness::Open(how) => how.to_string(),
         Readiness::NotPushed | Readiness::Merged => {
             let why = overview.push_failed.as_ref();
             let status = overview.pull_request_status.as_ref();
-            let why = match why {
-                Some(failed) => format!(": {}", failed.told()),
+            match why {
+                Some(failed) => say!(
+                    "{name} lacks the last commit: {why}",
+                    name,
+                    why = failed.told()
+                ),
                 None if status.is_some_and(PullRequestStatus::is_in_merge_queue) => {
-                    " and is in the merge queue".to_owned()
+                    say!(
+                        "{name} lacks the last commit and is in the merge queue",
+                        name
+                    )
                 }
-                None => String::new(),
-            };
-            format!("{name} lacks the last commit{why}")
+                None => say!("{name} lacks the last commit", name),
+            }
         }
     };
     if let Some(as_of) = as_of(overview, now) {
@@ -280,7 +315,7 @@ fn passed_reason(overview: &Task, now: SystemTime, names_pull_request: bool) -> 
 pub(crate) fn as_of(overview: &Task, now: SystemTime) -> Option<String> {
     let unreachable = overview.pull_request_unreachable.as_ref()?;
     let ago = age(unreachable.last_answer, now);
-    Some(format!("as of {ago} ago"))
+    Some(say!("as of {ago} ago", ago))
 }
 
 /// It has commits that Nook did not push and does not merge, and nothing else is wrong.
@@ -320,9 +355,12 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
     };
     let progress = overview.progress();
     [
-        step(mark(progress.agent), "Agent"),
-        step(mark(progress.gates), "Gates"),
-        step(mark(progress.person), "You"),
+        step(mark(progress.agent), say!("Agent", as "a step of a task")),
+        step(mark(progress.gates), say!("Gates", as "a step of a task")),
+        step(
+            mark(progress.person),
+            say!("You", as "the step of the person"),
+        ),
         pull_request,
     ]
 }
@@ -332,9 +370,14 @@ pub(crate) fn steps(overview: &Task, look: Look, between: &str) -> [(String, Sty
 /// the task because of the label of the issue, the word is `sync`.
 fn labels(overview: &Task, has_room: impl Fn(&[String], bool) -> bool) -> Vec<String> {
     let short = overview.issue.as_ref().map(|it| format!("#{}", it.number));
-    let word = if overview.by_label { "Sync" } else { "Issue" };
-    let long = short.as_ref().map(|short| format!("{word} {short}"));
-    let run = (overview.runs > 1).then(|| format!("run {}", overview.runs));
+    let long = overview.issue.as_ref().map(|it| {
+        if overview.by_label {
+            say!("Sync #{number}", number = it.number)
+        } else {
+            say!("Issue #{number}", number = it.number)
+        }
+    });
+    let run = (overview.runs > 1).then(|| say!("run {run}", run = overview.runs));
     let ways = [
         ([&long, &run], true),
         ([&short, &run], true),
@@ -360,6 +403,12 @@ fn with_project(number: String, project: &str, room: usize) -> String {
     } else {
         number
     }
+}
+
+/// The notes begin with a small letter, because they can follow something else.
+fn sentence_of_issue(said: &str) -> String {
+    let (small, capital) = (say!("issue:"), say!("Issue:"));
+    said.replacen(small, capital, 1)
 }
 
 /// `area` is as tall as [`CARD_HEIGHT`]. The card names the `project` if the board has several.
@@ -430,11 +479,14 @@ pub(crate) fn draw(
         ui.canvas.put(x, top.y, &age, age_style);
     }
 
-    let is_wide = area.width >= WIDTH_FOR_STEPS;
+    let mut steps = steps(overview, ui.look, "");
+    let widths = steps.iter().map(|(step, _)| columns(step));
+    let for_steps = widths.sum::<u16>() + BESIDE_STEPS;
+    let is_wide = area.width >= for_steps;
     // The number of the pull request is only in the steps if they have room for it.
     let number = overview.pull_request.as_ref();
     let number = number.map(|open| format!(" #{}", open.number));
-    let room = area.width.saturating_sub(WIDTH_FOR_STEPS);
+    let room = area.width.saturating_sub(for_steps);
     let number = number.filter(|number| is_wide && columns(number) <= room);
     // The notes are beside the steps if both have room, or else in their place: the reason
     // says too how far the task is.
@@ -450,7 +502,6 @@ pub(crate) fn draw(
 
     let mut row = area.inset().row(3);
     if has_steps {
-        let mut steps = steps(overview, ui.look, "");
         if let Some(number) = &number {
             steps[3].0.push_str(number);
         }
@@ -468,7 +519,7 @@ pub(crate) fn draw(
         let tight = short.replace(" · ", " ");
         let mut ways = [&full, &short].into_iter();
         let said = ways.find(|way| width(way) <= room).unwrap_or(&tight);
-        let said = said.replacen("issue:", "Issue:", 1);
+        let said = sentence_of_issue(said);
         ui.canvas.put(row.x, row.y, " ", dim);
         row.take_left(1);
         ui.put_next(&mut row, &fit(&said, room), dim);

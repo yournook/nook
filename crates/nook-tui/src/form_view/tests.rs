@@ -1,4 +1,4 @@
-use super::chips;
+use super::{chips, values_at};
 use crate::fixtures::*;
 use crate::motion::Motion;
 use crate::parts::Look;
@@ -67,4 +67,11 @@ fn every_name_can_be_reached_and_the_marks_count_the_others() {
             }
         }
     }
+}
+
+#[test]
+fn values_begin_behind_the_longest_name_and_not_before_their_place() {
+    assert_eq!(values_at(8, &["Agent", "In"]), 8);
+    assert_eq!(values_at(8, &["Agent", "Berechtigung"]), 13);
+    assert_eq!(values_at(0, &["検索"]), 5);
 }

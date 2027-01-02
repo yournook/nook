@@ -9,6 +9,7 @@ use nook_client::clock::Now;
 use nook_protocol::cause::CauseKind;
 use nook_protocol::config::Notify;
 use nook_protocol::task::{Task, TaskId, TaskState};
+use nook_words::say;
 
 use crate::card::reason;
 use crate::clipboard::osc;
@@ -79,7 +80,10 @@ impl Notifier {
         let text = match waiting.as_slice() {
             [] => return None,
             [(space, overview)] => about(space, overview, clock),
-            several => format!("nook: {} tasks need you", several.len()),
+            several => format!(
+                "nook: {}",
+                say!(one "{count} task needs you", many "{count} tasks need you", count = several.len())
+            ),
         };
         let mut bytes = Vec::new();
         if self.settings.desktop && self.has_focus != Some(true) {
@@ -102,19 +106,19 @@ pub(crate) fn is_tmux(tmux: Option<&OsStr>, term: Option<&OsStr>) -> bool {
 /// for a command.
 fn about(space: &Space, overview: &Task, clock: Now<'_>) -> String {
     let waits = reason(overview, clock);
+    let id = overview.id;
     let state = match overview.state {
-        TaskState::NeedsReview => "needs review",
-        TaskState::Failed => "failed",
-        TaskState::Error => "stopped with an error",
+        TaskState::NeedsReview => say!("task {id} needs review", id),
+        TaskState::Failed => say!("task {id} failed", id),
+        TaskState::Error => say!("task {id} stopped with an error", id),
         // An agent that waits says no more than that.
-        TaskState::Running => waits.as_str(),
-        _ => "needs you",
+        TaskState::Running => format!("{} {waits}", say!("task {id}", id)),
+        _ => say!("task {id} needs you", id),
     };
     let why = (overview.state != TaskState::Running).then(|| why(overview, clock));
     let mut text = format!(
-        "nook: {} · task {} {state} · {}",
+        "nook: {} · {state} · {}",
         clean(&space.label, LABEL),
-        overview.id,
         clean(&overview.title(), TITLE),
     );
     if let Some(why) = why {

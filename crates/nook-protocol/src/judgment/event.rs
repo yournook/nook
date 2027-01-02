@@ -4,6 +4,7 @@ use std::fmt;
 #[cfg(doc)]
 use crate::config::{OnFail, Protect, RiskLevel, RiskRule};
 use crate::event::RefChange;
+use nook_words::say;
 use serde::{Deserialize, Serialize};
 
 /// The data of [`Event::SignalsFound`](crate::event::Event::SignalsFound). No check failed the
@@ -187,6 +188,28 @@ impl SignalKind {
     #[must_use]
     pub fn as_str(self) -> &'static str {
         self.into()
+    }
+
+    /// What a person reads.
+    #[must_use]
+    pub fn words(self) -> &'static str {
+        match self {
+            Self::NothingChanged => say!("Nothing changed"),
+            Self::NoGate => say!("No gate"),
+            Self::GateNotPassed => say!("Gate not passed"),
+            Self::NoTestRan => say!("No test ran"),
+            Self::ProtectedFileChanged => say!("Protected file changed"),
+            Self::HighRisk => say!("High risk"),
+            Self::ResultChanged => say!("Result changed"),
+            Self::TestWeakened => say!("Test weakened"),
+            Self::TestFocused => say!("Test focused"),
+            Self::TestsNotCompared => say!("Tests not compared"),
+            Self::RefChanged => say!("Branch or tag changed"),
+            Self::NoteLeft => say!("Note left"),
+            Self::AgentUnheard => say!("Agent unheard"),
+            Self::EarlierTaskChanged => say!("Earlier task changed"),
+            Self::BaseConflict => say!("Conflict with the base branch"),
+        }
     }
 }
 

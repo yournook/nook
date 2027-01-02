@@ -1,5 +1,7 @@
 //! Who can be talked to from the board. `talk` waits there for [one more key](crate::second_key).
 
+use nook_words::say;
+
 use crate::app::{App, Bottom};
 use crate::keys::Press;
 use crate::machine::{MachineGroup, ProjectKey};
@@ -69,14 +71,14 @@ impl App {
                     ..
                 },
             ) => return self.open_lead(project),
-            (KeyAction::TalkToProject, _) => "No project is chosen here.".to_owned(),
+            (KeyAction::TalkToProject, _) => say!("No project is chosen here.").to_owned(),
             (
                 KeyAction::TalkToGroup,
                 TalkTo {
                     group: Some(group), ..
                 },
             ) => return self.open_lead(group),
-            (KeyAction::TalkToGroup, _) => "This project is in no group.".to_owned(),
+            (KeyAction::TalkToGroup, _) => say!("This project is in no group.").to_owned(),
             (
                 _,
                 TalkTo {
@@ -87,9 +89,9 @@ impl App {
                     self.choose(card);
                     return self.talk_to_current();
                 }
-                format!("Task {} is gone.", card.task)
+                say!("Task {id} is gone.", id = card.task)
             }
-            _ => "There is no task here.".to_owned(),
+            _ => say!("There is no task here.").to_owned(),
         };
         self.bottom = Bottom::Wrong(nobody);
     }
@@ -112,13 +114,14 @@ impl App {
             .map(|(_, action)| action)
             .collect::<Vec<_>>();
         let to = self.who_is_there();
-        let task = to.card.map(|card| format!("task {}", card.task));
+        let task = to.card.map(|card| {
+            let name = say!("Talk to task {id}", id = card.task);
+            (KeyAction::TalkToTask, name)
+        });
         let leads = self.leads_of(&to);
-        let task = task.map(|task| (KeyAction::TalkToTask, task));
-        let leads = leads.map(|(action, name)| (action, format!("the lead of {name}")));
+        let leads = leads.map(|(action, name)| (action, say!("Talk to the lead of {name}", name)));
         { task.into_iter().chain(leads) }
             .filter(|(action, _)| !after.contains(action))
-            .map(|(action, whom)| (action, format!("Talk to {whom}")))
             .collect()
     }
 
@@ -147,9 +150,9 @@ impl App {
             let label = label(action).or_else(|| has_all.then(String::new))?;
             Some(Button::new(Press::Do(action), label, name))
         };
-        let task = to.card.map(|card| format!("Task {}", card.task));
+        let task = to.card.map(|card| say!("Task {id}", id = card.task));
         let task = task.and_then(|name| button(KeyAction::TalkToTask, name));
-        let lead = |action, name: &str| button(action, format!("Lead of {name}"));
+        let lead = |action, name: &str| button(action, say!("Lead of {name}", name));
         let leads = self.leads_of(to);
         let leads: Vec<_> = leads
             .filter_map(|(action, name)| Some((action, name, lead(action, "")?)))

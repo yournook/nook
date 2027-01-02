@@ -12,7 +12,7 @@
  ┃                                                                            ┃
 ╭─ What you can do here ───────────────────────────────────────────────────╮  ┃
 │ The lead                            Go                                   │  ┃
-│  i         Type to the lead          q         Back, and the lead goes…  │  ┃
+│  i         Type to the lead          q         Back, the lead goes on    │  ┃
 │  c         Clear the conversation    ctrl+g    Send ctrl+g, and type     │  ┃
 │ Move                                 ?         What it all means         │  ┃
 │  j k       Scroll the terminal       ctrl+c x2 Leave nook                │  ┃

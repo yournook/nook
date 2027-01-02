@@ -1,4 +1,5 @@
 use nook_protocol::task::Task;
+use nook_words::say;
 
 use crate::action::Action;
 use crate::app::App;
@@ -7,11 +8,14 @@ use crate::form::{
 };
 use crate::preview::Preview;
 use crate::resume_view::Drawn;
-use crate::text::{fit, wrap_words};
+use crate::text::{fit, wrap_between_words};
 use crate::theme::{Hue, Theme};
 use crate::{no_resume, prompt_form, schedule_view};
 
 use ratatui::style::Style;
+
+/// For a sentence about what comes.
+const SENTENCE_ROWS: usize = 4;
 
 /// For what a pull request lacks.
 pub(crate) const MISSING_ROWS: usize = 6;
@@ -36,6 +40,14 @@ impl Says {
     }
 
     pub(crate) fn line(&mut self, line: &str, style: Style) {
+        if line.is_empty() {
+            self.before.push((String::new(), style));
+        }
+        self.wrapped(line, SENTENCE_ROWS, style);
+    }
+
+    /// For a name, which takes one row.
+    pub(crate) fn cut(&mut self, line: &str, style: Style) {
         self.before.push((fit(line, self.room), style));
     }
 
@@ -46,12 +58,16 @@ impl Says {
     }
 
     pub(crate) fn after(&mut self, line: &str, style: Style) {
-        self.after.push((fit(line, self.room), style));
+        if line.is_empty() {
+            self.after.push((String::new(), style));
+        }
+        let rows = wrap_between_words(line, self.room, SENTENCE_ROWS).into_iter();
+        self.after.extend(rows.map(|row| (row, style)));
     }
 
     /// The rows are broken between words.
     pub(crate) fn wrapped(&mut self, text: &str, rows: usize, style: Style) {
-        let rows = wrap_words(text, self.room, rows).into_iter();
+        let rows = wrap_between_words(text, self.room, rows).into_iter();
         self.before.extend(rows.map(|row| (row, style)));
     }
 
@@ -76,7 +92,6 @@ impl Says {
     }
 }
 
-/// Each line fits into the widest dialog.
 pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     let text = theme.fg(Hue::Text);
     let mut says = Says::new(String::new(), room);
@@ -92,7 +107,7 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
     };
     let overview = app.spaces.shown().live.task(task);
     let name = overview.map_or_default(Task::title);
-    says.line(&name, theme.bold(Hue::Text));
+    says.cut(&name, theme.bold(Hue::Text));
     says.line("", text);
     let drawn = overview.map(|overview| Drawn {
         app,
@@ -106,17 +121,17 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
         Action::Recheck => recheck::says(app, form, task, theme, &mut says),
         Action::Drop => drop::says(task, overview, theme, &mut says),
         Action::Reject => {
-            says.title = format!("Reject task {task}");
-            let asks = "What is wrong? You can run the task again afterwards.";
+            says.title = say!("Reject task {task}", task);
+            let asks = say!("What is wrong? You can run the task again afterwards.");
             says.line(asks, text);
         }
         Action::Stop => {
-            says.title = format!("Stop task {task}?");
-            let stops = "Every process of the task is stopped. The worktree stays.";
+            says.title = say!("Stop task {task}?", task);
+            let stops = say!("Every process of the task is stopped. The worktree stays.");
             says.line(stops, text);
         }
         Action::Change => {
-            says.title = format!("Change when task {task} starts");
+            says.title = say!("Change when task {task} starts", task);
             for (said, style) in schedule_view::says(app, form, theme) {
                 says.line(&said, style);
             }
@@ -135,35 +150,39 @@ pub(super) fn says(app: &App, form: &Form, theme: Theme, room: usize) -> Says {
             }
         }
         Action::Retry => {
-            says.title = format!("Retry task {task}?");
+            says.title = say!("Retry task {task}?", task);
             says.before
                 .extend(drawn.map_or_default(|it| it.retry(form)));
         }
         Action::Resume => {
             says.title = if form.resume.has_no_way() {
-                format!("Task {task} cannot be resumed")
+                say!("Task {task} cannot be resumed", task)
             } else {
-                format!("Resume task {task}?")
+                say!("Resume task {task}?", task)
             };
             says.before
                 .extend(drawn.map_or_default(|it| it.resume(form)));
         }
         Action::Update => {
-            says.title = format!("Bring the new changes into task {task}?");
+            says.title = say!("Bring the new changes into task {task}?", task);
             let does = [
-                "What the tasks that it needs have now is merged",
-                "into its branch, and the gates run again.",
-                "The agent does not run.",
+                say!(
+                    "What the tasks that it needs have now is merged into its branch, and the gates run again."
+                ),
+                say!("The agent does not run."),
             ];
             says.lines(&does, text);
         }
         Action::Close => {
-            says.title = format!("Close pull request #{}", form.closes.unwrap_or(0));
+            says.title = say!(
+                "Close pull request #{number}",
+                number = form.closes.unwrap_or(0)
+            );
             let closes = [
-                "It is closed on GitHub and not merged.",
-                "The task, its worktree, and its branches stay.",
+                say!("It is closed on GitHub and not merged."),
+                say!("The task, its worktree, and its branches stay."),
                 "",
-                "Why, if you want a comment there that says so",
+                say!("Why, if you want a comment there that says so"),
             ];
             says.lines(&closes, text);
         }

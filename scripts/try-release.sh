@@ -6,7 +6,8 @@
 # It installs nook from DIRECTORY, takes one task to its result, stops the daemon, and removes
 # the program. With NEWER, a directory with the files of a later version, it also updates to that
 # one and goes back, and looks each time whether the task is still known. Both versions need the
-# same version of the database, and the one in Cargo.toml has to be higher in NEWER.
+# same version of the database, and the one in Cargo.toml has to be higher in NEWER. On macOS,
+# the app takes part in this, which is never opened.
 #
 # All of it happens in a home of its own, which is gone afterwards. The agent is a script, and
 # there is no GitHub. Only bash, git, curl, and what every system has are needed.
@@ -68,6 +69,14 @@ says() {
 $2"
 }
 
+app="$home/Applications/nook.app"
+# The tests of this script have no release, which would not replace itself.
+nook_self() { as_user NOOK_TEST_REPLACES_BUILD="$home/.local/bin/nook" "$@"; }
+update() { nook_self NOOK_DOWNLOAD_URL="file://$1" nook self update "${@:2}"; }
+app_is_version() {
+    [ "$(as_user "$app/Contents/MacOS/nook" --version)" = "nook $1" ] || fail "the app is not $1"
+}
+
 # A task finds its programs through the login shell, as for every user. Without this, it can get
 # the Git of the Xcode tools, which is too old in some versions.
 echo "PATH=\"$(dirname "$(command -v git)"):\$PATH\"" >"$home/.profile"
@@ -75,6 +84,15 @@ echo "PATH=\"$(dirname "$(command -v git)"):\$PATH\"" >"$home/.profile"
 step "Install"
 as_user NOOK_DOWNLOAD_URL="file://$files" sh "$files/install.sh"
 is_version "$(version "$files")"
+
+if [ "$(uname -s)" = Darwin ]; then
+    step "Unpack the app"
+    mkdir "$home/Applications"
+    tar -xzf "$files/nook-app-aarch64-apple-darwin.tar.gz" -C "$home/Applications"
+    app_is_version "$(version "$files")"
+    output="$(update "$files" --app "$app")"
+    says "and the app are up to date" "$output"
+fi
 
 step "Set up a project"
 as_user git config --global user.name "New User"
@@ -106,9 +124,7 @@ says "hello world" "$output"
 
 if [ -n "$newer" ]; then
     step "Update and go back"
-    # The tests of this script have no release, which would not replace itself.
-    as_user NOOK_DOWNLOAD_URL="file://$newer" \
-        NOOK_TEST_REPLACES_BUILD="$home/.local/bin/nook" nook self update
+    update "$newer"
     is_version "$(version "$newer")"
     output="$(as_user nook status 1)"
     says "Greet the world" "$output"
@@ -116,6 +132,17 @@ if [ -n "$newer" ]; then
     is_version "$(version "$files")"
     output="$(as_user nook status 1)"
     says "Greet the world" "$output"
+fi
+
+if [ -n "$newer" ] && [ "$(uname -s)" = Darwin ]; then
+    step "Update the app too and go back"
+    update "$newer" --app "$app"
+    is_version "$(version "$newer")"
+    app_is_version "$(version "$newer")"
+    as_user nook self rollback
+    is_version "$(version "$files")"
+    nook_self nook self rollback --app "$app"
+    app_is_version "$(version "$files")"
 fi
 
 step "Take the change"

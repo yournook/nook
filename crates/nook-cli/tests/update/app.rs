@@ -1,27 +1,8 @@
-//! Tests of `nook self update --app` and `nook self rollback --app`. The app is a script in the
-//! directories of a `nook.app`, so they also run where there is no app.
+//! Tests of `nook self update --app` and `nook self rollback --app`.
+
+use nook_test_support::write_app;
 
 use super::*;
-
-const APP_ARCHIVE: &str = "nook-app-aarch64-apple-darwin.tar.gz";
-const ID: &str = "dev.yournook.nook";
-const MARK: &str = "<key>NookRelease</key>\n\t<string>1</string>";
-
-/// What is in a `nook.app` of this version, as `gui/apps/desktop/bundle.sh` writes it.
-fn write_app(machine: &Machine, place: &Path, version: &str, id: &str, mark: &str) {
-    let contents = place.join("Contents");
-    fs::create_dir_all(contents.join("MacOS")).expect("the directory should be created");
-    fs::create_dir_all(contents.join("Resources")).expect("the directory should be created");
-    fs::write(contents.join("Resources/of"), version).expect("the file should be written");
-    let about = format!(
-        "<plist version=\"1.0\">\n<dict>\n\t<key>CFBundleIdentifier</key>\n\t<string>{id}</string>\n\
-         \t<key>CFBundleShortVersionString</key>\n\t<string>{version}</string>\n\t{mark}\n</dict>\n\
-         </plist>\n"
-    );
-    fs::write(contents.join("Info.plist"), about).expect("the file should be written");
-    let program = format!("#!/bin/sh\n[ \"$*\" = --version ] && echo nook {version}\n");
-    machine.place_text(&program, &contents.join("MacOS/nook"));
-}
 
 /// With an installed app, whose path has a space in it.
 struct WithApp {
@@ -33,14 +14,14 @@ impl WithApp {
     fn new(version: &str) -> Self {
         let machine = Machine::new();
         let app = machine.path("My Apps/nook.app");
-        write_app(&machine, &app, version, ID, MARK);
+        write_app(&app, version);
         Self { machine, app }
     }
 
     /// Adds the app of the `version` to the files of the release.
     fn publish_app(&self, version: &str) {
         let staging = self.machine.path("staging");
-        write_app(&self.machine, &staging.join("nook.app"), version, ID, MARK);
+        write_app(&staging.join("nook.app"), version);
         fs::write(staging.join("LICENSE"), "text").expect("the file should be written");
         let archive = self.machine.path("files").join(APP_ARCHIVE);
         let mut tar = self.machine.command("tar");
@@ -82,10 +63,20 @@ impl WithApp {
     #[track_caller]
     fn assert_apps(&self, installed: &str, kept: Option<&str>) {
         let version_in = |app: &Path| {
-            let of = fs::read_to_string(app.join("Contents/Resources/of")).ok()?;
             let about = fs::read_to_string(app.join("Contents/Info.plist")).ok()?;
-            assert!(about.contains(&format!("<string>{of}</string>")), "{about}");
-            Some(of)
+            let says = Command::new(app.join("Contents/MacOS/nook"))
+                .arg("--version")
+                .output();
+            let says = succeeded(&says.expect("the app should run"));
+            let version = says
+                .trim_end()
+                .strip_prefix("nook ")
+                .expect("it says its version");
+            assert!(
+                about.contains(&format!("<string>{version}</string>")),
+                "{about}"
+            );
+            Some(version.to_owned())
         };
         assert_eq!(version_in(&self.app).as_deref(), Some(installed));
         assert_eq!(version_in(&self.kept()).as_deref(), kept);
@@ -193,17 +184,22 @@ fn only_what_is_older_is_replaced() {
 fn what_is_no_app_of_a_release_is_not_replaced() {
     let with = WithApp::new(VERSION);
     with.publish_new();
-    let no_mark = "<key>CFBundleName</key>\n\t<string>nook</string>";
-    for (id, mark, says) in [
-        ("com.example.other", MARK, "is not the app of nook"),
+    let about = with.app.join("Contents/Info.plist");
+    let of_release = fs::read_to_string(&about).expect("the file should be read");
+    for (from, to, says) in [
         (
+            "dev.yournook.nook",
+            "com.example.other",
+            "is not the app of nook",
+        ),
+        (
+            "dev.yournook.nook",
             "dev.yournook.nook.trial",
-            MARK,
             "is an app to try something",
         ),
-        (ID, no_mark, "is a build for developers"),
+        ("NookRelease", "CFBundleName", "is a build for developers"),
     ] {
-        write_app(&with.machine, &with.app, VERSION, id, mark);
+        fs::write(&about, of_release.replace(from, to)).expect("the file should be written");
         for action in ["update", "rollback"] {
             with.assert_refused(&[action], says);
         }
@@ -219,6 +215,9 @@ fn what_is_no_app_of_a_release_is_not_replaced() {
 fn if_the_app_cannot_be_updated_the_program_stays_too() {
     let with = WithApp::new(VERSION);
     with.machine.publish_new();
+    let sums = with.machine.path("files/SHA256SUMS");
+    let text = fs::read_to_string(&sums).expect("the sums should be read");
+    fs::write(&sums, text.replace(APP_ARCHIVE, "other")).expect("the sums should be written");
     with.assert_refused(
         &["update"],
         &format!("the release {NEW} has no {APP_ARCHIVE}"),
@@ -284,7 +283,7 @@ fn going_back_takes_both_or_the_app_alone_after_the_program() {
     with.assert_refused(&["rollback"], "there is no earlier version of the app");
     with.machine.keep_an_old_one();
     with.assert_refused(&["rollback"], "there is no earlier version of the app");
-    write_app(&with.machine, &with.kept(), OLD, ID, MARK);
+    write_app(&with.kept(), OLD);
 
     let said = succeeded(&with.run(&["rollback"]));
 
@@ -296,7 +295,7 @@ fn going_back_takes_both_or_the_app_alone_after_the_program() {
     with.assert_apps(OLD, Some(VERSION));
 
     let with = WithApp::new(NEW);
-    write_app(&with.machine, &with.kept(), VERSION, ID, MARK);
+    write_app(&with.kept(), VERSION);
     let said = succeeded(&with.run(&["rollback"]));
     assert_eq!(
         said,

@@ -65,7 +65,9 @@ jobs:
       - name: Install cargo-about
         run: cargo install "cargo-about@$CARGO_ABOUT_VERSION" --locked --all-features
       - name: Collect
-        run: python3 scripts/licenses.py /usr/share/doc/musl/copyright licenses/THIRD-PARTY-LICENSES.txt
+        run: |
+          python3 scripts/licenses.py nook /usr/share/doc/musl/copyright licenses/THIRD-PARTY-LICENSES.txt
+          python3 scripts/licenses.py app licenses/app/THIRD-PARTY-LICENSES.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: licenses
@@ -126,9 +128,43 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  app:
+    name: Build the app
+    needs: licenses
+    runs-on: macos-15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: licenses
+          path: licenses
+      - name: Build
+        env:
+          # Without it, `nook self update` takes the app for a build for developers.
+          NOOK_RELEASE: "1"
+        run: gui/apps/desktop/bundle.sh app --release licenses/app/THIRD-PARTY-LICENSES.txt
+      - name: Check that it says its version
+        run: bash scripts/release.sh check app/nook.app/Contents/MacOS/nook
+      - name: Package
+        run: bash scripts/release.sh package-app app/nook.app files
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: nook-app
+          path: files
+          if-no-files-found: error
+          retention-days: 7
+
   assemble:
     name: Assemble
-    needs: build
+    needs: [build, app]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

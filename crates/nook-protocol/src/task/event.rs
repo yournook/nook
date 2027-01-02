@@ -113,8 +113,8 @@ pub struct StateChanged {
     /// how the run ended.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_retry: bool,
-    /// Nook brought in the newer changes of the earlier tasks by itself. An older Nook did not
-    /// record it.
+    /// That nook by itself brought in the newer changes of the earlier tasks. Where an older nook
+    /// did that, it is `false`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub auto_update: bool,
     /// What this change means for the wait for the end of `usage_limit`.

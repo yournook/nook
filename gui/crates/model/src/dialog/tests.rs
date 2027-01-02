@@ -186,7 +186,12 @@ fn each_answer_names_the_run_that_was_seen_and_asks_anew_if_there_is_another() {
             fake.answer_in_turn([Response::FixPlan(Box::new(plan.clone()))]);
         }
         let says = "task 1 ran again since you looked at it";
-        fake.answer(Response::error(ErrorCode::TaskRanAgain, says));
+        fake.answer(Response::error(
+            ErrorCode::TaskRanAgain {
+                last: seen.runs + 1,
+            },
+            says,
+        ));
         let question = machine.question(&key(), &seen, &details, 0, by).unwrap();
 
         let failure = machine.perform(&key(), &question, &typed).unwrap_err();

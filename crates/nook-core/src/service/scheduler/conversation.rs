@@ -7,7 +7,7 @@ use super::Scheduler;
 use super::run_again::{Again, Runs};
 use crate::Error;
 use crate::records::conversation;
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 use crate::repository::project::ProjectName;
 
 impl Scheduler {
@@ -21,10 +21,13 @@ impl Scheduler {
     pub async fn start_conversation(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
             this.run_again(&project, id, |task, history, _, config| {
+                seen.ensure_still(task)?;
                 conversation::ensure_stopped(task)?;
                 if !history.is_ready() {
                     return Err(Error::other(format!(

@@ -203,7 +203,7 @@ async fn what_the_agent_put_back_after_a_break_is_erased() {
         gets(&program, b"\x1b").await;
         conversation.ends_turn(true);
     };
-    let both = async { tokio::join!(terminal.break_off(), agent) };
+    let both = async { tokio::join!(terminal.break_off(&terminal.recording), agent) };
     assert!(with(&mut screen, both).await.0);
     assert!(!program.has_input());
     assert!(!terminal.chat_now().has_unsent_text);
@@ -217,7 +217,7 @@ async fn what_the_agent_put_back_after_a_break_is_erased() {
 
     // Esc would do something else now.
     conversation.ends_turn(false);
-    assert!(!with(&mut screen, terminal.break_off()).await);
+    assert!(!with(&mut screen, terminal.break_off(&terminal.recording)).await);
     assert!(!program.has_input());
 }
 
@@ -231,7 +231,7 @@ async fn a_second_key_breaks_off_an_agent_with_the_keys_of_vim() {
         gets(&program, b"\x1b").await;
         conversation.ends_turn(true);
     };
-    let both = async { tokio::join!(terminal.break_off(), agent) };
+    let both = async { tokio::join!(terminal.break_off(&terminal.recording), agent) };
     assert!(with(&mut screen, both).await.0);
 
     // It would refuse a question that came meanwhile.
@@ -240,7 +240,7 @@ async fn a_second_key_breaks_off_an_agent_with_the_keys_of_vim() {
         gets(&program, b"\x1b").await;
         conversation.asks("make")
     };
-    let both = async { tokio::join!(terminal.break_off(), agent) };
+    let both = async { tokio::join!(terminal.break_off(&terminal.recording), agent) };
     let _asks = with(&mut screen, both).await.1;
     assert!(!program.has_input());
 }
@@ -380,15 +380,17 @@ async fn an_agent_that_rests_is_not_broken_off() {
     }
     conversation.ends_turn(false);
     // It took both into that turn. Two times Esc would open a menu now.
-    assert!(with(&mut screen, terminal.break_off()).await);
+    assert!(with(&mut screen, terminal.break_off(&terminal.recording)).await);
     assert!(!program.has_input());
 
     with(&mut screen, shows(&program, &terminal, &[WORKS])).await;
+    assert!(!with(&mut screen, terminal.break_off("another program")).await);
+    assert!(!program.has_input());
     let agent = async {
         gets(&program, b"\x1b").await;
         conversation.ends_turn(true);
     };
-    let both = async { tokio::join!(terminal.break_off(), agent) };
+    let both = async { tokio::join!(terminal.break_off(&terminal.recording), agent) };
     assert!(with(&mut screen, both).await.0);
 }
 

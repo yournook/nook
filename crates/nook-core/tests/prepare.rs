@@ -86,6 +86,10 @@ impl Fixture {
     }
 
     fn prepare(&mut self) -> Result<(), Error> {
+        self.prepare_until(std::future::pending())
+    }
+
+    fn prepare_until(&mut self, cancel: impl Future<Output = ()>) -> Result<(), Error> {
         let earlier = self.last_prepared();
         let supervisor = Supervisor::with_program(waiter());
         let logs = self.logs();
@@ -106,8 +110,9 @@ impl Fixture {
                     has_run: self.has_run,
                     environment: &self.environment,
                     logs: &logs,
+                    place: None,
                 },
-                std::future::pending(),
+                cancel,
             ))
     }
 
@@ -432,4 +437,41 @@ fn a_process_that_setup_leaves_behind_is_stopped() {
 
         fixture.assert_no_process_left();
     }
+}
+
+/// The reason is not that the entry is missing, and whoever reads that it is would look in vain.
+#[test]
+fn an_entry_below_a_file_stops_the_task_with_the_reason_of_the_system() {
+    for is_shared in [false, true] {
+        let mut fixture = Fixture::new("");
+        fixture.repo.write("file", "x");
+        let entry = vec!["file/below".into()];
+        if is_shared {
+            fixture.config.shared = entry;
+        } else {
+            fixture.config.copy = entry;
+        }
+
+        fixture.prepare().unwrap_err();
+
+        let reason = fixture.stored_task().reason;
+        assert!(reason.contains("file/below"), "{reason}");
+        assert!(reason.contains("Not a directory"), "{reason}");
+    }
+}
+
+#[test]
+fn a_setup_that_was_interrupted_is_recorded_as_that_and_not_as_failed() {
+    let mut fixture = Fixture::new("");
+    fixture.config.setup = Some(run_until_stopped());
+
+    let error = fixture.prepare_until(std::future::ready(())).unwrap_err();
+
+    assert!(matches!(error, Error::Interrupted { .. }), "{error:?}");
+    let events = fixture.store.events(fixture.task.id).unwrap();
+    let ends = events.iter().filter_map(|recorded| match &recorded.event {
+        Event::StateChanged(change) => Some(change.interrupted),
+        _ => None,
+    });
+    assert_eq!(ends.collect::<Vec<_>>(), [true]);
 }

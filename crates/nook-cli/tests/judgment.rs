@@ -339,8 +339,13 @@ fn a_task_with_every_signal_it_can_have_lists_them_all_and_passes_once_approved(
     }
     found.sort();
     let mut every = every_kind();
-    // One needs a second task, and one a base branch that moves.
-    let elsewhere = [SignalKind::EarlierTaskChanged, SignalKind::BaseConflict];
+    // One needs an agent whose time is nearly over, one a second task, and one a base branch that
+    // moves.
+    let elsewhere = [
+        SignalKind::WorkUnfinished,
+        SignalKind::EarlierTaskChanged,
+        SignalKind::BaseConflict,
+    ];
     every.retain(|kind| elsewhere.iter().all(|other| kind != other.as_str()));
     every.sort();
     assert_eq!(found, every, "a kind is in neither task, or in both");
@@ -457,6 +462,9 @@ fn examples() -> Vec<(SignalKind, Example, Example)> {
 fn each_kind_of_signal_is_raised_by_one_example_and_not_by_a_similar_one() {
     let examples = examples();
     let mut covered: Vec<&str> = examples.iter().map(|(kind, ..)| kind.as_str()).collect();
+    // It needs an agent that works until its time is nearly over, so `tests/hook.rs` has its
+    // examples.
+    covered.push(SignalKind::WorkUnfinished.as_str());
     // It needs a second task, so `tests/transitions.rs` has its example.
     covered.push(SignalKind::EarlierTaskChanged.as_str());
     // It needs a base branch that moves, so `service/scheduler/follow/tests/take_in.rs` of
@@ -755,7 +763,7 @@ fn a_decision_about_a_run_is_refused_once_the_task_ran_again() {
         let Response::Error { message, .. } = decide(1, verdict) else {
             panic!("the decision should be refused");
         };
-        let says = "look at the results of run 2";
+        let says = "run 2 is needs_review now";
         assert!(message.contains(says), "{message}");
     }
     assert_eq!(fixture.events_in_order(1), before);

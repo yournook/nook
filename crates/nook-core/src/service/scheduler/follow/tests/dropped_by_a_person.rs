@@ -113,6 +113,27 @@ async fn an_ignored_copy_that_was_edited_keeps_the_worktree() {
     fixture.drop_task_1().await;
 }
 
+/// Nobody needs to rescue the one that the branch has.
+#[tokio::test]
+async fn an_ignored_copy_that_was_edited_is_named_also_beside_one_that_git_tracks() {
+    let fixture = Fixture::new();
+    let settings = fixture.repo.git(&["show", "main:nook.toml"]);
+    let settings = format!("{settings}\n[worktree]\ncopy = [\".env\", \"tracked\"]\n");
+    fixture.repo.write_nook_toml(&settings);
+    fixture.repo.write(".gitignore", ".env\n");
+    fixture.repo.write("tracked", "1\n");
+    fixture.repo.commit("ignore a file, and track another one");
+    fixture.repo.write(".env", "TOKEN=1\n");
+    let task = fixture.run("echo mine > code; echo 2 > tracked").await;
+    assert_eq!(task.state, TaskState::Passed, "{}", task.reason);
+    fixture.write(".env", "TOKEN=2\n");
+
+    let error = fixture.drop_refused().await;
+
+    let (_, named) = error.split_once("were edited").expect(&error);
+    assert!(named.ends_with(":\n.env"), "{error}");
+}
+
 #[tokio::test]
 async fn what_a_merge_put_aside_keeps_the_worktree_until_a_person_got_it_back() {
     let fixture = Fixture::with_pull_request("echo mine > code").await;

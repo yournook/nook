@@ -13,9 +13,9 @@ use rustix::process::Pid;
 use tokio::process::Command;
 
 use super::{
-    GRACE, KILL_DEADLINE, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP, LONGEST_STOP,
-    Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within, kill_within,
-    may_run, parent_in, parents, process_ids, terminate, unless_ended,
+    GRACE, KILL_DEADLINE, KillOnDrop, Known, LIST_INTERVAL, LONGEST_LIST, LONGEST_SESSION_STOP,
+    LONGEST_STOP, Output, POLL_INTERVAL, ProcessGroup, State, Supervisor, kill_sessions_within,
+    kill_within, may_run, parent_in, parents, process_ids, terminate, unless_ended,
 };
 use crate::system::supervisor::Role;
 
@@ -679,6 +679,21 @@ async fn a_group_that_stays_after_sigkill_is_waited_for_only_until_the_limit() {
     exited.wait().unwrap();
     killed.unwrap_err();
     assert_eq!(start.elapsed(), LONG);
+}
+
+/// Dropping it kills the group too, but tells nobody that something is left.
+#[tokio::test(start_paused = true)]
+async fn whoever_kills_a_group_hears_if_it_is_not_gone() {
+    let mut command = std::process::Command::new("true");
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    let mut exited = crate::system::spawn::spawn_blocking(&mut command).unwrap();
+
+    let group = KillOnDrop::new(ProcessGroup::orphan(exited.id()).unwrap());
+    let killed = group.kill().await;
+
+    exited.wait().unwrap();
+    let error = killed.unwrap_err().to_string();
+    assert!(error.contains(&exited.id().to_string()), "{error}");
 }
 
 /// The computer can shut down and end the processes itself, before the supervisor does.

@@ -128,6 +128,9 @@ pub(crate) struct History {
     /// The runs whose agent never told Nook anything, as long as no person has decided about
     /// the task since. A later run keeps what such an agent did.
     pub(crate) unheard: Vec<(u32, AgentUnheard)>,
+    /// The last run whose agent was told that its time was nearly over, however that run ended, as
+    /// long as no agent has said since that everything is done, and no person has decided.
+    pub(crate) unfinished: Option<u32>,
     /// Whether the user let the agent do the task again after its pull request was closed. The
     /// result may then go to another one without asking again.
     pub(crate) replaces_closed: bool,
@@ -176,6 +179,10 @@ pub(crate) struct Run {
     /// another conflict.
     has_solved: bool,
     agent_started: bool,
+    /// The agent was told that its time is nearly over.
+    end_announced: bool,
+    /// The agent said that everything is done.
+    done_said: bool,
     /// This is empty until the first check is about to start.
     pub(crate) planned: Vec<PlannedCheck>,
     /// The check that was started and has no result. It stays when the run was cut short, so that
@@ -358,6 +365,8 @@ impl History {
             }
             Event::SessionReported(reported) => self.take_session(reported),
             Event::AgentUnheard(unheard) => self.add_unheard(unheard),
+            Event::EndAnnounced(_) => run.end_announced = true,
+            Event::DoneSaid(_) => run.done_said = true,
             Event::IssueOpened(opened) => self.take_opened_issue(opened),
             Event::IssueUpdated(issue) => self.ask_first(Some(issue.text()), AskedBy::Issue),
             Event::PromptChanged(changed) => self.ask_first(changed.prompt, AskedBy::User),
@@ -624,6 +633,8 @@ impl History {
             self.undelivered.begin();
         }
         if change.from == TaskState::Running {
+            // However it ended: the next run has to know it.
+            self.unfinished = self.unfinished_by_now();
             // The conversation in which it got something does not go on, or never did: Nook takes a
             // run that it began by itself back only before the agent starts.
             let goes_on = self.resumes() && !self.is_by_nook();
@@ -673,6 +684,7 @@ impl History {
             if change.back_from.is_none() {
                 self.unread_notes.clear();
                 self.unheard.clear();
+                self.unfinished = None;
             }
         }
         for limit in &change.more_time {
@@ -739,9 +751,33 @@ impl History {
         self.runs.last().is_some_and(|run| run.agent_started)
     }
 
+    /// Nothing else ran for the task yet.
+    pub(crate) fn was_left_by_setup(&self, commit: &str) -> bool {
+        let left = self.left.as_ref();
+        let is_quiet = left.is_some_and(|left| left.is_quiet && left.commit == commit);
+        is_quiet && !self.runs.iter().any(|run| run.agent_started)
+    }
+
     /// A conflict with the base branch, before the gates.
     pub(crate) fn solves(&self) -> bool {
         self.runs.last().is_some_and(|run| run.solves)
+    }
+
+    /// What [`unfinished`](Self::unfinished) is once the agent has ended, in any way. An agent that
+    /// solves a conflict does nothing else, and whether it did shows without its words.
+    pub(crate) fn unfinished_by_now(&self) -> Option<u32> {
+        let run = self.runs.last().filter(|run| !run.solves);
+        match run {
+            Some(run) if run.done_said => None,
+            Some(run) if run.end_announced => Some(self.run()),
+            _ => self.unfinished,
+        }
+    }
+
+    /// Whether the agent is to say if everything is done. It is asked that either before it starts
+    /// or when it is told that its time is nearly over.
+    pub(crate) fn asks_whether_done(&self) -> bool {
+        !self.solves() && self.unfinished_by_now().is_some()
     }
 
     /// Whether it did so already in the last run, or in the one with which that goes on by itself,

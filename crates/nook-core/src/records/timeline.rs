@@ -176,6 +176,8 @@ impl Reader {
             | Event::OperationRefused(_)
             | Event::SessionReported(_)
             | Event::AgentUnheard(_)
+            | Event::EndAnnounced(_)
+            | Event::DoneSaid(_)
             | Event::StartConflicted(_)
             | Event::StartFound(_)
             | Event::ChangesTaken(_)

@@ -148,6 +148,7 @@ pub(crate) fn changed_state(from: TaskState, to: TaskState) -> StateChanged {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     }
@@ -198,6 +199,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         state_event: 1,
         run_event: 1,
         runs: 1,
+        unasked_runs: 0,
         previous_state: None,
         before_resume: None,
         running_check: None,
@@ -236,6 +238,7 @@ pub(crate) fn task(id: u64, state: TaskState, reason: &str, seconds: u64) -> Tas
         queue_hold: None,
         stopped_by: None,
         not_closed: None,
+        not_merged: None,
         merging: Box::default(),
     }
 }

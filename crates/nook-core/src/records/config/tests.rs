@@ -1611,3 +1611,17 @@ fn the_format_of_phase_1_is_rejected_with_the_new_one() {
         found[0]
     );
 }
+
+#[test]
+fn only_a_check_in_a_gate_is_told_how_a_gate_is_written_now() {
+    let text = format!("{MINIMAL}\n[[gate]]\nname = \"lint\"\ncommand = \"c\"\nchecks = 1\n");
+    let found = issues(&text);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(
+        found[0]
+            .message
+            .starts_with("unknown key, expected one of: "),
+        "{:?}",
+        found[0]
+    );
+}

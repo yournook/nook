@@ -1,7 +1,7 @@
-use nook_protocol::event::CommitRecorded;
+use nook_protocol::event::{CommitRecorded, MergeFailed};
 
 use super::samples::{sample_pull_request, sample_status, sample_unreachable};
-use super::{PullRequest, PushFailed};
+use super::{PullRequest, PullRequestState, PullRequestStatus, PushFailed};
 use crate::records::store::fixture::{Fixture, change, created};
 use crate::records::task::{Task, TaskState};
 use crate::service::protocol::Response;
@@ -117,4 +117,49 @@ fn the_last_pull_request_of_a_task_is_kept() {
     let task = store.task(id).unwrap();
     assert_eq!(task.pull_request, Some(pull_request("c2")));
     assert_eq!(fixture.open().task(id).unwrap(), task);
+}
+
+/// Somebody else can merge it, and the task can move on, while GitHub answers.
+#[test]
+fn a_failed_merge_is_kept_only_for_the_commit_of_an_open_task_that_is_not_merged() {
+    let (open, merged) = (PullRequestState::Open, PullRequestState::Merged);
+    for (commit, state, is_dropped, is_kept) in [
+        ("c1", open, false, true),
+        ("c2", open, false, false),
+        ("c1", merged, false, false),
+        ("c1", open, true, false),
+    ] {
+        let fixture = Fixture::new();
+        let mut store = fixture.open();
+        let id = store.create_task(|_| created("nook/1")).unwrap().id;
+        let recorded = CommitRecorded {
+            commit: "c1".to_owned(),
+            created: true,
+        };
+        store.record_commit(id, recorded).unwrap();
+        store
+            .record_pull_request(id, sample_pull_request())
+            .unwrap();
+        let status = PullRequestStatus {
+            state,
+            ..sample_status()
+        };
+        let task = store.task(id).unwrap();
+        store
+            .record_pull_request_status(&task, status, || true)
+            .unwrap();
+        if is_dropped {
+            let dropped = change(TaskState::Preparing, TaskState::Dropped, "dropped");
+            store.change_state(id, dropped).unwrap();
+        }
+        let before = store.events(id).unwrap().len();
+        let failed = MergeFailed {
+            commit: commit.to_owned(),
+            detail: "no".to_owned(),
+            was_held: false,
+        };
+        store.record_merge_failed(id, failed).unwrap();
+        let recorded = store.events(id).unwrap().len() - before;
+        assert_eq!(recorded == 1, is_kept, "{commit}, {state:?}, {is_dropped}");
+    }
 }

@@ -381,7 +381,7 @@ impl Scheduler {
         match self.open_store(project) {
             Ok(mut store) => {
                 if store.task(id).is_ok_and(|task| task.takes_commits()) {
-                    left::note(&mut store, repo, id).await;
+                    left::note(&mut store, repo, id, None).await;
                 }
             }
             Err(error) => log(id, Err::<(), _>(error)),

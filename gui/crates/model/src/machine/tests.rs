@@ -528,7 +528,7 @@ fn a_request_is_sent_once_also_if_its_answer_gets_lost() {
     let fake = Fake::new(Vec::new());
     let followed = Followed::new(&fake);
 
-    let failure = followed.machine.drop_task(&first(), "").unwrap_err();
+    let failure = followed.machine.drop_task(&first(), 1, "").unwrap_err();
 
     assert!(!failure.is_refusal());
     assert!(failure.says().contains("check what was done"), "{failure}");
@@ -541,8 +541,38 @@ fn a_refusal_is_told_from_a_lost_answer() {
     fake.answer(Response::error(ErrorCode::RequestFailed, "no task 1"));
     let followed = Followed::new(&fake);
 
-    let failure = followed.machine.drop_task(&first(), "").unwrap_err();
+    let failure = followed.machine.drop_task(&first(), 1, "").unwrap_err();
 
     assert!(failure.is_refusal());
     assert!(failure.says().ends_with("o task 1"), "{failure}");
+}
+
+/// Protects `docs/task-model.md#what-you-decide-is-about-the-run-that-you-saw`.
+/// The terminal can show a conversation that the tasks do not have yet.
+#[test]
+fn the_end_of_a_conversation_names_its_run_once_that_is_known() {
+    let talks = Task {
+        runs: 3,
+        interactive: true,
+        ..task(TaskState::Preparing)
+    };
+    let ended = Task {
+        runs: 2,
+        ..task(TaskState::Failed)
+    };
+    for (now, run) in [(talks, Some(3)), (ended, None)] {
+        let fake = Fake::new(vec![now]);
+        let followed = Followed::new(&fake);
+        followed.with_tasks();
+        fake.answer(Response::FinishRequested);
+
+        followed.machine.finish_conversation(&first()).unwrap();
+
+        let expected = Request::FinishSession {
+            project: app().project,
+            task: first().task,
+            run,
+        };
+        assert_eq!(fake.requests(), [expected]);
+    }
 }

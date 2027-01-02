@@ -47,6 +47,7 @@ fn found(by: &[CommitBy], lost: usize) -> ByHand {
         from_base: false,
         lost: (6..6 + lost).map(line).collect(),
         after_run: true,
+        is_from_run: false,
     }
 }
 

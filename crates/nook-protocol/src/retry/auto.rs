@@ -10,7 +10,7 @@ use crate::config::OnFail;
 use crate::event::{CheckOutcome, CheckResult, StateChanged};
 use crate::next_start::{NextStart, StartReason};
 use crate::retry::rule::{Failure, RetryRule};
-use crate::task::TaskState;
+use crate::task::{StoppedBy, TaskState};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AutoRetries {
@@ -125,7 +125,7 @@ impl AutoRetries {
             self.stop.failing.clear();
             self.stop.failing_again.clear();
         } else if change.from == TaskState::Verifying {
-            self.stop.take_verdict(change.to);
+            self.stop.take_verdict(change);
         }
     }
 
@@ -167,11 +167,17 @@ impl AutoRetries {
         { self.stop.failed_twice.first() }.filter(|_| self.failure() == Some(Failure::Check))
     }
 
+    /// Whether one would follow if the task stopped now with this `failure`, as far as the retries
+    /// know. [`Task::would_be_retried`](crate::task::Task::would_be_retried) knows the rest.
+    pub(crate) fn would_follow(&self, failure: Failure) -> bool {
+        let needs_person = self.stop.changed_settings || self.stop.by_hand;
+        let rule = self.rule.as_ref().filter(|_| !needs_person);
+        rule.is_some_and(|rule| self.had < rule.max && rule.on.contains(&failure))
+    }
+
     pub(crate) fn next(&self, stopped: SystemTime) -> Option<NextStart> {
         let rule = self.rule.as_ref()?;
-        let needs_person = self.stop.changed_settings || self.stop.by_hand;
-        let failure = self.failure().filter(|_| !needs_person)?;
-        if self.had >= rule.max || !rule.on.contains(&failure) || self.same_gate().is_some() {
+        if !self.would_follow(self.failure()?) || self.same_gate().is_some() {
             return None;
         }
         Some(NextStart {
@@ -193,12 +199,14 @@ impl AutoRetries {
 }
 
 impl Stop {
-    /// Checks that came to no verdict change nothing.
-    fn take_verdict(&mut self, state: TaskState) {
-        if matches!(
-            state,
+    /// Checks that came to no verdict change nothing. If only the work may be unfinished, no check
+    /// failed.
+    fn take_verdict(&mut self, change: &StateChanged) {
+        let has_verdict = matches!(
+            change.to,
             TaskState::Failed | TaskState::Passed | TaskState::NeedsReview
-        ) {
+        );
+        if has_verdict || change.stopped_by == Some(StoppedBy::AgentTimeout) {
             self.failed_twice = std::mem::take(&mut self.failing_again);
             self.failed_last = std::mem::take(&mut self.failing);
         }

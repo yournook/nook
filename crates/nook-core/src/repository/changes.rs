@@ -17,7 +17,7 @@ use rustix::fs::OFlags;
 use crate::Error;
 use crate::repository::bases::Bases;
 use crate::repository::commits::{FILE_HEADER, name_in_header};
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::{LeftOut, is_left_out};
 use crate::repository::task_git::{Differing, TaskGit};
 use crate::system::error::describe;
 
@@ -143,7 +143,7 @@ impl Changes {
         let mut differing = self.git.paths_that_differ(start)?;
         let left_out = self.left_out.paths_in(self.git.worktree());
         let new = &mut differing.new;
-        new.retain(|path| !is_below(&left_out, Path::new(path)));
+        new.retain(|path| !is_left_out(self.git.worktree(), &left_out, Path::new(path)));
         Ok(differing)
     }
 

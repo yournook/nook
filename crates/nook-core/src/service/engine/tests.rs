@@ -160,6 +160,7 @@ async fn an_agent_may_only_read_while_it_runs_and_a_person_may_do_everything() {
     let stop = Request::StopTask {
         project: project.clone(),
         task,
+        run: None,
     };
     let show = Request::ShowTask {
         project,

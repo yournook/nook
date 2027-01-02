@@ -178,6 +178,9 @@ pub enum SignalKind {
     /// An agent whose kind tells Nook that it has started ended without doing so, and nobody
     /// has decided about the task since.
     AgentUnheard,
+    /// An agent was told that its time was nearly over and ended, and since then neither an agent
+    /// said that everything is done nor anybody decided about the task.
+    WorkUnfinished,
     /// The task started from the changes of an earlier task, which has another commit now.
     EarlierTaskChanged,
     /// The base branch conflicts with the task, so the gates ran without its last changes.
@@ -207,6 +210,7 @@ impl SignalKind {
             Self::RefChanged => say!("Branch or tag changed"),
             Self::NoteLeft => say!("Note left"),
             Self::AgentUnheard => say!("Agent unheard"),
+            Self::WorkUnfinished => say!("Maybe unfinished"),
             Self::EarlierTaskChanged => say!("Earlier task changed"),
             Self::BaseConflict => say!("Conflict with the base branch"),
         }

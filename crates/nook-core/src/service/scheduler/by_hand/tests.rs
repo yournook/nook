@@ -11,7 +11,8 @@ use rustix::process::{Pid, Signal, kill_process, test_kill_process};
 use tokio::task::spawn_blocking;
 use tokio::time::timeout;
 
-use super::{Look, Round};
+use super::{Look, Round, log};
+use crate::Error;
 use crate::records::status::TaskDetails;
 use crate::records::task::{Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
@@ -495,7 +496,7 @@ async fn the_branch_is_quiet_once_nothing_of_the_last_step_runs() {
                 mark: None,
             };
             store.record_process_group(id, started).unwrap();
-            let looks = left::look_within(DEADLINE, &store, &repo, id, had_terminal);
+            let looks = left::look_within(DEADLINE, &store, &repo, id, (had_terminal, None));
             looks.record(&mut store).await;
             let fails =
                 StateChanged::new(TaskState::Running, Trigger::AgentFailed, "no".to_owned());
@@ -1313,4 +1314,18 @@ async fn why_nook_does_not_know_what_is_in_a_worktree_is_one_line() {
     let not_known = read.await.unwrap().not_known.unwrap();
     assert!(not_known.contains("projects.toml"), "{not_known}");
     assert!(!not_known.contains('\n'), "{not_known}");
+}
+
+#[test]
+fn the_log_says_why_nobody_could_look_for_new_commits() {
+    let id = TaskId::new(4).unwrap();
+    let noted = |result: Result<(), Error>| logged(|| log(id, result)).1;
+    let failed = noted(Err(Error::other("the disk is full")));
+    assert!(
+        failed.contains("could not look for new commits"),
+        "{failed}"
+    );
+    assert!(failed.contains("the disk is full"), "{failed}");
+    assert!(failed.contains("task=4"), "{failed}");
+    assert_eq!(noted(Ok(())), "");
 }

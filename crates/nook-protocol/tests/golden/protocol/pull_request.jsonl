@@ -36,6 +36,23 @@
   "method": "squash"
 }
 {
+  "type": "hold_merge",
+  "project": "app",
+  "task": 7,
+  "held": true,
+  "shown": []
+}
+{
+  "type": "hold_merge",
+  "project": "app",
+  "task": 7,
+  "held": false,
+  "shown": [
+    3,
+    5
+  ]
+}
+{
   "type": "close_pull_request",
   "project": "app",
   "task": 7,
@@ -171,7 +188,8 @@
           "subject": "Add the name"
         }
       ],
-      "after_run": true
+      "after_run": true,
+      "is_from_run": false
     },
     "needs_you": {
       "causes": [
@@ -367,6 +385,20 @@
       "checks": "workflows",
       "merge_base": "ba5e"
     },
+    "if_nook_merges": {
+      "not_passed": {
+        "workflow": "Tests",
+        "ended": "cancelled"
+      },
+      "default_branch": {
+        "name": "main",
+        "commit": "ba5e"
+      },
+      "settings": {
+        "commit": "ba5e",
+        "are_there": true
+      }
+    },
     "merge_queue": {
       "state": "taken_out",
       "id": "RFMQE_1",
@@ -411,6 +443,38 @@
 }
 {
   "type": "event",
+  "seq": 27,
+  "task": 7,
+  "recorded_at_ms": 1700000000027,
+  "kind": "merge_held",
+  "data": {
+    "held": true,
+    "by": "nobody",
+    "what": {
+      "files": {
+        "names": [
+          "src/lib.rs"
+        ],
+        "more": 2
+      }
+    }
+  }
+}
+{
+  "type": "event",
+  "seq": 28,
+  "task": 7,
+  "recorded_at_ms": 1700000000028,
+  "kind": "merge_held",
+  "data": {
+    "held": false,
+    "by": "nobody",
+    "what": "lead",
+    "ends": 3
+  }
+}
+{
+  "type": "event",
   "seq": 28,
   "task": 7,
   "recorded_at_ms": 1700000000028,
@@ -430,6 +494,7 @@
   "kind": "merge_failed",
   "data": {
     "commit": "c0ffee",
-    "detail": "pull request #40 was not merged: a rule does not allow it"
+    "detail": "pull request #40 was not merged: a rule does not allow it",
+    "was_held": false
   }
 }

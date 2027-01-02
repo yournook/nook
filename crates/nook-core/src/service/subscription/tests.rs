@@ -143,6 +143,7 @@ fn ask(store: &mut EventStore, task: &Task, answers: bool) {
             has_open_suite: false,
             is_before_base_moved: false,
             base_now: None,
+            if_nook_merges: None,
             merge_queue: crate::records::pull_request::MergeQueue::NoQueue,
         }))
     } else {
@@ -180,6 +181,7 @@ fn move_to(store: &mut EventStore, id: TaskId, to: TaskState, interactive: Optio
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };
@@ -205,6 +207,7 @@ fn go_back(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };
@@ -242,6 +245,7 @@ fn decide(store: &mut EventStore, id: TaskId) {
         unused: None,
         failure: None,
         auto_retry: false,
+        auto_update: false,
         limit_step: None,
         stopped_by: None,
     };

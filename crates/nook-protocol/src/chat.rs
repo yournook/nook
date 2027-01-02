@@ -177,7 +177,10 @@ pub mod samples {
                 text: "Go on.\nAnd test it.".to_owned(),
                 erase: false,
             },
-            Request::BreakOffAgent { of: task() },
+            Request::BreakOffAgent {
+                of: task(),
+                recording: "00c0ffee".to_owned(),
+            },
         ]
     }
 

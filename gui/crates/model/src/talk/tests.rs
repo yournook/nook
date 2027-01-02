@@ -754,6 +754,11 @@ fn a_press_goes_to_the_question_that_was_shown() {
     app.fake.answer_in_turn([refusal]);
     app.talk.break_off();
     app.until_chat(|chat| { chat.notice.as_ref() }.is_some_and(|it| it.says == "It has ended"));
+    let request = Request::BreakOffAgent {
+        of: whom.agent(),
+        recording: "r".to_owned(),
+    };
+    assert_eq!(app.asked().last(), Some(&request));
 }
 
 #[test]

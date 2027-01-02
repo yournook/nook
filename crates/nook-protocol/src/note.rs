@@ -17,6 +17,18 @@ pub const FORM: &str = "nook, which started you, adds this: nobody can answer yo
     what they have to know, then a line with </nook-note>. A report of what you did is no note. \
     Most tasks need none, so leave it out then.";
 
+/// Alone on the last line of the last message, it says that everything of the task is done. Like the
+/// form of a note, it is named only within a line in what an agent is told.
+pub const DONE: &str = "<nook-done/>";
+
+/// Follows [`FORM`] if an agent ended only because its time was nearly over, and nobody knows
+/// whether everything is done.
+pub const ASKS_WHETHER_DONE: &str = "An agent that worked on this task before was told that its \
+    time was nearly over, and ended without saying that everything is done. So look at what is \
+    missing, and finish it. If nothing is missing in the end, or nothing was, end your last \
+    message, after a note if you leave one, with a line that has only <nook-done/>. Without that \
+    line, nook takes the work as unfinished.";
+
 /// The first line of the note follows. A card says it shorter.
 pub const NOTE_LEFT: &str = "the agent left a note: ";
 

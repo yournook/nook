@@ -47,6 +47,7 @@ impl Conversation {
         self.talk.hear(&Message {
             session: Some("s".to_owned()),
             transcript: Some(self.record.clone()),
+            can_be_told: false,
             said,
         });
     }

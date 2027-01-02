@@ -50,7 +50,7 @@ impl Round<'_> {
             // Whether to read them is not known, so what was read stays.
             Err(error) => {
                 if let Some(mut sync) = before {
-                    sync.problem = Some(detail_of(error));
+                    sync.problem = Some(detail_of(&error));
                     self.store.save_issues(&sync, [])?;
                 }
                 return Ok(None);
@@ -74,7 +74,7 @@ impl Round<'_> {
         let repository = match repository {
             Ok(repository) => repository,
             Err(error) => {
-                sync.problem = Some(detail_of(error));
+                sync.problem = Some(detail_of(&error));
                 self.store.save_issues(&sync, [])?;
                 return Ok(None);
             }
@@ -118,7 +118,7 @@ impl Reading {
         let is_first = matches!(self.next, Next::First);
         match read_list(answers, &self.repository) {
             Ok(page) => self.take_page(page),
-            Err(error) => self.fail(detail_of(error)),
+            Err(error) => self.fail(detail_of(&error)),
         }
         // They are as new as the list and have the texts, so they come after it.
         if is_first {
@@ -133,7 +133,7 @@ impl Reading {
                     self.known.take_named(number, issue);
                 }
             }
-            Err(error) => self.sync.problem = Some(detail_of(error)),
+            Err(error) => self.sync.problem = Some(detail_of(&error)),
         }
     }
 
@@ -167,7 +167,7 @@ impl Reading {
             };
             match github.ask(&parts) {
                 Ok(mut answers) => self.take(&mut answers),
-                Err(error) => self.fail(detail_of(error)),
+                Err(error) => self.fail(detail_of(&error)),
             }
         }
     }
@@ -190,7 +190,7 @@ impl Reading {
         };
         match github.ask(&[named(&self.named)]) {
             Ok(mut answers) => self.take_named(&mut answers),
-            Err(error) => self.fail(detail_of(error)),
+            Err(error) => self.fail(detail_of(&error)),
         }
         true
     }

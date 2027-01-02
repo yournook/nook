@@ -34,9 +34,8 @@ pub trait Adapter: Debug + Sync {
     /// the gates, with any further arguments.
     fn template(&self, commands: &[&str], sandbox: &Sandbox) -> String;
 
-    fn start(&self, context: &StartContext<'_>) -> Result<Start, String> {
-        Ok(Start::unchanged(context.args))
-    }
+    /// An agent for which nook adds nothing gets [`Start::unchanged`].
+    fn start(&self, context: &StartContext<'_>) -> Result<Start, String>;
 
     /// `None` if the agent cannot ask Nook before each operation. If it can, [`Adapter::start`]
     /// makes it run `nook hook` with its [`Adapter::name`].

@@ -31,6 +31,7 @@ use crate::retry::auto::AutoRetries;
 pub use lost_conversation::BeforeResume;
 pub use needs::{Need, NotClosed};
 pub use progress::{Progress, Sign};
+pub use seen::Seen;
 pub use stopped_by::StoppedBy;
 pub use tried::Tried;
 
@@ -40,6 +41,7 @@ mod lost_conversation;
 mod needs;
 mod possible;
 mod progress;
+mod seen;
 mod stopped_by;
 mod tried;
 
@@ -334,6 +336,10 @@ pub struct Task {
     /// It counts the run that is to come, each recheck, each retry, and each conversation, also if
     /// nothing happened in it.
     pub runs: u32,
+    /// How many of the last `runs` nook began by itself, after the last one that a person or a lead
+    /// began.
+    #[serde(default)]
+    pub unasked_runs: u32,
     /// `None` for a task that has only been created.
     pub previous_state: Option<TaskState>,
     /// What it was when the user resumed it, as long as that run goes on, and after it if the
@@ -411,6 +417,10 @@ pub struct Task {
     /// Nook tries again to close it. Only a client that follows the project knows it.
     #[serde(skip)]
     pub not_closed: Option<NotClosed>,
+    /// Why Nook could not merge it by itself when it tried last. It tries again. Only a client
+    /// that follows the project knows it.
+    #[serde(skip)]
+    pub not_merged: Option<Box<str>>,
 }
 
 impl Task {
@@ -485,15 +495,6 @@ impl Task {
             .is_some_and(|activity| activity.waits_for_user)
     }
 
-    #[must_use]
-    pub fn about_other_commits(&self) -> Option<&'static str> {
-        pull_request::about_other_commits(
-            &self.pull_request_readiness(),
-            self.pull_request.as_ref(),
-            self.pull_request_status.as_ref(),
-        )
-    }
-
     /// The agent can fix a gate, unless a person rejected the task, its pull request, or a conflict
     /// with newer changes that it needs. [`crate::fix`] says what.
     #[must_use]
@@ -559,6 +560,7 @@ pub mod samples {
             state_event: 1,
             run_event: 1,
             runs: 1,
+            unasked_runs: 0,
             checks_passed: None,
             prompt: None,
             has_own_prompt: false,
@@ -603,6 +605,7 @@ pub mod samples {
             queue_hold: None,
             stopped_by: None,
             not_closed: None,
+            not_merged: None,
         }
     }
 }

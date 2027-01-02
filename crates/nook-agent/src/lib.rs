@@ -25,7 +25,8 @@ pub use adapter::{
 };
 pub use kind::{Kind, UnknownKind};
 pub use operation::{
-    Answer, Asking, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET, Said, Told,
+    Answer, Answered, Asking, DIR, Hook, MCP, Message, Operation, OperationEnd, Refusal, SECRET,
+    Said, Told,
 };
 pub use sandbox::{DATA_DIR, Sandbox};
 pub use usage::{Limit, LimitKind, ReachedLimit, Report};

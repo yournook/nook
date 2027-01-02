@@ -110,6 +110,7 @@ fn only_a_file_among_the_records_of_the_agent_is_a_record() {
         talk.hear(&Message {
             session: None,
             transcript: Some(named.clone()),
+            can_be_told: false,
             said: Said::Started,
         });
         let record = talk.record();
@@ -124,6 +125,7 @@ fn only_a_file_among_the_records_of_the_agent_is_a_record() {
     other.hear(&Message {
         session: None,
         transcript: Some(conversation.record.clone()),
+        can_be_told: false,
         said: Said::Started,
     });
     assert_eq!(other.record(), None);

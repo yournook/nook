@@ -16,7 +16,7 @@ path = "tests/all/main.rs"
 base64.workspace = true
 fastrand.workspace = true
 glob.workspace = true
-jiff = { workspace = true, features = ["serde"] }
+jiff = { workspace = true, features = ["serde", "tz-system", "tzdb-zoneinfo"] }
 nix.workspace = true
 nook-agent.workspace = true
 nook-presets.workspace = true

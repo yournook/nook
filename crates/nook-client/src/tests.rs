@@ -1,3 +1,5 @@
+use std::os::unix::process::ExitStatusExt as _;
+
 use super::*;
 
 #[test]
@@ -267,4 +269,82 @@ fn a_daemon_that_does_not_answer_the_first_hello_in_time_is_not_stopping() {
     let error = attempt_over(client, Duration::from_millis(1)).unwrap_err();
 
     assert_eq!(error.to_string(), "the handshake with the daemon failed");
+}
+
+#[test]
+fn more_has_arrived_as_long_as_a_whole_message_waits() {
+    let (client, mut daemon) = UnixStream::pair().expect("a pair of sockets should open");
+    daemon
+        .write_all(b"{\"type\":\"pong\"}\n{\"type\":\"pong\"}\n")
+        .unwrap();
+    let mut subscription = Subscription {
+        reader: BufReader::new(client),
+        host: None,
+        place: SessionPlace::default(),
+    };
+    subscription.next().unwrap();
+    assert!(subscription.has_more());
+    subscription.next().unwrap();
+    assert!(!subscription.has_more());
+}
+
+#[test]
+fn a_daemon_is_started_again_only_if_it_was_stopped_or_found_another_one() {
+    let exited = |code: i32| ExitStatus::from_raw(code << 8);
+    assert!(is_to_start_again(exited(0)));
+    assert!(is_to_start_again(exited(EXIT_ALREADY_RUNNING.into())));
+    assert!(!is_to_start_again(exited(1)));
+    let killed = ExitStatus::from_raw(9);
+    assert!(!is_to_start_again(killed));
+}
+
+#[test]
+fn a_daemon_has_stopped_once_nobody_or_the_next_one_has_the_lock() {
+    let [stopped, next] = [7, 8].map(Pid::from_raw);
+    for (holder, signaled, expected) in [
+        (LockHolder::Nobody, None, true),
+        (LockHolder::Nobody, stopped, true),
+        (LockHolder::Daemon(stopped), None, false),
+        (LockHolder::Daemon(stopped), stopped, false),
+        (LockHolder::Daemon(next), stopped, true),
+        // The next one may not have written its ID yet, but the first one cannot be told from it.
+        (LockHolder::Daemon(None), stopped, false),
+    ] {
+        let found = has_released(holder, signaled);
+        assert_eq!(found, expected, "{holder:?} {signaled:?}");
+    }
+}
+
+/// Otherwise nook would start a daemon beside one that it only cannot reach.
+#[test]
+fn only_a_socket_on_which_nobody_listens_means_that_no_daemon_runs() {
+    let home = nook_test_support::TempHome::new();
+    let nook = NookDir::new(home.nook_dir());
+    assert!(connect_to(&nook).unwrap().is_none());
+
+    // The system refuses a path that is this long.
+    let nook = NookDir::new(home.path().join("n".repeat(200)));
+    let error = connect_to(&nook).unwrap_err().to_string();
+    let says = format!("could not connect to {}", nook.socket().display());
+    assert_eq!(error, says);
+}
+
+/// The enter must not come before the end of a text that takes several messages.
+#[test]
+fn a_long_text_is_submitted_once_with_its_last_part() {
+    let (client, daemon) = UnixStream::pair().expect("a pair of sockets should open");
+    let text = vec![b'x'; SessionWriter::MAX_INPUT + 1];
+
+    SessionWriter::new(client).submit(&text).unwrap();
+
+    let sent: Vec<SessionInput> = BufReader::new(daemon)
+        .lines()
+        .take(2)
+        .map(|line| serde_json::from_str(&line.unwrap()).unwrap())
+        .collect();
+    let first = SessionInput::Input {
+        bytes: vec![b'x'; SessionWriter::MAX_INPUT],
+    };
+    let last = SessionInput::Submit { bytes: vec![b'x'] };
+    assert!(sent == [first, last], "it was sent in other parts");
 }

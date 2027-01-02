@@ -75,7 +75,8 @@
 {
   "type": "break_off_agent",
   "project": "app",
-  "task": 7
+  "task": 7,
+  "recording": "00c0ffee"
 }
 {
   "type": "chat_entries",

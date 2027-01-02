@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use nook_protocol::event::{Event, Retry, StateChanged, Update};
+use nook_protocol::event::{Event, MergeHeld, Origin, Retry, StateChanged, Update};
 use nook_protocol::limit::GateLimit;
 
 use super::by_hand::{Look, log};
@@ -48,8 +48,8 @@ pub(super) enum Runs {
     /// The gates that did not finish get these limits. Refused if the task is held back, because
     /// what was verified could change while it waited.
     Checks(Vec<GateLimit>),
-    /// Refused like a recheck.
-    Update(Update),
+    /// Refused like a recheck. With `true`, nook does it by itself.
+    Update(Update, bool),
     /// The checks, on the commit that the branch has instead of the recorded one. Refused like a
     /// recheck.
     TakeOver(ByHand),
@@ -59,15 +59,15 @@ impl Runs {
     fn agent(&self) -> Option<&Retry> {
         match self {
             Self::Agent(retry, ..) | Self::Conversation(retry) => Some(retry),
-            Self::Checks(_) | Self::Update(_) | Self::TakeOver(_) => None,
+            Self::Checks(_) | Self::Update(..) | Self::TakeOver(_) => None,
         }
     }
 }
 
 impl Scheduler {
-    /// This is for a run that a person asked for. `ask` is called again if it had to wait for the
-    /// earlier run, and if something was recorded for the task before the run is: a person can add
-    /// a text until then.
+    /// This is for a run that a person asked for, or a lead. `ask` is called again if it had to wait
+    /// for the earlier run, and if something was recorded for the task before the run is: a person
+    /// can add a text until then.
     pub(super) fn run_again(
         &self,
         project: &ProjectName,
@@ -113,6 +113,9 @@ impl Scheduler {
     /// with the run: a request that is refused changes nothing.
     ///
     /// If Git cannot tell which there are, only an agent for which a person asked starts.
+    ///
+    /// If a lead asks for a run of the agent, the run records that too: nobody has read what it asks
+    /// for, and it can have written something in the worktree that counts as the work of the agent.
     fn run_again_as_read(
         &self,
         read: &(Project, LoadedConfig),
@@ -180,6 +183,9 @@ impl Scheduler {
         // They come with the change of the state, or not at all.
         let recorded = store.task(id)?;
         let mut found = look.map_or_else(Vec::new, |look| look.events(&recorded));
+        if self.is_for_a_lead() && again.runs.agent().is_some() {
+            found.push(Event::MergeHeld(MergeHeld::because(Origin::Lead)));
+        }
         let Again { reason, runs } = again;
         let change = |trigger, reason| StateChanged::new(task.state, trigger, reason);
         let task = match runs {
@@ -208,9 +214,9 @@ impl Scheduler {
                 let change = change(Trigger::Recheck, reason)?.with_more_time(more_time);
                 self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
-            Runs::Update(update) => {
+            Runs::Update(update, by_itself) => {
                 found.push(Event::UpdatePrepared(Box::new(update)));
-                let change = change(Trigger::Update, reason)?;
+                let change = change(Trigger::Update, reason)?.with_auto_update(by_itself);
                 self.take_slot(running, &mut store, (project, id), read, (found, change))?
             }
             Runs::TakeOver(taken) => {
@@ -265,7 +271,7 @@ fn ensure_holds(
             return git.refuse_new_repositories(&start);
         }
         Runs::Checks(_) => "rechecked",
-        Runs::Update(_) => "updated",
+        Runs::Update(..) => "updated",
     };
     let (commit, _) = recheck::verified(id, history)?;
     ensure_at(repo, id, branch, commit, done)?;

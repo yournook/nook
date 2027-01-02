@@ -85,3 +85,10 @@ fn a_text_that_can_match_no_path_is_not_a_pattern() {
         assert!(parsed.is_err(), "{text:?} gives {parsed:?}");
     }
 }
+
+#[test]
+fn patterns_are_the_same_only_with_the_same_text() {
+    let pattern = |text: &str| text.parse::<PathPattern>().unwrap();
+    assert_eq!(pattern("src/*.rs"), pattern("src/*.rs"));
+    assert_ne!(pattern("src/*.rs"), pattern("src/*.toml"));
+}

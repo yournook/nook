@@ -13,6 +13,13 @@ refuse() {
     echo "$1" >&2
     exit 1
 }
+# A mutation that GitHub decided against, for the reason $1.
+refuse_mutation() {
+    printf '{"data":{"enqueuePullRequest":null},"errors":[%s]}' \
+        '{"type":"UNPROCESSABLE","path":["enqueuePullRequest"],"message":"No"}'
+    echo "gh: $1" >&2
+    exit 1
+}
 # The file $1 gets its name once all of $2 is in it, because a test or another gh may read
 # it at any moment. What is added to a file ends with a newline, see FakeGitHub::lines.
 write_whole() {
@@ -92,6 +99,32 @@ status() {
     part "checks-$head" null
     printf '"commits":{"nodes":[{"commit":{"oid":"%s","statusCheckRollup":%s}}]}' "$head" "$part"
 }
+# The runs that GitHub Actions and others have for the last commit of the pull request $1, and the
+# default branch, if the part $2 of the request asks for them.
+suites() {
+    case "$2" in
+    *"pullRequest(number: $1) { ...fields suites: "*) ;;
+    *) return 0 ;;
+    esac
+    echo "$1" >> "$dir/suites-asked"
+    part suites "$none"
+    printf ',"suites":{"nodes":[{"commit":{"oid":"%s","checkSuites":%s}}]}' "$head" "$part"
+    printf ',"project":{"defaultBranchRef":{"name":"main","target":{"oid":"%s"}}}' "$base"
+}
+# Kills who asked, as a daemon that gets no chance to do anything more, if a test wants it at $1.
+# At `question-3`, it is the third question from then on.
+killed_at() {
+    [ -e "$dir/kills-at" ] || return 0
+    point=$(cat "$dir/kills-at")
+    case "$1 $point" in
+    "$point $point" | "question question-1")
+        rm -f -- "$dir/kills-at"
+        kill -KILL "$PPID"
+        exit 1
+        ;;
+    "question question-"*) write_whole "$dir/kills-at" "question-$((${point#question-} - 1))" ;;
+    esac
+}
 # Adds an error at the path $3 if GitHub cannot read something in the pull request or the issue
 # $2, as $1 says. What was sent of it looks whole.
 hole() {
@@ -110,7 +143,10 @@ pulls() {
         number=${pull##*/}
         case "$2" in
         *"p$number: pullRequest(number: $number)"*)
-            printf '%s"p%s":{%s}' "$separator" "$number" "$(status)"
+            printf '%s"p%s":{%s}' "$separator" "$number" "$(
+                status
+                suites "$number" "$2"
+            )"
             separator=','
             hole pull "$number" "[\"$1\",\"p$number\",\"reviews\"]"
             ;;
@@ -262,8 +298,13 @@ graphql)
         exit 1
     fi
     case "$request" in
+    *'...fields '*) killed_at question ;;
+    esac
+    case "$request" in
     *mergeCommitAllowed*)
+        killed_at methods
         printf '{"data":{"repository":%s}}' "$(cat "$dir/merge-methods")"
+        hold_answer
         exit
         ;;
     esac
@@ -277,19 +318,34 @@ graphql)
             "$pull" "$queued"
         exit
         ;;
+    *viewerMergeHeadlineText*)
+        killed_at methods
+        pull=${request##*pullRequest(number: }
+        IFS= read -r texts < "$dir/merge-texts"
+        printf '{"data":{"repository":{"pullRequest":{"id":"PR_%s",%s' "${pull%%)*}" "$texts"
+        exit
+        ;;
     *enqueuePullRequest*)
+        killed_at before-merge
         pull=${request##*'"pullRequestId":"PR_'}
         pull="$dir/pulls/${pull%%\"*}"
+        if [ -e "$dir/merge-loses" ]; then
+            cat "$dir/merge-loses" >&2
+            exit 1
+        fi
+        [ ! -e "$dir/refuses-merges" ] || refuse_mutation "$(cat "$dir/refuses-merges")"
         head=$(in_app rev-parse "refs/heads/$(cat "$pull.head")")
         case "$request" in
         *"\"expectedHeadOid\":\"$head\""*) ;;
         *)
-            echo 'gh: Head branch was modified' >&2
-            exit 1
+            refuse_mutation 'Head branch was modified'
             ;;
         esac
         rm -f -- "$pull.taken-out"
         write_whole "$pull.queued" "$head"
+        echo "$head" >> "$dir/queuings"
+        killed_at after-merge
+        lose_answer
         printf '{"data":{"enqueuePullRequest":{"clientMutationId":null}}}'
         exit
         ;;
@@ -443,6 +499,7 @@ graphql)
     fi
     printf '%s\n' "$request" >> "$pull.written"
     printf '%s' "$request"
+    hold_answer
     ;;
 'repos/yournook/app/issues/comments/'*)
     [ "$5 $6 $7 $8" = '--method PATCH --input -' ]
@@ -548,6 +605,17 @@ graphql)
     request=$(cat)
     pull=${4%/merge}
     pull="$dir/pulls/${pull##*/}"
+    killed_at before-merge
+    echo "$pull" >> "$dir/merge-tries"
+    for loses in "$dir/merge-loses" "$pull.loses"; do
+        [ -e "$loses" ] || continue
+        cat "$loses" >&2
+        exit 1
+    done
+    if [ "$(cat "$pull.state" 2> /dev/null)" = MERGED ]; then
+        echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2
+        exit 1
+    fi
     if [ -e "$dir/merge-queue" ]; then
         echo 'gh: Changes must be made through the merge queue (HTTP 405)' >&2
         exit 1
@@ -575,6 +643,8 @@ graphql)
     printf '%s\n' "$request" >> "$dir/merges"
     write_whole "$pull.merged-head" "$head"
     write_whole "$pull.state" MERGED
+    killed_at after-merge
+    lose_answer
     printf '{"sha":"%s","merged":true}' "$commit"
     ;;
 'repos/yournook/app/pulls/'*)

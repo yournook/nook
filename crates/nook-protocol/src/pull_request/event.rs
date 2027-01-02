@@ -3,6 +3,8 @@
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
+use crate::by_hand::CommitBy;
+
 use super::{BaseBranch, MergeMethod};
 
 /// The commit of the task was pushed and is in this open pull request. Recorded after each push,
@@ -47,11 +49,105 @@ impl PushFailed {
 
 /// Whether Nook may merge the task by itself has changed. Each of [`HoldBy`] is a hold of its own,
 /// and the end of one leaves the others.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeHeld {
     /// `false` if that one is over.
     pub held: bool,
     pub by: HoldBy,
+    /// What [`HoldBy::Nobody`] is about. Each is a hold of its own too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub what: Option<Origin>,
+    /// The [number](super::FromOthers::number) of the one that is over. An older Nook did not say
+    /// it, and then all of them are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ends: Option<u64>,
+}
+
+impl MergeHeld {
+    /// Something in the task is from `origin`, and not from a person who asked for it or from its
+    /// agent.
+    #[must_use]
+    pub fn because(origin: Origin) -> Self {
+        Self {
+            held: true,
+            by: HoldBy::Nobody,
+            what: Some(origin),
+            ends: None,
+        }
+    }
+}
+
+/// Where something in a task came from that is not from a person who asked for it and not from an
+/// agent of Nook who wrote it: what it was asked, or what was written in its worktree.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// An older Nook did not record it.
+    #[default]
+    Unknown,
+    /// An issue with a label.
+    Issue,
+    /// A lead started the task or its agent, or wrote a text for it.
+    Lead,
+    /// Nook cannot say that a run of the task left the branch at this commit. `by` is a person if
+    /// they made it after the run.
+    Commit { hash: String, by: CommitBy },
+    /// Somebody changed them between two steps of the task.
+    Files {
+        /// The first ones, relative to the worktree and safe to print in a terminal. An unfinished
+        /// merge is one of them.
+        names: Vec<String>,
+        /// How many others there are.
+        more: usize,
+    },
+    /// Nook could not look whether somebody changed something.
+    Unseen { why: String },
+    /// An agent ran without the setting, so Nook did not look.
+    Unwatched,
+}
+
+impl Origin {
+    /// For a person who decides whether Nook may merge the task.
+    #[must_use]
+    pub fn describe(&self) -> String {
+        match self {
+            Self::Unknown => say!("an earlier nook did not record who started it").to_owned(),
+            Self::Issue => say!("its text is from an issue").to_owned(),
+            Self::Lead => say!("a lead started it or wrote something for it").to_owned(),
+            Self::Commit { hash, by } => {
+                let hash = hash.get(..7).unwrap_or(hash);
+                match by {
+                    CommitBy::Person => say!("you made commit {hash}", hash),
+                    CommitBy::Agent | CommitBy::Unknown => {
+                        say!("nook cannot tell who made commit {hash}", hash)
+                    }
+                }
+            }
+            Self::Files { names, more: 0 } => {
+                let names = names.join(", ");
+                say!("nook cannot tell who changed {names}", names)
+            }
+            Self::Files { names, more } => {
+                let names = names.join(", ");
+                say!(
+                    one "nook cannot tell who changed {names} and {count} more file",
+                    many "nook cannot tell who changed {names} and {count} more files",
+                    count = more,
+                    names
+                )
+            }
+            Self::Unseen { why } => {
+                say!(
+                    "nook could not look whether somebody changed its files: {why}",
+                    why
+                )
+            }
+            Self::Unwatched => {
+                say!("an agent ran before nook looked whether somebody changed its files")
+                    .to_owned()
+            }
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -59,9 +155,11 @@ pub struct MergeHeld {
 pub enum HoldBy {
     Person,
     /// What the task is asked came from elsewhere, such as from an issue with a label or from a
-    /// lead, and no person started it. That is over only if a person allows the merge.
+    /// lead, and no person started it. Or somebody wrote something in it by hand, which Nook cannot
+    /// tell apart. That is over only if a person allows the merge.
     Nobody,
-    /// One of the two files does not ask for it anymore.
+    /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
+    /// another branch now.
     Settings,
 }
 
@@ -79,23 +177,30 @@ pub struct MergeStarted {
     pub method: Option<MergeMethod>,
 }
 
-/// GitHub refused what [`MergeStarted`] says. Nook does not try it again with this commit.
+/// GitHub refused what [`MergeStarted`] says, or Nook found before that a person has to do it, or a
+/// person does it now because nobody knew what became of it. Nook does not try it again with this
+/// commit, unless a person says with [`MergeHeld`] that it may.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeFailed {
     pub commit: String,
     pub detail: String,
+    /// Nobody refused it. The task was held back after Nook had asked for the merge, and GitHub says
+    /// now that the pull request is open. So Nook may ask again once nothing holds the task back.
+    #[serde(default)]
+    pub was_held: bool,
 }
 
 #[cfg(any(test, feature = "samples"))]
 pub mod samples {
-    use super::{HoldBy, MergeFailed, MergeHeld, MergeStarted, PullRequest, PushFailed};
+    use super::{HoldBy, MergeFailed, MergeHeld, MergeStarted, Origin, PullRequest, PushFailed};
     use crate::event::Event;
     use crate::protocol::Response;
     use crate::protocol::samples::sample_recorded;
     use crate::pull_request::{
-        BaseChecks, BaseNow, Comment, Conflict, MergeMethod, MergeQueue, Mergeability,
-        PullRequestCheck, PullRequestCheckOutcome, PullRequestState, PullRequestStatus,
-        PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        BaseChecks, BaseNow, Comment, Conflict, DefaultBranch, IfNookMerges, MergeMethod,
+        MergeQueue, Mergeability, NotPassed, PullRequestCheck, PullRequestCheckOutcome,
+        PullRequestState, PullRequestStatus, PullRequestUnreachable, Review, ReviewVerdict, Rules,
+        SettingsThere,
     };
     use std::time::{Duration, UNIX_EPOCH};
 
@@ -175,6 +280,20 @@ pub mod samples {
                 checks: BaseChecks::Workflows,
                 merge_base: Some("ba5e".to_owned()),
             }),
+            if_nook_merges: Some(Box::new(IfNookMerges {
+                not_passed: Some(NotPassed {
+                    workflow: Some("Tests".to_owned()),
+                    ended: Some("cancelled".to_owned()),
+                }),
+                default_branch: Some(DefaultBranch {
+                    name: "main".to_owned(),
+                    commit: "ba5e".to_owned(),
+                }),
+                settings: Some(SettingsThere {
+                    commit: "ba5e".to_owned(),
+                    are_there: true,
+                }),
+            })),
             merge_queue: MergeQueue::TakenOut {
                 id: "RFMQE_1".to_owned(),
                 commit: "01d".to_owned(),
@@ -216,6 +335,7 @@ pub mod samples {
         MergeFailed {
             commit: "c0ffee".to_owned(),
             detail: "pull request #40 was not merged: a rule does not allow it".to_owned(),
+            was_held: false,
         }
     }
 
@@ -231,6 +351,24 @@ pub mod samples {
                 Event::MergeHeld(MergeHeld {
                     held: true,
                     by: HoldBy::Settings,
+                    what: None,
+                    ends: None,
+                }),
+            ),
+            sample_recorded(
+                27,
+                Event::MergeHeld(MergeHeld::because(Origin::Files {
+                    names: vec!["src/lib.rs".to_owned()],
+                    more: 2,
+                })),
+            ),
+            sample_recorded(
+                28,
+                Event::MergeHeld(MergeHeld {
+                    held: false,
+                    by: HoldBy::Nobody,
+                    what: Some(Origin::Lead),
+                    ends: Some(3),
                 }),
             ),
             sample_recorded(28, Event::MergeStarted(sample_merge_started())),
@@ -238,3 +376,6 @@ pub mod samples {
         ]
     }
 }
+
+#[cfg(test)]
+mod tests;

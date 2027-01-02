@@ -49,6 +49,7 @@ The table has the triggers below for a task that runs again without a person ret
 - `condition_met` and `condition_met_at_limit`, but only [after a usage limit](terminal-ui/usage.md#a-task-that-waits-for-its-limit)
 - `checks_restarted`, [after the daemon stopped unexpectedly](resume.md#after-the-daemon-stopped-unexpectedly)
 - `conversation_gone`
+- `work_unfinished`, for [an agent whose time was nearly over](terminal-ui/agents.md#the-time-limit)
 - `conflict_to_solve` and `solving_failed`, for [a conflict with the base branch](#a-conflict-with-the-base-branch)
 
 | Trigger | When | From | To |
@@ -62,6 +63,7 @@ The table has the triggers below for a task that runs again without a person ret
 | `resources_low` | There is too little disk space or memory to start the task | Queued | Queued, with that as the reason |
 | `checks_restarted` | The daemon stopped while the gates ran, and the next one runs them again | Verifying | Verifying |
 | `conversation_gone` | A person resumed the task, and its agent cannot go on in the conversation, because the conversation is gone or a variable decides about the login | Preparing, Running | Failed, and a person is asked whether to retry, or to resume again without the variable |
+| `work_unfinished` | Every gate passed, but the agent ended because its time was nearly over, and did not say that everything is done. nook gives this trigger only if `auto_retry` follows | Verifying | Error |
 | `conflict_to_solve` | The base branch conflicts with what the agent made, and nook asks the agent once to solve the conflict | Verifying | Running, in the slot that the task has |
 | `solving_failed` | That agent failed, but everything is committed | Running | Verifying |
 
@@ -87,6 +89,16 @@ The proofs hold only with these details:
 - **Gates that are to run again wait in a stopped project.** The task stays Verifying, as if the daemon had not stopped. The gates start from the first one, and no result from before the stop counts. But a gate that had another result on the same commit before the stop is flaky, so the task needs review. The one exception is the last gate that ended before the stop: if a signal killed it, it does not count as flaky, because the signal can be what stopped the daemon.
 - **Gates run again only so often.** After the third time in the same run, the next stop of the daemon makes the task an Error. The model has no such limit, so what is proved also holds for the fewer cases in which nook gives the trigger.
 - **Cleaning reads the table.** It may touch a closed task, and a task that `clean` can move and that has nothing to approve. A person can still clean a task that needs review.
+
+### What you decide is about the run that you saw
+
+Between what you read and what you press, a task can run again: nook retries it, or you or somebody else does that in another window or on another device. So the terminal UI and the apps send the run that they showed with everything that you decide about a task, such as to drop, clean, retry, or update it. In the terminal UI, that is the run in the details if they are open, and otherwise the one on the board. If the task is at another run by then, nook does nothing and says what the task does now, so that you can look at it and decide again. What you press before the terminal UI has shown that does nothing. A run that waits in the queue is already another one. If the connection is lost before the answer comes, you can confirm the same again: a retry that nook has started already is not started twice.
+
+- **A stop is about the work on the task.** It also ends a later run if nook began every run since the one that you saw by itself: a retry, a resume after a limit, an update before a pull request, or the one in which the agent [solves a conflict](#the-base-branch-before-the-gates). If you, somebody else, or a lead began one of them, the stop is refused like everything else.
+- **A pull request can still be closed although the task runs again.** nook looks at the run once more right before it asks GitHub to close it. If the task runs again after that, while GitHub answers, the pull request is closed all the same. You can open it again on GitHub.
+- **A push and a merge are about a commit.** nook pushes and merges the commit that you confirmed, and no other one.
+- **To [hold back a merge](#what-nook-merges-by-itself) is about the task,** whatever its run. It keeps nook from something, and lasts until somebody ends it. To end it is about the run that you saw, because nook can then merge what the task has.
+- **On the command line, you name only the task.** That means the task as it is when the command runs.
 
 ## Where a task starts
 
@@ -196,6 +208,16 @@ nook does not ask the agent in these cases:
 
 The gates then run on the commit of the task, or wait in a stopped project, and the signal says why the agent was not asked.
 
+## What nook commits
+
+When the agent has ended, nook commits everything in the worktree that is not committed yet and that Git does not ignore, except:
+
+- the files of `worktree.copy` and the links of `worktree.shared`,
+- [what the setup made](#what-the-setup-made) and nobody has changed since,
+- files that macOS writes by itself: `.DS_Store`, and those whose name begins with `._`. nook looks at how such a file begins, so one that somebody else wrote is committed like any other.
+
+Such a file does not stop a gate either, and goes away with the worktree. If Git tracks a file, or the agent commits it itself, it counts like any other.
+
 ## What the setup made
 
 `worktree.setup` can leave files that Git does not ignore, such as the `shelf.egg-info/` of `pip install -e .` or a `node_modules`. They are not the work of the agent. When the setup has ended, nook records every untracked file that Git does not ignore, with its content. As long as such a file stays as it was recorded, it is not part of the change: it is not committed, it does not stop a gate, and it goes away with the worktree. nook [says so with the task](terminal-ui/made-by-setup.md) and names the lines for the `.gitignore`. This is not a signal, so no task needs review because of it.
@@ -274,13 +296,64 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 
 ## What nook merges by itself
 
-These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files. nook does not do this yet: the code decides whether it may, and a later change acts on it.
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more. It still records when a person or a [lead](terminal-ui/lead.md) holds a task back, as in rule 2, because you can turn the setting on later.
 
 1. Only the gates lead to such a merge. nook merges the commit on which the gates of the task passed last, and only if the task was never in Needs review. What a person had to look at once is merged by a person, whether they approved it, asked for a fix, or let the gates run again.
-2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it. These are two holds, and the end of one leaves the other.
+2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task is also held back if not all of it is known to be what a person asked for and an agent wrote in a run of nook, see below. These are two holds, and the end of one leaves the other.
 3. Nothing is merged while the project is stopped or the setting is off.
 
-The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. For example, a person merges a change of the files that say what CI does, and a commit whose message tells GitHub to run no checks. And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
+The second hold of rule 2 is for the following tasks. What a person corrected by hand is one of them: that person merges the task with `m`, or releases it.
+
+- **No person asked for it.** The task is from an issue with a label or from a lead, or from an older nook, which did not record who started it. Or a lead changed the text of a task that waits, started its agent again, typed into its terminal, or opened its pull request with a title of its own. A recheck of the recorded commit by a lead holds nothing.
+- **Something in it was written by hand.** What no agent wrote is merged by a person. So nook [compares the files](#how-nook-notices-what-somebody-else-wrote) between its steps. A recheck that takes over [commits by hand](terminal-ui/by-hand.md) counts too, and so does a commit that nook makes when it drops a task with files that are not committed, once the task runs again. nook cannot tell who wrote them: you, a lead, or anybody else.
+- **nook could not look.** Git failed, or reading the files took more than a minute, or the agent ran while the setting was off. If the daemon was killed while a step ran, nobody has recorded what the step did, so it can look like something that somebody else did.
+
+nook records each of these reasons with the commit or the names of the files, and keeps them in the order in which they came. Each has a number, and a release names the numbers that the person was shown. A reason that came later stays, also if it says the same as an earlier one.
+
+Some things do not hold a task back: a commit that the setup makes before an agent has run, an agent that rewrites its own commit, what nook itself changes, such as when it takes the base branch in, and [files that macOS writes by itself](#what-nook-commits). nook also does not notice [everything that somebody else can write](security-model.md#what-nook-does-not-protect-against).
+
+### How nook notices what somebody else wrote
+
+nook records what the files of the task are after each step: after the setup, the agent, and each gate, and after it has committed or moved the branch itself. It compares them with that at these moments:
+
+- right before each setup and each start of an agent, after everything that the run waited for,
+- when it has staged what it is about to commit, so that nothing gets into the commit after the comparison,
+- right after it brought in the changes of an earlier task,
+- before each gate, also if the gate waited for its turn or for the start of the project.
+
+The files that Git tracks count, those that it would add, those in submodules, which commit each submodule has checked out, and a merge that somebody began and did not finish. If the files of nook's own commit or merge are not what it wrote, somebody changed them meanwhile, and that counts too.
+
+What is merged is the commit that the gates ran on, because no gate starts if the files differ from it. nook cannot tell a file that changes while a gate runs [from what the gate writes](security-model.md#what-nook-does-not-protect-against). It remembers such a file. If it is still there when a setup, an agent, or a commit of nook comes next, and Git would commit it, a person merges the task, also if the gate wrote it: no agent did.
+
+So if a gate leaves files that Git does not ignore, such as a report or a snapshot, every task of the project that runs a second time is left to a person. To change that, add these files to the `.gitignore`.
+
+nook goes on comparing while the task is held back, and each further change is a reason of its own. Only after it could not look at the files does it compare nothing more, because nobody knows then what they were. The release of that reason is for the files as they are at that moment, and nook records them anew. Any other release is only for what the person was shown, so an edit that nook has not found yet still counts.
+
+Without the setting, nook compares nothing. With it, nook reads all files once, and later only those whose size, rights, or times have changed. In a repository with 2,500 files, each comparison and each new record takes about 25 milliseconds, and about half a second in one with 100,000. There is one of both for each gate. A commit by nook costs about three times as much as a comparison on top, and the record of 100,000 files takes 21 MB for each task until it is cleaned.
+
+The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. A person merges in these cases:
+
+- The task changes the files that say what CI does, or the message of a commit tells GitHub to run no checks.
+- A run of GitHub Actions for the commit ended in another way than with a success, neutral, or skipped, for example because it was cancelled before it had a job. A later run of the same workflow does not replace it, because it can have left out the tests. If a workflow always cancels one of its runs, for example with `cancel-in-progress` for two events of the same push, a person merges every task of the project. Run the same one again on GitHub, and its new end counts. The same is true if GitHub says of all checks together that they did not pass.
+- The base branch has checks, and none of them ran.
+- GitHub once said that the commit conflicts with the base branch. It starts no workflow for a pull request while there is a conflict, and the end of the conflict starts none either. A new commit begins anew.
+- The last run used a `nook.toml` from a commit that the default branch on GitHub does not have. So nobody else may have seen the gates that passed.
+
+And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
+
+[merge.rs](../crates/nook-core/src/service/scheduler/follow/merge.rs) does it, at most one pull request of a project at a time:
+
+1. It asks GitHub about the pull request again. What GitHub said before does not count here, also if GitHub has only not decided anew yet.
+2. It takes the first way of merging that GitHub offers a person. If that is a rebase and the branch has merge commits, a person merges, because a rebase leaves them out.
+3. It reads both settings files again. The one of the project counts as it is in your clone and as it is in the last commit of the default branch on GitHub, also if the tasks go into another branch. A file that cannot be read says no.
+4. It records that it begins, if all of this still holds in that moment. Until then, a person can hold the task back or stop the project.
+5. It sends the merge with the hash of the commit, and with a message of its own. A merge queue takes no message. So nook looks at the one that GitHub would write, and leaves the merge to a person if it tells GitHub to run no checks.
+
+If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. The task can be held back also then, by a person or for any other reason, and nook sends nothing more. But GitHub may have the merge already, or the pull request may wait in its merge queue, so the merge can still happen until GitHub says that the pull request is open. Until then, every hold says so. An [update of nook](install.md) waits until the merge is over.
+
+If GitHub refuses, nook does not try it again with this commit, unless a person releases the task. Only a clear answer is a refusal. After any other one, such as a fault of GitHub or a limit on the number of requests, nook tries again after 1, 2, 4, and more minutes, at most an hour, and goes on with the other tasks meanwhile. This wait goes on for the same commit, whatever else keeps nook from the merge in between. A limit or a missing connection ends the round for all of them. If the base branch moved at just that moment, the next round tries again. Until it works, the clients of nook hear why, and not only the log has it.
+
+Three things are not seen: the base branch of the pull request being changed on GitHub within the second between the last question and the merge, a check that a service has not announced within two minutes after the push, and what a script does that the workflows call. Use a [`[[protect]]` rule](security-model.md#what-nook-protects) for such a script.
 
 ## What is proved and what is tested
 
@@ -301,7 +374,8 @@ The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, an
 | Running again, 2 and 4 | Yes | Through the table |
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
-| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) |
+| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) and [merge_by_itself.rs](../crates/nook-core/src/service/scheduler/follow/tests/merge_by_itself.rs) |
+| One merge, also if the daemon is killed | | Yes, in [killed_while_merging.rs](../crates/nook-core/src/service/scheduler/follow/tests/killed_while_merging.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They perform random actions and check all five rules after each one. The actions run on the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 

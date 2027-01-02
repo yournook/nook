@@ -29,6 +29,7 @@ use crate::repository::bases::{Bases, has_changes_of, is_ancestor};
 use crate::repository::git::git;
 use crate::repository::prepared::made::LeftOut;
 use crate::repository::task_git::TaskGit;
+use crate::run::by_hand::files;
 use crate::run::commit::compare_with;
 use crate::run::earlier::event::{BuiltOn, Update, UpdateConflict};
 use crate::run::earlier::{self, Merged};
@@ -133,7 +134,11 @@ impl TaskRun<'_> {
         }
         let moved = self.move_branch(store, task, git, (update, left_out));
         match moved.await? {
-            Moved::ToMerge => Ok(true),
+            Moved::ToMerge => {
+                let place = Some(self.place());
+                files::follow(store, task.id, place.as_ref(), &update.merged).await?;
+                Ok(true)
+            }
             Moved::No(_) if self.interruption.is_requested() => Err(Error::Interrupted {
                 step: "the update".to_owned(),
             }),

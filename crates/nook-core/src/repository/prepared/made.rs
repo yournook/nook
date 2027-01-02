@@ -7,10 +7,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::io::Read as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 
 use nook_protocol::config;
 use nook_protocol::event::{CopiedFile, MadeBySetup, MadeEntry, SharedLink, WorktreePrepared};
+use rustix::fs::OFlags;
 
 use super::{file_hash, paths, still_the_same};
 use crate::Error;
@@ -185,7 +188,7 @@ impl LeftOut {
         unchanged(&self.made, worktree)
     }
 
-    /// What is [below](is_below) one of them is left out too.
+    /// This is not all that [`is_left_out`].
     pub(crate) fn paths_in(&self, worktree: &Path) -> HashSet<PathBuf> {
         let mut paths = self.made_in(worktree);
         paths.extend(self.placed.iter().cloned());
@@ -193,8 +196,52 @@ impl LeftOut {
     }
 }
 
+/// For a `path` in the `worktree` that is untracked: whether it is one of `paths` or below one, or
+/// macOS wrote it by itself.
+pub(crate) fn is_left_out(worktree: &Path, paths: &HashSet<PathBuf>, path: &Path) -> bool {
+    is_below(paths, path) || is_from_system(&worktree.join(path))
+}
+
 pub(crate) fn is_below(paths: &HashSet<PathBuf>, path: &Path) -> bool {
     path.ancestors().any(|dir| paths.contains(dir))
+}
+
+/// The names of what macOS writes, for `git add`. Anybody can give a file such a name.
+pub(crate) const NAMES_OF_SYSTEM: [&str; 2] = ["**/.DS_Store", "**/._*"];
+
+/// Whether `path` has one of [`NAMES_OF_SYSTEM`], and something else in it than macOS writes.
+pub(crate) fn has_only_name_of_system(path: &Path) -> bool {
+    start_from_system(path).is_some_and(|start| !starts_with(path, start))
+}
+
+fn is_from_system(path: &Path) -> bool {
+    start_from_system(path).is_some_and(|start| starts_with(path, start))
+}
+
+/// The first bytes of a file with the name of `path` if macOS wrote it by itself. The Finder writes
+/// `.DS_Store`, and macOS writes `._name`, an `AppleDouble` file, beside a file on a disk that cannot
+/// keep its attributes.
+fn start_from_system(path: &Path) -> Option<&'static [u8]> {
+    let name = path.file_name()?.to_str()?;
+    if name == ".DS_Store" {
+        Some(b"\0\0\0\x01Bud1")
+    } else if name.starts_with("._") {
+        Some(b"\0\x05\x16\x07")
+    } else {
+        None
+    }
+}
+
+/// `false` for what cannot be read, and for what is no file.
+fn starts_with(path: &Path, start: &[u8]) -> bool {
+    // A pipe would wait for a writer.
+    let flags = OFlags::NONBLOCK | OFlags::NOFOLLOW;
+    let file = fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(flags.bits().cast_signed())
+        .open(path);
+    let mut there = vec![0; start.len()];
+    file.is_ok_and(|mut file| file.read_exact(&mut there).is_ok()) && there == start
 }
 
 #[cfg(test)]

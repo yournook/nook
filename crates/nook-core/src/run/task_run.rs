@@ -38,6 +38,7 @@ use crate::repository::task_git::sparse::staged::{Expected, Merging};
 use crate::run::account::Accounts;
 use crate::run::agent::{self, AgentRun, Left, Ran, Ready, Talked};
 use crate::run::by_hand;
+use crate::run::by_hand::files::{self, FilesAt};
 use crate::run::check::{self, CheckRun};
 use crate::run::commit;
 use crate::run::interruption::Interruption;
@@ -180,15 +181,22 @@ impl TaskRun<'_> {
             return Ok(());
         };
         // Not only before the agent, because the setup works in the same worktree.
-        self.ensure_may_start(store, task).await?;
+        if history.has_recorded_worktree() {
+            self.ensure_may_start(store, task).await?;
+        } else {
+            // Nook has just made it, so there is nothing to compare its files with.
+            files::keep(store, task.id, Some(&self.place())).await?;
+            self.ensure_branch_may_start(store, task, None).await?;
+        }
         let ready = self.make_ready(store, task, &history, &loaded).await;
         // The setup can commit too, also if it failed.
-        by_hand::left::note(store, &self.git_dir, task.id).await;
+        by_hand::left::note(store, &self.git_dir, task.id, None).await;
         ready?;
         let run = AgentRun {
             task,
             project: self.project,
             repo: &self.git_dir,
+            place: Some(self.place()),
             agent,
             prompt: prompt.as_deref(),
             conversation: history.goes_on_in(),
@@ -332,9 +340,28 @@ impl TaskRun<'_> {
     }
 
     async fn ensure_may_start(&self, store: &mut EventStore, task: &Task) -> Result<(), Error> {
+        self.ensure_branch_may_start(store, task, Some(&self.place()))
+            .await
+    }
+
+    async fn ensure_branch_may_start(
+        &self,
+        store: &mut EventStore,
+        task: &Task,
+        place: Option<&FilesAt<'_>>,
+    ) -> Result<(), Error> {
         // If this fails, the task can be back where it was.
         let base = self.loaded.base_branch();
-        by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id).await
+        by_hand::start::ensure_may_start(store, &self.git_dir, base, task.id, place).await
+    }
+
+    fn place(&self) -> FilesAt<'_> {
+        FilesAt {
+            nook: self.nook,
+            project: self.project,
+            repo: &self.git_dir,
+            in_gates: false,
+        }
     }
 
     /// Takes in the base branch before the checks, and lets the agent solve a conflict with that
@@ -592,6 +619,7 @@ impl TaskRun<'_> {
             has_run: history.has_run_here,
             environment: &self.environment,
             logs: &self.logs(task),
+            place: Some(self.place()),
         };
         worktree::prepare(self.supervisor, store, preparation, self.interruption()).await?;
         // Usually there is no such note.
@@ -623,7 +651,7 @@ impl TaskRun<'_> {
     ) -> Result<Task, Error> {
         let before = self.look_before(task).await?;
         let set_up = self.set_up_again(store, task, loaded, &before.git).await;
-        by_hand::left::note(store, &self.git_dir, task.id).await;
+        by_hand::left::note(store, &self.git_dir, task.id, None).await;
         let changed = self.changed_refs(task, &before).await;
         if let Err(error) = set_up {
             // Why the setup failed is the reason of the task.
@@ -661,6 +689,7 @@ impl TaskRun<'_> {
             has_run: true,
             environment: &self.environment,
             logs: &self.logs(task),
+            place: Some(self.place()),
         };
         let (now, cancel) = (&self.loaded.config.worktree, self.interruption());
         worktree::set_up_again(self.supervisor, store, preparation, git, now, cancel).await?;
@@ -878,7 +907,9 @@ impl TaskRun<'_> {
         before: &Before,
     ) -> Result<(CommitRecorded, DiffSummary), Error> {
         let diff = self.diff(task);
-        commit::run(store, task, base_commit, config, &before.git, &diff).await
+        let place = Some(self.place());
+        let git = &before.git;
+        commit::run(store, task, base_commit, config, git, &diff, place.as_ref()).await
     }
 
     async fn run_checks(
@@ -892,6 +923,10 @@ impl TaskRun<'_> {
         let run = CheckRun {
             task,
             project: self.project,
+            place: Some(FilesAt {
+                in_gates: true,
+                ..self.place()
+            }),
             config: checked.loaded,
             prepared: history.placed.as_ref(),
             commit: checked.commit,

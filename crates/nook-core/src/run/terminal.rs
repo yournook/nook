@@ -251,9 +251,10 @@ impl Terminal {
     }
 
     /// Breaks off what the agent does, and returns whether it did something. Otherwise the key
-    /// would do something else, such as refuse what the agent asks.
-    pub(crate) async fn break_off(&self) -> bool {
-        if self.talk.turn(&self.watch) != Turn::Working {
+    /// would do something else, such as refuse what the agent asks. The `recording` is that of the
+    /// program that the person saw work.
+    pub(crate) async fn break_off(&self, recording: &str) -> bool {
+        if recording != &*self.recording || self.talk.turn(&self.watch) != Turn::Working {
             return false;
         }
         // With the keys of Vim, the first one only leaves the field.

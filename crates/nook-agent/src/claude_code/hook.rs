@@ -8,17 +8,19 @@ use serde_json::{Map, Value, json};
 
 use super::chat::{Subagent, asking};
 use super::{ClaudeCode, resume, sandbox};
-use crate::operation::{hook_command, path_in, tell_by_code, text_of, unknown};
+use crate::operation::{context_of, hook_command, path_in, tell_by_code, text_of, unknown};
 use crate::options::{WithValue, take};
 use crate::sandbox::check_programs;
-use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext};
+use crate::{Arg, Hook, Message, Operation, OperationEnd, Said, Start, StartContext, Told};
 
 /// `"permissionDecision": "allow"` would also let through what the user's `--allowedTools` does
 /// not, so nook never answers it. Only a person can allow more, see [`super::chat`].
 pub(super) const HOOK: Hook = Hook {
     read,
     tell: tell_by_code,
+    inform,
     is_often_silent: false,
+    tells_ends: true,
 };
 
 pub(super) const SETTINGS: WithValue = WithValue {
@@ -184,6 +186,8 @@ struct Call {
 struct Ended {
     #[serde(rename = "tool_use_id")]
     call: String,
+    /// Only a subagent has one.
+    agent_id: Option<Value>,
 }
 
 fn read(input: &[u8]) -> Result<Message, String> {
@@ -192,6 +196,12 @@ fn read(input: &[u8]) -> Result<Message, String> {
     let ended = |ended: Ended, end| Said::Ended {
         call: ended.call,
         end,
+    };
+    let can_be_told = match &input.event {
+        HookEvent::PostToolUse(ended) | HookEvent::PostToolUseFailure(ended) => {
+            ended.agent_id.is_none()
+        }
+        _ => false,
     };
     let mut transcript = input.transcript_path;
     let said = match input.event {
@@ -219,8 +229,26 @@ fn read(input: &[u8]) -> Result<Message, String> {
     Ok(Message {
         session: input.session_id,
         transcript,
+        can_be_told,
         said,
     })
+}
+
+/// The model also reads what comes before an operation only with its result, when it can be out of
+/// date, and the hook there can block. So Nook tells something only after an operation.
+fn inform(said: &Said, news: &str) -> Told {
+    let event = match said {
+        Said::Ended { end, .. } => match end {
+            OperationEnd::Succeeded => "PostToolUse",
+            OperationEnd::Failed => "PostToolUseFailure",
+        },
+        Said::Started
+        | Said::Asks { .. }
+        | Said::AsksPerson(_)
+        | Said::Prompted { .. }
+        | Said::TurnEnded { .. } => return Told::default(),
+    };
+    context_of(event, news)
 }
 
 pub(super) fn operation_of(cwd: &str, tool: &str, input: &Value) -> Result<Operation, String> {

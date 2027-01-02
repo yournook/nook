@@ -540,8 +540,11 @@ impl Talk {
 
     /// Stops what the agent does now. It blocks.
     pub fn break_off(&self) {
+        let recording = self.shared.state().chat.recording().map(str::to_owned);
+        // Without one, nothing of the agent was shown yet.
+        let Some(recording) = recording else { return };
         let of = self.shared.whom.agent();
-        let request = Request::BreakOffAgent { of };
+        let request = Request::BreakOffAgent { of, recording };
         let machine = self.shared.whom.machine();
         if let Err(failure) = self.shared.machine.ask(machine, &request) {
             self.shared.change(|state| {

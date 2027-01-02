@@ -16,7 +16,9 @@ use clap::Args;
 use nook_client::update::own_program;
 use nook_client::{self as client, Attempt, unexpected};
 use nook_core::records::config::Kind;
-use nook_core::run::operation::{Answer, DIR, Hook, Message, Refusal, SECRET, Said, Told};
+use nook_core::run::operation::{
+    Answer, Answered, DIR, Hook, Message, Refusal, SECRET, Said, Told,
+};
 use nook_core::service::protocol::{MAX_LINE_BYTES, Request, Response};
 use nook_core::system::paths::NookDir;
 use nook_protocol::chat::Question;
@@ -83,8 +85,12 @@ fn ask(args: HookArgs, hook: Hook, asks: &AtomicBool) -> anyhow::Result<Told> {
         Attempt::Stopping => bail!("the daemon is stopping"),
         Attempt::OtherVersion { .. } => return ask_through(&nook.replaced_program(), args, &input),
     };
+    let said = message.said.clone();
     match connection.request(&of_one_line(secret, message)?)? {
-        Response::OperationAnswered(answer) => Ok((hook.tell)(&answer)),
+        Response::OperationAnswered(Answered { answer, news }) => Ok(match (&answer, news) {
+            (Answer::Allow, Some(news)) => (hook.inform)(&said, &news),
+            _ => (hook.tell)(&answer),
+        }),
         Response::PersonAnswered { reply: None } => Ok(Told::default()),
         Response::PersonAnswered { reply: Some(reply) } => {
             let chat = args.kind.chat().context("nook has no chat with it")?;

@@ -21,6 +21,7 @@ use nook_core::service::protocol::{PROTOCOL_VERSION, Response};
 use nook_core::service::subscription::LiveTasks;
 use nook_core::system::paths::NookDir;
 use nook_protocol::event::Event;
+use nook_protocol::text::cut;
 use nook_test_support::{
     Cli, FakeCli, TempHome, Terminal, TerminalOptions, run_until_stopped, stderr_of, stdout_of,
     wait_until, wait_until_exists, write_executable,
@@ -66,6 +67,9 @@ for_every_kind! {
     every_kind_of_operation_reaches_the_daemon_in_the_common_form
     a_forbidden_command_does_not_happen_and_the_task_passes_with_the_rest
     a_conversation_refuses_too_and_names_what_the_user_can_do
+    an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself
+    an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look
+    an_agent_that_its_limit_ended_leaves_what_it_did_last_in_the_reason
     an_edit_of_the_files_of_nook_or_git_is_refused_and_one_in_the_worktree_is_not
     every_operation_is_kept_in_order_also_after_a_crash_of_the_daemon
     an_agent_that_runs_no_hook_needs_a_look_and_one_without_a_kind_does_not
@@ -86,6 +90,11 @@ impl CliProject {
     /// The agent runs no hook at all if `runs_hooks` is false. The agent `plain` is the same
     /// program without its kind. A rule of the project forbids `mkdir`.
     fn with_hooks(cli: Cli, runs_hooks: bool) -> Self {
+        Self::with_limit(cli, runs_hooks, "1h")
+    }
+
+    /// The agent is stopped after `limit`.
+    fn with_limit(cli: Cli, runs_hooks: bool, limit: &str) -> Self {
         let home = TempHome::new();
         let agent = FakeCli::write_to(&home.path().join("agent"), cli);
         let options = configure(&home, &agent, Path::new(NOOK), runs_hooks);
@@ -97,7 +106,7 @@ impl CliProject {
             Cli::OpenCode => "'run', ",
         };
         let program = format!(
-            "command = \"{}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n\
+            "command = \"{}\"\ntimeout = \"{limit}\"\nargs = [{exec}{options}'--', '{{prompt}}']\n\
              interactive_args = [{options}'--', '{{prompt}}']\n",
             agent.path().display()
         );
@@ -294,6 +303,80 @@ fn every_kind_of_operation_reaches_the_daemon_in_the_common_form(cli: Cli) {
     expected.extend(own_forms);
     expected.push(json!({ "kind": "other", "name": "mcp__db__drop" }));
     assert_eq!(arrived.collect::<Vec<_>>(), expected);
+}
+
+/// It ended only because it was asked to, and its gate passes all the same.
+fn an_agent_that_was_told_and_does_not_say_that_all_is_done_needs_a_look(cli: Cli) {
+    let fixture = CliProject::with_limit(cli, true, "10s");
+    fixture.agent.will_work_until_told();
+    fixture.agent.will_call(&[bash("echo half >> work")]);
+    fixture.agent.will_say("Everything is done.");
+
+    fixture.nook(&["run", "--wait", "do it"], 6);
+
+    let detail = "the agent of run 1 was told that its time was nearly over, and ended without \
+                  saying that everything is done";
+    let subject = json!({ "type": "agent", "run": 1 });
+    let signal = json!({ "kind": "work_unfinished", "subject": subject, "detail": detail });
+    let details = fixture.details(1);
+    assert_eq!(details["signals"], json!([signal]));
+    // The agent is asked to say there what is missing.
+    let message = json!({ "type": "message", "run": 1 });
+    let look_at = &details["needs_you"]["causes"][0]["look_at"];
+    assert_eq!(look_at, &json!([message]));
+}
+
+/// The agent works on until it is told, so without that, its limit ends it and the task fails.
+fn an_agent_whose_time_is_nearly_over_is_told_so_once_and_ends_by_itself(cli: Cli) {
+    let fixture = CliProject::with_limit(cli, true, "10s");
+    fixture.agent.will_work_until_told();
+    fixture.agent.will_call(&[bash("echo done >> work")]);
+    fixture.agent.will_say("All of it is there.\n<nook-done/>");
+
+    fixture.nook(&["run", "--wait", "do it"], 0);
+
+    assert_eq!(fixture.task(1).state, TaskState::Passed);
+    let told = fixture.agent.told();
+    let [told] = &told[..] else {
+        panic!("it was not told once: {told:?}");
+    };
+    let start = "nook, which runs you for the user, stops this run at ";
+    assert!(told.starts_with(start), "{told}");
+    // The others read it only once their next command has ended.
+    let hears_how_soon = told.contains("), in less than a minute, when");
+    assert_eq!(hears_how_soon, cli == Cli::ClaudeCode, "{told}");
+}
+
+/// What the agent said cannot leave its quotes or change the terminal.
+fn an_agent_that_its_limit_ended_leaves_what_it_did_last_in_the_reason(cli: Cli) {
+    let fixture = CliProject::with_limit(cli, true, "10s");
+    let mut last = run_until_stopped();
+    fixture.agent.will_call(&[
+        bash("true"),
+        bash("exit 3 # \u{1b}[2J\" (refused)"),
+        bash("mkdir forbidden"),
+        bash(&last),
+    ]);
+
+    fixture.nook(&["run", "--wait", "do it"], 5);
+
+    // The others do not tell how an operation ended.
+    let (open, failed) = match cli {
+        Cli::ClaudeCode => (" (no end reported)", " (failed)"),
+        Cli::Codex | Cli::OpenCode => ("", ""),
+    };
+    cut(&mut last, 100);
+    let reason = format!(
+        "the agent timed out after 10s; what it did last, the latest first: \
+         command \"{last}\"{open}, command \"mkdir forbidden\" (refused), \
+         command \"exit 3 # \\\" (refused)\"{failed}"
+    );
+    let details = fixture.details(1);
+    assert_eq!(details["reason"], reason);
+    assert_eq!(details["needs_you"]["causes"][0]["kind"], "agent_timed_out");
+    assert_eq!(details["needs_you"]["causes"][0]["detail"], reason);
+    let status = fixture.prints(&["status", "1"]);
+    assert!(status.contains(&reason), "{status}");
 }
 
 /// Protects `docs/security-model.md#what-an-agent-is-refused`.
@@ -1019,6 +1102,10 @@ fn an_operation_is_refused_unless_the_daemon_answers_as_it_should(cli: Cli) {
             "could not talk to the daemon",
         ),
         (
+            "{\"type\":\"operation_answered\",\"news\":\"It is late.\"}",
+            "could not talk to the daemon",
+        ),
+        (
             "{\"type\":\"operation_answered\",\"answer\":\"maybe\"}",
             "could not talk to the daemon",
         ),
@@ -1040,6 +1127,20 @@ fn an_operation_is_refused_unless_the_daemon_answers_as_it_should(cli: Cli) {
     assert!(allowed.status.success(), "{}", stderr_of(&allowed));
     // Anything here could be taken for a permission.
     assert_eq!(stdout_of(&allowed), "");
+
+    fake_daemon(
+        &home,
+        Some(
+            "{\"type\":\"operation_answered\",\"answer\":\"refuse\",\"reason\":\"No.\",\
+             \"instead\":\"Stop.\",\"news\":\"It is late.\"}",
+        ),
+    );
+    let refused = ask(&[]);
+    assert_eq!(refused.status.code(), Some(2));
+    assert_eq!(
+        (&*stdout_of(&refused), &*stderr_of(&refused)),
+        ("", "No. Stop.\n")
+    );
 }
 
 fn an_operation_is_refused_if_the_agent_says_too_little(cli: Cli) {

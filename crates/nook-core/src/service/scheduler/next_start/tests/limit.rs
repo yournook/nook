@@ -111,6 +111,7 @@ impl App {
         let message = Message {
             session: Some("0a218508-f669-482b-ad25-ea58910aeb76".to_owned()),
             transcript: Some(record.to_owned()),
+            can_be_told: false,
             said: Said::Started,
         };
         self.scheduler.hooks().hear(&secret, message).unwrap();
@@ -874,7 +875,7 @@ fn a_text_that_comes_during_a_start_by_itself_does_not_stop_the_daemon() {
                         text: "keep the name".to_owned(),
                         expects: None,
                     };
-                    store.edit_prompt(id, &new).unwrap();
+                    store.edit_prompt(id, &new, false).unwrap();
                 }
             };
             let comes = Cell::new(Some(comes));

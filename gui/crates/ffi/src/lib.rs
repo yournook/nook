@@ -26,7 +26,7 @@ uniffi::setup_scaffolding!();
 pub enum Problem {
     #[error("{says}")]
     Said { says: String },
-    /// The task is not what the person was asked about anymore, and nothing was sent. It has to be
+    /// The task is not what the person was asked about anymore, and nothing was done. It has to be
     /// asked again.
     #[error("{says}")]
     GoneOn { says: String },

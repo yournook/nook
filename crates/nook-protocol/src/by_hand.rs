@@ -4,6 +4,7 @@
 use nook_words::say;
 use serde::{Deserialize, Serialize};
 
+use crate::pull_request::event::Origin;
 use crate::task::{Task, TaskState};
 
 pub mod event;
@@ -23,6 +24,10 @@ pub struct ByHand {
     /// Whether the branch may have moved after the agent had ended. If not, the last run began with
     /// all of it or left it, and did not get as far as its gates.
     pub after_run: bool,
+    /// Whether a run certainly left the branch like this: its agent, or its setup before the task
+    /// had an agent. An older Nook did not record it.
+    #[serde(default)]
+    pub is_from_run: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -115,6 +120,23 @@ impl ByHand {
         (!is_own).then(|| self.describe())
     }
 
+    /// What keeps Nook from merging the task by itself, unless a run left the branch like this.
+    pub(crate) fn origin_of_others(&self) -> Option<Origin> {
+        let mut commits = self.commits.iter().rev();
+        let by_person = commits.find(|it| it.by == CommitBy::Person);
+        let origin = match by_person {
+            Some(NewCommit { line, by }) => Origin::Commit {
+                hash: line.hash.clone(),
+                by: *by,
+            },
+            None => Origin::Commit {
+                hash: self.commit.clone(),
+                by: CommitBy::Unknown,
+            },
+        };
+        (!self.is_from_run).then_some(origin)
+    }
+
     /// The task is closed after a merge, and nobody could take the commits over anymore. This is
     /// `None` if the board says nothing about them either.
     pub(crate) fn why_not_merged(&self, number: u64) -> Option<String> {
@@ -204,6 +226,7 @@ pub mod samples {
             from_base: true,
             lost: vec![sample_line("c0ffee", "Add the name")],
             after_run: true,
+            is_from_run: false,
         }
     }
 }

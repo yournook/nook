@@ -4,13 +4,15 @@
 //! old, and once more afterwards. Something that was done already, for example before an answer got
 //! lost, is not done again.
 
+use nook_protocol::event::MergeFailed;
+
 use super::{Pushing, Scheduler};
 use crate::Error;
 use crate::records::pull_request::{
     MergeMethod, MergePlan, MergeTarget, PullRequestState, kept_of_comment, no_open_pull_request,
     repository_with,
 };
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task, TaskId};
 use crate::repository::github::GitHub;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
@@ -63,6 +65,7 @@ impl Scheduler {
                          merged; look at it again"
                     )));
                 }
+                this.take_over_merge(&project, id, &target)?;
                 let github = this.github(&target.repository);
                 let number = target.number;
                 if target.into_queue {
@@ -79,20 +82,45 @@ impl Scheduler {
         .await
     }
 
+    /// Nook can have asked for the merge before, without an answer. GitHub has not done that, as it
+    /// said just now.
+    fn take_over_merge(
+        &self,
+        project: &ProjectName,
+        id: TaskId,
+        target: &MergeTarget,
+    ) -> Result<(), Error> {
+        let mut store = self.open_store(project)?;
+        if !store.task(id)?.has_begun_to_merge() {
+            return Ok(());
+        }
+        let failed = MergeFailed {
+            commit: target.commit.clone(),
+            detail: "a person merges it now".to_owned(),
+            was_held: false,
+        };
+        store.record_merge_failed(id, failed)
+    }
+
     /// Closes the pull request without a merge, after `reason` was written there as a comment. The
     /// verdict, the branch, and the worktree of the task stay.
     pub async fn close_pull_request(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         number: u64,
         reason: Option<String>,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
+            seen.ensure_still(&this.open_store(&project)?.task(id)?)?;
             this.ask_about(&project, id)?;
             if !this.has_ended_as(&project, id, number, PullRequestState::Closed)? {
                 let _pushing = Pushing::new(this, &project, id)?;
+                // GitHub can take a while to answer.
                 let task = this.open_store(&project)?.task(id)?;
+                seen.ensure_still(&task)?;
                 let pull_request = task.pull_request_to_close()?;
                 let repository = repository_with(pull_request)
                     .filter(|_| pull_request.number == number)
@@ -107,6 +135,8 @@ impl Scheduler {
                         github.comment(number, &reason)?;
                     }
                 }
+                // The comment takes a while too.
+                seen.ensure_still(&this.open_store(&project)?.task(id)?)?;
                 github.close(number)?;
                 tracing::info!(task = %id, number, "closed the pull request without a merge");
             }
@@ -116,7 +146,7 @@ impl Scheduler {
     }
 
     /// If GitHub does not answer, what was done stays done, and GitHub is asked again later.
-    fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+    pub(super) fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         if let Err(error) = self.ask_about(project, id) {
             tracing::warn!(
                 task = %id,
@@ -141,7 +171,7 @@ impl Scheduler {
         Ok(is_the_one && status.is_some_and(|status| status.state == state))
     }
 
-    fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
+    pub(super) fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
         GitHub {
             environment: &self.0.environment,
             repository,

@@ -42,12 +42,12 @@ use self::convert::{STEPS, Step};
 pub use self::readable::{Newer, ensure_readable, is_too_new, newer};
 use crate::Error;
 use crate::records::hold::{self, Hold, Limits};
-use crate::records::pull_request::PullRequestStatus;
+use crate::records::pull_request::{ByNook, PullRequestStatus};
 use crate::records::queue::{self, PrioritySource, Reschedule};
 use crate::records::stop::{Stop, lets_start};
 use crate::records::store::kept::Kept;
 use crate::records::task::fold::{fold, fold_unarranged, miss};
-use crate::records::task::{Task, TaskId, TaskState};
+use crate::records::task::{Seen, Task, TaskId, TaskState};
 use crate::records::transition::Trigger;
 use crate::repository::project::ProjectName;
 use crate::system::error::describe;
@@ -55,13 +55,14 @@ use crate::system::paths::NookDir;
 use nook_protocol::dependency::{self, Blocker};
 use nook_protocol::earlier::Links;
 use nook_protocol::event::{
-    BlockersChanged, Event, RecordedEvent, StateChanged, TaskCreated, from_millis, to_millis,
+    BlockersChanged, Event, MergeStarted, RecordedEvent, StateChanged, TaskCreated, from_millis,
+    to_millis,
 };
 use nook_protocol::pattern::PathPattern;
 use nook_protocol::protocol::Snapshot;
 
 /// How long to wait for another connection to release the database.
-const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+pub(crate) const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long to wait before the switch to WAL mode is tried again after another
 /// connection held it up.
@@ -133,8 +134,18 @@ impl Stores {
 
     /// Never makes a database. If there is none, the store is empty and refuses to record anything.
     pub fn open(&self, project: &ProjectName) -> Result<EventStore, Error> {
+        self.open_with(project, BUSY_TIMEOUT)
+    }
+
+    /// Like [`open`](Self::open), but `patience` is how long this and the store wait for another
+    /// connection that has locked the database.
+    pub(crate) fn open_with(
+        &self,
+        project: &ProjectName,
+        patience: Duration,
+    ) -> Result<EventStore, Error> {
         if has_database(&self.nook, project)? {
-            return self.open_file(project);
+            return self.open_file(project, patience);
         }
         let path = self.nook.database(project);
         let conn = Connection::open_in_memory().in_db(&path)?;
@@ -158,7 +169,7 @@ impl Stores {
         if !has_database(&self.nook, project)? {
             self.create_file(project)?;
         }
-        self.open_file(project)
+        self.open_file(project, BUSY_TIMEOUT)
     }
 
     fn create_file(&self, project: &ProjectName) -> Result<(), Error> {
@@ -192,18 +203,23 @@ impl Stores {
         }
     }
 
-    fn open_file(&self, project: &ProjectName) -> Result<EventStore, Error> {
+    fn open_file(&self, project: &ProjectName, patience: Duration) -> Result<EventStore, Error> {
         let path = self.nook.database(project);
         // The disk of the database can go away right now, and SQLite would make another one.
         let flags = OpenFlags::default() - OpenFlags::SQLITE_OPEN_CREATE;
+        let connect = || {
+            let conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            conn.busy_timeout(patience).in_db(&path)?;
+            Ok::<_, Error>(conn)
+        };
         let conn = SharedConnection::open(&path, || {
-            let mut conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+            let mut conn = connect()?;
             if convert::is_older(&conn, &path, self.steps)? {
                 drop(conn);
                 convert::convert(&path, self.steps)?;
-                conn = Connection::open_with_flags(&path, flags).in_db(&path)?;
+                conn = connect()?;
             }
-            configure(&conn, &path)?;
+            configure(&conn, &path, patience)?;
             Ok::<_, Error>(conn)
         })?;
         let folded = lock(&self.tasks)
@@ -638,13 +654,20 @@ impl EventStore {
     /// Queues the task in the same transaction if all that it still needs is done, or lets it wait
     /// again. Nothing is recorded if the task is so already, unless `change` names the priority
     /// that it has from a label, which then stays.
-    pub fn reschedule(&mut self, id: TaskId, change: &Reschedule) -> Result<Task, Error> {
+    pub fn reschedule(
+        &mut self,
+        seen: impl Into<Seen>,
+        change: &Reschedule,
+    ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         let has_other_agent = match change.agent.as_deref() {
             Some(agent) => self.history(id)?.agent() != Some(agent),
             None => false,
         };
         let changed = self.append(|tasks| {
             let task = tasks.task(id)?;
+            seen.ensure_still(task)?;
             let new = change.of(task)?;
             tasks.ensure_can_need(id, &change.after)?;
             let is_changed = (task.priority, &task.after) != (new.priority, &new.after)
@@ -819,11 +842,41 @@ impl EventStore {
         id: TaskId,
         decide: impl FnOnce(&Task) -> Result<Option<Event>, Error>,
     ) -> Result<Task, Error> {
+        self.record_all_checked(id, |task| Ok(decide(task)?.into_iter().collect()))
+    }
+
+    /// The same for several events at once.
+    pub(crate) fn record_all_checked(
+        &mut self,
+        id: TaskId,
+        decide: impl FnOnce(&Task) -> Result<Vec<Event>, Error>,
+    ) -> Result<Task, Error> {
         let changed = self.append(|tasks| {
-            let event = decide(tasks.task(id)?)?;
-            Ok(event.map(|event| (id, vec![event])))
+            let events = decide(tasks.task(id)?)?;
+            Ok((!events.is_empty()).then_some((id, events)))
         })?;
         changed.map_or_else(|| self.task(id), Ok)
+    }
+
+    /// Nook is about to ask GitHub for what `started` says. It may only if the task is as it was
+    /// judged and [`Task::merge_by_nook`] still says so in this moment, in which a person can hold
+    /// it back or stop the project. Returns whether it may.
+    ///
+    /// After an answer that got lost, the same is not recorded again.
+    pub(crate) fn record_merge_started(
+        &mut self,
+        id: TaskId,
+        started: MergeStarted,
+        is_as_judged: impl FnOnce(&Task) -> bool,
+    ) -> Result<bool, Error> {
+        let mut may = false;
+        self.append(|folded| {
+            let task = folded.task(id)?;
+            may = task.merge_by_nook(folded.stop.is_some()) == ByNook::Now && is_as_judged(task);
+            let is_new = may && !task.has_begun_to_merge();
+            Ok(is_new.then(|| (id, vec![Event::MergeStarted(started)])))
+        })?;
+        Ok(may)
     }
 
     pub fn task(&self, id: TaskId) -> Result<Task, Error> {
@@ -946,13 +999,12 @@ fn has_schema(conn: &Connection, path: &Path) -> Result<bool, Error> {
     }
 }
 
-fn configure(conn: &Connection, path: &Path) -> Result<(), Error> {
-    conn.busy_timeout(BUSY_TIMEOUT).in_db(path)?;
+fn configure(conn: &Connection, path: &Path, patience: Duration) -> Result<(), Error> {
     has_schema(conn, path)?;
     // SQLite does not call the busy handler when another connection is setting up the WAL, which it
     // does whenever the last connection of a database has closed and a new one opens. Opens at the
     // same moment would then fail.
-    let deadline = Instant::now() + BUSY_TIMEOUT;
+    let deadline = Instant::now() + patience;
     let is_early = || deadline.checked_duration_since(Instant::now()).is_some();
     let mode: String = loop {
         let switched = conn.pragma_update_and_check(None, "journal_mode", "wal", |row| row.get(0));

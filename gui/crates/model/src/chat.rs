@@ -150,6 +150,11 @@ impl Chat {
     }
 
     /// After this, the daemon tells everything anew.
+    /// Names the program of the agent that the person sees.
+    pub(crate) fn recording(&self) -> Option<&str> {
+        self.now.as_ref().map(|now| &*now.recording)
+    }
+
     pub(crate) fn begin(&mut self) {
         self.now = None;
     }

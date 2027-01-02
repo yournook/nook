@@ -20,7 +20,7 @@ use crate::records::task::history::{AgentLeft, History};
 use crate::repository::bases::there;
 use crate::repository::branch::resolve_branch;
 use crate::repository::git::git;
-use crate::repository::prepared::made::{LeftOut, is_below};
+use crate::repository::prepared::made::{LeftOut, is_left_out};
 use crate::repository::task_git::TaskGit;
 use crate::run::by_hand::event::is_known;
 use crate::run::worktree::unfinished;
@@ -28,6 +28,7 @@ use crate::run::worktree::unfinished;
 pub use nook_protocol::by_hand::*;
 
 pub mod event;
+pub mod files;
 pub(crate) mod left;
 pub(crate) mod start;
 
@@ -162,8 +163,13 @@ fn look(
     let count = self::count(repo, &new(recorded))?;
     let from_base = self::count(repo, &Range::new(recorded, &commit))? > count;
     let agent_left = history.agent_left.as_ref();
+    let is_from_run = match agent_left {
+        Some(left) => left.is_certain && left.commit == commit,
+        None => history.was_left_by_setup(&commit),
+    };
     Ok(ByHand {
         after_run: agent_left.is_none_or(|left| left.commit != commit),
+        is_from_run,
         commit,
         commits,
         count,
@@ -278,7 +284,7 @@ pub(crate) fn worktree_now(
     let mut uncommitted = uncommitted?.changes;
     uncommitted.retain(|change| {
         let untracked = change.strip_prefix("?? ");
-        !untracked.is_some_and(|path| is_below(&left_out, Path::new(path)))
+        !untracked.is_some_and(|path| is_left_out(git.worktree(), &left_out, Path::new(path)))
     });
     let more = uncommitted.len().saturating_sub(MAX_FILES);
     let files = uncommitted.iter().take(MAX_FILES);

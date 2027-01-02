@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
 
-use nook_test_support::{TempHome, TestRepo};
+use nook_test_support::{APPLE_DOUBLE, TempHome, TestRepo};
 
 use super::{check_nothing_only_staged, left_commit};
 use crate::repository::prepared::made::LeftOut;
@@ -66,6 +66,20 @@ fn only_what_the_commit_of_nook_would_not_have_counts_as_only_staged() {
     assert!(why.ends_with("<file>:\ncode\nignored\nnew"), "{why}");
     let why = fixture.only_staged(&["ignored"]).unwrap();
     assert!(why.ends_with("<file>:\ncode\nnew"), "{why}");
+}
+
+#[test]
+fn a_staged_file_of_macos_counts_only_if_git_tracks_it() {
+    let fixture = Fixture::new();
+    let repo = &fixture.repo;
+    repo.write("tracked/.DS_Store", "one\n").commit("two");
+    repo.write("._code", APPLE_DOUBLE).git(&["add", "."]);
+    assert_eq!(fixture.only_staged(&[]), None);
+    repo.write("tracked/.DS_Store", "two\n").git(&["add", "."]);
+    repo.write("tracked/.DS_Store", "one\n");
+    let why = fixture.only_staged(&[]).unwrap();
+    assert!(why.ends_with("<file>:\ntracked/.DS_Store"), "{why}");
+    assert_eq!(fixture.only_staged(&["tracked"]), None);
 }
 
 #[test]

@@ -19,6 +19,7 @@ mod golden;
 mod home;
 #[cfg(not(target_os = "linux"))]
 mod locked;
+mod macos;
 mod other_agent;
 mod process;
 mod repo;
@@ -35,11 +36,12 @@ pub use app::write_app;
 pub use cli::{Cli, FakeCli};
 pub use copied::Original;
 pub use git::{git, isolate_git, worktree_paths};
-pub use github::{FakeGitHub, LabeledIssue, Merge};
+pub use github::{FakeGitHub, LabeledIssue, Merge, Suite};
 pub use golden::assert_golden;
 pub use home::TempHome;
 #[cfg(not(target_os = "linux"))]
 pub use locked::Locked;
+pub use macos::{APPLE_DOUBLE, DS_STORE};
 pub use other_agent::{OTHER_AGENT, OtherAgent};
 pub use process::{
     child_processes, end_with_the_parent, is_live_process, kill_process_group,

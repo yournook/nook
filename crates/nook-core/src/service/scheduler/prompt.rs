@@ -4,7 +4,7 @@ use super::Scheduler;
 use crate::Error;
 use crate::records::config::load_project;
 use crate::records::prompt::{NewPrompt, PromptEdit};
-use crate::records::task::{Task, TaskId};
+use crate::records::task::{Seen, Task};
 use crate::repository::project::{ProjectName, Registry};
 
 impl Scheduler {
@@ -12,9 +12,11 @@ impl Scheduler {
     pub(crate) async fn edit_prompt(
         &self,
         project: ProjectName,
-        id: TaskId,
+        seen: impl Into<Seen>,
         new: NewPrompt,
     ) -> Result<Task, Error> {
+        let seen = seen.into();
+        let id = seen.task;
         self.blocking(move |this| {
             Registry::load(&this.0.nook)?.find_by_name(&project)?;
             let mut store = this.open_store(&project)?;
@@ -31,7 +33,7 @@ impl Scheduler {
             }
             // One after the other, or two texts that fit only alone would both be taken.
             let _running = this.running();
-            store.edit_prompt(id, &new)
+            store.edit_prompt(seen, &new, this.is_for_a_lead())
         })
         .await
     }

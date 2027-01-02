@@ -14,10 +14,15 @@ use serde_json::{Value, json};
 use tokio::runtime::Builder;
 use tokio::task::spawn_blocking;
 
-use super::{GitHub, MergeMethod, MergeTarget};
+use super::{Asked, GitHub, MergeMethod, MergeTarget};
 use crate::Error;
 use crate::records::issue::{answer, named_issue, open_issues};
 use crate::system::environment::Environment;
+
+const SEVEN: Asked = Asked {
+    number: 7,
+    with_suites: true,
+};
 
 fn blocking<R: Send + 'static>(work: impl FnOnce() -> R + Send + 'static) -> R {
     let runtime = Builder::new_current_thread().enable_all().build().unwrap();
@@ -93,6 +98,9 @@ fn pull_request() -> Value {
     let rollup = json!({
         "state": "FAILURE", "contexts": page(false, false, &json!([run, context])),
     });
+    let suite = json!({ "status": "COMPLETED", "app": { "slug": "github-actions" } });
+    let suites = page(false, false, &json!([suite]));
+    let suites = json!({ "nodes": [{ "commit": { "oid": "c1", "checkSuites": suites } }] });
     let commits = json!({ "nodes": [{ "commit": { "oid": "c1", "statusCheckRollup": rollup } }] });
     json!({
         "state": "OPEN", "isDraft": false, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
@@ -105,6 +113,7 @@ fn pull_request() -> Value {
         "reviewThreads": page(false, false, &json!([thread])),
         "comments": page(false, false, &json!([said("Thanks")])),
         "commits": commits,
+        "suites": suites,
     })
 }
 
@@ -184,12 +193,20 @@ fn the_status_of_a_pull_request_is_refused_if_it_cannot_be_read() {
             "`app` is null for a check that no app made",
         ),
         Allow::null(
+            "data.repository.p7.suites.nodes[].commit.checkSuites",
+            "`checkSuites` is nullable. One of them may run then, as far as nook knows",
+        ),
+        Allow::null(
+            "data.repository.p7.suites.nodes[].commit.checkSuites.nodes[].app",
+            "`app` is null for a check that no app made",
+        ),
+        Allow::null(
             "data.repository.p7.commits.nodes[].commit.statusCheckRollup.contexts.nodes[].targetUrl",
             "`targetUrl` is nullable",
         ),
     ];
     let valid = json!({ "data": { "repository": { "p7": pull_request() } } });
-    check_github(&valid, ALLOWED, |github| github.status_of(&[7]).map(drop));
+    check_github(&valid, ALLOWED, |github| github.status_of(SEVEN).map(drop));
 }
 
 #[test]
@@ -431,9 +448,9 @@ fn a_status_is_refused_if_github_could_not_read_a_part_of_it() {
                 environment: &environment,
                 repository: "yournook/app",
             };
-            let status = github.status_of(&[7]);
+            let status = github.status_of(SEVEN);
             status
-                .map(|found| found.len())
+                .map(|found| found.is_some())
                 .map_err(|error| error.to_string())
         })
     };
@@ -459,5 +476,8 @@ fn a_status_is_refused_if_github_could_not_read_a_part_of_it() {
     assert_eq!(status_after(|_| {}, nowhere), refused);
 
     let gone = |pull: &mut Value| *pull = Value::Null;
-    assert_eq!(status_after(gone, at(json!(["repository", "p7"]))), Ok(0));
+    assert_eq!(
+        status_after(gone, at(json!(["repository", "p7"]))),
+        Ok(false)
+    );
 }

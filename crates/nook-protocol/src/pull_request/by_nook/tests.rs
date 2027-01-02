@@ -760,3 +760,75 @@ fn a_setting_that_was_turned_off_counts_until_the_next_run_starts_with_it_on() {
     let off = with(&task, [Event::ConfigRecorded(config(false))]);
     assert_eq!(answer(&off), ByNook::Off);
 }
+
+/// So that each event says what a person decided about.
+#[test]
+fn a_release_is_for_each_hold_and_for_what_github_refused() {
+    let change = |held, by| MergeHeld { held, by };
+    let (person, nobody) = (HoldBy::Person, HoldBy::Nobody);
+    let task = ready();
+    assert_eq!(task.change_merge_holds(false), []);
+    assert_eq!(task.change_merge_holds(true), [change(true, person)]);
+    assert_eq!(task.hold_merge_for_nobody(), Some(change(true, nobody)));
+
+    let held = [person, nobody, HoldBy::Settings].map(|by| hold(true, by));
+    let task = with(&task, held);
+    assert_eq!(task.change_merge_holds(true), []);
+    assert_eq!(task.hold_merge_for_nobody(), None);
+    // The settings are not theirs to release.
+    let released = [change(false, nobody), change(false, person)];
+    assert_eq!(task.change_merge_holds(false), released);
+
+    let refused = MergeFailed {
+        commit: ready().commit.unwrap(),
+        detail: "Not allowed".to_owned(),
+    };
+    for (held, released) in [
+        (None, change(false, person)),
+        (Some(hold(true, nobody)), change(false, nobody)),
+    ] {
+        let events = held
+            .into_iter()
+            .chain([Event::MergeFailed(refused.clone())]);
+        let task = with(&ready(), events);
+        assert!(matches!(answer(&task), ByNook::Never(Never::Refused(_))));
+        assert_eq!(task.change_merge_holds(false), [released]);
+        let task = with(&task, [Event::MergeHeld(released)]);
+        assert_eq!(answer(&task), ByNook::Now);
+    }
+}
+
+#[test]
+fn the_files_of_the_base_branch_say_whether_github_checks_anything() {
+    let of = |root: &[&str], workflows: &[&str]| {
+        let [root, workflows] = [root, workflows].map(|it| it.iter().map(ToString::to_string));
+        BaseChecks::of(&root.collect::<Vec<_>>(), &workflows.collect::<Vec<_>>())
+    };
+    let services = [
+        ".circleci",
+        "azure-pipelines.yaml",
+        "Jenkinsfile",
+        ".travis.yml",
+    ];
+    for service in services {
+        assert_eq!(of(&["src", service], &[]), BaseChecks::Others, "{service}");
+    }
+    for name in ["test.yml", "test.yaml"] {
+        let workflow = [".github/workflows/README.md", name];
+        let checks = of(&[".github", ".travis.yml"], &workflow);
+        assert_eq!(checks, BaseChecks::Workflows, "{name}");
+    }
+    // None of these checks anything by itself.
+    let others = [
+        ".github",
+        ".mergify.yml",
+        ".pre-commit-config.yaml",
+        "CODEOWNERS",
+        "codecov.yml",
+        "src",
+    ];
+    assert_eq!(
+        of(&others, &[".github/workflows/README.md"]),
+        BaseChecks::None
+    );
+}

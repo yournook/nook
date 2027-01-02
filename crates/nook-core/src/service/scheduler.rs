@@ -15,7 +15,7 @@ use std::panic::resume_unwind;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use nook_protocol::event::StateChanged;
+use nook_protocol::event::{StartedBy, StateChanged};
 use tokio::sync::{Notify, OwnedMutexGuard, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::sleep;
@@ -65,6 +65,7 @@ mod end;
 mod fix;
 mod follow;
 mod groups;
+mod hold_merge;
 mod interrupt;
 mod issue;
 mod issue_report;
@@ -103,8 +104,9 @@ mod update;
 
 const STORE_RETRY: Duration = Duration::from_secs(1);
 
+/// It acts for a person, or [for a lead](Self::for_a_lead).
 #[derive(Debug, Clone)]
-pub struct Scheduler(Arc<Inner>);
+pub struct Scheduler(Arc<Inner>, StartedBy);
 
 #[derive(Debug)]
 struct Inner {
@@ -237,7 +239,7 @@ impl Scheduler {
     #[must_use]
     pub fn new(nook: NookDir, supervisor: Arc<Supervisor>, environment: Environment) -> Self {
         let stores = Stores::new(nook.clone());
-        Self(Arc::new(Inner {
+        let inner = Arc::new(Inner {
             hooks: Hooks::new(&nook, stores.clone()),
             accounts: Accounts::new(nook.clone(), environment.clone()),
             stores,
@@ -262,7 +264,18 @@ impl Scheduler {
             unclosed: watch::Sender::default(),
             unclear: Mutex::default(),
             passed_over: passed_over::PassedOver::default(),
-        }))
+        });
+        Self(inner, StartedBy::Person)
+    }
+
+    /// What this one is asked for is from a lead. So a text that it gives to a task keeps Nook from
+    /// merging that by itself, see [`HoldBy::Nobody`](nook_protocol::event::HoldBy::Nobody).
+    pub(crate) fn for_a_lead(&self) -> Self {
+        Self(Arc::clone(&self.0), StartedBy::Lead)
+    }
+
+    fn is_for_a_lead(&self) -> bool {
+        self.1 == StartedBy::Lead
     }
 
     pub(crate) fn stores(&self) -> &Stores {

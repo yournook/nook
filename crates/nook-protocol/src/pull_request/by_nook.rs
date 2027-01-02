@@ -37,12 +37,13 @@ pub enum ByNook<'a> {
 }
 
 /// Apart from [`Never::NeededPerson`], this is about the last commit, and over with the next one.
+/// A person who ends the holds of the task ends a [`Never::Refused`] too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Never<'a> {
     /// The task needed the decision of a person once, whatever they did then. What a person had to
     /// look at is theirs to merge.
     NeededPerson,
-    /// GitHub refused the merge, for this reason.
+    /// GitHub refused the merge, or Nook found right before it that a person has to do it.
     Refused(&'a str),
     /// A person took it out of the merge queue.
     TakenOutOfQueue,
@@ -51,7 +52,8 @@ pub enum Never<'a> {
     ChangesCi(&'a str),
     /// The message of one of its commits, or its title, tells GitHub to run no checks.
     SkipsCi,
-    /// An older Nook recorded the commit, and did not look at the messages.
+    /// Nobody can tell whether the messages say so, or an older Nook recorded the commit and did not
+    /// look.
     MessagesUnread,
     /// The base branch has checks for GitHub, but none of that kind ran.
     NothingRan,
@@ -63,7 +65,8 @@ pub enum Held {
     /// No person started the task in Nook, or gave it what it was asked last. It is also so if an
     /// older Nook made it, which did not record who asked for that.
     NobodyStarted,
-    /// One of the two files does not ask for it anymore.
+    /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
+    /// another branch now.
     TurnedOff,
     ProjectStopped,
 }
@@ -160,9 +163,15 @@ impl Merging {
 
     pub(crate) fn change_hold(&mut self, change: MergeHeld) {
         match change.by {
-            HoldBy::Settings => self.is_turned_off = change.held,
+            HoldBy::Settings => {
+                self.is_turned_off = change.held;
+                return;
+            }
             HoldBy::Person => self.is_held_by_person = change.held,
             HoldBy::Nobody => self.is_from_person = !change.held,
+        }
+        if !change.held {
+            self.refused = None;
         }
     }
 
@@ -223,6 +232,58 @@ impl Task {
             return ByNook::Held(holds);
         }
         self.merge_waits_for().map_or(ByNook::Now, ByNook::NotYet)
+    }
+
+    /// Whether the settings of its last run ask for it. Nook asks GitHub more about such a task.
+    #[must_use]
+    pub fn asks_nook_to_merge(&self) -> bool {
+        self.merging.is_on && !self.state.is_closed()
+    }
+
+    #[must_use]
+    pub fn is_merge_turned_off(&self) -> bool {
+        self.merging.is_turned_off
+    }
+
+    /// The last run was made for this branch.
+    #[must_use]
+    pub fn is_made_for(&self, branch: &str) -> bool {
+        self.merging.base.as_deref() == Some(branch)
+    }
+
+    /// Nook has asked GitHub to merge the last commit, or is about to.
+    #[must_use]
+    pub fn has_begun_to_merge(&self) -> bool {
+        let pushed = self.pull_request.as_ref().map(|it| &it.commit);
+        pushed.is_some() && self.merging.started.as_ref().map(|it| &it.commit) == pushed
+    }
+
+    /// What is to be recorded if a person holds the merge back, or lets Nook do it from now on. The
+    /// hold of the settings is theirs alone.
+    #[must_use]
+    pub fn change_merge_holds(&self, held: bool) -> Vec<MergeHeld> {
+        let merging = &self.merging;
+        let change = |by| MergeHeld { held, by };
+        if held {
+            let is_new = !merging.is_held_by_person;
+            return is_new.then(|| change(HoldBy::Person)).into_iter().collect();
+        }
+        let is_refused = merging.refused.is_some() && merging.is_from_person;
+        let holds = [
+            (!merging.is_from_person, HoldBy::Nobody),
+            (merging.is_held_by_person || is_refused, HoldBy::Person),
+        ];
+        let holds = holds.into_iter().filter(|(is_so, _)| *is_so);
+        holds.map(|(_, by)| change(by)).collect()
+    }
+
+    /// What is to be recorded if the task is asked something that is not from a person.
+    #[must_use]
+    pub fn hold_merge_for_nobody(&self) -> Option<MergeHeld> {
+        self.merging.is_from_person.then_some(MergeHeld {
+            held: true,
+            by: HoldBy::Nobody,
+        })
     }
 
     /// What GitHub merged is the commit that Nook had begun to merge.
@@ -390,46 +451,68 @@ impl PullRequestStatus {
     }
 }
 
+/// The files and directories, in the root of a repository, in which a service other than GitHub
+/// Actions finds what to run.
+const SERVICES: [&str; 18] = [
+    ".appveyor.yml",
+    ".azure-pipelines",
+    ".buildkite",
+    ".circleci",
+    ".cirrus.star",
+    ".cirrus.yml",
+    ".drone.yml",
+    ".gitlab-ci.yml",
+    ".semaphore",
+    ".tekton",
+    ".travis.yml",
+    ".woodpecker",
+    ".woodpecker.yml",
+    "appveyor.yml",
+    "azure-pipelines.yml",
+    "bitrise.yml",
+    "cloudbuild.yml",
+    "jenkinsfile",
+];
+
 /// Files that say what the checks of GitHub do. What such a file runs, such as a script, is not
 /// known here: a `[[protect]]` rule is for that.
 fn is_about_ci(path: &str) -> bool {
-    const DIRS: [&str; 8] = [
-        ".azure-pipelines/",
-        ".buildkite/",
-        ".circleci/",
-        ".github/",
-        ".mergify/",
-        ".semaphore/",
-        ".tekton/",
-        ".woodpecker/",
-    ];
-    const FILES: [&str; 18] = [
-        ".appveyor.yml",
-        ".cirrus.star",
-        ".cirrus.yml",
+    /// These do not say that there is a check, but what one asks for, or who has to agree.
+    const OTHERS: [&str; 7] = [
         ".codecov.yml",
-        ".drone.yml",
-        ".gitlab-ci.yml",
+        ".github",
+        ".mergify",
         ".mergify.yml",
         ".pre-commit-config.yml",
-        ".travis.yml",
-        ".woodpecker.yml",
-        "appveyor.yml",
-        "azure-pipelines.yml",
-        "bitrise.yml",
-        "cloudbuild.yml",
         "codecov.yml",
         "codeowners",
-        "docs/codeowners",
-        "jenkinsfile",
     ];
-    // Some of these services do not care about the case.
-    let path = path.to_lowercase();
-    let path =
-        { path.strip_suffix(".yaml") }.map_or_else(|| path.clone(), |it| format!("{it}.yml"));
+    let path = same_for_services(path);
+    let root = path.split('/').next().unwrap_or_default();
     // A workflow can use an action of its own repository from any directory.
     let is_action = path.rsplit('/').next() == Some("action.yml");
-    is_action || DIRS.iter().any(|dir| path.starts_with(dir)) || FILES.contains(&path.as_str())
+    is_action || path == "docs/codeowners" || SERVICES.contains(&root) || OTHERS.contains(&root)
+}
+
+/// Some of these services do not care about the case, and most take both endings.
+fn same_for_services(path: &str) -> String {
+    let path = path.to_lowercase();
+    { path.strip_suffix(".yaml") }.map_or_else(|| path.clone(), |it| format!("{it}.yml"))
+}
+
+impl BaseChecks {
+    /// `root` is what is in the root of the branch, and `workflows` what is in `.github/workflows`.
+    #[must_use]
+    pub fn of(root: &[String], workflows: &[String]) -> Self {
+        let (mut root, mut workflows) = (root.iter(), workflows.iter());
+        if workflows.any(|name| same_for_services(name).strip_suffix(".yml").is_some()) {
+            Self::Workflows
+        } else if root.any(|name| SERVICES.contains(&same_for_services(name).as_str())) {
+            Self::Others
+        } else {
+            Self::None
+        }
+    }
 }
 
 /// Whether the message of a commit tells GitHub, or another service, to run no checks for it. The

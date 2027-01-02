@@ -128,6 +128,7 @@ impl FakeGitHub {
         fs::write(home.join(".profile"), profile).expect("the profile should be written");
         let github = Self::at(home);
         github.allow_merges([true; 3], "MERGE");
+        github.write_for_the_queue("Merge it", "\"SQUASH\"");
         github
     }
 
@@ -434,7 +435,7 @@ impl FakeGitHub {
         self.set("loses-labels", loses.then_some(""));
     }
 
-    /// The answers about comments, labels, and runs of failed jobs get lost after GitHub has done
+    /// The answers about comments, labels, merges, and runs of failed jobs get lost after GitHub has done
     /// what was asked, until it is called with `false`.
     pub fn lose_answers(&self, loses: bool) {
         self.set("loses-answers", loses.then_some(""));
@@ -684,6 +685,56 @@ impl FakeGitHub {
         self.lines("merges").into_iter().map(parse).collect()
     }
 
+    /// How often GitHub was asked for a merge, past the queue, whatever it answered.
+    #[must_use]
+    pub fn merge_tries(&self) -> usize {
+        self.lines("merge-tries").len()
+    }
+
+    /// The commits that `gh` put into the merge queue.
+    #[must_use]
+    pub fn queuings(&self) -> Vec<String> {
+        self.lines("queuings")
+    }
+
+    /// GitHub does not do what it is asked, and `gh` says `why`, as for a fault of GitHub.
+    pub fn lose_merges(&self, why: Option<&str>) {
+        self.set("merge-loses", why);
+    }
+
+    /// The `text` of the messages that GitHub would write for a merge, and how the queue merges,
+    /// as JSON.
+    pub fn write_for_the_queue(&self, text: &str, method: &str) {
+        let texts = ["MERGE", "SQUASH", "REBASE"].map(|method| {
+            let text = json!(text);
+            format!("\"title_{method}\":{text},\"text_{method}\":\"\"")
+        });
+        let queue = format!("{{\"configuration\":{{\"mergeMethod\":{method}}}}}");
+        let rest = format!("{}}},\"mergeQueue\":{queue}}}}}}}\n", texts.join(","));
+        self.set("merge-texts", Some(&rest));
+    }
+
+    /// The process that asks GitHub is killed once it comes to `point`: `question-1` for the next
+    /// question about pull requests, and `question-2` for the one after it, `methods` for the ways
+    /// of merging, and `before-merge` or `after-merge`, which also stand for the merge queue.
+    pub fn kill_at(&self, point: &str) {
+        self.set("kills-at", Some(point));
+    }
+
+    /// Each as its app and its status. It is for every commit of the pull request.
+    pub fn set_suites(&self, number: u64, suites: &[(&str, &str)]) {
+        let suite =
+            |(app, status): &(&str, &str)| json!({ "status": status, "app": { "slug": app } });
+        let nodes: Vec<Value> = suites.iter().map(suite).collect();
+        self.set_part(number, "suites", &list(&nodes));
+    }
+
+    /// The pull requests whose runs GitHub was asked for, once for each question.
+    #[must_use]
+    pub fn suites_asked(&self) -> Vec<String> {
+        self.lines("suites-asked")
+    }
+
     pub fn refuse_merges(&self, why: Option<&str>) {
         self.set("refuses-merges", why);
     }
@@ -730,7 +781,7 @@ impl FakeGitHub {
         self.set("hangs", hang.then_some(""));
     }
 
-    /// The next question about pull requests, or for the log of a job, is answered with what is
+    /// The next question about pull requests, for the ways of merging, or for the log of a job, is answered with what is
     /// true when it is asked, but only once [`hand_out`](Self::hand_out) is called with `name`. The
     /// answer waits as soon as [`held`](Self::held) is there. Questions that come later are
     /// answered meanwhile.

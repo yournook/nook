@@ -116,7 +116,7 @@ impl Scheduler {
     }
 
     /// If GitHub does not answer, what was done stays done, and GitHub is asked again later.
-    fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
+    pub(super) fn after_the_end(&self, project: &ProjectName, id: TaskId) -> Result<Task, Error> {
         if let Err(error) = self.ask_about(project, id) {
             tracing::warn!(
                 task = %id,
@@ -141,7 +141,7 @@ impl Scheduler {
         Ok(is_the_one && status.is_some_and(|status| status.state == state))
     }
 
-    fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
+    pub(super) fn github<'a>(&'a self, repository: &'a str) -> GitHub<'a> {
         GitHub {
             environment: &self.0.environment,
             repository,

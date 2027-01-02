@@ -393,6 +393,14 @@ pub enum Request {
         /// `None` if the [`MergePlan`] has no method.
         method: Option<MergeMethod>,
     },
+    /// Keeps Nook from merging the task by itself, or lets it from now on. Only a person may let
+    /// it, whoever held the task back. It changes nothing if the settings do not ask for the merge.
+    /// Refused if Nook is merging it at the moment. It answers [`Response::Task`].
+    HoldMerge {
+        project: ProjectName,
+        task: TaskId,
+        held: bool,
+    },
     /// Closes the pull request of a task without a merge. The branch and the task stay. Sent only
     /// when the user asks for it. It answers [`Response::Task`]. After a failure it can be sent
     /// again.
@@ -650,6 +658,9 @@ impl Request {
             Self::MergePullRequest { task, target, .. } => {
                 Allowed::WithYes(format!("nook task merge {task} --pr {}", target.number))
             }
+            Self::HoldMerge {
+                task, held: false, ..
+            } => Allowed::WithYes(format!("nook task hold-merge {task} --release")),
             Self::ClosePullRequest { task, .. } => {
                 Allowed::WithYes(format!("nook task close-pr {task}"))
             }
@@ -678,6 +689,7 @@ impl Request {
             | Self::PlanPullRequest { .. }
             | Self::OpenPullRequest { .. }
             | Self::PlanMerge { .. }
+            | Self::HoldMerge { held: true, .. }
             | Self::DraftIssue { .. }
             | Self::OpenIssue { .. }
             | Self::AddAccount { .. }

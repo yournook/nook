@@ -81,11 +81,10 @@ fn a_small_task_does_not_ask_git_over_and_over_again() {
         let of_them = questions.iter().filter(|it| it.0.starts_with(beginning));
         of_them.map(|(_, count)| count).sum()
     };
-    assert_eq!(
-        count_of("cat-file --batch"),
-        2,
-        "one for the files of a task"
-    );
+    let files = count_of("cat-file --batch-command");
+    assert_eq!(files, 2, "one for the files of a task");
+    let messages = count_of("cat-file --batch") - files;
+    assert_eq!(messages, 2, "one for the messages of its commits");
     let looks = count_of("status ");
     for command in ["log", "diff"] {
         nook(&["task", command, "2"]);

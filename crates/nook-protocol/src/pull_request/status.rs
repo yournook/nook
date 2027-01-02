@@ -52,7 +52,8 @@ pub struct PullRequestStatus {
     #[serde(default)]
     pub has_checks_to_come: bool,
     /// The same for the checks of any app. Some never say that they have ended, so a person does
-    /// not have to wait for it.
+    /// not have to wait for it. If Nook may merge the pull request by itself, a run of GitHub
+    /// Actions that has no job yet counts too.
     #[serde(default)]
     pub has_open_suite: bool,
     /// What `mergeability` and `rules` say is from before the base branch moved to `base_commit`.
@@ -249,11 +250,19 @@ impl PullRequestStatus {
             self.is_before_base_moved |= has_moved;
         }
         self.checks_registered |= before.checks_registered;
-        self.had_time_for_checks |= before.had_time_for_checks;
+        // While there is a conflict, GitHub starts no workflow for the pull request.
+        self.had_time_for_checks |= before.had_time_for_checks && !self.ends_conflict_of(before);
         if self.base_commit == before.base_commit {
             self.base_now = self.base_now.or_else(|| before.base_now.clone());
         }
         self
+    }
+
+    /// The base branch or its settings changed, and the commits are the same.
+    #[must_use]
+    pub fn ends_conflict_of(&self, before: &Self) -> bool {
+        let conflicts = |it: &Self| matches!(it.mergeability, Mergeability::Conflict(_));
+        self.commit == before.commit && conflicts(before) && !conflicts(self)
     }
 
     /// The reviews that Nook knew while the branch was at another commit are answered. GitHub has

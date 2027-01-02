@@ -1,5 +1,5 @@
 //! Nook pushes only what the gates ran on: the recorded commit, named by its hash, and only while
-//! the branch still points to it. It pushes to `origin`, never forces, and never merges on its own.
+//! the branch still points to it. It pushes to `origin`, and never forces.
 //!
 //! `git` and `gh` run with the environment of the login shell and without that of the project,
 //! whose `[env]` is made for the agent.
@@ -37,8 +37,10 @@ use crate::system::lock::ProjectLock;
 
 pub use nook_protocol::pull_request::*;
 
-pub(crate) use answer::{BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses};
-pub(crate) use end::merge_target;
+pub(crate) use answer::{
+    Asked, BATCH, CLOSED_PULLS, PULLS, kept_of_comment, read_statuses, statuses,
+};
+pub(crate) use end::{Message, is_refusal, merge_target};
 
 mod answer;
 pub mod end;

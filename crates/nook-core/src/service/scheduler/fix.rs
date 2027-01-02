@@ -6,7 +6,7 @@
 use nook_protocol::event::Retry;
 
 use super::Scheduler;
-use super::run_again::{Again, GoesOn, Runs};
+use super::run_again::{Again, GoesOn, Runs, Text};
 use crate::Error;
 use crate::records::config::Config;
 use crate::records::status::{self, TaskDetails};
@@ -68,7 +68,7 @@ impl Scheduler {
         self.blocking(move |this| {
             this.ask_again(&project, id)?;
             let logs = this.0.nook.task_logs(&project, id);
-            this.run_again(&project, id, |_, history, store, config| {
+            this.run_again(&project, id, Text::New, |_, history, store, config| {
                 by_the_user(
                     &status::details(store, &logs, id)?,
                     history,

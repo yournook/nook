@@ -11,7 +11,7 @@ use super::status::{
 };
 use crate::Error;
 use crate::repository::github::{
-    Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable,
+    Answers, Failure, GitHub, Part, address, exact, is_member, name, nullable, unreadable,
 };
 
 /// GitHub limits how much one request may ask for.
@@ -60,12 +60,26 @@ const FRAGMENTS: &str = "fragment fields on PullRequest {
 }
 fragment said on Comment { body authorAssociation author { login } }";
 
+/// A run that waits, for example for another one of its group, has no job yet, and then the list of
+/// the checks does not have it. Every app that could check something has a suite, also if it never
+/// does, so only those of GitHub Actions say something.
+const SUITES: &str = "suites: commits(last: 1) { nodes { commit { oid checkSuites(first: 100) { \
+                      pageInfo { hasNextPage hasPreviousPage } \
+                      nodes { status app { slug } } } } } }";
+
+/// A pull request that GitHub is asked about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Asked {
+    pub(crate) number: u64,
+    /// Nook may merge it by itself, so it has to know of every run.
+    pub(crate) with_suites: bool,
+}
+
 impl GitHub<'_> {
-    pub(crate) fn status_of(
-        &self,
-        numbers: &[u64],
-    ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
-        read_statuses(&mut self.ask(&[statuses(PULLS, numbers)])?, PULLS, numbers)
+    pub(crate) fn status_of(&self, asked: Asked) -> Result<Option<PullRequestStatus>, Error> {
+        let asked = [asked];
+        let mut answers = self.ask(&[statuses(PULLS, &asked)])?;
+        Ok(read_statuses(&mut answers, PULLS, &asked)?.remove(&asked[0].number))
     }
 
     pub(crate) fn job_log(&self, job: u64) -> Result<Vec<u8>, Error> {
@@ -79,12 +93,17 @@ pub(crate) const PULLS: &str = "repository";
 /// reason to know nothing of an open one.
 pub(crate) const CLOSED_PULLS: &str = "closed";
 
-pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
+pub(crate) fn statuses(name: &'static str, asked: &[Asked]) -> Part<'static> {
     let mut fields = String::new();
-    for number in numbers {
+    for Asked {
+        number,
+        with_suites,
+    } in asked
+    {
+        let suites = if *with_suites { SUITES } else { "" };
         let _ = write!(
             fields,
-            "p{number}: pullRequest(number: {number}) {{ ...fields }} "
+            "p{number}: pullRequest(number: {number}) {{ ...fields {suites}}} "
         );
     }
     Part {
@@ -98,17 +117,43 @@ pub(crate) fn statuses(name: &'static str, numbers: &[u64]) -> Part<'static> {
 pub(crate) fn read_statuses(
     answers: &mut Answers,
     name: &str,
-    numbers: &[u64],
+    asked: &[Asked],
 ) -> Result<HashMap<u64, PullRequestStatus>, Error> {
     let pulls: Option<HashMap<String, Option<Pull>>> = answers.take(name)?;
     let mut pulls = pulls.unwrap_or_default();
-    Ok(numbers
-        .iter()
-        .filter_map(|&number| {
-            let pull = pulls.remove(&format!("p{number}"))??;
-            Some((number, pull.into()))
-        })
-        .collect())
+    let mut statuses = HashMap::new();
+    for Asked {
+        number,
+        with_suites,
+    } in asked
+    {
+        let Some(mut pull) = pulls.remove(&format!("p{number}")).flatten() else {
+            continue;
+        };
+        let suites = pull.suites.take();
+        let mut status = PullRequestStatus::from(pull);
+        if *with_suites {
+            let suites = suites.ok_or_else(|| unreadable("it has no check suites"))?;
+            status.has_open_suite |= has_open_run(suites, &status.commit);
+        }
+        statuses.insert(*number, status);
+    }
+    Ok(statuses)
+}
+
+/// What cannot be seen counts as open: a list that is cut, or one that is behind the branch.
+fn has_open_run(suites: Nodes<SuitesNode>, head: &str) -> bool {
+    let commit = suites.nodes.into_iter().next().map(|node| node.commit);
+    let Some(commit) = commit.filter(|commit| commit.oid == head) else {
+        return true;
+    };
+    let mut is_cut = false;
+    let Some(suites) = commit.check_suites else {
+        return true;
+    };
+    let suites = suites.entries(&mut is_cut);
+    let is_open = |suite: &Suite| suite.status != "COMPLETED" && suite.is_of_actions();
+    is_cut || suites.iter().any(is_open)
 }
 
 #[derive(Debug, Deserialize)]
@@ -136,6 +181,8 @@ struct Pull {
     review_threads: List<Thread>,
     comments: List<Said>,
     commits: Nodes<CommitNode>,
+    /// Only if it was asked for.
+    suites: Option<Nodes<SuitesNode>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -242,6 +289,19 @@ struct Commit {
     oid: String,
     #[serde(deserialize_with = "nullable")]
     status_check_rollup: Option<Rollup>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SuitesNode {
+    commit: SuitesCommit,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SuitesCommit {
+    oid: String,
+    #[serde(deserialize_with = "nullable")]
+    check_suites: Option<List<Suite>>,
 }
 
 #[derive(Debug, Deserialize)]

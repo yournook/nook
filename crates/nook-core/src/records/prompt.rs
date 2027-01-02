@@ -25,17 +25,26 @@ const HEADING: usize = 48;
 
 impl EventStore {
     /// Adds to what the next automatic retry is told instead, if [`Task::prompt_edit`] says so. The
-    /// place of the task in the queue and the time of the retry stay.
-    pub(crate) fn edit_prompt(&mut self, id: TaskId, new: &NewPrompt) -> Result<Task, Error> {
+    /// place of the task in the queue and the time of the retry stay. A text that is `by_a_lead`
+    /// keeps Nook from merging the task by itself.
+    pub(crate) fn edit_prompt(
+        &mut self,
+        id: TaskId,
+        new: &NewPrompt,
+        by_a_lead: bool,
+    ) -> Result<Task, Error> {
         let history = self.history(id)?;
-        self.record_checked(id, |task| {
-            let event = task.take_prompt(new)?;
+        self.record_all_checked(id, |task| {
+            let Some(event) = task.take_prompt(new)? else {
+                return Ok(Vec::new());
+            };
             match &event {
-                Some(Event::PromptAdded(_)) => history.ensure_all_fits(&new.text)?,
-                Some(_) => ensure_fits([], &new.text)?,
-                None => {}
+                Event::PromptAdded(_) => history.ensure_all_fits(&new.text)?,
+                _ => ensure_fits([], &new.text)?,
             }
-            Ok(event)
+            let hold = task.hold_merge_for_nobody().filter(|_| by_a_lead);
+            let hold = hold.map(Event::MergeHeld);
+            Ok([event].into_iter().chain(hold).collect())
         })
     }
 }

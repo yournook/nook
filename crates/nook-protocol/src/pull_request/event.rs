@@ -61,7 +61,8 @@ pub enum HoldBy {
     /// What the task is asked came from elsewhere, such as from an issue with a label or from a
     /// lead, and no person started it. That is over only if a person allows the merge.
     Nobody,
-    /// One of the two files does not ask for it anymore.
+    /// One of the two files does not ask for it anymore, or cannot be read, or the tasks go into
+    /// another branch now.
     Settings,
 }
 
@@ -79,7 +80,8 @@ pub struct MergeStarted {
     pub method: Option<MergeMethod>,
 }
 
-/// GitHub refused what [`MergeStarted`] says. Nook does not try it again with this commit.
+/// GitHub refused what [`MergeStarted`] says, or Nook found before that a person has to do it. Nook
+/// does not try it again with this commit, unless a person says with [`MergeHeld`] that it may.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MergeFailed {
     pub commit: String,

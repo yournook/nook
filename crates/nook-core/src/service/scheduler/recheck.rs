@@ -4,7 +4,7 @@
 use nook_protocol::limit::GateLimit;
 
 use super::Scheduler;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, Runs, Text};
 use crate::Error;
 use crate::records::task::{Task, TaskId};
 use crate::repository::project::ProjectName;
@@ -44,7 +44,7 @@ impl Scheduler {
         seen: Option<String>,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
-            let started = this.run_again(&project, id, |task, history, _, _| {
+            let started = this.run_again(&project, id, Text::AsBefore, |task, history, _, _| {
                 let found = task.by_hand.as_deref().cloned();
                 recheck::ensure_checkable(task, history, &more_time)?;
                 recheck::ensure_seen(id, found.as_ref(), seen.as_deref())?;

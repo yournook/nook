@@ -1,7 +1,7 @@
 use nook_protocol::event::Event;
 
 use crate::Error;
-use crate::records::pull_request::PullRequestStatus;
+use crate::records::pull_request::{PullRequestState, PullRequestStatus};
 use crate::records::store::EventStore;
 use crate::records::task::{Task, TaskId, TaskState};
 
@@ -80,6 +80,20 @@ impl EventStore {
             is_up_to_date && is_wanted()
         })?;
         Ok(is_up_to_date)
+    }
+
+    /// Records nothing if the task has another commit by now, or is merged.
+    pub(crate) fn record_merge_failed(
+        &mut self,
+        id: TaskId,
+        failed: MergeFailed,
+    ) -> Result<(), Error> {
+        let commit = failed.commit.clone();
+        self.record_if(id, vec![Event::MergeFailed(failed)], |task| {
+            let status = task.pull_request_status.as_ref();
+            let is_merged = status.is_some_and(|it| it.state == PullRequestState::Merged);
+            !task.state.is_closed() && !is_merged && task.commit == Some(commit)
+        })
     }
 
     /// Records nothing if the task is not Passed with that commit anymore.

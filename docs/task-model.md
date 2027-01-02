@@ -274,13 +274,25 @@ A task that starts on a full disk fails in its setup or its gates, for reasons t
 
 ## What nook merges by itself
 
-These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files. nook does not do this yet: the code decides whether it may, and a later change acts on it.
+These rules are for a merge that nook begins by itself, which needs `auto_merge = true` under `[pull_request]` in both settings files: `~/.nook/nook.toml` and the `nook.toml` of the project. Without it, which is the default, nook merges nothing by itself and asks GitHub nothing more.
 
 1. Only the gates lead to such a merge. nook merges the commit on which the gates of the task passed last, and only if the task was never in Needs review. What a person had to look at once is merged by a person, whether they approved it, asked for a fix, or let the gates run again.
-2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it. These are two holds, and the end of one leaves the other.
+2. A task that is held back is not merged until a person ends that. A person can hold any task back. A task that no person started, such as one from an issue with a label or one from a [lead](terminal-ui/lead.md), is held back from the start, because nobody has read what it asks for. So is one from an older nook, which did not record who started it, and one of a person once a lead gives it another text or types into its terminal. These are two holds, and the end of one leaves the other.
 3. Nothing is merged while the project is stopped or the setting is off.
 
 The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, and with one that nook does merge a task whose gates passed. In the code, [by_nook.rs](../crates/nook-protocol/src/pull_request/by_nook.rs) decides it. It allows less than the model, because it also asks what GitHub says. For example, a person merges a change of the files that say what CI does, and a commit whose message tells GitHub to run no checks. And nook waits if GitHub would merge more than the changes that the gates and the signals were about.
+
+[merge.rs](../crates/nook-core/src/service/scheduler/follow/merge.rs) does it, at most one pull request of a project at a time:
+
+1. It asks GitHub about the pull request again. What GitHub said before does not count here, also if GitHub has only not decided anew yet.
+2. It takes the first way of merging that GitHub offers a person. If that is a rebase and the branch has merge commits, a person merges, because a rebase leaves them out.
+3. It reads both settings files again. The one of the project counts as it is in your clone and as it is in the last commit on GitHub. A file that cannot be read says no.
+4. It records that it begins, if all of this still holds in that moment. Until then, a person can hold the task back or stop the project.
+5. It sends the merge with the hash of the commit, and with a message of its own. A merge queue takes no message. So nook looks at the one that GitHub would write, and leaves the merge to a person if it tells GitHub to run no checks.
+
+If the daemon is killed at any of these steps, or if no answer comes, the next round asks GitHub first what became of the pull request, so GitHub gets one merge. An [update of nook](install.md) waits until the merge is over. If GitHub refuses, nook does not try it again with this commit, unless a person releases the task.
+
+Three things are not seen: the base branch of the pull request being changed on GitHub within the second between the last question and the merge, a check that a service has not announced within two minutes after the push, and what a script does that the workflows call. Use a [`[[protect]]` rule](security-model.md#what-nook-protects) for such a script.
 
 ## What is proved and what is tested
 
@@ -301,7 +313,8 @@ The model is in [Merging.lean](../formal/Nook/Merging.lean), with the proofs, an
 | Running again, 2 and 4 | Yes | Through the table |
 | Running again, 5: a resumed task needs a verdict | Yes | Yes, in [history/tests.rs](../crates/nook-core/src/records/task/history/tests.rs) |
 | Running again, 6: a solving agent needs a verdict | Yes | Yes, in [solve.rs](../crates/nook-core/src/service/scheduler/follow/tests/solve.rs) |
-| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) |
+| Merging, 1 to 3 | Yes | Yes, in [by_nook/tests.rs](../crates/nook-protocol/src/pull_request/by_nook/tests.rs) and [merge_by_itself.rs](../crates/nook-core/src/service/scheduler/follow/tests/merge_by_itself.rs) |
+| One merge, also if the daemon is killed | | Yes, in [killed_while_merging.rs](../crates/nook-core/src/service/scheduler/follow/tests/killed_while_merging.rs) |
 
 The tests of the project are in [rules.rs](../crates/nook-core/src/service/scheduler/rules.rs). They perform random actions and check all five rules after each one. The actions run on the event store, in which the scheduler decides what starts and what waits. The tests of the order are in [queue/tests.rs](../crates/nook-core/src/records/queue/tests.rs).
 

@@ -4,7 +4,7 @@
 use nook_protocol::event::Retry;
 
 use super::Scheduler;
-use super::run_again::{Again, Runs};
+use super::run_again::{Again, Runs, Text};
 use crate::Error;
 use crate::records::conversation;
 use crate::records::task::{Task, TaskId};
@@ -24,7 +24,7 @@ impl Scheduler {
         id: TaskId,
     ) -> Result<Task, Error> {
         self.blocking(move |this| {
-            this.run_again(&project, id, |task, history, _, config| {
+            this.run_again(&project, id, Text::New, |task, history, _, config| {
                 conversation::ensure_stopped(task)?;
                 if !history.is_ready() {
                     return Err(Error::other(format!(

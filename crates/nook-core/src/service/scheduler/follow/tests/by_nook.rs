@@ -4,12 +4,13 @@
 
 use std::process::Stdio;
 
-use nook_protocol::event::StartedBy;
+use nook_protocol::event::{HoldBy, MergeHeld, StartedBy};
 use nook_protocol::pull_request::{ByNook, Held, Wait};
 use nook_test_support::run_until_stopped;
 use tokio::process::Command;
 
 use super::*;
+use crate::records::prompt::NewPrompt;
 use crate::service::engine::Engine;
 use crate::service::peer::Peer;
 use crate::service::protocol::{Reply, Request, Response};
@@ -18,9 +19,12 @@ use crate::system::supervisor::Role;
 
 const MINE: &str = "echo mine > code";
 
+/// Only such a task can be retried.
+const FAILS: &str = "exit 1";
+
 impl Fixture {
     /// Both files ask for it.
-    fn merging_by_itself() -> Self {
+    pub(super) fn merging_by_itself() -> Self {
         let fixture = Self::new();
         let on = "[pull_request]\nauto_merge = true\n";
         let project = fs::read_to_string(fixture.repo.path().join("nook.toml")).unwrap();
@@ -88,6 +92,113 @@ async fn a_task_says_whether_a_person_or_a_lead_started_it() {
     assert_eq!(by_lead.merge_by_nook(false), held);
     let waits = by_person.merge_by_nook(false);
     assert_eq!(waits, ByNook::NotYet(Wait::Readiness));
+}
+
+/// Nobody has read such a text. What gives no text leaves the one that a person wrote.
+#[tokio::test]
+async fn a_text_that_a_lead_gives_to_a_task_of_a_person_keeps_nook_from_merging_it() {
+    let fixture = Fixture::new();
+    fixture.run(FAILS).await;
+    let person = &fixture.scheduler;
+    let lead = person.for_a_lead();
+    let text = || Some(FAILS.to_owned());
+    let over = async |started: Result<Task, crate::Error>| {
+        started.unwrap();
+        person.wait(&project(), id(1)).await.unwrap();
+        fixture.changed_holds().len()
+    };
+    let by = HoldBy::Nobody;
+    let (held, released) = (MergeHeld { held: true, by }, MergeHeld { held: false, by });
+
+    over(lead.retry(project(), id(1), None, None).await).await;
+    over(person.retry(project(), id(1), text(), None).await).await;
+    assert_eq!(fixture.changed_holds(), []);
+
+    assert_eq!(
+        over(lead.retry(project(), id(1), text(), None).await).await,
+        1
+    );
+    // It is held already, and a text of a person is no release.
+    assert_eq!(
+        over(lead.retry(project(), id(1), text(), None).await).await,
+        1
+    );
+    assert_eq!(
+        over(person.retry(project(), id(1), text(), None).await).await,
+        1
+    );
+    assert_eq!(fixture.changed_holds(), [held]);
+
+    person.hold_merge(project(), id(1), false).await.unwrap();
+    assert_eq!(fixture.changed_holds(), [held, released]);
+    lead.start_conversation(project(), id(1)).await.unwrap();
+    fixture.told().await;
+    assert_eq!(fixture.changed_holds(), [held, released, held]);
+
+    // What it types while the agent runs is not recorded anywhere.
+    person.hold_merge(project(), id(1), false).await.unwrap();
+    let size = NonZeroU16::new(80).unwrap();
+    let size = TerminalSize {
+        rows: size,
+        cols: size,
+    };
+    let attached = lead.attach(project(), id(1), size).await.unwrap();
+    assert_eq!(fixture.changed_holds().len(), 5);
+    attached.keyboard.send(b"true\r".to_vec()).await;
+    person.wait(&project(), id(1)).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_text_of_a_lead_for_a_task_that_waits_keeps_nook_from_merging_it() {
+    let fixture = Fixture::new();
+    let slow = fixture.scheduler.request(NewTask::new(
+        project(),
+        Work::Prompt(format!("exec {}", run_until_stopped())),
+    ));
+    let slow = slow.await.unwrap().id;
+    let mut waits = NewTask::new(project(), Work::Prompt(MINE.to_owned()));
+    waits.after = vec![slow];
+    let id = fixture.scheduler.request(waits).await.unwrap().id;
+    let edit = async |scheduler: &Scheduler, text: &str| {
+        let new = NewPrompt {
+            text: text.to_owned(),
+            expects: None,
+        };
+        let task = scheduler.edit_prompt(project(), id, new).await.unwrap();
+        task.hold_merge_for_nobody().is_none()
+    };
+    assert!(!edit(&fixture.scheduler, "a person").await);
+    assert!(edit(&fixture.scheduler.for_a_lead(), "a lead").await);
+    fixture
+        .scheduler
+        .stop_project(project(), None, true)
+        .await
+        .unwrap();
+}
+
+/// So the events say what the person decided about.
+#[tokio::test]
+async fn a_release_is_recorded_for_each_hold_and_only_a_person_can_ask_for_it() {
+    let fixture = Fixture::new();
+    fixture.run(FAILS).await;
+    let hold = async |scheduler: &Scheduler, held| {
+        let held = scheduler.hold_merge(project(), id(1), held);
+        held.await.unwrap();
+        fixture.changed_holds().len()
+    };
+    let person = &fixture.scheduler;
+    let lead = person.for_a_lead();
+    assert_eq!(hold(person, false).await, 0, "nothing is held");
+    let text = Some(FAILS.to_owned());
+    lead.retry(project(), id(1), text, None).await.unwrap();
+    person.wait(&project(), id(1)).await.unwrap();
+    // What a lead may ask for is said in the protocol, see `Request::allowed`.
+    assert_eq!(hold(&lead, true).await, 2);
+    assert_eq!(hold(person, true).await, 2, "it is held already");
+
+    assert_eq!(hold(person, false).await, 4);
+    let released = [HoldBy::Nobody, HoldBy::Person].map(|by| MergeHeld { held: false, by });
+    assert_eq!(fixture.changed_holds()[2..], released);
 }
 
 /// Another check can come after the first one has passed.

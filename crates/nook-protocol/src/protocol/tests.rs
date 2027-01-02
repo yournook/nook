@@ -157,6 +157,7 @@ fn an_agent_may_read_and_say_what_it_does_and_nothing_else() {
         "close_pull_request",
         "decide_task",
         "drop_task",
+        "hold_merge",
         "merge_pull_request",
     ];
     assert_eq!(named, expected.into(), "{with_yes:?}");

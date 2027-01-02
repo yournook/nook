@@ -61,7 +61,15 @@ In a container with Linux on x86-64. The tests ran as a normal user, because som
   belongs to root and git refuses it for another user. They pass as root.
 - nook-tui, unit tests, with the new line: 1,442 passed.
 - nook-agent, nook-client, nook-protocol, and the other crates: all passed.
-- nook-cli: the unit tests passed (66). The integration tests were still running when this was written.
+- nook-cli: 66 unit tests passed. Of the integration tests, 747 passed and 5 failed in the full run,
+  and each of the 5 passed when it ran again:
+  - 4 of `hook` (`nothing_happens_once_nook_is_gone` for three agents, and
+    `opencode_blocks_an_operation_if_nook_never_answers`), as root had built the program and the tests
+    ran as another user. They pass once the build belongs to that user.
+  - `status::the_tasks_of_each_release_are_the_same_after_an_update`, once, on a busy machine. The
+    task said that GitHub could not be reached. It passed in the full run before and three times
+    alone. From reading, the daemon of the test can ask GitHub before the test reads the tasks. This
+    branch does not change that code, but the test may need a fix of its own.
 - The end-to-end cases (`e2e_script` with `--include-ignored`): 5 passed.
 - `gui/` without `nook-app`: clippy is clean and all tests passed. That was before the last two commits,
   which change nothing that `gui/` builds.

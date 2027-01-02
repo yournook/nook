@@ -188,6 +188,20 @@ async fn what_passed_is_pushed_if_the_newest_base_branch_cannot_be_brought_in() 
     assert_eq!(fixture.times(1), 1);
 }
 
+/// The queue brings the pull request up to date.
+#[tokio::test]
+async fn a_merge_queue_that_is_new_ends_it_before_the_push() {
+    let mut fixture = Fixture::to_merge_by_a_person(MINE).await;
+    fixture.others_merge("one");
+    fixture.round().await;
+    fixture.over(1).await;
+    fixture.github.have_merge_queue();
+    fixture.round().await;
+    fixture.others_merge("two");
+    fixture.push_by_itself(1).await;
+    assert_eq!(fixture.times(1), 1);
+}
+
 /// GitHub has not seen the conflict when it says that the pull request is behind.
 #[tokio::test]
 async fn a_conflict_needs_the_person_and_is_not_tried_again() {
